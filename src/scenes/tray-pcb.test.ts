@@ -31,48 +31,52 @@ describe('tray and rack boards pass the design-rule check', () => {
       const p = tp.pcbPlan(accel, 'tray');
       expect(p.buses.length).toBeGreaterThanOrEqual(10);
       expect(p.buses.some((b: any) => b.layers.includes('in'))).toBe(true);
-      expect(p.fill.buses.length + p.fill.obstacles.length).toBeGreaterThan(250);
+      // about eight fill items per square unit of board (10/30/2026: the GB200/GB300 tray is 766 mm deep and its two superchip
+      // boards cover the rear half only, NVIDIA's top view, so the fixed 250 of the old 900 mm boards no longer applies)
+      const area = p.boards.reduce((a: number, b: any) => a + b.w * b.d, 0);
+      expect(p.fill.buses.length + p.fill.obstacles.length).toBeGreaterThan(8 * area);
     }
   });
 });
 
 describe('the checker catches each fault', () => {
   const base = () => clone(tp.pcbPlan('gb200', 'tray'));
-  it('a bus through a mounting hole (the old GB200 outboard NVLink channel at x 1.97 through the hole at 2.03, -1)', () => {
-    const p = base(); p.buses.push(bus('old NVLink', [[1.97, -0.5], [1.97, -1.5]], ['top'], 12));
+  it('a bus through a mounting hole (a run down the outboard edge through the hole at 1.95, -2.2)', () => {
+    const p = base(); p.buses.push(bus('old NVLink', [[1.93, -1.9], [1.93, -2.5]], ['top'], 12));
     expect(checkPcb(p).some(v => v.includes('old NVLink') && v.includes('runs through hole'))).toBe(true);
   });
   it('a bus across VRM pads, and an inner-layer bus under them is fine', () => {
-    const top = base(); top.buses.push(bus('cross', [[1.82, -0.3], [1.82, 0.3]], ['top']));
+    // across the regulator row in front of the right outer GPU (x 1.70, z -2.39)
+    const top = base(); top.buses.push(bus('cross', [[1.7, -2.3], [1.7, -2.48]], ['top']));
     expect(checkPcb(top).some(v => v.includes('cross (top) runs through VRM pad'))).toBe(true);
-    const inner = base(); inner.buses.push(bus('cross', [[1.82, -0.3], [1.82, 0.3]], ['in']));
+    const inner = base(); inner.buses.push(bus('cross', [[1.7, -2.3], [1.7, -2.48]], ['in']));
     expect(checkPcb(inner).some(v => v.includes('cross') && v.includes('VRM pad'))).toBe(false);
   });
   it('a bus through a package it does not end on, and through a part modelled in 3D', () => {
-    const p = base(); p.buses.push(bus('thru', [[0.3, -1.2], [1.9, -1.2]], ['in']));
+    const p = base(); p.buses.push(bus('thru', [[0.3, -1.8], [1.9, -1.8]], ['in']));
     expect(checkPcb(p).some(v => v.includes('thru (in) runs through package'))).toBe(true);
-    const q = base(); q.buses.push(bus('under bar', [[0.15, -2.5], [0.15, -2.9]], ['top'], 2));   // the 12 V bar on the right board's inboard edge
-    expect(checkPcb(q).some(v => v.includes('under bar (top) runs through part 12 V bar'))).toBe(true);
+    const q = base(); q.buses.push(bus('under lug', [[0.92, -0.9], [0.92, -0.62]], ['top'], 2));   // a 12 V lug at the right board's front edge
+    expect(checkPcb(q).some(v => v.includes('under lug (top) runs through part 12 V lug'))).toBe(true);
   });
   it('a same-layer crossing, and the same crossing with one bus on an inner layer passes the crossing rule', () => {
     const p = base(), q = base();
-    p.buses.push(bus('a', [[0.4, -2.6], [0.8, -2.6]], ['top'], 3), bus('b', [[0.6, -2.4], [0.6, -2.8]], ['top'], 3));
-    q.buses.push(bus('a', [[0.4, -2.6], [0.8, -2.6]], ['top'], 3), bus('b', [[0.6, -2.4], [0.6, -2.8]], ['in'], 3));
+    p.buses.push(bus('a', [[1.3, 3.47], [1.7, 3.47]], ['top'], 3), bus('b', [[1.5, 3.3], [1.5, 3.64]], ['top'], 3));
+    q.buses.push(bus('a', [[1.3, 3.47], [1.7, 3.47]], ['top'], 3), bus('b', [[1.5, 3.3], [1.5, 3.64]], ['in'], 3));
     expect(checkPcb(p).some(v => /a crosses b on layer top|b crosses a on layer top/.test(v))).toBe(true);
     expect(checkPcb(q).some(v => /a crosses b|b crosses a/.test(v))).toBe(false);
   });
   it('a via row dropped onto another layer\'s bus', () => {
     const p = base();
-    p.buses.push(bus('a', [[0.4, -2.6], [0.8, -2.6]], ['in'], 3), bus('b', [[0.6, -2.4], [0.6, -2.6], [0.6, -2.8]], ['top', 'in'], 3));
+    p.buses.push(bus('a', [[1.3, 3.47], [1.7, 3.47]], ['in'], 3), bus('b', [[1.5, 3.3], [1.5, 3.47], [1.5, 3.64]], ['top', 'in'], 3));
     expect(checkPcb(p).some(v => v.includes('b crosses a on layer via') || v.includes('a crosses b on layer'))).toBe(true);
   });
   it('clearance below the gap', () => {
-    const p = base(), b0 = bus('near', [[0.4, -2.6], [0.8, -2.6]], ['top'], 3);
-    p.buses.push(b0, bus('neighbor', [[0.4, -2.6 + 2 * b0.hw + 0.003], [0.8, -2.6 + 2 * b0.hw + 0.003]], ['top'], 3));
+    const p = base(), b0 = bus('near', [[1.3, 3.4], [1.7, 3.4]], ['top'], 3);
+    p.buses.push(b0, bus('neighbor', [[1.3, 3.4 + 2 * b0.hw + 0.003], [1.7, 3.4 + 2 * b0.hw + 0.003]], ['top'], 3));
     expect(checkPcb(p).some(v => v.includes('crowds'))).toBe(true);
   });
   it('a hole on a pad, and a bus off its board', () => {
-    const p = base(); p.obstacles.push({ id: 'Hx', kind: 'hole', x: 1.82, z: 0.2, r: 0.04, layer: 'all' });
+    const p = base(); p.obstacles.push({ id: 'Hx', kind: 'hole', x: 1.7, z: -2.39, r: 0.04, layer: 'all' });
     p.buses.push(bus('off', [[0.05, -2.0], [0.05, -1.0]], ['top'], 2));
     const v = checkPcb(p);
     expect(v.some(s => s.includes('hole Hx overlaps VRM pad'))).toBe(true);

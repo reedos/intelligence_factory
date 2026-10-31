@@ -79,11 +79,13 @@ def remove_tray_mechanics(o):
         # Convert Blender metres to native tray x/y/z (unit=10 cm).
         xmin,xmax=lo[0]*10,hi[0]*10;ymin,ymax=lo[2]*10,hi[2]*10;zmin,zmax=-hi[1]*10,-lo[1]*10
         w,h,d=xmax-xmin,ymax-ymin,zmax-zmin
-        shell=(w>4.3 and d>8.9 and ymax<.05) or (w<.07 and d>8.85 and abs((xmin+xmax)/2)>2.16) or (w>4.3 and d<.08 and abs((zmin+zmax)/2)>4.45)
+        D=LAY['nvl']['tray']['D']
+        shell=(w>4.3 and d>D-.1 and ymax<.05) or (w<.07 and d>D-.15 and abs((xmin+xmax)/2)>2.16) or (w>4.3 and d<.08 and abs((zmin+zmax)/2)>D/2-.05)
         plate=False
-        for x in [-1.1,1.1]:
-            for z,s in [(1.75,.66),(.2,.9),(-1.55,.9)]:
-                if xmin>=x-s*.52 and xmax<=x+s*.52 and zmin>=z-s*.52 and zmax<=z+s*.52 and ymin>.635 and ymax<.80:plate=True
+        # the lifted cold plates (references/rack-tray-layout.json nvl.plates, tray.js NVL_COLD_PLATES): Blender authors its own
+        for p in LAY['nvl']['plates']:
+            x,z,pw,pd=p['x'],p['z'],p['w'],p['d']
+            if xmin>=x-pw*.52 and xmax<=x+pw*.52 and zmin>=z-pd*.52 and zmax<=z+pd*.52 and ymin>.635 and ymax<.80:plate=True
         if shell or plate:remove.extend(group)
     if remove:bmesh.ops.delete(bm,geom=remove,context='VERTS')
     bm.to_mesh(o.data);bm.free()
@@ -236,43 +238,42 @@ def tray_hardware(accel,m):
     if accel=='rubin':
         rubin_hardware(m)
         return
-    u=.1;H=3.56 if accel=='h100' else .42
+    T=LAY['nvl']['tray'];D=T['D'];ZF=D/2
+    u=.1;H=3.56 if accel=='h100' else T['H']
     if accel!='h100':
-        box('Formed aluminum chassis',(0,.014,0),(4.4,.028,9),m['shell'],u,.007)
+        # GB200/GB300 tray: 438 x 43.6 x 766 mm (Lenovo LP2357), tray.js NVL_TRAY
+        box('Formed aluminum chassis',(0,.014,0),(4.4,.028,D),m['shell'],u,.007)
         for x in [-2.2,2.2]:
-            box('Folded outer wall',(x,(H-.014)/2,0),(.038,H-.014,9),m['shell'],u,.014)
-            box('Rolled upper return',(x,H-.012,0),(.095,.024,8.94),m['bright'],u,.01)
-            box('Dark longitudinal reveal',(x+(.022 if x>0 else -.022),H*.6,0),(.006,.045,8.5),m['dark'],u,.002)
-            for z in [-4.1,-2.8,-1.5,0,1.5,2.8,4.1]:screw((x,H+.005,z),.022,m,u)
-        # Skeleton front bezel leaves original four optical cages and four drives
-        # physically exposed. No fictional port texture or additional I/O count.
-        for y in [.035,H-.025]:box('Bezel folded cross member',(0,y,4.5),(4.4,.055,.075),m['graphite'],u,.02)
-        for x in LAY['nvl']['front'][accel]['bezelX']:box('Bezel structural separator',(x,H/2,4.5),(.055,H-.08,.075),m['graphite'],u,.017)
+            box('Folded outer wall',(x,(H-.014)/2,0),(.038,H-.014,D),m['shell'],u,.014)
+            box('Rolled upper return',(x,H-.012,0),(.095,.024,D-.06),m['bright'],u,.01)
+            box('Dark longitudinal reveal',(x+(.022 if x>0 else -.022),H*.6,0),(.006,.045,D-.5),m['dark'],u,.002)
+            for z in [-3.45,-2.3,-1.15,0,1.15,2.3,3.45]:screw((x,H+.005,z),.022,m,u)
+        # The champagne front (NVIDIA's DGX GB compute-tray front views): folded cross members and the bay separators around
+        # the native face plates, ports and drives; the curved end handles are native (tray.js).
+        champagne=material('Tray front champagne',(.30,.255,.17),.62,.42)
+        for y in [.035,H-.025]:box('Bezel folded cross member',(0,y,ZF),(4.4,.055,.075),champagne,u,.02)
+        for x in LAY['nvl']['front'][accel]['bezelX']:box('Bezel structural separator',(x,H/2,ZF),(.055,H-.08,.075),champagne,u,.017)
         for x in [-2.27,2.27]:
-            box('Machined mounting ear',(x,H/2,4.53),(.18,H*.86,.10),m['shell'],u,.025)
-            cylinder('Captive front fastener',(x,H/2,4.59),.048,.017,m['bright'],u,'z')
-            for y in [.08,.34]:box('Handle standoff',(x,y,4.65),(.05,.045,.13),m['bright'],u,.015)
-            box('Recessed pull handle',(x,H/2,4.735),(.065,.28,.065),m['graphite'],u,.027)
-        for bx in [-1.1,1.1]:
-            for z,s in [(1.75,.66),(.2,.9),(-1.55,.9)]:
-                box('Copper contact plate',(bx,.68,z),(s,.08,s),m['copper'],u,.026)
-                box('Cold plate pressure seal',(bx,.727,z),(s*.9,.016,s*.9),m['dark'],u,.025)
-                box('Milled nickel cold plate lid',(bx,.75,z),(s*.82,.06,s*.82),m['shell'],u,.027)
-                for sx in [-1,1]:
-                    for sz in [-1,1]:screw((bx+sx*s*.31,.786,z+sz*s*.31),.029,m,u)
-                for k in range(5):box('Milled lid identification',(bx-.11+k*.047,.7808,z+.18*s),(.018,.0012,.07),m['etch'],u,.0003)
-                # Fine lid ribs reinforce a manufactured surface, not coolant paths.
-                for sz in [-1,1]:box('Lid milled shoulder',(bx,.776,z+sz*s*.24),(s*.39,.015,.018),m['bright'],u,.005)
+            box('Machined mounting ear',(x,H/2,ZF+.03),(.18,H*.86,.10),m['shell'],u,.025)
+            cylinder('Captive front fastener',(x,H/2,ZF+.09),.048,.017,m['bright'],u,'z')
+        for p in LAY['nvl']['plates']:
+            bx,z,sw,sd=p['x'],p['z'],p['w'],p['d'];s=min(sw,sd)
+            box('Copper contact plate',(bx,.68,z),(sw,.08,sd),m['copper'],u,.026)
+            box('Cold plate pressure seal',(bx,.727,z),(sw-s*.1,.016,sd-s*.1),m['dark'],u,.025)
+            box('Milled nickel cold plate lid',(bx,.75,z),(sw-s*.18,.06,sd-s*.18),m['shell'],u,.027)
+            for sx in [-1,1]:
+                for sz in [-1,1]:screw((bx+sx*(sw/2-s*.19),.786,z+sz*(sd/2-s*.19)),.029 if s>.5 else .02,m,u)
+            if p['kind']=='nic':continue
+            for k in range(5):box('Milled lid identification',(bx-.11+k*.047,.7808,z+.18*s),(.018,.0012,.07),m['etch'],u,.0003)
+            # Fine lid ribs reinforce a manufactured surface, not coolant paths.
+            for sz in [-1,1]:box('Lid milled shoulder',(bx,.776,z+sz*s*.24),(sw*.43,.015,.018),m['bright'],u,.005)
     else:
         for x in [-2.2,2.2]:
             for z in [-4.2,-2.1,0,2.1,4.2]:
                 box('Folded service edge',(x,.035,z),(.1,.045,.52),m['bright'],u,.015)
                 screw((x,.065,z),.032,m,u)
         h100_chassis_detail(m,u)
-    # Actual manufactured heat-sink fins over existing NIC footprints (not new NICs).
-    if accel!='h100':
-        for x in LAY['nvl']['front'][accel]['cageX']:
-            for j in range(7):box('NIC precision fin',(x-.126+j*.042,.40,3.3),(.015,.11,.47),m['shell'],u,.004)
+    # The ConnectX NICs are cold-plated (SemiAnalysis; Lenovo LP2357), so no NIC heat-sink fins are authored any more.
 
 def h100_chassis_detail(m,u):
     # DGX H100 (8U): detail on the large plain sheet-metal planes. Pressed
@@ -443,7 +444,7 @@ def rack_front_finish(accel):
     # The free units over the management switches (1U cable manager, then blanking panels: rack.js, ASSUMPTIONS
     # 'rack-elevation-fill') lift to the power shelves' light finish (#1b base to about the shelves' #3b-at-2.4), so the top
     # of the rack reads as a closed light band instead of a dark cavity. No PSU or device is drawn there.
-    lift={'ps':2.4,'compute':1.8,'switch':1.35,'mgmt':1.35,'blank':5.5}
+    lift={'ps':1.15,'compute':1.15,'switch':1.15,'mgmt':1.35,'blank':2.2}
     RK=LAY['rack'];done=set()
     for o in bpy.context.scene.objects:
         if o.type!='MESH':continue
@@ -457,8 +458,8 @@ def rack_front_finish(accel):
             if mat.name.startswith('Snap-in blanking panel') or mat.name.startswith('Brush-strip cable manager'):k=lift['blank']
             elif accel!='h100' and len(o.data.materials)>=6 and abs((max(v.co.x for v in o.data.vertices)-min(v.co.x for v in o.data.vertices))-.44)<.002:
                 zmin=min((o.matrix_world@v.co).z for v in o.data.vertices)
-                row=int((zmin-RK['base'])/RK['pitch']+.5)
-                if 0<=row<len(RK['layout']):k=lift.get(RK['layout'][row])
+                ys=RK['rowY'][accel];row=min(range(len(ys)),key=lambda i:abs(ys[i]-RK['pitch']*.49-zmin))
+                if abs(ys[row]-RK['pitch']*.49-zmin)<RK['pitch']*.6:k=lift.get(RK['layout'][row])
             if k:lift_image(img,k);done.add(img.name)
     # Near-black cabinet and tray-side finishes (0.04-0.09 albedo) melted into the dark stage: lift them to about 0.15,
     # keeping their hue. Cables, hoses and named parts keep their colors.
@@ -555,12 +556,12 @@ def rack_hardware(accel,m):
     if accel!='h100':
         # rows follow src/scenes/nvl72-layout.js (references/rack-tray-layout.json): ps 0-3, compute 4-11, switch 12-20, compute 21-30, ps 31-34, mgmt 35-36
         RK=LAY['rack']
+        # GB200/GB300 trays carry their own champagne (compute, switch) or black (shelf) handles (rack.js serviceFace); only Vera
+        # Rubin's compute trays get the folded service handles
         for i in range(35):
-            if i in [RK['switchPulled'],RK['pulled']]:continue  # pulled trays; the management switches (35, 36) have no tray handles
-            # the switch trays already have their gold bent pull handles (rack.js serviceFace), at nearly the same x: a second
-            # folded handle on top of one shared its -x face with it (the coplanar gate's long-standing REFERENCE_rack-gb200_0037)
-            if RK['layout'][i]=='switch':continue
-            y=RK['base']+i*RK['pitch']+RK['pitch']/2
+            if accel!='rubin' or RK['layout'][i]!='compute':continue
+            if i in [RK['switchPulled'],RK['pulled']]:continue  # pulled trays
+            y=RK['rowY'][accel][i]
             for x in [-.205,.185]:
                 box('Folded service handle',(x,y,.485),(.009,.026,.013),m['bright'],u,.003)
 

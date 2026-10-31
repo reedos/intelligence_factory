@@ -40,12 +40,13 @@ export function finishCompute(scene, finish) {
 
 // Folded tray lip, thin nickel cover with an inset seam, and captive heads.
 // The original cold-plate footprint and coolant fittings remain authoritative.
-export function coldPlateDetail(B, F, x, y, z, size, heavy) {
-  rbox(B, size, 0.08, size, F.copper, x, y, z, { r: 0.22 });
-  rbox(B, size * 0.86, 0.012, size * 0.86, F.recess, x, y + 0.048, z, { r: 0.2 });
-  rbox(B, size * 0.8, 0.06, size * 0.8, F.satin, x, y + 0.07, z, { r: 0.2 });
+export function coldPlateDetail(B, F, x, y, z, size, heavy, depth = size) {
+  const d = depth, s = Math.min(size, d);
+  rbox(B, size, 0.08, d, F.copper, x, y, z, { r: 0.22 });
+  rbox(B, size - s * 0.14, 0.012, d - s * 0.14, F.recess, x, y + 0.048, z, { r: 0.2 });
+  rbox(B, size - s * 0.2, 0.06, d - s * 0.2, F.satin, x, y + 0.07, z, { r: 0.2 });
   if (heavy) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const px = x + sx * size * 0.32, pz = z + sz * size * 0.32;
+    const px = x + sx * (size / 2 - s * 0.18), pz = z + sz * (d / 2 - s * 0.18);
     B.cyl(0.023, 0.006, F.graphite, px, y + 0.103, pz, 12);
     B.box(0.023, 0.002, 0.005, F.satin, px, y + 0.107, pz);
   }

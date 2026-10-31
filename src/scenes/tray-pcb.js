@@ -13,6 +13,7 @@
 // clear; nothing runs through a hole, pad, package or a part tray.js models on the
 // board, nothing crosses on its own layer, and everything keeps a 3 px clearance.
 import { trayPackage } from './gpu-package.js';
+import { NVL_BOARD, NVL_BOARD_X, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_PDB, NVL_FRONT, NVL_ZF } from './nvl-tray-layout.js';
 import * as THREE from 'three';
 import { Clearance, segsOf, pointSeg } from './pcb-check.js';
 import { TEX } from '../app/render-quality.js';
@@ -49,91 +50,75 @@ function smdFramePart(L, x, z, w, d, g, id) {
 const part = (L, id, x, z, w, d, more = {}) => L.parts.push({ id, kind: 'part', x, z, w, d, ...more });
 
 function nvlLayout(accel) {
-  const L = base(), PKG = trayPackage(accel);
-  for (const bx of [-1.1, 1.1]) {
-    const s = Math.sign(bx), X = u => bx + s * u, side = bx < 0 ? 'left' : 'right';
-    L.boards.push({ x: bx, z: -0.35, w: 2.0, d: 5.8 });
-    const cz = 1.75;
-    // Grace with its decoupling frame (tray.js smdFrame .58, gap .05) and LPDDR5X either side
-    L.pkgs.push({ x: bx, z: cz, w: 0.62, d: 0.62, ref: bx < 0 ? 'U1' : 'U2', fan: 1, m: 0.005 });
-    smdFramePart(L, bx, cz, 0.58, 0.58, 0.05, `Grace ${side} decoupling`);
-    for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) {
-      const lz = cz - 0.36 + i * 0.24;
-      L.pkgs.push({ x: bx + sd * 0.55, z: lz, w: 0.16, d: 0.2, ref: `U${30 + i + (sd > 0 ? 4 : 0)}`, fan: 0, m: 0.008 });
-      smdRowPart(L, [bx + sd * 0.655, lz - 0.04], [bx + sd * 0.655, lz + 0.04], false, `LPDDR bypass ${side}`);
-      // memory channel: Grace's edge to each package, on an inner layer under the decoupling row
-      const mz = Math.max(cz - 0.3, Math.min(cz + 0.3, lz));
-      L.buses.push({ id: `LPDDR ${side} ${sd}${i}`, pts: [[bx + sd * 0.3, mz], [bx + sd * 0.5, mz]], pairs: 4, layer: 'in' });
+  // GB200/GB300 (nvl-tray-layout.js, after NVIDIA's DGX GB top view): two superchip boards across the rear half, each with its
+  // two GPUs in a row at the rear edge, its Grace centered ahead of them with sixteen LPDDR5X packages, and its two NICs on
+  // mezzanines ahead of Grace; the front I/O bays' cage boards and the BMC board at the front.
+  const L = base(), PKG = trayPackage(accel), B = NVL_BOARD, ultra = accel === 'gb300';
+  const c2cSide = gx => Math.sign((gx < 0 ? NVL_BOARD_X[0] : NVL_BOARD_X[1]) - gx);
+  for (const bx of NVL_BOARD_X) L.boards.push({ x: bx, z: (B.z0 + B.z1) / 2, w: B.w, d: B.z1 - B.z0 });
+  NVL_CPU.forEach(([cx, cz], i) => {
+    const side = cx < 0 ? 'left' : 'right', s = Math.sign(cx);
+    // Grace with its decoupling frame (tray.js smdFrame .58, gap .05), the sixteen LPDDR5X packages and their bypass rows
+    L.pkgs.push({ x: cx, z: cz, w: 0.62, d: 0.62, ref: i ? 'U2' : 'U1', fan: 1, m: 0.005 });
+    smdFramePart(L, cx, cz, 0.58, 0.58, 0.05, `Grace ${side} decoupling`);
+    let n = 0;
+    for (const sd of [-1, 1]) NVL_LPDDR.dx.forEach((dx, c) => NVL_LPDDR.dz.forEach(dz => {
+      L.pkgs.push({ x: cx + sd * dx, z: cz + dz, w: NVL_LPDDR.w, d: NVL_LPDDR.d, ref: `U${30 + n++ + i * 16}`, fan: 0, m: 0.006 });
+      // memory channel: Grace's side edge to the inner column, on an inner layer under the decoupling row (the outer column's
+      // channels run deeper in the stack, not drawn)
+      if (c === 0) L.buses.push({ id: `LPDDR ${side} ${sd} ${dz}`, pts: [[cx + sd * 0.29, cz + dz], [cx + sd * 0.43, cz + dz]], pairs: 4, layer: 'in' });
+    }));
+    for (const sd of [-1, 1]) for (const dz of NVL_LPDDR.dz) smdRowPart(L, [cx + sd * 0.76, cz + dz - 0.04], [cx + sd * 0.76, cz + dz + 0.04], false, `LPDDR bypass ${side}`);
+    // C2C to each of its GPUs: out of Grace's rear edge 0.12 toward the GPU on an inner layer under the decoupling row, up a via,
+    // one diagonal on top, in through the open slot of the GPU's regulator row, down a via at the package's front edge
+    for (const [gx, gz] of NVL_GPU.filter(([gx]) => Math.sign(gx) === s)) {
+      const a = Math.sign(gx - cx) * 0.12, b = c2cSide(gx) * 0.24;
+      L.buses.push({ id: `C2C ${side} to ${gx}`, pts: [[cx + a, cz - 0.25], [cx + a, -2.24], [gx + b, -2.32], [gx + b, -2.51], [gx + b, gz + 0.3]], pairs: 8, layers: ['in', 'top', 'top', 'in'] });
     }
-    for (const [k, gz] of [0.2, -1.55].entries()) {
-      const g = `GPU ${side} ${k ? 'rear' : 'front'}`;
-      L.pkgs.push({ x: bx, z: gz, w: PKG.substrate.w, d: PKG.substrate.d, ref: `U${3 + k + (bx > 0 ? 2 : 0)}`, fan: 1, m: 0.005 });
-      // VRM ring: inductors with their power stages (tray.js), the controller, a ring of caps and the decoupling rows
-      const ring = [];
-      for (let i = 0; i < 8; i++) for (const sx of [-1, 1]) ring.push([bx + sx * 0.72, gz - 0.42 + i * 0.12, -sx * 0.1, 0]);
-      for (let i = 0; i < 7; i++) if (i !== 3) ring.push([bx - 0.36 + i * 0.12, gz - 0.62, 0, 0.1]);   // a channel on the centerline for NVLink
-      for (const [x, z, dx, dz] of ring) {                      // power stage beside each inductor, toward the package
-        L.vrms.push({ x, z, w: 0.1, d: 0.09 });
-        part(L, `${g} power stage`, x + dx, z + dz, 0.06, 0.06, { land: true });
-      }
-      part(L, `${g} controller`, bx + 0.6, gz - 0.62, 0.08, 0.08, { land: true });
-      for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; if (Math.sin(a) < 0 && Math.abs(Math.cos(a)) * 0.56 < 0.08) continue; part(L, `${g} cap ring`, bx + Math.cos(a) * 0.56, gz + Math.sin(a) * 0.56, 0.02, 0.02); }
-      for (const [gg] of [[0.03], [0.05]]) {
-        smdRowPart(L, [bx - 0.46, gz + 0.475 + gg], [bx + 0.46, gz + 0.475 + gg], true, `${g} decoupling`);
-        for (const sx of [-1, 1]) smdRowPart(L, [bx + sx * (0.475 + gg), gz - 0.44], [bx + sx * (0.475 + gg), gz + 0.46], false, `${g} decoupling`);
-      }
-      for (let i = 0; i < 8; i++) for (const sx of [-1, 1]) smdRowPart(L, [bx + sx * 0.565, gz - 0.44 + i * 0.12], [bx + sx * 0.565, gz - 0.4 + i * 0.12], false, `${g} bypass`);
-      L.pours.push({ x: bx - 0.72, z: gz, w: 0.12, d: 1.05 }, { x: bx + 0.72, z: gz, w: 0.12, d: 1.05 }, { x: bx - 0.27, z: gz - 0.64, w: 0.38, d: 0.16 }, { x: bx + 0.27, z: gz - 0.64, w: 0.38, d: 0.16 });
-      // cold-plate mounting holes at the package corners, outside the regulator ring
-      for (const sx of [-1, 1]) { L.holes.push([bx + sx * 0.6, gz + 0.6, 0.018]); L.holes.push([bx + sx * 0.62, gz - 0.75, 0.018]); }
-    }
-    // Buses, one interface per channel (design rules: short and direct, a via only at the escape and the connector,
-    // nothing under a regulator, mirror-symmetric boards). NVLink leaves every GPU the same way: out of the package's
-    // rear edge on an inner layer, up a via just outside it, then on top through the channel in the regulator row.
-    const ch = 0.8325;                                        // the outboard channel: between the VRM column and the edge holes
-    // front GPU: one turn between the GPUs, then straight back along the outboard channel to the outer connector
-    L.buses.push({ id: `NVLink ${side} front`, pts: [[bx, -0.1], [bx, -0.36], [bx, -0.62], [bx + s * 0.08, -0.7], [X(ch) - s * 0.08, -0.7], [X(ch), -0.78], [X(ch), -3.08]], pairs: 8,
-      layers: ['in', 'top', 'top', 'top', 'top', 'top'] });
-    L.conns.push({ x: X(ch), z: -3.12, w: 0.12, d: 0.05, ref: `J${s > 0 ? 22 : 20}` });
-    // rear GPU: straight back to the inner connector behind it
-    L.buses.push({ id: `NVLink ${side} rear`, pts: [[bx, -1.85], [bx, -2.11], [bx, -3.08]], pairs: 8, layers: ['in', 'top'] });
-    L.conns.push({ x: bx, z: -3.12, w: 0.12, d: 0.05, ref: `J${s > 0 ? 23 : 21}` });
-    // C2C to the front GPU on the centerline: vias under Grace's and the GPU's decoupling rows, top layer between
-    L.buses.push({ id: `C2C ${side} front`, pts: [[X(0.08), 1.45], [X(0.08), 1.3], [X(0.08), 0.86], [X(0.08), 0.66]], pairs: 14, layers: ['in', 'top', 'in'] });
-    // C2C to the rear GPU: out of Grace's inboard rear corner, back along the inboard channel, in at the rear GPU's front edge
-    const cin = 0.835;                                         // the inboard channel, between the 12 V bar and the VRM column
-    L.buses.push({ id: `C2C ${side} rear`, pts: [[X(-0.24), 1.46], [X(-0.24), 1.22], [X(-cin) + s * 0.05, 1.17], [X(-cin), 1.12], [X(-cin), -0.67], [X(-cin) + s * 0.05, -0.72], [X(-0.2) - s * 0.06, -0.72], [X(-0.2), -0.78], [X(-0.2), -0.93], [X(-0.2), -1.25]],
-      pairs: 6, layers: ['in', 'top', 'top', 'top', 'top', 'top', 'top', 'top', 'in'] });
-    // Grace to the NIC mezzanines (PCIe), to a board-to-board connector at the front edge
-    L.buses.push({ id: `PCIe ${side} NIC`, pts: [[bx + 0.15, 2.05], [bx + 0.15, 2.18], [bx + 0.15, 2.3]], pairs: 8, layers: ['in', 'top'] });
-    L.conns.push({ x: bx + 0.15, z: 2.34, w: 0.16, d: 0.04, ref: `J${s > 0 ? 25 : 24}` });
-    // 12 V: one copper bar along the board's inboard edge, in its own channel (tray.js barX)
-    part(L, `12 V bar ${side}`, s * 0.15, -0.975, 0.08, 5.75);
-    for (const z of [-3.0, -1.0, 1.0, 2.45]) L.holes.push([X(0.93), z, 0.02]);   // edge holes on the outboard edge only
-    for (let i = 0; i < 10; i++) L.tps.push([X(0.9), -2.8 + i * 0.5, s]);
-  }
-  // NIC mezzanine boards and the front cage boards
-  const ultra = accel === 'gb300';
-  const mezz = ultra ? [[0.45, 0.92], [1.45, 0.92]] : [0.2, 0.7, 1.2, 1.7].map(x => [x, 0.42]);
-  mezz.forEach(([x, w], i) => {
-    L.boards.push({ x, z: 3.315, w, d: 0.93 });
-    L.conns.push({ x, z: 2.9, w: w * 0.5, d: 0.06, ref: `J${10 + i}` });
-    for (const sx of [-1, 1]) for (const z of [2.9, 3.73]) L.holes.push([x + sx * (w / 2 - 0.04), z, 0.014]);
   });
-  for (const x of [0.2, 0.7, 1.2, 1.7]) {
-    L.pkgs.push({ x, z: 3.3, w: 0.26, d: 0.26, ref: '', fan: 2, m: 0.02, hidden: true });
-    smdRowPart(L, [x - 0.12, 3.03], [x + 0.12, 3.03], true, 'NIC bypass');
-    smdRowPart(L, [x + 0.19, 3.1], [x + 0.19, 3.5], false, 'NIC bypass');
-    L.buses.push({ id: `NIC ${x} out`, pts: [[x, 3.44], [x, 3.66]], pairs: 8 });
-    L.buses.push({ id: `NIC ${x} host`, pts: [[x - 0.05, 3.16], [x - 0.05, 2.96]], pairs: 8, layer: 'in' });
-    L.conns.push({ x, z: 3.93, w: 0.15, d: 0.075, ref: '' });
-    L.buses.push({ id: `cage ${x}`, pts: [[x, 3.97], [x, 4.4]], pairs: 8 });
+  NVL_GPU.forEach(([gx, gz], i) => {
+    const g = `GPU ${i + 1}`, skip = c2cSide(gx) > 0 ? 5 : 1;
+    L.pkgs.push({ x: gx, z: gz, w: PKG.substrate.w, d: PKG.substrate.d, ref: `U${3 + i}`, fan: 1, m: 0.005 });
+    // the regulator row across the package's front edge (tray.js): inductors, power stages toward the package, the controller
+    for (let k = 0; k < 7; k++) {
+      if (k === skip) continue;
+      const x = gx - 0.36 + k * 0.12, z = gz + 0.62;
+      L.vrms.push({ x, z, w: 0.1, d: 0.09 });
+      part(L, `${g} power stage`, x, z - 0.085, 0.06, 0.05, { land: true });
+    }
+    part(L, `${g} controller`, gx - c2cSide(gx) * 0.42, gz + 0.62, 0.08, 0.08, { land: true });
+    for (const gg of [0.03, 0.05]) for (const sx of [-1, 1]) smdRowPart(L, [gx + sx * (PKG.substrate.w / 2 + gg), gz - 0.38], [gx + sx * (PKG.substrate.w / 2 + gg), gz + 0.38], false, `${g} decoupling`);
+    // NVLink: out of the rear edge on an inner layer, a via just outside the package, then straight back on top into the
+    // connector behind it at the board's rear edge
+    L.buses.push({ id: `NVLink ${g}`, pts: [[gx, gz - 0.3], [gx, gz - 0.5], [gx, -3.6]], pairs: 8, layers: ['in', 'top'] });
+    L.conns.push({ x: gx, z: -3.64, w: 0.16, d: 0.05, ref: `J${20 + i}` });
+    // cold-plate mounting holes behind the package, either side of the NVLink run
+    for (const sx of [-1, 1]) L.holes.push([gx + sx * 0.3, -3.5, 0.018]);
+  });
+  // NICs: each on a mezzanine (GB200) or two to an IO board (GB300) ahead of Grace, its host PCIe from Grace's front edge to a
+  // board-to-board connector just behind it
+  const mezz = ultra ? NVL_BOARD_X.map(bx => [bx, 1.3]) : NVL_NIC.map(([x]) => [x, 0.42]), nz = NVL_NIC[0][1];
+  mezz.forEach(([x, w]) => L.boards.push({ x, z: nz, w, d: 0.4, module: true }));
+  NVL_NIC.forEach(([nx], i) => {
+    const l = NVL_NIC_LINK[i], cz = NVL_CPU[0][1];
+    L.buses.push({ id: `PCIe NIC ${i + 1}`, pts: [[l.escapeX, cz + 0.25], [l.escapeX, l.viaZ], [l.connX, l.endZ]], pairs: 8, layers: ['in', 'top'] });
+    L.conns.push({ x: l.connX, z: l.connZ, w: 0.16, d: 0.04, ref: `J${10 + i}` });
+  });
+  // 12 V: the RapidLock lugs at each board's front edge, a pour under them (the plane runs on inner layers to the regulators)
+  for (const bx of NVL_BOARD_X) {
+    for (const dx of [-0.12, 0.12]) part(L, '12 V lug', bx + dx, NVL_PDB.lugZ, 0.1, 0.08);
+    L.pours.push({ x: bx, z: NVL_PDB.lugZ, w: 0.5, d: 0.08 });
   }
-  const cage = ultra ? [[0.45, 0.92], [1.45, 0.92]] : [[0.95, 1.96]];
-  for (const [x, w] of cage) {
-    L.boards.push({ x, z: 4.165, w, d: 0.61 });
-    for (const sx of [-1, 1]) for (const z of [3.92, 4.41]) L.holes.push([x + sx * (w / 2 - 0.04), z, 0.014]);
+  for (const sx of [-1, 1]) {
+    for (const z of [-3.55, -2.2, -1.45]) L.holes.push([sx * 1.95, z, 0.02]);            // edge holes on the outboard edges
+    for (const z of [-2.2, -1.9, -1.6, -1.3, -1.0]) L.tps.push([sx * 0.14, z, sx]);
   }
+  // the front: each bay's cage board, the BMC board
+  for (const bx of NVL_FRONT[accel].bays) {
+    L.boards.push({ x: bx, z: NVL_ZF - 0.36, w: 1.2, d: 0.62 });
+    for (const sx of [-1, 1]) for (const z of [NVL_ZF - 0.6, NVL_ZF - 0.12]) L.holes.push([bx + sx * 0.56, z, 0.014]);
+  }
+  L.boards.push({ x: 0.65, z: NVL_ZF - 0.45, w: 0.3, d: 0.8 });
   return L;
 }
 // DGX H100 (tray.js DGX): two decks overlap in plan, the GPU tray's HGX baseboard over the motherboard tray. The

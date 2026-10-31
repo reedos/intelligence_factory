@@ -62,8 +62,9 @@ def enhance(accel,m,box,cylinder,material):
     # Existing switch inspection tray: socket retainers, passives and board
     # alignment markings add detail without changing the two/four ASIC census.
     if not h100:
-        sy=LAY['rack']['base']+LAY['rack']['switchPulled']*U+U/2;sz=.615   # NVL72 opened switch tray, row 16 (nvl72-layout.js)
-        sites=[(-.10,-.12),(.10,-.12),(-.10,.06),(.10,.06)] if rubin else [(-.11,-.08),(.11,-.08)]
+        # the NVL72 opened switch tray, as rack.js opened it (rack-tray-layout.json rack.switchTray): its rows y, center z and depth
+        ST=LAY['rack']['switchTray'][accel];sy=ST['y'];sz=ST['z'];rear=sz-ST['depth']/2
+        sites=[(-.10,-.12),(.10,-.12),(-.10,.06),(.10,.06)] if rubin else [(-.11,rear+.2-sz),(.11,rear+.2-sz)]
         for x,dz in sites:
             frame('switch socket outline',x,sy-.009,sz+dz,.112,.112)
             for s in [-1,1]:
@@ -78,8 +79,8 @@ def enhance(accel,m,box,cylinder,material):
                     b('switch VRM inductor',(vx,sy-.004,vz),(.012,.010,.012),m['graphite'])
                     b('switch VRM crown',(vx,sy+.0015,vz),(.009,.001,.009),m['shell'],0)
                 tube('switch coolant connection',[(x+side*.025,sy+.021,sz+dz),
-                    (x+side*.025,sy+.030,sz+dz-.055),(x+side*.025,sy+.030,sz-.33),
-                    (side*.185,sy+.023,sz-.39),(side*.185,sy+.023,sz-.45)],.0035,hose)
+                    (x+side*.025,sy+.030,sz+dz-.055),(x+side*.025,sy+.030,rear+.12),
+                    (side*.185,sy+.023,rear+.06),(side*.185,sy+.023,rear)],.0035,hose)
                 cylinder('Inspection switch tube gland',(x+side*.025,sy+.021,sz+dz),.006,.009,m['bright'],1)
             for k in range(5):b('switch plate etch',(x-.012+k*.006,sy+.0192,sz+dz+.018),(.002,.0003,.009),m['etch'],0)
         control_board('switch power distribution',0,sy-.010,sz+.16,.35,.090)
@@ -95,16 +96,16 @@ def enhance(accel,m,box,cylinder,material):
             for dz in [.265,.285,.325,.355]:
                 passives(x,sy-.007,sz+dz,.025,7)
         for side in [-1,1]:
-            for k in range(12):passives(side*.187,sy-.009,sz-.28+k*.030,.018,5)
+            for k in range(12):passives(side*.187,sy-.009,rear+.17+k*.030,.018,5)
             b('control harness socket',(side*.053,sy-.003,sz+.35),(.032,.012,.013),m['graphite'])
             for k in range(8):b('control harness contact',(side*.053-.012+k*.0035,sy+.0035,sz+.35),(.001,.001,.007),m['bright'],0)
         for side in [-1,1]:
             # Rear blind-mate banks are electrical, with no optical receptacles.
             for x in [side*.055,side*.115,side*.175]:
-                b('NVLink blind mate bank',(x,sy-.003,sz-.342),(.045,.018,.042),m['graphite'])
-                for k in range(9):b('rear electrical contact',(x-.016+k*.004,sy-.001,sz-.365),(.0015,.009,.004),m['bright'],0)
-            tube('switch power harness',[(side*.012,sy+.013,sz-.45),(side*.020,sy+.018,sz-.29),
+                b('NVLink blind mate bank',(x,sy-.003,rear+.108),(.045,.018,.042),m['graphite'])
+                for k in range(9):b('rear electrical contact',(x-.016+k*.004,sy-.001,rear+.085),(.0015,.009,.004),m['bright'],0)
+            tube('switch power harness',[(side*.012,sy+.013,rear),(side*.020,sy+.018,rear+.16),
                 (side*.023,sy+.022,sz+.08),(side*.05,sy+.011,sz+.16)],.004,power)
-            for z,y in [(sz-.43,sy+.015),(sz+.15,sy+.012)]:cylinder('Inspection DC conductor sleeve',(side*.012 if z<sz else side*.048,y,z),.0048,.012,pos if side>0 else neg,1,'z')
-            b('switch power input',(side*.012,sy+.008,sz-.45),(.021,.017,.025),m['graphite'])
-            b('switch QD block',(side*.185,sy+.019,sz-.445),(.032,.026,.023),m['shell'])
+            for z,y in [(rear+.02,sy+.015),(sz+.15,sy+.012)]:cylinder('Inspection DC conductor sleeve',(side*.012 if z<sz else side*.048,y,z),.0048,.012,pos if side>0 else neg,1,'z')
+            b('switch power input',(side*.012,sy+.008,rear),(.021,.017,.025),m['graphite'])
+            b('switch QD block',(side*.185,sy+.019,rear+.005),(.032,.026,.023),m['shell'])

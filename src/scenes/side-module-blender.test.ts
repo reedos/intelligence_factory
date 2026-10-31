@@ -936,13 +936,16 @@ describe('module level NIC side', () => {
       expect(r?.engine, `${f.route.id}: ${s}`).toBe(1);
     }
   });
-  it('H100 and Rubin draw the same module at both ends; the switch side is unchanged', () => {
-    for (const id of ['h100', 'rubin']) {
+  it('H100 draws the same module at both ends; the Rubin NIC end is its 800G single-port (type unpublished); the switch side is unchanged', () => {
+    for (const id of ['h100']) {
       const a = buildSide(id, 'switch'), b = buildSide(id, 'nic');
       expect(b.variant.lid).toBe(a.variant.lid);
       expect(b.dataFlows.map((f: any) => f.route.lanes)).toEqual(a.dataFlows.map((f: any) => f.route.lanes));
       expect(b.variant.tier.lanes).toBe(8);
     }
+    // Vera Rubin's tray seats eight single-port modules, two per GPU, for its 1.6 Tb/s per GPU (audit 10/30/2026): 800G each
+    const r = buildSide('rubin', 'nic');
+    expect(r.variant.lid).toBe('OSFP 800G'); expect(r.variant.tier.lanes).toBe(4); expect(r.variant.tier.ports).toBe(1);
     const sw = buildSide('gb300', 'switch');
     expect(sw.variant.lid).toBe(switchLabel((ACCELERATORS as any).gb300)); expect(sw.variant.tier.lanes).toBe(8);
   });

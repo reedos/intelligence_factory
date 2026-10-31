@@ -38,16 +38,25 @@ def enhance(kind,accel,m,box,cylinder,p3,material):
             # The free units over the management switches hold only blanking panels, so through the open (+x) side the
             # top bay read as an empty dark cavity. Close it with the same titanium side panel as the far side, over the
             # tray depth only: the A/B feed whips behind the trays (z < -0.435, rack.js FEED) stay in view.
-            RK=LAY['rack'];y0=RK['base']+len(layout)*RK['pitch'];y1=2.236
+            RK=LAY['rack'];y0=RK['usedTop'][accel];y1=2.236
             box('Top bay side cover reveal',(.315,(y0+y1)/2,.015),(.012,y1-y0,.9),dark,1,.004)
             box('Top bay titanium side panel',(.324,(y0+y1)/2,.015),(.010,y1-y0-.012,.884),titanium,1,.004)
-            # One bezel finish per tray kind, so the NVL72 front reads as bands from across the room: light power
-            # shelves, satin compute trays, darker NVLink switch trays (and the two management switches).
-            bezel={'ps':material('Power shelf bezel light satin',(.60,.62,.63),.55,.46),
-                   'compute':material('Compute tray bezel satin aluminum',(.44,.49,.54),.6,.42)}
+            # One bezel finish per tray kind, as NVIDIA's DGX GB200 and GB300 rack figures show them: champagne compute and NVLink
+            # switch trays, black power shelves (and management switches). Vera Rubin's faces are not published: satin.
+            champagne=material('Compute tray bezel champagne',(.30,.255,.17),.62,.42)
+            bezel={'ps':material('Power shelf bezel black',(.02,.022,.025),.4,.5),
+                   'compute':champagne if accel!='rubin' else material('Compute tray bezel satin aluminum',(.44,.49,.54),.6,.42),
+                   'switch':champagne if accel!='rubin' else titanium}
+            ys=LAY['rack']['rowY'][accel]
             for i in range(36):
                 if i in [LAY['rack']['switchPulled'],LAY['rack']['pulled']]:continue
-                y=LAY['rack']['base']+i*LAY['rack']['pitch']+LAY['rack']['pitch']/2
+                if accel=='rubin' and layout[i]=='ps':
+                    # a 3RU 110 kW shelf spans two rows
+                    if i%2:continue
+                    front_frame('Service tray machined bezel',0,ys[i]+LAY['rack']['pitch']*.75,.479,.444,3*.039+2*.0054,.0045,1,bezel['ps'])
+                    for x in [-.24,.24]:front_frame('Captive recessed latch',x,ys[i]+LAY['rack']['pitch']*.75,.490,.021,.029,.003,1,trim)
+                    continue
+                y=ys[i]
                 # NVLink switch trays keep a plain face with their gold pull handles (rack.js serviceFace): no pressed louvers,
                 # so up close they no longer read as the same grille as the compute trays.
                 front_frame('Service tray machined bezel',0,y,.479,.444,.039,.0045,1,bezel.get(layout[i],titanium))
@@ -62,39 +71,39 @@ def enhance(kind,accel,m,box,cylinder,p3,material):
         if accel=='rubin':return  # purpose-built modular bay hardware is authored in build-compute.py
         u=.1
         if accel!='h100':
-            # Visible machined runners frame the board field, leaving the original
-            # coolant tubes and six processor plates unobstructed.
+            # Visible machined runners frame the board field, leaving the coolant tubes and the processor plates unobstructed.
+            T=LAY['nvl']['tray'];ZF=T['D']/2
             for x in [-2.14,2.14]:
-                box('Chassis titanium runner',(x,.37,0),(.11,.12,8.77),titanium,u,.035)
-                for z in [-3.75,-2.0,0,2,3.75]:box('Runner recessed retention pad',(x,.439,z),(.065,.006,.28),dark,u,.01)
-            for x in [-1.1,1.1]:
-                for z,s in [(1.75,.66),(.2,.9),(-1.55,.9)]:
-                    # Broad sculpted shoulders create large reflections at the
-                    # overview distance without hiding the coolant fittings.
-                    for side in [-1,1]:box('Cold plate forged shoulder',(x+side*s*.32,.751,z),(s*.13,.075,s*.72),titanium,u,.030)
+                box('Chassis titanium runner',(x,.37,0),(.11,.12,T['D']-.23),titanium,u,.035)
+                for z in [-3.2,-1.6,0,1.6,3.2]:box('Runner recessed retention pad',(x,.439,z),(.065,.006,.28),dark,u,.01)
+            for p in LAY['nvl']['plates']:
+                if p['kind']=='nic':continue
+                s=min(p['w'],p['d'])
+                # Broad sculpted shoulders create large reflections at the overview distance without hiding the coolant fittings.
+                for side in [-1,1]:box('Cold plate forged shoulder',(p['x']+side*p['w']*.32,.751,p['z']),(p['w']*.13,.075,p['d']*.72),titanium,u,.030)
+            # The eight dual-rotor fan modules (tray.js NVL_FANS): a molded lip round each rotor face and the cartridge bezel.
             molded=material('Hero molded fan bezel',(.022,.025,.029),0,.55)
-            for i in range(6):
-                x=-1.71+i*.76
-                ring('Fan inlet molded lip',(x,.20,2.748),.147,.012,u,molded)
-                front_frame('Removable fan cartridge bezel',x,.20,2.733,.375,.354,.025,u)
+            for f in LAY['nvl']['fans']:
+                x,z,fy=f['x'],f['z'],.03+f['h']/2
+                for side in [-1,1]:ring('Fan inlet molded lip',(x,fy,z+side*(f['d']/2+.002)),.165,.012,u,molded)
+                front_frame('Removable fan cartridge bezel',x,fy,z+f['d']/2-.012,f['w']-.01,f['h']-.012,.025,u)
                 for sx in [-1,1]:
-                    for sy in [-1,1]:cylinder('Fan captive corner',(x+sx*.151,.20+sy*.137,2.758),.017,.012,trim,u,'z')
-            # Four existing E1.S drive sleds get real service faces and cooling ribs.
+                    for sy in [-1,1]:cylinder('Fan captive corner',(x+sx*(f['w']/2-.035),fy+sy*(f['h']/2-.04),z+f['d']/2+.008),.017,.012,trim,u,'z')
+            # The four fitted E1.S sleds (bays 0, 2, 4, 6) get service faces and cooling ribs.
             FR=LAY['nvl']['front'][accel];DV=FR['drives']
-            for x in DV['x']:
-                front_frame('Drive sled face',x,DV['y'],4.468,DV['w']+.002,DV['h']-.01,.019,u)
-                box('Drive release paddle',(x,DV['y'],4.485),(.13,.22,.018),ceramic,u,.018)
-                for z in [3.49,3.67,3.85,4.03,4.21]:box('Drive shell rib',(x,.376,z),(DV['w']-.027,.015,.028),titanium,u,.006)
-            # Four existing OSFP cages with an open folded front frame. Each holds a
-            # seated module (native nose, pull tab and printed lid), so the cage no
-            # longer carries a separate pull loop across the module's nose.
+            for i in DV['fitted']:
+                x=DV['x'][i]
+                front_frame('Drive sled face',x,DV['y'],ZF+.012,DV['w']+.002,DV['h']-.01,.016,u)
+                box('Drive release paddle',(x,DV['y']-.06,ZF+.022),(DV['w']*.7,.12,.014),ceramic,u,.012)
+                for k in range(5):box('Drive shell rib',(x,DV['y']+DV['h']/2+.006,DV['z']-DV['d']/2+.15+k*.2),(DV['w']-.027,.012,.028),titanium,u,.005)
+            # The four OSFP cages with an open folded front frame. Each holds a seated module (native nose, pull tab and printed lid).
             OS=LAY['osfp']
             for x in FR['cageX']:
-                front_frame('Folded OSFP cage mouth',x,FR['cageY'],4.52,OS['cageW'],OS['cageH']+.016,.014,u,trim)
-                for sx in [-1,1]:box('OSFP insertion guide',(x+sx*(OS['cageW']/2+.007),FR['cageY'],4.21),(.014,OS['cageH'],.47),titanium,u,.005)
-            # Substantial perimeter treatment over the existing DPU package.
+                front_frame('Folded OSFP cage mouth',x,FR['cageY'],ZF+.006,OS['cageW'],OS['cageH']+.016,.014,u,trim)
+                for sx in [-1,1]:box('OSFP insertion guide',(x+sx*(OS['cageW']/2+.007),FR['cageY'],FR['cageZ']),(.014,OS['cageH'],.47),titanium,u,.005)
+            # A machined edge either side of each BlueField-3's heat sink (tray.js: the sink at x - 0.1, z ZF - 1.05).
             for center in FR['dpuX']:
-                for x in [center-.16,center+.16]:box('DPU thermal edge shoulder',(x,.385,3.65),(.025,.065,.58),titanium,u,.01)
+                for x in [center-.1-.275,center-.1+.275]:box('DPU thermal edge shoulder',(x,.31,ZF-1.05),(.025,.12,.58),titanium,u,.01)
         else:
             # Twelve front fan modules, four by three, two fans each behind
             # a molded bezel (DGX H100 user guide front figure).

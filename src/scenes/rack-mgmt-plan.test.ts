@@ -27,7 +27,8 @@ describe('rack management leads', () => {
   it('each lead ends at a jack on its own tray', () => {
     for (const l of planMgmtLeads('gb200')) {
       const end = l.down[l.down.length - 1] as number[];
-      expect(Math.abs(end[1] - trayY(l.row))).toBeLessThan(0.01);
+      expect(Math.abs(end[1] - l.jack.y)).toBeLessThan(1e-9);
+      expect(Math.abs(end[1] - trayY(l.row))).toBeLessThan(0.0222);   // on its own tray's face (1U, 44.45 mm)
       expect(end[0]).toBeCloseTo(l.jack.x, 6);
     }
   });

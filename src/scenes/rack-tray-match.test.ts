@@ -37,15 +37,12 @@ const pulled = (PD: any[], kind: string) => PD.filter(p => p.id.startsWith(`pull
 function pzOf(_PD: any[]) { return 0; }
 
 describe('rack pulled compute tray matches the tray level (GB200/GB300)', () => {
-  for (const accel of ['gb200', 'gb300']) it(`${accel}: six cold plates, at the tray level's board/CPU/GPU positions`, () => {
+  for (const accel of ['gb200', 'gb300']) it(`${accel}: ten cold plates (4 GPU, 2 Grace, 4 NIC), at the tray level's positions`, () => {
     const r = rack.build(opts({ accel }));
-    const expected = tray.NVL_BOARD_X.flatMap((bx: number) => [
-      { x: bx * TRAY_UNIT, z: tray.NVL_CPU.z * TRAY_UNIT },
-      { x: bx * TRAY_UNIT, z: tray.NVL_GPU_Z[0] * TRAY_UNIT },
-      { x: bx * TRAY_UNIT, z: tray.NVL_GPU_Z[1] * TRAY_UNIT },
-    ]);
-    const z0 = r.powerDraw.find((p: any) => p.id === 'pulled-cpu-0').at[2] - expected[0].z;   // recover the tray's pz offset
-    const found = r.powerDraw.filter((p: any) => /^pulled-(cpu|gpu)-/.test(p.id)).map((p: any) => ({ x: p.at[0], z: p.at[2] - z0 }));
+    const expected = tray.NVL_COLD_PLATES.map((p: any) => ({ x: p.x * TRAY_UNIT, z: p.z * TRAY_UNIT }));
+    const cpu = tray.NVL_COLD_PLATES.findIndex((p: any) => p.kind === 'cpu');
+    const z0 = r.powerDraw.find((p: any) => p.id === `pulled-cpu-${cpu}`).at[2] - expected[cpu].z;   // recover the tray's pz offset
+    const found = r.powerDraw.filter((p: any) => /^pulled-(cpu|gpu|nic)-/.test(p.id)).map((p: any) => ({ x: p.at[0], z: p.at[2] - z0 }));
     sameSet(found, expected, `${accel} rack pulled tray`);
   });
 });
@@ -55,9 +52,10 @@ describe('the Blender hand-off file stays in step with the layout', () => {
     // @ts-ignore vite ?raw import
     const j = JSON.parse((await import('../../tools/blender/references/rack-tray-layout.json?raw')).default);
     expect(j.nvl.plates).toEqual(rack.NVL_COLD_PLATES);
-    expect(j.nvl.fanX).toEqual(tray.NVL_FAN_X);
-    expect(j.nvl.cpu).toEqual(tray.NVL_CPU);
-    expect(j.nvl.gpuZ).toEqual(tray.NVL_GPU_Z);
+    expect(j.nvl.fans).toEqual(tray.NVL_FANS);
+    expect(j.nvl.cpus).toEqual(tray.NVL_CPU);
+    expect(j.nvl.gpus).toEqual(tray.NVL_GPU);
+    expect(j.nvl.tray).toEqual(tray.NVL_TRAY);
     expect(j.rubin.plates).toEqual(trayRubin.RUBIN_COLD_PLATES);
   });
 });
@@ -79,10 +77,10 @@ describe('rack pulled compute tray matches the tray level (Rubin)', () => {
 // plan the rack reports. Re-typing a number at either end breaks the match.
 // ---------------------------------------------------------------------------------------------------------------------
 type Box = { mat: any; x: number; y: number; z: number; w: number; h: number; d: number };
-let kit: any, osfp: any, labels: any, dgxMod: any, hallMod: any;
+let kit: any, osfp: any, labels: any, dgxMod: any, hallMod: any, layoutMod: any;
 const fills: Array<{ style: string; a: number[] }> = [];
 beforeAll(async () => {
-  [kit, osfp, labels, dgxMod, hallMod] = await Promise.all([import('../kit.js'), import('./osfp-size.js'), import('./lid-labels.js'), import('./dgx-h100-layout.js'), import('./hall.js')]);
+  [kit, osfp, labels, dgxMod, hallMod, layoutMod] = await Promise.all([import('../kit.js'), import('./osfp-size.js'), import('./lid-labels.js'), import('./dgx-h100-layout.js'), import('./hall.js'), import('./nvl72-layout.js')]);
 }, 30000);
 
 function record<T>(fn: () => T): { out: T; boxes: Box[]; cyls: any[]; struts: any[] } {
@@ -119,7 +117,7 @@ const rackModules = (accel: string) => {
   const info = built('rack', accel).out.scene.userData.rackOptics, row = info.modules[0].row;
   return { info, mods: info.modules.filter((m: any) => m.row === row), row };
 };
-const rackFloor = (accel: string, row: number) => accel === 'h100' ? .16 + row * (8 * .04445 + .004) : .12 + row * .04445;
+const rackFloor = (accel: string, row: number) => accel === 'h100' ? dgxMod.dgxServerY(row) - dgxMod.DGX_RACK.SU / 2 : layoutMod.trayY(row, accel) - .04445 / 2;
 
 describe('rack seated trays: OSFP cages and modules sit where the tray level puts them', () => {
   for (const accel of ['gb200', 'gb300', 'rubin', 'h100']) it(`${accel}: every cage the tray populates is populated, at the tray's x and height`, () => {
@@ -195,14 +193,15 @@ describe('rack seated trays: storage cages, service sockets and E1.S drives matc
     expect(r6(sorted(mine.map((c: any) => c.position[0])))).toEqual(r6(sorted(sockets.map((b: Box) => b.x * TRAY_UNIT))));
   });
   const sleds = (accel: string) => { fills.length = 0; rack.build(opts({ accel })); return fills.filter(f => f.style === '#545c64' && f.a[1] === 10 && f.a[3] === 76).map(f => ((f.a[0] + f.a[2] / 2) / 1024 * 4.4 - 2.2)); };
-  for (const accel of ['gb200', 'gb300']) it(`${accel}: the E1.S sleds painted on the rack's tray face are at the tray's drive x`, () => {
-    const drives = built('tray', accel).boxes.filter((b: Box) => b.mat === kit.MAT.darkSteel && Math.abs(b.w - .22) < 1e-9 && Math.abs(b.h - .34) < 1e-9 && Math.abs(b.d - 1.1) < 1e-9).map((b: Box) => b.x);
+  const E1S = () => tray.NVL_FRONT.gb200.drives, isDrive = (b: Box) => Math.abs(b.w - E1S().w) < 1e-9 && Math.abs(b.h - E1S().h) < 1e-9 && Math.abs(b.d - E1S().d) < 1e-9;
+  for (const accel of ['gb200', 'gb300']) it(`${accel}: the E1.S sleds painted on the rack's tray face are at the tray's drive x (four fitted of eight bays)`, () => {
+    const drives = built('tray', accel).boxes.filter((b: Box) => b.mat === kit.MAT.darkSteel && isDrive(b)).map((b: Box) => b.x);
     expect(drives).toHaveLength(4);
     const painted = sorted(sleds(accel)); expect(painted).toHaveLength(4);
     sorted(drives).forEach((x, i) => expect(Math.abs(painted[i] - x), `sled ${i}: within a texel (4.4 units / 1024)`).toBeLessThan(0.005));
   });
   it('Rubin: the tray has no E1.S drive and the rack paints none', () => {
-    expect(built('tray', 'rubin').boxes.some((b: Box) => Math.abs(b.w - .22) < 1e-9 && Math.abs(b.h - .34) < 1e-9 && Math.abs(b.d - 1.1) < 1e-9)).toBe(false);
+    expect(built('tray', 'rubin').boxes.some(isDrive)).toBe(false);
     expect(sleds('rubin')).toHaveLength(0);
   });
 });

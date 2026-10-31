@@ -26,9 +26,10 @@ export const DGX = {
   pcieX: [-0.35, 0.35], pcieZ: -0.15, hgxPcie: [-1.08, 2.5],
   cageX: [-0.375, -0.125, 0.125, 0.375], cageY: 0.94,
   riserX: 0.66, cardX: 1.42, cardY: [0.93, 1.17], cardZ: -3.62,
-  // The storage ConnectX-7 cards' QSFP112 cages at the rear bracket (left card: slots 1 and 3, right: 2): x across the tray,
-  // dy above the card; the rack draws the same four on its server rears (rack-optics.js).
-  storageX: [-1.67, -1.37, 1.17, 1.47], storageDY: 0.055,
+  // The storage ConnectX-7 cards' QSFP112 cages at the rear bracket (the right-hand riser (+x): slots 1 and 3; the left: slot 2;
+  // NVIDIA's rear and motherboard-tray figures): x across the tray, dy above the card; the rack draws the same four on its
+  // server rears (rack-optics.js).
+  storageX: [-1.47, -1.17, 1.37, 1.67], storageDY: 0.055,
   psuX: i => -1.825 + i * 0.73, psuY: 0.24,
   fanX: [-1.62, -0.54, 0.54, 1.62], fanY: [0.965, 1.975, 2.985],
   driveX: [-1.68, -0.88, 0.87, 1.67], driveY: [0.35, 0.185],
@@ -46,7 +47,7 @@ DGX.fanRotorZ = DGX.ZF - 0.3; DGX.fanRotorR = 0.21;
 // cannot disagree about what a DGX H100 rack looks like from the aisle.
 const SU = 8 * U;
 export const DGX_RACK = {
-  servers: 4, SU, first: 0.06, gap: 0.004,           // chassis pitch is SU + gap, the first chassis starts BASE + first
+  servers: 4, SU, first: 0.11, gap: 0.004,           // chassis pitch is SU + gap, the first chassis starts BASE + first (0.16 m)
   chassisW: 0.44, chassisD: 0.84,                    // DGX.W (4.4 tray units) x 10 cm; the chassis sits 0.07 behind the rack front
   fans: DGX.fanX.length * DGX.fanY.length,           // twelve fan modules behind the bezel (not visible on a closed server)
   bezel: { w: 0.44 - 0.016, h: SU * 0.89, rgb: [204, 178, 128] },                // the foam's base color; rack.js shades it with pores

@@ -2,7 +2,7 @@
 // each compute tray and NVLink switch tray. Routes, sourcing and what is representative: rack-mgmt-plan.js.
 import { THREE, MAT, Builder } from '../kit.js';
 import { managedRoute } from './fiber-routing.js';
-import { planMgmtLeads, LEAD_R, FACE_Z } from './rack-mgmt-plan.js';
+import { planMgmtLeads, dpuJacks, LEAD_R, FACE_Z } from './rack-mgmt-plan.js';
 
 // a muted blue jacket keeps the copper management leads apart from the yellow fiber and the dark tray faces
 const JACKET = new THREE.MeshStandardMaterial({ color: 0x2f5f8f, roughness: 0.55, metalness: 0.04 }); JACKET.name = 'Management patch lead (RJ45, 1 GbE)';
@@ -43,11 +43,12 @@ export function addRackMgmt(built, accel, quality = {}) {
     jack(B, l.jack.x, l.jack.y);
     plug(B, l.jack.x, l.jack.y, FACE_Z);
     tube(B, [...l.up, ...l.down.slice(1)], radial);
+    for (const j of dpuJacks(l.row, accel)) jack(B, j.x, j.y);     // the BlueField-3 BMC jacks beside it
   }
   // nativeOverlay: compute-blender.js keeps these native meshes instead of swapping them for the rack GLB, and the
   // GLB exporter skips them, so rebuilding the rack assets neither drops nor doubles them
   const g = B.build({ cast: false }); g.name = 'Out-of-band management leads';
   g.traverse(o => { if (o.isMesh) o.userData.nativeOverlay = true; });
   built.scene.add(g);
-  built.scene.userData.rackMgmt = { leads: leads.length, rows: leads.map(l => l.row), medium: '1 GbE RJ45 copper', representative: true };
+  built.scene.userData.rackMgmt = { leads: leads.length, rows: leads.map(l => l.row), jacksPerComputeTray: 1 + dpuJacks(leads.find(l => l.kind === 'compute')?.row ?? 4, accel).length, medium: '1 GbE RJ45 copper', representative: true };
 }

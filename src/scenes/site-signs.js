@@ -38,13 +38,14 @@ export function hallIds(scene, { rackMx, rowZs, rowX0, h = 2.3, d = 1.2, wall })
   void rowX0;
 }
 
-/** Rack: U numbers on both front mounting posts, beside the trays, one per U counted from the bottom. */
-export function rackUnits(scene, { X, ZF, U, H }) {
+/** Rack: U numbers on both front mounting posts, beside the trays, one per U counted from the bottom: unit n's number at the
+ *  middle of unit n, n = 1 to 48 (48U rack, nvl72-layout.js UNITS and U_FLOOR). */
+export function rackUnits(scene, { X, ZF, U, H, floor = 0.07, units = 48 }) {
   const placements = [];
-  for (let u = 2; u < 46; u++) for (const x of [-X + 0.05, X - 0.05]) {
-    const y = 0.06 + u * U + U / 2;
-    if (y > H - .1) continue;
-    placements.push({ p: [x, y, ZF - 0.054], n: [0, 0, 1], text: String(u - 1) });
+  for (let n = 1; n <= units; n++) for (const x of [-X + 0.05, X - 0.05]) {
+    const y = floor + (n - 0.5) * U;
+    if (y > H - .02) continue;
+    placements.push({ p: [x, y, ZF - 0.054], n: [0, 0, 1], text: String(n) });
   }
   printAtlas(scene, { placements, size: [.0105, .0066], cell: [64, 40], lines: t => [{ text: t, size: .8, weight: 700 }],
     text: { ink: '#1f2327' }, lift: .0006, name: 'Rack rail U numbers', material: { roughness: .5 } });
