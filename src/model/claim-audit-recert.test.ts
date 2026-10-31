@@ -14,6 +14,8 @@ const C = content(M);
 const claims = allClaims(M, C);
 
 it('cross-hall strands: shown count is the endpoint-pair fiber count, in the hundreds of thousands', () => {
+  // three ≈100 MW halls: a 100 MW campus is one hall since option C (10/31/2026), with no cross-hall fiber to count
+  const M = compute({ ...DEFAULT_SCENARIO, meterMW: 300 }), C = content(M), claims = allClaims(M, C);
   // Independent path: 400G DR4 uses 8 fibers per link; one endpoint per GPU; half the endpoints' links cross between halls.
   const expected = (M.gpus ?? M.fleet.reduce((a: number, m: any) => a + m.gpus, 0)) / 2 * 8;
   expect(rel(M.NET.crossHallFibers, expected)).toBeLessThan(1e-9);

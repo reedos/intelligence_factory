@@ -7,13 +7,13 @@ const sign = (scene, texture, size, placements, name, material = { roughness: .6
   printDecals(scene, { texture, size, placements: placements.filter(Boolean), lift: .02, name, material });
 
 /** Campus: hall names, OPERATIONS on the office wings, SUBSTATION, and the fiber vault lids. */
-export function campusSigns(scene, { halls, hallX0, hallX1, fibers }) {
+export function campusSigns(scene, { halls, hallX0, hallX1, fibers, height = 22 }) {
   halls.forEach((h, i) => {
     const cz = (h.z0 + h.z1) / 2, hall = scene.getObjectByName(`Blender campus hall ${i + 1}`), office = scene.getObjectByName(`Blender campus office ${i + 1}`);
     const name = `HALL ${String.fromCharCode(65 + i)}`;
     // on the east end wall and high on the long south facade, near the office end
     if (hall) sign(scene, stencilTexture([{ text: name, size: .82, weight: 700 }], { aspect: 3.4, ink: '#dfe3e6' }), [12, 3.5],
-      [stick(hall, [hallX1 + 60, 15.5, cz], [-1, 0, 0]), stick(hall, [hallX0 + 26, 18.5, h.z1 + 60], [0, 0, -1])], `${name} lettering`);
+      [stick(hall, [hallX1 + 60, height * 0.7, cz], [-1, 0, 0]), stick(hall, [hallX0 + 26, height * 0.84, h.z1 + 60], [0, 0, -1])], `${name} lettering`);
     if (office) sign(scene, stencilTexture([{ text: 'OPERATIONS', size: .8, weight: 600 }], { aspect: 6, ink: '#e6e8ea' }), [11, 1.8],
       [stick(office, [office.position.x, 12.5, h.z1 + 60], [0, 0, -1])], `${name} office lettering`);
   });

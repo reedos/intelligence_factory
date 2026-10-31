@@ -161,6 +161,25 @@ export function loopTemps(coolingId: CoolingId): Temps {
   return { die, lid: die - LOOP.lidDropC, tcsSupply, tcsReturn, fwsSupply: tcsSupply - LOOP.cduApproachC, fwsReturn: tcsReturn - LOOP.cduApproachC, ambient, ...(warm ? {} : { condenser: LOOP.condenserC }) };
 }
 
+// ---------- data-hall buildings ----------
+// Option C, chosen by Reed on 10/31/2026 (research/hardware-audit-fixes-2026-10-30-hall.md, "Campus building scale, option
+// C"): the building kind follows the campus size. Up to 1 GW at the meter, single-story halls of about 100 MW of IT, the
+// Stargate Abilene building: ≈103 MW IT each (epoch-dc-abilene), "1 story Data Hall" of 479,721 sq ft (tdlr-abilene-building1),
+// ≈433 m² per IT MW, so ≈340 × 130 m. Above 1 GW, two-story buildings of about 450 MW: Meta's Hyperion is 11 buildings
+// for 5 GW, "just under 500 MW" each (ieee-spectrum-hyperion), and Microsoft's Fairwater stacks its racks on two floors
+// (microsoft-fairwater-inside). Hyperion's building form and size are not published, so the two-story ≈500 × 140 m
+// building is this model's extrapolation at Fairwater's ≈300 m² of floor per IT MW (ASSUMPTIONS 'hall-building-form').
+// Heights follow the zoning and permit examples: a 45 ft (13.7 m) industrial cap for one story, 52 ft (15.8 m) for a
+// two-story pair and 63 ft (19.2 m) as a raised cap (abc57-laporte-height, connectcre-luke-two-story, baxtel-aws-hilliard).
+export type BuildingId = 'single' | 'double';
+export interface Building { id: BuildingId; itMW: number; len: number; depth: number; height: number; stories: 1 | 2; noun: string; nouns: string; name: string }
+export const BUILDINGS: Record<BuildingId, Building> = {
+  single: { id: 'single', itMW: 100, len: 340, depth: 130, height: 13.5, stories: 1, noun: 'hall', nouns: 'halls', name: 'single-story data hall' },
+  double: { id: 'double', itMW: 450, len: 500, depth: 140, height: 18, stories: 2, noun: 'building', nouns: 'buildings', name: 'two-story data-hall building' },
+};
+export const SINGLE_STORY_MAX_MW = 1000;   // the tier boundary, at the meter: the scenario bar's "1 GW"
+export const buildingFor = (meterMW: number) => BUILDINGS[meterMW <= SINGLE_STORY_MAX_MW + 1e-9 ? 'single' : 'double'];
+
 // ---------- scale-out fabric by NIC speed ----------
 // One physical port per NIC into a non-blocking fat tree; Rubin has two NICs per GPU.
 // gpuModuleW and portModuleW are per-port power allowances. Physical module
@@ -392,17 +411,26 @@ export function compute(s: Scenario) {
   const batteryBackup = plant?.backup === 'battery', closedLoop = !!plant?.closedLoop && cooling.id === site?.scenario.cooling;
   const mvaUnit = meterMW > 400 ? 300 : 75;                // big campuses buy bigger main transformers
   const liquidMW = IT_MW * (cooling.id === 'air' ? 0 : perRack(m => m.rack.kw * m.accel.liquidShare) / perRack(m => m.rack.kw));
+  const building = buildingFor(meterMW);
+  // Power-path redundancy (10/31/2026, audit row C10): 2N. Every rack takes an A and a B busway, each from its own UPS
+  // side (ASSUMPTIONS 'dual-feed-redundancy'), and the hall level draws the A side's power blocks with the B side's in a
+  // mirror room, so the campus counts an A and a B unit substation, UPS module or solid-state transformer for each one
+  // the load needs at N (ASSUMPTIONS 'power-2n').
+  const sideMW = coolMW + miscMW;
   const layout = {
-    halls: Math.max(1, Math.ceil(IT_MW / 45)),
+    halls: Math.max(1, Math.ceil(IT_MW / building.itMW - 1e-9)),
+    building,
+    redundancy: '2N' as const,
     mvaUnit,
     transformers: Math.ceil(meterMW / (mvaUnit * 0.95)) + 1, // N+1, real MW at the assumed power factor
     feeders: Math.max(2, Math.ceil(meterMW / 10)),
     gensets: batteryBackup ? 0 : Math.ceil(meterMW / 3 * 1.2),         // 3 MW class, N+20%
     fuelML: batteryBackup ? 0 : meterMW * 48 * 0.26 / 1000,            // 48 h at 0.26 L/kWh, million liters
     bessMW: batteryBackup ? Math.round(meterMW) : Math.round(meterMW * 0.2), bessMWh: plant?.bessMWh ?? Math.round(meterMW * 0.4),
-    unitSubs: Math.ceil(meterMW * 0.97 / 2.2),               // 2.5 MVA units at ≈2.2 MW
-    upsModules: power.id === 'dc800' ? 0 : Math.ceil(itIn / 1.25),
-    sstModules: power.id === 'dc800' ? Math.ceil(itIn / 2.5) : 0,
+    // 2.5 MVA units at ≈2.2 MW, 2N; on 800 V DC only the cooling and building loads go through them
+    unitSubs: 2 * Math.ceil((power.id === 'dc800' ? sideMW : meterMW * 0.97) / 2.2),
+    upsModules: power.id === 'dc800' ? 0 : 2 * Math.ceil(itIn / 1.25),
+    sstModules: power.id === 'dc800' ? 2 * Math.ceil(itIn / 2.5) : 0,
     cdus: Math.ceil(liquidMW / 1.25),
     airUnits: cooling.id === 'air' ? inrowUnits(IT_MW - liquidMW) : Math.ceil((IT_MW - liquidMW) / 0.4),   // in-row coolers (INROW), or 0.4 MW fan-wall sections
     dryCoolers: cooling.id === 'warm' ? Math.ceil(IT_MW * 1.1 / 0.8) : 0,

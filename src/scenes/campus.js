@@ -28,8 +28,9 @@ export function build({ quality, model }) {
   // Hall count/sizing, the utility yards and the cooling plant's position: shared with the across
   // level's campus miniature (campus-layout.js) so the two cannot draw different campuses.
   const F = campusFootprint(model), Y = yardCounts(model.layout);
-  const { nHalls, extra, perCol, cols, reach, extentWest, extentEast, span, hallLen, hallX0, hallX1, hcx, hallA, hallB } = F;
-  const roadPlan=campusRoadPlan({extra,perCol,cols,hallX1,nHalls,batteryYard,gensets:L.gensets});
+  const { nHalls, extra, perCol, cols, reach, extentWest, extentEast, span, hallLen, hallDepth, hallH, hallX0, hallX1, hcx, hallA, hallB, N: nZ, S: sZ, E: eX, dx, usub } = F;
+  const XG = F.expansion;
+  const roadPlan=campusRoadPlan({extra,perCol,cols,hallX1,nHalls,batteryYard,gensets:L.gensets,dx,dzN:F.dzN,dzS:F.dzS,hallZ:[hallA,hallB].map(h=>(h.z0+h.z1)/2),grid:XG});
   const scene = new THREE.Scene();
   // Clear blue-hour atmosphere: architecture stays readable against the landscape.
   scene.fog = new THREE.Fog(0x243a55, extra?span*3:1900, extra?span*5:6500);
@@ -44,7 +45,8 @@ export function build({ quality, model }) {
   sun.position.set(-850, 800, 550); sun.target.position.set(-60, 0, -60);
   if (quality.shadows) {
     sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
-    Object.assign(sun.shadow.camera, { left: -760, right: 760, top: 520, bottom: -520, near: 100, far: 3000 });
+    const shadowK = Math.max(1, (F.fence.x1 + 610) / 1080);
+    Object.assign(sun.shadow.camera, { left: -760 * shadowK, right: 760 * shadowK, top: 520 * shadowK, bottom: -520 * shadowK, near: 100, far: 3000 * shadowK });
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
     // Draw the shadow map once per frame. The composer calls render() more than once a frame (the scene pass, and
     // the soft-focus depth pass), and a light left on autoUpdate redraws its whole caster list on every one of them:
@@ -84,13 +86,14 @@ export function build({ quality, model }) {
     N.strut([x0, 2.4, z0], [x1, 2.4, z1], 0.03, MAT.galv, 4);
     N.strut([x0, 1.2, z0], [x1, 1.2, z1], 0.02, MAT.galv, 4);
   };
-  fence(-610,-330,470,-330);
+  const FN = F.fence;
+  fence(-610,FN.z0,FN.x1,FN.z0);
   if(extra){
-    const en=-55-(perCol-1)*60-85,es=-55+(perCol-1)*60+85,ex=590+cols*320+25;
-    const north=Math.min(-330,en),south=Math.max(250,es);
-    fence(470,-330,470,north);fence(470,north,ex,north);fence(ex,north,ex,south);fence(ex,south,470,south);fence(470,south,470,250);
-  }else fence(470,-330,470,250);
-  fence(470,250,-100,250);fence(-120,250,-610,250);fence(-610,250,-610,-330);
+    const en=XG.zNorth-25,es=XG.zSouth+25,ex=XG.avenueEast+25;
+    const north=Math.min(FN.z0,en),south=Math.max(FN.z1,es);
+    fence(FN.x1,FN.z0,FN.x1,north);fence(FN.x1,north,ex,north);fence(ex,north,ex,south);fence(ex,south,FN.x1,south);fence(FN.x1,south,FN.x1,FN.z1);
+  }else fence(FN.x1,FN.z0,FN.x1,FN.z1);
+  fence(FN.x1,FN.z1,-100,FN.z1);fence(-120,FN.z1,-610,FN.z1);fence(-610,FN.z1,-610,FN.z0);
 
   // ---------- transmission line from the west ----------
   const tower = new Builder();
@@ -261,16 +264,24 @@ export function build({ quality, model }) {
   // Hall A's feeders run straight east from the yard to its unit-substation line (z -112), the shortest practical
   // route; they used to dip south to the spine road and double back north 50 m. Hall B's run under the spine road
   // and south along x -40 to its own line (z 3). Both start a metre off the yard fence's post line.
+  // The A side's feeders run along the face of each hall toward the spine road, 1 m beyond its unit-substation rows; the B
+  // side's (2N, 10/31/2026 audit row C10) leave the same e-houses on their own duct banks to the rows on the far faces:
+  // north of hall A, and south of hall B round the west side of the battery yard.
+  const fA = hallA.z1 + usub.band, fB = hallB.z0 - usub.band, fAB = hallA.z0 - usub.band, fBB = hallB.z1 + usub.band;
   const trunk = [[-374, uY, -151], [-340, uY, -151], [-340, uY, -62], [-40, uY, -62]];
-  const feederA = [[-374, uY, -151], [-340, uY, -151], [-340, uY, -112], [hallX1 - 5, uY, -112]];
+  const feederA = [[-374, uY, -151], [-340, uY, -151], [-340, uY, fA], [hallX1 - 5, uY, fA]];
   flows.push(flow(feederA, 'mv', { count: 52, speed: 60, size: 1.05, trailR: 0.38 }));
   // the spine-road trunk also carries the battery yard's tie and the expansion halls' feed
   flows.push(flow(trunk, 'mv', { count: 40, speed: 60, size: 0.9, trailR: 0.35 }));
-  if (nHalls > 1) flows.push(flow([[-40, uY, -62], [-40, uY, 3], [hallX1 - 5, uY, 3]], 'mv', { count: 30, speed: 55, size: 1.2, trailR: 0.4 }));
-  scene.userData.campusFeeders = { source: [-374, -150], halls: [feederA, ...(nHalls > 1 ? [[...trunk, [-40, uY, 3], [hallX1 - 5, uY, 3]]] : [])].map(p => p.map(([x, , z]) => [x, z])),
-    unitSubLines: [[-112, hallA], ...(nHalls > 1 ? [[3, hallB]] : [])].map(([z, h]) => ({ z, x0: hallX0 + 8, hall: h })), representative: true };
+  if (nHalls > 1) flows.push(flow([[-40, uY, -62], [-40, uY, fB], [hallX1 - 5, uY, fB]], 'mv', { count: 30, speed: 55, size: 1.2, trailR: 0.4 }));
+  const feederAB = [[-374, uY, -170], [-346, uY, -170], [-346, uY, fAB], [hallX1 - 5, uY, fAB]];
+  const feederBB = [[-374, uY, -130], [-350, uY, -130], [-350, uY, fBB], [hallX1 - 5, uY, fBB]];
+  for (const path of [feederAB, ...(nHalls > 1 ? [feederBB] : [])]) flows.push(flow(path, 'mv', { count: 44, speed: 55, size: 1.0, trailR: 0.36 }));
+  scene.userData.campusFeeders = { source: [-374, -150], halls: [feederA, ...(nHalls > 1 ? [[...trunk, [-40, uY, fB], [hallX1 - 5, uY, fB]]] : [])].map(p => p.map(([x, , z]) => [x, z])),
+    unitSubLines: [[fA, hallA], ...(nHalls > 1 ? [[fB, hallB]] : [])].map(([z, h]) => ({ z, x0: hallX0 + 8, hall: h })),
+    bSide: [feederAB, ...(nHalls > 1 ? [feederBB] : [])].map(p => p.map(([x, , z]) => [x, z])), redundancy: '2N', representative: true };
   // duct bank manholes along the routes
-  [[-340, -130], [-250, -112], [-150, -112], [-340, -90], [-250, -62], [-150, -62], [-40, -62], [-40, -30]].forEach(([x, z]) => N.cyl(0.9, 0.3, MAT.concrete, x, 0.3, z, 16));
+  [[-340, -130], [-250, fA], [-150, fA], [-340, -90], [-250, -62], [-150, -62], [-40, -62], [-40, fB - 18], [-346, fAB + 30], [-150, fAB]].forEach(([x, z]) => N.cyl(0.9, 0.3, MAT.concrete, x, 0.3, z, 16));
 
   // ---------- data halls ----------
   const facade = canvasTex(1024, 256, (g, w, h) => {
@@ -335,8 +346,19 @@ export function build({ quality, model }) {
   let opsAnt;
 
   const hallList = [hallA, hallB].slice(0, nHalls);
+  // Roof plant drawn at the campus's own counts (10/31/2026): each detailed hall carries its share of the dry coolers (warm
+  // water), in rows 16 m apart across the roof, as many rows as the share needs and the roof holds; a two-story building
+  // has half the roof per MW, so part of its share stands in ground yards that are not drawn (the card says how many).
+  const coolerStep = 13.5, coolerPerRow = Math.floor((hallLen - 18) / coolerStep) + 1;
+  const coolerShare = warm ? Math.ceil(L.dryCoolers / Math.max(1, model.halls)) : 0;
+  const coolerPitch = 16, coolerRowsMax = Math.floor((hallDepth - 44) / coolerPitch) + 1, coolerRows = warm ? Math.max(1, Math.min(coolerRowsMax, Math.ceil(coolerShare / coolerPerRow))) : 0;
+  const coolerRowZ = h => Array.from({ length: coolerRows }, (_, r) => h.z0 + (hallDepth - (coolerRows - 1) * coolerPitch) / 2 + r * coolerPitch);
+  const fanRows = Math.max(2, Math.round(hallDepth / 45)), fanRowZ = h => Array.from({ length: fanRows }, (_, r) => h.z0 + hallDepth * (r + 1) / (fanRows + 1));
+  scene.userData.campusRoof = { coolersPerHall: coolerShare, coolersDrawnPerHall: coolerRows * coolerPerRow, coolerRows, fanRows, height: hallH, stories: F.stories };
+  // where pipes from the plant and the towers cross the B row north of hall A, the row leaves a gap
+  const rowGaps = [...(warm ? [] : [F.plantX - 10, F.plantX + 10]), ...(warm && F.towerRows.length ? [36, 40] : [])];
   hallList.forEach((h, hi) => {
-    const cz = (h.z0 + h.z1) / 2, cx = (hallX0 + hallX1) / 2, W = hallX1 - hallX0, D = h.z1 - h.z0, H = 22;
+    const cz = (h.z0 + h.z1) / 2, cx = (hallX0 + hallX1) / 2, W = hallX1 - hallX0, D = h.z1 - h.z0, H = hallH;
     hallCentersZ.push(cz);
     S.slab(W + 42, 0.04, D + 28, architectureMaterials.paving, cx - 10, 0.15, cz);
     const shell = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), [wallEnd, wallEnd, architectureMaterials.roof, MAT.roof, wallMat, wallMat]);
@@ -344,22 +366,25 @@ export function build({ quality, model }) {
     shell.position.set(cx, H / 2 + 0.15, cz); shell.castShadow = shell.receiveShadow = true; if (!authoredCampus) scene.add(shell); else { shell.geometry.dispose(); }
     // parapet and roof equipment
     if (!authoredCampus) { S.slab(W, 1.4, 0.4, MAT.wall, cx, H, h.z0 + 0.2); S.slab(W, 1.4, 0.4, MAT.wall, cx, H, h.z1 - 0.2);
-    S.slab(0.4, 1.4, D, MAT.wall, hallX0 + 0.2, H, cz); S.slab(0.4, 1.4, D, MAT.wall, hallX1 - 0.2, H, cz); }
+    S.slab(0.4, 1.4, D, MAT.wall, hallX0 + 0.2, H, cz); S.slab(0.4, 1.4, D, MAT.wall, hallX1 - 0.2, H, cz);
+    if (F.stories > 1) for (const z of [h.z0 - 0.25, h.z1 + 0.25]) S.slab(W, 0.6, 0.5, MAT.wall, cx, H / 2 - 0.3, z); }   // the second floor's line
     if (warm) {
-      for (let r = 0; r < 3; r++) for (let i = 0; i < Math.floor((W - 18) / 13.5) + 1; i++) coolerMx.push(mtx(hallX0 + 12 + i * 13.5, H + 0.6, h.z0 + 22 + r * 23));
+      const rowZ = coolerRowZ(h);
+      for (const z of rowZ) for (let i = 0; i < coolerPerRow; i++) coolerMx.push(mtx(hallX0 + 12 + i * coolerStep, H + 0.6, z));
       // roof walkways and pipe racks to the coolers
       // A closed two-pipe roof loop: hot feed and cooled return have
       // separate headers, roof penetrations and branch connections to each unit.
-      const hotX=hallX0+10,coolX=hallX0+11.5,roofHeaderEnd=hallX0+13+Math.floor((W-18)/13.5)*13.5;
+      const hotX=hallX0+10,coolX=hallX0+11.5,roofHeaderEnd=hallX0+13+(coolerPerRow-1)*coolerStep;
+      const pz0=rowZ[0]+2.2,pzN=rowZ[rowZ.length-1]+2.2;
       for(const [x,dz,dy]of [[hotX,0,0],[coolX,.9,.8]]){
-        N.cyl(.35,1.6+dy,MAT.pipeInsul,x,H+.4+dy/2,h.z0+24.2+dz,10);
-        N.cylZ(.35,46,MAT.pipeInsul,x,H+1.2+dy,h.z0+47.2+dz,10);
+        N.cyl(.35,1.6+dy,MAT.pipeInsul,x,H+.4+dy/2,pz0+dz,10);
+        if(pzN>pz0)N.cylZ(.35,pzN-pz0,MAT.pipeInsul,x,H+1.2+dy,(pz0+pzN)/2+dz,10);
       }
-      for(let r=0;r<3;r++){
-        const pz=h.z0+24.2+r*23;
+      for(const z of rowZ){
+        const pz=z+2.2;
         for(const [dz,x0,dy]of [[0,hotX,0],[.9,coolX,.8]])N.cylX(.35,roofHeaderEnd-x0,MAT.pipeInsul,(roofHeaderEnd+x0)/2,H+1.2+dy,pz+dz,10);
-        for(let i=0;i<Math.floor((W-18)/13.5)+1;i++){
-          const ux=hallX0+12+i*13.5;
+        for(let i=0;i<coolerPerRow;i++){
+          const ux=hallX0+12+i*coolerStep;
           for(const [dx,dz,dy]of [[-1,0,0],[1,.9,.8]]){
             N.strut([ux+dx,H+1.2+dy,pz+dz],[ux+dx,H+1.2+dy,pz-1.2],.16,MAT.pipeInsul,8);
             if(dy)N.strut([ux+dx,H+1.2+dy,pz-1.2],[ux+dx,H+1.2,pz-1.2],.16,MAT.pipeInsul,8);
@@ -368,13 +393,20 @@ export function build({ quality, model }) {
       }
     } else {
       // chilled-water halls: only exhaust fans and air intakes on the roof
-      for (let i = 0; i < Math.floor((W - 30) / 27) + 1; i++) for (let r = 0; r < 2; r++) { S.cyl(1.4, 1.6, MAT.galv, hallX0 + 20 + i * 27, H + 0.8, h.z0 + 28 + r * 34, 16); N.cyl(1.2, 0.1, MAT.fan, hallX0 + 20 + i * 27, H + 1.65, h.z0 + 28 + r * 34, 16); }
+      for (let i = 0; i < Math.floor((W - 30) / 27) + 1; i++) for (const z of fanRowZ(h)) { S.cyl(1.4, 1.6, MAT.galv, hallX0 + 20 + i * 27, H + 0.8, z, 16); N.cyl(1.2, 0.1, MAT.fan, hallX0 + 20 + i * 27, H + 1.65, z, 16); }
     }
     // stairs/elevator core
     S.slab(8, 5, 8, MAT.wall, hallX0 + 5, H, cz);
-    // unit substations along the road-facing side
-    const sideZ = hi === 0 ? h.z1 + 10 : h.z0 - 10;
-    for (let i = 0; i < Math.floor((W - 12) / 11) + 1; i++) unitSubMx.push(mtx(hallX0 + 8 + i * 11, 0.15, sideZ, hi === 0 ? 0 : Math.PI));
+    // unit substations, 2N: the A row(s) on the face toward the spine road, the B row(s) on the far face (campus-layout.js
+    // unitSubPlan), as many as the hall's share of the campus count, up to three rows deep
+    for (const [face, sgn, side] of [[hi === 0 ? h.z1 : h.z0, hi === 0 ? 1 : -1, 'A'], [hi === 0 ? h.z0 : h.z1, hi === 0 ? -1 : 1, 'B']]) {
+      let left = usub.drawnPerFace;
+      for (let r = 0; r < usub.rows && left > 0; r++) for (let i = 0; i < usub.perRow && left > 0; i++, left--) {
+        const x = hallX0 + 8 + i * usub.pitch;
+        if (side === 'B' && hi === 0 && rowGaps.some(g => Math.abs(g - x) < 3.2)) continue;
+        unitSubMx.push(mtx(x, 0.15, face + sgn * (10 + r * 7), sgn > 0 ? 0 : Math.PI));
+      }
+    }
     // MV taps from the feeder to each unit sub
     // office block at the west end
     const office = new THREE.Mesh(new THREE.BoxGeometry(28, 16, 60), [officeMat, officeMat, MAT.roof, MAT.roof, officeShort, officeShort]);
@@ -406,16 +438,16 @@ export function build({ quality, model }) {
   const itW = model.IT_MW * 1e6, hallW = itW / Math.max(1, model.halls), rejectW = warm ? itW : itW * 7 / 6;
   const towerW = warm ? itW * 0.2 : rejectW, plantW = hallW * nHalls, roofW = itW / nHalls;
   if (warm) hallList.forEach((h, hi) => {
-    const Hh = 22;
-    for (let r = 0; r < 3; r++) {
-      const pz = h.z0 + 22 + r * 23 + 2.2,roofHeaderEnd=hallX0+13+Math.floor((hallLen-18)/13.5)*13.5;
-      heatFlows.push(tagHeat(flow([[hallX0 + 10, Hh + .4, h.z0+24.2], [hallX0 + 10, Hh + 1.2, h.z0+24.2], ...(r?[[hallX0+10,Hh+1.2,pz]]:[]), [roofHeaderEnd, Hh + 1.2, pz]], 'warm', { count: 30, speed: 30, size: 0.8, k: 2.4, trailR: 0.3, trailK: 0.4 }), `hall-${hi}-roof-water`, roofW, 'carrier'));
-      heatFlows.push(tagHeat(flow([[roofHeaderEnd,Hh+2,pz+.9],[hallX0+11.5,Hh+2,pz+.9],...(r?[[hallX0+11.5,Hh+2,h.z0+25.1]]:[]),[hallX0+11.5,Hh+.4,h.z0+25.1]],'cool',{count:22,speed:25,size:.65,k:2,trailR:.22}), `hall-${hi}-roof-water`, roofW, 'carrier'));
-      for (let i = 0; i < Math.floor((hallLen - 18) / 13.5) + 1; i += 2) {
-        const x = hallX0 + 12 + i * 13.5, z = h.z0 + 22 + r * 23;
+    const Hh = hallH, rowZ = coolerRowZ(h), pz0 = rowZ[0] + 2.2, roofHeaderEnd = hallX0 + 13 + (coolerPerRow - 1) * coolerStep;
+    rowZ.forEach((z, r) => {
+      const pz = z + 2.2;
+      heatFlows.push(tagHeat(flow([[hallX0 + 10, Hh + .4, pz0], [hallX0 + 10, Hh + 1.2, pz0], ...(r?[[hallX0+10,Hh+1.2,pz]]:[]), [roofHeaderEnd, Hh + 1.2, pz]], 'warm', { count: 30, speed: 30, size: 0.8, k: 2.4, trailR: 0.3, trailK: 0.4 }), `hall-${hi}-roof-water`, roofW, 'carrier'));
+      heatFlows.push(tagHeat(flow([[roofHeaderEnd,Hh+2,pz+.9],[hallX0+11.5,Hh+2,pz+.9],...(r?[[hallX0+11.5,Hh+2,pz0+.9]]:[]),[hallX0+11.5,Hh+.4,pz0+.9]],'cool',{count:22,speed:25,size:.65,k:2,trailR:.22}), `hall-${hi}-roof-water`, roofW, 'carrier'));
+      for (let i = 0; i < coolerPerRow; i += rowZ.length > 3 ? 3 : 2) {
+        const x = hallX0 + 12 + i * coolerStep;
         heatFlows.push(tagHeat(flow([[x, Hh + 3.5, z], [x + 3, Hh + 22, z - 2], [x + 8, Hh + 50, z - 6]], 'air', { count: 5, speed: 7, size: 2.4, k: 2.0, opacity: 0.6, trail: false }), `hall-${hi}-dry-cooler-air`, roofW, 'carrier'));
       }
-    }
+    });
   });
   const towerRows = F.towerRows;
   // Hall B's chilled-water pair from the plant's west wall (plan, meters): supply inside, return outside, offset 4 m,
@@ -425,44 +457,45 @@ export function build({ quality, model }) {
   function chilledToHallB(x0, { x0R = x0, from = null } = {}) {
     const leg = x => [[x, 2.2, PIPE_BRIDGE.z0], [x, PIPE_BRIDGE.y, PIPE_BRIDGE.z0], [x, PIPE_BRIDGE.y, PIPE_BRIDGE.z1], [x, 2.2, PIPE_BRIDGE.z1]];
     // from: the z of a source south face (the trim towers) the pair first runs from, straight to the corridor
-    const supply = [...(from ? [[x0, 2.2, from]] : []), [x0, 2.2, -243], [-73, 2.2, -243], ...leg(-73), [-73, 2.2, 10], [-25, 2.2, 10], [-25, 2.2, hallB.z0]];
-    const ret = [...(from ? [[x0R, 2.2, from]] : []), [x0R, 2.2, -247], [-77, 2.2, -247], ...leg(-77), [-77, 2.2, 12.5], [-28, 2.2, 12.5], [-28, 2.2, hallB.z0]];
+    const supply = [...(from ? [[x0, 2.2, from]] : []), [x0, 2.2, nZ(-243)], [-73, 2.2, nZ(-243)], ...leg(-73), [-73, 2.2, 10], [-25, 2.2, 10], [-25, 2.2, hallB.z0]];
+    const ret = [...(from ? [[x0R, 2.2, from]] : []), [x0R, 2.2, nZ(-247)], [-77, 2.2, nZ(-247)], ...leg(-77), [-77, 2.2, 12.5], [-28, 2.2, 12.5], [-28, 2.2, hallB.z0]];
     return { supply, ret, bridge: PIPE_BRIDGE };
   }
   // Warm-water campuses: the evaporative towers trim the hottest afternoons, so they must reach the halls they serve.
   // A short pair runs from the tower row's south face straight into hall A's north wall, and hall B's pair leaves
   // the tower row further west and takes the same corridor and pipe bridge as the chilled-water pair (as drawn).
-  const TRIM = { z: -269.5, hallA: { s: 40, r: 36 }, hallB: { s: 22, r: 19 } };
+  const TRIM = { z: nZ(-269.5), hallA: { s: 40, r: 36 }, hallB: { s: 22, r: 19 } };
   const trimToHallA = () => ({ supply: [[TRIM.hallA.s, 2.2, TRIM.z], [TRIM.hallA.s, 2.2, hallA.z0]], ret: [[TRIM.hallA.r, 2.2, TRIM.z], [TRIM.hallA.r, 2.2, hallA.z0]] });
   const trimToHallB = () => chilledToHallB(TRIM.hallB.s, { x0R: TRIM.hallB.r, from: TRIM.z });
   function drawCorridorPair({ supply, ret }) {
     for (const [path, mat] of [[supply, MAT.pipeBlue], [ret, MAT.pipeRed]]) for (let i = 1; i < path.length; i++) N.strut(path[i - 1], path[i], 0.6, mat, 12);
-    for (let z = -235; z < 4; z += 12) if (z < PIPE_BRIDGE.z0 - 1 || z > PIPE_BRIDGE.z1 + 1) S.slab(6.5, 1.5, 0.6, MAT.concrete, -75, 0.15, z);   // sleepers
+    for (let z = nZ(-235); z < 4; z += 12) if (z < PIPE_BRIDGE.z0 - 1 || z > PIPE_BRIDGE.z1 + 1) S.slab(6.5, 1.5, 0.6, MAT.concrete, -75, 0.15, z);   // sleepers
     // pipe-bridge portals either side of the road: two steel legs and a crossbeam under the pair
     for (const z of [PIPE_BRIDGE.z0 + 3, PIPE_BRIDGE.z1 - 3]) {
       for (const x of [-79.5, -70.5]) N.box(0.4, PIPE_BRIDGE.y - 0.45, 0.4, MAT.darkSteel, x, (PIPE_BRIDGE.y - 0.45) / 2 + 0.15, z);
       N.box(9.4, 0.4, 0.4, MAT.darkSteel, -75, PIPE_BRIDGE.y - 0.8, z);
     }
   }
-  const plantX = F.plantX;
-  towerRows.forEach(tz => { for (let i = 0; i < 6; i++) { const x = 15 + i * 12; heatFlows.push(tagHeat(flow([[x, 11.5, tz], [x + 2, 35, tz - 3], [x + 6, 65, tz - 9]], 'vapor', { count: warm ? 5 : 7, speed: 6, size: 2.4, k: 1.2, opacity: warm ? 0.4 : 0.55, trail: false }), 'towers', towerW, 'carrier')); } });
+  const plantX = F.plantX, plantLen = F.plantLen, plantFans = Math.max(6, Math.round((plantLen - 12) / 9.5) + 1);
+  towerRows.forEach(tz => { for (let i = 0; i < F.towerCells; i++) { const x = 15 + i * 12; heatFlows.push(tagHeat(flow([[x, 11.5, tz], [x + 2, 35, tz - 3], [x + 6, 65, tz - 9]], 'vapor', { count: warm ? 5 : 7, speed: 6, size: 2.4, k: 1.2, opacity: warm ? 0.4 : 0.55, trail: false }), 'towers', towerW, 'carrier')); } });
   if (!warm) {
     // chiller plant between hall A and the towers: warm return in, cold supply back, heat on to the towers
     // each hall has its own supply/return pair from the plant: hall A's short pair straight south, hall B's along
     // the west service corridor (campusChilledToHallB below), so each pair carries its own hall's heat
-    heatFlows.push(tagHeat(flow([[plantX - 10, 2.2, -215], [plantX - 10, 2.2, -236]], 'warm', { count: 14, speed: 10, size: 0.8, k: 2.4, trailR: 0.3 }), 'chilled-water', hallW, 'carrier'));
-    heatFlows.push(tagHeat(flow([[plantX + 10, 2.2, -236], [plantX + 10, 2.2, -215]], 'cool', { count: 14, speed: 10, size: 0.8, k: 2.4, trailR: 0.3 }), 'chilled-water', hallW, 'carrier'));
+    heatFlows.push(tagHeat(flow([[plantX - 10, 2.2, hallA.z0], [plantX - 10, 2.2, nZ(-236)]], 'warm', { count: 14, speed: 10, size: 0.8, k: 2.4, trailR: 0.3 }), 'chilled-water', hallW, 'carrier'));
+    heatFlows.push(tagHeat(flow([[plantX + 10, 2.2, nZ(-236)], [plantX + 10, 2.2, hallA.z0]], 'cool', { count: 14, speed: 10, size: 0.8, k: 2.4, trailR: 0.3 }), 'chilled-water', hallW, 'carrier'));
     if (nHalls > 1) {
       const pair = chilledToHallB(plantX - 30);
       heatFlows.push(tagHeat(flow(pair.supply, 'cool', { count: 40, speed: 14, size: 0.8, k: 2.4, trailR: 0.3 }), 'chilled-water-hall-b', hallW, 'carrier'));
       heatFlows.push(tagHeat(flow([...pair.ret].reverse(), 'warm', { count: 40, speed: 14, size: 0.8, k: 2.4, trailR: 0.3 }), 'chilled-water-hall-b', hallW, 'carrier'));
       scene.userData.campusChilledWater = { hallB: pair, representative: true };
     }
-    if (towerRows.length) heatFlows.push(tagHeat(flow([[plantX - 20, 2.2, -254], [plantX - 20, 2.2, -262], [15, 2.2, -262], [15, 2.2, -275], [15, 9, -275]], 'warm', { count: 18, speed: 14, size: 0.8, k: 2.4, trailR: 0.3 }), 'condenser-water', rejectW, 'carrier'));
+    if (towerRows.length) heatFlows.push(tagHeat(flow([[plantX - 20, 2.2, nZ(-254)], [plantX - 20, 2.2, nZ(-262)], [15, 2.2, nZ(-262)], [15, 2.2, nZ(-275)], [15, 9, nZ(-275)]], 'warm', { count: 18, speed: 14, size: 0.8, k: 2.4, trailR: 0.3 }), 'condenser-water', rejectW, 'carrier'));
     // air-cooled chillers on a closed loop: the heat leaves as warm air off their roof fans, and no water goes with it
-    else for (let i = 0; i < 6; i++) { const x = plantX - 24 + i * 9.5; heatFlows.push(tagHeat(flow([[x, 12.8, -245], [x + 2, 34, -248], [x + 6, 60, -254]], 'air', { count: 5, speed: 7, size: 2.4, k: 2.0, opacity: 0.6, trail: false }), 'chiller-fan-air', rejectW, 'carrier')); }
+    else for (let i = 0; i < plantFans; i++) { const x = plantX - (plantFans - 1) * 4.75 + i * 9.5; heatFlows.push(tagHeat(flow([[x, 12.8, nZ(-245)], [x + 2, 34, nZ(-248)], [x + 6, 60, nZ(-254)]], 'air', { count: 5, speed: 7, size: 2.4, k: 2.0, opacity: 0.6, trail: false }), 'chiller-fan-air', rejectW, 'carrier')); }
   }
-  if (towerRows.length) heatFlows.push(tagHeat(flow([[125, 1, -280], [80, 1, -280], [80, 1, -275], [20, 1, -275]], 'cool', { count: 10, speed: 12, size: 0.6, k: 2.2, trailR: 0.2 }), 'towers', towerW, 'carrier'));
+  const towerEndX = 15 + (F.towerCells - 1) * 12 + 5;
+  if (towerRows.length) heatFlows.push(tagHeat(flow([[F.tankX[0], 1, nZ(-280)], [towerEndX, 1, nZ(-280)], [towerEndX, 1, nZ(-275)], [20, 1, nZ(-275)]], 'cool', { count: 10, speed: 12, size: 0.6, k: 2.2, trailR: 0.2 }), 'towers', towerW, 'carrier'));
   if (warm && towerRows.length) {
     // trim water: each hall's share of the towers' heat comes in warm on its return and goes back cooled on its supply
     const pairs = [trimToHallA(), ...(nHalls > 1 ? [trimToHallB()] : [])], trimW = towerW / pairs.length;
@@ -476,9 +509,9 @@ export function build({ quality, model }) {
 
   // ---------- generator yard and fuel (a campus whose operator names batteries as its backup has neither) ----------
   if (L.gensets) {
-    S.slab(94, 0.04, 50, MAT.gravel, 320, 0.15, -187);
-    if (L.gensets > 20) S.slab(94, 0.04, 50, MAT.gravel, 320, 0.15, 38);
-    S.slab(42, 0.04, 68, MAT.gravel, 397, 0.15, -103);
+    S.slab(94, 0.04, 50, MAT.gravel, eX(320), 0.15, -187);
+    if (L.gensets > 20) S.slab(94, 0.04, 50, MAT.gravel, eX(320), 0.15, 38);
+    S.slab(42, 0.04, 68, MAT.gravel, eX(397), 0.15, -103);
     // Standby sets at their published size (10/30/2026 hardware audit): a 14.0 x 3.6 x 4.1 m enclosure on a 0.9 m sub-base
     // tank (surplusrecord-cummins-dqkan-enclosed, surplusrecord-cummins-c3000d6eb), each with the campus's own 2.5 MVA
     // pad-mount (UNITSUB) beside it as its step-up transformer, 4.4 m between sets at the 8 m row pitch.
@@ -491,13 +524,13 @@ export function build({ quality, model }) {
     for (const dz of [-0.75, 0.75]) genset.cyl(0.62, 0.1, MAT.fan, 5.4, 6.52, dz, 18);
     genset.cylX(0.5, 3.0, MAT.darkSteel, -2.8, 6.0, 0, 14);                   // silencer
     genset.cyl(0.26, 1.4, MAT.darkSteel, -4.05, 6.9, 0, 12);                  // stack
-    const gensetMx = gensetSlots(L).map(([x, z]) => mtx(x, 0.15, z));
+    const gensetMx = gensetSlots(L, dx).map(([x, z]) => mtx(x, 0.15, z));
     scene.add(authoredCampus ? campusCatalogInstances('GENSET',gensetMx) : genset.instance(gensetMx));
-    const stepUpMx = gensetSlots(L).map(([x, z]) => mtx(x - 9.6, 0.15, z, -Math.PI / 2));
+    const stepUpMx = gensetSlots(L, dx).map(([x, z]) => mtx(x - 9.6, 0.15, z, -Math.PI / 2));
     if (authoredCampus) scene.add(campusCatalogInstances('UNITSUB', stepUpMx));
     else stepUpMx.forEach(m => { const p = new THREE.Vector3().setFromMatrixPosition(m); S.slab(2.5, 2.2, 1.85, MAT.ansi61, p.x, 0.15, p.z); });
     // fuel farm: 50,000 gal tanks (Ø3.66 m, the UL 142 limit, ≈18.3 m long), as many as the 48 hours need, up to eight
-    const tankMx = [[], []], tanks = fuelTankSlots(Y.fuelTanksDrawn);
+    const tankMx = [[], []], tanks = fuelTankSlots(Y.fuelTanksDrawn, dx);
     tanks.forEach(([x, z], i) => {
       S.slab(7, 0.4, 22, MAT.concreteDark, x, 0.15, z);
       if (authoredCampus) { tankMx[i % 2].push(mtx(x, 0.55, z)); return; }
@@ -508,17 +541,17 @@ export function build({ quality, model }) {
       // Blender double-wall tanks (ladder and platform on one per pair) and a supply/return manifold to the polishing skid,
       // run in the aisle between the second and third columns, under the tanks to each one's middle
       scene.add(campusCatalogInstances('FUEL_TANK_ACCESS', tankMx[0], { cast: true }), campusCatalogInstances('FUEL_TANK', tankMx[1], { cast: true }));
-      const mx = FUEL_MANIFOLD_X;
+      const mx = eX(FUEL_MANIFOLD_X);
       for (const [dx, y] of [[-0.35, 1.25], [0.35, 1.55]]) {
         N.strut([mx + dx, y, Math.max(...tanks.map(t => t[1])) + .5], [mx + dx, y, -140], 0.11, MAT.steel, 8);
         for (const [tx, tz] of tanks) N.strut([tx, y, tz + dx * 4], [mx + dx, y, tz + dx * 4], 0.07, MAT.steel, 8);
       }
-      for (const [dz, y] of [[0, 1.25], [-.7, 1.55]]) { N.strut([FUEL_MANIFOLD_X + (dz ? .35 : -.35), y, -140 + dz], [403 + dz, y, -140 + dz], 0.11, MAT.steel, 8); N.strut([403 + dz, y, -140 + dz], [403 + dz, y, -143.4], 0.11, MAT.steel, 8); }
+      for (const [dz, y] of [[0, 1.25], [-.7, 1.55]]) { N.strut([mx + (dz ? .35 : -.35), y, -140 + dz], [eX(403) + dz, y, -140 + dz], 0.11, MAT.steel, 8); N.strut([eX(403) + dz, y, -140 + dz], [eX(403) + dz, y, -143.4], 0.11, MAT.steel, 8); }
     }
-    S.slab(6, 2.4, 3, MAT.steel, 405, 0.15, -145);                             // fuel polishing skid
+    S.slab(6, 2.4, 3, MAT.steel, eX(405), 0.15, -145);                         // fuel polishing skid
     // standby flow: generators to the MV network (dim, slow)
-    flows.push(flow([[285, uY, -170], [262, uY, -170], [262, uY, -112], [hallX1 - 5, uY, -112]], 'mv', { count: 10, speed: 12, size: 1.0, k: 0.8, opacity: 0.45, trailK: 0.15, role: 'standby' }));
-    if (gensetMx.length > 20) flows.push(flow([[285, uY, 40], [262, uY, 40], [262, uY, 3], [hallX1 - 5, uY, 3]], 'mv', { count: 10, speed: 12, size: 1.0, k: 0.8, opacity: 0.45, trailK: 0.15, role: 'standby' }));
+    flows.push(flow([[eX(285), uY, -170], [eX(262), uY, -170], [eX(262), uY, fA], [hallX1 - 5, uY, fA]], 'mv', { count: 10, speed: 12, size: 1.0, k: 0.8, opacity: 0.45, trailK: 0.15, role: 'standby' }));
+    if (gensetMx.length > 20 && nHalls > 1) flows.push(flow([[eX(285), uY, 40], [eX(262), uY, 40], [eX(262), uY, fB], [hallX1 - 5, uY, fB]], 'mv', { count: 10, speed: 12, size: 1.0, k: 0.8, opacity: 0.45, trailK: 0.15, role: 'standby' }));
   }
 
   // ---------- battery storage yard ----------
@@ -533,18 +566,18 @@ export function build({ quality, model }) {
   for (let c = 0; c < 5; c++) for (let r = 0; r < 4; r++) if (bessMx.length < Y.bessBoxesDrawn) bessMx.push(mtx(-335 + c * 9, 0.15, 55 + r * 14));
   scene.add(authoredCampus ? campusCatalogInstances('BESS',bessMx) : bessBox.instance(bessMx));                  // the group itself: adding its meshes one by one skips every other one
   if (batteryYard) {
-    S.slab(145, 0.04, 124, MAT.gravel, 350, 0.15, -154);
+    S.slab(145, 0.04, 124, MAT.gravel, eX(350), 0.15, -154);
     // battery backup: the yard where the generators would stand is a battery field too, rows of containers with their
     // MV step-up transformers, drawn at a scale that reads (schematic: a 3.3 GWh pack is several hundred containers)
     const bigMx = [];
-    for (let c = 0; c < 14; c++) for (let r = 0; r < 9; r++) bigMx.push(mtx(292 + c * 9, 0.15, -206 + r * 13));
+    for (let c = 0; c < 14; c++) for (let r = 0; r < 9; r++) bigMx.push(mtx(eX(292) + c * 9, 0.15, -206 + r * 13));
     scene.add(authoredCampus ? campusCatalogInstances('BESS',bigMx) : bessBox.instance(bigMx));
     if (authoredCampus) {
       const rows = Array.from({ length: 9 }, (_, r) => -206 + r * 13);
-      scene.add(campusCatalogInstances('BESS_PCS', rows.map(z => mtx(281.5, 0.15, z, Math.PI / 2)), { cast: true }));
-      scene.add(campusCatalogInstances('UNITSUB', rows.map(z => mtx(287, 0.15, z)), { cast: true }));
-    } else for (let r = 0; r < 9; r++) { S.slab(4, 2.4, 2.4, MAT.ansi61, 283, 0.15, -206 + r * 13); S.slab(2, 2.2, 2, MAT.xfmr, 287.5, 0.15, -206 + r * 13); }
-    flows.push(flow([[285, uY, -170], [262, uY, -170], [262, uY, -112], [hallX1 - 5, uY, -112]], 'mv', { count: 12, speed: 16, size: 1.0, k: 1.0, opacity: 0.6, trailK: 0.2, role: 'standby' }));
+      scene.add(campusCatalogInstances('BESS_PCS', rows.map(z => mtx(eX(281.5), 0.15, z, Math.PI / 2)), { cast: true }));
+      scene.add(campusCatalogInstances('UNITSUB', rows.map(z => mtx(eX(287), 0.15, z)), { cast: true }));
+    } else for (let r = 0; r < 9; r++) { S.slab(4, 2.4, 2.4, MAT.ansi61, eX(283), 0.15, -206 + r * 13); S.slab(2, 2.2, 2, MAT.xfmr, eX(287.5), 0.15, -206 + r * 13); }
+    flows.push(flow([[eX(285), uY, -170], [eX(262), uY, -170], [eX(262), uY, fA], [hallX1 - 5, uY, fA]], 'mv', { count: 12, speed: 16, size: 1.0, k: 1.0, opacity: 0.6, trailK: 0.2, role: 'standby' }));
   }
   // each container row's power conversion cabinet and pad-mount step-up transformer (Blender catalog)
   if (authoredCampus) {
@@ -557,7 +590,7 @@ export function build({ quality, model }) {
   // ---------- cooling towers and water tanks ----------
   // Blender counterflow cells (casing, louvers, deck, eased-inlet stack); the rotor turns 0.8 m below the stack rim
   const towerMx = [];
-  towerRows.forEach(z => { for (let i = 0; i < 6; i++) {
+  towerRows.forEach(z => { for (let i = 0; i < F.towerCells; i++) {
     const x = 15 + i * 12;
     if (authoredCampus) { towerMx.push(mtx(x, 0.15, z)); fanItems.push({ p: [x, 11.55, z], axis: 'y', r: 3.7 }); continue; }
     fanItems.push({ p: [x, 11.36, z], axis: 'y', r: 3.7 });
@@ -566,7 +599,8 @@ export function build({ quality, model }) {
     S.cyl(4.2, 3.2, MAT.ansi61, x, 9.8, z, 24); N.cyl(3.9, 0.2, MAT.fan, x, 11.2, z, 24);
   } });
   if (towerMx.length) scene.add(campusCatalogInstances('TOWER_CELL', towerMx, { cast: true }));
-  if (towerRows.length) S.slab(205, 0.04, 55, MAT.gravel, 100, 0.15, -280);
+  const towerPadX0 = -2.5, towerPadX1 = F.makeupX + 12.5;
+  if (towerRows.length) S.slab(towerPadX1 - towerPadX0, 0.04, 55, MAT.gravel, (towerPadX0 + towerPadX1) / 2, 0.15, nZ(-280));
   if (warm && towerRows.length) {
     const a = trimToHallA();
     for (const [path, mat] of [[a.supply, MAT.pipeBlue], [a.ret, MAT.pipeRed]]) N.strut(path[0], path[1], 0.6, mat, 12);
@@ -574,10 +608,12 @@ export function build({ quality, model }) {
   }
   if (!warm) {
     // chiller plant: a long shed with louvered walls, headers to hall A and to the towers
-    S.slab(60, 11, 18, MAT.white, plantX, 0.15, -245); S.slab(61, 0.5, 19, MAT.roof, plantX, 11.15, -245);
-    for (let i = 0; i < 10; i++) N.slab(4, 3.2, 0.1, MAT.darkSteel, plantX - 25 + i * 5.6, 6, -235.95);
-    for (let i = 0; i < 6; i++) N.cyl(1.1, 1.2, MAT.galv, plantX - 24 + i * 9.5, 12.2, -245, 14);
-    for (const dx of [-10, 10]) S.cylZ(0.6, 21, dx < 0 ? MAT.pipeRed : MAT.pipeBlue, plantX + dx, 2.2, -225.5, 12);
+    const louvers = Math.floor((plantLen - 6) / 5.6);
+    S.slab(plantLen, 11, 18, MAT.white, plantX, 0.15, nZ(-245)); S.slab(plantLen + 1, 0.5, 19, MAT.roof, plantX, 11.15, nZ(-245));
+    for (let i = 0; i < louvers; i++) N.slab(4, 3.2, 0.1, MAT.darkSteel, plantX - (louvers - 1) * 2.8 + i * 5.6, 6, nZ(-235.95));
+    for (let i = 0; i < plantFans; i++) N.cyl(1.1, 1.2, MAT.galv, plantX - (plantFans - 1) * 4.75 + i * 9.5, 12.2, nZ(-245), 14);
+    // supply and return straight south to hall A, through the gap the B row leaves for them
+    for (const dx of [-10, 10]) S.cylZ(0.6, hallA.z0 - nZ(-236), dx < 0 ? MAT.pipeRed : MAT.pipeBlue, plantX + dx, 2.2, (hallA.z0 + nZ(-236)) / 2, 12);
     if (nHalls > 1) {
       // Hall B's pair: out of the plant's west wall, along the service corridor west of hall A and its office block,
       // and into hall B's north wall beside the office, on sleepers at grade. The pair keeps one side (supply inside),
@@ -585,18 +621,18 @@ export function build({ quality, model }) {
       drawCorridorPair(chilledToHallB(plantX - 30));
     }
     if (towerRows.length) {
-      S.cylZ(0.6, 8, MAT.pipeRed, plantX - 20, 2.2, -258); S.cylX(0.6, plantX - 35, MAT.pipeRed, (plantX - 20 + 15) / 2, 2.2, -262);
-      N.strut([15,2.2,-262],[15,2.2,-275],.6,MAT.pipeRed,12);
-      N.strut([15,2.2,-275],[15,9,-275],.6,MAT.pipeRed,12);
-      const condenserReturn=[[18,.8,-275],[18,.8,-265],[plantX-17,.8,-265],[plantX-17,.8,-254]];
+      S.cylZ(0.6, 8, MAT.pipeRed, plantX - 20, 2.2, nZ(-258)); S.cylX(0.6, plantX - 35, MAT.pipeRed, (plantX - 20 + 15) / 2, 2.2, nZ(-262));
+      N.strut([15,2.2,nZ(-262)],[15,2.2,nZ(-275)],.6,MAT.pipeRed,12);
+      N.strut([15,2.2,nZ(-275)],[15,9,nZ(-275)],.6,MAT.pipeRed,12);
+      const condenserReturn=[[18,.8,nZ(-275)],[18,.8,nZ(-265)],[plantX-17,.8,nZ(-265)],[plantX-17,.8,nZ(-254)]];
       for(let i=1;i<condenserReturn.length;i++)N.strut(condenserReturn[i-1],condenserReturn[i],.6,MAT.pipeBlue,12);
       heatFlows.push(tagHeat(flow(condenserReturn,'cool',{count:18,speed:14,size:.7,k:2.1,trailR:.23}),'condenser-water',rejectW,'carrier'));
 
     }
   }
   if (towerRows.length) {
-    for (const [x, z] of [[125, -280], [158, -280]]) { S.cyl(13, 12, MAT.galv, x, 6.15, z, 36); S.add(new THREE.ConeGeometry(13.2, 2.2, 36), MAT.galv, x, 13.25, z); }
-    S.slab(18, 5, 12, MAT.beige, 190, 0.15, -280); // evaporative makeup-water treatment
+    for (const x of F.tankX) { const z = nZ(-280); S.cyl(13, 12, MAT.galv, x, 6.15, z, 36); S.add(new THREE.ConeGeometry(13.2, 2.2, 36), MAT.galv, x, 13.25, z); }
+    S.slab(18, 5, 12, MAT.beige, F.makeupX, 0.15, nZ(-280)); // evaporative makeup-water treatment
   }
 
   // ---------- heat reuse: an illustrative export tie-in, drawn only in the heat layer ----------
@@ -625,7 +661,7 @@ export function build({ quality, model }) {
   heatFlows.push(flow([[reuseEnd, 1.6, reuseSkid[1] + 0.7], [hallX0 + 4, 1.6, reuseSkid[1] + 0.7], [hallX0 + 4, 1.6, hR.z1 + 0.6]], 'cool', { count: 12, speed: 10, size: 0.6, k: 2, trailR: 0.2 }));
 
   // ---------- fiber vaults ----------
-  const fiberA = [-150, 238], fiberB = [455, -300];
+  const fiberA = F.fiberA, fiberB = F.fiberB;
   // fiber vaults: flush concrete box with a steel lid, and orange route-marker posts where the cable enters
   for (const [x, z] of [fiberA, fiberB]) {
     S.slab(3, 0.6, 3, MAT.concrete, x, 0.15, z); N.slab(1.2, 0.05, 1.2, MAT.darkSteel, x, 0.76, z);
@@ -634,7 +670,7 @@ export function build({ quality, model }) {
   // data: long-haul fiber in, through the line-terminal huts, to the halls; hall-to-hall fabric fiber
   // Each line-terminal hut stands on its route between the vault and the hall, so the cable never doubles back
   // (hut A had sat 65 m west of a route that then turned back east).
-  const hutA = [fiberA[0], 196], hutB = [fiberB[0], -276];
+  const hutA = [fiberA[0], sZ(196)], hutB = [fiberB[0], nZ(-276)];
   for (const [x, z] of [hutA, hutB]) {
     if (!authoredCampus) {
     S.slab(12, 3.6, 7, MAT.white, x, 0.15, z); S.slab(12.6, 0.4, 7.6, MAT.roof, x, 3.75, z);
@@ -643,7 +679,7 @@ export function build({ quality, model }) {
     N.cyl(0.15, 9, MAT.galv, x - 5, 4.5, z + 3, 6);
   }
   // Representative meet-me/border-router annex at the existing fiber landing.
-  const borderX=hallX1+6,borderZ=-210;
+  const borderX=hallX1+6,borderZ=hallA.z0+5,fiberNZ=hallA.z0-usub.band-4;
   // Line-terminal huts and the annex share the Blender prefab kit (HVAC end toward the old wall-pack side).
   if (authoredCampus) scene.add(campusCatalogInstances('SHELTER', [...[hutA, hutB].map(([x, z]) => mtx(x, 0.15, z, Math.PI / 2)), mtx(borderX, 0.15, borderZ, -Math.PI / 2)], { cast: true }));
   else {
@@ -656,8 +692,8 @@ export function build({ quality, model }) {
   const dci = (pts, n, entrance) => { if (entrance) entranceRoutes.push(pts); dataFlows.push(flow(pts, 'dci', { count: n, speed: 45, size: 0.9, k: 2.2, trailK: 0.35, trailR: 0.3, audit: { through: /SHELTER/, why: 'through its line-terminal hut' } })); };
   dci([[fiberA[0], 0.7, 900], [fiberA[0], 0.7, fiberA[1]]], 40);
   dci([[fiberB[0], 0.7, -1100], [fiberB[0], 0.7, fiberB[1]]], 40);
-  dci([[fiberA[0], 0.7, fiberA[1]], [hutA[0], 0.7, hutA[1]], [hutA[0], 0.7, 150], [-46, 0.7, 150], [-46, 0.7, nHalls > 1 ? 108 : -120], ...(nHalls > 1 ? [] : [[hallX0 + 4, 0.7, -120], [hallX0 + 4, 0.7, hallA.z1]])], 16, true);
-  dci([[fiberB[0], 0.7, fiberB[1]], [hutB[0], 0.7, hutB[1]], [hutB[0], 0.7, -232], [hallX1 + 10, 0.7, -232], [hallX1 + 10, 0.7, -212]], 16, true);   // z -232: between the plant's south face and hall A's apron, never through the plant
+  dci([[fiberA[0], 0.7, fiberA[1]], [hutA[0], 0.7, hutA[1]], [hutA[0], 0.7, sZ(150)], [-46, 0.7, sZ(150)], [-46, 0.7, nHalls > 1 ? hallB.z1 + 3 : -120], ...(nHalls > 1 ? [] : [[hallX0 + 4, 0.7, -120], [hallX0 + 4, 0.7, hallA.z1]])], 16, true);
+  dci([[fiberB[0], 0.7, fiberB[1]], [hutB[0], 0.7, hutB[1]], [hutB[0], 0.7, fiberNZ], [hallX1 + 10, 0.7, fiberNZ], [hallX1 + 10, 0.7, borderZ - 2]], 16, true);   // between the plant's south face and hall A's B-side feeder, never through the plant
   scene.userData.campusFiber = { vaults: [fiberA, fiberB], huts: [hutA, hutB], routes: entranceRoutes, representative: true };
   // duct bank cutaway where the hall-to-hall route crosses open ground: concrete encasement, 3 × 4 conduits
   const dataGroup = new THREE.Group(), D = new Builder();
@@ -680,15 +716,15 @@ export function build({ quality, model }) {
 
   // ---------- the rest of a big campus: representative authored hall exteriors ----------
   if (extra) {
-    const z0 = -55 - (perCol - 1) * 120 / 2;
+    const z0 = XG.z0, west = c => XG.col0 + c * XG.xPitch - XG.len / 2, lastWest = west(cols - 1);
     // Same cells the across level's campus miniature draws (campus-layout.js): every expansion
     // hall's real center, so the two never disagree about where the extra halls sit.
     const expansionMatrices=campusHallCells(F).slice(nHalls).map(c=>mtx(c.x,0,c.z));
     // Conceptual campus distribution, not a surveyed Colossus routing plan.
     // Branches terminate at each representative hall envelope; no device or
     // conduit count/capacity is inferred from these aggregate utility symbols.
-    const serviceNorth=z0-60, powerFeed=[[-40,uY,-62],[-40,uY,-55],[575,uY,-55],[575,uY,serviceNorth]],
-      dataFeed=[[hallX1+10,.7,-212],[hallX1+10,.7,-232],[581,.7,-232],[581,.7,serviceNorth-4]];
+    const serviceNorth=XG.zNorth, powerFeed=[[-40,uY,-62],[-40,uY,-55],[XG.avenue0-15,uY,-55],[XG.avenue0-15,uY,serviceNorth]],
+      dataFeed=[[hallX1+10,.7,borderZ-2],[hallX1+10,.7,fiberNZ],[XG.avenue0-9,.7,fiberNZ],[XG.avenue0-9,.7,serviceNorth-4]];
     const expansionServices={basis:'assumed conceptual distribution; not a surveyed site topology',power:[],data:[]};
     const service=(points,kind,count)=>{
       const f=flow(points,kind,{count,speed:kind==='mv'?45:55,size:1.15,k:2.3,trailR:.28,trailK:.42});
@@ -696,16 +732,16 @@ export function build({ quality, model }) {
       (kind==='mv'?flows:dataFlows).push(f);
       expansionServices[kind==='mv'?'power':'data'].push(points);
     };
-    service([...powerFeed,[750+(cols-1)*320-146,uY,serviceNorth]],'mv',Math.max(30,cols*16));
-    service([...dataFeed,[750+(cols-1)*320-140,.7,serviceNorth-4]],'dci',Math.max(30,cols*16));
+    service([...powerFeed,[lastWest-16,uY,serviceNorth]],'mv',Math.max(30,cols*16));
+    service([...dataFeed,[lastWest-10,.7,serviceNorth-4]],'dci',Math.max(30,cols*16));
     for(let c=0;c<cols;c++){
-      const cx=750+c*320,rows=Math.min(perCol,extra-c*perCol),lastZ=z0+(rows-1)*120;
-      service([[cx-146,uY,serviceNorth],[cx-146,uY,lastZ]],'mv',Math.max(16,rows*12));
-      service([[cx-140,.7,serviceNorth-4],[cx-140,.7,lastZ]],'dci',Math.max(16,rows*12));
+      const cw=west(c),rows=Math.min(perCol,extra-c*perCol),lastZ=z0+(rows-1)*XG.zPitch;
+      service([[cw-16,uY,serviceNorth],[cw-16,uY,lastZ]],'mv',Math.max(16,rows*12));
+      service([[cw-10,.7,serviceNorth-4],[cw-10,.7,lastZ]],'dci',Math.max(16,rows*12));
       for(let r=0;r<rows;r++){
-        const z=z0+r*120;
-        service([[cx-146,uY,z],[cx-130,uY,z]],'mv',4);
-        service([[cx-140,.7,z-3],[cx-130,.7,z-3]],'dci',4);
+        const z=z0+r*XG.zPitch;
+        service([[cw-16,uY,z],[cw,uY,z]],'mv',4);
+        service([[cw-10,.7,z-3],[cw,.7,z-3]],'dci',4);
       }
     }
     if(!warm){
@@ -718,37 +754,37 @@ export function build({ quality, model }) {
         const f=flow(kind==='warm'?[...points].reverse():points,kind,{count,speed:24,size:.85,k:2.4,trailR:.24,trailK:.4});
         f.group.userData.conceptualExpansion=true;heatFlows.push(tagHeat(f,'expansion-water',hallW*extra,'carrier'));
       };
-      thermal([[plantX+10,2.2,-236],[plantX+10,2.2,-229],[569,2.2,-229],[569,2.2,serviceNorth-8],[750+(cols-1)*320-154,2.2,serviceNorth-8]],'cool',Math.max(30,cols*16));
-      thermal([[plantX-10,2.2,-236],[plantX-10,2.2,-233],[plantX-10,.8,-233],[563,.8,-233],[563,.8,serviceNorth-12],[750+(cols-1)*320-158,.8,serviceNorth-12]],'warm',Math.max(30,cols*16));
+      thermal([[plantX+10,2.2,nZ(-236)],[plantX+10,2.2,nZ(-229)],[XG.avenue0-21,2.2,nZ(-229)],[XG.avenue0-21,2.2,serviceNorth-8],[lastWest-24,2.2,serviceNorth-8]],'cool',Math.max(30,cols*16));
+      thermal([[plantX-10,2.2,nZ(-236)],[plantX-10,2.2,nZ(-233)],[plantX-10,.8,nZ(-233)],[XG.avenue0-27,.8,nZ(-233)],[XG.avenue0-27,.8,serviceNorth-12],[lastWest-28,.8,serviceNorth-12]],'warm',Math.max(30,cols*16));
       for(let c=0;c<cols;c++){
-        const cx=750+c*320,rows=Math.min(perCol,extra-c*perCol),lastZ=z0+(rows-1)*120;
-        thermal([[cx-154,2.2,serviceNorth-8],[cx-154,2.2,lastZ+3]],'cool',Math.max(16,rows*12));
-        thermal([[cx-158,.8,serviceNorth-12],[cx-158,.8,lastZ+6]],'warm',Math.max(16,rows*12));
+        const cw=west(c),rows=Math.min(perCol,extra-c*perCol),lastZ=z0+(rows-1)*XG.zPitch;
+        thermal([[cw-24,2.2,serviceNorth-8],[cw-24,2.2,lastZ+3]],'cool',Math.max(16,rows*12));
+        thermal([[cw-28,.8,serviceNorth-12],[cw-28,.8,lastZ+6]],'warm',Math.max(16,rows*12));
         for(let r=0;r<rows;r++){
-          const z=z0+r*120;
-          thermal([[cx-154,2.2,z+3],[cx-130,2.2,z+3]],'cool',4);
-          thermal([[cx-158,.8,z+6],[cx-130,.8,z+6]],'warm',4);
+          const z=z0+r*XG.zPitch;
+          thermal([[cw-24,2.2,z+3],[cw,2.2,z+3]],'cool',4);
+          thermal([[cw-28,.8,z+6],[cw,.8,z+6]],'warm',4);
         }
       }
     }
     scene.userData.campusExpansionServices=expansionServices;
 
-    if(authoredCampus)addBlenderCampusExpansion(scene,expansionMatrices,quality);
+    if(authoredCampus)addBlenderCampusExpansion(scene,expansionMatrices,quality,F.building);
     else {
     const roofTex = canvasTex(512, 256, (g, w, h) => {
       g.fillStyle = '#8f9498'; g.fillRect(0, 0, w, h);
-      if (warm) for (let r = 0; r < 3; r++) for (let i = 0; i < 18; i++) { g.fillStyle = '#3c4148'; g.fillRect(8 + i * 28, 40 + r * 64, 24, 14); g.fillStyle = '#1b1e22'; for (let f = 0; f < 3; f++) g.fillRect(10 + i * 28 + f * 8, 43 + r * 64, 6, 8); }
-      else for (let r = 0; r < 2; r++) for (let i = 0; i < 9; i++) { g.fillStyle = '#5d6268'; g.beginPath(); g.arc(28 + i * 56, 80 + r * 96, 7, 0, Math.PI * 2); g.fill(); }
+      if (warm) for (let r = 0; r < 4; r++) for (let i = 0; i < 18; i++) { g.fillStyle = '#3c4148'; g.fillRect(8 + i * 28, 30 + r * 52, 24, 14); g.fillStyle = '#1b1e22'; for (let f = 0; f < 3; f++) g.fillRect(10 + i * 28 + f * 8, 33 + r * 52, 6, 8); }
+      else for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) { g.fillStyle = '#5d6268'; g.beginPath(); g.arc(28 + i * 56, 64 + r * 64, 7, 0, Math.PI * 2); g.fill(); }
     });
     const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.85 });
-    const geo = new THREE.BoxGeometry(260, 22, 90); geo.translate(0, 11.15, 0);
+    const geo = new THREE.BoxGeometry(XG.len, XG.height, XG.depth); geo.translate(0, XG.height / 2 + 0.15, 0);
     const blocks = new THREE.InstancedMesh(geo, [wallEnd, wallEnd, roofMat, MAT.roof, wallMat, wallMat], extra);
     blocks.name='Expanded campus halls';
     expansionMatrices.forEach((m,i)=>blocks.setMatrixAt(i,m));
     blocks.castShadow = blocks.receiveShadow = true; scene.add(blocks);
     }
     const pads = new Builder();
-    for (let c = 0; c < cols; c++) pads.slab(300, 0.1, perCol * 120 + 20, MAT.concreteDark, 750 + c * 320, 0.05, z0 + (perCol - 1) * 60);
+    for (let c = 0; c < cols; c++) pads.slab(XG.xPitch - 20, 0.1, perCol * XG.zPitch + 20, MAT.concreteDark, XG.col0 + c * XG.xPitch, 0.05, z0 + (perCol - 1) * XG.zPitch / 2);
     scene.add(palette(pads).build({ cast: false }));
   }
   scene.userData.campusHallCounts={modeled:model.halls,detailed:nHalls,expansion:extra};
@@ -758,36 +794,37 @@ export function build({ quality, model }) {
 
   // ---------- parking, gatehouse, gate, lights, people, trees ----------
   // Parking pavement/entry curb are part of the connected road union.
-  for (let x = -76; x <= 76; x += 3.2) for (const z of [150, 160, 180, 190]) N.slab(0.12, 0.06, 4.6, MAT.paint, x, 0.27, z);
+  for (let x = -76; x <= 76; x += 3.2) for (const z of [150, 160, 180, 190]) N.slab(0.12, 0.06, 4.6, MAT.paint, x, 0.27, sZ(z));
   // No separate full-length lot curb crossing its entrance.
   // One generic low-poly car, instanced: the lot is a few pixels tall from every campus view.
   const car = new Builder(); parkedCarBuild(car);
   const carMx = [];
-  for (let x = -74; x <= 74; x += 3.2) for (const z of [155, 185]) if (rnd() < 0.62) { const m = mtx(x + 1.6, 0.27, z, Math.PI / 2); carMx.push(m); }
+  for (let x = -74; x <= 74; x += 3.2) for (const z of [155, 185]) if (rnd() < 0.62) { const m = mtx(x + 1.6, 0.27, sZ(z), Math.PI / 2); carMx.push(m); }
   scene.add(car.instance(carMx));
-  const gardenMotion = addCampusArchitecture({ scene, hallList, hallX0, hallX1, extra, quality, materials: architectureMaterials, authoredHall: authoredCampus });
-  if (authoredCampus) addBlenderCampusArchitecture(scene, hallList, hallX0, hallX1, quality);
-  if (authoredCampus) scene.add(campusCatalogInstances('GATEHOUSE', [mtx(-96, 0.15, 232)], { cast: true }));
-  else { S.slab(8, 3.6, 5, MAT.beige, -96, 0.15, 232); S.slab(10, 0.4, 7, MAT.roof, -96, 3.75, 232); }
+  const gardenMotion = addCampusArchitecture({ scene, hallList, hallX0, hallX1, extra, quality, materials: architectureMaterials, authoredHall: authoredCampus, F });
+  if (authoredCampus) addBlenderCampusArchitecture(scene, hallList, hallX0, hallX1, quality, F);
+  if (authoredCampus) scene.add(campusCatalogInstances('GATEHOUSE', [mtx(-96, 0.15, sZ(232))], { cast: true }));
+  else { S.slab(8, 3.6, 5, MAT.beige, -96, 0.15, sZ(232)); S.slab(10, 0.4, 7, MAT.roof, -96, 3.75, sZ(232)); }
   // Barrier arm on the inbound lane beside the gatehouse: an operator housing at the lane edge and a
   // 6 m red/white boom raised about 75 degrees, so the checkpoint reads as open and staffed (generic, representative).
   const boomRed = new THREE.MeshStandardMaterial({ color: 0xc8322a, roughness: 0.45 });
-  const pivot = [-102.9, 1.12, 228.6], boomA = 75 * Math.PI / 180, boomDir = [-Math.cos(boomA), Math.sin(boomA), 0];
+  const pivot = [-102.9, 1.12, sZ(228.6)], boomA = 75 * Math.PI / 180, boomDir = [-Math.cos(boomA), Math.sin(boomA), 0];
   rslab(N, 0.42, 1.0, 0.42, MAT.white, pivot[0] + 0.12, 0.15, pivot[2], 0, 0.04);
   N.cylX(0.09, 0.14, MAT.darkSteel, pivot[0] - 0.14, pivot[1], pivot[2], 12);
   for (let i = 0; i < 8; i++) {
     const at = t => pivot.map((v, k) => v + boomDir[k] * t);
     N.strut(at(i * 0.75), at((i + 1) * 0.75), 0.055, i % 2 ? MAT.white : boomRed, 8);
   }
-  N.cyl(0.05, 0.9, MAT.galv, -103.4, 0.6, 232.6, 8); N.slab(0.22, 0.3, 0.12, MAT.darkSteel, -103.4, 0.95, 232.6);   // card-reader pedestal
+  N.cyl(0.05, 0.9, MAT.galv, -103.4, 0.6, sZ(232.6), 8); N.slab(0.22, 0.3, 0.12, MAT.darkSteel, -103.4, 0.95, sZ(232.6));   // card-reader pedestal
   // swing gate at the south entry, where the access road meets the perimeter fence: two posts and
   // one framed leaf swung open outward, so the drive reads as staffed rather than sealed
-  for (const dx of [-6, 6]) N.cyl(0.1, 2.7, MAT.galv, -110 + dx, 1.35, 250, 8);
-  const leafEnd = 261.2;
-  for (const y of [0.35, 2.35]) N.strut([-116, y, 250.2], [-116, y, leafEnd], 0.045, MAT.galv, 6);
+  const gateZ = FN.z1;
+  for (const dx of [-6, 6]) N.cyl(0.1, 2.7, MAT.galv, -110 + dx, 1.35, gateZ, 8);
+  const leafEnd = gateZ + 11.2;
+  for (const y of [0.35, 2.35]) N.strut([-116, y, gateZ + 0.2], [-116, y, leafEnd], 0.045, MAT.galv, 6);
   N.strut([-116, 0.35, leafEnd], [-116, 2.35, leafEnd], 0.045, MAT.galv, 6);
-  N.strut([-116, 0.35, 250.2], [-116, 2.35, leafEnd], 0.035, MAT.galv, 6);
-  for (let z = 252.2; z < leafEnd; z += 2) N.strut([-116, 0.35, z], [-116, 2.35, z], 0.025, MAT.galv, 4);
+  N.strut([-116, 0.35, gateZ + 0.2], [-116, 2.35, leafEnd], 0.035, MAT.galv, 6);
+  for (let z = gateZ + 2.2; z < leafEnd; z += 2) N.strut([-116, 0.35, z], [-116, 2.35, z], 0.025, MAT.galv, 4);
   // site lighting: pole heads on every light pole, plus warm lamps at the office and hall doors
   const lampItems = [];
   const streetLightPoles=[];
@@ -798,10 +835,10 @@ export function build({ quality, model }) {
     lampItems.push({p:[x,height-.1,z],w:width,...(spill?{spill}:{})});
     streetLightPoles.push({x,z,radius:.12});
   };
-  for(let x=-350;x<=250;x+=50)for(const z of [-64,-46])streetPole(x,z,10,1.3);
+  for(let x=-350;x<=eX(250);x+=50)for(const z of [-64,-46])streetPole(x,z,10,1.3);
   roadPlan.streetLightPoles=streetLightPoles;
   // Warm white architectural lighting stays visually distinct from the colored flows.
-  for (let z = 5; z <= 235; z += 46) {
+  for (let z = 5; z <= sZ(235); z += 46) {
     streetPole(-121,z,8,1.1,34);
   }
   for (const x of [-554, -455, -367]) for (const z of [-227, -73]) {
@@ -809,9 +846,9 @@ export function build({ quality, model }) {
     lampItems.push({ p: [x, 13.9, z], w: 2, spill: 58, ground: 0.42 });
   }
   // battery-yard floodlights, so the back rows keep their form at dusk
-  const bessPoles = [[-347, 39], [-347, 115], [-263, 39], [-263, 115], ...(batteryYard ? [[276, -218], [276, -90], [424, -218], [424, -90], [350, -218], [350, -90]] : [])];
+  const bessPoles = [[-347, 39], [-347, 115], [-263, 39], [-263, 115], ...(batteryYard ? [[eX(276), -218], [eX(276), -90], [eX(424), -218], [eX(424), -90], [eX(350), -218], [eX(350), -90]] : [])];
   for (const [x, z] of bessPoles) { N.cyl(0.16, 12, MAT.galv, x, 6, z, 6); lampItems.push({ p: [x, 11.9, z], w: 1.6, spill: 46, ground: 0.4 }); }
-  for (let x = -65; x <= 65; x += 26) for (const z of [145, 195]) {
+  for (let x = -65; x <= 65; x += 26) for (const z of [sZ(145), sZ(195)]) {
     N.cyl(0.09, 5, MAT.galv, x, 2.5, z, 6);
     lampItems.push({ p: [x, 4.9, z], w: 0.8, spill: 20 });
   }
@@ -826,17 +863,21 @@ export function build({ quality, model }) {
   // standing on the gravel (top at 0.4 m) rather than in a diagonal row
   [[-410.2, -100.6, -1.9], [-409.6, -102.4, -1.2], [-411.4, -98.6, -2.6]].forEach(([x, z, ry]) => person(N, x, z, ry, 0.4));
   [[-384.8, -168.2, -2.2], [-385.6, -166.6, 0.6]].forEach(([x, z, ry]) => person(N, x, z, ry, 0.4));
-  person(N, 212, -104, 1.2); person(N, 214, -103, 2.2);
+  // two walking the apron east of hall A, between its unit substations and the spine road
+  person(N, hallX1 + 18, -84, 1.2); person(N, hallX1 + 20, -83, 2.2);
   // Clusters and a far ring 550 m to 2 km out; a phone keeps only the near belt and the south row.
   const treeMx = quality.mobile ? [] : treeMatrices(rnd, {
     clusters: 9, perCluster: 48, distant: 190,
     minR: 550, maxR: 1500, distMinR: 1550, distMaxR: 1950,
     exclude: (x, z) => (x < -600 && Math.abs(z - towerZ) < 45)
-      || (extra && x > 580 && x < reach + 100 && Math.abs(z + 55) < perCol * 60 + 30),
+      || (x > FN.x0 - 30 && x < FN.x1 + 30 && z > FN.z0 - 30 && z < FN.z1 + 30)
+      || (extra && x > XG.avenue0 - 10 && x < reach + 100 && z > XG.zNorth - 30 && z < XG.zSouth + 30),
   });
-  for (let i = 0; i < 80; i++) { const x = -620 + rnd() * 1100, z = 262 + rnd() * 90; treeMx.push(mtx(x, 0, z, rnd() * 6, 0.6 + rnd() * 0.6)); }
-  campusTreeBelt(treeMx, rnd, { extra, perCol, mobile: quality.mobile });
-  const roadsideTrees=treeMx.filter(m=>!roadPlan.rects.some(r=>containsPlan(r,m.elements[12],m.elements[14],10)));
+  for (let i = 0; i < 80; i++) { const x = -620 + rnd() * (1100 + dx), z = FN.z1 + 12 + rnd() * 90; treeMx.push(mtx(x, 0, z, rnd() * 6, 0.6 + rnd() * 0.6)); }
+  campusTreeBelt(treeMx, rnd, { extra, perCol, mobile: quality.mobile, zEdge: Math.min(FN.z0 - 80, extra ? XG.zNorth - 75 : Infinity), x1: FN.x1 + 130 });
+  // no tree on a road, nor on the two long-haul fiber routes beyond the fence (they move east with the compound)
+  const onFiber=(x,z)=>(Math.abs(x-fiberB[0])<8&&z<fiberB[1])||(Math.abs(x-fiberA[0])<8&&z>fiberA[1]);
+  const roadsideTrees=treeMx.filter(m=>!roadPlan.rects.some(r=>containsPlan(r,m.elements[12],m.elements[14],10))&&!onFiber(m.elements[12],m.elements[14]));
   // Full trees within 600 m of the compound center, light ones beyond.
   const isFar=m=>Math.hypot(m.elements[12]+70,m.elements[14]+40)>600;
   const woodlandMotion = campusWoodland(scene, roadsideTrees.filter(m=>!isFar(m)), quality);
@@ -844,7 +885,7 @@ export function build({ quality, model }) {
   campusContactShade(scene, [
     ...hallList.flatMap(h => {
       const cz = (h.z0 + h.z1) / 2;
-      return [[hcx, .17, cz, hallLen + 14, 104], [hallX0 - 14, .17, cz, 37, 68]];
+      return [[hcx, .17, cz, hallLen + 14, hallDepth + 14], [hallX0 - 14, .17, cz, 37, 68]];
     }),
     ...mptZ.map(z => [mptX, .66, z, 16, 18]),
     ...[-178, -122].map(z => [-378, .42, z, 13, 38]),
@@ -857,7 +898,7 @@ export function build({ quality, model }) {
   const forwardTruck=B=>{truckBuild(B);for(const parts of B.parts.values())for(const g of parts)g.rotateY(Math.PI);palette(B);};
   moverGroups.push(movers(forwardTruck,roadPlan.truckPaths,{speed:6.5,perPath:quality.mobile?1:2}));
   const walkPaths = [
-    [[-30, 0.16, 178], [-30, 0.16, 202], [-64, 0.16, 202], [-64, 0.16, 226], [-96, 0.16, 226], [-64, 0.16, 226], [-64, 0.16, 202], [-30, 0.16, 202], [-30, 0.16, 178]],
+    [[-30, 0.16, 178], [-30, 0.16, 202], [-64, 0.16, 202], [-64, 0.16, 226], [-96, 0.16, 226], [-64, 0.16, 226], [-64, 0.16, 202], [-30, 0.16, 202], [-30, 0.16, 178]].map(([x, y, z]) => [x, y, sZ(z)]),
     [[hallX0 - 20, 0.16, hallCentersZ[0] + 40], [hallX0 - 1, 0.16, hallCentersZ[0] + 26], [hallX0 - 20, 0.16, hallCentersZ[0] + 40]],
   ];
   moverGroups.push(movers(B => palette(walkerBuild(B) ?? B), walkPaths, { speed: 1.3, perPath: quality.mobile ? 1 : 2 }));
@@ -866,7 +907,7 @@ export function build({ quality, model }) {
   // vapor plumes off the cooling-tower fans, visible in every layer (not just the heat overlay);
   // a phone skips this heavy, fully-transparent overdraw in favor of the fans and the flow lines alone
   if (!quality.mobile) {
-    const plumeEmitters = towerRows.flatMap(z => Array.from({ length: 6 }, (_, i) => ({ p: [15 + i * 12, 13.6, z], dir: [0, 1, 0] })));
+    const plumeEmitters = towerRows.flatMap(z => Array.from({ length: F.towerCells }, (_, i) => ({ p: [15 + i * 12, 13.6, z], dir: [0, 1, 0] })));
     if (plumeEmitters.length) {
     const towerPlumes = plumes(plumeEmitters, {
       perEmitter: 16, size: 1.4, grow: 4.5, life: 7, rise: 2.6,
@@ -912,14 +953,13 @@ export function build({ quality, model }) {
   // repeated capacity halls recede into depth instead of flattening into a strip.
   // Fit actual bounds in camera space; retain every hall at all supported aspects.
   const overviewPoints=[];
-  for(const x of [-610,470])for(const z of [-330,250])for(const y of [0,50])overviewPoints.push([x,y,z]);
-  for(let i=0;i<extra;i++){
-    const cx=750+Math.floor(i/perCol)*320,cz=-55-(perCol-1)*60+(i%perCol)*120;
-    for(const x of [cx-150,cx+150])for(const z of [cz-55,cz+55])for(const y of [0,24])overviewPoints.push([x,y,z]);
+  for(const x of [FN.x0,FN.x1])for(const z of [FN.z0,FN.z1])for(const y of [0,50])overviewPoints.push([x,y,z]);
+  for(const c of campusHallCells(F).slice(nHalls)){
+    for(const x of [c.x-c.len/2-20,c.x+c.len/2+20])for(const z of [c.z-c.depth/2-10,c.z+c.depth/2+10])for(const y of [0,c.height+2])overviewPoints.push([x,y,z]);
   }
   scene.userData.campusOverviewBounds={points:overviewPoints,scope:'Campus compound and all modeled halls; off-campus transmission approach has its own detail view'};
-  const wideView=(aspect,fov)=>{
-    const out=new THREE.Vector3(-.82,.60,.48).normalize(),right=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),out).normalize(),up=new THREE.Vector3().crossVectors(out,right).normalize();
+  const wideView=(aspect,fov,dir=[-.82,.60,.48])=>{
+    const out=new THREE.Vector3(...dir).normalize(),right=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),out).normalize(),up=new THREE.Vector3().crossVectors(out,right).normalize();
     const tan=Math.tan(fov*Math.PI/360),target=new THREE.Vector3(...wideTarget);
     let distance=0;
     // Perspective makes the foreground wider than the distant expansion. Center
@@ -947,69 +987,74 @@ export function build({ quality, model }) {
   // PART_W.facility. Generators and batteries stand by, and lines carry power, so none of them glows.
   const PD = [], at = m => [m.elements[12], 0.46, m.elements[14]];   // on the unit substations' pads (top 0.45)
   hallList.forEach((h, i) => PD.push({ id: `hall-${i}`, part: 'hall', volt: 'mv', watts: hallW, at: [(hallX0 + hallX1) / 2, 0.2, (h.z0 + h.z1) / 2], size: [hallX1 - hallX0, h.z1 - h.z0], margin: 14 }));
-  if (extra) { const z0 = -55 - (perCol - 1) * 120 / 2; for (let i = 0; i < extra; i++) PD.push({ id: `hall-x${i}`, part: 'hall', volt: 'mv', watts: hallW, at: [750 + Math.floor(i / perCol) * 320, 0.2, z0 + (i % perCol) * 120], size: [260, 90], margin: 14 }); }
+  campusHallCells(F).slice(nHalls).forEach((c, i) => PD.push({ id: `hall-x${i}`, part: 'hall', volt: 'mv', watts: hallW, at: [c.x, 0.2, c.z], size: [c.len, c.depth], margin: 14 }));
   mptZ.forEach((z, i) => PD.push({ id: `mpt-${i}`, part: 'mpt', watts: ledgerW(model, 1, 'mpt') / Math.max(1, L.transformers), at: [mptX, 0.7, z], size: [6.8, 10.2] }));
   [-178, -122].forEach((z, i) => PD.push({ id: `ehouse-${i}`, part: 'ehouse', volt: 'mv', watts: ledgerW(model, 1, 'ehouse') / 2, at: [-378, 0.45, z], size: [13, 38] }));
   unitSubMx.forEach((m, i) => PD.push({ id: `unitsub-${i}`, part: 'unitsubs', volt: 'mv', watts: ledgerW(model, 2, 'unitsub') / Math.max(1, L.unitSubs), at: at(m), size: [2.6, 3.2] }));
-  if (warm) coolerMx.forEach((m, i) => PD.push({ id: `cooler-${i}`, part: 'drycoolers', volt: 'mv', watts: model.coolMW * 1e6 / Math.max(1, L.dryCoolers), at: [m.elements[12], 22.2, m.elements[14]], size: [12, 2.6] }));
-  else PD.push({ id: 'chillers', part: 'chillers', volt: 'mv', watts: model.coolMW * 1e6 * nHalls / Math.max(1, model.halls), at: [plantX, 0.2, -245], size: [60, 18], margin: 8 });
-  towerRows.forEach(tz => { for (let i = 0; i < 6; i++) PD.push({ id: `tower-${tz}-${i}`, part: 'towers', volt: 'mv', watts: PART_W.facility.fans * towerW / (6 * towerRows.length), at: [15 + i * 12, 0.2, tz], size: [10, 10] }); });
+  if (warm) coolerMx.forEach((m, i) => PD.push({ id: `cooler-${i}`, part: 'drycoolers', volt: 'mv', watts: model.coolMW * 1e6 / Math.max(1, L.dryCoolers), at: [m.elements[12], hallH + 0.2, m.elements[14]], size: [12, 2.6] }));
+  else PD.push({ id: 'chillers', part: 'chillers', volt: 'mv', watts: model.coolMW * 1e6 * nHalls / Math.max(1, model.halls), at: [plantX, 0.2, nZ(-245)], size: [plantLen, 18], margin: 8 });
+  towerRows.forEach(tz => { for (let i = 0; i < F.towerCells; i++) PD.push({ id: `tower-${tz}-${i}`, part: 'towers', volt: 'mv', watts: PART_W.facility.fans * towerW / (F.towerCells * towerRows.length), at: [15 + i * 12, 0.2, tz], size: [10, 10] }); });
+  // the compound's own size against the layout the fixed views were framed on (fence 1,080 m across), and its center
+  const viewK = Math.max(1, (FN.x1 - FN.x0) / 1080, (FN.z1 - FN.z0) / 580), cTarget = [-70 + dx / 2, 25, -40 + (F.dzN + F.dzS) / 2];
+  const fixedView = (off, target = cTarget) => ({ pos: target.map((v, k) => v + off[k] * viewK), target });
+  const hallK = Math.max(1, hallLen / 260), roofTop = hallH + 4;
   const built = {
     scene, flows, powerDraw: PD,
     cinematography: { compactPins: true, views: {
       // Base (non-extra) scenario: pos/target keep their original offset (so the opening frame is
       // unchanged) but orbit around the compound's bounding-box centre (the mean of overviewPoints'
       // corners below, [-70, 25, -40]) instead of a hand-placed point near the halls.
-      campus: extra ? campusWide : { pos: [530, 255, 700], target: [-70, 25, -40], portrait: { pos: [640, 370, 790], target: [-70, 25, -40] } },
+      campus: extra ? campusWide : { ...fixedView([600, 230, 740]), portrait: fixedView([710, 345, 830]) },
       infrastructure: extra
-        ? { pos: [reach * 0.55, reach * 0.42, reach * 0.62], target: [reach * 0.3 - 300, 0, -120] }
-        : { pos: [700, 470, 790], target: [-60, 18, -50], portrait: { pos: [1120, 930, 1400], target: [-60, 18, -50] } },
+        // from the southeast over the expansion grid, fitted to every building like the opening view
+        ? { ...wideView(1.6, 35, [.45, .62, .75]), portrait: wideView(.55, 48, [.45, .62, .75]) }
+        : { ...fixedView([760, 452, 840], [cTarget[0] + 10, 18, cTarget[2] - 10]), portrait: fixedView([1180, 912, 1450], [cTarget[0] + 10, 18, cTarget[2] - 10]) },
       primary: { pos: [-420, 320, 570], target: [-30, 13, -80], compact: { pos: [-560, 460, 780], target: [-30, 13, -80] }, portrait: { pos: [-710, 670, 990], target: [-30, 13, -80] } },
-      arrival: { pos: [-250, 60, 335], target: [-80, 8, 105], portrait: { pos: [-370, 125, 475], target: [-90, 8, 120] } },
+      arrival: { pos: [-250, 60, sZ(335)], target: [-80, 8, sZ(105)], portrait: { pos: [-370, 125, sZ(475)], target: [-90, 8, sZ(120)] } },
     } },
     camera: extra
       ? { ...campusWide, near: 0.2, far: Math.max(9000, span * 6), min: 3, max: Math.max(2600, span * 3.2) }
-      : { pos: [530, 255, 700], target: [-70, 25, -40], near: 0.2, far: 9000, min: 3, max: 2600,
-        portrait: { pos: [640, 370, 790], target: [-70, 25, -40] } },
+      : { ...fixedView([600, 230, 740]), near: 0.2, far: 9000, min: 3, max: 2600 * viewK,
+        portrait: fixedView([710, 345, 830]) },
     hotspots: {
       line: { pos: [-990, 50, towerZ], view: { pos: [-1100, 120, 40], target: [-800, 30, -150] } },
       substation: { pos: [-500, 22, -150], view: { pos: [-360, 120, 60], target: [-480, 5, -150] } },
       mpt: { pos: [-418, 16, -150], view: { pos: [-388, 23, -112], target: [-418, 6, -150] } },
       ehouse: { pos: [-378, 8, -150], view: { pos: [-320, 40, -60], target: [-380, 2, -150] } },
       ...(L.gensets ? {
-        gensets: { pos: [320, 10, -190], view: { pos: [440, 90, -60], target: [320, 0, -150] } },
-        fuel: { pos: [397, 9, -100], view: { pos: [480, 50, -40], target: [397, 0, -100] } },
+        gensets: { pos: [eX(320), 10, -190], view: { pos: [eX(440), 90, -60], target: [eX(320), 0, -150] } },
+        fuel: { pos: [eX(397), 9, -100], view: { pos: [eX(480), 50, -40], target: [eX(397), 0, -100] } },
       } : {}),
-      bess: batteryYard ? { pos: [350, 6, -150], view: { pos: [480, 120, -10], target: [350, 0, -150] } } : { pos: [-316, 6, 75], view: { pos: [-250, 60, 170], target: [-315, 0, 75] } },
+      bess: batteryYard ? { pos: [eX(350), 6, -150], view: { pos: [eX(480), 120, -10], target: [eX(350), 0, -150] } } : { pos: [-316, 6, 75], view: { pos: [-250, 60, 170], target: [-315, 0, 75] } },
       // Skim along the row so the pad-mounts, not the hall wall behind them, fill the frame.
-      unitsubs: { pos: [hcx, 5, -115], view: { pos: [hcx - 40, 8, -93], target: [hcx, 2, -118] } },
-      hall: { pos: [hcx, 26, hallAz], view: { pos: [hcx + 160, 170, 120], target: [hcx, 10, -120] } },
-      ...(warm ? { drycoolers: { pos: [Math.min(60, hcx), 26, -170], view: { pos: [Math.min(60, hcx) + 60, 70, -90], target: [Math.min(60, hcx), 20, -170] } } } : { chillers: { pos: [plantX, 13, -245], view: { pos: [plantX + 70, 70, -160], target: [plantX - 10, 5, -250] } } }),
+      unitsubs: { pos: [hcx, 5, hallA.z1 + 10], view: { pos: [hcx - 40, 8, hallA.z1 + 32], target: [hcx, 2, hallA.z1 + 7] } },
+      hall: { pos: [hcx, roofTop, hallAz], view: { pos: [hcx + 160 * hallK, 170 * hallK, hallA.z1 + 245 * hallK], target: [hcx, 10, hallA.z1 + 5] } },
+      ...(warm ? { drycoolers: { pos: [Math.min(60, hcx), roofTop, hallAz], view: { pos: [Math.min(60, hcx) + 60, hallH + 48, hallA.z1 + 35], target: [Math.min(60, hcx), hallH - 2, hallAz] } } } : { chillers: { pos: [plantX, 13, nZ(-245)], view: { pos: [plantX + 70, 70, nZ(-160)], target: [plantX - 10, 5, nZ(-250)] } } }),
       ...(towerRows.length ? {
-        towers: { pos: [45, 13, -275], view: { pos: [110, 60, -200], target: [70, 5, -275] } },
+        towers: { pos: [45, 13, nZ(-275)], view: { pos: [110, 60, nZ(-200)], target: [70, 5, nZ(-275)] } },
       } : {}),
-      fiber: { pos: [fiberA[0], 3, fiberA[1]], view: { pos: [-171, 14, 273], target: [-150, 0.8, 239] } },
-      security:{pos:[-96,4.2,232],view:{pos:[-140,20,290],target:[-103,3,241]}},
+      fiber: { pos: [fiberA[0], 3, fiberA[1]], view: { pos: [-171, 14, sZ(273)], target: [-150, 0.8, sZ(239)] } },
+      security:{pos:[-96,4.2,sZ(232)],view:{pos:[-140,20,sZ(290)],target:[-103,3,sZ(241)]}},
       ops:{pos:[opsAnt.x,opsAnt.roofY+3,opsAnt.z],view:{pos:[hallX0-89,42,hallAz+85],target:[hallX0-14,8,hallAz]}},
     },
     dataFlows, heatFlows, layers: { data: dataGroup },
     heatHotspots: {
-      ...(warm ? { drycoolers: { pos: [Math.min(60, hcx), 26, -170], view: { pos: [Math.min(60, hcx) + 80, 90, -60], target: [Math.min(60, hcx), 25, -170] } } } : { chillers: { pos: [plantX, 13, -245], view: { pos: [plantX + 70, 70, -160], target: [plantX - 10, 5, -250] } } }),
+      ...(warm ? { drycoolers: { pos: [Math.min(60, hcx), roofTop, hallAz], view: { pos: [Math.min(60, hcx) + 80, hallH + 68, hallA.z1 + 65], target: [Math.min(60, hcx), hallH + 3, hallAz] } } } : { chillers: { pos: [plantX, 13, nZ(-245)], view: { pos: [plantX + 70, 70, nZ(-160)], target: [plantX - 10, 5, nZ(-250)] } } }),
       ...(towerRows.length ? {
-        towers: { pos: [45, 13, -275], view: { pos: [110, 60, -200], target: [70, 20, -275] } },
+        towers: { pos: [45, 13, nZ(-275)], view: { pos: [110, 60, nZ(-200)], target: [70, 20, nZ(-275)] } },
       } : {}),
-      plume: { pos: [hcx, 70, -170], view: { pos: [hcx + 220, 160, 80], target: [hcx, 40, -110] } },
+      plume: { pos: [hcx, hallH + 48, hallAz], view: { pos: [hcx + 220 * hallK, 160 * hallK, hallA.z1 + 205 * hallK], target: [hcx, hallH + 18, hallA.z1 + 15] } },
       reuse: { pos: [reuseSkid[0], 7, reuseSkid[1] + 4], view: { pos: [reuseSkid[0] - 30, 20, reuseSkid[1] + 40], target: [reuseSkid[0] + 4, 3, reuseSkid[1]] } },
     },
     dataHotspots: {
-      fiber: { pos: [fiberA[0], 3, fiberA[1]], view: { pos: [-171, 14, 273], target: [-150, 0.8, 239] } },
-      dci: { pos: [hutA[0], 6, hutA[1]], view: { pos: [-130, 40, 290], target: [hutA[0], 0, hutA[1]] } },
+      fiber: { pos: [fiberA[0], 3, fiberA[1]], view: { pos: [-171, 14, sZ(273)], target: [-150, 0.8, sZ(239)] } },
+      dci: { pos: [hutA[0], 6, hutA[1]], view: { pos: [-130, 40, sZ(290)], target: [hutA[0], 0, hutA[1]] } },
       lineterm: lineTerm.hotspot,
       ...(nHalls > 1 ? { interhall: { pos: [-45, 3, -58], view: { pos: [40, 70, 60], target: [-45, 0, -58] } } } : {}),
       ...(nHalls > 1 ? { ductbank: { pos: [-54, 1.1, -90], view: { pos: [-57.2, 1.9, -87.4], target: [-54, 0.45, -89.2] } } } : {}),
-      hall: { pos: [hcx, 26, hallAz], view: { pos: [hcx + 160, 170, 120], target: [hcx, 10, -120] } },
+      hall: { pos: [hcx, roofTop, hallAz], view: { pos: [hcx + 160 * hallK, 170 * hallK, hallA.z1 + 245 * hallK], target: [hcx, 10, hallA.z1 + 5] } },
       border:{pos:[borderX,4.2,borderZ],view:{pos:[borderX+16,24,borderZ-52],target:[borderX,2,borderZ-1]}},
-      longhaul: { pos: [fiberA[0], 3, 520], view: { pos: [200, 260, 900], target: [-150, 0, 420] } },
+      longhaul: { pos: [fiberA[0], 3, sZ(520)], view: { pos: [200, 260, sZ(900)], target: [-150, 0, sZ(420)] } },
     },
     look: { env: 'sky', envIntensity: 0.75, exposure: 1.08, bloom: 0.7, threshold: 1.4, ao: 0, grain: 0.006, vignette: 0.18, dof: true },
     update(t, dt) {
@@ -1024,7 +1069,7 @@ export function build({ quality, model }) {
   };
   // Nameplates and hazard signs on the main transformers and switchgear e-houses (electrical-marks.js).
   campusMarks(scene, model, { mptX, mptZ, ehouses: [[-378, -178], [-378, -122]] });
-  campusSigns(scene, { halls: hallList, hallX0, hallX1, fibers: [fiberA, fiberB] });
+  campusSigns(scene, { halls: hallList, hallX0, hallX1, fibers: [fiberA, fiberB], height: hallH });
   attachFlowRibbons(built, { width: 2.4, glow: 5.8, brightness: 2.65, mobile: quality.mobile });
   return built;
 }

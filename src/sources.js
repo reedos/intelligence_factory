@@ -537,6 +537,14 @@ export const SOURCES = {
   'ul142-1968': { title: 'UL 142, Steel Aboveground Tanks for Flammable and Combustible Liquids (1968 edition)', publisher: 'Underwriters Laboratories (via Public.Resource.Org)', url: 'https://law.resource.org/pub/us/cfr/ibr/006/ul.142.1968.html', published: '1968', accessed: '10/30/2026', kind: 'primary', dated: '1968 edition, incorporated by reference in federal regulations; the current edition was not checked' },
   'pvmag-catl-tener': { title: 'CATL unveils first mass-producible battery storage with zero degradation', publisher: 'pv magazine USA', url: 'https://pv-magazine-usa.com/2024/04/15/catl-unveils-first-mass-producible-battery-storage-with-zero-degradation/', published: '04/15/2024', accessed: '10/30/2026', kind: 'secondary' },
   'spw-sungrow-powertitan3': { title: 'Sungrow PowerTitan 3.0 BESS reaches 6.9 MWh in 20-ft container', publisher: 'Solar Power World', url: 'https://www.solarpowerworldonline.com/2025/09/sungrow-powertitan-3-0-bess-reaches-6-9-mwh-in-20-ft-container/', published: '09/2025', accessed: '10/30/2026', kind: 'secondary' },
+  // campus building scale, option C (10/31/2026; research/hardware-audit-fixes-2026-10-30-hall.md)
+  'crusoe-abilene-1-2gw': { title: 'Crusoe Expands AI Data Center Campus in Abilene to 1.2 Gigawatts', publisher: 'Crusoe', url: 'https://crusoe.ai/newsroom/crusoe-expands-ai-data-center-campus-in-abilene-to-1-2-gigawatts', published: '03/18/2025', accessed: '10/31/2026', kind: 'primary', marketing: true },
+  'tdlr-abilene-building1': { title: 'TABS2024023596, Project Ludicrous Building 1', publisher: 'Texas Department of Licensing and Regulation', url: 'https://www.tdlr.texas.gov/TABS/Search/Print/TABS2024023596', accessed: '10/31/2026', kind: 'primary' },
+  'epoch-dc-abilene-oct': { title: 'OpenAI Stargate Abilene, Frontier Data Centers (as read 10/31/2026)', publisher: 'Epoch AI', url: 'https://epoch.ai/data/ai-data-centers/directory/openai-stargate-abilene', dated: 'live page; cites Oracle’s 09/10/2026 earnings call', accessed: '10/31/2026', kind: 'secondary' },
+  'microsoft-fairwater-inside': { title: 'Inside the world’s most powerful AI datacenter', publisher: 'Microsoft', url: 'https://blogs.microsoft.com/blog/2025/09/18/inside-the-worlds-most-powerful-ai-datacenter/', published: '09/18/2025', accessed: '10/31/2026', kind: 'primary', marketing: true },
+  'abc57-laporte-height': { title: 'Height variance approved for planned La Porte data center', publisher: 'ABC57', url: 'https://abc57.com/news/height-variance-approved-for-planned-la-porte-data-center', published: '01/16/2026', accessed: '10/31/2026', kind: 'secondary' },
+  'baxtel-aws-hilliard-height': { title: 'AWS data center campus in Hilliard, Ohio: building height raised to 63 feet', publisher: 'Baxtel', url: 'https://baxtel.com/news/2332', published: '08/01/2022', accessed: '10/31/2026', kind: 'secondary' },
+  'connectcre-luke-two-story': { title: 'Two data centers proposed near Luke AFB', publisher: 'Connect CRE', url: 'https://www.connectcre.com/stories/two-data-centers-proposed-near-luke-afb/', published: '01/20/2026', accessed: '10/31/2026', kind: 'secondary' },
   'comed-interconnection-land': { title: 'ComEd guidelines on land requirements for interconnection substations', publisher: 'ComEd (posted by PJM)', url: 'https://www.pjm.com/-/media/DotCom/planning/plan-standards/private-ce/comed-guidelines-on-land-requirements-for-interconnection-substations.pdf', published: 'undated', accessed: '10/30/2026', kind: 'primary' },
 
 };
@@ -577,7 +585,7 @@ export const PART_SOURCES = {
   'power:campus:fuel': ['cummins-dqkan-genset', 'ul142-1968'],
   'power:campus:bess': ['nvidia-bess-blog', 'dcd-xai-colossus-memphis', 'spacexai-mid-south', 'canarymedia-xai-battery', 'pvmag-catl-tener', 'spw-sungrow-powertitan3'],
   'power:campus:unitsubs': ['doe-transformer-efficiency'],
-  'power:campus:hall': [],
+  'power:campus:hall': ['crusoe-abilene-1-2gw', 'tdlr-abilene-building1', 'epoch-dc-abilene-oct', 'ieee-spectrum-hyperion', 'microsoft-fairwater-inside', 'microsoft-infinite-scale', 'abc57-laporte-height', 'connectcre-luke-two-story', 'baxtel-aws-hilliard-height'],
   'power:campus:drycoolers': ['ashrae-liquid-cooling-classes', 'introl-wue', 'evapco-apex', 'bac-data-centers'],
   'power:campus:chillers': ['schneider-uniflair', 'spacexai-mid-south'],
   'power:campus:towers': ['introl-wue', 'nrel-water-electricity', 'green-grid-wue-wp35'],

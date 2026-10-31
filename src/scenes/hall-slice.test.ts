@@ -69,29 +69,35 @@ describe('the DGX H100 hall: 800 mm cabinets and in-row coolers that carry the l
 
 describe('hall cards never put a model count over "here"', () => {
   const model = (scenario: any) => compute({ ...DEFAULT_SCENARIO, ...scenario });
-  const fixes = [{}, { accel: 'h100', cooling: 'air' }, { accel: 'gb300', meterMW: 1000 }, { accel: 'rubin', power: 'dc800' }, { meterMW: 40 }] as any[];
+  const fixes = [{}, { accel: 'h100', cooling: 'air' }, { accel: 'gb300', meterMW: 1000 }, { accel: 'rubin', power: 'dc800' }, { meterMW: 40 }, { meterMW: 300 }, { meterMW: 5000 }, { accel: 'rubin', power: 'dc800', meterMW: 5000 }] as any[];
   for (const scenario of fixes) it(`${JSON.stringify(scenario)}: the level says what it shows, and each facility count says what it covers`, () => {
     const M = model(scenario), C = content(M), hallScene: any = C.SCENES.find((s: any) => s.id === 'hall');
-    expect(hallScene.intro).toContain(`Shown: a representative hall of ${M.accel.id === 'h100' ? 144 : 192} racks in six rows`);
+    // a slice of one of the campus's buildings (option C, 10/31/2026: ≈100 MW single-story halls to 1 GW, ≈450 MW two-story above)
+    expect(hallScene.intro).toContain(`Shown: a representative slice of ${M.halls > 1 ? `one of the campus’s ${M.halls} ${M.layout.building.nouns}` : `the campus’s one ${M.layout.building.noun}`}`);
+    expect(hallScene.intro).toContain(`${M.accel.id === 'h100' ? 144 : 192} racks in six rows`);
     for (const parts of [C.PARTS.hall, C.PARTS_HEAT.hall]) for (const p of parts) for (const row of p.specs || []) {
       const [label, value] = row as string[];
       if (/\bhere\b/.test(label) && /^≈?\d/.test(String(value))) throw new Error(`${p.id}: "${label}" quotes ${value} as if it were drawn here`);
     }
     const find = (id: string) => C.PARTS.hall.find((p: any) => p.id === id);
-    const counts: Array<[string, string, number]> = [['ups', 'Modules', M.layout.upsModules], ['sst', 'Modules, ≈2.5 MW each', M.layout.sstModules], ['cdu', 'Units, ≈1.25 MW each', M.layout.cdus], ['inrow', 'Units', M.layout.airUnits]];
+    const counts: Array<[string, string, number]> = [['ups', 'Modules, 2N', M.layout.upsModules], ['sst', 'Modules, ≈2.5 MW each, 2N', M.layout.sstModules], ['cdu', 'Units, ≈1.25 MW each', M.layout.cdus], ['inrow', 'Units', M.layout.airUnits]];
     for (const [id, label, n] of counts) {
       const card = find(id); if (!card) continue;
       const row = card.specs.find((r: string[]) => r[0] === label);
       expect(row, `${id} card has a "${label}" row`).toBeTruthy();
       expect(row[1]).toContain(`≈${Math.round(n).toLocaleString('en-US')} across the campus`);
-      if (M.halls > 1) expect(row[1]).toContain(`≈${Math.ceil(n / M.halls).toLocaleString('en-US')} per hall (${M.halls} halls)`);
-      else expect(row[1]).not.toContain('per hall');
+      const B = M.layout.building;
+      if (M.halls > 1) expect(row[1]).toContain(`≈${Math.ceil(n / M.halls).toLocaleString('en-US')} per ${B.noun} (${M.halls} ${B.nouns})`);
+      else expect(row[1]).not.toContain(`per ${B.noun}`);
     }
   });
   it('the tour\'s hall steps title the racks and switches as the campus totals', () => {
+    for (const [meterMW, title] of [[100, (M: any) => `${Math.round(M.racks).toLocaleString('en-US')} racks`], [300, (M: any) => `${Math.round(M.racks).toLocaleString('en-US')} racks in 3 halls`], [5000, (M: any) => `${Math.round(M.racks).toLocaleString('en-US')} racks in 10 buildings`]] as const) {
+      const M = compute({ ...DEFAULT_SCENARIO, meterMW }), steps = story(M);
+      const racks = steps.find((s: any) => s.link?.part === 'racks' && s.link.scene === 2 && /racks/.test(s.title));
+      expect(racks.title).toBe(title(M));
+    }
     const M = compute({ ...DEFAULT_SCENARIO, meterMW: 100 }), steps = story(M);
-    const racks = steps.find((s: any) => s.link?.part === 'racks' && s.link.scene === 2 && /racks/.test(s.title));
-    expect(racks.title).toBe(`${Math.round(M.racks).toLocaleString('en-US')} racks in ${M.halls} halls`);
     expect(steps.find((s: any) => /switches across the campus/.test(s.title))).toBeTruthy();
   });
 });

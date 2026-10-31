@@ -28,6 +28,7 @@ beforeAll(async () => {
     ['one warm-water hall', { meterMW: 10 }],
     ['many warm-water halls', { meterMW: 1000 }],
     ['battery backup with closed-loop cooling', { meterMW: 100, site: 'colossus2', accel: 'gb300', cooling: 'liquid' }],
+    ['two-story buildings', { meterMW: 5000 }],
   ];
   cases = scenarios.map(([name, scenario]) => {
     const model = compute({ ...DEFAULT_SCENARIO, ...scenario });
@@ -50,11 +51,12 @@ afterAll(() => {
   materials.forEach(m => m.dispose());
 });
 
+// the native hall shells: the detailed halls by name, the expansion envelopes as one instanced mesh, each at the
+// building kind's height (engine.ts BUILDINGS, 10/31/2026: 13.5 m single-story to 1 GW, 18 m two-story above)
 function halls(scene: THREE.Scene) {
   const found: THREE.Mesh<THREE.BoxGeometry>[] = [];
   scene.traverse(o => {
-    if (o instanceof THREE.Mesh && o.geometry instanceof THREE.BoxGeometry
-      && o.geometry.parameters.height === 22 && o.geometry.parameters.depth === 90) found.push(o);
+    if (o instanceof THREE.Mesh && o.geometry instanceof THREE.BoxGeometry && (/^Campus hall \d/.test(o.name) || o.name === 'Expanded campus halls')) found.push(o);
   });
   return found;
 }
@@ -66,13 +68,18 @@ describe('campus architectural changes preserve the engineering scene', () => {
       const count = shells.reduce((n, shell) => n + (shell instanceof THREE.InstancedMesh ? shell.count : 1), 0);
       expect(count, name).toBe(model.halls);
       expect(shells.filter(shell => !(shell instanceof THREE.InstancedMesh)), `${name}: detailed halls`).toHaveLength(Math.min(model.halls, 2));
+      const B = model.layout.building;
       for (const shell of shells) {
         const width = shell.geometry.parameters.width;
         expect(width, name).toBeGreaterThanOrEqual(70);
-        expect(width, name).toBeLessThanOrEqual(260);
+        expect(width, name).toBeLessThanOrEqual(B.len);
+        expect(shell.geometry.parameters.height, name).toBe(B.height);
       }
+      // ≈100 MW single-story halls up to 1 GW at the meter, ≈450 MW two-story buildings above (option C)
+      expect(B.id, name).toBe(model.meterMW <= 1000 ? 'single' : 'double');
+      expect(model.halls, name).toBe(Math.max(1, Math.ceil(model.IT_MW / B.itMW - 1e-9)));
     }
-    expect(halls(cases[0].built.scene)[0].geometry.parameters.width).toBeLessThan(260);
+    expect(halls(cases[0].built.scene)[0].geometry.parameters.width).toBeLessThan(cases[0].model.layout.building.len);
   });
 
   it('does not strand the south fiber entrance at a missing second hall', () => {
@@ -138,7 +145,15 @@ describe('campus architectural changes preserve the engineering scene', () => {
       const architecture = built.scene.getObjectByName('Campus concept architecture')!;
       expect(architecture).toBeDefined();
       built.scene.updateMatrixWorld(true);
-      expect(new THREE.Box3().setFromObject(architecture).max.y, `${name}: no roof cap above the declared cornice`).toBeLessThanOrEqual(layout.roofFeatureMaxY + 0.001);
+      // nothing over a hall rises above its declared cornice; only the office wing west of the halls stands taller (its
+      // roof sail overhangs the hall's west wall by 2 m)
+      let over = 0;
+      architecture.traverse(node => {
+        if (!(node instanceof THREE.Mesh)) return;
+        const p = node.geometry.getAttribute('position'), v = new THREE.Vector3();
+        for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(node.matrixWorld); if (v.y > layout.roofFeatureMaxY + 0.001 && v.x > layout.detailedHalls[0].x0 + 3) over++; }
+      });
+      expect(over, `${name}: no roof cap above the declared cornice`).toBe(0);
       const corridors = layout.roads.map((r: { x0: number; x1: number; z0: number; z1: number }) =>
         new THREE.Box3(new THREE.Vector3(r.x0, 0.6, r.z0), new THREE.Vector3(r.x1, 4.5, r.z1)));
       let blocked = false;

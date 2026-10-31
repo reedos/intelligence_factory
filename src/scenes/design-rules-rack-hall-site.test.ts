@@ -15,6 +15,7 @@ beforeAll(async () => {
 }, 30000);
 afterAll(() => { vi.unstubAllGlobals(); });
 
+import { campusFootprint } from './campus-layout.js';
 const opts = (scenario: any = {}) => ({ quality: { mobile: true, shadows: false, reflections: false }, state: { mode: 'power' }, model: compute({ ...DEFAULT_SCENARIO, ...scenario }) });
 const dist2 = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const len2 = (p: number[][]) => p.slice(1).reduce((s, q, i) => s + dist2(p[i], q), 0);
@@ -131,7 +132,8 @@ describe('campus: substation at the line, short feeders, diverse fiber, plant be
     });
   });
   it('every detailed hall has its own chilled-water pair from the plant; pairs never cross and clear the roads', () => {
-    for (const scenario of [{ cooling: 'liquid' }, { cooling: 'air', accel: 'h100' }]) {
+    // 300 MW: three ≈100 MW halls, two of them drawn in detail (a 100 MW campus is one hall since option C, 10/31/2026)
+    for (const scenario of [{ cooling: 'liquid', meterMW: 300 }, { cooling: 'air', accel: 'h100', meterMW: 300 }, { cooling: 'liquid', meterMW: 5000 }]) {
       const b = campus.build(opts(scenario)), W = b.scene.userData.campusChilledWater, roads = b.scene.userData.campusRoads.rects;
       expect(W?.hallB).toBeDefined();
       const { supply, ret } = W.hallB;
@@ -244,7 +246,7 @@ describe('hall and campus follow-up', () => {
     }
   });
   it('warm-water trim towers are piped to every detailed hall, pairs never crossing', () => {
-    const b = campus.build(opts({ cooling: 'warm' })), T = b.scene.userData.campusTrimWater, roads = b.scene.userData.campusRoads.rects;
+    const o = opts({ cooling: 'warm', meterMW: 300 }), b = campus.build(o), T = b.scene.userData.campusTrimWater, roads = b.scene.userData.campusRoads.rects;
     expect(T.pairs).toHaveLength(2);
     const segs = (p: number[][]) => p.slice(1).map((q, i) => [p[i], q]);
     const cross = (s: number[][], t: number[][]) => {
@@ -259,6 +261,6 @@ describe('hall and campus follow-up', () => {
       const x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t, z = p[2] + (q[2] - p[2]) * t;
       if (roads.some((r: any) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1)) expect(y - .6).toBeGreaterThanOrEqual(5);
     }
-    for (const p of T.pairs) expect(p.supply[0][2]).toBeCloseTo(-269.5, 6);         // they start at the tower row
+    for (const p of T.pairs) expect(p.supply[0][2]).toBeCloseTo(campusFootprint(o.model).N(-269.5), 6);   // they start at the tower row
   });
 });

@@ -73,7 +73,7 @@ it('facility and rack counts satisfy independently reconstructed capacity budget
     expect(count * unit + 1e-10).toBeGreaterThanOrEqual(demand);
     if (count > minimum) expect((count - 1) * unit).toBeLessThan(demand);
   };
-  for (const a of Object.values(ACCELERATORS)) for (const power of ['ac415', 'dc800'] as const) for (const cooling of a.coolingOptions) for (const meterMW of [10, 100, 1000]) {
+  for (const a of Object.values(ACCELERATORS)) for (const power of ['ac415', 'dc800'] as const) for (const cooling of a.coolingOptions) for (const meterMW of [10, 100, 1000, 5000]) {
     const m = compute({ meterMW, accel: a.id, power, cooling }), l = m.layout;
     // Work backward from the meter: upstream losses, then divide incoming power
     // between IT and the cooling/building branch by numerical bisection.
@@ -94,12 +94,16 @@ it('facility and rack counts satisfy independently reconstructed capacity budget
     near(atGpuRegulators * a.vrmEff * 1000, a.gpusPerRack * a.gpuW);
     near(m.coolMW, m.IT_MW * m.cooling.coolFrac);
     near(m.miscMW, m.IT_MW * 0.017);
-    covers(l.halls, 45, m.IT_MW, 1);
+    // buildings (option C, 10/31/2026): ≈100 MW single-story halls up to 1 GW at the meter, ≈450 MW two-story above
+    covers(l.halls, meterMW <= 1000 ? 100 : 450, m.IT_MW, 1);
+    expect(l.building.itMW).toBe(meterMW <= 1000 ? 100 : 450);
     covers(l.feeders, 10, meterMW, 2);
     covers(l.gensets, 3, meterMW * 1.2);
-    covers(l.unitSubs, 2.2, meterMW * 0.97);
+    // 2N (audit row C10): an A and a B unit substation, UPS module or solid-state transformer for each the load needs
+    expect(l.unitSubs % 2).toBe(0); expect(l.upsModules % 2).toBe(0); expect(l.sstModules % 2).toBe(0);
+    covers(l.unitSubs / 2, 2.2, m.power.id === 'dc800' ? m.coolMW + m.miscMW : meterMW * 0.97);
     const inletIT = path.reduce((v, e) => v / e, m.IT_MW);
-    covers(m.power.id === 'dc800' ? l.sstModules : l.upsModules, m.power.id === 'dc800' ? 2.5 : 1.25, inletIT);
+    covers((m.power.id === 'dc800' ? l.sstModules : l.upsModules) / 2, m.power.id === 'dc800' ? 2.5 : 1.25, inletIT);
     const liquid = m.cooling.id === 'air' ? 0 : m.IT_MW * a.liquidShare;
     covers(l.cdus, 1.25, liquid);
     if (m.cooling.id === 'air') {

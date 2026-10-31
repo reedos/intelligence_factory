@@ -61,11 +61,12 @@ export function campusHorizon(scene, { reach }) {
 
 // A continuous, irregular northern tree belt gives the flat site a landscape edge.
 // Additional halls expand east, so this belt sits outside their north edge too.
-export function campusTreeBelt(treeMx, rnd, { extra, perCol, mobile }) {
-  const zEdge = extra ? Math.min(-410, -perCol * 60 - 130) : -410;
+// zEdge and x1 follow the compound as it grows round bigger buildings (campus-layout.js); left out, the old layout's.
+export function campusTreeBelt(treeMx, rnd, { extra, perCol, mobile, zEdge: edge, x1 = 600 }) {
+  const zEdge = edge ?? (extra ? Math.min(-410, -perCol * 60 - 130) : -410);
   const count = mobile ? 140 : 360;
   for (let i = 0; i < count; i++) {
-    const x = -620 + rnd() * 1220;
+    const x = -620 + rnd() * (x1 + 620);
     const z = zEdge - rnd() * 90 - 18 * Math.sin(x / 80);
     treeMx.push(mtx(x, 0, z, rnd() * Math.PI * 2, 0.8 + rnd() * 0.85));
   }

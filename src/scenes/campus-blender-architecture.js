@@ -6,10 +6,14 @@ import { palette } from './campus-palette.js';
 let source, pending;
 export function preloadCampusArchitecture() {
   if (source) return Promise.resolve(source);
-  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/campus-architecture.glb?v=6`).then(g => source = g.scene).catch(e => { pending = undefined; throw e; });
+  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/campus-architecture.glb?v=7`).then(g => source = g.scene).catch(e => { pending = undefined; throw e; });
 }
 export const hasCampusArchitecture = () => !!source;
-// One assembly (HALL or OFFICE) as palette-merged geometry in its own frame: the same meshes and finishes, drawn in
+// The authored building kinds (tools/blender/build-campus-architecture.py, 10/31/2026): HALL is the single-story ≈100 MW
+// hall at 340 × 13.5 × 130 m, HALL2 the two-story ≈450 MW building at 500 × 18 × 140 m (engine.ts BUILDINGS).
+const KIND = { single: { name: 'HALL', len: 340, depth: 130 }, double: { name: 'HALL2', len: 500, depth: 140 } };
+const kindOf = building => KIND[building?.id] || KIND.single;
+// One assembly (HALL, HALL2 or OFFICE) as palette-merged geometry in its own frame: the same meshes and finishes, drawn in
 // one call per shading instead of one per finish.
 function assembly(name, materials) {
   source.updateMatrixWorld(true);
@@ -25,9 +29,10 @@ function assembly(name, materials) {
   for (const [mat, geo] of B.geometries()) { geo.userData.blender = { asset: 'campus-architecture', part: name }; out.push([mat, geo]); }
   return out;
 }
-export function addBlenderCampusArchitecture(scene, hallList, x0, x1, quality) {
+export function addBlenderCampusArchitecture(scene, hallList, x0, x1, quality, F = null) {
   if (!source) throw new Error('Campus architecture requires preload');
-  const materials = new Map(), parts = { HALL: assembly('HALL', materials), OFFICE: assembly('OFFICE', materials) };
+  const K = kindOf(F?.building);
+  const materials = new Map(), parts = { [K.name]: assembly(K.name, materials), OFFICE: assembly('OFFICE', materials) };
   const own = name => {
     const group = new THREE.Group();
     for (const [mat, geo] of parts[name]) {
@@ -37,25 +42,26 @@ export function addBlenderCampusArchitecture(scene, hallList, x0, x1, quality) {
     return group;
   };
   for (const [i,h] of hallList.entries()) {
-    const hall = own('HALL');
+    const hall = own(K.name);
     hall.name = `Blender campus hall ${i + 1}`;
-    hall.scale.x = (x1-x0)/260;
+    // a lone hall below a full building's load is shorter (campus-layout.js), and the 10 MW one shallower too
+    hall.scale.x = (x1-x0)/K.len; hall.scale.z = (h.z1-h.z0)/K.depth;
     hall.position.set((x0+x1)/2,0,(h.z0+h.z1)/2);
     const office = own('OFFICE');
     office.name = `Blender campus office ${i+1}`;
     office.position.set(x0-14,0,(h.z0+h.z1)/2);
     scene.add(hall,office);
   }
-  scene.userData.blenderCampusArchitecture = { source:'Blender', version:1, representative:true, detailedHalls:hallList.length, originalShellSuppressed:true };
+  scene.userData.blenderCampusArchitecture = { source:'Blender', version:2, kind:K.name, representative:true, detailedHalls:hallList.length, originalShellSuppressed:true };
 }
 
 // Material-batched exterior instances retain the same architectural language at
 // large fleet sizes. These are representative envelopes, not an inventory of
 // offices, cooling plant, or server equipment in the expanded halls.
-export function addBlenderCampusExpansion(scene, matrices, quality) {
+export function addBlenderCampusExpansion(scene, matrices, quality, building = null) {
   const root=new THREE.Group();root.name='Expanded campus halls';
-  root.userData.hallCount=matrices.length;
-  for(const [mat,geo] of assembly('HALL',new Map())){
+  root.userData.hallCount=matrices.length;root.userData.kind=kindOf(building).name;
+  for(const [mat,geo] of assembly(kindOf(building).name,new Map())){
     const mesh=new THREE.InstancedMesh(geo,mat,matrices.length);
     mesh.name=`Expanded ${mat.name}`;
     matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));

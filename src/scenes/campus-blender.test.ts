@@ -6,6 +6,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from './gltf-loader.js';
 import { compute, DEFAULT_SCENARIO } from '../model/engine';
 import { SITES } from '../model/sites';
+import { campusFootprint, campusHallCells } from './campus-layout.js';
+const DEFAULT_MODEL_H = compute(DEFAULT_SCENARIO).layout.building.height;
 let campus:any, native:any, built:any, hall:any, nativeHall:any, builtHall:any;
 beforeAll(async()=>{
  const noop=()=>undefined;
@@ -42,7 +44,9 @@ describe('authored Blender campus replaces geometry without changing the enginee
    const dx=Math.max(r.x0-pole.x,0,pole.x-r.x1),dz=Math.max(r.z0-pole.z,0,pole.z-r.z1);
    expect(Math.hypot(dx,dz),'pole intrudes into paved circulation').toBeGreaterThan(pole.radius+.5);
   }
-  for(const [x,z]of [[-350,-64],[-350,-46],[-250,-64],[-250,-46],[-100,-64],[-100,-46],[250,-64],[250,-46],[-121,143]])expect(plan.streetLightPoles.some((p:any)=>p.x===x&&p.z===z)).toBe(false);
+  for(const [x,z]of [[-350,-64],[-350,-46],[-250,-64],[-250,-46],[-100,-64],[-100,-46],[-121,143]])expect(plan.streetLightPoles.some((p:any)=>p.x===x&&p.z===z)).toBe(false);
+  // no pole at any junction (the east loop's moves east with the compound, campus-layout.js F.E)
+  for(const pole of plan.streetLightPoles)for(const j of plan.junctions)expect(Math.abs(j.x-pole.x)<14&&Math.abs(j.z-pole.z)<14).toBe(false);
  });
  it('keeps deformed cable surface normals facing out',async()=>{
   const {authoredConstruction}=await import('./site-blender-construction.js');
@@ -131,7 +135,8 @@ describe('authored Blender campus replaces geometry without changing the enginee
   expect(count).toBeGreaterThan(10);
   expect(built.scene.userData.blenderCoverage.unconverted).toEqual([]);
   const bound=new THREE.Box3().setFromObject(built.scene.getObjectByName('Blender campus hall 1'));
-  expect(bound.max.y).toBeLessThan(23.41);
+  // the single-story ≈100 MW hall (engine.ts BUILDINGS): 13.5 m, its folded portals' crown under the declared cornice
+  expect(bound.max.y).toBeLessThan(DEFAULT_MODEL_H+1.41);
  });
 });
 
@@ -203,21 +208,23 @@ describe('hall studio and liquid circuit closure',()=>{
   }
  });
  it('keeps roof return branches above hot headers and tower motion on the physical elbow',()=>{
-  const roofWarm=built.heatFlows.filter((f:any)=>f.cls==='warm'&&f.path.getPoint(0).y>20);
-  const roofCool=built.heatFlows.filter((f:any)=>f.cls==='cool'&&f.path.getPoint(0).y>20);
+  const roofY=built.scene.userData.campusRoof.height-1;
+  const roofWarm=built.heatFlows.filter((f:any)=>f.cls==='warm'&&f.path.getPoint(0).y>roofY);
+  const roofCool=built.heatFlows.filter((f:any)=>f.cls==='cool'&&f.path.getPoint(0).y>roofY);
   expect(roofWarm.length).toBeGreaterThan(0);
   for(let i=0;i<roofWarm.length;i++){
    const hotTop=roofWarm[i].path.curves.at(-1).getPoint(0).y,coolTop=roofCool[i].path.getPoint(0).y;
    expect(coolTop-hotTop).toBeGreaterThan(.35+.16); // header + crossing branch radii
   }
-  const chilled=campus.build({quality:{mobile:true,shadows:false},model:compute({...DEFAULT_SCENARIO,cooling:'liquid'})});
-  const tower=chilled.heatFlows.find((f:any)=>f.cls==='warm'&&f.path.getPoint(1).distanceTo(new THREE.Vector3(15,9,-275))<1e-6);
+  const liquid=compute({...DEFAULT_SCENARIO,cooling:'liquid'}),chilled=campus.build({quality:{mobile:true,shadows:false},model:liquid});
+  const tz=campusFootprint(liquid).towerRows[0];   // the tower row, north of the compound's growth (campus-layout.js F.N)
+  const tower=chilled.heatFlows.find((f:any)=>f.cls==='warm'&&f.path.getPoint(1).distanceTo(new THREE.Vector3(15,9,tz))<1e-6);
   expect(tower).toBeDefined();
-  const returnPipe=chilled.heatFlows.find((f:any)=>f.cls==='cool'&&f.path.getPoint(0).distanceTo(new THREE.Vector3(18,.8,-275))<1e-6);
+  const returnPipe=chilled.heatFlows.find((f:any)=>f.cls==='cool'&&f.path.getPoint(0).distanceTo(new THREE.Vector3(18,.8,tz))<1e-6);
   expect(returnPipe).toBeDefined();
   expect(2.2-returnPipe.path.getPoint(0).y).toBeGreaterThan(.6+.6); // separated at plan crossings
   expect(returnPipe.path.getPoint(0).y-.6).toBeGreaterThan(.15); // clear of plant pad
-  expect(tower.path.curves.some((c:any)=>c.getPoint(0).distanceTo(new THREE.Vector3(15,2.2,-275))<1e-6)).toBe(true);
+  expect(tower.path.curves.some((c:any)=>c.getPoint(0).distanceTo(new THREE.Vector3(15,2.2,tz))<1e-6)).toBe(true);
  });
  it('never adds liquid rack drops to the air-cooled H100 rack model',()=>{
   const b=hall.build({quality:{mobile:true,shadows:false},model:compute({...DEFAULT_SCENARIO,accel:'h100',cooling:'air'})});
@@ -225,10 +232,16 @@ describe('hall studio and liquid circuit closure',()=>{
   expect(b.scene.userData.hallCoolant.rackDrops).toHaveLength(0);
  });
  it('adds a cooled return for each warm-water rooftop row without degenerate flow segments',()=>{
-  const warm=campus.build({quality:{mobile:true,shadows:false},model:compute({...DEFAULT_SCENARIO,cooling:'warm'})});
-  const roof=warm.heatFlows.filter((f:any)=>f.cls==='cool'&&f.path.curves.some((c:any)=>c.getPoint(0).y>20));
-  expect(roof).toHaveLength(6);
+  for(const meterMW of [100,300,5000]){
+  const model=compute({...DEFAULT_SCENARIO,cooling:'warm',meterMW}),warm=campus.build({quality:{mobile:true,shadows:false},model}),R=warm.scene.userData.campusRoof;
+  const roof=warm.heatFlows.filter((f:any)=>f.cls==='cool'&&f.path.curves.some((c:any)=>c.getPoint(0).y>R.height-1));
+  // one cooled return per row of dry coolers on each detailed hall's roof, as many rows as its share of the coolers needs
+  expect(roof).toHaveLength(R.coolerRows*Math.min(2,model.halls));
+  // a full single-story hall carries its whole share of the dry coolers; a two-story building only part (the card says so)
+  if(model.layout.building.stories===1&&campusFootprint(model).hallLen>=200)expect(R.coolersDrawnPerHall).toBeGreaterThanOrEqual(R.coolersPerHall);
+  else if(model.layout.building.stories===2)expect(R.coolersDrawnPerHall).toBeLessThan(R.coolersPerHall);
   for(const f of roof)for(const c of f.path.curves)expect(c.getLength()).toBeGreaterThan(0);
+  }
  });
 });
 
@@ -236,19 +249,20 @@ describe('hall studio and liquid circuit closure',()=>{
 describe('readable connected site activity',()=>{
  it('connects every expanded hall through conceptual power and fiber distribution without crossing its envelope',()=>{
   const model=compute({...SITES.colossus2.scenario,site:'colossus2',stage:0}),b=campus.build({quality:{mobile:true,shadows:false},model});
-  const services=b.scene.userData.campusExpansionServices,extra=model.halls-2,perCol=Math.min(12,Math.max(2,Math.ceil(Math.sqrt(extra/1.2)))),z0=-55-(perCol-1)*60;
+  const services=b.scene.userData.campusExpansionServices,F=campusFootprint(model),X=F.expansion,cells=campusHallCells(F).slice(2),extra=model.halls-2;
   expect(services.basis).toContain('not a surveyed');
   for(const kind of ['power','data','cool','warm']){
    const paths=services[kind] as number[][][];
    const contains=(p:number[],a:number[],c:number[])=>new THREE.Line3(new THREE.Vector3(...a),new THREE.Vector3(...c)).closestPointToPoint(new THREE.Vector3(...p),true,new THREE.Vector3()).distanceTo(new THREE.Vector3(...p))<1e-6;
    // Every branch start intersects an earlier trunk; no floating distribution.
    for(let i=1;i<paths.length;i++)expect(paths.slice(0,i).some(path=>path.slice(1).some((p,j)=>contains(paths[i][0],path[j],p)))).toBe(true);
-   for(let h=0;h<extra;h++){
-    const cx=750+Math.floor(h/perCol)*320,z=z0+h%perCol*120;
-    expect(paths.some(path=>{const p=path.at(-1)!;return Math.abs(p[0]-(cx-130))<1e-8&&Math.abs(p[2]-(z+({power:0,data:-3,cool:3,warm:6} as any)[kind]))<1e-8;})).toBe(true);
+   expect(cells).toHaveLength(extra);
+   for(const {x:cx,z} of cells){
+    const hl=X.len/2,hd=X.depth/2;
+    expect(paths.some(path=>{const p=path.at(-1)!;return Math.abs(p[0]-(cx-hl))<1e-8&&Math.abs(p[2]-(z+({power:0,data:-3,cool:3,warm:6} as any)[kind]))<1e-8;})).toBe(true);
     for(const path of paths)for(let i=1;i<path.length;i++)for(const t of [.1,.5,.9]){
      const p=new THREE.Vector3(...path[i-1]).lerp(new THREE.Vector3(...path[i]),t);
-     expect(p.x>cx-130+.01&&p.x<cx+130-.01&&p.z>z-45+.01&&p.z<z+45-.01).toBe(false);
+     expect(p.x>cx-hl+.01&&p.x<cx+hl-.01&&p.z>z-hd+.01&&p.z<z+hd-.01).toBe(false);
     }
    }
   }

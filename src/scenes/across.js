@@ -333,7 +333,7 @@ export function build({ quality, model, state = {} }) {
     }
     // the halls: the real cells (detailed pair plus any repeated expansion halls), pale roofs, lit edges and apron
     campusHallCells(F).forEach((c, ci) => {
-      const w = c.len * sc, d = 90 * sc, h = 22 * sc * VX, cx = toX(c.x), cz = toZ(c.z);
+      const w = c.len * sc, d = c.depth * sc, h = c.height * sc * VX, cx = toX(c.x), cz = toZ(c.z);   // each building kind at its own size (engine.ts BUILDINGS)
       hallMx.push(new THREE.Matrix4().makeScale(w, h, d).setPosition(cx, .16, cz));
       if (ci < F.nHalls) litBox(cx, cz, w * 1.1, d * 1.35, .05, glow.clone().multiplyScalar(.9), .3);                    // the apron glow
       for (const e of [-1, 1]) litBox(cx, cz + e * d * .5, w, .3 * k, .3 * k, glow.clone().multiplyScalar(ci < F.nHalls ? 2 : .9), h + .02);      // lit roof edges

@@ -5,7 +5,7 @@
 import { BASIS } from './evidence.js';
 import { moduleTier, moduleTabName, moduleName, moduleReach, normSide } from './scenes/lid-labels.js';
 import { HALL_SLICE, hallSliceFor } from './scenes/hall-slice.js';
-import { yardCounts } from './scenes/campus-layout.js';
+import { yardCounts, campusFootprint } from './scenes/campus-layout.js';
 import { CPO_SWITCH } from './scenes/cpo-switch.js';
 import { gpuBoardCm } from './scenes/gpu-package.js';
 import { SHELVES_BOTTOM, SHELVES_TOP } from './scenes/nvl72-layout.js';
@@ -145,9 +145,13 @@ export function content(M, opts = {}) {
   const tPerGpu = a => parseFloat(FACTS[a.id].transistors.replace('≈', '')) * 1e9;
   const liq = air ? 0 : A.liquidShare, liqKW = Math.round(RK.kw * liq), airKW = rackKW - liqKW;
   const halls = M.halls, multiHall = halls > 1;
+  // the building kind (engine.ts BUILDINGS, option C of 10/31/2026): single-story halls of ≈100 MW to 1 GW at the meter,
+  // two-story buildings of ≈450 MW above; `hallsTxt` names this campus's count in the kind's own word
+  const BLD = L.building, single = BLD.stories === 1, CF = campusFootprint(M);
+  const hallsTxt = n => `${n} ${n > 1 ? BLD.nouns : BLD.noun}`, itPerHall = IT_MW / halls;
   // A model count worded for what it covers. The data-hall level draws one fixed slice (scenes/hall-slice.js: 192 racks, 9 UPS
   // cabinets, 24 coolant units, whatever the scenario), never the model's totals, so a card never says "here" over a campus count.
-  const perCampus = n => `≈${n0(n)} across the campus${multiHall ? `, ≈${n0(Math.ceil(n / halls))} per hall (${halls} halls)` : ''}`;
+  const perCampus = n => `≈${n0(n)} across the campus${multiHall ? `, ≈${n0(Math.ceil(n / halls))} per ${BLD.noun} (${hallsTxt(halls)})` : ''}`;
   const hbmTB = `${A.hbm.tbs} TB/s`;
   const nvlTB = A.nvlink.tbs >= 1 ? `${A.nvlink.tbs} TB/s` : `${A.nvlink.tbs * 1000} GB/s`;
   const nicTxt = A.nicGbps >= 1000 ? `${A.nicGbps / 1000} Tb/s` : `${A.nicGbps} Gb/s`;
@@ -161,9 +165,19 @@ export function content(M, opts = {}) {
   const LEDGER_END = { label: 'GPU silicon', sub: 'tensor math, caches, links, leakage', scene: 5, link: at(5, 'dies') };
   VOLT.eth.short = nicShort;   // the scale-out label follows the NIC speed
   const count = v => v <= 10 ? ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][v] : n0(v);
-  // the campus scene adds plain hall blocks east of the site; its width grows with them (see scenes/campus.js)
-  const extraHalls = Math.max(0, halls - 2), blockCols = extraHalls ? Math.ceil(extraHalls / Math.min(12, Math.max(2, Math.ceil(Math.sqrt(extraHalls / 1.2))))) : 0;
-  const campusKm = extraHalls ? 1.23 + blockCols * 0.32 : 1.6;
+  // the campus scene adds plain building blocks east of the site, and the compound itself grows round bigger buildings;
+  // its width follows both (scenes/campus-layout.js)
+  const extraHalls = CF.extra;
+  const campusKm = extraHalls ? (CF.expansion.avenueEast + 30 + 610) / 1000 : 1.6 + CF.dx / 1000;
+  // what the data-hall level shows a slice of: one of this campus's buildings, about how many racks each holds
+  const racksPerHall = RACKS / halls;
+  // dry coolers on each detailed building's roof, as the campus level draws them (scenes/campus.js)
+  const roofCoolers = (() => {
+    const perRow = Math.floor((CF.hallLen - 18) / 13.5) + 1, share = Math.ceil(L.dryCoolers / halls);
+    const rows = Math.max(1, Math.min(Math.floor((CF.hallDepth - 44) / 16) + 1, Math.ceil(share / perRow)));
+    return { share, rows, drawn: rows * perRow };
+  })();
+  const sliceOf = `${multiHall ? `one of the campus’s ${hallsTxt(halls)}` : `the campus’s one ${BLD.noun}`} (${single ? 'single-story' : 'two stories'}, ≈${n0(racksPerHall)} racks${multiHall ? ' each' : ''})`;
 
   // ---------- scenes, largest to smallest. unit = meters per world unit, for the scale bar ----------
   const SCENES = [
@@ -183,9 +197,9 @@ export function content(M, opts = {}) {
             ? `All ${meter} leaves as heat. Air-cooled chillers make cold water for the coolant units beside the racks and push the heat into outside air. The loop is closed, so, by the operator's account, no water is evaporated.`
             : `All ${meter} leaves as heat. Chillers make cold water for the coolant units beside the racks, and cooling towers throw the chillers' heat away by evaporating water.`,
       dataIntro: multiHall
-        ? `Two diverse fiber routes enter the site. Coherent optics in a line-terminal hut turn them into the campus’s link to other campuses, while about ${kfmt(NET.crossHallFibers)} strands in duct banks tie ${halls === 2 ? 'the two halls' : `all ${halls} halls`} into one fabric.`
+        ? `Two diverse fiber routes enter the site. Coherent optics in a line-terminal hut turn them into the campus’s link to other campuses, while about ${kfmt(NET.crossHallFibers)} strands in duct banks tie ${halls === 2 ? `the two ${BLD.nouns}` : `all ${halls} ${BLD.nouns}`} into one fabric.`
         : 'Two diverse fiber routes enter the site. Coherent optics in a line-terminal hut turn them into the campus’s link to other campuses. With one hall, the whole fabric lives under one roof.',
-      intro: `A 345 kV line lands at the campus substation. ${count(L.transformers)} transformers step it down to 34.5 kV, which runs underground to transformers along ${multiHall ? `each of ${halls} data halls` : 'the data hall'}. Across the US grid about 5% of electricity is lost between plant and customer; a campus fed straight from 345 kV loses less, since it skips the lower-voltage distribution lines. ${bat ? 'Batteries stand by for when the grid drops; the operator names no diesel generators.' : 'Diesel generators and batteries stand by for when the grid drops.'}${halls > 2 ? ` The two halls in front are drawn in detail; the other ${halls - 2} are the plain blocks beyond.` : ''}`,
+      intro: `A 345 kV line lands at the campus substation. ${count(L.transformers)} transformers step it down to 34.5 kV, which runs underground to transformers along ${multiHall ? `each of ${halls} ${single ? 'data halls' : 'two-story data-hall buildings'}` : 'the data hall'}. Across the US grid about 5% of electricity is lost between plant and customer; a campus fed straight from 345 kV loses less, since it skips the lower-voltage distribution lines. ${bat ? 'Batteries stand by for when the grid drops; the operator names no diesel generators.' : 'Diesel generators and batteries stand by for when the grid drops.'}${halls > 2 ? ` The two ${BLD.nouns} in front are drawn in detail; ${halls === 3 ? `the third is the plain block beyond` : `the other ${halls - 2} are the plain blocks beyond`}.` : ''}`,
     },
     {
       id: 'hall', n: 3, title: 'Power room & data hall', scale: '70 m across', unit: 1, volt: dc ? 'hvdc' : 'lv', dataVolt: 'eth', heatVolt: air ? 'air' : 'warm', heatShort: air ? 'all air' : 'water + air',
@@ -201,8 +215,8 @@ export function content(M, opts = {}) {
         : 'Outside the wall, unit substations drop 34.5 kV to 480 V. Inside, each power block runs it through switchgear, UPS modules with their batteries and a transformer to 415 V, which feeds a busway over each group of eight racks.')
         + (air ? ' Chilled water runs overhead to in-row coolers, one between every two racks.' : ` Facility water runs overhead to coolant units in each row; with ${liqKW} of a rack’s ${rackKW} kW going to water, one 1.25 MW unit could serve about ${cduRacks} racks${cduRacks >= 8 ? ', and the hall gives each eight' : ', fewer than the eight the hall gives each, so racks this dense need the 1.5–2.3 MW class'}.`)
         + (nvl
-          ? ` Shown: a representative hall of ${HALL_SLICE.racks} racks in ${count(HALL_SLICE.rows).toLowerCase()} rows, the same in every NVL72 scenario. Its power room holds the A side, ${count(HALL_SLICE.blocks).toLowerCase()} power blocks of ${HALL_SLICE.racksPerBlock} racks each; the B side’s ${count(HALL_SLICE.blocks).toLowerCase()} stand in a mirror room beyond the back wall, not drawn.`
-          : ` Shown: a representative hall of ${SLICE.racks} racks in ${count(SLICE.rows).toLowerCase()} rows. NVIDIA’s DGX H100 cabinet is 800 mm wide, a third wider than an NVL72’s, so each row holds ${count(SLICE.groups).toLowerCase()} groups of eight. Its power room holds the A side, ${count(SLICE.blocks).toLowerCase()} power blocks of one or two groups each; the B side’s ${count(SLICE.blocks).toLowerCase()} stand in a mirror room beyond the back wall, not drawn.`),
+          ? ` Shown: a representative slice of ${sliceOf}, ${HALL_SLICE.racks} racks in ${count(HALL_SLICE.rows).toLowerCase()} rows, the same in every NVL72 scenario. Its power room holds the A side, ${count(HALL_SLICE.blocks).toLowerCase()} power blocks of ${HALL_SLICE.racksPerBlock} racks each; the B side’s ${count(HALL_SLICE.blocks).toLowerCase()} stand in a mirror room beyond the back wall, not drawn.`
+          : ` Shown: a representative slice of ${sliceOf}, ${SLICE.racks} racks in ${count(SLICE.rows).toLowerCase()} rows. NVIDIA’s DGX H100 cabinet is 800 mm wide, a third wider than an NVL72’s, so each row holds ${count(SLICE.groups).toLowerCase()} groups of eight. Its power room holds the A side, ${count(SLICE.blocks).toLowerCase()} power blocks of one or two groups each; the B side’s ${count(SLICE.blocks).toLowerCase()} stand in a mirror room beyond the back wall, not drawn.`),
     },
     nvl ? {
       id: 'rack', n: 4, title: 'The rack', scale: '2.2 m tall', unit: 1, volt: 'dc', dataVolt: 'nvl', heatVolt: 'warm', heatShort: `≈${Math.round(liq * 100)}% water`,
@@ -394,18 +408,28 @@ export function content(M, opts = {}) {
       ] },
     { id: 'unitsubs', title: 'Unit substations', kicker: '34.5 kV → 480 V',
       body: dc
-        ? 'Pad-mounted transformers along each hall drop the feeders to 480 V for the cooling plant and building loads. The IT load skips them: solid-state transformers inside take 34.5 kV straight to 800 V DC.'
-        : 'A line of unit-substation transformers along each hall drops the feeders to 480 V right outside the electrical rooms, keeping the high-current low-voltage runs short.',
+        ? `Pad-mounted transformers along each ${BLD.noun} drop the feeders to 480 V for the cooling plant and building loads, an A unit and a B unit for each one the load needs. The IT load skips them: solid-state transformers inside take 34.5 kV straight to 800 V DC.`
+        : `Rows of unit-substation transformers along each ${BLD.noun} drop the feeders to 480 V right outside the electrical rooms, keeping the high-current low-voltage runs short. The power path is 2N: the A side’s units line the face toward the spine road and the B side’s the far face, each on its own feeders.`,
       specs: [
-        ['Count', `≈${n0(dc ? Math.ceil((M.coolMW + M.miscMW) / 2.2) : L.unitSubs)} × 2.5 MVA`, 'derived', evCalc('campus-unitsub-count')],
+        ['Count', `≈${n0(L.unitSubs)} × 2.5 MVA, 2N`, 'derived', evCalc('campus-unitsub-count')],
+        ['Redundancy', '2N: an A and a B unit for each one the load needs', 'assumed', evAssume('power-2n')],
         ['Efficiency, 2500 kVA class', '≈99.55%', 'spec', evRefs([['cfr-10-431-196', 'Table 6 to paragraph (b)(3): 2500 kVA three-phase liquid-immersed distribution transformer, 99.55% required efficiency at 50% load']])],
       ], drill: 2 },
-    { id: 'hall', title: 'Data halls', kicker: `${halls} ${halls > 1 ? 'halls' : 'hall'}, ≈${kfmt(RACKS)} racks, ≈${kfmt(GPUS)} GPUs`,
-      body: `The halls hold the IT load, about 45 MW each. Each floor is a slab with no raised floor: ${nvl ? 'racks are too heavy and the cooling is water, not air under the floor' : 'air comes from cooling units in the rows, not up through floor tiles'}.`,
+    { id: 'hall', title: 'Data halls', kicker: `${hallsTxt(halls)}, ≈${kfmt(RACKS)} racks, ≈${kfmt(GPUS)} GPUs`,
+      body: (single
+        ? `Up to 1 GW the campus builds single-story halls of about 100 MW of IT, like Stargate Abilene’s: about 340 × 130 m and 13.5 m tall.${CF.lone && CF.hallLen < BLD.len ? ` This campus needs less than one, so its hall is drawn ${CF.hallLen} × ${CF.hallDepth} m.` : ''}`
+        : 'Above 1 GW the campus builds two-story buildings of about 450 MW each, the size Meta reports for Hyperion’s; Microsoft’s Fairwater stacks its racks on two floors so the cables between them stay short. Each is drawn about 500 × 140 m and 18 m tall, a size this model assumes.')
+        + ` Each floor is a slab with no raised floor: ${nvl ? 'racks are too heavy and the cooling is water, not air under the floor' : 'air comes from cooling units in the rows, not up through floor tiles'}.`,
       specs: [
         ['IT load', `${mwTxt(IT_MW)} at PUE ${M.pue.toFixed(2)}`, 'derived', evCalc('it-load-pue')],
         ['Racks', `≈${n0(RACKS)}`, 'derived', evCalc('campus-rack-count')],
-        ['Halls', `${halls}`, 'derived', evCalc('campus-hall-count')],
+        [single ? 'Halls' : 'Buildings', `${halls}, ≈${mwTxt(itPerHall)} of IT each`, 'derived', evCalc('campus-hall-count')],
+        ...(single
+          ? [['Building, Stargate Abilene', '≈103 MW of IT, one story, 479,721 sq ft', 'reported', evRefs([['epoch-dc-abilene-oct', 'directory entry, as read 10/31/2026: "618 MW = 6 x 103 MW, matching the per-building IT power figure Crusoe reported earlier"'], ['tdlr-abilene-building1', 'Project Ludicrous Building 1, scope of work: "New approx. 479,721 SF 1 story Data Hall"'], ['crusoe-abilene-1-2gw', 'release of 03/18/2025: six more buildings, "bringing the total facility to eight buildings", "a total power capacity of 1.2 gigawatts (GW)"']])]]
+          : [['Per building, Meta Hyperion', '"just under 500 megawatts", 11 buildings for 5 GW', 'reported', evRefs([['ieee-spectrum-hyperion', 'body text: "Hyperion is expected to use 5 gigawatts of power across 11 buildings, which works out to just under 500 megawatts per building"']])],
+            ['Two stories, Microsoft Fairwater', 'racks networked to racks above and below', 'reported', evRefs([['microsoft-fairwater-inside', 'body text: the racks "are laid out in a two-story datacenter configuration", networked "to additional racks above or below them"'], ['microsoft-infinite-scale', 'body text: the two-story building "allows for placement of racks in three dimensions to minimize cable lengths"']])]]),
+        ['Size drawn', single ? '≈340 × 130 m, 13.5 m tall, ≈433 m² per IT MW' : '≈500 × 140 m, 18 m tall, two floors', 'assumed', { assume: 'hall-building-form', refs: single ? [['tdlr-abilene-building1', '"approx. 479,721 SF 1 story Data Hall"'], ['abc57-laporte-height', 'body text: the M1 Industrial portion has "a maximum height of buildings at 45 feet"']] : [['connectcre-luke-two-story', 'body text: "will be two stories with a total height of 52 feet"'], ['baxtel-aws-hilliard-height', 'body text: AWS’s request "to increase the maximum building height to 63 feet from 45 feet"']] }],
+        ['Kind', 'single-story halls to 1 GW at the meter, two-story buildings above', 'assumed', evAssume('hall-it-capacity')],
         ['Floor load, one rack', nvl ? '≈1.4 t on 0.6 × 1.1 m' : '≈0.6 t, four 130 kg servers plus the rack',
           'reported', nvl
             ? evRefs([['sunbirddcim-gb200-nvl72', 'blog: "The GB200 NVL72 weighs 1.36 metric tons, or 3,000 pounds"; rack "600mm wide by 1,068mm deep"']])
@@ -417,6 +441,7 @@ export function content(M, opts = {}) {
         specs: [
           ['Heat rejected', `≈${mwTxt(IT_MW * 1.05)}`, 'derived', evCalc('campus-heat-rejected')],
           ['Units, ≈0.8 MW each', `≈${n0(L.dryCoolers)}`, 'derived', evCalc('campus-drycooler-count')],
+          ['On each roof', roofCoolers.drawn >= roofCoolers.share ? `≈${n0(roofCoolers.share)}, in ${count(roofCoolers.rows).toLowerCase()} rows` : `${n0(roofCoolers.drawn)} of each ${BLD.noun}’s ≈${n0(roofCoolers.share)}; the rest stand in ground yards, not drawn`, roofCoolers.drawn >= roofCoolers.share ? 'derived' : 'assumed', roofCoolers.drawn >= roofCoolers.share ? evCalc('campus-drycooler-roof') : evAssume('drycooler-ground-yards')],
           ['Water classes', 'ASHRAE W32–W45: 32–45 °C max supply', 'spec', evRefs([['ashrae-liquid-cooling-classes', 'blog: classes "W17, W27, W32, NEW class W40, W45" named for their maximum supply temperature in °C'], ['ashrae-tc99-liquid-cooling-wp', 'p.4, "Change to ASHRAE Water Classifications": "the W classes are being renamed with the upper temperature limits incorporated in the name... W17 (previously W1), W27 (W2), W32 (W3), W40 (new), W45 (W4)"']])],
           closed ? siteCool : ['Water use, dry + adiabatic', '≈0.15–0.17 L/kWh total, with wind/solar power', 'reported', evRefs([['ai-dc-water-arxiv', 'Table 5: WUE for "IT Liquid cooling: dry cooler with adiabatic assist (air-cooled chiller)" = 0.15–0.17 L/kWh, adapted from Lei et al. 2025']])],
         ] }
@@ -488,10 +513,10 @@ export function content(M, opts = {}) {
     dc
       ? { id: 'sst', title: 'Solid-state transformers', kicker: '34.5 kV AC → 800 V DC',
         body: 'Power electronics switching at high frequency replace the 60 Hz transformer, the UPS and the rack rectifiers with one conversion. NVIDIA and partners such as Navitas, Delta and Infineon/SolarEdge target these for 2027 racks; the efficiency here is a vendor claim.',
-        specs: [['Efficiency, Navitas claim', '>98%', 'vendor', { refs: [['semiconductor-today-navitas-sst', '"exceeding 98% conversion from medium-voltage grids (13.8kVAC to 34.5kVAC) to 800VDC or 1500VDC" -- Navitas’s own claim for its SiCPAK SST power modules (the previously-cited navitas-800vdc release states no efficiency percentage at all)']], vs: 'a conventional 60 Hz transformer + UPS + rack-rectifier stack (three conversions, replaced by one)' }], ['Modules, ≈2.5 MW each', perCampus(L.sstModules), 'derived', { calc: 'bom-facility-count', assume: 'sst-module-mw' }], ['Drawn', `${HALL_SLICE.blockUps} per power block, ${HALL_SLICE.ups} in the room (the A side)`, 'assumed', { assume: 'hall-power-blocks' }], ['Loss', lossTxt('Solid-state'), 'derived', { calc: 'ledger-stage-loss', assume: 'sst-eff-98' }]] }
+        specs: [['Efficiency, Navitas claim', '>98%', 'vendor', { refs: [['semiconductor-today-navitas-sst', '"exceeding 98% conversion from medium-voltage grids (13.8kVAC to 34.5kVAC) to 800VDC or 1500VDC" -- Navitas’s own claim for its SiCPAK SST power modules (the previously-cited navitas-800vdc release states no efficiency percentage at all)']], vs: 'a conventional 60 Hz transformer + UPS + rack-rectifier stack (three conversions, replaced by one)' }], ['Modules, ≈2.5 MW each, 2N', perCampus(L.sstModules), 'derived', { calc: 'campus-sst-count', assume: 'sst-module-mw' }], ['Drawn', `${HALL_SLICE.blockUps} per power block, ${HALL_SLICE.ups} in the room (the A side)`, 'assumed', { assume: 'hall-power-blocks' }], ['Loss', lossTxt('Solid-state'), 'derived', { calc: 'ledger-stage-loss', assume: 'sst-eff-98' }]] }
       : { id: 'ups', title: 'UPS modules', kicker: 'Double conversion',
         body: `The UPS turns AC into DC and back to clean AC, with batteries on the DC link. It rides through the seconds between a grid failure and ${bat ? 'the site batteries' : 'the generators'} taking load.`,
-        specs: [['Module', '1.25–1.5 MW', 'assumed', { assume: 'ups-module-mw' }], ['Module drawn', '2.65 × 0.91 × 2.01 m, a 1.2 MW Liebert EXL S1 frame', 'spec', { refs: [['vertiv-liebert-exl-s1-site-planning', 'Dimensions and Weights table: 1000/1100/1200 kVA, 480 V, no options, 104.5 x 36.0 x 79.1 in (2654 x 914 x 2009 mm)']] }], ['Modules', perCampus(L.upsModules), 'derived', { calc: 'bom-facility-count', assume: 'ups-module-mw' }], ['Drawn', `${HALL_SLICE.blockUps} per power block, ${HALL_SLICE.ups} in the room (the A side)`, 'assumed', { assume: 'hall-power-blocks' }], ['Efficiency, Eaton 9395XR', 'up to 97.5% online, 99% eco', 'reported', { refs: [['ceie-eaton-9395xr', '"tested efficiency of Eaton 9395XR UPS dual conversion in online mode is as high as 97.5%"; eco/AC-direct mode "can be improved to 99%" (Eaton’s own product page could not be opened this pass -- see its unchecked note)']] }], [`Loss at ${meter}`, lossTxt('UPS'), 'derived', { calc: 'ledger-conv-loss', assume: 'ups-eff-96.5' }]] },
+        specs: [['Module', '1.25–1.5 MW', 'assumed', { assume: 'ups-module-mw' }], ['Module drawn', '2.65 × 0.91 × 2.01 m, a 1.2 MW Liebert EXL S1 frame', 'spec', { refs: [['vertiv-liebert-exl-s1-site-planning', 'Dimensions and Weights table: 1000/1100/1200 kVA, 480 V, no options, 104.5 x 36.0 x 79.1 in (2654 x 914 x 2009 mm)']] }], ['Modules, 2N', perCampus(L.upsModules), 'derived', { calc: 'campus-ups-count', assume: 'ups-module-mw' }], ['Drawn', `${HALL_SLICE.blockUps} per power block, ${HALL_SLICE.ups} in the room (the A side)`, 'assumed', { assume: 'hall-power-blocks' }], ['Efficiency, Eaton 9395XR', 'up to 97.5% online, 99% eco', 'reported', { refs: [['ceie-eaton-9395xr', '"tested efficiency of Eaton 9395XR UPS dual conversion in online mode is as high as 97.5%"; eco/AC-direct mode "can be improved to 99%" (Eaton’s own product page could not be opened this pass -- see its unchecked note)']] }], [`Loss at ${meter}`, lossTxt('UPS'), 'derived', { calc: 'ledger-conv-loss', assume: 'ups-eff-96.5' }]] },
     { id: 'batt', title: dc ? 'DC battery cabinets' : 'Battery cabinets', kicker: 'Lithium-ion, ≈5 minutes',
       body: dc
         ? 'Batteries sit right on the 800 V DC bus, with no inverter between them and the racks, so there is no UPS conversion loss at all.'
@@ -859,9 +884,9 @@ export function content(M, opts = {}) {
       ...(closed ? [] : [['Cooling towers', `≈${n0(L.towers)}`, 'derived', Lk(1, 'towers'), bomFacility]]),
     ] },
     { group: 'Buildings', rows: [
-      ['Data halls', n0(halls), 'derived', Lk(1, 'hall'), bomFacility],
-      ['Unit substations, 2.5 MVA', `≈${n0(dc ? Math.ceil((M.coolMW + M.miscMW) / 2.2) : L.unitSubs)}`, 'derived', Lk(2, 'unitsub'), { calc: 'bom-facility-count', assume: 'unitsub-mva' }],
-      dc ? ['Solid-state transformers, 2.5 MW', `≈${n0(L.sstModules)}`, 'derived', Lk(2, 'sst'), bomFacility] : ['UPS modules, 1.25 MW', `≈${n0(L.upsModules)}`, 'derived', Lk(2, 'ups'), { calc: 'bom-facility-count', assume: 'ups-module-mw' }],
+      [single ? 'Data halls, single story' : 'Data-hall buildings, two stories', n0(halls), 'derived', Lk(1, 'hall'), { calc: 'campus-hall-count' }],
+      ['Unit substations, 2.5 MVA, 2N', `≈${n0(L.unitSubs)}`, 'derived', Lk(2, 'unitsub'), { calc: 'campus-unitsub-count', assume: 'unitsub-mva' }],
+      dc ? ['Solid-state transformers, 2.5 MW, 2N', `≈${n0(L.sstModules)}`, 'derived', Lk(2, 'sst'), { calc: 'campus-sst-count' }] : ['UPS modules, 1.25 MW, 2N', `≈${n0(L.upsModules)}`, 'derived', Lk(2, 'ups'), { calc: 'campus-ups-count', assume: 'ups-module-mw' }],
       air ? ['In-row cooling units', `≈${n0(L.airUnits)}`, 'derived', Lk(2, 'inrow'), bomFacility] : ['Coolant distribution units', `≈${n0(L.cdus)}`, 'derived', Lk(2, 'cdu'), { calc: 'bom-facility-count', refs: [['vertiv-coolchip-cdu', 'CoolChip CDU family page: models from CDU 70 (70 kW) to CDU 2300 (2300 kW)'], ['motivair-cdu-brochure', 'brochure: "COOLING UP TO 2.3MW", MCDU-4U (102 kW) through MCDU-60 (2.3 MW) rated-capacity table']] }],
       ['Busway runs', `≈${n0(RACKS / 10)}`, 'derived', Lk(2, 'busway'), bomRack],
     ] },
