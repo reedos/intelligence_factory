@@ -6,7 +6,7 @@ HERE=pathlib.Path(__file__).resolve().parent
 exec((HERE/'build-campus-architecture.py').read_text().split('# Full opaque building envelope.')[0])
 for g in list(groups.values()):bpy.data.objects.remove(g,do_unlink=True)
 groups={}
-for n in ['SERVICE_WALL','LUMINAIRE','NVL_FACE','H100_FACE','HALL_CDU','HALL_INROW','CDU_PORT','STORAGE_FACE','HALL_UNITSUB','PIPE_UNIT','PIPE_ELBOW','PIPE_FLANGE','BUTTERFLY_VALVE','PIPE_HANGER','FANWALL_CELL','TAPOFF','BUS_JOINT','HALL_ODF','HALL_ASD','SPRINKLER']:
+for n in ['SERVICE_WALL','LUMINAIRE','NVL_FACE','H100_FACE','HALL_CDU','HALL_INROW','CDU_PORT','STORAGE_FACE','HALL_UNITSUB','PIPE_UNIT','PIPE_ELBOW','PIPE_FLANGE','BUTTERFLY_VALVE','PIPE_HANGER','FANWALL_CELL','TAPOFF','TAPOFF2','TAPOFF4','BUS_JOINT','HALL_ODF','HALL_ASD','SPRINKLER']:
  g=bpy.data.objects.new(n,None);S.collection.objects.link(g);groups[n]=g
 ceramic=mat('Soft satin architectural panel',(.30,.38,.43),.25,.45)
 alloy=mat('Anodized champagne edge',(.31,.29,.23),.8,.3)
@@ -51,8 +51,8 @@ def cyl(n,p,r,h,m,g,axis='y',v=20,r2=None):
  bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40))
  return o
 # ---- CDU / in-row cooler: representative cabinet, 0.8 m row slot x 1.2 m deep x 2.3 m ----
-# Real CDUs are larger (Vertiv CoolChip CDU 1350: 900 mm wide; CDU 2300: 1200 x 1200 x 2400 mm);
-# this keeps the hall's 0.8 m slot and is labelled representative. Door, HMI, louvre and port
+# The 0.8 m slot fits the 1.5 MW class (CoolIT CHx1500: 750 mm wide x 1,200 mm deep); some units are wider (Vertiv
+# CoolChip CDU 1350: 900 mm; CDU 2300: 1200 x 1200 x 2400 mm). The cabinet is labelled representative. Door, HMI, louvre and port
 # positions are not published and are representative.
 powder=mat('RAL 9003-like white powder coat',(.66,.68,.68),0,.45)
 powderDark=mat('Graphite powder coat',(.05,.058,.066),.1,.5)
@@ -151,12 +151,8 @@ cyl('MV conduit elbow entry',(-2.2,P+.8,.4),.075,.3,ansiDark,g,'x',16)
 # enclosed secondary throat on +x, flanged to the bus duct at its outer face
 box('Secondary throat',(1.4,P+1.6+.45,0),(.62,.9,1.4),ansi,g,.02)
 box('Throat flange',(1.72,P+1.95,0),(.04,.66,.76),ansiDark,g,.005)
-# bus duct supports (duct itself drawn by hall.js at y 1.95-2.45) and the wall sleeve flange
-for u in [3.4,5.4]:
- for dz in [-.35,.35]:box('Strut post',(u,.976,dz),(.05,1.94,.05),unistrut,g,0)
- box('Strut trapeze',(u,1.92,0),(.08,.05,.84),unistrut,g,0)
- box('Strut base plate',(u,.008,0),(.2,.012,.9),unistrut,g,0)
-box('Wall sleeve flange',(6.685,2.2,0),(.04,.8,.9),ansiDark,g,.006)
+# (the bus duct, its strut supports and the wall sleeve are drawn by hall.js: the twelve units stand at two
+# distances from the wall since the 10/30/2026 hardware audit)
 # ground pads with a green lead to the pad
 for sx in [-1,1]:
  box('Tank ground pad',(sx*.9,P+.3,1.008),(.1,.08,.01),copperM,g,0)
@@ -228,20 +224,25 @@ for k in range(8):
 for k in range(4):
  a_=math.pi/4+math.pi*k/2;beam('Guard standoff',(.6*math.cos(a_),.6*math.sin(a_),.22),(.66*math.cos(a_),.66*math.sin(a_),0),.014,.014,guardM,g)
 cyl('Guard centre boss',(0,0,.22),.07,.02,guardM,g,'z',16)
-# ---- Busway plug-in tap-off unit, origin at the busway underside (top centre of the unit), hanging
-# down: grey steel enclosure, breaker-handle window, stab collar into the busway, cord grip at the
-# bottom, a status LED and a thin voltage label band (the viewer tints the band). Representative.
-g='TAPOFF'
+# ---- Busway plug-in tap-off units, origin at the busway underside (top centre of the unit), hanging down: grey steel
+# enclosure, breaker-handle windows, stab collar into the busway, cord grips at the bottom, a status LED and a thin
+# voltage label band (the viewer tints the band). TAPOFF has one cord grip; TAPOFF2 and TAPOFF4 carry two and four
+# circuits, one whip per rack power shelf (BizLink GB-NVL72 60 A whip, 10/30/2026 hardware audit). Representative.
 tapGrey=mat('Tap-off enclosure, light grey paint',(.42,.45,.47),.35,.45)
 band=mat('Voltage label band',(.9,.5,.2),0,.5,1.2)
 led=mat('Tap-off status LED',(.3,1,.5),0,.4,4)
-box('Stab collar',(0,-.012,0),(.12,.024,.1),graphite,g,.004)
-box('Tap-off enclosure',(0,-.125,0),(.30,.2,.15),tapGrey,g,.012)
-box('Breaker window',(-.05,-.11,.0765),(.09,.07,.004),graphite,g,.002)
-box('Breaker handle',(-.05,-.11,.081),(.018,.04,.008),steel,g,.002)
-box('Voltage label band',(0,-.2,.0768),(.28,.022,.004),band,g,0)
-box('Status LED',(.1,-.08,.0768),(.012,.012,.004),led,g,0)
-cyl('Cord grip',(0,-.245,0),.03,.04,graphite,g,'y',16)
+def tapoff(g,n):
+ W=.30 if n==1 else .14+.08*n
+ box('Stab collar',(0,-.012,0),(.12 if n==1 else W-.1,.024,.1),graphite,g,.004)
+ box('Tap-off enclosure',(0,-.125,0),(W,.2,.15),tapGrey,g,.012)
+ xs=[-.05] if n==1 else [(k-(n-1)/2)*.08 for k in range(n)]
+ for x in xs:
+  box('Breaker window',(x,-.11,.0765),(.06 if n>1 else .09,.07,.004),graphite,g,.002)
+  box('Breaker handle',(x,-.11,.081),(.018,.04,.008),steel,g,.002)
+ box('Voltage label band',(0,-.2,.0768),(W-.02,.022,.004),band,g,0)
+ box('Status LED',(W/2-.04,-.08,.0768),(.012,.012,.004),led,g,0)
+ for x in ([0] if n==1 else xs):cyl('Cord grip',(x,-.245,0),.026 if n>1 else .03,.04,graphite,g,'y',16)
+tapoff('TAPOFF',1);tapoff('TAPOFF2',2);tapoff('TAPOFF4',4)
 # ---- Busway joint pack cover: a slightly larger sleeve with bolt heads, centred on a joint.
 g='BUS_JOINT'
 box('Joint pack cover',(0,0,0),(.16,.25,.21),steel,g,.01)
@@ -373,7 +374,7 @@ for o in list(S.objects):
   # geometry at all (the canvas texture carries the edge detail); small repeated fittings get one segment.
   if parent in ['NVL_FACE','H100_FACE'] and mod.type in ['BEVEL','WEIGHTED_NORMAL']:
    o.modifiers.remove(mod);continue
-  if parent in ['STORAGE_FACE','FANWALL_CELL','TAPOFF','BUS_JOINT','CDU_PORT','BUTTERFLY_VALVE','PIPE_FLANGE','PIPE_HANGER','HALL_ODF','HALL_CDU','HALL_INROW','HALL_ASD','SPRINKLER'] and mod.type=='BEVEL':mod.segments=1
+  if parent in ['STORAGE_FACE','FANWALL_CELL','TAPOFF','TAPOFF2','TAPOFF4','BUS_JOINT','CDU_PORT','BUTTERFLY_VALVE','PIPE_FLANGE','PIPE_HANGER','HALL_ODF','HALL_CDU','HALL_INROW','HALL_ASD','SPRINKLER'] and mod.type=='BEVEL':mod.segments=1
   bpy.ops.object.modifier_apply(modifier=mod.name)
  bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
 for g in groups.values():

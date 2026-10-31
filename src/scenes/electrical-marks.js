@@ -34,23 +34,29 @@ export function campusMarks(scene, model, { mptX, mptZ, ehouses }) {
   });
 }
 
-/** Hall: the unit substation, the switchgear lineup and the busways (415 V or 800 V DC). */
-export function hallMarks(scene, model, { usX, usZ, swgr, busways }) {
+/** Hall: the power blocks' unit substations and switchgear lineups, the busway runs (415 V or 800 V DC), and the
+ * sleeve where the B side's feeders come in from the B power room (not drawn). */
+export function hallMarks(scene, model, { units, lineups, busways, bSleeve }) {
   const dc = model.power.id === 'dc800', mv = volts(model, 'Campus feeders') || '34.5 kV';
   const us = scene.getObjectByName('Blender hall finish HALL_UNITSUB'), sw = scene.getObjectByName('Blender HALL_SWGR_SECTION');
   const on = (root, ...a) => root ? stick(root, ...a) : null;
   const lv = '480 V', bus = dc ? (volts(model, 'DC busway to the rack') || '800 V DC') : (volts(model, 'Busway to the rack') || '415 V');
-  // Unit substation: the 2.5 MVA rating is the card's (ASSUMPTIONS unitsub-mva).
-  sign(scene, plateTexture([{ text: 'UNIT SUBSTATION', size: .22, weight: 700 }, { text: `${mv} / ${lv}`, size: .3, weight: 700 }, { text: '2.5 MVA', size: .22 }], { aspect: 2 }),
-    [.56, .28], [on(us, [usX - 12, 1.75, usZ - .4], [1, 0, 0], notHelper)], 'Unit substation nameplate');
-  sign(scene, hv(), [.48, .2], [on(us, [usX - 12, 1.25, usZ - .4], [1, 0, 0], notHelper)], 'Unit substation hazard sign');
-  // Switchgear lineup: one lineup plate, arc-flash warnings on alternate sections.
-  const { x0, w, n, zFront } = swgr;
-  sign(scene, plateTexture([{ text: dc ? `${mv} SWITCHGEAR` : `${lv} SWITCHGEAR`, size: .42, weight: 700 }, { text: 'LINEUP 1', size: .3 }], { aspect: 3.2 }),
-    [.62, .19], [on(sw, [x0 + w * .5, 2.17, zFront + 2], [0, 0, -1], notHelper, { footprint: [.62, .19] })], 'Switchgear lineup nameplate');
+  // Unit substations: the 2.5 MVA rating is the card's (ASSUMPTIONS unitsub-mva). Each unit's ray comes in from the west
+  // on its own line; the two columns are offset, so no ray meets a neighbour first.
+  units.forEach((u, i) => {
+    sign(scene, plateTexture([{ text: `UNIT SUBSTATION A${i + 1}`, size: .2, weight: 700 }, { text: `${mv} / ${lv}`, size: .3, weight: 700 }, { text: '2.5 MVA', size: .22 }], { aspect: 2 }),
+      [.56, .28], [on(us, [u.x - 12, 1.75, u.z - .4], [1, 0, 0], notHelper)], `Unit substation A${i + 1} nameplate`);
+    sign(scene, hv(), [.48, .2], [on(us, [u.x - 12, 1.25, u.z - .4], [1, 0, 0], notHelper)], `Unit substation A${i + 1} hazard sign`);
+  });
+  // Switchgear: a plate on each block's lineup, arc-flash warnings on two of its sections. Rays start in the aisle in
+  // front of the lineup, short of the next lineup's back.
   const arcs = [];
-  // below each door's instrument window, clear of its handle
-  for (let i = 1; i < n; i += 3) arcs.push(on(sw, [x0 + (i + .5) * w - .08, 1.36, zFront + 2], [0, 0, -1], notHelper, { footprint: [.3, .125] }));
+  for (const { k, x0, w, n, zFront } of lineups) {
+    sign(scene, plateTexture([{ text: dc ? `${mv} SWITCHGEAR` : `${lv} SWITCHGEAR`, size: .42, weight: 700 }, { text: `POWER BLOCK A${k + 1}`, size: .3 }], { aspect: 3.2 }),
+      [.62, .19], [on(sw, [x0 + w * .5, 2.17, zFront + 1], [0, 0, -1], notHelper, { footprint: [.62, .19] })], `Switchgear block A${k + 1} nameplate`);
+    // below each door's instrument window, clear of its handle
+    for (let i = 1; i < n; i += 2) arcs.push(on(sw, [x0 + (i + .5) * w - .08, 1.36, zFront + 1], [0, 0, -1], notHelper, { footprint: [.3, .125] }));
+  }
   sign(scene, arc(), [.3, .125], arcs, 'Switchgear arc-flash signs');
   // Busway stencils along each run on both faces, so the runs read from either aisle (plain housings: the
   // faces are known, no ray needed).
@@ -60,6 +66,9 @@ export function hallMarks(scene, model, { usX, usZ, swgr, busways }) {
   }
   printDecals(scene, { texture: stencilTexture([{ text: `${bus}${dc ? '' : ' AC'}`, size: .8, weight: 700 }], { ink: '#232629' }), size: [.5, .125],
     placements: stencils.filter(Boolean), lift: .003, name: 'Busway voltage stencils', material: { roughness: .6 } });
+  // where the B runs' feeders come in: a plate on the sleeve's face plate
+  if (bSleeve) sign(scene, plateTexture([{ text: 'B SIDE FEEDERS', size: .34, weight: 700 }, { text: 'FROM THE B POWER ROOM, NOT DRAWN', size: .2 }], { aspect: 2.6 }),
+    [1.04, .4], [{ p: bSleeve.p, n: [0, 0, 1] }], 'B side feeder sleeve sign');
 }
 
 /** Rack: the busway over the rack and, on NVL72 racks, a voltage tag on the DC busbar. */

@@ -193,7 +193,8 @@ describe('hall studio and liquid circuit closure',()=>{
   expect(circuits.facility[1][0]).toEqual([-32.2,5.5,-16.4]);
   expect(circuits.secondary).toHaveLength(6*4*2);
   expect(circuits.rackDrops).toHaveLength(6*4*8*2);
-  for(const p of circuits.secondary){expect(p[0][1]).toBe(2.3);expect(p[1][1]).toBe(2.45);expect(p.at(-1)[0]).toBeGreaterThan(p[0][0]);}
+  const tcsY=builtHall.scene.userData.hallPlan.tcsY;   // NPS 5/4 headers sit higher since the 10/30/2026 hardware audit
+  for(const p of circuits.secondary){expect(p[0][1]).toBe(2.3);expect(p[1][1]).toBe(tcsY);expect(p.at(-1)[0]).toBeGreaterThan(p[0][0]);}
   for(const drop of circuits.rackDrops){
    expect(drop[1][1]).toBe(2.28);
    expect(circuits.secondary.some((rail:number[][])=>{
