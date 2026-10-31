@@ -156,6 +156,7 @@ export const SOURCES = {
   'projectmaterials-asme-a13-1': { title: 'Pipe Color Codes: ASME A13.1, ISO 14726 & BS 1710', publisher: 'Project Materials', url: 'https://blog.projectmaterials.com/pipes/asme-a13-1-pipe-color-coding/', published: 'undated', dated: 'undated summary page', accessed: '09/30/2026', kind: 'secondary' },
   'stordis-s-osfpc-16tdr4l': { title: 'Switch2Open S-OSFPC-16TDR4+L | 1.6T DR4+ LPO Programmable OSFP224 Closed-Top Transceiver', publisher: 'STORDIS', url: 'https://stordis.com/product/switch2open-s-osfpc-16tdr4l', published: 'undated', dated: 'live product listing', accessed: '09/30/2026', kind: 'secondary' },
   'eoptolink-800g-lpo-osfp': { title: '800G LPO OSFP (product family: OSFP 2x400G DR4, OSFP 2x400G FR4)', publisher: 'Eoptolink', url: 'https://eoptolink.com/product-solutions/800g/800g-lpo-osfp', published: 'undated', dated: 'live product listing', accessed: '09/30/2026', kind: 'primary' },
+  'nvidia-mms4x00-nm-specs': { title: 'MMS4X00-NM 800Gbps Twin-port OSFP 2x400Gb/s Single Mode 2xDR4 500m: specifications (mechanical drawings, finned-top and flat-top twin-port)', publisher: 'NVIDIA', url: 'https://networking-docs.nvidia.com/mms4x00nm800g500m/specifications', published: 'undated', dated: 'live product documentation; drawings dated 2025', accessed: '10/30/2026', kind: 'primary' },
   'nvidia-mms4x00-ns400': { title: 'MMS4X00-NS400 400Gb/s single-port OSFP DR4 transceiver: specifications', publisher: 'NVIDIA', url: 'https://networking-docs.nvidia.com/mms4x00ns400/specifications', published: 'undated', dated: 'live product documentation', accessed: '09/28/2026', kind: 'primary' },
   'nvidia-quantum-x800-clusters': { title: 'NVIDIA Quantum-X800 (XDR) Clusters', publisher: 'NVIDIA', url: 'https://networking-docs.nvidia.com/nvidia-quantum-x800-xdr-clusters', published: 'undated', dated: 'live product documentation', accessed: '09/28/2026', kind: 'primary' },
   'nvidia-800g-dr8-datasheet': { title: '800Gb/s Twin-Port OSFP 2x400Gb/s Single-Mode DR8 datasheet', publisher: 'NVIDIA', url: 'https://docs.nvidia.com/nvidia-mms4x00-nm-800gbps-twin-port-osfp-2x400gb-s-single-mode-dr8-500m-12-07-2023.pdf', published: '2024', dated: "Rev 1.3, Mar 2024 (latest of 1.0 Dec 2022 - 1.3 Mar 2024)", accessed: '09/27/2026', kind: 'primary' },
@@ -272,7 +273,7 @@ export const SOURCES = {
   // 08/15/2026 report instead (see storagereview-nvidia-cpo-production).
   // ---- inside the links: copper heads and the coherent pluggable (research/links-internals-sources.md, 09/28/2026) ----
   'optica-ofc2019-200g-sip': { title: 'Up to single lane 200G optical interconnects with silicon photonic modulator', publisher: 'Optica (OFC 2019, Th4A.6)', url: 'https://opg.optica.org/abstract.cfm?uri=ofc-2019-Th4A.6', published: '2019', accessed: '10/09/2026', kind: 'primary' },
-  'osfp-msa': { title: 'OSFP Module Specification, rev 5.22 (MSA text checked through the fluxlight.com mirror)', publisher: 'OSFP MSA', url: 'https://www.osfpmsa.org/assets/pdf/OSFP_Module_Specification_Rev5_22.pdf', accessed: '09/28/2026', kind: 'primary', marketing: false },
+  'osfp-msa': { title: 'OSFP Module Specification, rev 5.22 (08/09/2025; MSA text checked through the fluxlight.com mirror, its drawings read from the PDF on 10/30/2026)', publisher: 'OSFP MSA', url: 'https://www.osfpmsa.org/assets/pdf/OSFP_Module_Specification_Rev5_22.pdf', published: '08/09/2025', accessed: '10/30/2026', kind: 'primary', marketing: false },
   'jlt-nano-itla-2023': { title: 'Nano-ITLA research paper, Journal of Lightwave Technology vol. 41, no. 16 (2023)', publisher: 'Optica / IEEE', url: 'https://opg.optica.org/jlt/abstract.cfm?uri=jlt-41-16-5405', published: '2023', accessed: '09/28/2026', kind: 'primary', marketing: false },
   'flexoptix-dac-acc-aec': { title: 'DAC, ACC, or AEC?', publisher: 'Flexoptix', url: 'https://www.flexoptix.net/en/blog/blog/dac-acc-or-aec', accessed: '09/28/2026', kind: 'secondary', marketing: true },
   'naddod-aoc-dac-acc-aec': { title: 'Comparing AOC, DAC, ACC, and AEC Cables for AI and Data Center Networks', publisher: 'NADDOD', url: 'https://www.naddod.com/blog/a-complete-overview-of-aoc-dac-acc-and-aec-cables', accessed: '09/28/2026', kind: 'secondary', marketing: true },
@@ -628,7 +629,7 @@ export const PART_SOURCES = {
   'data:tray:cx': ['nvidia-dsx-data-center-architecture', 'nvidia-coreweave-gb200-400g', 'nvidia-connectx8-datasheet', 'fs-com-dgx-h100', 'semianalysis-gb200-hw'],
   // inside the links: one diagram each for the module, the CPO package, the coherent module and the copper cables
   'power:hall:optics': ['osfp-msa'],
-  'power:module:fingers': ['osfp-msa', 'ascentoptics-osfp-form-factor'],
+  'power:module:fingers': ['osfp-msa', 'nvidia-mms4a00-datasheet', 'nvidia-mms4x00-nm-specs', 'nvidia-mma4z00-ns400-datasheet'],
   'power:module:dcdc': [],
   'power:module:dsp': ['credo-optical-dsp', 'marvell-ara-product-brief', 'nvidia-mms4a00-specs', 'broadcom-sian3-200g-lane-dsp', 'marvell-ara-1-6t-prnewswire', 'semtech-200g-lpo-power-blog', 'credo-lro-dove850-press', 'marvell-ara-1p6t-portfolio'],
   'power:module:driver': ['flexoptix-lpo-intro'],
@@ -643,7 +644,7 @@ export const PART_SOURCES = {
   'data:module:pd': ['juniper-1p6t-transceiver'],
   'data:module:tia': ['juniper-1p6t-transceiver', 'flexoptix-lpo-intro', 'oif-rtlr-press-2025', 'lpo-msa-faqs', 'semtech-lpo-ai-basics-blog'],
   'heat:module:dsp': ['marvell-ara-1-6t-prnewswire', 'broadcom-sian3-200g-lane-dsp', 'semtech-200g-lpo-power-blog', 'credo-lro-dove850-press'],
-  'heat:module:shell': ['ascentoptics-osfp-form-factor'],
+  'heat:module:shell': ['osfp-msa', 'nvidia-mms4a00-datasheet', 'nvidia-mms4x00-nm-specs', 'nvidia-mma4z00-ns400-datasheet', 'nvidia-mms4x00-ns', 'nvidia-800g-dr8-datasheet'],
   'power:cpo:asic': ['lambda-q3450-unboxing'],
   'power:cpo:engine': ['nvidia-cpo-industry-collaboration-blog', 'tsmc-coupe-stack-2024', 'nvidia-cpo-hotchips-2025', 'semianalysis-cpo-newsletter'],
   // the Broadcom-style package (10/01/2026)
@@ -690,7 +691,7 @@ export const PART_SOURCES = {
   'heat:copper:acc': ['marvell-acc-aec-architecture', 'nvidia-copper-dac-lacc-overview'],
   'heat:copper:aec': ['marvell-acc-aec-architecture', 'ascentoptics-copper-cables'],
   'power:tray:osfp': ['marvell-ara-1-6t-prnewswire', 'broadcom-sian3-200g-lane-dsp'],
-  'heat:tray:osfp': ['marvell-ara-1-6t-prnewswire', 'broadcom-sian3-200g-lane-dsp', 'ascentoptics-osfp-form-factor'],
+  'heat:tray:osfp': ['marvell-ara-1-6t-prnewswire', 'broadcom-sian3-200g-lane-dsp', 'nvidia-mms4x00-nm-specs', 'nvidia-mma4z00-ns400-datasheet', 'osfp-msa'],
   'power:hall:cpo': ['nvidia-cpo-scaling-blog', 'lambda-q3450-unboxing'],
   'heat:hall:cpo': ['lambda-q3450-unboxing'],
   'data:tray:osfp': ['lenovo-gb300-guide', 'semianalysis-gb200-hw', 'nvidia-mms4x00-ns400', 'nvidia-quantum-x800-clusters', 'nvidia-mma4z00-ns', 'nvidia-mms4x00-ns', 'nvidia-800g-dr8-datasheet'],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ACCELERATORS } from '../model/engine';
-import { switchLabel, nicLabel, labelLines, moduleLabel, moduleTier, COHERENT_LABEL, COPPER_LABELS } from './lid-labels.js';
+import { switchLabel, nicLabel, labelLines, moduleLabel, moduleLabelLines, moduleTier, COHERENT_LABEL, COPPER_LABELS } from './lid-labels.js';
 import { GPU_NAME, CPU_NAME } from './package-marks.js';
 
 // The printed lid labels follow the scenario's hardware tier (H100/GB200 400G per GPU, GB300 800G, Vera Rubin 1.6T).
@@ -34,6 +34,18 @@ describe('lid labels', () => {
     expect(moduleTier(ACCELERATORS.gb300 as any).part).toBe('MMS4A00');
     expect(COHERENT_LABEL).toBe('800ZR');
     expect(COPPER_LABELS).toEqual({ dac: 'DAC', acc: 'ACC', aec: 'AEC' });
+  });
+  // hardware audit 10/30/2026: the reach is the part's own (MMS4X00-NS is NVIDIA's 100 m part), none for Vera Rubin
+  it('print each part’s own reach on the module level’s lid', () => {
+    const reach = { h100: ['1310 nm · 100 m', '1310 nm · 100 m'], gb200: ['1310 nm · 100 m', '1310 nm · 500 m'],
+      gb300: ['1310 nm · 500 m', '1310 nm · 500 m'], rubin: [undefined, undefined] };
+    for (const [id, [sw, nic]] of Object.entries(reach)) {
+      const accel = (ACCELERATORS as any)[id];
+      expect(moduleLabelLines(accel)[2], `${id} switch`).toBe(sw);
+      expect(moduleLabelLines(accel, false, 'nic')[2], `${id} nic`).toBe(nic);
+    }
+    expect(moduleLabelLines(ACCELERATORS.rubin as any)).toEqual(['OSFP', '1.6T']);
+    expect(moduleLabelLines(ACCELERATORS.gb200 as any, true)).toEqual(['OSFP', '800G 2xDR4 LPO', '1310 nm · 100 m']);
   });
   it('print the form factor on its own line', () => {
     expect(labelLines('OSFP 800G 2xDR4')).toEqual(['OSFP', '800G 2xDR4']);

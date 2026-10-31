@@ -69,7 +69,8 @@ function orangePeelNormal() {
 
 // Representative cover label, printed as a texture on the authored label plate: the scenario's switch-side
 // module, as the hall prints it (OSFP 800G 2xDR4, OSFP 1.6T 2xDR4 or, for Vera Rubin, OSFP 1.6T), the LPO view
-// adding "LPO" the way vendors name linear-drive modules, and the DR4 reach (lid-labels.js, module-lid-labels).
+// adding "LPO" the way vendors name linear-drive modules, and the part's reach (lid-labels.js moduleReach,
+// module-lid-labels): 100 m for NVIDIA's MMS4X00-NS, 500 m for the other published parts, none for Vera Rubin.
 // Shares its plate colors, type sizes and drawLines() layout engine with the coherent pluggable's own lid label
 // (side-links-blender.js) so the two read as a matched pair (Reed, 10/02/2026): three main lines, the smaller
 // "design study" caption, no barcode or 2D code block on either. Not a vendor label.
@@ -78,7 +79,7 @@ function drawLabel(g, w, h, accel, lpo, side) {
   drawLines(g, w, h, [
     { text: osfp, size: .17, weight: 600, font: SANS },
     { text: rate, size: .36, weight: 800, font: SANS },
-    { text: reach, size: .14, weight: 600, font: SANS },
+    ...(reach ? [{ text: reach, size: .14, weight: 600, font: SANS }] : []),   // Vera Rubin: no published reach
     { text: 'DESIGN STUDY · REPRESENTATIVE', size: .052, weight: 500, font: MONO },
   ], { ink: '#1c2228', align: 'left', pad: .07, plate: '#e6e9ec', gap: .05 });
 }

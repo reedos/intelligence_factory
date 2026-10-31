@@ -55,14 +55,24 @@ export const normSide = side => (side === 'nic' ? 'nic' : 'switch');
 export function moduleLabel(accel, lpo = false, side = 'switch') {
   return (normSide(side) === 'nic' ? nicLabel(accel) : switchLabel(accel)) + (lpo ? ' LPO' : '');
 }
-/** The module side level's lid print as three lines (matching the coherent pluggable's own three-line label,
- *  module-art-direction.js's drawLabel): OSFP, the tier's rate (plus LPO in that view), then the reach. Every
- *  module this level draws is a DR4-style twin-port (moduleTier), reported at 1310 nm up to 500 m: the OSFP MSA's
- *  own DR4 color-code row (rev 5.22 sec. 3.8, Table 3-3, "OSFP 1310nm solutions for up to 500m ... DR4") and
- *  NVIDIA's MMS4X00/MMS4A00 datasheets (module-lid-labels) agree. */
+/** The reach printed on the module on screen, per NVIDIA's own part (hardware audit, 10/30/2026; module-lid-labels):
+ *  the 800G twin-port the site names, MMS4X00-NS, is NVIDIA's 100 m part with a white "100m" label, the 500 m one
+ *  being -NM (nvidia-mms4x00-ns overview; nvidia-800g-dr8-datasheet sec. 4.6.1); the DGX H100's flat-top twin-port is
+ *  the same -NS family. MMS4A00 (1.6T twin-port), MMS4X00-NS400 (400G single-port) and the 800G single-port DR4 are
+ *  500 m parts (nvidia-mms4a00, nvidia-mms4x00-ns400, nvidia-quantum-x800-clusters). Vera Rubin's module is not
+ *  published, so its label carries no reach, as its rate line carries no optics. All are 1310 nm single-mode. */
+const REACH_M = { h100: 100, gb200: 100, gb300: 500 };
+const NIC_REACH_M = { h100: 100, gb200: 500, gb300: 500 };
+export function moduleReach(accel, side = 'switch') {
+  const id = accelOf(accel).id, m = (normSide(side) === 'nic' ? NIC_REACH_M : REACH_M)[id];
+  return m ? `1310 nm · ${m} m` : null;
+}
+/** The module side level's lid print (matching the coherent pluggable's own three-line label, module-art-direction.js's
+ *  drawLabel): OSFP, the tier's rate (plus LPO in that view), then the part's reach (moduleReach), which Vera Rubin's
+ *  unpublished module leaves out. */
 export function moduleLabelLines(accel, lpo = false, side = 'switch') {
-  const [, rate] = moduleLabel(accel, lpo, side).match(/^OSFP (.*)$/);
-  return ['OSFP', rate, '1310 nm · 500 m'];
+  const [, rate] = moduleLabel(accel, lpo, side).match(/^OSFP (.*)$/), reach = moduleReach(accel, side);
+  return reach ? ['OSFP', rate, reach] : ['OSFP', rate];
 }
 const NIC_NAME = { h100: 'H100', gb200: 'GB200', gb300: 'GB300', rubin: 'Rubin' };
 /** The module the module side level draws for this scenario and side.
