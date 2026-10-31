@@ -5,6 +5,7 @@ import { build as buildDiagram } from './side-cpo.js';
 import { engineLayout, CPO_VARIANTS, RING_DETAIL, BAILLY } from './side-geometry.js';
 import { ringEicTex, eicMzmTex, mzmCpoPicTex } from './cpo-variants.js';
 import { THREE, eicBondTex } from './side-kit.js';
+import { hardwareBounds } from '../app/housing-frame.js';
 import { directLink } from './link-art-direction.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
 
@@ -264,11 +265,16 @@ export function build(args) {
     ring: { label: `Engine detail · ${RING_DETAIL.s}×`, pos: [-10.7, 8.2, 1.8], target: [-11.7, 1.9, -8.4], portrait: { pos: [-10.7, 11, 6], target: [-11.7, 1.9, -8.4] } },
     mzm: { label: 'Tile detail · 3.5×', pos: [-11.6, 10.2, 3.2], target: [-12.6, 1.9, -8.4], portrait: { pos: [-11.6, 14, 8], target: [-12.6, 1.9, -8.4] } },
   };
-  const views = {
-    diagram: { label: 'Complete diagram', ...built.camera },
-    package: { label: 'Package', pos: [15, 18, 27], target: [2, 1.1, 0],
-      portrait: { pos: [13, 23, 31], target: [1.8, 1.1, 0] } },
+  // The package with its laser modules, fitted to the clear view at any canvas shape (stage.js fitComponent): the box
+  // spans the package, its fibers and the modules out to their pull tabs. Since 10/30/2026 the NVIDIA-style modules are
+  // OSFP-size, about 10 cm long, so a hand-placed camera no longer held them.
+  const PACKAGE = {
+    ring: { label: 'Package', pos: [11.6, 19.2, 26.0], target: [6.6, 1.25, .5], focus: [3, 2.6, 0], detailSize: [24.6, 2.8, 14.8] },
+    mzm: { label: 'Package', pos: [9.4, 19.2, 26.0], target: [4.4, 1.25, .5], focus: [3, 2.6, 0], detailSize: [20.2, 2.8, 14.8] },
   };
+  const views = {};
+  Object.defineProperty(views, 'diagram', { get: () => ({ label: 'Complete diagram', ...built.camera }), enumerable: true });
+  Object.defineProperty(views, 'package', { get: () => PACKAGE[built.variant.kind], enumerable: true });
   Object.defineProperty(views, 'detail', { get: () => VIEWS[built.variant.kind], enumerable: true });
   built.inspection.views = views;
   // Each design's authored meshes sit in its own groups (meta.variantGroups); the toggle shows one design's groups
@@ -285,6 +291,25 @@ export function build(args) {
     dirty = true; syncPlate();
   };
   built.variant.groups = viewGroups;
+  // The overview fits each package's whole drawing inside the clear view at any canvas shape, as the module and link
+  // levels do (stage.js housingFrame keeps the camera's direction and sets its distance): the hardware, the engine
+  // detail, the laser modules out to their pull tabs and the captions in front. The hand-placed cameras were framed
+  // for 24 mm laser stubs; the OSFP-size modules (10/30/2026) ran off the right edge. Captions count by their anchor
+  // and line height only: on a phone they wrap to the screen, and their full one-line width shrank the hardware.
+  const captionBox = (box, k) => {
+    for (const s of built.scene.children) if (s.isSprite && s.userData.caption && s.position.z > 9 && (!s.userData.cpoVariant || s.userData.cpoVariant === k)) {
+      const { x, y, z } = s.position, w = 1, h = s.scale.y;
+      box.expandByPoint(new THREE.Vector3(x - w, y - h, z)).expandByPoint(new THREE.Vector3(x + w, y + h, z));
+    }
+    return box;
+  };
+  const overviewBounds = {};
+  for (const k of CPO_VARIANTS) {
+    for (const v of CPO_VARIANTS) for (const group of viewGroups[v]) group.visible = v === k;
+    for (const c of Object.values(cooling)) c.visible = false;
+    overviewBounds[k] = captionBox(hardwareBounds(asset), k);
+  }
+  Object.defineProperty(built, 'housingBounds', { configurable: true, get: () => overviewBounds[built.variant.kind] });
   built.variant.set(built.variant.kind);
   const viewSprites = built.scene.children.filter(o => o.isSprite && o.userData.cpoVariant);
   const update = built.update;

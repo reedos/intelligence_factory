@@ -68,6 +68,15 @@ Cards and evidence: `data.js` gains `nvOsaLayout`, `nvSocket`, `nvLens`, `elsFor
 "arrangement from NVIDIA’s images; sizes representative". `evidence.js` `cpo-package-layout`, `cpo-bailly-layout` and
 `dwdm-terminal-rack` are rewritten to match. `sources.js` adds `broadcom-hotchips-2024` and `naddod-elsfp-datasheet`.
 
+## Framing
+
+The overview's hand-placed cameras were framed for the 24 mm laser stubs, and the 100 mm modules ran off the right
+edge. The level now fits its views to what they show, at any canvas shape, with the stage's own fitting
+(`housing-frame.js`): the overview fits each package's whole drawing (hardware, engine detail, laser modules out to
+their pull tabs, the captions in front) through `built.housingBounds`, per package, as the module and link levels do;
+the "Package" inspection view, the laser-module pins (`els`, `mzm-laser`) and the landscape cards' whole-package
+views (`today`, `next`) are fitted boxes over the package and its modules. Each keeps its old viewing direction.
+
 ## What stays representative, and why
 
 - Absolute sizes: NVIDIA and Broadcom publish no dimensioned drawing. The switch die stays 24 mm square; everything in

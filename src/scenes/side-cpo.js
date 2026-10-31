@@ -291,6 +291,10 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // area left clear by the page title, layer switch and buttons at any aspect.
   const fitted = (p, v, t, size) => ({ pos: p, view: { pos: v, target: t, focus: p, detailSize: size } });
   const stack = w(0.1, 0.55, 0), stackSize = [3.5, 1.2, 2.5];
+  // The landscape cards' whole-package views: the package and its laser modules, out to their pull tabs, fitted at any
+  // canvas shape from the card's own direction (10/30/2026: the NVIDIA-style modules grew to OSFP size, about 10 cm).
+  const LANDSCAPE = { ring: [[6.6, 1.25, 0.5], [24.6, 2.8, 14.8]], mzm: [[4.4, 1.25, 0.5], [20.2, 2.8, 14.8]] };
+  const landscape = (k, pin, dir) => { const [t, size] = LANDSCAPE[k]; return fitted(pin, t.map((v, i) => v + dir[i]), t, size); };
   const [r3x, r3z] = ringAt(3);
   const hs = {
     asic: fitted([0, Y.die + 0.1, 0], [-1, 8.5, 7], [0, Y.die, 0], [3.6, 0.5, 3.6]),
@@ -300,13 +304,17 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     eic: fitted(w(pcx(CPO_RING.ringX(6)), 1.1, pcz(CPO_RING.ringZ(6))), [DX + 1.5, DY + 4.2, DZ + 4.2], stack, stackSize),
     rings: fitted(w(r3x, 0.12, r3z), [DX + 0.5, DY + 3.6, DZ + 3.8], stack, stackSize),
     pd: fitted(w(pdX, 0.12, rxRowZ(4)), [DX + 1.2, DY + 2.3, DZ - 4.0], stack, stackSize),
-    els: view([ELSX, ELS.y + 0.6, ELS_Z[2]], [ELSX + 3, 16, 19], [ELSX - 1.5, ELS.y, 0]),
+    // the five modules whole, out to their pull tabs, with the package edge they feed: fitted at any canvas shape
+    els: fitted([ELSX, ELS.y + 0.6, ELS_Z[2]], [16.1, 16, 19.5], [11.6, 1.3, 0], [14.6, 2.6, 13.8]),
     fiberout: fitted([edgeConn[7][0], 1.45, edgeConn[7][1]], [edgeConn[7][0] + 4, 7.5, 10.7], [edgeConn[7][0], 1.6, 5.9], [4.2, 1.6, 3.4]),
     // Pinned on the plate's return-leg microchannels, visible from the ASIC view too.
     coldplate: view([1.65, Y.plate + 0.14, 1.0], [6, 10, 11], [0, 2.4, 0]),
     // Landscape cards (who ships CPO, where it is heading): pinned on the substrate's two left corners, whole-package views.
-    today: view([-SUB / 2 + 0.5, Y.subTop + 0.05, SUB / 2 - 0.5], [-9, 10, 14], [-1.5, 1.2, 1.0]),
-    next: view([-SUB / 2 + 0.5, Y.subTop + 0.05, -SUB / 2 + 0.5], [-13, 10, 3], [-1.5, 1.2, -1.0]),
+    // (fitted to the package and its laser modules, out to their pull tabs, per package: see landscape below)
+    today: landscape('ring', [-SUB / 2 + 0.5, Y.subTop + 0.05, SUB / 2 - 0.5], [-7.5, 8.8, 13]),
+    next: landscape('ring', [-SUB / 2 + 0.5, Y.subTop + 0.05, -SUB / 2 + 0.5], [-11.5, 8.8, 4]),
+    mzmToday: landscape('mzm', [-SUB / 2 + 0.5, Y.subTop + 0.05, SUB / 2 - 0.5], [-7.5, 8.8, 13]),
+    mzmNext: landscape('mzm', [-SUB / 2 + 0.5, Y.subTop + 0.05, -SUB / 2 + 0.5], [-11.5, 8.8, 4]),
   };
   const pins = {
     ring: {
@@ -316,8 +324,8 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
       heat: { asic: view(hs.asic.pos, [1.2, 3.55, 10.5], [0, 2.75, 0]), coldplate: hs.coldplate },
     },
     mzm: {
-      power: { ...bailly.hotspots, today: hs.today, next: hs.next },
-      data: { ...bailly.dataHotspots, today: hs.today, next: hs.next },
+      power: { ...bailly.hotspots, today: hs.mzmToday, next: hs.mzmNext },
+      data: { ...bailly.dataHotspots, today: hs.mzmToday, next: hs.mzmNext },
       heat: bailly.heatHotspots,
     },
   };
