@@ -2,9 +2,10 @@
 // Reed asked what the in-tray cables are and how long they run. The research found: the NIC lanes ride Amphenol DensiLink
 // OverPass cables (SemiAnalysis; Amphenol), round black braided cables plugged vertically into the NIC mezzanine's front edge
 // and run through the gaps in the fan row (the HighYield GB200 photo; NVIDIA's top views) to the front OSFP cages, about
-// 0.45-0.6 m each; PCIe to the BlueField-3 and the E1.S drives rides MCIO (and SlimSAS) twinax. This pins the drawing to that:
-// what each cable joins, its form, its route through the fan row, its drawn length against the note's estimates, the Mirror
-// Mezz stack under the mezzanine, and that no cable runs through another part or another cable.
+// 0.45-0.6 m each; PCIe to the BlueField-3 and the E1.S drives rides MCIO (and SlimSAS) twinax, in round braided sleeves like
+// the cable on the photo's plugged board receptacle. This pins the drawing to that: what each cable joins, its form, its route
+// through the fan row, its drawn length against the note's estimates, the Mirror Mezz stack under the mezzanine, the cable ties,
+// and that no cable runs through another part or another cable.
 import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
 import { compute, DEFAULT_SCENARIO } from '../model/engine';
@@ -25,13 +26,14 @@ const M = 0.1;   // metres per tray unit
 // A cable assembly's length, connector to connector, in metres: the drawn cable (its polyline) plus the plug bodies it leaves
 // from and ends in. DensiLink: the plug standing over its header, and the OverPass termination at the cage's rear (the note's
 // estimate runs "to a cable-terminated cage rear"). MCIO: a vertical plug's body over its receptacle, a right-angle plug's body
-// and strain relief behind its mating face, and the backplane plug on the drive housing.
-function assembly(c: any, F: any) {
+// and strain relief behind its mating face, and the backplane plug on the drive housing. An x16 host cable is two x8 cables
+// under one sleeve: each x8 is measured from its board plug, along its leg and the shared run, to its card plug.
+function assembly(c: any, poly = c.poly) {
   const D = L.DENSILINK, P = L.MCIO.plug, vPlug = P.top - L.MCIO.v8.h, raPlug = P.out + P.relief, bpPlug = 0.065;
   const ends = c.kind === 'densilink' ? D.plug.h + 0.015 + D.term.d
-    : c.kind === 'mcio8' ? vPlug + raPlug
+    : c.kind === 'mcio16' ? vPlug + raPlug
     : bpPlug + (c.to === 'dpu' ? raPlug : vPlug);
-  return (L.polyLength(c.poly) + ends) * M;
+  return (L.polyLength(poly) + ends) * M;
 }
 
 describe('NIC to cage: DensiLink OverPass, round, braided, two per NIC, through the fan row\'s side channels', () => {
@@ -64,14 +66,16 @@ describe('NIC to cage: DensiLink OverPass, round, braided, two per NIC, through 
     });
   });
   for (const accel of ['gb200', 'gb300']) it(`${accel}: every cable's drawn length falls in the research note's estimate`, () => {
-    const C = L.NVL_FRONT[accel].cables, F = L.NVL_FRONT[accel];
+    const C = L.NVL_FRONT[accel].cables;
     // Q5 and the drawing spec: NIC to cage 0.45-0.6 m (no cable here crosses to the far bay); BlueField-3 host 0.4-0.45 m;
     // GB200 E1.S to the BlueField-3 0.15-0.3 m; GB300 E1.S to the ConnectX-8 0.4-0.47 m
-    const range: Record<string, [number, number]> = { densilink: [0.45, 0.6], mcio8: [0.4, 0.45], dpu: [0.15, 0.3], nic: [0.4, 0.47] };
-    for (const c of [...C.densilink, ...C.host, ...C.drive]) {
-      const [lo, hi] = range[c.kind === 'mcio4' ? c.to : c.kind], len = assembly(c, F);
-      expect(len, `${c.kind} ${c.nic ?? c.dpu ?? c.drive}.${c.k ?? ''} ${len.toFixed(3)} m`).toBeGreaterThanOrEqual(lo);
-      expect(len, `${c.kind} ${c.nic ?? c.dpu ?? c.drive}.${c.k ?? ''} ${len.toFixed(3)} m`).toBeLessThanOrEqual(hi);
+    const range: Record<string, [number, number]> = { densilink: [0.45, 0.6], mcio16: [0.4, 0.45], dpu: [0.15, 0.3], nic: [0.4, 0.47] };
+    const runs = [...C.densilink.map((c: any) => [c, c.poly, `NIC ${c.nic}.${c.k}`]), ...C.host.flatMap((c: any) => c.x8.map((q: any, j: number) => [c, q, `host ${c.dpu} x8 ${j}`])),
+      ...C.drive.map((c: any) => [c, c.poly, `drive ${c.drive}`])];
+    for (const [c, poly, name] of runs) {
+      const [lo, hi] = range[c.kind === 'mcio4' ? c.to : c.kind], len = assembly(c, poly);
+      expect(len, `${name} ${len.toFixed(3)} m`).toBeGreaterThanOrEqual(lo);
+      expect(len, `${name} ${len.toFixed(3)} m`).toBeLessThanOrEqual(hi);
     }
   });
   it('the NIC mezzanine stands on Mirror Mezz connectors, one per chip, at a stack Molex lists (5, 8 or 11 mm)', () => {
@@ -97,21 +101,44 @@ describe('PCIe on MCIO: SemiAnalysis\' board connectors, NVIDIA\'s block-diagram
     }
     for (const accel of ['gb200', 'gb300']) {
       const F = L.NVL_FRONT[accel], C = F.cables;
-      expect(C.host).toHaveLength(2 * F.dpuX.length);
+      expect(C.host).toHaveLength(F.dpuX.length);
       for (const c of C.host) {
         const h = F.dpuHost[c.dpu], s = Math.sign(F.dpuX[c.dpu]);
-        expect(Math.sign(c.board[0])).toBe(s);                                        // from its own CPU's board
-        expect(F.boardPcie.some((b: any) => b.x === c.board[0] && b.z === c.board[1] && b.use === 'BlueField-3 host')).toBe(true);
-        expect(Math.abs(c.card[0] - F.dpuX[c.dpu])).toBeLessThan(F.dpuCard.w / 2);   // onto its own card
-        expect(c.poly.at(-1)[2]).toBeLessThan(F.dpuCard.z0);                          // into the card's rear edge, from behind
-        expect(h.card).toContainEqual(c.card);
+        // one braided x16 cable from its own CPU's board, its two x8 legs from the board's host receptacles to its own card's two
+        expect(c.r * 2 * 100).toBeCloseTo(11.3, 1); expect(c.legR * 2 * 100).toBeCloseTo(8, 6);
+        expect(Math.sign(c.board[0][0])).toBe(s);
+        for (const [bx, bz] of c.board) expect(F.boardPcie.some((b: any) => b.x === bx && b.z === bz && b.use === 'BlueField-3 host')).toBe(true);
+        c.legs.slice(0, 2).forEach((leg: number[][], j: number) => { expect(leg[0][0]).toBeCloseTo(c.board[j][0], 6); expect(leg[0][2]).toBeCloseTo(c.board[j][1], 6); });
+        c.legs.slice(2).forEach((leg: number[][], j: number) => {
+          const end = leg.at(-1)!; expect(end[0]).toBeCloseTo(c.card[j], 6); expect(end[2]).toBeLessThan(F.dpuCard.z0);   // into the card's rear edge, from behind
+          expect(h.card.some(([x]: number[]) => Math.abs(x - c.card[j]) < 1e-9)).toBe(true);
+          expect(Math.abs(c.card[j] - F.dpuX[c.dpu])).toBeLessThan(F.dpuCard.w / 2);
+        });
       }
-      // the host ribbons pass the fan row in its center channel, clear of the inner fans, leaving the side channels to the
-      // DensiLink bundles (as the photo shows the gaps)
-      const SC = L.NVL_SIDE_CHANNEL, inner = Math.min(...L.NVL_FANS.map((f: any) => Math.abs(f.x) - f.w / 2));
-      for (const c of C.host) for (const p of c.poly.filter((p: number[]) => p[2] > SC.z0 && p[2] < SC.z1)) expect(Math.abs(p[0]) + c.width / 2, `host ribbon x ${p[0]}`).toBeLessThan(inner);
+      // the host cable passes the fan row in its center channel, clear of the inner fans, leaving the side channels to the
+      // DensiLink bundles (as the photo shows the gaps); it runs beside the bus converters, never over their fins
+      const SC = L.NVL_SIDE_CHANNEL, inner = Math.min(...L.NVL_FANS.map((f: any) => Math.abs(f.x) - f.w / 2)), P = L.NVL_PDB;
+      for (const c of C.host) {
+        for (const p of c.trunk.filter((p: number[]) => p[2] > SC.z0 && p[2] < SC.z1)) expect(Math.abs(p[0]) + c.r, `host cable x ${p[0]}`).toBeLessThan(inner);
+        for (const poly of [c.trunk, ...c.legs]) for (const p of poly) for (const x of P.ibcX)
+          expect(Math.abs(p[0] - x) < P.ibc.w / 2 + c.r && Math.abs(p[2] - P.ibcZ) < P.ibc.d / 2 + c.r, `host cable over a converter at ${p}`).toBe(false);
+      }
+      for (const c of C.drive) for (const p of c.poly) for (const x of P.ibcX)
+        expect(Math.abs(p[0] - x) < P.ibc.w / 2 + c.r && Math.abs(p[2] - P.ibcZ) < P.ibc.d / 2 + c.r, `drive cable over a converter at ${p}`).toBe(false);
       expect(C.drive).toHaveLength(4);
       for (const c of C.drive) expect(c.to).toBe(accel === 'gb200' ? 'dpu' : 'nic');
+    }
+  });
+});
+
+describe('cable ties hold the DensiLink bundles', () => {
+  for (const accel of ['gb200', 'gb300']) it(`${accel}: one round each side's bundle just behind the fan row, one round each NIC's pair before its cage`, () => {
+    const C = L.NVL_FRONT[accel].cables, SC = L.NVL_SIDE_CHANNEL;
+    expect(C.ties).toHaveLength(2 + 4);
+    for (const t of C.ties.slice(0, 2)) { expect(t.z).toBeLessThan(SC.z0); expect(t.z).toBeGreaterThan(SC.z0 - 0.1); expect(Math.abs((t.x0 + t.x1) / 2)).toBeCloseTo(SC.x, 1); }
+    for (const t of C.ties) {
+      const inside = C.densilink.filter((c: any) => c.poly.some((p: number[]) => Math.abs(p[2] - t.z) < 0.03 && p[0] > t.x0 && p[0] < t.x1 && p[1] > t.y0 && p[1] < t.y1));
+      expect(inside.length, `tie at z ${t.z}`).toBeGreaterThanOrEqual(t.z < 0 ? 4 : 2);
     }
   });
 });
@@ -121,28 +148,31 @@ describe('no cable runs through the tray\'s hardware or through another cable', 
     const b = tray.build(opts(accel)), C = L.NVL_FRONT[accel].cables, CM = tray.CABLE_MATS, { cableFrames } = tray.cableSweeps;
     // the cables' own bodies are left out of the solids; their plugs, headers, receptacles and terminations stay in, so each
     // cable may only touch its own at its two ends
-    const bodies = new Set([CM.sleeve.name, CM.boot.name, CM.ribbon.name]);
+    const bodies = new Set([CM.sleeve.name, CM.boot.name, CM.mcioSleeve.name, CM.splitBoot.name]);
     b.scene.traverse((o: any) => { if (o.isMesh && !Array.isArray(o.material) && bodies.has(o.material.name)) o.userData.flowAuditIgnore = true; });
-    const all = [...C.densilink, ...C.host, ...C.drive], lines: any[] = [];
-    const name = (c: any) => `${c.kind} ${c.nic ?? c.dpu ?? c.drive}.${c.k ?? ''}`;
+    // round runs: each DensiLink cable, each host cable's shared run and its four legs (one assembly: they meet under the split
+    // boots), each drive cable
+    const all = [...C.densilink.map((c: any) => ({ ...c, id: `NIC ${c.nic}.${c.k}`, set: `n${c.nic}.${c.k}` })),
+      ...C.host.flatMap((c: any) => [{ poly: c.trunk, r: c.r, id: `host ${c.dpu}`, set: `h${c.dpu}` }, ...c.legs.map((poly: any, j: number) => ({ poly, r: c.legR, id: `host ${c.dpu} leg ${j}`, set: `h${c.dpu}` }))]),
+      ...C.drive.map((c: any) => ({ ...c, id: `drive ${c.drive}`, set: `d${c.drive}` }))], lines: any[] = [];
+    const name = (c: any) => c.id;
     const add = (pts: THREE.Vector3[], cls: string) => { const path = new THREE.CurvePath<THREE.Vector3>(); for (let i = 0; i < pts.length - 1; i++) path.add(new THREE.LineCurve3(pts[i], pts[i + 1])); lines.push({ cls, path, len: path.getLength(), group: new THREE.Group() }); };
-    // lines just inside each cable's skin: six around a round cable, six across a ribbon's two faces
+    // six lines just inside each cable's skin
     for (const c of all) {
-      const { P, T, W } = cableFrames(c.poly, c.w0), N = P.map((_: any, i: number) => new THREE.Vector3().crossVectors(T[i], W[i]));
-      if (c.kind === 'densilink') for (let a = 0; a < 6; a++) { const t = a / 6 * Math.PI * 2; add(P.map((p: any, i: number) => p.clone().addScaledVector(W[i], Math.cos(t) * c.r * 0.85).addScaledVector(N[i], Math.sin(t) * c.r * 0.85)), name(c)); }
-      else for (const sw of [-0.42, 0, 0.42]) for (const sn of [-0.35, 0.35]) add(P.map((p: any, i: number) => p.clone().addScaledVector(W[i], sw * c.width).addScaledVector(N[i], sn * c.thick)), name(c));
+      const { P, T, W } = cableFrames(c.poly), N = P.map((_: any, i: number) => new THREE.Vector3().crossVectors(T[i], W[i]));
+      for (let a = 0; a < 6; a++) { const t = a / 6 * Math.PI * 2; add(P.map((p: any, i: number) => p.clone().addScaledVector(W[i], Math.cos(t) * c.r * 0.85).addScaledVector(N[i], Math.sin(t) * c.r * 0.85)), name(c)); }
     }
     const res = auditFlows({ scene: b.scene, flows: lines }, THREE, { layers: ['flows'], conduit: /(?!)/, endRun: 0.07, samples: 300, skipCls: [] });
     const hits = res.report.flatMap((r: any) => r.issues.filter((i: any) => i.kind === 'inside').map((i: any) => `${r.cls} in ${i.part} at ${i.at}`));
     expect(hits).toEqual([]);
-    // cable against cable: each round cable (its boot near the plug) and each ribbon (five lines across its width), sampled
+    // cable against cable, every round run sampled with its radius (a DensiLink cable's boot near its plug); the runs of one
+    // host cable meet under their split boots and are not checked against each other
     const pts: { p: THREE.Vector3, r: number, c: number }[] = [];
     all.forEach((c: any, ci: number) => {
-      const { P, W } = cableFrames(c.poly, c.w0); let acc = 0;
-      P.forEach((p: any, i: number) => {
-        if (i) acc += p.distanceTo(P[i - 1]);
-        if (c.kind === 'densilink') pts.push({ p, r: acc < L.DENSILINK.boot.len ? L.DENSILINK.boot.r : c.r, c: ci });
-        else for (const sw of [-0.4, -0.2, 0, 0.2, 0.4]) pts.push({ p: p.clone().addScaledVector(W[i], sw * c.width), r: c.thick / 2, c: ci });
+      let acc = 0;
+      c.poly.forEach((q: number[], i: number) => {
+        const p = new THREE.Vector3(...q); if (i) acc += p.distanceTo(new THREE.Vector3(...c.poly[i - 1]));
+        pts.push({ p, r: c.kind === 'densilink' && acc < L.DENSILINK.boot.len ? L.DENSILINK.boot.r : c.r, c: ci });
       });
     });
     const H = 0.12, grid = new Map<string, number[]>(), key = (v: THREE.Vector3, a = 0, b2 = 0, c = 0) => `${Math.floor(v.x / H) + a},${Math.floor(v.y / H) + b2},${Math.floor(v.z / H) + c}`;
@@ -150,7 +180,7 @@ describe('no cable runs through the tray\'s hardware or through another cable', 
     const clash = new Set<string>();
     pts.forEach((q, i) => {
       for (let a = -1; a <= 1; a++) for (let b2 = -1; b2 <= 1; b2++) for (let c = -1; c <= 1; c++) for (const j of grid.get(key(q.p, a, b2, c)) || []) {
-        if (j <= i || pts[j].c === q.c) continue;
+        if (j <= i || all[pts[j].c].set === all[q.c].set) continue;
         if (q.p.distanceTo(pts[j].p) < q.r + pts[j].r - 0.001) clash.add(`${name(all[q.c])} x ${name(all[pts[j].c])}`);
       }
     });
