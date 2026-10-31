@@ -187,16 +187,19 @@ describe('scale across: diverse long-haul routes', () => {
 describe('rack follow-up: shelves, feeds, NVLink stubs, corner clearances, runway', () => {
   const overlap = (a: number[], b: number[]) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   for (const accel of ['gb200', 'gb300', 'rubin']) {
-    it(`${accel}: eight power shelves; feed cords never cross a tray and stay in the rear cable space`, () => {
+    it(`${accel}: ${accel === 'rubin' ? 'four 3RU' : 'eight'} power shelves; feed cords never cross a tray and stay in the rear cable space`, () => {
       const b = rack.build({ ...opts({ accel }), state: { mode: 'power' } }), R = b.scene.userData.rackPlan;
-      expect(R.shelves).toBe(8);                         // NVIDIA DGX GB200 user guide: "eight power shelves"
+      // NVIDIA DGX GB200 user guide: "eight power shelves"; Vera Rubin: "4x 110 kW power shelves" (Cisco), 3RU (Inventec)
+      expect(R.shelves).toBe(accel === 'rubin' ? 4 : 8);
       const feeds = b.scene.userData.rackFeeds;
       expect(feeds).toHaveLength(2);
       expect(new Set(feeds.map((f: any) => Math.sign(f.path[0][2])))).toEqual(new Set([-1, 1]));   // A and B from separate busways
+      // the cords stay behind the compute trays; each whip ends at its shelf's rear inlet (the 718.5 mm shelves end short of the 766 mm trays)
+      const whips = new Set(feeds.flatMap((f: any) => f.whips));
       for (const f of feeds) for (const seg of [...f.path.slice(1).map((p: number[], i: number) => [f.path[i], p]), ...f.whips]) for (let t = 0; t <= 1; t += .02) {
         const [a, c] = seg, p = a.map((v: number, k: number) => v + (c[k] - v) * t);
         if (p[1] < R.roofY - .05) {
-          expect(p[2], `feed point ${p.map((v: number) => v.toFixed(3))} behind the trays`).toBeLessThanOrEqual(R.trayRearZ + 1e-9);
+          expect(p[2], `feed point ${p.map((v: number) => v.toFixed(3))} behind the trays`).toBeLessThanOrEqual((whips.has(seg) ? Math.max(R.trayRearZ, R.shelfRearZ) : R.trayRearZ) + 1e-9);
           expect(Math.abs(p[0])).toBeGreaterThan(.04 + .012);          // clear of the bus bar and its cover
           for (const cx of R.cartridgeX) expect(Math.abs(p[0] - cx)).toBeGreaterThan(.03 + .012);   // clear of every cartridge (half-width .03)
         }

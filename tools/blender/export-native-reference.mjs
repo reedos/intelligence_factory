@@ -116,10 +116,11 @@ if (process.argv.includes('--compute')) {
     const { compute, DEFAULT_SCENARIO } = await server.ssrLoadModule('/src/model/engine.ts');
     // IFX_ONLY=tray-gb200,tray-rubin limits the export to those references (other agents may own the rest)
     const only = process.env.IFX_ONLY?.split(',');
-    const pulledTray = {};   // where rack.js pulls each generation's tray out, for the Blender rack script (its slide rails) and the tray-overlay gate
+    const pulledTray = {}, switchTray = {};   // where rack.js pulls each generation's tray (and opens its switch tray), for the Blender rack scripts and the tray-overlay gate
     for (const accel of ['h100', 'gb200', 'gb300', 'rubin']) {
       const model = compute({ ...DEFAULT_SCENARIO, accel });
-      pulledTray[accel] = (await server.ssrLoadModule('/src/scenes/rack.js')).build({ quality: { shadows: false, reflections: false, mobile: false }, state: { mode: 'data' }, model }).scene.userData.pulledTray;
+      const rackScene = (await server.ssrLoadModule('/src/scenes/rack.js')).build({ quality: { shadows: false, reflections: false, mobile: false }, state: { mode: 'data' }, model }).scene;
+      pulledTray[accel] = rackScene.userData.pulledTray; switchTray[accel] = rackScene.userData.switchTray;
       const scenes = (process.env.IFX_COMPUTE_SCENES || 'rack,tray,chip').split(',');
       for (const [scene, unitMeters] of [['rack', 1], ['tray', .1], ['chip', .01]].filter(([scene]) => scenes.includes(scene))) {
         if (only && !only.includes(`${scene}-${accel}`)) continue;
@@ -136,9 +137,11 @@ if (process.argv.includes('--compute')) {
     await fs.writeFile(path.join(referenceDirectory, 'rack-tray-layout.json'), JSON.stringify({ unit: 0.1,
       osfp: O.OSFP_U, qsfp: O.QSFP_U,
       modulePorts: Object.fromEntries(['h100', 'gb200', 'gb300', 'rubin'].map(a => [a, LL.modulePorts(a)])),
-      rack: { layout: L.LAYOUT, pulled: L.PULLED, switchPulled: L.SWITCH_PULLED, base: L.BASE + 0.02, pitch: L.U, pulledTray },
-      nvl: { boardX: T.NVL_BOARD_X, cpu: T.NVL_CPU, gpuZ: T.NVL_GPU_Z, gpuSize: T.NVL_GPU_SIZE, fanX: T.NVL_FAN_X, fanZ: T.NVL_FAN_Z, lpddr: T.NVL_LPDDR, plates: K.NVL_COLD_PLATES,
-        front: T.NVL_FRONT, rear: T.NVL_REAR },
+      // rowY: each LAYOUT row's center height, per generation (Vera Rubin's 3RU shelves move its shelf and management rows)
+      rack: { layout: L.LAYOUT, pulled: L.PULLED, switchPulled: L.SWITCH_PULLED, base: L.BASE + 0.02, pitch: L.U, pulledTray, switchTray,
+        rowY: Object.fromEntries(['gb200', 'gb300', 'rubin'].map(a => [a, L.LAYOUT.map((_, i) => L.trayY(i, a))])), usedTop: Object.fromEntries(['gb200', 'gb300', 'rubin'].map(a => [a, L.usedTop(a)])) },
+      nvl: { tray: T.NVL_TRAY, boardX: T.NVL_BOARD_X, board: T.NVL_BOARD, gpus: T.NVL_GPU, cpus: T.NVL_CPU, nics: T.NVL_NIC, lpddr: T.NVL_LPDDR, plates: K.NVL_COLD_PLATES,
+        fans: T.NVL_FANS, rotors: T.NVL_FAN_ROTORS, manifold: T.NVL_MANIFOLD, pdb: T.NVL_PDB, front: T.NVL_FRONT, rear: T.NVL_REAR },
       rubin: { plates: R.RUBIN_COLD_PLATES, front: R.RUBIN_FRONT, rear: R.RUBIN_REAR, nic: R.RUBIN_NIC, dpu: R.RUBIN_DPU },
       h100: { cageX: G.DGX.cageX, cageY: G.DGX.cageY, storageX: G.DGX.storageX, storageDY: G.DGX.storageDY, cardY: G.DGX.cardY, driveX: G.DGX.driveX, driveY: G.DGX.driveY } }, null, 1));
     // The GPU package, once: the same descriptor chip.js, tray.js and tray-rubin.js build from, for build-compute.py

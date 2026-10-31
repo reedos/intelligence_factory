@@ -9,7 +9,7 @@ describe('lid labels', () => {
     h100: { switch: 'OSFP 800G 2xDR4', nic: 'OSFP 800G 2xDR4' },
     gb200: { switch: 'OSFP 800G 2xDR4', nic: 'OSFP 400G DR4' },
     gb300: { switch: 'OSFP 1.6T 2xDR4', nic: 'OSFP 800G DR4' },
-    rubin: { switch: 'OSFP 1.6T', nic: 'OSFP 1.6T' },
+    rubin: { switch: 'OSFP 1.6T', nic: 'OSFP 800G' },   // eight 800G cages per tray: 1.6 Tb/s per GPU (audit 10/30/2026)
   };
   it('match the table for every accelerator', () => {
     expect(Object.keys(table).sort()).toEqual(Object.keys(ACCELERATORS).sort());

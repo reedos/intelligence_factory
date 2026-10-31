@@ -29,7 +29,7 @@ args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 opt = lambda name, default: args[args.index(name) + 1] if name in args else default
 ACCEL, SIZE, SAMPLES = opt('--accel', 'gb200'), int(opt('--size', '512')), int(opt('--samples', '1024'))
 # rack.js scene.userData.pulledTray (x, floor, z) per accelerator, three.js metres; the tray GLB is seated there at scale 1
-PULLED = {'gb200': (0, 1.23125, 0.965), 'gb300': (0, 1.23125, 0.965), 'rubin': (0, 1.23125, 0.965), 'h100': (0, 0.8792, 1.015)}
+PULLED = {'gb200': (0, 1.44795, 0.965), 'gb300': (0, 1.44795, 0.965), 'rubin': (0, 1.44795, 0.965), 'h100': (0, 0.8792, 1.015)}
 # the baked square in three.js coordinates: centre x, centre z, side (m). Must match compute-blender.js CONTACT_REGION.
 REGION = (0.0, 0.0, 3.6)
 CUT = 2.4   # metres: geometry above this casts nothing in the bake (see below)
@@ -62,7 +62,9 @@ bpy.context.view_layer.update()
 
 meshes = [o for o in hardware if o.type == 'MESH']
 for o in meshes:
-    if any(s.material and s.material.name == 'Physical 0' for s in o.material_slots):   # the studio floor itself
+    # the studio floor itself: its material is the rack scene's first, 'Physical 0' (the rack build's material dedupe can keep a
+    # '.00N' copy of it as the canonical one, so match the suffix too)
+    if any(s.material and (s.material.name == 'Physical 0' or s.material.name.startswith('Physical 0.')) for s in o.material_slots):
         o.hide_render = True
         continue
     # Only what stands on the floor grounds it: the overhead busway, its hangers and the feed drop (above the

@@ -383,20 +383,23 @@ function buildHGX({ quality, model }) {
     statusLeds.push({ p: [x - 0.08, cageY + 0.1, ZB - 0.01], color: '#5cf29a', rate: 0 });
   });
   if (heavy) cageX.forEach(x => cageFins(N, x, cageY + 0.115, ZB + 0.3, 0.2, 0.4, 4));
-  // rear I/O on the motherboard's edge: BMC and LAN RJ45, UID, power, BMC reset, code display; USB and VGA; COM
-  for (const x of [-0.42, -0.2]) S.box(0.16, 0.13, 0.2, MAT.galv, x, my + 0.065, ZB + 0.12);
-  S.box(0.28, 0.1, 0.05, MAT.black, 0.33, my + 0.07, ZB + 0.03);
-  for (const x of [-1.92, -1.74]) S.box(0.14, 0.07, 0.18, MAT.galv, x, my + 0.035, ZB + 0.1);
-  S.box(0.26, 0.11, 0.1, MAT.pcbBlack, -1.4, my + 0.055, ZB + 0.06);
-  S.box(0.26, 0.11, 0.1, MAT.pcbBlack, 1.45, my + 0.055, ZB + 0.06);
-  statusLeds.push({ p: [0.08, my + 0.08, ZB - 0.005], color: '#4aa8ff', rate: 0 }, { p: [0.15, my + 0.08, ZB - 0.005], color: '#5cf29a', rate: 0 });
-  // two PCIe risers: slots 1 (storage ConnectX-7) and 3 (100 GbE) left, 2 (storage ConnectX-7) and 4 (M.2 boot pair) right
+  // rear I/O on the motherboard's edge. NVIDIA's port-view figure, seen from the rear left to right: 2 x USB, VGA, BMC RJ45,
+  // 10 GbE RJ45, UID, power, BMC reset, code display, serial; seen from the rear the left is the server's right (+x), so USB
+  // and VGA sit near +1.8 and the RJ45s at +0.2 to +0.4 (they were drawn mirrored before 10/30/2026)
+  for (const x of [0.42, 0.2]) S.box(0.16, 0.13, 0.2, MAT.galv, x, my + 0.065, ZB + 0.12);
+  S.box(0.28, 0.1, 0.05, MAT.black, -0.33, my + 0.07, ZB + 0.03);
+  for (const x of [1.92, 1.74]) S.box(0.14, 0.07, 0.18, MAT.galv, x, my + 0.035, ZB + 0.1);
+  S.box(0.26, 0.11, 0.1, MAT.pcbBlack, 1.4, my + 0.055, ZB + 0.06);
+  S.box(0.26, 0.11, 0.1, MAT.pcbBlack, -1.45, my + 0.055, ZB + 0.06);
+  statusLeds.push({ p: [-0.08, my + 0.08, ZB - 0.005], color: '#4aa8ff', rate: 0 }, { p: [-0.15, my + 0.08, ZB - 0.005], color: '#5cf29a', rate: 0 });
+  // two PCIe risers (NVIDIA's rear and motherboard-tray figures): slots 1 (storage ConnectX-7) and 3 (100 GbE) on the server's
+  // right (+x), 2 (storage ConnectX-7) and 4 (M.2 boot pair) on its left
   const cards = [];
   for (const s of [-1, 1]) {
     S.box(0.02, 0.74, 1.9, vBoard, s * DGX.riserX, my + 0.37, DGX.cardZ + 0.25);
     S.box(0.06, 0.74, 0.12, MAT.black, s * DGX.riserX, my + 0.37, DGX.cardZ + 1.2);
     DGX.cardY.forEach((y, k) => {
-      const x = s * DGX.cardX, slot = s < 0 ? (k ? 3 : 1) : (k ? 4 : 2);
+      const x = s * DGX.cardX, slot = s > 0 ? (k ? 3 : 1) : (k ? 4 : 2);
       S.box(1.3, 0.02, 1.68, MAT.pcb, x, y, DGX.cardZ);
       S.box(1.3, 0.2, 0.015, MAT.galv, x, y + 0.08, ZB + 0.03);                              // bracket
       S.box(0.06, 0.04, 1.5, MAT.gold, s * (DGX.riserX + 0.04), y, DGX.cardZ);                // edge fingers in the riser slot
@@ -566,7 +569,7 @@ function buildHGX({ quality, model }) {
   const psuV = { pos: [psuX(4), psuY + 0.2, ZB + 0.3], view: { pos: [3.2, 1.0, -8.2], target: [0.6, psuY, ZB + 0.6] } };
   const midV = { pos: [connX[3], 1.05, ZM - 0.05], view: { pos: [4.2, 1.6, 2.0], target: [1.2, 1.0, ZM - 0.05] } };
   const nvmeV = { pos: [driveX[3], 0.4, ZF], view: { pos: [2.6, 0.9, 7.6], target: [1.2, 0.27, ZF - 0.2] } };
-  const card2 = cards.find(c => c.slot === 2);
+  const card2 = cards.find(c => c.slot === 1);   // the storage card on the +x riser, the side the camera looks from
   // The power layer's glow (src/power-glow.js), on the heat layer's watts: GPUs and their regulator columns,
   // NVSwitches, PCIe switches, bus converters, CPUs with their regulator rows, DIMM banks, ConnectX-7s, the PCIe
   // cards' NICs, the supplies' loss, and the rack's drive, fan and management power over the fans and drives evenly.
@@ -672,52 +675,10 @@ export function dgxNvlRoute(i) {   // GPU i in the order the server level lists 
     : [[x - Math.sign(x) * 0.15, gy + 0.04, z - 0.72], [x - Math.sign(x) * 0.15, gy + 0.04, -1.55], [sx, gy + 0.04, swZ + 0.25]];
 }
 
-// ---------- NVL72 compute tray: two superchip boards, liquid-cooled ----------
-// Cold-plate and fan layout, GB200/GB300 (shared with the rack's pulled-tray LOD in rack.js so the two can never
-// drift apart): tray units (10 cm), tray-local frame, front +z. Two superchip boards at NVL_BOARD_X; on each,
-// Grace's plate at NVL_CPU.z, the two GPU plates at NVL_GPU_Z (front, rear). Square plates, side = size.
-export const NVL_BOARD_X = [-1.1, 1.1];
-export const NVL_LPDDR = { dx: 0.55, z0: -0.36, pitch: 0.24, n: 4 };   // LPDDR5X packages beside Grace, each side
-export const NVL_CPU = { z: 1.75, size: 0.66 };
-export const NVL_GPU_Z = [0.2, -1.55], NVL_GPU_SIZE = 0.9;
-export const NVL_FAN_Z = 2.55;                         // ZF (4.5) - 1.95
-export const NVL_FAN_X = Array.from({ length: 6 }, (_, i) => -1.9 + i * 0.76 + 0.19);
-// The spinning rotor of each fan (the rack's pulled tray spins the same six at the same spots): height, z (ZF - 1.76), radius.
-export const NVL_FAN_ROTOR = { y: 0.2, z: NVL_FAN_Z + 0.19, r: 0.14 };
-
-// The tray's FRONT and REAR interfaces (GB200/GB300), exported for the same reason as the plates: the rack's seated trays
-// (rack.js trayTex, rack-optics.js) and the Blender hand-off (export-native-reference.mjs -> rack-tray-layout.json) read
-// these instead of typing them again. Tray units (10 cm), tray-local frame, front +z; y is above the tray floor.
-//   drives     four E1.S sleds at the left edge (DGX GB hardware guide: "4x 3.84TB E1.S NVMe per compute tray")
-//   cageX/Y    the four single-port OSFP cages of the ConnectX NICs, on the right half (one per GPU)
-//   storageX/Y the QSFP112 cages of the BlueField-3 DPUs, two per DPU ("2x NVIDIA BlueField-3 DPU, dual port", DGX GB
-//              hardware guide; GB300 has one DPU, 18 across 18 trays), on the DPU's own x, ahead of its board
-//   bezelX     the front bezel's posts (Blender), between the drive bay, each DPU's pair of cages and the NIC cage board
-const NVL_ZF = 4.5;
-function nvlFront(dpuX, cageBoards) {
-  const drives = { x: [-1.95, -1.69, -1.43, -1.17], w: 0.22, h: 0.34, d: 1.1, y: 0.2, z: NVL_ZF - 0.6 };
-  const storageX = dpuX.flatMap(x => [x - 0.11, x + 0.11]);
-  const groups = dpuX.map(x => [x - 0.11 - QSFP_U.cageW / 2, x + 0.11 + QSFP_U.cageW / 2]);
-  const bezelX = [-2.12, drives.x.at(-1) + drives.w / 2 + 0.06, ...groups.slice(1).map((g, i) => (groups[i][1] + g[0]) / 2),
-    Math.min(...cageBoards.map(([cx, w]) => cx - w / 2)) - 0.03, 2.11];
-  return { drives, dpuX, storageX, storageY: 0.29, storageZ: NVL_ZF - 0.03 - 0.15, cageX: [0.2, 0.7, 1.2, 1.7], cageY: 0.17 + OSFP_U.cageH / 2,
-    cageZ: NVL_ZF - 0.28, mouthZ: NVL_ZF - 0.03, faceZ: NVL_ZF + 0.126, lidZ: NVL_ZF + 0.075, cageBoards, bezelX };   // faceZ: the seated module's MPO face; lidZ: its printed lid label
-}
-export const NVL_FRONT = { gb200: nvlFront([-0.8, -0.3], [[0.95, 1.96]]), gb300: nvlFront([-0.35], [[0.45, 0.92], [1.45, 0.92]]) };
-// Rear: four NVLink connectors (the two GPUs' lanes of each board), and each board's supply and return quick disconnects.
-// The rack's two corner manifolds mate with the outer pair: the left board's supply and the right board's return.
-export const NVL_REAR = { connectorX: [-1.9, -1.1, 1.1, 1.9],
-  couplings: NVL_BOARD_X.map(bx => ({ supply: bx * 1.45, ret: bx * 1.45 + 0.15 })) };
-NVL_REAR.manifoldX = [NVL_REAR.couplings[0].supply, NVL_REAR.couplings.at(-1).ret];
-// A board's two coolant hoses, tray frame: from its rear quick disconnects forward past the cold plates (supply at x - 0.2,
-// outboard edge, return the inboard one), at the height the lifted plates' fittings stand. The rack's pulled tray runs
-// its coolant beads along the same paths.
-const NVL_FLOOR_Y = 0.03, NVL_PLATE_LIFT = 0.55;
-export function nvlHose(bx) {
-  const qd = NVL_REAR.couplings[NVL_BOARD_X.indexOf(bx)], y = NVL_FLOOR_Y + 0.28 + NVL_PLATE_LIFT, ZB = -4.5;
-  return { sup: [[qd.supply, 0.25, ZB - 0.05], [qd.supply, y, ZB + 0.3], [bx - 0.2, y, -1.55], [bx - 0.2, y, 0.2], [bx - 0.2, y, 1.75]],
-    ret: [[bx + 0.2, y, 1.75], [bx + 0.2, y, 0.2], [bx + 0.2, y, -1.55], [qd.ret, y, ZB + 0.3], [qd.ret, 0.25, ZB - 0.05]] };
-}
+// ---------- NVL72 compute tray (GB200, GB300): two superchip boards, liquid-cooled ----------
+// Layout: nvl-tray-layout.js (NVIDIA's DGX GB top and front views, Lenovo LP2357), shared with the board atlas, the rack and Blender.
+import { NVL_TRAY, NVL_ZF, NVL_ZB, NVL_FLOOR_Y, NVL_PLATE_LIFT, NVL_BOARD_X, NVL_BOARD, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_COLD_PLATES, NVL_FANS, NVL_FAN_ROTORS, NVL_MANIFOLD, NVL_PDB, NVL_FRONT, NVL_REAR, nvlHose, nvlWallTube } from './nvl-tray-layout.js';
+export { NVL_TRAY, NVL_BOARD_X, NVL_BOARD, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_COLD_PLATES, NVL_FANS, NVL_FAN_ROTORS, NVL_MANIFOLD, NVL_PDB, NVL_FRONT, NVL_REAR, nvlHose, nvlWallTube } from './nvl-tray-layout.js';
 
 function buildNVL({ quality, model }) {
   const cpuLabel = 'GRACE', ultra = model.accel.id === 'gb300';
@@ -727,11 +688,15 @@ function buildNVL({ quality, model }) {
   const flows = [], dataFlows = [], heatFlows = [];
   const S = new Builder(), N = new Builder();
   const finish = computeMaterials();
-  const W = 4.4, D = 9, H = 0.42, ZF = D / 2, ZB = -D / 2;
-  const floorY = NVL_FLOOR_Y;
+  const { W, D, H } = NVL_TRAY, ZF = NVL_ZF, ZB = NVL_ZB;
+  const floorY = NVL_FLOOR_Y, boardTop = floorY + 0.02;
   // EPDM hose jackets tinted by circuit (deep blue supply, deep red return), so
   // the coding still reads where the ID bands are too small, e.g. on a phone.
   const hoseMat = { sup: new THREE.MeshStandardMaterial({ color: 0x1b2c4e, roughness: 0.6, metalness: 0 }), ret: new THREE.MeshStandardMaterial({ color: 0x4a1d22, roughness: 0.6, metalness: 0 }) };
+  // NVIDIA's champagne front (DGX GB figures: a champagne perforated face and curved end handles)
+  const champagne = Object.assign(new THREE.MeshStandardMaterial({ color: 0x9c8c66, roughness: 0.42, metalness: 0.62 }), { name: 'Tray front champagne' });
+  const dcCable = Object.assign(new THREE.MeshStandardMaterial({ color: 0xb8432a, roughness: 0.5, metalness: 0.05 }), { name: 'Busbar-to-PDB power cable' });
+  const cable12 = Object.assign(new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.55, metalness: 0.05 }), { name: '12 V power cable' });
   const heavy = !quality.mobile;
   const statusLeds = [], warmTops = [];
 
@@ -739,134 +704,121 @@ function buildNVL({ quality, model }) {
   const bench = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.85 }));
   bench.rotation.x = -Math.PI / 2; bench.position.y = -0.01; bench.receiveShadow = true; scene.add(bench);
 
-  // chassis
+  // chassis: floor, side walls, rear wall (lid off)
   S.box(W, 0.03, D, MAT.galv, 0, 0.015, 0);
   S.box(0.03, H, D, MAT.galv, -W / 2, H / 2, 0); S.box(0.03, H, D, MAT.galv, W / 2, H / 2, 0);
   S.box(W, H, 0.03, MAT.galv, 0, H / 2, ZB);
   for (const side of [-1, 1]) chassisLip(N, side * W / 2, H, D, -side, heavy);
-  const bezel = canvasTex(1024, 96, (g, w, h) => {
-    g.fillStyle = '#1b1e23'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#101216'; for (let x = 20; x < 380; x += 12) for (let y = 14; y < h - 14; y += 12) g.fillRect(x + (y % 24 ? 6 : 0), y, 7, 7);
-    for (const dx of NVL_FRONT.gb200.drives.x) { const px = (dx + 2.2) / 4.4 * w; g.fillStyle = '#2d323a'; g.fillRect(px - 25, 16, 50, h - 32); g.fillStyle = '#5cf29a'; g.fillRect(px - 17, 22, 6, 6); }
-    for (let i = 0; i < 6; i++) { g.fillStyle = '#0b0c0e'; g.fillRect(670 + i * 52, 22, 42, h - 44); g.fillStyle = '#3a3f47'; g.fillRect(674 + i * 52, 26, 34, h - 52); }
-  });
-  const bz = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.05), [MAT.rackFace, MAT.rackFace, MAT.rackFace, MAT.rackFace, texMat(bezel, { rough: 0.5, metal: 0.35 }), MAT.rackFace]);
-  bz.position.set(0, H / 2, ZF); bz.castShadow = true; scene.add(bz);
 
-  // ---------- rear power board: busbar clip, bus converters, 12 V copper ----------
-  S.box(W - 0.2, 0.02, 1.0, MAT.pcbBlack, 0, floorY + 0.01, ZB + 0.65);
-  // Busbar clip: two rows of sprung copper fingers either side of an empty
-  // slot, in a dark glass-filled polymer housing (finger count representative).
+  // ---------- rear: busbar clip, power cables forward to the PDB ----------
+  // Busbar clip: two rows of sprung copper fingers either side of an empty slot, in a dark glass-filled polymer housing
+  // (finger count representative).
   const clipPoly = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.62, metalness: 0.05 });
   for (const side of [-1, 1]) {
     N.box(0.014, 0.3, 0.08, MAT.copper, side * 0.062, 0.2, ZB - 0.02);
     for (let k = 0; k < 8; k++) N.box(0.012, 0.026, 0.22, MAT.copper, side * 0.044, 0.08 + k * 0.034, ZB - 0.15, side * 0.07);
   }
   S.box(0.5, 0.2, 0.3, clipPoly, 0, 0.13, ZB + 0.1);
-  // Two bus converters flank the clip, inboard of every NVLink lane (the lanes run straight back at x = +/-1.1 and
-  // +/-1.93 to the connectors), so no high-speed route threads between switching converters (design rule 2).
-  const ibcX = [-0.47, 0.47];
-  ibcX.forEach(x => {
-    S.box(0.62, 0.08, 0.5, MAT.darkSteel, x, floorY + 0.06, ZB + 0.85);
-    for (let f = 0; f < 11; f++) N.box(0.02, 0.2, 0.46, MAT.alu, x - 0.28 + f * 0.056, floorY + 0.2, ZB + 0.85);
-    warmTops.push([x, floorY + 0.3, ZB + 0.85]);
-    statusLeds.push({ p: [x + 0.28, floorY + 0.11, ZB + 0.85], color: '#5cf29a', rate: 0 });
-  });
-  // 12 V: one copper bar per board, from under its converter forward along the board's inboard edge, in a power channel of
-  // its own beside the regulator columns it feeds (it used to run under the GPU packages, sharing their NVLink channel)
-  const barX = s => s * 0.15, barZ0 = ZB + 0.6, barZ1 = 1.95;
-  for (const s of [-1, 1]) S.box(0.08, 0.02, barZ1 - barZ0, MAT.copper, barX(s), floorY + 0.04, (barZ0 + barZ1) / 2);
-  // the bars' volumes: a 12 V route inside one is inside the conductor it stands for (tools/flow-audit.mjs)
-  const bars12 = [-1, 1].map(s => [barX(s) - 0.04, floorY + 0.03, barZ0, barX(s) + 0.04, floorY + 0.05, barZ1]);
+  // two heavy DC cables (positive and return) from the clip straight forward down the center, between the boards and through
+  // the fan row's center channel, into the PDB's rear edge (NVIDIA's top view: thick cables down the center)
+  const P = NVL_PDB, pdbRear = P.z - P.d / 2, dcY = 0.17;
+  const dcPath = s => [[s * 0.04, 0.17, ZB + 0.25], [s * 0.04, dcY, ZB + 0.6], [s * 0.04, dcY, pdbRear - 0.25], [s * 0.04, floorY + 0.09, pdbRear + 0.06]];
+  for (const s of [-1, 1]) tube(N, dcPath(s), 0.03, dcCable, { seg: 10 });
+  const dcBox = [[-0.25, 0.03, ZB - 0.3, 0.25, 0.33, ZB + 0.3], [-0.08, 0.1, ZB + 0.2, 0.08, 0.22, pdbRear + 0.1]];
 
   // ---------- two superchip boards ----------
   const gpus = [], cpus = [], PKG = trayPackage(model.accel.id), pkgLog = packageLog(0.1);
   const dieM = texMat(dieTex(), { rough: 0.22, metal: 0.3 }), cpuTex = texMat(pkgTex(cpuLabel), { rough: 0.5 });
-  for (const bx of [-1.1, 1.1]) {
-    S.box(2.0, 0.02, 5.8, MAT.pcb, bx, floorY + 0.01, -0.35);
-    boardFinish(N, finish, bx, floorY + 0.014, -0.35, 2.0, 5.8);
-    // Grace near the front, LPDDR5X either side
-    const cz = 1.75; cpus.push([bx, cz]);
-    const cp = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 0.62), [MAT.hbm, MAT.hbm, cpuTex, MAT.hbm, MAT.hbm, MAT.hbm]); cp.position.set(bx, floorY + 0.045, cz); cp.castShadow = true; scene.add(cp);
-    if (heavy) ihsLid(S, N, bx, floorY + 0.071, cz, 0.66, 0.66, heavy);
-    // Soldered LPDDR5X beside Grace on both GB200 and GB300 (NVIDIA's GB300
-    // reference architecture lists LPDDR5 CPU memory; SOCAMM on GB300 is disputed).
-    for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
-      const lx = bx + side * NVL_LPDDR.dx, lz = cz + NVL_LPDDR.z0 + i * NVL_LPDDR.pitch;
-      S.box(0.16, 0.025, 0.2, MAT.black, lx, floorY + 0.03, lz);                                            // LPDDR5X package
-      if (heavy) N.box(0.1, 0.008, 0.13, MAT.hbm, lx, floorY + 0.043, lz);                                   // die-side detail, one shade lighter
-    }
-    // two GPUs
-    for (const gz of [0.2, -1.55]) {
-      gpus.push([bx, gz]);
-      // the package, from the descriptor the chip level draws too (gpu-package.js)
-      const gi = gpus.length - 1, slab = (kind, w, h, d, mat, px, py, pz) => { pkgLog.note(gi, kind, w, d, px - bx, pz - gz); S.box(w, h, d, mat, px, py, pz); };
-      slab('substrate', PKG.substrate.w, 0.04, PKG.substrate.d, MAT.pcbBlack, bx, floorY + 0.04, gz);
-      slab('interposer', PKG.interposer.w, 0.012, PKG.interposer.d, MAT.silicon, bx, floorY + 0.066, gz);
-      for (const D of PKG.dies) { pkgLog.note(gi, 'die', D.w, D.d, D.x, D.z); const d = new THREE.Mesh(new THREE.BoxGeometry(D.w, 0.02, D.d), [MAT.silicon, MAT.silicon, dieM, MAT.silicon, MAT.silicon, MAT.silicon]); d.position.set(bx + D.x, floorY + 0.082, gz + D.z); scene.add(d); }
-      for (const h of PKG.hbm) slab('hbm', h.w, 0.03, h.d, MAT.hbm, bx + h.x, floorY + 0.087, gz + h.z);
-      // board-to-board connector along the substrate's rear edge, and a ring of decoupling caps
-      if (heavy) { connectorPins(N, bx - (PKG.substrate.w / 2 - 0.07), bx + (PKG.substrate.w / 2 - 0.07), floorY + 0.062, gz - (PKG.substrate.d / 2 - 0.015), 16); capField(N, bx, gz, floorY + 0.03, PKG.substrate.w / 2 - 0.04, 8, 0.016); }
-      // VRM ring: inductors with power stages inside them, on three sides, bright metal caps on top. The rear row leaves
-      // a channel on the package centerline for the NVLink escape (tray-pcb.js), the same on every GPU.
-      const ring = [];
-      // each inductor's power stage sits beside it toward the package: inboard of a column, forward of the rear row
-      for (let i = 0; i < 8; i++) { ring.push([bx - 0.72, gz - 0.42 + i * 0.12, 0.1, 0]); ring.push([bx + 0.72, gz - 0.42 + i * 0.12, -0.1, 0]); }
-      for (let i = 0; i < 7; i++) if (i !== 3) ring.push([bx - 0.36 + i * 0.12, gz - 0.62, 0, 0.1]);
-      ring.forEach(([x, z, dx, dz]) => {
-        S.box(0.1, 0.07, 0.09, MAT.inductor, x, floorY + 0.055, z);
-        inductorTop(N, x, floorY + 0.091, z, 0.1);
-        N.box(0.06, 0.012, 0.06, MAT.black, x + dx, floorY + 0.026, z + dz);
-      });
-      for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; if (Math.sin(a) < 0 && Math.abs(Math.cos(a)) * 0.56 < 0.08) continue; N.box(0.02, 0.012, 0.012, MAT.beige, bx + Math.cos(a) * 0.56, floorY + 0.026, gz + Math.sin(a) * 0.56); }
-      N.box(0.08, 0.01, 0.08, MAT.black, bx + 0.6, floorY + 0.025, gz - 0.62);          // controller
-      // 12 V into the ring: off the board's bar, straight across into the inboard regulator column (at a right angle
-      // over the C2C channel beside it)
-      { const s = Math.sign(bx);
-        flows.push(flow([[barX(s), floorY + 0.04, gz + 0.06], [bx - s * 0.72, floorY + 0.055, gz + 0.06]], 'bus12',
-          { count: 6, speed: 0.9, size: 0.03, trailR: 0.01, audit: { within: bars12, why: 'out of the 12 V bar it is drawn from' } })); }
-      // Core power runs from the ring into the substrate edge, below the die and HBM tops.
-      for (const side of [-1, 1]) for (const dz of [-0.3, 0, 0.3]) flows.push(flow([[bx + side * 0.64, floorY + 0.05, gz + dz], [bx + side * (PKG.substrate.w / 2 - 0.055), floorY + 0.05, gz + dz * 0.8]], 'core', { count: 3, speed: 0.35, size: 0.018, trailR: 0.006, k: 2.6, trailK: 0.2 }));
-    }
+  const B = NVL_BOARD, bz = (B.z0 + B.z1) / 2, bd = B.z1 - B.z0;
+  for (const bx of NVL_BOARD_X) {
+    S.box(B.w, 0.02, bd, MAT.pcb, bx, floorY + 0.01, bz);
+    boardFinish(N, finish, bx, floorY + 0.014, bz, B.w, bd);
   }
-  // clip to the converters, converters onto the 12 V runs. The rack busbar's current passes through the clip's
-  // sprung contacts inside its housing; the 12 V trunk leaves each converter and runs inside the copper bar.
-  const clipBox = [[-0.25, 0.03, ZB - 0.3, 0.25, 0.33, ZB + 0.25]];
-  for (const s of [-1, 1]) flows.push(flow([[0, 0.2, ZB - 0.2], [0, 0.2, ZB + 0.4], [s * 0.47, 0.12, ZB + 0.6], [s * 0.47, 0.12, ZB + 0.85]], 'dc',
-    { count: 10, speed: 1.2, size: 0.028, k: 1.8, trailR: 0.01, audit: { within: clipBox, why: 'through the busbar clip contacts in their housing' } }));
-  for (const s of [-1, 1]) flows.push(flow([[s * 0.47, floorY + 0.04, ZB + 0.85], [barX(s), floorY + 0.04, ZB + 0.85], [barX(s), floorY + 0.04, 1.85]], 'bus12',
-    { count: 18, speed: 1.1, size: 0.03, trailR: 0.01, audit: { within: [...bars12, [s * 0.47 - 0.31, floorY, ZB + 0.6, s * 0.47 + 0.31, floorY + 0.1, ZB + 1.1]], why: 'out of the converter into the 12 V bar, forward inside it' } }));
+  NVL_CPU.forEach(([cx, cz]) => {
+    cpus.push([cx, cz]);
+    const cp = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 0.62), [MAT.hbm, MAT.hbm, cpuTex, MAT.hbm, MAT.hbm, MAT.hbm]); cp.position.set(cx, floorY + 0.045, cz); cp.castShadow = true; scene.add(cp);
+    if (heavy) ihsLid(S, N, cx, floorY + 0.071, cz, 0.66, 0.66, heavy);
+    // sixteen soldered LPDDR5X packages, two columns of four either side (NVL_LPDDR)
+    for (const side of [-1, 1]) for (const dx of NVL_LPDDR.dx) for (const dz of NVL_LPDDR.dz) {
+      const lx = cx + side * dx, lz = cz + dz;
+      S.box(NVL_LPDDR.w, 0.025, NVL_LPDDR.d, MAT.black, lx, floorY + 0.03, lz);                              // LPDDR5X package
+      if (heavy) N.box(NVL_LPDDR.w * 0.62, 0.008, NVL_LPDDR.d * 0.62, MAT.hbm, lx, floorY + 0.043, lz);      // die-side detail, one shade lighter
+    }
+  });
+  // GPU regulators: one row of inductors across each package's front edge with its power stages behind them (a rear row
+  // has no room: the NVLink connector sits right behind the package). The slot facing the board's Grace stays open for C2C.
+  const c2cSide = gx => Math.sign((gx < 0 ? NVL_BOARD_X[0] : NVL_BOARD_X[1]) - gx);
+  const VRM_DZ = 0.62;
+  NVL_GPU.forEach(([gx, gz]) => {
+    gpus.push([gx, gz]);
+    // the package, from the descriptor the chip level draws too (gpu-package.js)
+    const gi = gpus.length - 1, slab = (kind, w, h, d, mat, px, py, pz) => { pkgLog.note(gi, kind, w, d, px - gx, pz - gz); S.box(w, h, d, mat, px, py, pz); };
+    slab('substrate', PKG.substrate.w, 0.04, PKG.substrate.d, MAT.pcbBlack, gx, floorY + 0.04, gz);
+    slab('interposer', PKG.interposer.w, 0.012, PKG.interposer.d, MAT.silicon, gx, floorY + 0.066, gz);
+    for (const D_ of PKG.dies) { pkgLog.note(gi, 'die', D_.w, D_.d, D_.x, D_.z); const d = new THREE.Mesh(new THREE.BoxGeometry(D_.w, 0.02, D_.d), [MAT.silicon, MAT.silicon, dieM, MAT.silicon, MAT.silicon, MAT.silicon]); d.position.set(gx + D_.x, floorY + 0.082, gz + D_.z); scene.add(d); }
+    for (const h of PKG.hbm) slab('hbm', h.w, 0.03, h.d, MAT.hbm, gx + h.x, floorY + 0.087, gz + h.z);
+    if (heavy) capField(N, gx, gz, floorY + 0.03, PKG.substrate.w / 2 - 0.04, 8, 0.016);
+    const skip = c2cSide(gx) > 0 ? 5 : 1;
+    for (let k = 0; k < 7; k++) {
+      if (k === skip) continue;
+      const x = gx - 0.36 + k * 0.12, z = gz + VRM_DZ;
+      S.box(0.1, 0.07, 0.09, MAT.inductor, x, floorY + 0.055, z);
+      inductorTop(N, x, floorY + 0.091, z, 0.1);
+      N.box(0.06, 0.012, 0.05, MAT.black, x, floorY + 0.026, z - 0.085);                                // power stage, toward the package
+    }
+    N.box(0.08, 0.01, 0.08, MAT.black, gx - c2cSide(gx) * 0.42, floorY + 0.025, gz + VRM_DZ);            // controller
+    // core power from the regulator row into the substrate's front edge, below the die and HBM tops
+    for (const dx of [-0.24, 0, 0.24]) flows.push(flow([[gx + dx, floorY + 0.05, gz + VRM_DZ - 0.1], [gx + dx * 0.9, floorY + 0.05, gz + PKG.substrate.d / 2 - 0.05]], 'core', { count: 3, speed: 0.35, size: 0.018, trailR: 0.006, k: 2.6, trailK: 0.2 }));
+  });
+  // NICs: GB200 one ConnectX-7 per Mirror Mezz mezzanine (SemiAnalysis), GB300 one ConnectX-8 IO board per superchip board with
+  // two chips (Lenovo LP2357: "CX-8 IO Board ... with 2 CX-8 NIC", quantity 2); each chip under its own cold plate, its host
+  // PCIe from Grace, its lanes out through a cable from the board's front edge to its OSFP cage
+  const nicCardX = NVL_NIC.map(([x]) => x), nicZ = NVL_NIC[0][1], mezzY = floorY + 0.075;
+  if (ultra) for (const bx of NVL_BOARD_X) S.box(1.3, 0.02, 0.4, MAT.pcb, bx, mezzY, nicZ);
+  else for (const x of nicCardX) S.box(0.42, 0.02, 0.4, MAT.pcb, x, mezzY, nicZ);
+  for (const l of NVL_NIC_LINK) { S.box(0.16, 0.05, 0.04, MAT.black, l.connX, floorY + 0.045, l.connZ); for (const sx of [-1, 1]) N.cyl(0.012, 0.055, MAT.nickel, l.connX + sx * 0.12, floorY + 0.048, nicZ - 0.12, 8); }
+  for (const x of nicCardX) {
+    S.box(0.26, 0.02, 0.26, MAT.silicon, x, mezzY + 0.02, nicZ);
+    statusLeds.push({ p: [x + 0.17, mezzY + 0.02, nicZ + 0.15], color: '#5cf29a', rate: 0.5 }, { p: [x + 0.17, mezzY + 0.02, nicZ + 0.1], color: '#3fa8ff', rate: 1.8 });
+  }
+  // one M.2 boot drive (2242) on the right board ("1x 1.92TB M.2 NVMe"; NVIDIA's top view labels it beside the NICs)
+  S.box(0.22, 0.02, 0.42, MAT.pcbBlack, 1.885, floorY + 0.03, -1.0); S.box(0.18, 0.012, 0.22, MAT.black, 1.885, floorY + 0.046, -1.04);
+  // RapidLock 12 V and return lugs at each board's front edge, cabled from the PDB
+  for (const bx of NVL_BOARD_X) for (const dx of [-0.12, 0.12]) { S.box(0.1, 0.06, 0.08, MAT.copper, bx + dx, floorY + 0.05, P.lugZ); N.box(0.06, 0.02, 0.05, MAT.black, bx + dx, floorY + 0.09, P.lugZ); }
+  const cable12Path = (bx, dx) => { const s = Math.sign(bx), cx = s * 0.15 + dx * 0.25; return [[cx, floorY + 0.1, pdbRear + 0.05], [cx, 0.13, pdbRear - 0.2], [cx, 0.13, -0.3], [bx + dx, 0.13, P.lugZ + 0.25], [bx + dx, floorY + 0.09, P.lugZ + 0.02]]; };
+  for (const bx of NVL_BOARD_X) for (const dx of [-0.12, 0.12]) tube(N, cable12Path(bx, dx), 0.022, cable12, { seg: 8 });
+
+  // ---------- the in-tray manifold, wall tubes and quick disconnects ----------
+  const M = NVL_MANIFOLD;
+  for (const s of [-1, 1]) {
+    rbox(S, M.w, M.h, M.d, MAT.nickel, s * M.x, floorY + M.h / 2, M.z, { r: 0.12 });
+    for (const dz of [-0.06, 0.06]) N.cyl(0.035, 0.06, MAT.galv, s * M.x - s * 0.04, floorY + M.h + 0.03, M.z + dz, 12);   // supply and return ports
+    tube(N, nvlWallTube(s), 0.034, s < 0 ? hoseMat.sup : hoseMat.ret, { seg: 10 });
+    S.cylZ(0.07, 0.2, MAT.nickel, s < 0 ? NVL_REAR.qd.inlet : NVL_REAR.qd.outlet, NVL_REAR.qd.y, ZB - 0.1, 12);   // rear quick disconnect
+  }
+  for (const z of M.crossZ) S.strut([-M.x + M.w / 2, floorY + 0.04, z], [M.x - M.w / 2, floorY + 0.04, z], 0.028, MAT.nickel, 10);
 
   // ---------- cold plates, lifted to show the chips ----------
-  const lift = NVL_PLATE_LIFT;
-  const plateLoop = [];
-  // heat per plate: a GPU package or a CPU with its memory; each board's loop carries its three plates
-  const { gpuW, cpuW } = model.accel, boardW = 2 * gpuW + cpuW;
+  const lift = NVL_PLATE_LIFT, { gpuW, cpuW } = model.accel;
+  const nicEach = model.accel.nicKW * 1000 / 18 / (NVL_NIC.length + NVL_FRONT[model.accel.id].dpuX.length);
+  const plateWatts = p => p.kind === 'gpu' ? gpuW : p.kind === 'cpu' ? cpuW : nicEach;
+  NVL_COLD_PLATES.forEach((p, k) => {
+    coldPlateDetail(S, finish, p.x, floorY + 0.1 + lift, p.z, p.w, heavy && p.kind !== 'nic', p.d);
+    N.cyl(0.035, 0.08, MAT.nickel, p.x, floorY + 0.23 + lift, p.z, 10);                          // fitting up to the hose
+    const part = `${p.kind}-${k}`;
+    for (const [dx, dz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) heatFlows.push(tagHeat(flow([[p.x + dx * p.w, floorY + 0.09, p.z + dz * p.d], [p.x + dx * p.w, floorY + 0.1 + lift, p.z + dz * p.d]], 'hot', { count: 3, speed: 0.5, size: 0.028, k: 2.6, trail: false }), part, plateWatts(p)));
+  });
   for (const bx of NVL_BOARD_X) {
-    const pts = [];
-    [[bx, NVL_CPU.z, NVL_CPU.size], [bx, NVL_GPU_Z[0], NVL_GPU_SIZE], [bx, NVL_GPU_Z[1], NVL_GPU_SIZE]].forEach(([x, z, s], k) => {
-      coldPlateDetail(S, finish, x, floorY + 0.1 + lift, z, s, heavy);
-      N.cyl(0.035, 0.08, MAT.nickel, x - 0.2, floorY + 0.23 + lift, z, 10); N.cyl(0.035, 0.08, MAT.nickel, x + 0.2, floorY + 0.23 + lift, z, 10);
-      pts.push([x, z]);
-      const [part, watts] = k === 0 ? [`cpu-${bx}`, cpuW] : [`gpu-${bx}-${k}`, gpuW];
-      for (const [dx, dz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) heatFlows.push(tagHeat(flow([[x + dx * s, floorY + 0.09, z + dz * s], [x + dx * s, floorY + 0.1 + lift, z + dz * s]], 'hot', { count: 3, speed: 0.5, size: 0.028, k: 2.6, trail: false }), part, watts));
-    });
-    plateLoop.push(pts);
-    const qd = NVL_REAR.couplings[NVL_BOARD_X.indexOf(bx)];
-    // supply: rear quick disconnect → CPU plate → GPU → GPU → back (nvlHose: the rack's pulled tray flows along the same paths)
+    const boardW = 2 * gpuW + cpuW + 2 * nicEach;
     const { sup, ret } = nvlHose(bx);
     // EPDM hose (circuit-tinted jacket) with a colored ID band either side of each turned fitting
-    // (hex body, collars); the animated flows still carry supply/return color.
     for (const [pts, band, jacket] of [[sup, MAT.pipeBlue, hoseMat.sup], [ret, MAT.pipeRed, hoseMat.ret]]) {
       tube(N, pts, 0.034, jacket, { seg: 10 });
       const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
       for (let i = 1; i < pts.length - 1; i++) {
         const t = i / (pts.length - 1), p = curve.getPoint(t), d = curve.getTangent(t).multiplyScalar(0.05);
         N.strut(p.clone().sub(d).toArray(), p.clone().add(d).toArray(), 0.048, MAT.nickel, 6);
-        for (const s of [-1, 1]) {
-          N.strut(p.clone().addScaledVector(d, s * 1.0).toArray(), p.clone().addScaledVector(d, s * 1.5).toArray(), 0.04, MAT.nickel, 16);
-          N.strut(p.clone().addScaledVector(d, s * 2.2).toArray(), p.clone().addScaledVector(d, s * 3.0).toArray(), 0.037, band, 16);
-        }
+        for (const s of [-1, 1]) N.strut(p.clone().addScaledVector(d, s * 2.2).toArray(), p.clone().addScaledVector(d, s * 3.0).toArray(), 0.037, band, 16);
       }
     }
     // power-mode coolant beads stay small and below clipping: the heat layer carries the coolant story
@@ -874,237 +826,294 @@ function buildNVL({ quality, model }) {
     flows.push(flow(ret, 'warm', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false }));
     heatFlows.push(tagHeat(flow(sup, 'cool', { count: 20, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), `water-${bx}`, boardW, 'carrier'));
     heatFlows.push(tagHeat(flow(ret, 'warm', { count: 20, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), `water-${bx}`, boardW, 'carrier'));
-    S.cylZ(0.07, 0.2, MAT.nickel, qd.supply, 0.25, ZB - 0.1, 12); S.cylZ(0.07, 0.2, MAT.nickel, qd.ret, 0.25, ZB - 0.1, 12);
+  }
+  const trayWaterW = 4 * gpuW + 2 * cpuW + 4 * nicEach;
+  for (const s of [-1, 1]) {
+    const pts = nvlWallTube(s);
+    flows.push(flow(pts, s < 0 ? 'cool' : 'warm', { count: 10, speed: 0.8, size: 0.022, k: 1.5, trail: false }));
+    heatFlows.push(tagHeat(flow(pts, s < 0 ? 'cool' : 'warm', { count: 18, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), 'water-tray', trayWaterW, 'carrier'));
   }
 
-  // ---------- rear connectors, front NICs, DPU, drives, fans ----------
-  // NVLink connectors: dark housing in a metal shroud, a recessed contact field
-  // on the mating (rear) face and guide pins at both ends; no gold slab on top.
-  for (const x of NVL_REAR.connectorX) nvConnector(S, N, x, 0.15, ZB + 0.2);
-  const nicCardX = [];
-  for (let i = 0; i < 4; i++) {
-    const x = -1.7 + i * 0.5, ncx = x + 1.9;
-    nicCardX.push(ncx);
-    // GB200: one ConnectX-7 per mezzanine board (SemiAnalysis: Mirror Mezz onto
-    // the main board). Boards end behind the cages; cables bridge the gap.
-    if (!ultra) { S.box(0.42, 0.02, 0.93, MAT.pcb, ncx, floorY + 0.2, ZF - 1.185); for (const sx of [-1, 1]) for (const z of [ZF - 1.6, ZF - 0.77]) N.cyl(0.012, 0.19, MAT.nickel, ncx + sx * 0.17, floorY + 0.095, z, 8); }
-    S.box(0.3, 0.12, 0.5, MAT.alu, ncx, floorY + 0.28, ZF - 1.2);
-    statusLeds.push({ p: [ncx - 0.09, floorY + 0.35, ZF - 0.98], color: '#5cf29a', rate: 0.5 }, { p: [ncx + 0.09, floorY + 0.35, ZF - 0.98], color: '#3fa8ff', rate: 1.8 });
-  }
-  // GB300: NVIDIA's reference architecture lists two mezzanine network boards
-  // with two ConnectX-8 chips each. Each board carries both chip sinks under
-  // one shared top plate; the board-to-board connector sits at its rear edge.
-  if (ultra) for (const cx of [(nicCardX[0] + nicCardX[1]) / 2, (nicCardX[2] + nicCardX[3]) / 2]) {
-    S.box(0.92, 0.02, 0.93, MAT.pcb, cx, floorY + 0.2, ZF - 1.185);
-    for (const sx of [-1, 1]) for (const z of [ZF - 1.6, ZF - 0.77]) N.cyl(0.012, 0.19, MAT.nickel, cx + sx * 0.42, floorY + 0.095, z, 8);
-    S.box(0.6, 0.03, 0.06, MAT.black, cx, floorY + 0.18, ZF - 1.6);
-    // Dark anodized shared plate with milled grooves, so it reads as a machined
-    // part beside the finned sinks rather than a pale blank (finish representative).
-    S.box(0.8, 0.012, 0.5, finish.graphite, cx, 0.466, ZF - 1.2);
-    for (let k = 0; k < 7; k++) N.box(0.72, 0.008, 0.02, finish.recess, cx, 0.4725, ZF - 1.2 - 0.195 + k * 0.065);
-  }
-  const FRONT = NVL_FRONT[model.accel.id], dpuX = FRONT.dpuX;
-  for (const x of dpuX) {
-    S.box(.40,.02,1.2,MAT.pcbBlack,x,floorY+.2,3.65);S.box(.30,.14,.65,MAT.alu,x,floorY+.29,3.65);
-    statusLeds.push({p:[x,floorY+.37,3.38],color:'#e8b23d',rate:2.4});
-  }
-  for (const dx of FRONT.drives.x) { const dv = FRONT.drives; S.box(dv.w, dv.h, dv.d, MAT.darkSteel, dx, dv.y, dv.z); statusLeds.push({ p: [dx, 0.38, ZF - 0.06], color: '#5cf29a', rate: 0.3 }); }  // E1.S drives
+  // ---------- rear NVLink connectors: one behind each GPU, seated on the board's rear edge ----------
+  for (const x of NVL_REAR.connectorX) nvConnector(S, N, x, 0.17, NVL_REAR.connectorZ);
+
+  // ---------- fans: eight dual-rotor modules at mid-depth ----------
   const trayFans = [];
-  NVL_FAN_X.forEach(fx => { S.box(0.38, 0.36, 0.3, MAT.fan, fx, 0.2, ZF - 1.95); N.cylZ(0.15, 0.02, MAT.darkSteel, fx, 0.2, ZF - 1.79, 16); trayFans.push({ p: [fx, NVL_FAN_ROTOR.y, NVL_FAN_ROTOR.z], axis: 'z', r: NVL_FAN_ROTOR.r }); });
-  // Blackwell retains peripheral air cooling; Rubin has a separate fanless builder.
-  const allLiquid = false;
-  const nvlFans = spinners(trayFans, MAT.darkSteel, { speed: allLiquid ? 0 : 9 }); nvlFans.mesh.userData.computeDynamic = 'rotor'; scene.add(nvlFans.mesh);
+  NVL_FANS.forEach(f => {
+    const y = floorY + f.h / 2;
+    for (const s of [-1, 1]) { S.box(f.w, 0.03, f.d, MAT.fan, f.x, y + s * (f.h / 2 - 0.015), f.z); S.box(0.03, f.h - 0.06, f.d, MAT.fan, f.x + s * (f.w / 2 - 0.015), y, f.z); }
+    S.box(f.w - 0.06, f.h - 0.06, 0.04, MAT.fan, f.x, y, f.z);                                    // the motor bulkhead between the two rotors
+    for (const s of [-1, 1]) N.cylZ(0.05, 0.08, MAT.darkSteel, f.x, y, f.z + s * 0.08, 14);         // motor hubs
+  });
+  NVL_FAN_ROTORS.forEach(r => trayFans.push({ p: [r.x, r.y, r.z], axis: 'z', r: r.r }));
+  const nvlFans = spinners(trayFans, MAT.darkSteel, { speed: 9 }); nvlFans.mesh.userData.computeDynamic = 'rotor'; scene.add(nvlFans.mesh);
 
-  // optical module cages behind the bezel, each with its own small heat sink; built here, before
-  // S/N.build() below, so the cages, pull tabs and fins are part of the merged geometry
-  const nicX = FRONT.cageX, cageY = FRONT.cageY;
-  // The cages stand on their own front boards. GB300 (Lenovo LP2357): two OSFP
-  // boards with two ports each. GB200: one front cage board (representative).
-  const cageBoards = FRONT.cageBoards;
-  for (const [cx, w] of cageBoards) {
-    S.box(w, 0.016, 0.61, MAT.pcb, cx, 0.162, ZF - 0.335);
-    for (const sx of [-1, 1]) for (const z of [ZF - 0.58, ZF - 0.09]) N.cyl(0.012, 0.124, MAT.nickel, cx + sx * (w / 2 - 0.04), 0.092, z, 8);
+  // ---------- power distribution board and its two bus converters ----------
+  S.box(P.w, 0.02, P.d, MAT.pcbBlack, P.x, floorY + 0.04, P.z);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) N.cyl(0.012, 0.03, MAT.nickel, P.x + sx * (P.w / 2 - 0.05), floorY + 0.015, P.z + sz * (P.d / 2 - 0.05), 8);
+  P.ibcX.forEach(x => {
+    S.box(0.5, 0.08, 0.45, MAT.darkSteel, x, floorY + 0.09, P.ibcZ);
+    for (let f = 0; f < 11; f++) N.box(0.02, 0.18, 0.43, MAT.alu, x - 0.22 + f * 0.044, floorY + 0.22, P.ibcZ);
+    warmTops.push([x, floorY + 0.33, P.ibcZ]);
+    statusLeds.push({ p: [x + 0.26, floorY + 0.1, P.ibcZ], color: '#5cf29a', rate: 0 });
+  });
+
+  // ---------- front I/O ----------
+  const FRONT = NVL_FRONT[model.accel.id], dpuX = FRONT.dpuX, cageY = FRONT.cageY, nicX = FRONT.cageX;
+  // each bay: a board under its two OSFP cages, the cages and their seated modules; where it has one, the BlueField-3 card
+  // (FHHL, 111 x 168 mm) above them with its heat sink (air-cooled, NVIDIA: "networking and storage devices are air cooled")
+  for (const bx of FRONT.bays) S.box(1.2, 0.012, 0.62, MAT.pcb, bx, floorY + 0.01, ZF - 0.36);
+  for (const x of dpuX) {
+    S.box(1.11, 0.02, 1.68, MAT.pcbBlack, x, 0.215, ZF - 0.03 - 0.84);
+    S.box(0.36, 0.02, 0.36, MAT.silicon, x - 0.1, 0.235, ZF - 1.05);
+    S.box(0.5, 0.03, 0.55, finish.graphite, x - 0.1, 0.26, ZF - 1.05);
+    for (let f = 0; f < 9; f++) S.box(0.014, 0.13, 0.53, finish.graphite, x - 0.33 + f * 0.0575, 0.34, ZF - 1.05);
+    for (const sx of [-1, 1]) N.cyl(0.012, 0.17, MAT.nickel, x + sx * 0.5, 0.12, ZF - 1.6, 8);   // card standoffs
+    statusLeds.push({ p: [x + 0.3, 0.235, ZF - 0.3], color: '#e8b23d', rate: 2.4 });
   }
-  nicFlyovers(S, N, nicX, { nicTop: floorY + 0.21, cageTop: 0.17, zNic: ZF - 0.8, zCage: ZF - 0.57, style: ultra ? 'flyover' : 'densilink',
-    clips: ultra ? [[0.12, 0.78], [1.12, 1.78]] : nicX.map(x => [x - 0.065, x + 0.065]) });
-  // board population: decoupling around the GPUs, Grace and LPDDR5X, output
-  // capacitors beside each regulator phase, and bypass rows by each NIC chip
-  const top = floorY + 0.02;
-  gpus.forEach(([gx, gz], k) => {
-    // front edge and both sides (the rear edge carries the board-to-board connector and a regulator row)
-    for (const [g, pitch] of [[0.03, 0.03], [0.05, 0.045]]) {
-      smdRow(N, top, [gx - 0.46, gz + 0.475 + g], [gx + 0.46, gz + 0.475 + g], Math.round(0.92 / pitch), true, k * 11 + g * 100);
-      for (const sx of [-1, 1]) smdRow(N, top, [gx + sx * (0.475 + g), gz - 0.44], [gx + sx * (0.475 + g), gz + 0.46], Math.round(0.9 / pitch), false, k * 13 + sx + g * 100);
+  // The champagne front: a perforated face plate in each bay and over the center, the port and drive openings left in it,
+  // and NVIDIA's curved pull handles at both ends (the face's posts, cross members and handles are refined in Blender)
+  const face = (x0, x1, y0, y1) => { if (x1 - x0 > 0.003 && y1 - y0 > 0.003) S.box(x1 - x0, y1 - y0, 0.01, champagne, (x0 + x1) / 2, (y0 + y1) / 2, ZF - 0.007); };
+  const openings = [];   // [x0, x1, y0, y1] of every port and drive opening, for the perforation
+  for (const x of nicX) openings.push([x - OSFP_U.cageW / 2, x + OSFP_U.cageW / 2, cageY - OSFP_U.cageH / 2, cageY + OSFP_U.cageH / 2]);
+  for (const x of FRONT.storageX) openings.push([x - QSFP_U.cageW / 2, x + QSFP_U.cageW / 2, FRONT.storageY - QSFP_U.cageH / 2, FRONT.storageY + QSFP_U.cageH / 2]);
+  const rj45 = [...FRONT.mgmt.map(m => [m.x, m.y]), [FRONT.inband.x, FRONT.inband.y]];
+  for (const [x, y] of rj45) openings.push([x - 0.08, x + 0.08, y - 0.07, y + 0.07]);
+  const dv = FRONT.drives, cageX0 = dv.x[0] - dv.pitch / 2, cageX1 = dv.x.at(-1) + dv.pitch / 2;
+  openings.push([cageX0, cageX1, floorY + 0.01, floorY + 0.36]);
+  // face strips: top band, bottom band, and the posts between the openings
+  face(-W / 2, W / 2, H - 0.035, H); face(-W / 2, W / 2, 0, floorY + 0.006);
+  for (const bx of FRONT.bays) {
+    const x0 = bx - 0.62, x1 = bx + 0.62;
+    // the bay's face: everything but its openings (rows of narrow plates between them)
+    const mine = openings.filter(o => o[0] > x0 - 0.01 && o[1] < x1 + 0.01).sort((a, b) => a[0] - b[0]);
+    for (const [y0, y1] of [[floorY + 0.006, 0.28 - 0.0], [0.28, H - 0.035]]) {
+      let x = x0;
+      const row = mine.filter(o => o[2] < y1 && o[3] > y0);
+      for (const o of row) { if (o[0] > x + 0.005) face(x, o[0], y0, y1); face(o[0], o[1], y0, Math.max(y0, o[2])); face(o[0], o[1], Math.min(y1, o[3]), y1); x = o[1]; }
+      if (x < x1 - 0.005) face(x, x1, y0, y1);
     }
-    for (let i = 0; i < 8; i++) for (const sx of [-1, 1]) smdRow(N, top, [gx + sx * 0.565, gz - 0.44 + i * 0.12], [gx + sx * 0.565, gz - 0.4 + i * 0.12], 2, false, k * 40 + i);
-  });
-  cpus.forEach(([cx, cz], k) => {
-    smdFrame(N, top, cx, cz, 0.58, 0.58, 0.05, 0.032, 90 + k);
-    for (const side of [-1, 1]) for (let i = 0; i < 4; i++) smdRow(N, top, [cx + side * 0.655, cz - 0.4 + i * 0.24], [cx + side * 0.655, cz - 0.32 + i * 0.24], 3, false, 95 + i + k * 4);
-  });
-  for (const x of nicX) {
-    smdRow(N, floorY + 0.21, [x - 0.12, ZF - 1.47], [x + 0.12, ZF - 1.47], 9, true, x * 31);
-    smdRow(N, floorY + 0.21, [x + 0.19, ZF - 1.4], [x + 0.19, ZF - 1.0], 7, false, x * 37);
   }
-  // A module seated in each cage: its nose stands 15 mm proud of the cage mouth with the MPO receptacle on its
-  // face, a pull tab below and the lid label on the exposed top (single-port OSFP at the NIC). The module is the OSFP
-  // MSA's 22.58 x 13.0 mm and the cage the 24.6 x 14.8 mm frame around it (osfp-size.js), as the rack and hall draw them.
+  // center: the posts either side of the E1.S cage, then the BMC panel
+  face(-0.855, cageX0, floorY + 0.006, H - 0.035); face(cageX1, 0.5, floorY + 0.006, H - 0.035);
+  face(0.66, 0.78, floorY + 0.006, H - 0.035); face(0.86, 0.88, floorY + 0.006, H - 0.035);
+  face(0.5, 0.66, floorY + 0.006, 0.1); face(0.5, 0.66, 0.24, 0.26); face(0.5, 0.66, 0.4, H - 0.035);
+  // perforation: a hex field of small dark holes over the plain face (between the openings)
+  if (heavy) {
+    const clear = (x, y) => openings.every(o => x < o[0] - 0.03 || x > o[1] + 0.03 || y < o[2] - 0.03 || y > o[3] + 0.03);
+    for (const [x0, x1] of [[-2.08, -0.88], [0.92, 2.08]]) for (let r = 0; r < 9; r++) for (let x = x0 + (r % 2) * 0.022; x < x1; x += 0.044) {
+      const y = 0.06 + r * 0.038;
+      if (y < H - 0.05 && clear(x, y)) N.box(0.024, 0.018, 0.003, MAT.black, x, y, ZF - 0.001);
+    }
+  }
+  // the two curved pull handles at the ends, proud of the face
+  for (const s of [-1, 1]) {
+    rbox(S, 0.07, H * 0.86, 0.05, champagne, s * 2.22, H / 2, ZF + 0.03, { r: 0.3 });
+    for (const dy of [-0.13, 0.13]) S.box(0.06, 0.05, 0.08, champagne, s * 2.19, H / 2 + dy, ZF + 0.005);
+  }
+  // the E1.S cage: eight bays, four drives fitted (bays 0, 2, 4, 6), blank fillers in the others, backplane behind
+  S.box(cageX1 - cageX0, 0.012, dv.d + 0.08, MAT.galv, (cageX0 + cageX1) / 2, floorY + 0.37, dv.z);
+  for (let i = 0; i <= 8; i++) S.box(0.008, 0.33, dv.d, MAT.galv, cageX0 + i * dv.pitch, floorY + 0.2, dv.z);
+  S.box(cageX1 - cageX0, 0.36, 0.02, MAT.pcb, (cageX0 + cageX1) / 2, floorY + 0.19, ZF - 0.03 - dv.d - 0.05);
+  dv.x.forEach((x, i) => {
+    if (dv.fitted.includes(i)) {
+      S.box(dv.w, dv.h, dv.d, MAT.darkSteel, x, dv.y, dv.z);
+      N.box(dv.w * 0.8, dv.h * 0.9, 0.012, champagne, x, dv.y, ZF + 0.004);                          // the sled's front and latch
+      statusLeds.push({ p: [x - 0.03, dv.y + 0.13, ZF + 0.012], color: '#5cf29a', rate: 0.3 });
+    } else N.box(dv.w * 0.9, dv.h * 0.9, 0.01, MAT.darkSteel, x, dv.y, ZF - 0.02);                    // blank filler
+  });
+  // the BMC module behind its ports, and the console ports: BMC RJ45 over USB, DisplayPort, console; the pull tab
+  S.box(0.3, 0.016, 0.8, MAT.pcb, 0.65, floorY + 0.05, ZF - 0.45);
+  const C = FRONT.console;
+  S.box(0.1, 0.05, 0.12, MAT.galv, C.usbX, C.usbY, ZF - 0.05); N.box(0.08, 0.025, 0.005, MAT.black, C.usbX, C.usbY, ZF + 0.012);
+  S.box(0.08, 0.05, 0.1, MAT.galv, C.dpX, 0.3, ZF - 0.04); N.box(0.06, 0.03, 0.005, MAT.black, C.dpX, 0.3, ZF + 0.012);
+  S.box(0.07, 0.04, 0.1, MAT.galv, C.dpX, 0.17, ZF - 0.04); N.box(0.05, 0.02, 0.005, MAT.black, C.dpX, 0.17, ZF + 0.012);
+  N.box(0.025, 0.28, 0.06, MAT.black, C.pullX, 0.22, ZF + 0.03);
+  // RJ45 jacks: the out-of-band management jacks (tray BMC, BlueField-3 BMCs) and the in-band 10GbE jack: a shielded frame
+  // around a dark mouth, link LEDs, a few millimetres proud of the face
+  for (const [x, y] of rj45) {
+    S.box(0.16, 0.135, 0.2, MAT.galv, x, y, ZF - 0.1);
+    for (const s of [-1, 1]) { N.box(0.16, 0.012, 0.012, MAT.nickel, x, y + s * 0.0615, ZF + 0.012); N.box(0.012, 0.135, 0.012, MAT.nickel, x + s * 0.074, y, ZF + 0.012); }
+    N.box(0.13, 0.11, 0.004, MAT.black, x, y, ZF + 0.008);
+    statusLeds.push({ p: [x - 0.045, y + 0.075, ZF + 0.012], color: '#5cf29a', rate: 1.2 }, { p: [x + 0.045, y + 0.075, ZF + 0.012], color: '#f2b84a', rate: 2.1 });
+  }
+  // A module seated in each OSFP cage: its nose stands 15 mm proud of the face with the MPO receptacle on it, a pull tab
+  // below and the lid label on the exposed top. The module is the OSFP MSA's 22.58 x 13.0 mm and the cage the 24.6 x 14.8 mm
+  // frame around it (osfp-size.js), as the rack and hall draw them.
   const lidAt = [], nicPorts = modulePorts(model.accel);
   nicX.forEach(x => {
-    S.box(OSFP_U.cageW, OSFP_U.cageH, 0.5, MAT.galv, x, cageY, FRONT.cageZ); if (heavy) cageFins(N, x, cageY + 0.09, FRONT.cageZ, 0.18, 0.42, 3);
+    S.box(OSFP_U.cageW, OSFP_U.cageH, 0.5, MAT.galv, x, cageY, FRONT.cageZ);
     N.box(OSFP_U.w, OSFP_U.h, .15, MAT.nickel, x, cageY, ZF + .045);
     for (let k = 0; k < nicPorts; k++) N.box(nicPorts > 1 ? .07 : .10, .05, .006, MAT.polymer, x + (k - (nicPorts - 1) / 2) * .09, cageY, FRONT.faceZ - .003);
     N.box(.04, .008, .07, MAT.black, x, cageY - OSFP_U.h / 2 - .007, ZF + .135);
     statusLeds.push({ p: [x + .06, cageY + .006, ZF + .1215], color: '#5cf29a', rate: 0 });
     lidAt.push({ p: [x, cageY + OSFP_U.h / 2 + .001, FRONT.lidZ], face: 'top', yaw: 0 });
   });
-  // The DPUs' QSFP112 cages (two per BlueField-3), empty: the cabling is the data center's, not this tray's.
+  // The DPUs' QSFP112 cages (two per BlueField-3) on the card's front edge, their mouths at the face; empty (the cabling is the
+  // data center's, not this tray's).
   FRONT.storageX.forEach(x => {
     const qy = FRONT.storageY, o = QSFP_U;
     for (const dy of [-1, 1]) S.box(o.cageW, o.wall, 0.3, MAT.galv, x, qy + dy * (o.innerH + o.wall) / 2, FRONT.storageZ);
     for (const dx of [-1, 1]) S.box(o.wall, o.innerH, 0.3, MAT.galv, x + dx * (o.innerW + o.wall) / 2, qy, FRONT.storageZ);
-    N.box(o.innerW - 0.01, o.innerH - 0.01, 0.01, MAT.black, x, qy, FRONT.storageZ - 0.12);
+    N.box(o.innerW - 0.01, o.innerH - 0.01, 0.01, MAT.black, x, qy, ZF - 0.06);
+  });
+  // NIC to cage: one cable per port from the NIC's front edge forward through the fan row's side channels (NVIDIA's top view
+  // shows the cables passing between the fan groups) to the back of its cage (DensiLink on GB200, flyover on GB300;
+  // assumption tray-nic-cage-cabling). Each runs low, under the BlueField-3 card, into the cage's rear.
+  const chanX = [-0.75, -0.69, 0.69, 0.75];
+  const cablePath = i => { const nx = nicCardX[i], cx = nicX[i], ch = chanX[i]; return [[nx, mezzY + 0.04, nicZ + 0.2], [nx, 0.2, nicZ + 0.4], [ch, 0.2, -0.25], [ch, 0.2, 0.55], [cx, 0.13, ZF - 1.4], [cx, cageY, ZF - 0.6]]; };
+  const densi = Object.assign(new THREE.MeshStandardMaterial({ color: 0x24282e, roughness: 0.45, metalness: 0.15 }), { name: 'Twinax flyover jacket' });
+  nicCardX.forEach((x, i) => { tube(N, cablePath(i), 0.024, densi, { seg: 8 }); cableHead(S, N, x, mezzY + 0.01, nicZ + 0.17, ultra ? 'flyover' : 'densilink', 0.12, 1); });
+  // board population: decoupling around the GPUs, Grace and LPDDR5X, and bypass rows by each NIC chip
+  const top = boardTop;
+  gpus.forEach(([gx, gz], k) => {
+    for (const [g, pitch] of [[0.03, 0.03], [0.05, 0.045]]) for (const sx of [-1, 1]) smdRow(N, top, [gx + sx * (PKG.substrate.w / 2 + g), gz - 0.38], [gx + sx * (PKG.substrate.w / 2 + g), gz + 0.38], Math.round(0.76 / pitch), false, k * 13 + sx + g * 100);
+  });
+  cpus.forEach(([cx, cz], k) => {
+    smdFrame(N, top, cx, cz, 0.58, 0.58, 0.05, 0.032, 90 + k);
+    for (const side of [-1, 1]) for (let i = 0; i < 4; i++) smdRow(N, top, [cx + side * 0.76, cz + NVL_LPDDR.dz[i] - 0.04], [cx + side * 0.76, cz + NVL_LPDDR.dz[i] + 0.04], 3, false, 95 + i + k * 4);
   });
 
   scene.add(S.build()); scene.add(N.build({ cast: false }));
-  flows.forEach(f => scene.add(f.group));
   trayLidLabels(scene, model.accel, lidAt);
 
-  // ---------- data: NVLink out the back, C2C to the CPU, NIC and optics out the front ----------
-  // Every route follows its board bus (tray-pcb.js nvlLayout), each interface in its own channel: NVLink leaves every GPU
-  // the same way, out of the package's rear edge through the channel in its regulator row (a via at the escape, then the
-  // top layer). The rear GPU's runs straight back into the connector behind it; the front GPU's turns once between the
-  // GPUs and runs straight back along the outboard channel into the outer connector. C2C runs on the centerline (Grace
-  // to the front GPU) and along the inboard channel (Grace to the rear GPU); 12 V has the inboard edge; nothing runs
-  // under a regulator. The two boards mirror each other.
-  const yD = floorY + 0.14, yT = floorY + 0.07, yIn = floorY + 0.01, ch = 0.8325;
-  const inBoard = { within: [[-2.1, floorY, -3.25, 2.1, floorY + 0.02, 2.55]], why: 'escape on an inner layer under the package edge, up a via to the top layer' };
-  gpus.forEach(([gx, gz], i) => {
-    const s = Math.sign(gx), X = u => gx + s * u, front = gz > 0;
-    const route = front
-      ? [[gx, yIn, gz - 0.3], [gx, yIn, gz - 0.56], [gx, yT, gz - 0.56], [gx, yT, -0.62], [gx + s * 0.08, yT, -0.7], [X(ch) - s * 0.08, yT, -0.7], [X(ch), yT, -0.78], [X(ch), yT, ZB + 0.3]]
-      : [[gx, yIn, gz - 0.3], [gx, yIn, gz - 0.56], [gx, yT, gz - 0.56], [gx, yT, ZB + 0.3]];
-    dataFlows.push(flow(route, 'nvl', { count: 10, speed: 0.9, size: 0.026, k: 2.4, trailR: 0.009, audit: inBoard }));
-    // Representative board routing, not an OEM trace map. Cross the fan row
-    // through its open service gaps; a diagonal to the NIC used to cut through
-    // the fan motors. Keep the NIC leg beside its heat sink before entering
-    // the module, rather than drawing electricity through the metal fins.
-    const laneX = [-0.36, -0.12, 0.12, 0.36][i];
-    const fanGapX = [-1.33, -0.57, 0.95, 1.71][i];
-    dataFlows.push(flow([[gx + 0.3, yD, gz + 0.3],
-      [laneX, 0.20, gz + 0.3], [laneX, 0.20, 2.16],
-      [fanGapX, 0.20, 2.16], [fanGapX, 0.20, 2.835],
-      // up onto the NIC board ahead of its edge (z 2.85), not through it
-      [nicX[i] - 0.22, 0.26, 2.835], [nicX[i] - 0.22, 0.26, 3.62],
-      // then out along its flyover cable, riding just above the jacket, into the cage
-      [nicX[i], 0.33, 3.70], [nicX[i], 0.35, 3.80], [nicX[i], 0.30, 3.90],
-      [nicX[i], 0.24, 3.97], [nicX[i], 0.24, ZF]],
-    'eth', { count: 10, speed: 0.9, size: 0.03, k: 2.3, trailR: 0.01 }));
+  // ---------- power: busbar clip -> DC cables -> PDB converters -> 12 V cables -> each board's regulators ----------
+  const inPdb = [P.x - P.w / 2, floorY, P.z - P.d / 2, P.x + P.w / 2, floorY + 0.35, P.z + P.d / 2];
+  for (const s of [-1, 1]) flows.push(flow([[0, 0.2, ZB - 0.2], [0, 0.2, ZB + 0.2], ...dcPath(s), [s * 0.33, floorY + 0.1, P.ibcZ]], 'dc',
+    { count: 12, speed: 1.2, size: 0.028, k: 1.8, trailR: 0.01, audit: { within: [...dcBox, inPdb], why: 'through the busbar clip contacts in their housing, then inside the drawn DC cable to the PDB' } }));
+  const bars12 = [];
+  NVL_BOARD_X.forEach(bx => {
+    const path = cable12Path(bx, 0.12 * Math.sign(bx));
+    flows.push(flow([[Math.sign(bx) * 0.33, floorY + 0.1, P.ibcZ], ...path], 'bus12', { count: 14, speed: 1.1, size: 0.03, trailR: 0.01, audit: { through: true, why: 'out of the converter onto the PDB, then inside the drawn 12 V cable to the board lug' } }));
+    // on the board: from the lug back along the 12 V plane to each GPU's regulator row (an inner-layer pour)
+    const lug = [bx + 0.12 * Math.sign(bx), floorY + 0.02, P.lugZ];
+    for (const [gx, gz] of NVL_GPU.filter(([gx]) => Math.sign(gx) === Math.sign(bx))) {
+      const pts = [lug, [lug[0], floorY + 0.02, gz + VRM_DZ + 0.12], [gx, floorY + 0.02, gz + VRM_DZ + 0.12], [gx, floorY + 0.05, gz + VRM_DZ]];
+      bars12.push([Math.min(lug[0], gx) - 0.05, floorY, gz + VRM_DZ, Math.max(lug[0], gx) + 0.05, floorY + 0.06, P.lugZ + 0.05]);
+      flows.push(flow(pts, 'bus12', { count: 6, speed: 0.9, size: 0.026, trailR: 0.009, audit: { within: bars12.slice(-1), why: 'inside the board\'s 12 V plane, an inner layer' } }));
+    }
   });
-  // C2C: one lane each way within each bus. To the front GPU on the centerline (escape vias under Grace's and the GPU's
-  // decoupling rows, top layer between); to the rear GPU along the inboard channel and into the rear GPU's front edge.
+  flows.forEach(f => scene.add(f.group));
+
+  // ---------- data: NVLink out the back, C2C to the CPU, PCIe to the NICs, the NICs' lanes out the front ----------
+  // Every route follows its board bus (tray-pcb.js nvlLayout): NVLink leaves each GPU's rear edge on an inner layer, up a via
+  // and straight back into the connector behind it; C2C leaves Grace's rear edge 0.12 toward each GPU, one diagonal, in
+  // through the open slot in that GPU's regulator row; PCIe leaves Grace's front edge to each NIC. The boards mirror each other.
+  const yT = floorY + 0.07, yIn = floorY + 0.01;
+  const inBoard = { within: [[-2.1, floorY, B.z0, 2.1, floorY + 0.02, B.z1]], why: 'escape on an inner layer under the package edge, up a via to the top layer' };
+  gpus.forEach(([gx, gz]) => {
+    dataFlows.push(flow([[gx, yIn, gz - 0.3], [gx, yIn, gz - 0.5], [gx, yT, gz - 0.5], [gx, yT, NVL_REAR.connectorZ + 0.1]], 'nvl', { count: 10, speed: 0.9, size: 0.026, k: 2.4, trailR: 0.009, audit: inBoard }));
+  });
+  const opts = { count: 5, speed: 0.6, size: 0.022, k: 2.2, trailR: 0.008, audit: inBoard };
   cpus.forEach(([cx, cz]) => {
-    const s = Math.sign(cx), X = u => cx + s * u;
-    const front = x => [[x, yIn, cz - 0.2], [x, yIn, 1.3], [x, yT, 1.3], [x, yT, 0.86], [x, yIn, 0.86], [x, yIn, 0.6]];
-    const rear = d => [[X(-0.24) + d, yIn, cz - 0.2], [X(-0.24) + d, yIn, 1.22], [X(-0.24) + d, yT, 1.22], [X(-0.835) + d, yT, 1.12], [X(-0.835) + d, yT, -0.72],
-      [X(-0.2) + d, yT, -0.78], [X(-0.2) + d, yT, -0.93], [X(-0.2) + d, yIn, -0.93], [X(-0.2) + d, yIn, -1.25]];
-    const opts = { count: 5, speed: 0.6, size: 0.022, k: 2.2, trailR: 0.008, audit: inBoard };
-    dataFlows.push(flow(front(X(0.05)), 'c2c', opts));
-    dataFlows.push(flow(front(X(0.11)).reverse(), 'c2c', opts));
-    dataFlows.push(flow(rear(-s * 0.012), 'c2c', opts));
-    dataFlows.push(flow(rear(s * 0.012).reverse(), 'c2c', opts));
+    for (const [gx, gz] of gpus.filter(([gx]) => Math.sign(gx) === Math.sign(cx))) {
+      const a = Math.sign(gx - cx) * 0.12, b = c2cSide(gx) * 0.24;
+      for (const o of [-0.012, 0.012]) {
+        const pts = [[cx + a + o, yIn, cz - 0.25], [cx + a + o, yIn, -2.24], [cx + a + o, yT, -2.24], [gx + b + o, yT, -2.32], [gx + b + o, yT, -2.51], [gx + b + o, yIn, -2.51], [gx + b + o, yIn, gz + 0.3]];
+        dataFlows.push(flow(o > 0 ? pts.reverse() : pts, 'c2c', opts));
+      }
+    }
+    NVL_NIC.forEach(([nx], i) => {
+      if (Math.sign(nx) !== Math.sign(cx)) return;
+      const l = NVL_NIC_LINK[i];
+      dataFlows.push(flow([[l.escapeX, yIn, cz + 0.25], [l.escapeX, yIn, l.viaZ], [l.escapeX, yT, l.viaZ], [l.connX, yT, l.endZ], [l.connX, floorY + 0.06, l.connZ], [nx, mezzY + 0.02, nicZ - 0.08]], 'pcie',
+        { count: 6, speed: 0.75, size: 0.026, k: 2.2, trailR: 0.009, audit: { within: [...inBoard.within, [l.connX - 0.1, floorY, l.connZ - 0.04, nx + 0.15, mezzY + 0.04, nicZ]], why: inBoard.why + '; up through the mezzanine connector' } }));
+    });
   });
-  // the DPU's ports: out of the chip under its sink, forward over its board to the bezel
-  for (const x of dpuX) dataFlows.push(flow([[x, floorY + 0.27, 3.65], [x, floorY + 0.27, 4.05], [x, 0.26, 4.15], [x, 0.26, ZF]], 'eth', { count: 5, speed: 0.6, size: 0.028, k: 1.6, trailR: 0.01 }));
+  // each NIC's lanes: out through its cable into its cage and the module seated there
+  nicCardX.forEach((x, i) => dataFlows.push(flow([[x, mezzY + 0.03, nicZ], ...cablePath(i).map(([px, py, pz]) => [px, py + 0.03, pz]), [nicX[i], cageY, ZF - 0.3], [nicX[i], cageY, ZF + 0.1]], 'eth', { count: 10, speed: 0.9, size: 0.03, k: 2.3, trailR: 0.01 })));
+  // the DPU's ports: out of the chip under its sink, forward over its card to its QSFP112 cages
+  for (const x of dpuX) dataFlows.push(flow([[x - 0.1, 0.25, ZF - 1.05], [x - 0.1, 0.25, ZF - 0.7], [x + 0.14, 0.33, ZF - 0.4], [x + 0.14, 0.33, ZF]], 'eth', { count: 5, speed: 0.6, size: 0.028, k: 1.6, trailR: 0.01 }));
   dataFlows.forEach(f => scene.add(f.group));
-  // air over the parts water does not reach, front to back
-  // the air carries what water does not reach: one tray's share of the rack's NICs, DPUs, drives, fans and
-  // management, and of its bus-converter losses
+  // air over the parts water does not reach, front to back through the fan row: one tray's share of the rack's NICs, DPUs,
+  // drives, fans and management, and of its bus-converter losses
   const trayAirW = (model.accel.nicKW + model.accel.otherKW + model.rack.ibcLossKW) * 1000 / 18;
-  if (!allLiquid) for (let i = 0; i < 6; i++) { const x = -1.9 + i * 0.76 + 0.19; heatFlows.push(tagHeat(flow([[x, 0.3, ZF - 1.75], [x, 0.3, ZF - 3.2], [x * 0.9, 0.34, ZB + 1.5]], 'air', { count: 6, speed: 0.9, size: 0.04, k: 2.0, opacity: 0.8, trail: false }), 'tray-air', trayAirW, 'carrier')); }
+  NVL_FANS.forEach(f => heatFlows.push(tagHeat(flow([[f.x * 0.9, 0.3, ZF - 0.8], [f.x, 0.25, f.z + 0.4], [f.x, 0.25, f.z - 0.4], [f.x * 0.9, 0.3, ZB + 1.2]], 'air', { count: 6, speed: 0.9, size: 0.04, k: 2.0, opacity: 0.8, trail: false }), 'tray-air', trayAirW, 'carrier')));
   balanceHeat(heatFlows);
   heatFlows.forEach(f => scene.add(f.group));
 
-  // status LEDs on the NICs, DPU, drives and converters; a faint warm-air shimmer over the bus converters
+  // status LEDs on the NICs, DPUs, drives and converters; a faint warm-air shimmer over the bus converters
   const leds = blinkers(statusLeds); scene.add(leds.mesh);
-  // each bus converter's loss (the rack's over 18 trays and four converters) against a GPU: on the one log rule
-  const ibcW = model.rack.ibcLossKW * 1000 / 18 / ibcX.length;
+  // each bus converter's loss (the rack's over 18 trays and two converters) against a GPU: on the one log rule
+  const ibcW = model.rack.ibcLossKW * 1000 / 18 / P.ibcX.length;
   const shimmer = heavy ? plumes(warmTops.map(p => ({ p, dir: [0, 1, 0] })), { perEmitter: 8, size: 0.13, grow: 2.0, life: 1.8, rise: 0.3, drift: [0.03, 0, 0.015], spread: 0.14, color: '#ffddb0', opacity: heatIntensity(0.1, ibcW, gpuW), additive: true }) : null;
   if (shimmer) scene.add(shimmer.points);
 
-  // The power layer's glow (src/power-glow.js): every part on the tray that draws power, on its own watts. The GPUs,
-  // Grace and its memory from the model; each regulator column and row its share of the GPU's conversion loss;
-  // each bus converter its share of the rack's; the rack's NIC and DPU power over the tray's NIC chips and DPUs, its
-  // drive, fan and management power over the drives and fans, evenly; each module its fabric allowance.
+  // The power layer's glow (src/power-glow.js): every part on the tray that draws power, on its own watts. The GPUs, Grace and
+  // its memory from the model; each regulator row its GPU's conversion loss; each bus converter its share of the rack's; the
+  // rack's NIC and DPU power over the tray's NIC chips and DPUs, its drive, fan and management power over the drives and fans,
+  // evenly; each module its fabric allowance.
   const PD = [], A_ = model.accel, onBoard = floorY + 0.022;
-  const lp = PART_W.superchip.lpddr, ringW = A_.gpuW * (1 / A_.vrmEff - 1);
+  const lp = PART_W.superchip.lpddr, nLp = 2 * NVL_LPDDR.dx.length * NVL_LPDDR.dz.length;
   gpus.forEach(([x, z], i) => {
     PD.push({ id: `gpu-${i}`, part: 'gpu', watts: A_.gpuW, volt: 'core', at: [x, onBoard, z], size: [PKG.substrate.w, PKG.substrate.d] });
-    for (const s of [-1, 1]) PD.push({ id: `vrm-${i}-${s}`, part: 'vrm', watts: ringW * 8 / 22, at: [x + s * 0.67, onBoard, z], size: [0.22, 0.95] });
-    PD.push({ id: `vrm-${i}-rear`, part: 'vrm', watts: ringW * 6 / 22, at: [x, onBoard, z - 0.57], size: [0.82, 0.2] });
+    PD.push({ id: `vrm-${i}`, part: 'vrm', watts: A_.gpuW * (1 / A_.vrmEff - 1), at: [x, onBoard, z + VRM_DZ], size: [0.82, 0.22] });
   });
   cpus.forEach(([x, z], i) => {
-    PD.push({ id: `cpu-${i}`, part: 'grace', watts: A_.cpuW - 8 * lp, volt: 'core', at: [x, onBoard, z], size: [0.62, 0.62] });
-    for (const side of [-1, 1]) for (let k = 0; k < 4; k++) PD.push({ id: `lpddr-${i}-${side}-${k}`, part: 'lpddr', watts: lp, at: [x + side * 0.55, onBoard, z - 0.36 + k * 0.24], size: [0.16, 0.2] });
+    PD.push({ id: `cpu-${i}`, part: 'grace', watts: A_.cpuW - nLp * lp, volt: 'core', at: [x, onBoard, z], size: [0.62, 0.62] });
+    for (const side of [-1, 1]) NVL_LPDDR.dx.forEach((dx, c) => NVL_LPDDR.dz.forEach((dz, k) => PD.push({ id: `lpddr-${i}-${side}-${c}-${k}`, part: 'lpddr', watts: lp, at: [x + side * dx, onBoard, z + dz], size: [NVL_LPDDR.w, NVL_LPDDR.d] })));
   });
-  ibcX.forEach((x, i) => PD.push({ id: `ibc-${i}`, part: 'ibc', watts: model.rack.ibcLossKW * 1000 / 18 / ibcX.length, at: [x, onBoard, ZB + 0.85], size: [0.62, 0.5] }));
-  const nicEach = A_.nicKW * 1000 / 18 / (nicCardX.length + dpuX.length), otherEach = A_.otherKW * 1000 / 18 / (4 + 6);
-  nicCardX.forEach((x, i) => PD.push({ id: `nic-${i}`, part: 'nic', watts: nicEach, at: [x, floorY + 0.212, ZF - 1.2], size: [0.3, 0.5] }));
-  dpuX.forEach((x, i) => PD.push({ id: `dpu-${i}`, part: 'nic', watts: nicEach, at: [x, floorY + 0.212, 3.65], size: [0.3, 0.65] }));
-  for (let i = 0; i < 4; i++) PD.push({ id: `drive-${i}`, part: 'nic', watts: otherEach, at: [-1.95 + i * 0.26, floorY + 0.002, ZF - 0.6], size: [0.22, 1.1] });
-  for (let i = 0; i < 6; i++) PD.push({ id: `fan-${i}`, watts: otherEach, at: [-1.9 + i * 0.76 + 0.19, floorY + 0.002, ZF - 1.95], size: [0.38, 0.3] });
-  nicX.forEach((x, i) => PD.push({ id: `osfp-${i}`, part: 'osfp', watts: FABRICS[A_.nicPortGbps].gpuModuleW, volt: 'v33', at: [x, 0.172, ZF - 0.28], size: [0.2, 0.5] }));
+  P.ibcX.forEach((x, i) => PD.push({ id: `ibc-${i}`, part: 'ibc', watts: ibcW, at: [x, floorY + 0.06, P.ibcZ], size: [0.5, 0.45] }));
+  const otherEach = A_.otherKW * 1000 / 18 / (dv.fitted.length + NVL_FANS.length);
+  nicCardX.forEach((x, i) => PD.push({ id: `nic-${i}`, part: 'nic', watts: nicEach, at: [x, mezzY + 0.012, nicZ], size: [0.3, 0.3] }));
+  dpuX.forEach((x, i) => PD.push({ id: `dpu-${i}`, part: 'nic', watts: nicEach, at: [x - 0.1, 0.227, ZF - 1.05], size: [0.4, 0.45] }));
+  dv.fitted.forEach((b, i) => PD.push({ id: `drive-${i}`, part: 'nic', watts: otherEach, at: [dv.x[b], floorY + 0.002, dv.z], size: [dv.w, dv.d] }));
+  NVL_FANS.forEach((f, i) => PD.push({ id: `fan-${i}`, watts: otherEach, at: [f.x, floorY + 0.002, f.z], size: [f.w, f.d] }));
+  nicX.forEach((x, i) => PD.push({ id: `osfp-${i}`, part: 'osfp', watts: FABRICS[A_.nicPortGbps].gpuModuleW, volt: 'v33', at: [x, cageY + OSFP_U.cageH / 2 + 0.002, FRONT.cageZ], size: [0.2, 0.5] }));
 
   const [g0x, g0z] = gpus[1];
-  // GPU close-up: from the front, in the gap between the board and the lifted
-  // plates, looking down on the package (dies and HBM), as on H100 and Rubin.
-  // round-3 review: from the old low angle (0.25, 0.4, 1.3) the next GPU's heatsink fins ran across the top of the frame
-  // and the pale board washed out; a slightly steeper look (still under the lifted cold plates) and less exposure
-  const gpuClose = { pos: [gpus[3][0], 0.2, gpus[3][1]], exposure: 0.7, view: componentView([gpus[3][0], 0.07, gpus[3][1]], [0.25, 0.55, 1.3], [0.6, 0.2, 0.6]) };
+  // GPU close-up: from the front, in the gap between the board and the lifted plates, looking down on the package (dies and
+  // HBM), as on H100 and Rubin.
+  const gpuClose = { pos: [gpus[3][0], 0.2, gpus[3][1]], exposure: 0.7, view: componentView([gpus[3][0], 0.07, gpus[3][1]], [-0.25, 0.55, 1.3], [0.6, 0.2, 0.6]) };
   finishCompute(scene, finish);
   scene.userData.gpuPackageDrawn = pkgLog;
-  scene.userData.computeGeneration = { id: model.accel.id, gpus: 4, cpus: 2, fans: 6, dpuCount: dpuX.length, nicCount: 4, nic: ultra ? 'ConnectX-8' : 'ConnectX-7', memoryModules: 'soldered LPDDR5X', nicBoards: ultra ? 2 : 4, representative: true };
+  scene.userData.computeGeneration = { id: model.accel.id, gpus: 4, cpus: 2, fans: NVL_FANS.length, fanRotors: NVL_FAN_ROTORS.length, dpuCount: dpuX.length, nicCount: 4, nic: ultra ? 'ConnectX-8' : 'ConnectX-7',
+    memoryModules: 'soldered LPDDR5X', lpddrPerCpu: nLp, nicBoards: ultra ? 2 : 4, quickDisconnects: 2, mgmtJacks: FRONT.mgmt.length, driveBays: dv.x.length, drivesFitted: dv.fitted.length, depthMm: D * 100, representative: true };
+  const hs = (p, off) => ({ pos: p, view: { pos: p.map((v, i) => v + off[i]), target: p } });
+  const osfpHot = { pos: [nicX[2], 0.4, ZF - 0.2], view: { pos: [nicX[2] + 0.6, 1.4, ZF + 3.0], target: [nicX[2], 0.2, ZF - 0.3] } };
+  const fansHot = hs([0.42, 0.5, NVL_FANS[0].z], [1.9, 1.9, 3.2]);
+  const qdHot = { pos: [NVL_REAR.qd.outlet, 0.4, ZB - 0.1], view: { pos: [3.4, 2.2, ZB - 2.6], target: [1.6, 0.2, ZB] } };
+  const nvconnHot = { pos: [NVL_REAR.connectorX[3], 0.4, NVL_REAR.connectorZ], view: { pos: [3.4, 2.2, ZB - 2.6], target: [1.3, 0.2, ZB] } };
   return {
     // the GPU name etched on each package's front substrate margin, clear of its capacitor ring (package-marks.js)
     printSpots: [etch('GPU package marking', GPU_NAME[model.accel.id], [.2, .055], gpus.map(([x, z]) => ({ from: [x - .15, floorY + .075, z + (PKG.interposer.d + PKG.substrate.d) / 4], dir: [0, -1, 0] }))),
-      // GB300: Lenovo's LP2357 guide lists E1.S drives of 7.68 TB (and 3.84 TB); each sled's release paddle carries it
-      ...(ultra ? [{ name: 'E1.S drive capacity', lines: [{ text: 'E1.S', size: .34, weight: 700 }, { text: '7.68 TB', size: .4, weight: 700 }],
-        text: { px: 96, aspect: 1.6, ink: '#c9cfd6', align: 'center', pad: .04 }, size: [.11, .068],
-        spots: NVL_FRONT.gb300.drives.x.map(x => ({ from: [x, .29, ZF + .7], dir: [0, 0, -1] })), material: { roughness: .5 } }] : [])],
+      // each E1.S sled's front carries its capacity: NVIDIA's DGX GB guide lists "4x 3.84TB E1.S NVMe per compute tray" for both
+      // generations (Lenovo's reference BOM fits 3.84 TB as well; 7.68 TB is an option)
+      { name: 'E1.S drive capacity', lines: [{ text: 'E1.S', size: .34, weight: 700 }, { text: '3.84 TB', size: .4, weight: 700 }],
+        text: { px: 96, aspect: 0.6, ink: '#2a2620', align: 'center', pad: .04 }, size: [.1, .16],
+        spots: dv.fitted.map(b => ({ from: [dv.x[b], dv.y, ZF + .7], dir: [0, 0, -1] })), material: { roughness: .5 } }],
     scene, flows, powerDraw: PD,
     look: { env: 'studio', envIntensity: 0.5, exposure: 0.98, bloom: 0.36, threshold: 2.0, ao: 0.12, dof: true },
-    camera: { pos: [5.9, 6.4, 8.3], target: [0, 0.1, -0.5], near: 0.02, far: 400, min: 1, max: 30 },
+    camera: { pos: [5.9, 6.4, 7.6], target: [0, 0.1, -0.4], near: 0.02, far: 400, min: 1, max: 30 },
     hotspots: {
-      osfp: { pos: [0.7, 0.4, ZF - 0.2], view: { pos: [1.6, 1.4, 6.8], target: [0.9, 0.2, ZF - 0.3] } },
-      clip: { pos: [0, 0.4, ZB - 0.15], view: { pos: [2.4, 2.2, -7.5], target: [0, 0.2, ZB] } },
-      ibc: { pos: [-0.47, 0.35, ZB + 0.85], view: { pos: [-1.9, 2.5, -1.6], target: [-0.4, 0.1, ZB + 0.9] } },
-      vrm: { pos: [g0x + 0.72, 0.2, g0z + 0.1], view: { pos: [g0x + 2.2, 1.6, g0z + 1.4], target: [g0x, 0.05, g0z] } },
+      osfp: osfpHot,
+      clip: { pos: [0, 0.4, ZB - 0.15], view: { pos: [2.4, 2.2, ZB - 3.0], target: [0, 0.2, ZB] } },
+      ibc: hs([P.ibcX[0], 0.35, P.ibcZ], [-1.4, 2.2, 1.6]),
+      vrm: hs([g0x, 0.2, g0z + VRM_DZ], [1.4, 1.5, 1.6]),
       gpu: gpuClose,
-      grace: { pos: [cpus[0][0], 0.18, cpus[0][1]], view: { pos: [cpus[0][0] - 1.4, 1.8, cpus[0][1] + 1.8], target: [cpus[0][0], 0.05, cpus[0][1]] } },
-      // Close on the outboard LPDDR5X column beside Grace; the pin sits on a package, not bare board.
-      lpddr: { pos: [cpus[1][0] + 0.55, 0.12, cpus[1][1] - 0.12], view: { pos: [cpus[1][0] + 1.6, 1.4, cpus[1][1] + 1.4], target: [cpus[1][0] + 0.4, 0.05, cpus[1][1]] } },
-      coldplates: { pos: [-1.1, 0.95, 0.2], view: { pos: [-3.6, 2.6, 2.4], target: [-1.1, 0.6, 0] } },
-      nic: { pos: [1.2, 0.5, ZF - 1.0], view: { pos: [2.8, 2.4, 6.6], target: [0.8, 0.2, ZF - 1] } },
-      nvconn: { pos: [1.9, 0.4, ZB + 0.2], view: { pos: [3.6, 2.2, -6.4], target: [1.6, 0.2, ZB] } },
+      grace: { pos: [cpus[0][0], 0.18, cpus[0][1]], view: { pos: [cpus[0][0] - 1.6, 1.9, cpus[0][1] - 0.9], target: [cpus[0][0], 0.05, cpus[0][1]] } },
+      // Close on the outboard LPDDR5X columns beside Grace; the pin sits on a package, not bare board.
+      lpddr: { pos: [cpus[1][0] + NVL_LPDDR.dx[1], 0.12, cpus[1][1] + NVL_LPDDR.dz[1]], view: { pos: [cpus[1][0] + 1.6, 1.4, cpus[1][1] + 1.4], target: [cpus[1][0] + 0.5, 0.05, cpus[1][1]] } },
+      coldplates: { pos: [NVL_GPU[1][0], 0.95, NVL_GPU[1][1]], view: { pos: [-3.2, 2.6, -0.4], target: [-0.9, 0.6, -2.4] } },
+      nic: hs([nicCardX[2], 0.3, nicZ], [1.2, 1.6, 1.8]),
+      nvconn: nvconnHot,
     },
     dataFlows, heatFlows,
-    // tools/flows.mjs: NVLink and C2C stay over a board: the two superchip boards and the rear power board, plus the
-    // gap between them where each NVLink route leaves its board-edge connector for the rear board
-    flowAudit: { floatR: 0.25, boardCls: ['nvl', 'c2c'], boards: [[-2.1, -0.1, -3.25, 2.55], [0.1, 2.1, -3.25, 2.55], [-2.1, 2.1, ZB + 0.15, ZB + 1.15],
-      ...[-1, 1].flatMap(s => [[s * 1.9325 - 0.06, s * 1.9325 + 0.06], [s * 1.1 - 0.06, s * 1.1 + 0.06]].map(([a, b]) => [Math.min(a, b), Math.max(a, b), ZB + 1.1, ZB + 1.3]))] },
+    // tools/flows.mjs: NVLink and C2C stay over a board: the two superchip boards
+    flowAudit: { floatR: 0.25, boardCls: ['nvl', 'c2c'], boards: NVL_BOARD_X.map(bx => [bx - B.w / 2, bx + B.w / 2, B.z0, B.z1]) },
     heatHotspots: {
-      osfp: { pos: [0.7, 0.4, ZF - 0.2], view: { pos: [1.6, 1.4, 6.8], target: [0.9, 0.2, ZF - 0.3] } },
-      coldplates: { pos: [-1.1, 0.95, 0.2], view: { pos: [-3.6, 2.6, 2.4], target: [-1.1, 0.6, 0] } },
+      osfp: osfpHot,
+      coldplates: { pos: [NVL_GPU[1][0], 0.95, NVL_GPU[1][1]], view: { pos: [-3.2, 2.6, -0.4], target: [-0.9, 0.6, -2.4] } },
       gpuheat: { pos: [gpus[3][0], 0.2, gpus[3][1]], view: { pos: [gpus[3][0] + 1.5, 2.0, gpus[3][1] + 1.8], target: [gpus[3][0], 0.05, gpus[3][1]] } },
-      fans: { pos: [0.2, 0.5, ZF - 1.95], view: { pos: [2.4, 2.4, 6.8], target: [0.4, 0.2, ZF - 2] } },
-      qd: { pos: [1.6, 0.4, ZB - 0.1], view: { pos: [3.6, 2.2, -6.4], target: [1.6, 0.2, ZB] } },
+      fans: fansHot,
+      qd: qdHot,
     },
     dataHotspots: {
-      nvconn: { pos: [1.9, 0.4, ZB + 0.2], view: { pos: [3.6, 2.2, -6.4], target: [1.6, 0.2, ZB] } },
-      c2c: { pos: [cpus[0][0], 0.3, 1.0], view: { pos: [cpus[0][0] - 1.8, 2.0, 2.8], target: [cpus[0][0], 0.05, 1.0] } },
-      cx: { pos: [1.2, 0.45, ZF - 1.1], view: { pos: [2.8, 2.4, 6.6], target: [0.8, 0.2, ZF - 1] } },
-      osfp: { pos: [0.7, 0.4, ZF - 0.2], view: { pos: [1.6, 1.4, 6.8], target: [0.9, 0.2, ZF - 0.3] } },
-      dpu: { pos: [-0.35, 0.5, ZF - 1.0], view: { pos: [-1.4, 2.0, 6.4], target: [-0.35, 0.2, ZF - 1.0] } },
+      nvconn: nvconnHot,
+      c2c: { pos: [cpus[0][0], 0.3, -2.3], view: { pos: [cpus[0][0] + 1.2, 2.2, -2.3], target: [cpus[0][0], 0.05, -2.3] } },
+      cx: hs([nicCardX[2], 0.3, nicZ], [1.2, 1.6, 1.8]),
+      osfp: osfpHot,
+      dpu: hs([dpuX.at(-1) - 0.1, 0.4, ZF - 1.05], [-1.2, 1.6, 2.6]),
       gpu: gpuClose,
     },
     update(t) { nvlFans.update(t); leds.update(t); if (shimmer) shimmer.update(t); },

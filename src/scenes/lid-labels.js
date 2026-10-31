@@ -12,14 +12,16 @@
 //   NIC, H100           OSFP 800G 2xDR4   twin-port cages of the DGX H100 (nvidia-mms4x00-ns)
 //   NIC, GB300          OSFP 800G DR4     "NVIDIA single port transceiver, 800Gbps, OSFP DR4", platform NIC
 //                                         (nvidia-quantum-x800-clusters)
-//   Vera Rubin, both    OSFP 1.6T         module type not published: rate and form factor only
+//   Vera Rubin, switch  OSFP 1.6T         module type not published: rate and form factor only
+//   Vera Rubin, NIC     OSFP 800G         eight single-port cages per tray carry 1.6 Tb/s per GPU (NVIDIA: "1.6 Tb/s" per GPU;
+//                                         the model's 2 x 800G per GPU, engine.ts); type not published (audit 10/30/2026)
 //   module side level   the scenario's switch label (+ " LPO" in its LPO view): the level opens the switch-side
 //                                         module, so it prints what the hall prints. LPO naming as vendors list it
 //                                         (stordis-s-osfpc-16tdr4l, eoptolink-800g-lpo-osfp)
 //   coherent            800ZR             OIF 800ZR (the side level's own sources)
 //   copper heads        DAC / ACC / AEC   the cable class each head belongs to
 const SWITCH = { 400: 'OSFP 800G 2xDR4', 800: 'OSFP 1.6T 2xDR4', 1600: 'OSFP 1.6T' };
-const NIC = { h100: 'OSFP 800G 2xDR4', gb200: 'OSFP 400G DR4', gb300: 'OSFP 800G DR4', rubin: 'OSFP 1.6T' };
+const NIC = { h100: 'OSFP 800G 2xDR4', gb200: 'OSFP 400G DR4', gb300: 'OSFP 800G DR4', rubin: 'OSFP 800G' };
 const NIC_TIER = { 400: 'OSFP 400G DR4', 800: 'OSFP 800G DR4', 1600: 'OSFP 1.6T' };
 
 export const COHERENT_LABEL = '800ZR';
@@ -70,27 +72,28 @@ const NIC_NAME = { h100: 'H100', gb200: 'GB200', gb300: 'GB300', rubin: 'Rubin' 
  *    twin-port for GB300 (MMS4A00, 2 x 800G DR4, 8 x 200G), and for Vera Rubin a 1.6T-class module of unpublished type
  *    (drawn as the 1.6T twin-port).
  *  nic side (the compute tray's own cages): GB200 a single-port 400G DR4 (MMS4X00-NS400, 4 x 100G), GB300 a single-port
- *    800G DR4 (4 x 200G); H100 the same 800G twin-port as the switch, and Vera Rubin the same unpublished 1.6T class.
+ *    800G DR4 (4 x 200G); H100 the same 800G twin-port as the switch; Vera Rubin an 800G single-port module of unpublished
+ *    type (eight per tray carry the 1.6 Tb/s per GPU, two per GPU; audit 10/30/2026).
  *  `lanes` is per direction, `ports` the optical ports, `same` whether both ends carry one module. */
 export function moduleTier(accel, side = 'switch') {
   const a = accelOf(accel), t = tierOf(a) ?? 400, label = switchLabel(accel), nicName = NIC_NAME[a.id] || 'NIC';
   const sw = t === 400
     ? { key: '800g', label, rate: '800G', port: '400G', lane: '100G', laneGbps: 100, part: 'MMS4X00', published: true }
     : { key: t === 800 ? '1.6t' : 'rubin', label, rate: '1.6T', port: '800G', lane: '200G', laneGbps: 200, part: t === 800 ? 'MMS4A00' : null, published: t === 800 };
-  const nic = normSide(side) === 'nic', same = a.id === 'h100' || a.id === 'rubin';
+  const nic = normSide(side) === 'nic', same = a.id === 'h100';
   if (!nic || same) return { ...sw, side: nic ? 'nic' : 'switch', lanes: 8, ports: 2, engines: 2, same, nicName, endName: nic ? `${nicName} NIC` : 'switch' };
   const g2 = a.id === 'gb200';
   return { key: g2 ? 'nic-400' : 'nic-800', label: nicLabel(accel), rate: g2 ? '400G' : '800G', port: g2 ? '400G' : '800G',
-    lane: g2 ? '100G' : '200G', laneGbps: g2 ? 100 : 200, part: g2 ? 'MMS4X00-NS400' : null, published: true,
+    lane: g2 ? '100G' : '200G', laneGbps: g2 ? 100 : 200, part: g2 ? 'MMS4X00-NS400' : null, published: a.id !== 'rubin',
     side: 'nic', lanes: 4, ports: 1, engines: 1, same: false, nicName, endName: `${nicName} NIC` };
 }
 /** What the module on screen is, in a phrase: "800G single-port OSFP, DR4", "1.6T twin-port OSFP, 2 × DR4". */
 export function moduleName(t) {
-  return t.ports === 1 ? `${t.rate} single-port OSFP, DR4` : t.published ? `${t.rate} twin-port OSFP, 2 × DR4` : `${t.rate} OSFP, type unpublished`;
+  return t.ports === 1 ? (t.published ? `${t.rate} single-port OSFP, DR4` : `${t.rate} single-port OSFP, type unpublished`) : t.published ? `${t.rate} twin-port OSFP, 2 × DR4` : `${t.rate} OSFP, type unpublished`;
 }
 /** Short names for the top bar's tab and the level's sub-title: "1.6T 2×DR4 · switch", "800G DR4 · GB300 NIC". */
 export function moduleTabName(t) {
-  const kind = t.ports === 1 ? 'DR4' : t.published ? '2×DR4' : '';
+  const kind = !t.published ? '' : t.ports === 1 ? 'DR4' : '2×DR4';
   return `${t.rate}${kind ? ` ${kind}` : ''} · ${t.endName}`;
 }
 /** Two printed lines: the form factor, then the rate and optics. */

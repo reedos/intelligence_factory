@@ -40,14 +40,14 @@ const options=(id:string)=>({quality:{shadows:false,reflections:false,mobile:fal
 function meshes(root:THREE.Object3D){const out:any[]=[];root.traverse((o:any)=>{if(o.isMesh)out.push(o);});return out;}
 function flowPaths(b:any,key:string){return(b[key]||[]).map((f:any)=>({cls:f.cls,points:f.path.curves.map((c:any)=>[c.getPoint(0).toArray(),c.getPoint(1).toArray()])}));}
 describe('complete Blender compute hardware',()=>{
-  it('NVL tray Ethernet routes clear fan cartridges and NIC heat sinks in every variant',()=>{
-    const fans=Array.from({length:6},(_,i)=>new THREE.Box3(
-      new THREE.Vector3(-1.71+i*.76-.19,.02,2.4),
-      new THREE.Vector3(-1.71+i*.76+.19,.38,2.77)));
-    const sinks=[.2,.7,1.2,1.7].map(x=>new THREE.Box3(
-      new THREE.Vector3(x-.15,.25,3.05),new THREE.Vector3(x+.15,.46,3.55)));
+  it('NVL tray Ethernet routes clear the fan modules and the BlueField-3 heat sinks in every variant',async()=>{
+    const L:any=await import('./nvl-tray-layout.js');
+    const fans=L.NVL_FANS.map((f:any)=>new THREE.Box3(
+      new THREE.Vector3(f.x-f.w/2,.03,f.z-f.d/2),
+      new THREE.Vector3(f.x+f.w/2,.03+f.h,f.z+f.d/2)));
     for(const id of ['gb200','gb300'])for(const mobile of [false,true]){
       const opts=options(id);opts.quality.mobile=mobile;
+      const F=L.NVL_FRONT[id],sinks=F.dpuX.map((x:number)=>new THREE.Box3(new THREE.Vector3(x-.35,.24,L.NVL_ZF-1.33),new THREE.Vector3(x+.15,.41,L.NVL_ZF-.77)));
       const b=wrappers[1].build(opts),routes=b.dataFlows.filter((f:any)=>f.cls==='eth'&&f.count===10);
       expect(routes.length).toBe(4);
       for(const [i,f]of routes.entries()){
@@ -58,9 +58,9 @@ describe('complete Blender compute hardware',()=>{
           const point=curve.getPoint(t);
           expect(obstacles.some(box=>box.containsPoint(point))).toBe(false);
         }
-        const end=f.path.getPoint(1);expect(end.toArray()).toEqual([[.2,.24,4.5],[.7,.24,4.5],[1.2,.24,4.5],[1.7,.24,4.5]][i]);
+        const end=f.path.getPoint(1).toArray();expect(end.map((v:number)=>+v.toFixed(6))).toEqual([F.cageX[i],F.cageY,+(L.NVL_ZF+.1).toFixed(6)]);   // into its OSFP cage's module
       }
-      expect(b.heatFlows.filter((f:any)=>f.cls==='air').length).toBe(6);
+      expect(b.heatFlows.filter((f:any)=>f.cls==='air').length).toBe(8);
     }
   });
   it('tray and pulled-rack boards carry the projected PCB surface in every generation',()=>{
@@ -300,8 +300,9 @@ describe('generation-specific compute hardware',()=>{
    const m=meshes(b.scene).filter(o=>(Array.isArray(o.material)?o.material:[o.material]).some((m:any)=>/^NVLink [56] switch silicon/.test(m.name)));
    expect(m.length).toBeGreaterThan(0);
    // Each disjoint silicon envelope contains actual authored vertices.
-   const sy=.12+16*.04445+.022225,sz=.535-.07-.45+.5+.1;
-   const positions=id==='rubin'?[[-.10,-.12],[.10,-.12],[-.10,.06],[.10,.06]]:[[-.11,-.08],[.11,-.08]];
+   // the opened switch tray's frame and chip positions as rack.js reports them (scene.userData.switchTray)
+   const st=b.scene.userData.switchTray,sy=st.y,sz=st.z,positions=st.chips;
+   expect(positions).toHaveLength(id==='rubin'?4:2);
    b.scene.updateMatrixWorld(true);
    for(const [x,z]of positions){let vertices=0;for(const mesh of m){const p=mesh.geometry.attributes.position;for(let i=0;i<p.count;i++){const v=new THREE.Vector3().fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld);if(Math.abs(v.x-x)<.043&&Math.abs(v.z-(sz+z))<.043&&Math.abs(v.y-(sy+.004))<.006)vertices++;}}expect(vertices).toBeGreaterThan(12);}
   }
@@ -514,7 +515,7 @@ it('GB200, GB300 and Rubin tray NVLink and C2C routes stay on the boards and cle
   expect(bad,id).toEqual([]);
   // each NVLink route ends inside an NVLink connector at the tray's rear
   const nvl=b.dataFlows.filter((f:any)=>f.cls==='nvl');expect(nvl.length).toBe(4);
-  for(const f of nvl)expect(f.path.getPoint(1).z).toBeLessThan(id==='rubin'?-4.22:-4.14);
+  for(const f of nvl)expect(f.path.getPoint(1).z).toBeLessThan(id==='rubin'?-4.22:-3.49);   // GB: inside the connector at the 766 mm tray's rear (z -3.81 .. -3.49)
  }
 },60000);
 describe('baked rack contact shadow',()=>{

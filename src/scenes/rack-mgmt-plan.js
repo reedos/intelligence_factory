@@ -2,17 +2,22 @@
 //
 // Sourced: NVIDIA's GB200 SuperPOD reference architecture puts the management ports of every compute tray and
 // switch tray on the out-of-band network, built from SN2201 switches; the SN2201's ports are 48 RJ45 at 1 GbE
-// (nvidia-superpod-gb200-network-fabrics, nvidia-sn2201-specs). So each tray gets one copper RJ45 lead back to the
-// management switch at the top of the rack.
-// Representative (ASSUMPTIONS 'mgmt-tray-leads'): which switch port feeds which tray, one lead per tray, the jack's
-// place on each tray face, the jacket color, and the dressing: up from the top switch into the brush-strip cable
-// manager above it, out at its right end, then down a combed harness inside the right-hand rack post, where each
-// lead peels off at its tray. The two trays pulled out for inspection are drawn unplugged.
+// (nvidia-superpod-gb200-network-fabrics, nvidia-sn2201-specs). NVIDIA's DGX GB hardware guide lists three 1 GbE RJ45
+// management ports per compute tray: "1x 1GbE x RJ45 from the compute tray BMC module" and "2x 1GbE x RJ45 from the
+// BlueField-3 BMC interface" (nvidia-dgx-gb200-hardware); its front view places the tray BMC's jack in the center bay and
+// each BlueField-3's in its bay (tray.js NVL_FRONT.mgmt). All of them are drawn on every tray face (GB300's one DPU: two).
+// Representative (ASSUMPTIONS 'mgmt-tray-leads'): the cabling drawn is one lead per tray, to the tray BMC's jack (the
+// BlueField-3 BMC leads, 81 with the switch trays' COMe ports, would need both SN2201s and are not drawn), which switch
+// port feeds which tray, the jacket color, and the dressing: up from the top switch into the brush-strip cable manager
+// above it, out at its right end, then down a combed harness inside the right-hand rack post, where each lead peels off
+// at its tray. The two trays pulled out for inspection are drawn unplugged.
 //
 // Units are meters, in rack.js's NVL72 frame: front faces +z, tray faces at z = 0.465, trayY(i) as there.
 
+import { trayY as layoutY } from './nvl72-layout.js';
+import { NVL_FRONT } from './nvl-tray-layout.js';
 export const U = 0.04445;
-export const trayY = i => 0.12 + i * U + U / 2;
+export const trayY = (i, accel = 'gb200') => layoutY(i, accel);
 export const FACE_Z = 0.465;
 export const LEAD_R = 0.0022;               // ≈4.4 mm jacket: thin-gauge patch cord
 export const SWITCH_ROW = 36, BRUSH_ROW = 37;
@@ -25,25 +30,35 @@ export const MGMT_ROWS = [...Array(27)].map((_, k) => 30 - k).filter(r => r >= 4
 // SN2201 face as rack.js mgmtFace() paints it: four blocks of six RJ45 columns, two rows, on a 0.44 m face drawn as a
 // 1024 px texture. rack.js already patches lower-row ports 2, 5, 9, 16 and 21 to the side manager.
 const portX = c => -0.22 + (140 + Math.floor(c / 6) * 170 + (c % 6) * 26 + 11) / 1024 * 0.44;
-function port(k) {
-  const y = trayY(SWITCH_ROW);
+function port(k, accel) {
+  const y = trayY(SWITCH_ROW, accel);
   return k < 24 ? { c: k, row: 'upper', x: portX(k), y: y + 0.0083, rise: 0.5, dy: 0 } : { c: 0, row: 'lower', x: portX(0), y: y - 0.0085, rise: 0.512, dy: 0.007 };
 }
 
-// Where each tray's jack sits: clear of the scale-out and storage cages that rack-optics.js draws on the same face.
+// Where each tray's cabled jack sits: GB200/GB300 compute trays, the tray BMC's jack in the center bay (NVL_FRONT.mgmt[0]);
+// their NVLink switch trays, the first of the three RJ45s at the left of the face (NVIDIA's switch-tray front); Vera Rubin's
+// (faces not published) as before, clear of the cages rack-optics.js draws on the same face.
+const TU = 0.1;
 export function jackOf(row, accel) {
-  const y = trayY(row);
-  if (kindOf(row) === 'switch') return { x: 0.127, y, z: FACE_Z };
-  return accel === 'rubin' ? { x: 0.135, y: y - 0.004, z: FACE_Z } : { x: 0.127, y: y + 0.0025, z: FACE_Z };
+  const y = trayY(row, accel), F = NVL_FRONT[accel];
+  if (kindOf(row) === 'switch') return F ? { x: -0.1865, y, z: FACE_Z } : { x: 0.127, y, z: FACE_Z };
+  if (!F) return { x: 0.135, y: y - 0.004, z: FACE_Z };
+  return { x: F.mgmt[0].x * TU, y: y - U / 2 + F.mgmt[0].y * TU, z: FACE_Z };
+}
+/** The compute tray's other out-of-band jacks (one per BlueField-3 BMC), drawn on the face but not cabled. */
+export function dpuJacks(row, accel) {
+  const F = NVL_FRONT[accel];
+  if (!F || kindOf(row) !== 'compute') return [];
+  return F.mgmt.slice(1).map(m => ({ x: m.x * TU, y: trayY(row, accel) - U / 2 + m.y * TU, z: FACE_Z }));
 }
 
 export function planMgmtLeads(accel) {
-  const y35 = trayY(BRUSH_ROW), plugEnd = FACE_Z + 0.029;
+  const y35 = trayY(BRUSH_ROW, accel), plugEnd = FACE_Z + 0.029;
   return MGMT_ROWS.map((row, k) => {
     const col = Math.floor(k / 9), d = k % 9;
     const xs = 0.228 + col * 0.0055, zs = 0.526 + d * 0.0048;       // harness slot: three columns, nine deep
     const ye = y35 - 0.005 + col * 0.005, xe = 0.1785 - d * 0.005;  // where it leaves the brush strip
-    const p = port(k), j = jackOf(row, accel);
+    const p = port(k, accel), j = jackOf(row, accel);
     // switch end: plug, rise to the brush strip, run inside it (hidden), out of its right end
     const yb = y35 + p.dy, lean = p.rise - 0.5;   // the lower-row lead runs a few millimetres proud of the upper-row plugs
     const up = [[p.x, p.y, plugEnd], [p.x, p.y + 0.004, p.rise], [p.x, yb - 0.013, 0.488 + lean], [p.x, yb - 0.005, 0.475], [p.x, yb, 0.466], [xe, ye, 0.466]];

@@ -1,4 +1,4 @@
-import { LAYOUT as NVL_LAYOUT, PULLED as NVL_PULLED } from './nvl72-layout.js';
+import { LAYOUT as NVL_LAYOUT, PULLED as NVL_PULLED, trayY as nvlTrayY } from './nvl72-layout.js';
 import { THREE, MAT, Builder, flow } from '../kit.js';
 
 import { managedRoute, RACK_RUNWAY, ROW_RUNWAY, FIBER_JACKET } from './fiber-routing.js';
@@ -7,7 +7,7 @@ import { nicLabel, labelLines, modulePorts } from './lid-labels.js';
 import { OSFP, QSFP } from './osfp-size.js';
 import { NVL_FRONT } from './tray.js';
 import { RUBIN_FRONT } from './tray-rubin.js';
-import { DGX } from './dgx-h100-layout.js';
+import { DGX, DGX_RACK, dgxServerY } from './dgx-h100-layout.js';
 import { etch } from './package-marks.js';
 
 // Representative optical population, not an exact customer cable schedule.
@@ -35,7 +35,7 @@ export function addRackOptics(built, accel) {
   const ports = h100 ? DGX.cageX.map(x => ({ x: x*TU, yb: DGX.cageY*TU }))
     : rubin ? front.cageX.flatMap(x => front.cageY.map(y => ({ x: x*TU, yb: y*TU })))
     : front.cageX.map(x => ({ x: x*TU, yb: front.cageY*TU }));
-  const floorOf = row => h100 ? .16+row*(8*U+.004) : .12+row*U;   // the tray's floor in the rack (nvl72-layout.js; DGX servers stack at 8U + 4 mm)
+  const floorOf = row => h100 ? dgxServerY(row) - DGX_RACK.SU / 2 : nvlTrayY(row, accel) - U / 2;   // the tray's floor in the rack (nvl72-layout.js, dgx-h100-layout.js)
   const lowestCage = Math.min(...ports.map(q => q.yb));
   const connectorCount = modulePorts(accel);   // lid-labels.js: the count the module's label names and the tray draws
   const cage = (x, y, z, depth) => {   // the OSFP cage frame around its opening (osfp-size.js)
