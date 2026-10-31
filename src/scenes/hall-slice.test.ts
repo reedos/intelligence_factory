@@ -24,8 +24,14 @@ describe('the hall draws the slice hall-slice.js says it does, in every scenario
     const d = hall.build(opts(scenario)).scene.userData.hallSlice, H = S.HALL_SLICE;
     expect(d.racks).toBe(H.racks); expect(d.racks).toBe(192);
     expect(d.cdus).toBe(H.cdus); expect(d.cdus).toBe(24);
-    expect(d.ups).toBe(H.ups); expect(d.ups).toBe(9);
-    expect(d.rows).toBe(H.rows); expect(d.switchgear).toBe(H.switchgear);
+    // the power room: twelve power blocks, the A side (10/30/2026 hardware audit): 24 UPS modules (or SSTs), 48 switchgear
+    // sections, 96 battery cabinets and 12 unit substations for ≈25 MW of racks; a busway run a side over every group
+    expect(d.ups).toBe(H.ups); expect(d.ups).toBe(24);
+    expect(d.rows).toBe(H.rows); expect(d.switchgear).toBe(H.switchgear); expect(d.switchgear).toBe(48);
+    expect(d.unitSubs).toBe(H.unitSubs); expect(d.unitSubs).toBe(12);
+    expect(d.batteries).toBe(H.batteries); expect(d.blocks * H.racksPerBlock).toBe(H.racks);
+    expect(d.busRuns).toBe(H.busRuns); expect(d.busRuns).toBe(48);
+    expect(d.whipsPerRack).toBe(2 * H.whipsPerSide(compute({ ...DEFAULT_SCENARIO, ...scenario }).accel));
   }, 60000);
 });
 

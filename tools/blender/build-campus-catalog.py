@@ -5,7 +5,7 @@ exec((HERE/'build-campus-architecture.py').read_text().split('# Full opaque buil
 import random
 for g in list(groups.values()):bpy.data.objects.remove(g,do_unlink=True)
 groups={}
-for name in ['COOLER','UNITSUB','GENSET','BESS','CAR','TRUCK','TREE0','TREE1','TREE2','FAN','HALL_RACK','HALL_CABINET','WALKER','EHOUSE','CTRL_HOUSE','SHELTER','GATEHOUSE','TOWER_CELL','BESS_PCS','SUB_BREAKER','SUB_POST','SUB_ARRESTER','SUB_CVT','SUB_DISCONNECT','SUB_STRING','FUEL_TANK','FUEL_TANK_ACCESS','HALL_SWGR_SECTION','HALL_UPS','HALL_BATT']:
+for name in ['COOLER','UNITSUB','GENSET','BESS','CAR','TRUCK','TREE0','TREE1','TREE2','FAN','HALL_RACK','HALL_CABINET','WALKER','EHOUSE','CTRL_HOUSE','SHELTER','GATEHOUSE','TOWER_CELL','BESS_PCS','SUB_BREAKER','SUB_POST','SUB_ARRESTER','SUB_CVT','SUB_DISCONNECT','SUB_STRING','FUEL_TANK','FUEL_TANK_ACCESS','HALL_SWGR_SECTION','HALL_UPS','HALL_BATT','HALL_LV_XFMR']:
  g=bpy.data.objects.new(name,None);S.collection.objects.link(g);groups[name]=g
 steel=mat('Mechanical brushed steel',(.34,.42,.46),.8,.35)
 white=mat('Equipment ceramic white',(.72,.77,.76),.3,.39)
@@ -114,34 +114,40 @@ for sx in [-1,1]:
  for y in [.55,1.75]:cyl('Radiator header',(sx*(.925+.27),y,-.55),.04,1.05,rad,g,'z',8)
 for i in range(4):box('Radiator panel',(-.45+i*.3,1.15,-1.25-.27),(.05,1.3,.52),rad,g,0)
 for y in [.55,1.75]:cyl('Radiator header',(0,y,-1.25-.27),.04,1.05,rad,g,'x',8)
-# Standby generators: same 13 x 3.8 m footprint. A 0.7 m double-wall sub-base fuel tank under the acoustic
-# enclosure, recessed louvered intake hoods at the generator end and a discharge hood at the radiator end,
-# a high-temperature black silencer with the stack on its outlet and a flapper rain cap, lifting eyes and a
-# breaker cabinet by the step-up transformer. Enclosure details are representative.
+# Standby generators (10/30/2026 hardware audit): sized to the enclosed 2.5-3 MW Cummins sets listed with their
+# dimensions. The DQKAN listing (QSK60-G19, surplusrecord-cummins-dqkan-enclosed) gives the enclosure and genset as
+# 142 W x 552 L x 163 H in (3.61 x 14.02 x 4.14 m) and its sub-base fuel tank as 138 W x 426 L x 36 H in (3.51 x 10.82 x
+# 0.91 m); the C3000D6EB (QSK78-G39) is 14.0 x 3.66 x 4.11 m. Drawn: a 14.0 x 3.6 x 4.1 m acoustic enclosure on a
+# 10.8 m x 0.9 m double-wall sub-base tank, with a steel stand under the radiator end, on a 15.0 x 4.2 m foundation.
+# Louvered intake hoods at the generator end, a discharge hood at the radiator end, a high-temperature black silencer
+# with its stack and flapper rain cap, lifting eyes and a breaker cabinet. The step-up transformer is no longer part
+# of this asset: the campus places its own 2.5 MVA pad-mount (UNITSUB) beside each set. Details are representative.
 g='GENSET'
 hot=mat('High-temperature black paint',(.03,.032,.035),.3,.6)
-box('Generator foundation',(0,.2,0),(13,.4,3.8),base,g,.05)
-box('Sub-base fuel tank',(0,.75,0),(12.4,.7,3.1),shadow,g,.03)
-for x in [-5.2,5.2]:cyl('Sub-base fill port',(x,1.14,1.1),.08,.08,steel,g,'y',10)
-box('Acoustic enclosure',(0,2.55,0),(12.2,2.9,3),white,g,.06)
-for z in [-1.52,1.52]:
- for x in [-4.5,-1.5,1.5]:
-  box('Flush acoustic door',(x,2.55,z),(2.84,2.63,.035),pearl,g,.02)
-  box('Recessed latch',(x+.9,2.5,z+math.copysign(.05,z)),(.06,.3,.035),shadow,g,0)
+box('Generator foundation',(0,.2,0),(15.0,.4,4.2),base,g,.05)
+box('Sub-base fuel tank',(-1.6,.85,0),(10.8,.9,3.5),shadow,g,.03)
+for x in [-6.4,3.2]:cyl('Sub-base fill port',(x,1.34,1.6),.08,.08,steel,g,'y',10)
+box('Radiator-end steel stand',(5.5,.85,0),(3.0,.9,3.4),steel,g,.02)
+E0=1.3;EH=4.1;EY=E0+EH/2
+box('Acoustic enclosure',(0,EY,0),(14.0,EH,3.6),white,g,.06)
+for z in [-1.82,1.82]:
+ for x in [-5.2,-2.0,1.2]:
+  box('Flush acoustic door',(x,E0+1.45,z),(2.84,2.63,.035),pearl,g,.02)
+  box('Recessed latch',(x+.9,E0+1.4,z+math.copysign(.05,z)),(.06,.3,.035),shadow,g,0)
  # recessed louvered intake hood at the generator end
- box('Intake hood',(4.5,2.55,z+math.copysign(.12,z)),(2.6,2.2,.24),pearl,g,.02)
- box('Intake louver recess',(4.5,2.4,z+math.copysign(.3,z)),(2.3,1.7,.02),black,g,0)
- for y in [1.7+i*.2 for i in range(9)]:box('Intake louver blade',(4.5,y,z+math.copysign(.345,z)),(2.25,.05,.05),steel,g,0)
-box('Radiator discharge hood',(4.3,4.65,0),(3.2,1.3,2.8),steel,g,.06)
-for z in [-.7,.7]:ring('Radiator fan rim',(4.3,5.32,z),.62,.055,white,g,24,6);cyl('Radiator aperture',(4.3,5.32,z),.56,.04,black,g,'y',20)
-for x in [-5.9,5.9]:
- for z in [-1.4,1.4]:ring('Lifting eye',(x,4.08,z),.08,.02,steel,g,12,4)
-cyl('Silencer',(-2.5,4.5,0),.45,2.6,hot,g,'x')
-for x in [-3.7,-1.3]:cyl('Silencer flange ring',(x,4.5,0),.5,.06,hot,g,'x')
-cyl('Exhaust stack',(-3.55,5.3,0),.24,1.2,hot,g)
-box('Flapper rain cap',(-3.5,5.93,0),(.52,.03,.5),hot,g,0)
-box('Generator transformer',(-7.4,1.3,0),(1.2,1.8,1.6),white,g,.04)
-box('Breaker cabinet',(-6.55,1.3,1.2),(.5,1.4,.7),pearl,g,.02)
+ box('Intake hood',(4.6,E0+1.9,z+math.copysign(.12,z)),(2.8,2.8,.24),pearl,g,.02)
+ box('Intake louver recess',(4.6,E0+1.75,z+math.copysign(.3,z)),(2.5,2.3,.02),black,g,0)
+ for y in [E0+.75+i*.2 for i in range(11)]:box('Intake louver blade',(4.6,y,z+math.copysign(.345,z)),(2.45,.05,.05),steel,g,0)
+box('Radiator discharge hood',(5.4,E0+EH+.55,0),(3.0,1.1,3.2),steel,g,.06)
+for z in [-.75,.75]:ring('Radiator fan rim',(5.4,E0+EH+1.12,z),.62,.055,white,g,24,6);cyl('Radiator aperture',(5.4,E0+EH+1.12,z),.56,.04,black,g,'y',20)
+for x in [-6.7,6.7]:
+ for z in [-1.7,1.7]:ring('Lifting eye',(x,E0+EH+.08,z),.08,.02,steel,g,12,4)
+cyl('Silencer',(-2.8,E0+EH+.6,0),.5,3.0,hot,g,'x')
+for x in [-4.2,-1.4]:cyl('Silencer flange ring',(x,E0+EH+.6,0),.55,.06,hot,g,'x')
+for x in [-3.5,-2.1]:box('Silencer saddle',(x,E0+EH+.07,0),(.2,.14,.9),steel,g,0)
+cyl('Exhaust stack',(-4.05,E0+EH+1.5,0),.26,1.4,hot,g)
+box('Flapper rain cap',(-4.0,E0+EH+2.22,0),(.56,.03,.54),hot,g,0)
+box('Breaker cabinet',(-7.25,.4+.7,1.2),(.4,1.4,.7),pearl,g,.02)
 # Battery container, no implied individual cell layout/capacity. A 20 ft-class steel enclosure (small edge
 # radius, not a molded look), ribbed side panels between gasketed service doors, a roof thermal-management
 # unit with fan grilles, end grilles and hazard placards. Generic, not a named product.
@@ -322,24 +328,51 @@ for x in [-.38,.38]:box('Lifting eye',(x,2.34,.6),(.03,.08,.08),steel,g,0)
 for y in [.5+i*.08 for i in range(10)]:box('Rear louvre',(0,y,-.755),(.7,.03,.012),shadow,g,0)
 box('Rear rating label',(.25,1.6,-.753),(.2,.12,.006),pearl,g,0)
 box('Top cable gland plate',(0,2.304,-.45),(.6,.008,.4),steel,g,0)
+# UPS module (10/30/2026 hardware audit): drawn at the 1,200 kVA Liebert EXL S1 frame, 2,654 x 914 x 2,009 mm
+# (vertiv-liebert-exl-s1-site-planning, Dimensions and Weights table, no options). Three louvred door leaves, the
+# display on the centre leaf; leaf split, louvres and display position are representative.
 g='HALL_UPS'
-box('UPS enclosure',(0,1.0,0),(1.1,2.0,1.0),graph,g,.01)
-box('UPS plinth',(0,.04,0),(1.06,.08,.96),shadow,g,0)
-box('UPS louvred door',(0,1.0,.505),(1.02,1.84,.02),graph,g,.005)
-for y in [.2+i*.07 for i in range(16)]:box('UPS door slot',(0,y,.517),(.86,.025,.006),shadow,g,0)
-box('UPS display bezel',(-.2,1.5,.52),(.3,.2,.02),shadow,g,0);box('UPS display',(-.2,1.5,.531),(.26,.16,.004),screen,g,0)
-box('UPS door handle',(.44,1.1,.53),(.05,.6,.04),steel,g,0)
-for y in [.5+i*.08 for i in range(10)]:box('Rear louvre',(0,y,-.505),(.86,.03,.012),shadow,g,0)
-box('Rear rating label',(.3,1.6,-.503),(.2,.12,.006),pearl,g,0)
+UW,UD,UH=2.654,.914,2.009
+box('UPS enclosure',(0,UH/2,0),(UW,UH,UD),graph,g,.01)
+box('UPS plinth',(0,.04,0),(UW-.04,.08,UD-.04),shadow,g,0)
+for k,x in enumerate([-UW/3,0,UW/3]):
+ box('UPS louvred door',(x,UH/2,UD/2+.005),(UW/3-.03,UH-.16,.02),graph,g,.005)
+ for y in [.2+i*.07 for i in range(16)]:box('UPS door slot',(x,y,UD/2+.017),(UW/3-.2,.025,.006),shadow,g,0)
+ box('UPS door handle',(x+UW/6-.1,1.1,UD/2+.03),(.05,.6,.04),steel,g,0)
+box('UPS display bezel',(-.2,1.5,UD/2+.02),(.36,.24,.02),shadow,g,0);box('UPS display',(-.2,1.5,UD/2+.031),(.32,.2,.004),screen,g,0)
+for x in [-UW/3,0,UW/3]:
+ for y in [.5+i*.08 for i in range(10)]:box('Rear louvre',(x,y,-UD/2-.005),(UW/3-.24,.03,.012),shadow,g,0)
+box('Rear rating label',(.3,1.6,-UD/2-.003),(.2,.12,.006),pearl,g,0)
+box('Top cable gland plate',(UW/3,UH+.004,-.15),(.7,.008,.4),steel,g,0)
+# Battery cabinet (10/30/2026 hardware audit): 600 W x 1,100 D x 2,000 H mm, the Vertiv HPL P1 size (vertiv-hpl-p1).
 g='HALL_BATT'
-box('Battery cabinet',(0,1.0,0),(.6,2.0,.8),graph,g,.01)
-box('Battery plinth',(0,.04,0),(.56,.08,.76),shadow,g,0)
-box('Door frame',(0,1.0,.405),(.56,1.9,.01),steel,g,0)
+BD=1.1
+box('Battery cabinet',(0,1.0,0),(.6,2.0,BD),graph,g,.01)
+box('Battery plinth',(0,.04,0),(.56,.08,BD-.04),shadow,g,0)
+box('Door frame',(0,1.0,BD/2+.005),(.56,1.9,.01),steel,g,0)
 for y in [.22+i*.2 for i in range(8)]:
- box('Battery module drawer',(0,y,.415),(.48,.17,.012),shadow,g,0)
- box('Module status LED',(.19,y+.04,.422),(.02,.02,.004),screen,g,0)
- box('Module pull',(0,y-.04,.425),(.16,.02,.02),steel,g,0)
-for y in [.5+i*.08 for i in range(10)]:box('Rear louvre',(0,y,-.405),(.46,.03,.012),shadow,g,0)
+ box('Battery module drawer',(0,y,BD/2+.015),(.48,.17,.012),shadow,g,0)
+ box('Module status LED',(.19,y+.04,BD/2+.022),(.02,.02,.004),screen,g,0)
+ box('Module pull',(0,y-.04,BD/2+.025),(.16,.02,.02),steel,g,0)
+for y in [.5+i*.08 for i in range(10)]:box('Rear louvre',(0,y,-BD/2-.005),(.46,.03,.012),shadow,g,0)
+# 480 -> 415 V transformer (10/30/2026 hardware audit): a ventilated dry-type cabinet, 2.4 W x 1.5 D x 2.3 H m, one per
+# power block. No manufacturer dimension sheet for a ~2.5 MVA 480 V delta to 415Y/240 V unit was found, so the size is a
+# plausible one for the class and the face (louvred panels, lifting eyes, nameplate, warning label) is representative.
+g='HALL_LV_XFMR'
+TW,TD,TH=2.4,1.5,2.3
+xfmrPaint=mat('Dry-type transformer ANSI 61 grey',(.3,.33,.34),.2,.5)
+box('Transformer enclosure',(0,TH/2,0),(TW,TH,TD),xfmrPaint,g,.012)
+box('Transformer plinth',(0,.04,0),(TW-.04,.08,TD-.04),shadow,g,0)
+for x in [-TW/4,TW/4]:
+ for zf in [1,-1]:
+  box('Bolted cover panel',(x,TH/2,zf*(TD/2+.006)),(TW/2-.06,TH-.2,.012),xfmrPaint,g,.004)
+  for y0 in [.18,TH-.62]:
+   for i in range(6):box('Ventilation louvre',(x,y0+i*.07,zf*(TD/2+.016)),(TW/2-.3,.03,.012),shadow,g,0)
+box('Top ventilation hood',(0,TH+.06,0),(TW-.3,.12,TD-.3),xfmrPaint,g,.01)
+for x in [-TW/2+.15,TW/2-.15]:
+ for z in [-TD/2+.15,TD/2-.15]:box('Lifting eye',(x,TH+.06,z),(.03,.12,.1),steel,g,0)
+box('Nameplate',(-TW/4,1.55,TD/2+.014),(.3,.2,.006),pearl,g,0)
+box('Warning label',(TW/4,1.55,TD/2+.014),(.28,.18,.006),warn,g,0)
 # The across map's cartographic symbols (MAP_CAMPUS, MAP_HUT, MAP_TERMINAL) live in build-across-assets.py, so
 # the first view loads only across-infrastructure.glb.
 # Walking human scale cue, 1.75 m, facing +X (the direction fx.movers travels), mid-stride.
@@ -554,37 +587,40 @@ g='SUB_STRING';insul('Dead-end polymer string',(0,0,0),3.0,.05,.14,.1,comp,(1,0,
 # Horizontal double-wall bulk fuel tank (UL 142 style), axis along Z, origin on the pad top. A smooth shell with
 # dished heads and weld seams on steel saddles, a manway, a pressure-vacuum vent, an emergency vent, a fill box
 # with spill container, a level gauge and a low containment curb. FUEL_TANK_ACCESS adds a ladder and top
-# platform (one tank per pair). The card gives only the total volume; fittings are representative.
+# platform (one tank per pair). 10/30/2026 hardware audit: UL 142's largest shop-built class, 35,001-50,000 gal, allows
+# at most 144 in (3.66 m) across (ul142-1968, Table II), so the tank is drawn at 3.66 m and about 18.3 m long overall,
+# about 50,000 gal (189 m3). Fittings are representative.
 tankPaint=mat('Fuel tank white enamel',(.62,.64,.62),.1,.45)
 for gname in ['FUEL_TANK','FUEL_TANK_ACCESS']:
- g=gname;R=2.2;Lh=13.5/2-.35
- prof=[(0,-Lh-.5),(1.0,-Lh-.45),(1.7,-Lh-.3),(2.05,-Lh-.12),(R,-Lh),(R,Lh),(2.05,Lh+.12),(1.7,Lh+.3),(1.0,Lh+.45),(0,Lh+.5)]
+ g=gname;R=1.83;Lh=8.65;CY=3.08
+ prof=[(0,-Lh-.5),(.83,-Lh-.45),(1.41,-Lh-.3),(1.7,-Lh-.12),(R,-Lh),(R,Lh),(1.7,Lh+.12),(1.41,Lh+.3),(.83,Lh+.45),(0,Lh+.5)]
  v=[];f=[];seg=40
  for r,zz in prof:
-  for i in range(seg):a=i/seg*2*math.pi;v.append((r*math.cos(a),3.45+r*math.sin(a),zz))
+  for i in range(seg):a=i/seg*2*math.pi;v.append((r*math.cos(a),CY+r*math.sin(a),zz))
  for j in range(len(prof)-1):
   for i in range(seg):
    a_=j*seg+i;b_=j*seg+(i+1)%seg;f.append((a_,a_+seg,b_+seg,b_))
  o=mesh('Double-wall tank shell',v,f,tankPaint,g)
  for q in o.data.polygons:q.use_smooth=True
- for zz in [-Lh+2.2,0,Lh-2.2]:cyl('Weld seam band',(0,3.45,zz),R+.012,.05,tankPaint,g,'z',40)
- for zz in [-3.6,3.6]:
-  box('Steel saddle web',(0,.65,zz),(3.2,1.3,.12),steel,g,0)
-  box('Saddle base plate',(0,.04,zz),(3.4,.08,.5),steel,g,0)
- box('Containment curb',(0,.2,-7.8),(11.6,.4,.3),base,g,0);box('Containment curb',(0,.2,7.8),(11.6,.4,.3),base,g,0)
- box('Containment curb',(-5.8,.2,0),(.3,.4,15.9),base,g,0);box('Containment curb',(5.8,.2,0),(.3,.4,15.9),base,g,0)
- cyl('Manway',(0,5.75,-1.5),.38,.25,steel,g,'y',20)
- cyl('PV vent pipe',(0,6.3,2.2),.05,1.3,steel,g,'y',8);cyl('PV vent cap',(0,7.0,2.2),.14,.14,steel,g,'y',12)
- cyl('Emergency vent',(0,5.8,.6),.22,.3,steel,g,'y',16)
- box('Fill box and spill container',(.9,5.75,4.0),(.6,.35,.6),shadow,g,.02)
- box('Level gauge',(R+.05,3.45,-5.0),(.08,.35,.25),steel,g,0)
+ T=CY+R  # shell top
+ for zz in [-Lh+2.6,-Lh/3,Lh/3,Lh-2.6]:cyl('Weld seam band',(0,CY,zz),R+.012,.05,tankPaint,g,'z',40)
+ for zz in [-5.6,0,5.6]:
+  box('Steel saddle web',(0,.62,zz),(2.8,1.24,.12),steel,g,0)
+  box('Saddle base plate',(0,.04,zz),(3.0,.08,.5),steel,g,0)
+ box('Containment curb',(0,.2,-10.4),(6.6,.4,.3),base,g,0);box('Containment curb',(0,.2,10.4),(6.6,.4,.3),base,g,0)
+ box('Containment curb',(-3.3,.2,0),(.3,.4,21.1),base,g,0);box('Containment curb',(3.3,.2,0),(.3,.4,21.1),base,g,0)
+ cyl('Manway',(0,T+.1,-2.0),.38,.25,steel,g,'y',20)
+ cyl('PV vent pipe',(0,T+.65,3.0),.05,1.3,steel,g,'y',8);cyl('PV vent cap',(0,T+1.35,3.0),.14,.14,steel,g,'y',12)
+ cyl('Emergency vent',(0,T+.15,.8),.22,.3,steel,g,'y',16)
+ box('Fill box and spill container',(.7,T+.1,5.4),(.6,.35,.6),shadow,g,.02)
+ box('Level gauge',(R+.05,CY,-6.5),(.08,.35,.25),steel,g,0)
  if gname=='FUEL_TANK_ACCESS':
-  for zz in [5.2,5.7]:box('Ladder rail',(R+.4,3.0,zz),(.05,5.9,.05),steel,g,0)
-  for y in [.4+i*.35 for i in range(16)]:box('Ladder rung',(R+.4,y,5.45),(.04,.035,.5),steel,g,0)
-  box('Top platform grating',(0,5.72,4.8),(1.8,.06,1.6),shadow,g,0)
+  for zz in [7.2,7.7]:box('Ladder rail',(R+.4,(T+.5)/2,zz),(.05,T+.5,.05),steel,g,0)
+  for y in [.4+i*.35 for i in range(int((T-.2)/.35))]:box('Ladder rung',(R+.4,y,7.45),(.04,.035,.5),steel,g,0)
+  box('Top platform grating',(0,T+.07,6.8),(1.8,.06,1.6),shadow,g,0)
   for x in [-.9,.9]:
-   for zz in [4.0,5.6]:box('Platform rail post',(x,6.25,zz),(.04,1.0,.04),steel,g,0)
-   box('Platform rail',(x,6.75,4.8),(.04,.04,1.64),steel,g,0)
+   for zz in [6.0,7.6]:box('Platform rail post',(x,T+.6,zz),(.04,1.0,.04),steel,g,0)
+   box('Platform rail',(x,T+1.1,6.8),(.04,.04,1.64),steel,g,0)
 # Bake modifiers/transforms and one mesh per material within each asset.
 bpy.ops.object.select_all(action='DESELECT')
 for o in list(S.objects):

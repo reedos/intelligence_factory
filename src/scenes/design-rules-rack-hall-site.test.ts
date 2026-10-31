@@ -56,7 +56,7 @@ describe('data hall: pathways, power and cooling follow the overhead plan', () =
         for (const bz of [row.busZ, row.busZB]) {
           expect(Math.abs(bz - row.z)).toBeLessThan(P.rackDepth / 2);
           // BICSI: data cabling at least 300 mm from power cable (3D clearance between the two pathways)
-          const horizontal = Math.abs(bz - row.runwayZ) - P.busHalfDepth - P.runwayHalfWidth, vertical = P.runwayY - (P.busY + .11);
+          const horizontal = Math.abs(bz - row.runwayZ) - P.busHalfDepth - P.runwayHalfWidth, vertical = P.runwayY - (P.busY + P.busHalfHeight);
           expect(Math.max(horizontal, vertical)).toBeGreaterThanOrEqual(.3);
         }
         expect(Math.abs(row.busZ - row.busZB) - 2 * P.busHalfDepth).toBeGreaterThan(.2);   // A and B never share a support
@@ -64,7 +64,7 @@ describe('data hall: pathways, power and cooling follow the overhead plan', () =
           // the rack loop rides below the busway, over the rack rears, and supply and return never share a line
           expect(P.tcsY).toBeLessThan(P.busY - .5);
           for (const z of [row.tcsSupplyZ, row.tcsReturnZ]) { expect(Math.sign(z - row.z)).toBe(-row.f); expect(Math.abs(z - row.z)).toBeLessThan(P.rackDepth / 2); }
-          expect(Math.abs(row.tcsSupplyZ - row.tcsReturnZ)).toBeGreaterThan(2 * .035);
+          expect(Math.abs(row.tcsSupplyZ - row.tcsReturnZ)).toBeGreaterThan(2 * P.tcsRadius);   // NPS 5 headers (10/30/2026 audit)
         }
       }
       // rack power drops come straight down from their own busway: A drops from A, B from B

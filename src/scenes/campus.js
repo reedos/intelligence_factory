@@ -15,7 +15,7 @@ import { addLineTerminalCutaway } from './dwdm-terminal.js';
 import { campusMarks } from './electrical-marks.js';
 import { campusSigns } from './site-signs.js';
 import { preloadCampusTransformer, hasCampusTransformer, campusTransformerInstances } from './campus-blender-transformer.js';
-import { campusFootprint, campusHallCells } from './campus-layout.js';
+import { campusFootprint, campusHallCells, yardCounts, gensetSlots, fuelTankSlots, FUEL_MANIFOLD_X } from './campus-layout.js';
 import { tagHeat, balanceHeat, heatIntensity, PART_W } from '../heat.js';
 import { ledgerW } from '../power-glow.js';
 export const preload = () => Promise.all([preloadCampusArchitecture(), preloadCampusCatalog(), preloadSiteConstruction(), preloadCampusTransformer()]);
@@ -27,7 +27,7 @@ export function build({ quality, model }) {
   const batteryYard = model.backup === 'battery', closed = model.closedLoop;
   // Hall count/sizing, the utility yards and the cooling plant's position: shared with the across
   // level's campus miniature (campus-layout.js) so the two cannot draw different campuses.
-  const F = campusFootprint(model);
+  const F = campusFootprint(model), Y = yardCounts(model.layout);
   const { nHalls, extra, perCol, cols, reach, extentWest, extentEast, span, hallLen, hallX0, hallX1, hcx, hallA, hallB } = F;
   const roadPlan=campusRoadPlan({extra,perCol,cols,hallX1,nHalls,batteryYard,gensets:L.gensets});
   const scene = new THREE.Scene();
@@ -201,7 +201,9 @@ export function build({ quality, model }) {
   }
 
   // main power transformers ×3 with radiators, conservator, bushings, fire walls
-  const mptX = -418, mptZ = [-195, -150, -105];
+  // main transformers: the card's count up to the three the yard has room for (10/30/2026 hardware audit: a 10 MW campus
+  // takes two, and two are drawn, one to each e-house, the middle one under the level's pin)
+  const mptX = -418, mptZ = Y.transformersDrawn >= 3 ? [-195, -150, -105] : [-150, -105];
   if(hasCampusTransformer())scene.add(campusTransformerInstances(mptZ.map(z=>mtx(mptX,0,z))));
   mptZ.forEach(z => {
     S.slab(14, 0.55, 16, MAT.concreteDark, mptX, 0, z);           // oil containment, curb above the gravel
@@ -477,34 +479,41 @@ export function build({ quality, model }) {
     S.slab(94, 0.04, 50, MAT.gravel, 320, 0.15, -187);
     if (L.gensets > 20) S.slab(94, 0.04, 50, MAT.gravel, 320, 0.15, 38);
     S.slab(42, 0.04, 68, MAT.gravel, 397, 0.15, -103);
+    // Standby sets at their published size (10/30/2026 hardware audit): a 14.0 x 3.6 x 4.1 m enclosure on a 0.9 m sub-base
+    // tank (surplusrecord-cummins-dqkan-enclosed, surplusrecord-cummins-c3000d6eb), each with the campus's own 2.5 MVA
+    // pad-mount (UNITSUB) beside it as its step-up transformer, 4.4 m between sets at the 8 m row pitch.
     const genset = new Builder();
-    genset.slab(13, 0.4, 3.8, MAT.concrete, 0, 0, 0);
-    rslab(genset, 12.2, 2.9, 3, MAT.beige, 0, 0.4, 0, 0, 0.06);
-    for (let x = -5.8; x <= 5.8; x += 0.8) { genset.slab(0.12, 2.8, 0.08, MAT.beige, x, 0.45, 1.53); genset.slab(0.12, 2.8, 0.08, MAT.beige, x, 0.45, -1.53); }
-    genset.slab(3.2, 1.3, 2.8, MAT.steel, 4.3, 3.3, 0);                       // radiator housing
-    for (const dz of [-0.7, 0.7]) genset.cyl(0.62, 0.1, MAT.fan, 4.3, 4.62, dz, 18);
-    genset.cylX(0.45, 2.6, MAT.darkSteel, -2.5, 3.8, 0, 14);                  // silencer
-    genset.cyl(0.26, 2.8, MAT.darkSteel, -1.2, 4.6, 0, 12);                  // stack
-    genset.slab(1.2, 1.8, 1.6, MAT.ansi61, -7.4, 0.4, 0);                    // step-up transformer
-    const gensetMx = [];
-    for (const blockZ of [-205, 20]) for (let c = 0; c < 4; c++) for (let r = 0; r < 5; r++) if (gensetMx.length < Math.min(40, L.gensets)) gensetMx.push(mtx(290 + c * 21, 0.15, blockZ + r * 8));
+    genset.slab(15, 0.4, 4.2, MAT.concrete, 0, 0, 0);
+    genset.slab(10.8, 0.9, 3.5, MAT.darkSteel, -1.6, 0.4, 0);                // sub-base tank
+    rslab(genset, 14, 4.1, 3.6, MAT.beige, 0, 1.3, 0, 0, 0.06);
+    for (let x = -6.6; x <= 6.6; x += 0.8) { genset.slab(0.12, 4.0, 0.08, MAT.beige, x, 1.35, 1.83); genset.slab(0.12, 4.0, 0.08, MAT.beige, x, 1.35, -1.83); }
+    genset.slab(3.0, 1.1, 3.2, MAT.steel, 5.4, 5.4, 0);                       // radiator housing
+    for (const dz of [-0.75, 0.75]) genset.cyl(0.62, 0.1, MAT.fan, 5.4, 6.52, dz, 18);
+    genset.cylX(0.5, 3.0, MAT.darkSteel, -2.8, 6.0, 0, 14);                   // silencer
+    genset.cyl(0.26, 1.4, MAT.darkSteel, -4.05, 6.9, 0, 12);                  // stack
+    const gensetMx = gensetSlots(L).map(([x, z]) => mtx(x, 0.15, z));
     scene.add(authoredCampus ? campusCatalogInstances('GENSET',gensetMx) : genset.instance(gensetMx));
-    // fuel farm
-    const tankMx = [[], []];
-    for (let i = 0; i < 6; i++) {
-      const x = 390 + (i % 2) * 14, z = -120 + Math.floor(i / 2) * 18;
-      S.slab(12, 0.4, 16, MAT.concreteDark, x, 0.15, z);
-      if (authoredCampus) { tankMx[i % 2].push(mtx(x, 0.55, z)); continue; }
-      for (const dz of [-3.5, 3.5]) S.slab(1.2, 1.4, 5, MAT.concrete, x, 0.5, z + dz);
-      S.cylZ(2.2, 13.5, MAT.white, x, 4.0, z, 24);
-    }
+    const stepUpMx = gensetSlots(L).map(([x, z]) => mtx(x - 9.6, 0.15, z, -Math.PI / 2));
+    if (authoredCampus) scene.add(campusCatalogInstances('UNITSUB', stepUpMx));
+    else stepUpMx.forEach(m => { const p = new THREE.Vector3().setFromMatrixPosition(m); S.slab(2.5, 2.2, 1.85, MAT.ansi61, p.x, 0.15, p.z); });
+    // fuel farm: 50,000 gal tanks (Ø3.66 m, the UL 142 limit, ≈18.3 m long), as many as the 48 hours need, up to eight
+    const tankMx = [[], []], tanks = fuelTankSlots(Y.fuelTanksDrawn);
+    tanks.forEach(([x, z], i) => {
+      S.slab(7, 0.4, 22, MAT.concreteDark, x, 0.15, z);
+      if (authoredCampus) { tankMx[i % 2].push(mtx(x, 0.55, z)); return; }
+      for (const dz of [-5.6, 0, 5.6]) S.slab(1.0, 1.25, 4, MAT.concrete, x, 0.55, z + dz);
+      S.cylZ(1.83, 17.3, MAT.white, x, 0.55 + 3.08, z, 24);
+    });
     if (authoredCampus) {
-      // Blender double-wall tanks (ladder and platform on one per pair) and a supply/return manifold to the polishing skid
+      // Blender double-wall tanks (ladder and platform on one per pair) and a supply/return manifold to the polishing skid,
+      // run in the aisle between the second and third columns, under the tanks to each one's middle
       scene.add(campusCatalogInstances('FUEL_TANK_ACCESS', tankMx[0], { cast: true }), campusCatalogInstances('FUEL_TANK', tankMx[1], { cast: true }));
-      for (const [dx, y] of [[-0.35, 0.75], [0.35, 1.05]]) {
-        N.strut([397 + dx, y, -84], [397 + dx, y, -140], 0.11, MAT.steel, 8);
-        for (let r = 0; r < 3; r++) for (const tx of [390, 404]) N.strut([tx + (tx < 397 ? 2.3 : -2.3), y, -120 + r * 18 + dx * 4], [397 + dx, y, -120 + r * 18 + dx * 4], 0.07, MAT.steel, 8);
+      const mx = FUEL_MANIFOLD_X;
+      for (const [dx, y] of [[-0.35, 1.25], [0.35, 1.55]]) {
+        N.strut([mx + dx, y, Math.max(...tanks.map(t => t[1])) + .5], [mx + dx, y, -140], 0.11, MAT.steel, 8);
+        for (const [tx, tz] of tanks) N.strut([tx, y, tz + dx * 4], [mx + dx, y, tz + dx * 4], 0.07, MAT.steel, 8);
       }
+      for (const [dz, y] of [[0, 1.25], [-.7, 1.55]]) { N.strut([FUEL_MANIFOLD_X + (dz ? .35 : -.35), y, -140 + dz], [403 + dz, y, -140 + dz], 0.11, MAT.steel, 8); N.strut([403 + dz, y, -140 + dz], [403 + dz, y, -143.4], 0.11, MAT.steel, 8); }
     }
     S.slab(6, 2.4, 3, MAT.steel, 405, 0.15, -145);                             // fuel polishing skid
     // standby flow: generators to the MV network (dim, slow)
@@ -520,7 +529,8 @@ export function build({ quality, model }) {
   for (let x = -2.8; x <= 2.8; x += 0.7) bessBox.slab(0.1, 2.5, 0.06, MAT.white, x, 0.35, 1.25);
   for (const x of [-3.2, 3.2]) bessBox.slab(0.4, 1.8, 1.8, MAT.darkSteel, x, 0.6, 0);
   const bessMx = [];
-  for (let c = 0; c < 5; c++) for (let r = 0; r < 4; r++) if (bessMx.length < Math.min(20, Math.max(2, Math.ceil(L.bessMWh / 2)))) bessMx.push(mtx(-335 + c * 9, 0.15, 55 + r * 14));
+  // 20 ft containers at ≈6.25 MWh each, as many as the energy needs, up to twenty (campus-layout.js yardCounts)
+  for (let c = 0; c < 5; c++) for (let r = 0; r < 4; r++) if (bessMx.length < Y.bessBoxesDrawn) bessMx.push(mtx(-335 + c * 9, 0.15, 55 + r * 14));
   scene.add(authoredCampus ? campusCatalogInstances('BESS',bessMx) : bessBox.instance(bessMx));                  // the group itself: adding its meshes one by one skips every other one
   if (batteryYard) {
     S.slab(145, 0.04, 124, MAT.gravel, 350, 0.15, -154);

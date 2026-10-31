@@ -315,7 +315,8 @@ export function build({ quality, model }) {
 
   // ---------- site, slab, walls (section cut) ----------
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({color:0x05070a,roughness:.88,metalness:.02})); ground.name='Hall dark studio surround'; ground.rotation.x = -Math.PI / 2; ground.position.y = -0.35; ground.receiveShadow = true; scene.add(ground);   // below the site pad, never flush with it
-  S.slab(X1 - X0 + 20, 0.3, Z1 - Z0 + 14, new THREE.MeshStandardMaterial({color:0x131a22,roughness:.52,metalness:.15}), -5, -0.3, 0);
+  // the site pad reaches 22 m west of the wall, under the two columns of unit substations (power blocks below)
+  S.slab(X1 - X0 + 32, 0.3, Z1 - Z0 + 14, new THREE.MeshStandardMaterial({color:0x131a22,roughness:.52,metalness:.15}), (X0 - 22 + X1 + 10) / 2, -0.3, 0);
   const hallFloor=new THREE.MeshStandardMaterial({color:0x343e49,roughness:.3,metalness:.2,envMapIntensity:.85});
   S.slab(X1 - X0, 0.35, Z1 - Z0, hallFloor, (X0 + X1) / 2, -0.2, 0);                 // floor slab
   const cut = MAT.concrete, cutTop = glowMat('#d9dde2', 0.9);
@@ -336,48 +337,81 @@ export function build({ quality, model }) {
   const wallTrim = new THREE.MeshStandardMaterial({ color: 0x515f6b, roughness: .48, metalness: .45 });
   for (let x = X0 + 1.5; x < X1; x += 3) N.box(.026, WALL_H - .35, .028, wallTrim, x, WALL_H / 2, Z0 + .012);
   N.box(X1 - X0, .17, .034, wallTrim, (X0 + X1) / 2, .16, Z0 + .015);
-  // exterior louvers on the west wall of the electrical room
-  for (let y = 1.6; y < 3.0; y += 0.2) N.box(0.08, 0.05, 8, MAT.darkSteel, X0 - 0.35, y, 6);
 
-  // ---------- unit substation outside the west wall ----------
-  const usX = -42, usZ = -10;
-  S.slab(6, 0.3, 6, MAT.concrete, usX, 0, usZ);
-  if (hasHallFinish()) {
-    // Close-coupled secondary unit substation (representative; see build-hall-finish.py): enclosed MV
-    // primary cabinet, liquid-filled tank with four radiator banks, enclosed LV throat flanged to the duct.
-    scene.add(hallFinishInstances('HALL_UNITSUB', [mtx(usX, 0, usZ)]));
-    S.box(5.67, 0.5, 0.6, busway, usX + 4.565, 2.2, usZ);                              // bus duct, throat flange to the wall
-    // the 34.5 kV feeder arrives underground and rises through the conduit into the primary cabinet
-    flows.push(flow([[usX - 4.2, -0.2, usZ + .4], [usX - 2.35, -0.2, usZ + .4], [usX - 2.35, 1.1, usZ + .4], [usX - 1.7, 1.1, usZ + .4]], 'mv', { count: 6, speed: 1.5, size: 0.11, trailR: 0.03, audit: { within: [[usX - 4.5, -0.35, usZ - 1, usX - 2, 0.01, usZ + 1]], why: 'the 34.5 kV feeder arrives buried in the site slab' } }));
-  } else {
-    S.slab(2.6, 2.3, 2.4, MAT.ansi61, usX, 0.3, usZ);
-    for (let f = 0; f < 9; f++) { N.slab(0.05, 1.6, 0.7, MAT.ansi61, usX - 1.1 + f * 0.27, 0.6, usZ - 1.55); N.slab(0.05, 1.6, 0.7, MAT.ansi61, usX - 1.1 + f * 0.27, 0.6, usZ + 1.55); }
-    for (const dz of [-0.7, 0, 0.7]) insulator(N, usX - 0.9, 2.6, usZ + dz, 0.6, 0.08, MAT.porcelain, { sheds: 4 });
-    S.slab(1.2, 0.8, 1.6, MAT.ansi61, usX + 1.6, 1.4, usZ);                            // LV throat
-    S.box(5.6, 0.5, 0.6, busway, usX + 4.6, 2.2, usZ);                                   // bus duct to the wall
-    flows.push(flow([[usX - 4.2, -0.2, usZ + .4], [usX - 2.35, -0.2, usZ + .4], [usX - 2.35, 1.1, usZ + .4], [usX - 1.7, 1.1, usZ + .4]], 'mv', { count: 6, speed: 1.5, size: 0.11, trailR: 0.03, audit: { within: [[usX - 4.5, -0.35, usZ - 1, usX - 2, 0.01, usZ + 1]], why: 'the 34.5 kV feeder arrives buried in the site slab' } }));
+  // ---------- power room: the A side's power blocks (hall-slice.js; 10/30/2026 hardware audit) ----------
+  // One block feeds the A busway runs of 16 racks (two groups, ≈2.1 MW at 131 kW): a 2.5 MVA unit substation outside the
+  // west wall, then in one lineup a four-section 480 V switchboard, eight battery cabinets, two UPS modules, a 480 → 415 V
+  // transformer and a 415 V panel whose feeders leave overhead for the rows. Twelve blocks carry the 192 racks once (the
+  // A side); the B runs are fed from a mirror room beyond the back wall, not drawn. Lineups face the front (+z), their
+  // fronts on one line, 2.96 m apart: aisles of 1.46 m in front of the 1.5 m-deep sections (NEC 110.26 asks 0.9-1.2 m
+  // of working space at 480 V). Section sizes: Eaton Magnum DS (eaton-magnum-ds-dg019004en), Liebert EXL S1 1,200 kVA
+  // (vertiv-liebert-exl-s1-site-planning), Vertiv HPL P1 (vertiv-hpl-p1); the transformer cabinet is representative.
+  const BLK = { x0: -31.9, z0: -16.5, pitch: 2.96 };
+  const blockZ = k => BLK.z0 + k * BLK.pitch, blockFront = k => blockZ(k) + .75;
+  // the lineup, west to east: [kind, count, width, height, depth]; on 800 V DC the UPS modules are solid-state
+  // transformers (size not public), the batteries sit on the DC bus and no 480 → 415 V transformer is needed
+  const LINEUP = dc
+    ? [['swgr', HALL_SLICE.blockSwgr, .9, 2.3, 1.5], ['batt', HALL_SLICE.blockBatt, .6, 2.0, 1.1], ['ups', HALL_SLICE.blockUps, 1.1, 2.3, 1.0], ['panel', HALL_SLICE.blockPanel, .9, 2.3, 1.5]]
+    : [['swgr', HALL_SLICE.blockSwgr, .9, 2.3, 1.5], ['batt', HALL_SLICE.blockBatt, .6, 2.0, 1.1], ['ups', HALL_SLICE.blockUps, 2.654, 2.009, .914], ['xfmr', HALL_SLICE.blockXfmr, 2.4, 2.3, 1.5], ['panel', HALL_SLICE.blockPanel, .9, 2.3, 1.5]];
+  const slotX = {}; { let x = BLK.x0; for (const [kind, n, w] of LINEUP) { slotX[kind] = { x0: x, n, w }; x += n * w; } slotX.end = x; }
+  const panelX = slotX.panel.x0 + slotX.panel.w / 2, upsX = i => slotX.ups.x0 + (i + .5) * slotX.ups.w;
+  const blocks = Array.from({ length: HALL_SLICE.blocks }, (_, k) => ({ k, z: blockZ(k), front: blockFront(k),
+    us: { x: k % 2 ? -50 : -42, z: blockZ(k) } }));                // unit substations in two columns, alternating
+  // ---------- unit substations outside the west wall ----------
+  const feederAudit = { within: [] };
+  const busDuct = MAT.alu.clone(); busDuct.name = 'Low-voltage bus duct';   // the 480 V flows ride inside it
+  const feederCable = MAT.black.clone(); feederCable.name = 'Feeder cable bundle';   // the 415 V feeders ride inside it
+  const DUCT_Y = 2.2, DUCT_IN_Y = 2.9, DUCT_RISE_X = X0 - 1.0;   // the duct rises outside the wall, so it crosses the room's west aisle at 2.65 m
+  for (const { us, z } of blocks) {
+    const throatX = us.x + 1.74;
+    S.slab(5.8, 0.3, 5.8, MAT.concrete, us.x, 0, us.z);
+    if (hasHallFinish()) scene.add(hallFinishInstances('HALL_UNITSUB', [mtx(us.x, 0, us.z)]));
+    else {
+      S.slab(2.6, 2.3, 2.4, MAT.ansi61, us.x, 0.3, us.z);
+      for (let f = 0; f < 9; f++) { N.slab(0.05, 1.6, 0.7, MAT.ansi61, us.x - 1.1 + f * 0.27, 0.6, us.z - 1.55); N.slab(0.05, 1.6, 0.7, MAT.ansi61, us.x - 1.1 + f * 0.27, 0.6, us.z + 1.55); }
+      for (const dz of [-0.7, 0, 0.7]) insulator(N, us.x - 0.9, 2.6, us.z + dz, 0.6, 0.08, MAT.porcelain, { sheds: 4 });
+      S.slab(1.2, 0.8, 1.6, MAT.ansi61, us.x + 1.6, 1.4, us.z);                            // LV throat
+    }
+    // bus duct: out of the throat, up beside the wall, through it at 2.9 m and over the west aisle into the top of the
+    // block's main switchgear section
+    const mainX = slotX.swgr.x0 + slotX.swgr.w / 2;
+    S.box(DUCT_RISE_X - throatX + .3, 0.5, 0.6, busDuct, (throatX + DUCT_RISE_X + .3) / 2, DUCT_Y, z);
+    S.box(0.6, DUCT_IN_Y - DUCT_Y, 0.6, busDuct, DUCT_RISE_X, (DUCT_Y + DUCT_IN_Y) / 2, z);
+    S.box(mainX + .3 - DUCT_RISE_X + .3, 0.5, 0.6, busDuct, (DUCT_RISE_X - .3 + mainX + .3) / 2, DUCT_IN_Y, z);
+    S.box(0.5, DUCT_IN_Y - .25 - 2.3, 0.5, busDuct, mainX, (2.3 + DUCT_IN_Y - .25) / 2, z);   // throat into the section roof
+    N.box(.04, .8, .9, MAT.darkSteel, X0 - .32, DUCT_IN_Y, z);                                  // wall sleeve flange
+    for (let u = throatX + 1.6; u < DUCT_RISE_X - .6; u += 2.6) {                              // strut supports
+      for (const dz of [-.35, .35]) N.box(.05, DUCT_Y - .25, .05, MAT.galv, u, (DUCT_Y - .25) / 2, z + dz);
+      N.box(.08, .05, .84, MAT.galv, u, DUCT_Y - .275, z);
+    }
+    for (const dz of [-.35, .35]) N.box(.05, DUCT_IN_Y - .25, .05, MAT.galv, DUCT_RISE_X - .45, (DUCT_IN_Y - .25) / 2, z + dz);
+    // the 34.5 kV feeder arrives buried in the site slab and rises into the primary cabinet
+    flows.push(flow([[us.x - 4.2, -0.2, us.z + .4], [us.x - 2.35, -0.2, us.z + .4], [us.x - 2.35, 1.1, us.z + .4], [us.x - 1.7, 1.1, us.z + .4]], 'mv', { count: 4, speed: 1.5, size: 0.11, trailR: 0.03, audit: { within: [[us.x - 4.5, -0.35, us.z - 1, us.x - 2, 0.01, us.z + 1]], why: 'the 34.5 kV feeder arrives buried in the site slab' } }));
+    // 480 V (DC: medium voltage) out of the throat, along the duct into the main section
+    flows.push(flow([[throatX, DUCT_Y, z], [DUCT_RISE_X, DUCT_Y, z], [DUCT_RISE_X, DUCT_IN_Y, z], [mainX, DUCT_IN_Y, z], [mainX, 2.3, z]], dc ? 'mv' : 'lv', { count: 8, speed: 2.4, size: 0.1, trailR: 0.03 }));
   }
 
   // ---------- electrical room ----------
   // rounded cabinet: a smooth painted body (merged into S, one draw call per material) plus a flat
   // textured front panel held a hair proud of the body so the two never go coplanar.
-  // With the campus catalog loaded, switchgear, UPS and battery rows use its true-size sections (front +Z, origin
-  // at the floor centre), which carry their own doors, cubicles, displays, plinths and handles, so nothing is
-  // stretched and no painted panel or seam trim is needed. Other sizes (the taller DC solid-state transformer)
-  // keep the stretched cabinet with its textured front.
+  // With the campus catalog loaded, switchgear, UPS, battery and transformer sections use its true-size assets (front +Z,
+  // origin at the floor centre), which carry their own doors, cubicles, displays, plinths and handles, so nothing is
+  // stretched and no painted panel or seam trim is needed; every lineup's sections of one kind share one instanced group.
+  // Other sizes (the DC solid-state transformer) keep the stretched cabinet with its textured front.
   // (each section is inset a few millimetres, a different amount per kind, so neighbouring side walls and the
   // row ends that line up across rows never share a plane)
-  const TRUE_SIZE = { swgr: ['HALL_SWGR_SECTION', .9, 2.3, 1.5, .010], ups: ['HALL_UPS', 1.1, 2.0, 1.0, .014], batt: ['HALL_BATT', .6, 2.0, .8, .006] };
-  const cabinetRow = (n, w, h, d, tex, x0, z, facing = 1) => {
+  const TRUE_SIZE = { swgr: ['HALL_SWGR_SECTION', .9, 2.3, 1.5, .010], panel: ['HALL_SWGR_SECTION', .9, 2.3, 1.5, .010], ups: ['HALL_UPS', 2.654, 2.009, .914, .014],
+    batt: ['HALL_BATT', .6, 2.0, 1.1, .006], xfmr: ['HALL_LV_XFMR', 2.4, 2.3, 1.5, .012] };
+  const trueSize = new Map();
+  const cabinetRow = (kind, n, w, h, d, tex, x0, z, facing = 1) => {
     const bw = n * w;
-    const kind = tex === TEX.swgr ? 'swgr' : tex === TEX.ups && !dc ? 'ups' : tex === TEX.batt ? 'batt' : null;
-    const section = kind && TRUE_SIZE[kind];
+    const section = (kind !== 'ups' || !dc) && TRUE_SIZE[kind];
     if (hasCampusCatalog() && section && section[1] === w && section[2] === h && section[3] === d) {
-      const g = campusCatalogInstances(section[0], Array.from({ length: n }, (_, i) => mtx(x0 + (i + .5) * w, 0, z, facing < 0 ? Math.PI : 0).scale(new THREE.Vector3((w - section[4]) / w, 1, 1))));
-      g.userData.trueSizeSection = kind; scene.add(g);
+      if (!trueSize.has(section[0])) trueSize.set(section[0], []);
+      for (let i = 0; i < n; i++) trueSize.get(section[0]).push(mtx(x0 + (i + .5) * w, 0, z, facing < 0 ? Math.PI : 0).scale(new THREE.Vector3((w - section[4]) / w, 1, 1)));
       return { x0, bw, h, z };
     }
-    const sideColor = tex === TEX.swgr || (tex === TEX.cdu && !air) || (tex === TEX.ups && dc) ? 0xc3c7ca : 0x2b2f35;
+    const sideColor = kind === 'swgr' || kind === 'panel' || kind === 'xfmr' || (kind === 'ups' && dc) ? 0xc3c7ca : 0x2b2f35;
     const bodyMat = new THREE.MeshStandardMaterial({ color: sideColor, roughness: 0.55, metalness: 0.22 });
     if(hasCampusCatalog()) {
       const matrices=Array.from({length:n},(_,i)=>mtx(x0+(i+.5)*w,0,z,facing<0?Math.PI:0).scale(new THREE.Vector3(w-.025,h-.02,d-.05)));
@@ -408,30 +442,22 @@ export function build({ quality, model }) {
     return { x0, bw, h, z };
   };
   const TEX = { swgr: frontTex('swgr'), ups: frontTex(dc ? 'sst' : 'ups'), batt: frontTex('batt'), cdu: frontTex(air ? 'inrow' : 'cdu'), rack: frontTex(nvl ? 'rack' : 'rackH100'), net: frontTex('net'), storage: frontTex('storage'), cpu: frontTex('cpu') };
-  cabinetRow(HALL_SLICE.switchgear, 0.9, 2.3, 1.5, TEX.swgr, -33.5, -15.6);                                 // 480 V switchgear against the back wall
-  const upsH = dc ? 2.3 : 2.0;
-  for (const x0 of [-33.5, -29.6, -25.7]) cabinetRow(HALL_SLICE.upsPerLineup, 1.1, upsH, 1.0, TEX.ups, x0, -6.5);                  // hall-slice.js: three line-ups of three
-  cabinetRow(HALL_SLICE.batteriesPerRow, 0.6, 2.0, 0.8, TEX.batt, -33.5, 1.5); cabinetRow(HALL_SLICE.batteriesPerRow, 0.6, 2.0, 0.8, TEX.batt, -33.5, 5.5, -1);
-  // cable ladder over the gear: two rails and open rungs (not a solid pan), carrying bundled feeder cable;
-  // bus riser from the UPS to the ceiling
-  N.box(12.6, 0.25, 0.04, MAT.galv, -27.2, 3.42, -15.5); N.box(12.6, 0.25, 0.04, MAT.galv, -27.2, 3.42, -14.9);
-  for (let x = -27.2 - 6.2; x <= -27.2 + 6.2; x += 0.55) N.box(0.05, 0.04, 0.6, MAT.galv, x, 3.3, -15.2);
-  bundle(N, [-27.2 - 6.2, 3.32, -15.35], [-27.2 + 6.2, 3.32, -15.35], { n: 10, r: 0.017, spread: 0.11, sag: 0.025, mats: [MAT.black, MAT.darkSteel, MAT.copper], seed: 3 });
-  bundle(N, [-27.2 - 6.2, 3.32, -15.05], [-27.2 + 6.2, 3.32, -15.05], { n: 7, r: 0.015, spread: 0.09, sag: 0.02, mats: [MAT.black, MAT.pipeBlue], seed: 7 });
-  S.box(0.5, 3.6, 0.6, busway, -22.5, 3.8, -6.5);                                       // riser
-  S.box(10.3, 0.5, 0.6, busway, -17.4, 5.6, -6.5);                                      // main busway to the hall
-  // B side of the 2N distribution: its own riser off the UPS line-up and its own main, 0.6 m apart and 0.4 m higher
-  // than A's, so the two never share a support or a crossing
-  S.box(0.5, 4.0, 0.4, busway, -21.9, 4.0, -5.85);                                      // B riser
-  S.box(11.8, 0.3, 0.4, busway, -16.0, 6.0, -5.85);                                     // B main to the hall
-  for (let i = 0; i < 4; i++) N.strut([-20 + i * 2.6, 5.85, -6.5], [-20 + i * 2.6, WALL_H - 0.9, -6.5], 0.02, MAT.darkSteel, 4);
-  // AC: 480 V from the unit substation through switchgear and UPS. DC: medium voltage through switchgear into the SSTs, 800 V DC out
-  flows.push(flow([[X0 - 1.5, 2.2, usZ], [X0 + 0.5, 2.2, usZ], [-33, 2.6, -15.2], [-21, 2.6, -15.2]], dc ? 'mv' : 'lv', { count: 16, speed: 2.4, size: 0.1, trailR: 0.03 }));
-  flows.push(flow([[-21, 2.6, -15.2], [-21, 2.6, -9], [-31.0, 2.6, -7.45], [-31.0, 1.8, -7.45], [-31.0, 1.8, -6.7]], dc ? 'mv' : 'lv', { count: 12, speed: 2.4, size: 0.1, trailR: 0.03 }));   // into the back of the UPS line-up
-  // out of the back of the UPS line-up, along behind it, up and over the last cabinet into the bus riser (it used to run
-  // through the cabinets at floor height)
-  flows.push(flow([[-30.5, 1.8, -6.7], [-30.5, 1.8, -7.3], [-22.5, 1.8, -7.3], [-22.5, upsH + 0.2, -7.3], [-22.5, upsH + 0.2, -6.5], [-22.5, 5.6, -6.5], [-12.2, 5.6, -6.5]], itV, { count: 14, speed: 2.4, size: 0.1, trailR: 0.03 }));
-  flows.push(flow([[-21.9, upsH + 0.2, -5.85], [-21.9, 6.0, -5.85], [-10.1, 6.0, -5.85]], itV, { count: 12, speed: 2.4, size: 0.1, trailR: 0.03 }));   // the B side
+  const texOf = { swgr: TEX.swgr, panel: TEX.swgr, xfmr: TEX.swgr, ups: TEX.ups, batt: TEX.batt };
+  const LINEUP_TRAY_Y = 2.42;
+  for (const { z, front } of blocks) {
+    for (const [kind, n, w, h, d] of LINEUP) cabinetRow(kind, n, w, h, d, texOf[kind], slotX[kind].x0, front - d / 2);
+    // interconnect tray along the lineup roof: switchboard to UPS, UPS to transformer and panel (flows ride in its cables)
+    const x0 = slotX.swgr.x0 + slotX.swgr.w * 1.5, x1 = panelX;
+    for (const dz of [-.2, .2]) N.box(x1 - x0, .08, .03, MAT.galv, (x0 + x1) / 2, LINEUP_TRAY_Y, z + dz);
+    for (let x = x0 + .3; x < x1; x += .6) N.box(.04, .03, .4, MAT.galv, x, LINEUP_TRAY_Y - .04, z);
+    N.box(x1 - x0, .06, .26, feederCable, (x0 + x1) / 2, LINEUP_TRAY_Y, z);
+    for (const x of [x0, x1]) N.box(.2, LINEUP_TRAY_Y - 2.3, .2, feederCable, x, (2.3 + LINEUP_TRAY_Y) / 2, z);
+    if (dc) {
+      flows.push(flow([[x0, 2.3, z], [x0, LINEUP_TRAY_Y, z], [upsX(0), LINEUP_TRAY_Y, z], [upsX(0), 2.3, z]], 'mv', { count: 6, speed: 2.4, size: 0.08, trailR: 0.025 }));
+      flows.push(flow([[upsX(1), 2.3, z], [upsX(1), LINEUP_TRAY_Y, z], [x1, LINEUP_TRAY_Y, z], [x1, 2.3, z]], itV, { count: 6, speed: 2.4, size: 0.08, trailR: 0.025 }));
+    } else flows.push(flow([[x0, 2.3, z], [x0, LINEUP_TRAY_Y, z], [x1, LINEUP_TRAY_Y, z], [x1, 2.3, z]], 'lv', { count: 10, speed: 2.4, size: 0.08, trailR: 0.025 }));
+  }
+  for (const [name, list] of trueSize) { const g = campusCatalogInstances(name, list); g.userData.trueSizeSection = name; scene.add(g); }
 
   // ---------- data hall: three contained pods, six rows ----------
   const rowX0 = -7.2, groups = HALL_SLICE.groups, perGroup = HALL_SLICE.racksPerGroup, RW = 0.6, CW = 0.8, GAP = 0.6;
@@ -446,7 +472,11 @@ export function build({ quality, model }) {
   // of the runway and the busway. Offsets are in meters from the row centerline, toward the rear or the front.
   // 2N power: an A busway over each rack's rear quarter and a B busway over its front quarter, each rack taking one
   // tap from each (rack.js FEED). The fiber runway rides between them over the centerline, 0.8 m higher.
-  const HALL_PLAN = { busRear: .25, busFront: .25, tapX: .12, tcsSupplyRear: .42, tcsReturnRear: .52, tcsDropX: .255, facilityFront: .48 };
+  // Rack loop (10/30/2026 hardware audit): eight racks at ≈2 L/s (qct-qoolrack-gb200: up to 130 L/min) is ≈16 L/s, so the
+  // headers are NPS 5 (Ø141 mm, ≈1.2 m/s) over the first four racks of a group and NPS 4 (Ø114 mm) over the last four, not
+  // the Ø70 mm drawn before (≈4-5.5 m/s); supply and return sit 0.15 m apart so the two clear each other and the A whips.
+  const HALL_PLAN = { busRear: .25, busFront: .25, tapX: .12, tcsSupplyRear: .37, tcsReturnRear: .52, tcsDropX: .255, facilityFront: .48 };
+  const TCS = { y: 2.52, r5: .0705, r4: .057 };
   const busZOf = r => rowZs[r] - facing[r] * HALL_PLAN.busRear, busZBOf = r => rowZs[r] + facing[r] * HALL_PLAN.busFront;
   const rackMx = [], cduMx = [], rowEnds = [];
   rowZs.forEach((z, r) => {
@@ -498,7 +528,7 @@ export function build({ quality, model }) {
     const ports = [];
     rowZs.forEach((z, r) => cduMx.filter(c => c.z === z).forEach(c => {
       for (const dx of [-.15, .15]) ports.push(mtx(c.x + dx, 2.3, c.z + c.f * HALL_PLAN.facilityFront));
-      if (!air) for (const [rear, dx] of [[HALL_PLAN.tcsSupplyRear, -.18], [HALL_PLAN.tcsReturnRear, .18]]) ports.push(mtx(c.x + dx, 2.3, z - facing[r] * rear).scale(new THREE.Vector3(.5, .5, .5)));
+      if (!air) for (const [rear, dx] of [[HALL_PLAN.tcsSupplyRear, -.18], [HALL_PLAN.tcsReturnRear, .18]]) ports.push(mtx(c.x + dx, 2.3, z - facing[r] * rear).scale(new THREE.Vector3(.7, .7, .7)));
     }));
     scene.add(hallFinishInstances('CDU_PORT', ports));
   } else {
@@ -543,45 +573,103 @@ export function build({ quality, model }) {
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.25, .31), new THREE.MeshStandardMaterial({ map: signMap, roughness: .5 }));
     sign.rotation.y = Math.PI / 2; sign.position.set(rowX1 + .05, 2.12, zc); scene.add(sign);
   }
-  // overhead busway per row with tap-off boxes and drops
+  // ---------- overhead busway: one run a side over every group of eight racks (10/30/2026 hardware audit) ----------
+  // A run carries one group, 8 × 131 kW ≈ 1,540 A at 415 V (pf 0.95), inside a 1,600 A copper plug-in busway, drawn at
+  // Square D's I-Line II size for that rating, 6.7 × 5.9 in (squared-iline2-osp0094). Each run is end-fed over the
+  // group's coolant unit from a feeder cable in the row's tray above it; the tray rides 0.3 m clear below the fiber runway
+  // (BICSI). A runs come from the power room's blocks over the partition, B runs from the B room beyond the back wall.
+  // Each rack takes a multi-circuit tap-off a side with one whip per power shelf (bizlink-nvl72-whip): four a side for
+  // GB200/GB300, two for Vera Rubin, one cord for a DGX H100 rack (hall-slice.js whipsPerSide).
+  const BUS = { y: 3.5, w: .17, h: .15 }, TRAY_Y = 3.92, TRUNK_Y = 4.4, B_TRUNK_Y = 4.9, A_TRUNK_X = -13.3, B_TRUNK_X = -10.2, A_DROP_X = -9.3, B_DROP_X = -9.7;
+  const whips = HALL_SLICE.whipsPerSide(model.accel), tapAsset = whips === 4 ? 'TAPOFF4' : whips === 2 ? 'TAPOFF2' : 'TAPOFF';
+  const tapW = whips === 1 ? .30 : .14 + .08 * whips, tapUnder = BUS.y - BUS.h / 2, whipTop = tapUnder - .245 - .02;
   const tap = glowMat(dc ? '#d8f04a' : '#ff8a3d', 0.9);
   // Authored tap-off units carry the voltage colour on a label band only (the box itself is grey steel);
-  // joint-pack covers every 3 m and threaded-rod trapeze hangers replace the thin struts. Representative.
-  const tapMx = [], jointMx = [];
-  const tapOff = (x, z) => { if (hasHallFinish()) tapMx.push(mtx(x, 3.39, z)); else N.box(0.22, 0.2, 0.2, tap, x, 3.29, z); };
-  N.box(2.7,.22,.18,busway,-10.85,5.6,-6.5);
-  const busZ0=busZOf(0),busZ1=busZOf(rowZs.length-1);
-  N.box(.18,.22,busZ1-busZ0,busway,-9.5,5.6,(busZ0+busZ1)/2);
-  const busZB0=Math.min(busZBOf(0),-5.85),busZB1=busZBOf(rowZs.length-1);
-  N.box(.18,.22,busZB1-busZB0,busway,-10.1,6.0,(busZB0+busZB1)/2);                     // B cross bus
+  // joint-pack covers at mid-run and threaded-rod trapeze hangers that also carry the feeder tray. Representative.
+  const tapMx = new Map(), jointMx = [];
+  const tapOff = (x, z, asset = tapAsset) => {
+    if (!hasHallFinish()) { N.box(asset === tapAsset ? tapW : .3, 0.2, 0.15, tap, x, tapUnder - .1, z); return; }
+    if (!tapMx.has(asset)) tapMx.set(asset, []);
+    tapMx.get(asset).push(mtx(x, tapUnder, z));
+  };
+  const groupX = gI => rowX0 + gI * (CW + perGroup * RW + GAP);
+  // a cable ladder along one axis, rails and rungs, with its feeder cables lying on the rungs
+  const ladder = (a, b, width, cable = true) => {
+    const [ax, ay, az] = a, [bx, , bz2] = b, alongX = Math.abs(bx - ax) > Math.abs(bz2 - az), len = alongX ? Math.abs(bx - ax) : Math.abs(bz2 - az);
+    if (len < .05) return;
+    const cx = (ax + bx) / 2, cz = (az + bz2) / 2;
+    for (const s of [-1, 1]) alongX ? N.box(len, .08, .025, MAT.galv, cx, ay + .01, cz + s * width / 2) : N.box(.025, .08, len, MAT.galv, cx + s * width / 2, ay + .01, cz);
+    for (let t = .3; t < len; t += .6) alongX ? N.box(.04, .025, width, MAT.galv, Math.min(ax, bx) + t, ay - .04, cz) : N.box(width, .025, .04, MAT.galv, cx, ay - .04, Math.min(az, bz2) + t);
+    if (cable) alongX ? N.box(len, .05, width * .6, feederCable, cx, ay, cz) : N.box(width * .6, .05, len, feederCable, cx, ay, cz);
+  };
+  const runs = [];                                     // every busway run: what the marks and the plan record read
   rowZs.forEach((z, r) => {
-    for (const [side, bz, crossX, crossY] of [['A', busZOf(r), -9.5, 5.6], ['B', busZBOf(r), -10.1, 6.0]]) {
-    S.box(rowX1 - rowX0 + 5, 0.22, 0.18, busway, (rowX0 + rowX1) / 2 - 2.5, 3.5, bz);
-    if (hasHallFinish()) {
-      // joints and trapezes at rack-group gaps and every fifth rack boundary, clear of the tap-offs
-      const gaps = [rowX0 - 2.5, rowX0 - .3];
-      for (let gI = 0; gI < groups; gI++) { const gx = rowX0 + gI * (CW + perGroup * RW + GAP); gaps.push(gx + CW + 3 * RW, gx + CW + perGroup * RW + GAP / 2); }
-      gaps.forEach((x, i) => {
-        if (x < rowX1 - .1) jointMx.push(mtx(x, 3.5, bz));
-        for (const dz of [-.14, .14]) N.strut([x + .09, 3.37, bz + dz], [x + .09, WALL_H - 0.9, bz + dz], 0.008, MAT.galv, 6);
-        N.box(.04, .035, .34, MAT.galv, x + .09, 3.37, bz);
+    for (const [side, bz] of [['A', busZOf(r)], ['B', busZBOf(r)]]) {
+      const dropX = side === 'A' ? A_DROP_X : B_DROP_X;
+      // the row's feeder tray over its busway, from the drop at the row end to the last group's end feed
+      ladder([dropX, TRAY_Y, bz], [groupX(groups - 1) + .25, TRAY_Y, bz], .24);
+      N.box(.24, side === 'A' ? TRUNK_Y - TRAY_Y : B_TRUNK_Y - TRAY_Y, .16, feederCable, dropX, ((side === 'A' ? TRUNK_Y : B_TRUNK_Y) + TRAY_Y) / 2, bz);   // the drop to the tray
+      for (let gI = 0; gI < groups; gI++) {
+        const gx = groupX(gI), xs = gx + .5, xe = gx + CW + perGroup * RW + (side === 'A' && gI === groups - 1 ? (rowX1 + .45 + .35) - (gx + CW + perGroup * RW) : 0);
+        S.box(xe - xs, BUS.h, BUS.w, busway, (xs + xe) / 2, BUS.y, bz);
+        // end-feed box over the coolant unit, its feeder entering through the roof from the tray
+        N.box(.5, .48, .32, MAT.darkSteel, gx + .25, BUS.y + .12, bz);
+        N.box(.2, TRAY_Y - (BUS.y + .36), .12, feederCable, gx + .25, (TRAY_Y + BUS.y + .36) / 2, bz);
+        N.box(.02, BUS.h + .02, BUS.w + .02, MAT.darkSteel, xe + .01, BUS.y, bz);                       // end cap
+        if (hasHallFinish()) jointMx.push(mtx(gx + CW + 4 * RW, BUS.y, bz).scale(new THREE.Vector3(1, .19 / .25, (BUS.w + .04) / .21)));
+        // two trapeze hangers per run: rods to the roof steel, a strut under the busway and one under the tray
+        for (const hx of [xs + .9, xe - .9]) {
+          for (const dz of [-.14, .14]) N.strut([hx, BUS.y - BUS.h / 2 - .03, bz + dz], [hx, WALL_H - 0.9, bz + dz], 0.008, MAT.galv, 6);
+          N.box(.04, .035, .34, MAT.galv, hx, BUS.y - BUS.h / 2 - .03, bz);
+          N.box(.04, .03, .34, MAT.galv, hx, TRAY_Y - .07, bz);
+        }
+        runs.push({ side, r, g: gI, z: bz, x0: gx, from: xs, to: xe });
+        // the feeder into this run's end feed, then along the run
+        const feedPath = side === 'A'
+          ? (() => { const b = blocks[Math.floor((r * groups + gI) / 2)], tx = panelX;
+            return [[tx, 2.3, b.z], [tx, TRUNK_Y, b.z], [A_TRUNK_X, TRUNK_Y, b.z], [A_TRUNK_X, TRUNK_Y, bz], [dropX, TRUNK_Y, bz], [dropX, TRAY_Y, bz], [gx + .25, TRAY_Y, bz], [gx + .25, BUS.y + .12, bz]]; })()
+          : [[B_TRUNK_X, B_TRUNK_Y, Z0 - .3], [B_TRUNK_X, B_TRUNK_Y, bz], [dropX, B_TRUNK_Y, bz], [dropX, TRAY_Y, bz], [gx + .25, TRAY_Y, bz], [gx + .25, BUS.y + .12, bz]];
+        const feed = flow(feedPath, itV, { count: 8, speed: 2.4, size: 0.07, trailR: 0.02, trailK: 0.25,
+          ...(side === 'B' ? { audit: { within: [[B_TRUNK_X - .5, B_TRUNK_Y - .4, Z0 - .5, B_TRUNK_X + .5, B_TRUNK_Y + .4, Z0 + .6]], why: 'enters through the back-wall sleeve from the B power room, which is not drawn' } } : {}) });
+        feed.group.userData.busFeeder = side; flows.push(feed);
+        flows.push(flow([[gx + .25, BUS.y + .12, bz], [gx + .25, BUS.y, bz], [xe, BUS.y, bz]], itV, { count: 6, speed: 2.2, size: 0.07, trailR: 0.02, trailK: 0.25 }));
+      }
+      // each rack's A tap sits on its left (looking at its front), its B tap on its right, as in rack.js; its whips drop
+      // side by side onto the rack roof, one per power shelf
+      const tx = k => k.x + (side === 'A' ? -1 : 1) * k.f * HALL_PLAN.tapX;
+      const whipX = k => whips === 1 ? [tx(k)] : Array.from({ length: whips }, (_, i) => tx(k) + (i - (whips - 1) / 2) * .08);
+      rackMx.filter(k => k.z === z).forEach(k => {
+        tapOff(tx(k), bz);
+        for (const wx of whipX(k)) N.strut([wx, hasHallFinish() ? whipTop : tapUnder - .2, bz], [wx, 2.3, bz], hasHallFinish() ? 0.011 : 0.016, dropCable, 6);
       });
-      N.box(.02, .24, .2, MAT.darkSteel, rowX1 + .005, 3.5, bz);                          // end cap
-    } else for (let x = rowX0 + 0.3; x < rowX1; x += 2 * RW) N.strut([x, 3.6, bz], [x, WALL_H - 0.9, bz], 0.012, MAT.darkSteel, 4);
-    // each rack's A tap sits on its left (looking at its front), its B tap on its right, as in rack.js
-    const tx = k => k.x + (side === 'A' ? -1 : 1) * k.f * HALL_PLAN.tapX;
-    rackMx.filter(k => k.z === z).forEach(k => { tapOff(tx(k), bz); N.strut([tx(k), hasHallFinish() ? 3.13 : 3.2, bz], [tx(k), 2.3, bz], hasHallFinish() ? 0.012 : 0.018, dropCable, 6); });
-    N.box(.18,crossY-3.5,.18,busway,crossX,(crossY+3.5)/2,bz);
-    flows.push(flow(side === 'A' ? [[-12.2, 5.6, -6.5], [-9.5, 5.6, -6.5], [-9.5, 5.6, bz], [-9.5, 3.5, bz], [rowX1, 3.5, bz]] : [[-10.1, 6.0, -5.85], [-10.1, 6.0, bz], [-10.1, 3.5, bz], [rowX1, 3.5, bz]], itV, { count: 20, speed: 2.2, size: 0.07, trailR: 0.02, trailK: 0.25 }));
-    // Sampled activity down the already modeled tap/drop cables. Particle count
-    // is presentation density; rack count and electrical capacities do not change.
-    rackMx.filter(k=>k.z===z).forEach((k,i)=>{
-      if(i%(quality.mobile?8:4))return;
-      const f=flow([[tx(k),3.5,bz],[tx(k),3.2,bz],[tx(k),2.3,bz]],itV,{count:3,speed:1.4,size:.05,k:2.1,trail:false});
-      f.group.userData.rackPowerDrop=side;flows.push(f);
-    });
+      // Sampled activity down the modeled whips. Particle count is presentation density; rack count and electrical
+      // capacities do not change.
+      rackMx.filter(k=>k.z===z).forEach((k,i)=>{
+        if(i%(quality.mobile?8:4))return;
+        const wx=whipX(k)[0],f=flow([[wx,BUS.y,bz],[wx,whipTop,bz],[wx,2.3,bz]],itV,{count:3,speed:1.4,size:.05,k:2.1,trail:false});
+        f.group.userData.rackPowerDrop=side;flows.push(f);
+      });
     }
   });
+  // the A trunk in the power room's east aisle, gathering every block's feeders (and the spine racks' feeder), and the
+  // B trunk entering through the back wall from the B room, not drawn
+  for (const b of blocks) {
+    N.box(.24, TRUNK_Y - 2.3, .2, feederCable, panelX, (2.3 + TRUNK_Y) / 2, b.z);                                // riser off the panel
+    for (const dx of [-.14, .14]) N.box(.025, TRUNK_Y - 2.3, .06, MAT.galv, panelX + dx, (2.3 + TRUNK_Y) / 2, b.z - .14);
+    ladder([panelX, TRUNK_Y, b.z], [A_TRUNK_X, TRUNK_Y, b.z], .3);
+  }
+  const spineBusZ = 10.25;
+  const aZs = [...blocks.map(b => b.z), ...rowZs.map((_, r) => busZOf(r)), spineBusZ];
+  ladder([A_TRUNK_X, TRUNK_Y, Math.min(...aZs)], [A_TRUNK_X, TRUNK_Y, Math.max(...aZs)], .6);
+  rowZs.forEach((_, r) => ladder([A_TRUNK_X, TRUNK_Y, busZOf(r)], [A_DROP_X, TRUNK_Y, busZOf(r)], .3));
+  const bZs = rowZs.map((_, r) => busZBOf(r));
+  ladder([B_TRUNK_X, B_TRUNK_Y, Z0], [B_TRUNK_X, B_TRUNK_Y, Math.max(...bZs)], .6);
+  rowZs.forEach((_, r) => ladder([B_TRUNK_X, B_TRUNK_Y, busZBOf(r)], [B_DROP_X, B_TRUNK_Y, busZBOf(r)], .3));
+  N.box(.9, .55, .55, MAT.darkSteel, B_TRUNK_X, B_TRUNK_Y, Z0 + .275);              // back-wall sleeve from the B room
+  N.box(1.1, .45, .55, MAT.darkSteel, B_TRUNK_X, B_TRUNK_Y + .62, Z0 + .275);       // its sign plate (electrical-marks.js)
+  // trunk hangers every 3 m
+  for (let z = Math.min(...aZs) + .5; z < Math.max(...aZs); z += 3) for (const dx of [-.34, .34]) N.strut([A_TRUNK_X + dx, TRUNK_Y - .06, z], [A_TRUNK_X + dx, WALL_H - .9, z], .008, MAT.galv, 6);
+  for (let z = Z0 + 1.5; z < Math.max(...bZs); z += 3) for (const dx of [-.34, .34]) N.strut([B_TRUNK_X + dx, B_TRUNK_Y - .06, z], [B_TRUNK_X + dx, WALL_H - .9, z], .008, MAT.galv, 6);
   // fiber runway over the rows and a trunk to the network spine, in neutral grey (representative; real runways are
   // often yellow) so every saturated colour on screen is a keyed one and the moving fiber ribbons stay the brightest.
   const runwayMat = new THREE.MeshStandardMaterial({ color: 0x7d848b, roughness: 0.5, metalness: 0.05 });
@@ -620,10 +708,12 @@ export function build({ quality, model }) {
     f.group.userData.networkPower = kind; flows.push(f);
     networkFeeds.push({ kind, points });
   }
-  const spineBusZ = 10.25, lastSpineX = netItems[CPO_I - 1].x;
-  networkPowerRoute([[-9.5, 5.6, busZ1], [-9.5, 5.6, spineBusZ], [-9.5, 3.5, spineBusZ], [lastSpineX, 3.5, spineBusZ]], .07, 'busway');
+  // the spine racks' busway, end-fed from the A trunk like the rack runs (a feeder in its own ladder, then a drop)
+  const lastSpineX = netItems[CPO_I - 1].x;
+  ladder([A_TRUNK_X, TRUNK_Y, spineBusZ], [-9.5, TRUNK_Y, spineBusZ], .3);
+  networkPowerRoute([[-9.5, TRUNK_Y, spineBusZ], [-9.5, 3.5, spineBusZ], [lastSpineX, 3.5, spineBusZ]], .07, 'busway');
   netItems.slice(0, CPO_I).forEach(it => {
-    tapOff(it.x, spineBusZ);
+    tapOff(it.x, spineBusZ, 'TAPOFF');
     networkPowerRoute([[it.x, 3.5, spineBusZ], [it.x, 2.3, spineBusZ]], .018, 'spine-drop');
   });
   scene.userData.networkPowerFeeds = networkFeeds;
@@ -694,16 +784,16 @@ export function build({ quality, model }) {
   const leafX = rowX1 + 0.45;
   rowZs.forEach((z, r) => {
     const bz = busZOf(r);
-    networkPowerRoute([[rowX1, 3.5, bz], [leafX, 3.5, bz]], .07, 'busway');
-    tapOff(leafX, bz);
+    tapOff(leafX, bz, 'TAPOFF');                       // the row's last A run reaches over the leaf rack
     networkPowerRoute([[leafX, 3.5, bz], [leafX, 2.3, bz]], .018, 'leaf-drop');
   });
   instanced(0.6, 2.3, 1.2, TEX.net, 0x131519, rowZs.map((z, r) => ({ x: leafX, z, f: facing[r] })));
-  if (tapMx.length) {
-    const taps = hallFinishInstances('TAPOFF', tapMx);
+  for (const [asset, list] of tapMx) {
+    const taps = hallFinishInstances(asset, list);
     taps.traverse(o => { if (o.isMesh && o.material.name === 'Voltage label band') { o.material.color.set(dc ? '#d8f04a' : '#ff8a3d'); o.material.emissive.set(dc ? '#d8f04a' : '#ff8a3d'); } });
-    scene.add(taps, hallFinishInstances('BUS_JOINT', jointMx));
+    scene.add(taps);
   }
+  if (jointMx.length) scene.add(hallFinishInstances('BUS_JOINT', jointMx));
   // leaf faceplates: pluggable OSFP modules, fiber pigtails rising into the runway overhead
   tanTabs = multimodeTabKeys(model, leafX, rowZs);
   rowZs.forEach((z, r) => { pluggableFace(leafX, z, facing[r], { forms: bigSwitch ? ['q3400'] : ['qm9700', 'qm9700'], y0: 1.52 }); });
@@ -862,7 +952,7 @@ export function build({ quality, model }) {
   // ASME A13.1-style markers with flow arrows on the headers, risers and CDU drops (cooling-marks.js)
   hallPipeMarks(scene, model, { X0, hdrY, headerEndX, returnRiserZ, cduMx: cduMx.map(c => ({ ...c, z: fwZ(c) })), risers: hasHallFinish() });
   // rack loop from each CDU along its rack group, over the rear of the rack tops (liquid-cooled racks only). Supply and
-  // return run as two parallel headers 0.1 m apart over the rack rears, below and clear of the busway; each rack takes
+  // return run as two parallel headers 0.15 m apart over the rack rears, below and clear of the busway; each rack takes
   // its supply drop on one side and its return on the other, where its two rear manifolds rise to the roof (rack.js).
   const tcsZ = r => ({ supply: rowZs[r] - facing[r] * HALL_PLAN.tcsSupplyRear, ret: rowZs[r] - facing[r] * HALL_PLAN.tcsReturnRear });
   if (!air) rowZs.forEach((z, r) => {
@@ -873,17 +963,21 @@ export function build({ quality, model }) {
       // drops. Facility water terminates separately on the CDU top, at its front.
       const cx=x0+CW/2;
       for(const [lzz,dx,side,mat] of [[zS,-.18,-1,MAT.pipeBlue],[zR,.18,1,MAT.pipeRed]]){
-        coolantPipe([[cx+dx,2.3,lzz],[cx+dx,2.45,lzz],[x1,2.45,lzz]],mat);
+        // NPS 5 up out of the CDU and over the first four racks, a reducer, NPS 4 over the last four
+        const xm=x0+CW+perGroup/2*RW;
+        N.strut([cx+dx,2.3,lzz],[cx+dx,TCS.y,lzz],TCS.r5,mat,12);N.strut([cx+dx,TCS.y,lzz],[xm,TCS.y,lzz],TCS.r5,mat,12);
+        N.strut([xm,TCS.y,lzz],[x1,TCS.y,lzz],TCS.r4,mat,12);N.cylX(TCS.r5+.012,.06,MAT.galv,xm,TCS.y,lzz,12);   // reducer collar
+        coolantAudit.secondary.push([[cx+dx,2.3,lzz],[cx+dx,TCS.y,lzz],[x1,TCS.y,lzz]]);
         for(let k=0;k<perGroup;k++){
           const rx=x0+CW+(k+.5)*RW+side*f*HALL_PLAN.tcsDropX;
-          coolantPipe([[rx,2.45,lzz],[rx,2.28,lzz]],mat,.022,'rackDrops');
+          coolantPipe([[rx,TCS.y,lzz],[rx,2.28,lzz]],mat,.022,'rackDrops');
           N.cyl(.042,.045,MAT.alu,rx,2.315,lzz,8); // representative quick-disconnect collar
         }
-        N.cylX(.046,.035,mat,x1,2.45,lzz,8); // closed manifold end, not an open outlet
+        N.cylX(TCS.r4+.012,.035,mat,x1,TCS.y,lzz,12); // closed manifold end, not an open outlet
       }
       if (r % 2 === 0 && gI % 2 === 0) {
-        flows.push(flow([[x0 + CW / 2 - .18, 2.45, zS], [x1, 2.45, zS]], 'cool', { count: 8, speed: 1.2, size: 0.05, k: 1.6, trail: false }));
-        flows.push(flow([[x1, 2.45, zR], [x0 + CW / 2 + .18, 2.45, zR]], 'warm', { count: 8, speed: 1.2, size: 0.05, k: 1.6, trail: false }));
+        flows.push(flow([[x0 + CW / 2 - .18, TCS.y, zS], [x1, TCS.y, zS]], 'cool', { count: 8, speed: 1.2, size: 0.05, k: 1.6, trail: false }));
+        flows.push(flow([[x1, TCS.y, zR], [x0 + CW / 2 + .18, TCS.y, zR]], 'warm', { count: 8, speed: 1.2, size: 0.05, k: 1.6, trail: false }));
       }
     }
   });
@@ -907,8 +1001,8 @@ export function build({ quality, model }) {
     const { supply: zS, ret: zR } = tcsZ(r);
     for (let gI = 0; gI < groups; gI++) {
       const x0 = rowX0 + gI * (CW + perGroup * RW + GAP), x1 = x0 + CW + perGroup * RW;
-      heatFlows.push(water(flow([[x0 + CW / 2 - .18, 2.45, zS], [x1, 2.45, zS]], 'cool', { count: 6, speed: 1.2, size: 0.1, k: 1.5, trail: false })));
-      heatFlows.push(water(flow([[x1, 2.45, zR], [x0 + CW / 2 + .18, 2.45, zR]], 'warm', { count: 6, speed: 1.2, size: 0.1, k: 1.5, trail: false })));
+      heatFlows.push(water(flow([[x0 + CW / 2 - .18, TCS.y, zS], [x1, TCS.y, zS]], 'cool', { count: 6, speed: 1.2, size: 0.1, k: 1.5, trail: false })));
+      heatFlows.push(water(flow([[x1, TCS.y, zR], [x0 + CW / 2 + .18, TCS.y, zR]], 'warm', { count: 6, speed: 1.2, size: 0.1, k: 1.5, trail: false })));
     }
   });
   // hot air: along each contained aisle, out the end, through the fan wall, back cool (none from all-liquid racks)
@@ -944,7 +1038,7 @@ export function build({ quality, model }) {
   buildBreakout({ model, scene, layer: par, leafX, rowZs, ports: networkPorts.get(`${leafX}:${rowZs[1]}`), racks: rackMx.filter(k => k.z === rowZs[1]), quality, rackDz: RDZ });
   scene.userData.hallCoolant=coolantAudit;
   // the overhead plan the design-rule tests check (design-rules-rack-hall-site.test.ts)
-  scene.userData.hallPlan = { ...HALL_PLAN, rackDepth: RACK.D, busY: 3.5, busHalfDepth: .09, runwayY: HALL_RUNWAY.floorY, runwayHalfWidth: .15, tcsY: 2.45,
+  scene.userData.hallPlan = { ...HALL_PLAN, rackDepth: RACK.D, busY: BUS.y, busHalfDepth: BUS.w / 2, busHalfHeight: BUS.h / 2, runwayY: HALL_RUNWAY.floorY, runwayHalfWidth: .15, tcsY: TCS.y, tcsRadius: TCS.r5, busRuns: runs.length,
     rowX0, rowX1, rows: rowZs.map((z, r) => ({ z, f: facing[r], busZ: busZOf(r), busZB: busZBOf(r), runwayZ: z, ...(air ? {} : { tcsSupplyZ: tcsZ(r).supply, tcsReturnZ: tcsZ(r).ret }) })) };
   // headers leave through the roof to the facility cooling plant
   if (!hasHallFinish()) { S.cyl(0.26, 3, MAT.pipeBlue, X0 + 2, hdrY + 1.4, -16.4, 16); S.cylZ(0.26, 1.6, MAT.pipeRed, X0 + 2.8, hdrY - .7, -15.6, 16); S.cyl(0.26, 3.6, MAT.pipeRed, X0 + 2.8, hdrY + 1.1, returnRiserZ, 16); }
@@ -1091,7 +1185,7 @@ export function build({ quality, model }) {
   // light fixtures over the aisles: standing figures for scale
   // Standing scale figures use the same muted technician as the walkers (campus WALKER asset), so the
   // level shows one human style instead of a lime block figure beside the most detailed cabinets.
-  const standing = [[-27, -12.5, 0.3], [-29.5, 3.6, 2.4], [rowX0 + 6, -6.4, 0.4], [rowX0 + 14, 0.2, 2.6], [rowX0 + 3.5, 8.6, -0.6]];
+  const standing = [[-27, blocks[1].front + .7, 0.3], [-29.5, blocks[6].front + .7, 2.4], [rowX0 + 6, -6.4, 0.4], [rowX0 + 14, 0.2, 2.6], [rowX0 + 3.5, 8.6, -0.6]];
   if (hasCampusCatalog()) scene.add(campusCatalogBuilder('WALKER').instance(standing.map(([x, z, ry]) => mtx(x, 0, z, ry))));
   else { const vest = new THREE.MeshStandardMaterial({ color: 0x6f7a4a, roughness: .85 }); standing.forEach(([x, z, ry]) => person(N, x, z, ry, 0, vest)); }
 
@@ -1109,9 +1203,9 @@ export function build({ quality, model }) {
   hallIds(scene, { rackMx, rowZs, rowX0, d: RACK.D, wall: { p: [-4, 6.98, Z0 + .03] } });
   if (!air) cduPlates(scene, { cduMx });
   // Nameplates, voltage stencils and hazard signs on the power gear (electrical-marks.js).
-  hallMarks(scene, model, { usX, usZ, swgr: { x0: -33.5, w: .9, n: 14, zFront: -15.6 + .75 },
-    busways: [{ from: -22.55, to: -12.25, y: 5.6, z: -6.5, depth: .6 },
-      ...rowZs.flatMap((z, r) => [busZOf(r), busZBOf(r)].map(bz => ({ from: rowX0 - 5, to: rowX1, y: 3.5, z: bz, depth: .18 })))] });
+  hallMarks(scene, model, { units: blocks.map(b => b.us), lineups: blocks.map(b => ({ k: b.k, x0: slotX.swgr.x0, w: slotX.swgr.w, n: slotX.swgr.n, zFront: b.front })),
+    busways: runs.map(run => ({ from: run.from, to: run.to, y: BUS.y, z: run.z, depth: BUS.w })),
+    bSleeve: { p: [B_TRUNK_X, B_TRUNK_Y + .62, Z0 + .551] } });
   flows.forEach(f => scene.add(f.group));
   dataFlows.forEach(f => scene.add(f.group));
   heatFlows.forEach(f => scene.add(f.group));
@@ -1145,9 +1239,14 @@ export function build({ quality, model }) {
   const lay = model.layout, onFloor = 0.158;                 // the floor slab's top is at 0.15
   rackMx.forEach((it, i) => PD.push({ id: `rack-${i}`, part: 'racks', watts: model.rack.kw * 1000, at: [it.x, onFloor, it.z], size: [RW - 0.02, RACK.D] }));
   const conv = dc ? ['sst', ledgerW(model, 2, 'sst') / Math.max(1, lay.sstModules)] : ['ups', ledgerW(model, 2, 'ups') / Math.max(1, lay.upsModules)];
-  for (const x0 of [-33.5, -29.6, -25.7]) for (let i = 0; i < HALL_SLICE.upsPerLineup; i++) PD.push({ id: `${conv[0]}-${x0}-${i}`, part: conv[0], watts: conv[1], at: [x0 + (i + 0.5) * 1.1, onFloor, -6.5], size: [1.1, 1.0] });
-  for (let i = 0; i < HALL_SLICE.switchgear; i++) PD.push({ id: `swgr-${i}`, part: 'swgr', watts: FAC.switchgear * model.IT_MW * 1e6 / lay.halls / HALL_SLICE.switchgear, at: [-33.5 + (i + 0.5) * 0.9, onFloor, -15.6], size: [0.9, 1.5] });
-  PD.push({ id: 'unitsub', part: 'unitsub', watts: ledgerW(model, 2, 'unitsub') / Math.max(1, lay.unitSubs), at: [usX, 0.305, usZ], size: [2.6, 3.8] });
+  // every power block's modules, switchgear sections and unit substation (the 480 → 415 V transformers' loss sits in the
+  // busway's ledger row, which does not glow)
+  const upsD = LINEUP.find(l => l[0] === 'ups')[4];
+  for (const b of blocks) {
+    for (let i = 0; i < slotX.ups.n; i++) PD.push({ id: `${conv[0]}-${b.k}-${i}`, part: conv[0], watts: conv[1], at: [upsX(i), onFloor, b.front - upsD / 2], size: [slotX.ups.w, upsD] });
+    for (let i = 0; i < slotX.swgr.n; i++) PD.push({ id: `swgr-${b.k}-${i}`, part: 'swgr', watts: FAC.switchgear * model.IT_MW * 1e6 / lay.halls / HALL_SLICE.switchgear, at: [slotX.swgr.x0 + (i + 0.5) * slotX.swgr.w, onFloor, b.z], size: [slotX.swgr.w, 1.5] });
+    PD.push({ id: `unitsub-${b.k}`, part: 'unitsub', watts: ledgerW(model, 2, 'unitsub') / Math.max(1, lay.unitSubs), at: [b.us.x, 0.305, b.us.z], size: [2.6, 3.8] });
+  }
   const perUnit = rackMx.length * model.rack.kw * 1000 / Math.max(1, cduMx.length);
   cduMx.forEach((c, i) => PD.push({ id: `${air ? 'inrow' : 'cdu'}-${i}`, part: air ? 'inrow' : 'cdu', watts: perUnit * (air ? FAC.fans : FAC.cduPump * model.accel.liquidShare), at: [c.x, onFloor, c.z], size: [CW - 0.02, 1.2] }));
   wallFans.forEach((f, i) => PD.push({ id: `fanwall-${i}`, part: 'fanwall', watts: FAC.fans * airW / wallFans.length, at: [X1 - 1.62, f.p[1], f.p[2]], size: [1.3, 1.3], normal: [-1, 0, 0], fill: 0.04 }));
@@ -1155,8 +1254,12 @@ export function build({ quality, model }) {
   rowZs.forEach((z, r) => PD.push({ id: `leaf-${r}`, part: 'network', watts: (bigSwitch ? 1 : 2) * switchW, at: [leafX, onFloor, z], size: [0.6, 1.2] }));
 
   // what this level drew, counted off the built scene (hall-slice.test.ts holds it to HALL_SLICE, which data.js words the cards from)
-  scene.userData.hallSlice = { rows: rowZs.length, racks: rackMx.length, cdus: cduMx.length, ups: PD.filter(p => p.part === conv[0]).length, switchgear: PD.filter(p => p.part === 'swgr').length, rackDepth: RACK.D, coolingUnit: air ? 'inrow' : 'cdu' };
+  scene.userData.hallSlice = { rows: rowZs.length, racks: rackMx.length, cdus: cduMx.length, ups: PD.filter(p => p.part === conv[0]).length, switchgear: PD.filter(p => p.part === 'swgr').length,
+    unitSubs: PD.filter(p => p.part === 'unitsub').length, blocks: blocks.length, batteries: blocks.length * slotX.batt.n, busRuns: runs.length,
+    whipsPerRack: 2 * whips, rackDepth: RACK.D, coolingUnit: air ? 'inrow' : 'cdu' };
 
+  const heroBlk = blocks.at(-1), heroUs = blocks[0].us;   // the front lineup; the back unit substation of the inner column, in the overview's frame
+  const heroSw = slotX.swgr.x0 + slotX.swgr.n * slotX.swgr.w / 2, heroBatt = slotX.batt.x0 + slotX.batt.n * slotX.batt.w / 2, heroUps = slotX.ups.x0 + slotX.ups.n * slotX.ups.w / 2;
   const built = {
     scene, flows, powerDraw: PD,
     // Desktop overview sits ~15% closer than before so the hall fills the frame. Every variant below keeps
@@ -1178,10 +1281,12 @@ export function build({ quality, model }) {
     hotspots: {
       optics: opticsSpot,
       cpo: cpoSpot,
-      unitsub: { pos: [usX, 3.3, usZ], view: { pos: [usX - 6.6, 5.0, usZ + 6.4], target: [usX + 1.2, 1.3, usZ] } },
-      swgr: { pos: [-27, 2.8, -15.6], view: { pos: [-25, 6, -4], target: [-27, 1.3, -15.6] } },
-      [dc ? 'sst' : 'ups']: { pos: [-28, 2.8, -6.5], view: { pos: [-27, 5, 2.5], target: [-28, 1, -6.5] } },
-      batt: { pos: [-30, 2.4, 3.5], view: { pos: [-22, 5, 10], target: [-30, 1, 3.5] } },
+      // from the north-west, clear of the outer column's bus ducts that cross south of it
+      unitsub: { pos: [heroUs.x, 3.3, heroUs.z], view: { pos: [heroUs.x - 6.6, 5.0, heroUs.z - 6.4], target: [heroUs.x + 1.2, 1.3, heroUs.z] } },
+      // the power room's parts on its front lineup, seen over the front wall (cut at 1 m)
+      swgr: { pos: [heroSw, 2.8, heroBlk.z], view: { pos: [heroSw + 2.5, 4.6, heroBlk.z + 6], target: [heroSw, 1.2, heroBlk.front - .4] } },
+      [dc ? 'sst' : 'ups']: { pos: [heroUps, 2.7, heroBlk.z], view: { pos: [heroUps + 1.2, 4.4, heroBlk.z + 6.2], target: [heroUps, 1.0, heroBlk.front - .4] } },
+      batt: { pos: [heroBatt, 2.4, heroBlk.z], view: { pos: [heroBatt + 1.4, 4.2, heroBlk.z + 5.8], target: [heroBatt, 1.0, heroBlk.front - .4] } },
       busway: { pos: [0, 3.9, -8.0], view: { pos: [-6, 7, 8], target: [2, 3.2, -8] } },
       racks: { pos: [front[18].x, 2.6, rowZs[5]], view: { pos: [front[18].x + 1.6, 3.5, 12], target: [front[18].x, 1.25, rowZs[5]] } },
       containment: { pos: [rowX0 + 2.5, 1.7, -9.7], view: { pos: [rowX0 - 4.4, 2.5, -7.2], target: [rowX0 + 2.5, 1.3, -9.7] } },   // through the pod's end doors, down the contained aisle

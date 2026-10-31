@@ -9,6 +9,31 @@
 // overall footprint box (every component: halls, substation, cooling plant, generator/battery/fuel
 // yards) that the across level's miniature fits itself into.
 
+// Yard equipment counts the campus level draws and its cards quote (research/hardware-audit-fixes-2026-10-30-hall.md).
+// Fuel: UL 142's largest shop-built class is 35,001-50,000 US gal at a 144 in (3.66 m) maximum diameter (ul142-1968,
+// Table II), so each tank holds 50,000 gal (189,270 L). Battery containers: a 20 ft box holds about 6.25 MWh today
+// (pvmag-catl-tener; Sungrow's PowerTitan 3.0 holds 6.9 MWh, spw-sungrow-powertitan3).
+export const FUEL_TANK_L = 189270, FUEL_TANKS_DRAWN_MAX = 8, BESS_BOX_MWH = 6.25, BESS_BOXES_DRAWN_MAX = 20;
+export function yardCounts(L) {
+  const fuelTanks = L.fuelML ? Math.ceil(L.fuelML * 1e6 / FUEL_TANK_L) : 0;
+  const bessBoxes = Math.max(1, Math.ceil(L.bessMWh / BESS_BOX_MWH));
+  return { fuelTanks, fuelTanksDrawn: Math.min(FUEL_TANKS_DRAWN_MAX, fuelTanks), bessBoxes, bessBoxesDrawn: Math.min(BESS_BOXES_DRAWN_MAX, bessBoxes),
+    // main transformers: the card's count, up to the three the yard has room for
+    transformersDrawn: Math.min(3, L.transformers) };
+}
+
+// Where the campus level stands its yard equipment (campus.js draws them, the across miniature copies them).
+// Generators: four columns of five at 21 x 8 m in each of two blocks; each set's step-up pad-mount stands 9.6 m west of
+// its centre. Fuel tanks: up to eight 50,000 gal tanks, four to a row, 7 m apart, rows 23 m apart; the manifold runs in
+// the aisle between the second and third columns.
+export const FUEL_MANIFOLD_X = 394;
+export function gensetSlots(L) {
+  const out = [];
+  for (const bz of [-205, 20]) for (let c = 0; c < 4; c++) for (let r = 0; r < 5; r++) if (out.length < Math.min(40, L.gensets)) out.push([290 + c * 21, bz + r * 8]);
+  return out;
+}
+export const fuelTankSlots = n => Array.from({ length: n }, (_, i) => [383.5 + (i % 4) * 7, -122 + Math.floor(i / 4) * 23]);
+
 export function campusFootprint(model) {
   const L = model.layout, warm = model.cooling.id === 'warm';
   const batteryYard = model.backup === 'battery', closed = model.closedLoop;
@@ -31,7 +56,7 @@ export function campusFootprint(model) {
     // and fuel-tank yards, battery yards. Positions as campus.js draws them.
     substation: { x0: -567, x1: -357, z0: -235, z1: -65 },
     gantryX: -548, mptX: -418,
-    genset: L.gensets ? { x0: 283, x1: 283 + 4 * 21 + 12, blocks: [{ z0: -210, z1: -205 + 4 * 8 }, { z0: 15, z1: 20 + 4 * 8 }] } : null,
+    genset: L.gensets ? { x0: 278, x1: 290 + 3 * 21 + 7.5, blocks: [{ z0: -210, z1: -205 + 4 * 8 + 2.1 }, { z0: 15, z1: 20 + 4 * 8 + 2.1 }] } : null,
     fuel: L.gensets ? { x0: 384, x1: 417, z0: -129, z1: -75 } : null,
     bessYard: { x0: -340, x1: -290, z0: 48, z1: 103 },
     bigBattery: batteryYard ? { x0: 281, x1: 292 + 13 * 9, z0: -212, z1: -206 + 8 * 13 } : null,
@@ -77,7 +102,8 @@ export function campusYardItems(F, L) {
   const S = F.substation;
   add('pad', (S.x0 + S.x1) / 2, (S.z0 + S.z1) / 2, S.x1 - S.x0, S.z1 - S.z0, 0.3);
   add('bus', -470, -150, 1.5, 150, 10);
-  [-195, -150, -105].forEach(z => add('xfmr', F.mptX, z, 8, 11, 8));
+  const Y = yardCounts(L);
+  (Y.transformersDrawn >= 3 ? [-195, -150, -105] : [-150, -105]).forEach(z => add('xfmr', F.mptX, z, 8, 11, 8));
   [-178, -122].forEach(z => add('ehouse', -378, z, 8, 34, 4.2));
   if (F.towerRows.length) {
     add('pad', 100, -280, 205, 55, 0.3);
@@ -87,14 +113,13 @@ export function campusYardItems(F, L) {
   if (!F.warm) add('plant', F.plantX, -245, 60, 18, 11);
   if (L.gensets) {
     add('pad', 320, -187, 94, 50, 0.2); if (L.gensets > 20) add('pad', 320, 38, 94, 50, 0.2);
-    let n = 0;
-    for (const bz of [-205, 20]) for (let c = 0; c < 4; c++) for (let r = 0; r < 5; r++) if (n++ < Math.min(40, L.gensets)) add('genset', 290 + c * 21, bz + r * 8, 13, 3.8, 4.5);
+    for (const [x, z] of gensetSlots(L)) add('genset', x, z, 15, 4.2, 5.4);
     add('pad', 397, -103, 42, 68, 0.2);
-    for (let i = 0; i < 6; i++) add('fuel', 390 + (i % 2) * 14, -120 + Math.floor(i / 2) * 18, 12, 16, 5);
+    for (const [x, z] of fuelTankSlots(Y.fuelTanksDrawn)) add('fuel', x, z, 3.7, 18.3, 5);
   }
   add('pad', -305, 77, 80, 72, 0.2);
   let nb = 0;
-  for (let c = 0; c < 5; c++) for (let r = 0; r < 4; r++) if (nb++ < Math.min(20, Math.max(2, Math.ceil(L.bessMWh / 2)))) add('bess', -335 + c * 9, 55 + r * 14, 6.5, 3.2, 3);
+  for (let c = 0; c < 5; c++) for (let r = 0; r < 4; r++) if (nb++ < Y.bessBoxesDrawn) add('bess', -335 + c * 9, 55 + r * 14, 6.5, 3.2, 3);
   if (F.bigBattery) {
     add('pad', 350, -154, 145, 124, 0.2);
     for (let c = 0; c < 14; c++) for (let r = 0; r < 9; r++) add('bess', 292 + c * 9, -206 + r * 13, 6.5, 3.2, 3);
