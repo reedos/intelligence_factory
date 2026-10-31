@@ -95,7 +95,12 @@ def lid(name, cx, cy, cz, length, width, along_x, mats):
     box(name+'_rear shoulder', (cx,cy+.065,cz-length/2+.58), (width-.14,.13,1.0), mats['lid'], .065)
     box(name+'_label landing', (cx,cy+.048,cz+.35), (width-.65,.008,2.3), mats['shell'], .045)
 
-def boot_stations():
+# Twinax and jacket by cable type (hardware audit 10/30/2026; side-geometry.js COPPER_TWINAX, scene cm): 30 AWG pairs in an
+# 8.6 mm jacket for the DAC and ACC, 32 AWG pairs in a 6.8 mm jacket for the AEC (Credo HiWire 800G AEC: "32 AWG,
+# 6.8mmOD", credo-hiwire-800g-aec). k scales the pair section (insulation, foil, conductor) with the gauge.
+TWINAX={'DAC':{'k':1.0,'ring':.24,'jacket':.43},'ACC':{'k':1.0,'ring':.24,'jacket':.43},'AEC':{'k':.0285/.036,'ring':.20,'jacket':.34}}
+
+def boot_stations(jr=.43):
     # Tapered strain-relief overmold (representative: no dimensioned source),
     # 12.4 mm across at the neck collar, easing to the jacket over 25 mm with
     # five flex-relief grooves, then the jacket itself to the end of the cutaway.
@@ -106,18 +111,18 @@ def boot_stations():
         zg=-3.85-k*.4; r=.62-(k+1)*.028
         for i in range(7):
             u=i/6;st.append((zg+.07-.14*u,r-.04*(1-math.cos(2*math.pi*u))/2))
-    st+= [(-5.75,.47),(-5.82,.43),(-6.0,.43)]
+    st+= [(-5.75,jr+.04),(-5.82,jr),(-6.0,jr)]
     return st
 
-def cable_cutaway(name, cx, mats):
+def cable_cutaway(name, cx, mats, tw=TWINAX['DAC']):
     # Lower half-shell of the boot and jacket: sectioned through the upper half
     # so the modeled conductors remain visible. Not transparent polymer. The
     # section faces carry their own lighter "cut" finish so the cut reads as
     # intentional.
-    stations=boot_stations()
+    jr=tw['jacket']; stations=boot_stations(jr)
     n=32;verts=[]
     for z,r in stations:
-        t=.08 if r>.45 else .06
+        t=.08 if r>jr+.02 else .06
         for radius in [r,r-t]:
             for i in range(n+1):
                 a=math.pi+i*math.pi/n
@@ -163,14 +168,14 @@ def cable_cutaway(name, cx, mats):
     bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.mesh.normals_make_consistent(inside=False);bpy.ops.object.mode_set(mode='OBJECT');co.select_set(False)
     # Beyond the cutaway the jacket is whole: a closed round cable whose cut
     # end faces the viewer, so the pairs run into the cable, not into air.
-    bpy.ops.mesh.primitive_cylinder_add(vertices=40,radius=.43*.01,depth=.9*.01,location=xyz((cx,.9,-6.45)),rotation=(math.pi/2,0,0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=40,radius=jr*.01,depth=.9*.01,location=xyz((cx,.9,-6.45)),rotation=(math.pi/2,0,0))
     j=bpy.context.object;j.name=name+' closed jacket';j.data.materials.append(mats['boot'])
     b=j.modifiers.new('Jacket edge','BEVEL');b.width=.0003;b.segments=3;b.limit_method='ANGLE'
     bpy.ops.object.modifier_apply(modifier=b.name)
     for p in j.data.polygons:p.use_smooth=len(p.vertices)<=4
-    cable_end_section(name,cx,-6.9,mats)
+    cable_end_section(name,cx,-6.9,mats,tw)
     # the cut end facing the cutaway, a hair proud of the cap
-    bpy.ops.mesh.primitive_circle_add(vertices=40,radius=.41*.01,fill_type='NGON',location=xyz((cx,.9,-5.994)),rotation=(math.pi/2,0,0))
+    bpy.ops.mesh.primitive_circle_add(vertices=40,radius=(jr-.02)*.01,fill_type='NGON',location=xyz((cx,.9,-5.994)),rotation=(math.pi/2,0,0))
     c=bpy.context.object;c.name=name+' jacket cut face';c.data.materials.append(mats['cut'])
 
 def end_disc(name, cx, cy, z, rx, ry, material, n=24, inner=0):
@@ -189,21 +194,22 @@ def end_disc(name, cx, cy, z, rx, ry, material, n=24, inner=0):
     o=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(o);mesh.materials.append(material)
     return o
 
-def cable_end_section(name, cx, z, mats):
+def cable_end_section(name, cx, z, mats, tw=TWINAX['DAC']):
     # The cable is cut short behind the boot. Its end shows the construction the
     # opened pairs already carry (representative layout): an overall shield
     # under the jacket, filler, and the eight pairs in their round pack, each two
     # insulated conductors in an oval foil. Layers step 0.03 mm toward the viewer.
-    cy=.9;ring=.24;d=.036
-    end_disc(name+' end filler',cx,cy,z-.003,.405,.405,mats['endfill'],40)
-    end_disc(name+' end overall shield',cx,cy,z-.0045,.385,.385,mats['endfoil'],40,.355)
+    # Sizes follow the cable type's gauge (TWINAX).
+    cy=.9;ring=tw['ring'];k=tw['k'];d=.036*k;jr=tw['jacket']
+    end_disc(name+' end filler',cx,cy,z-.003,jr-.025,jr-.025,mats['endfill'],40)
+    end_disc(name+' end overall shield',cx,cy,z-.0045,jr-.045,jr-.045,mats['endfoil'],40,jr-.075)
     for sx in [1,-1]:
         for deg in [157.5,202.5,112.5,247.5]:
             a=math.radians(deg);px=cx+sx*ring*math.cos(a);py=cy+ring*math.sin(a)
-            end_disc(name+' end pair foil',px,py+.01,z-.006,.078,.062,mats['endfoil'],20)
+            end_disc(name+' end pair foil',px,py+.01*k,z-.006,.078*k,.062*k,mats['endfoil'],20)
             for ox in [-d,d]:
                 end_disc(name+' end insulation',px+ox,py,z-.009,d*.92,d*.92,mats['endinsul'],14)
-                end_disc(name+' end conductor',px+ox,py,z-.012,.013,.013,mats['endcu'],10)
+                end_disc(name+' end conductor',px+ox,py,z-.012,.013*k,.013*k,mats['endcu'],10)
 
 def copper_pull(name, cx, mats):
     # Flat molded pull tab (representative, photo-inspired): two straps from
@@ -804,7 +810,7 @@ def copper():
     m['silk']=mat('White silkscreen',(.8,.82,.8),0,.7)
     for kind,x in [('DAC',-4.6),('ACC',0),('AEC',4.6)]:
         copper_shell(kind,x,zc,W,m)
-        cable_cutaway(kind+' sectioned jacket',x,m)
+        cable_cutaway(kind+' sectioned jacket',x,m,TWINAX[kind])
         if kind!='DAC':
             copper_active_package(kind,x,zc,m)
         copper_card_detail(kind,x,zc,m)

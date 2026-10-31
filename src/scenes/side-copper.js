@@ -4,7 +4,7 @@
 // or a DSP retimer handling both directions, one in each end (AEC). Transmit pairs on the left half of each card,
 // receive pairs on the right. Plugs and cards are representative (no labeled teardown is public).
 import { THREE, MAT, Builder, flow, setup, materials, strand, trace, label, lidBox, FLOW, COL, note, unitCol } from './side-kit.js';
-import { COPPER_HEADS, copperLane, copperChip, copperPad, copperPadX, COPPER_PADS, PAIR_HALF, copperPairRoute } from './side-geometry.js';
+import { COPPER_HEADS, copperLane, copperChip, copperPad, copperPadX, COPPER_PADS, PAIR_HALF, copperPairRoute, COPPER_TWINAX } from './side-geometry.js';
 import { componentView } from '../app/housing-frame.js';
 import { tagHeat, balanceHeat, heatWeight, PART_W } from '../heat.js';
 
@@ -58,19 +58,22 @@ export function build({ quality, state, authoredHardware = false }) {
   // HW: QSFP112 width, about 18.4 mm; HL is shortened for the diagram (Type 1 bodies run to 72.4 mm).
   const HL = 6.0, HW = 1.84, z0 = 2.8, zc = z0 - HL / 2, cardY = 0.9, cardTop = 0.94, back = z0 - HL + 1.0;
   // rear termination: traces end on solder pads just inside the card's back edge
-  const cardRear = zc + 0.5 - (HL - 1.4) / 2, term = cardRear + 0.14, DIEL = 0.036, COND = 0.013;
+  const cardRear = zc + 0.5 - (HL - 1.4) / 2, term = cardRear + 0.14;
   const housingEdge = new THREE.MeshStandardMaterial({ color: 0x8997a5, metalness: 0.78, roughness: 0.33 });
   const foil = new THREE.MeshStandardMaterial({ name: 'Twinax foil shield', color: 0xb4bcc6, metalness: 0.85, roughness: 0.36, side: THREE.DoubleSide });
   // Named so the Blender pass can give the plating its own finish.
   const padGold = new THREE.MeshStandardMaterial({ name: 'Gold contact pads', color: 0xffc56e, metalness: 0.72, roughness: 0.3 });
   // Twinax construction (US20160073559A1: a signal pair of two conductors and an insulating layer, covered by a shield
-  // tape and a drain wire). Sizes are representative: 30 AWG-class conductors, 0.72 mm dielectric, oval foil.
+  // tape and a drain wire). Gauge by cable type (side-geometry.js COPPER_TWINAX): 30 AWG conductors in 0.72 mm insulation
+  // for the DAC and ACC, 32 AWG in 0.57 mm for the AEC; insulation, foil and drain sizes are representative.
   const dielectric = new THREE.MeshStandardMaterial({ name: 'Twinax dielectric', color: 0xe9e5d8, roughness: 0.5, metalness: 0, side: THREE.DoubleSide });
   const conductor = new THREE.MeshStandardMaterial({ name: 'Twinax conductor copper', color: 0xe0a080, metalness: 0.75, roughness: 0.32 });
   const drain = new THREE.MeshStandardMaterial({ name: 'Tinned drain wire', color: 0xc9ccd0, metalness: 0.85, roughness: 0.3 });
   const solder = new THREE.MeshStandardMaterial({ name: 'Solder fillet', color: 0xd9dbde, metalness: 0.85, roughness: 0.22 });
   const heads = [], powerGlows = [], heatGlows = [], powerDraw = [];
   COPPER_HEADS.forEach(([kind, hx]) => {
+    const T = COPPER_TWINAX[kind], DIEL = T.diel, COND = T.cond, K = T.diel / 0.036, DRAIN = 0.0175 * K;
+    const pairRoute = (i, rx) => copperPairRoute(hx, i, rx, { cardTop, cardY, start: cardRear - 0.02, diel: DIEL, ring: T.ring });
     if (!authoredHardware) {
     S.box(HW, 0.12, HL, MAT.darkSteel, hx, 0, zc);
     // Open lower housing and folded rim: mechanical detail only, with the paddle
@@ -114,20 +117,20 @@ export function build({ quality, state, authoredHardware = false }) {
         N.add(new THREE.SphereGeometry(1, 8, 5), solder, x + d, cardTop + 0.006, term - 0.01, 0, 0, 0, 0.022, 0.011, 0.07);
       }
       // the twinax pair: two insulated conductors and a drain wire in an oval foil shield, into the round pack
-      const curve = new THREE.CatmullRomCurve3(copperPairRoute(hx, i, rx, { cardTop, cardY, start: cardRear - 0.02 }).map(p => new THREE.Vector3(...p)), false, 'centripetal');
+      const curve = new THREE.CatmullRomCurve3(pairRoute(i, rx).map(p => new THREE.Vector3(...p)), false, 'centripetal');
       for (const sx of [-1, 1]) {
         N.add(sweep(curve, 0, 1, { ox: sx * DIEL, rx: DIEL, seg: 8, steps: 12, cap: true }), dielectric);
         N.add(sweep(curve, 0, 1, { ox: sx * DIEL, rx: COND, seg: 5, steps: 10 }), conductor);
       }
-      const drainY = Math.sqrt((DIEL + 0.0175) ** 2 - DIEL ** 2);
-      N.add(sweep(curve, 0, 1, { oy: drainY, rx: 0.0175, seg: 5, steps: 10 }), drain);
+      const drainY = Math.sqrt((DIEL + DRAIN) ** 2 - DIEL ** 2);
+      N.add(sweep(curve, 0, 1, { oy: drainY, rx: DRAIN, seg: 5, steps: 10 }), drain);
       // drain wire down to its ground pad beside the pair, on its centre-channel side (mirror-symmetric banks)
       const gx = x + (rx ? -0.075 : 0.075);
-      N.strut([x, cardTop + DIEL + drainY, cardRear - 0.02], [gx, cardTop + 0.012, term - 0.03], 0.0175, drain, 6);
+      N.strut([x, cardTop + DIEL + drainY, cardRear - 0.02], [gx, cardTop + 0.012, term - 0.03], DRAIN, drain, 6);
       N.box(0.05, 0.005, 0.13, MAT.copper, gx, cardTop + 0.0025, term - 0.02);
       N.add(new THREE.SphereGeometry(1, 8, 5), solder, gx, cardTop + 0.007, term - 0.03, 0, 0, 0, 0.026, 0.011, 0.06);
       // foil: stripped back 1 mm, then opened across the top for 6 mm (illustration), then closed into the jacket
-      const uFoil = uAtZ(curve, cardRear - 0.12), uOpen = uAtZ(curve, cardRear - 0.72), foilShape = { oy: 0.01, rx: 0.078, ry: 0.062, seg: 12 };
+      const uFoil = uAtZ(curve, cardRear - 0.12), uOpen = uAtZ(curve, cardRear - 0.72), foilShape = { oy: 0.01 * K, rx: 0.078 * K, ry: 0.062 * K, seg: 12 };
       N.add(sweep(curve, uFoil, uOpen, { ...foilShape, steps: 6, arc: [Math.PI * 0.89, Math.PI * 1.22] }), foil);
       N.add(sweep(curve, uOpen, 1, { ...foilShape, steps: 12 }), foil);
     }
@@ -150,7 +153,7 @@ export function build({ quality, state, authoredHardware = false }) {
       const via = chip && (kind === 'aec' || rx) ? [[x, cardTop + 0.035, chipZ + chip.d / 2], [x, cardTop + 0.035, chipZ - chip.d / 2]] : [];
       // host contact -> pad pair -> breakout (and up a via for bottom-face pairs) -> routed pair
       const edge = [[pad.x, yP, z0 + 1.0], [pad.x, yP, padRear + 0.02], [x, yP, z0 - 0.55], ...(pad.top ? [] : [[x, yF, z0 - 0.55]])];
-      const route = new THREE.CatmullRomCurve3(copperPairRoute(hx, i, rx, { cardTop, cardY, start: cardRear - 0.02 }).map(p => new THREE.Vector3(...p)), false, 'centripetal');
+      const route = new THREE.CatmullRomCurve3(pairRoute(i, rx).map(p => new THREE.Vector3(...p)), false, 'centripetal');
       const pts = [...edge, ...via, [x, yF, term], ...route.getSpacedPoints(12).map(p => p.toArray())];
       dataFlows.push(flow(rx ? pts.reverse() : pts, 'eth', { ...FLOW.elec, count: 5, size: .018, k: 3.6 }));
     }
@@ -215,9 +218,11 @@ export function build({ quality, state, authoredHardware = false }) {
 
   label(scene, 'Copper cables · one end of each', [0, 0.9, z0 + 2.6], '#e8ecf2', 0.34);
   label(scene, 'Plugs and cards representative', [0, 0.5, z0 + 2.6], note, 0.18);
-  label(scene, 'DAC · passive', [-4.6, 0.4, z0 + 0.6], '#e8ecf2', 0.2);
-  label(scene, 'ACC · receive redriver', [0, 0.4, z0 + 0.6], '#e8ecf2', 0.2);
-  label(scene, 'AEC · bidirectional retimer', [4.6, 0.4, z0 + 0.6], '#e8ecf2', 0.2);
+  // each head's caption carries its cable's wire gauge (COPPER_TWINAX): the AEC's thinner 32 AWG cable is its visible advantage
+  const awg = kind => `${COPPER_TWINAX[kind].awg} AWG`;
+  label(scene, `DAC · passive · ${awg('dac')}`, [-4.6, 0.4, z0 + 0.6], '#e8ecf2', 0.2);
+  label(scene, `ACC · receive redriver · ${awg('acc')}`, [0, 0.4, z0 + 0.6], '#e8ecf2', 0.2);
+  label(scene, `AEC · bidirectional retimer · ${awg('aec')}`, [4.6, 0.4, z0 + 0.6], '#e8ecf2', 0.2);
   for (const hx of [-4.6, 0, 4.6]) { label(scene, 'TX', [hx - 0.45, 1.35, z0 + 0.35], COL.tx, 0.14); label(scene, 'RX', [hx + 0.4, 1.35, z0 + 0.35], COL.rx, 0.14); }
   label(scene, 'Electrical · traces, then twinax pairs', [0, 1.6, back - 3.2], COL.elec, 0.16);
   label(scene, 'Pair shields opened for illustration', [0, 0.35, cardRear - 0.5], note, 0.13);
