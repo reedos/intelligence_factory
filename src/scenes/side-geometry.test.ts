@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { engineLayout, asicTap, baillyAsicTap, edgeConnOf, elsOf, ELS_LANES, ASIC_HALF, COPPER_HEADS, copperLane, copperChip, PAIR_HALF, cpoFiberRoutes, baillyLayout, baillyFiberRoutes, BAILLY, CPO_DIE, ELS_Z, CPO_MZM, CPO_EIC, engineTraceLandings, landingWorld, frameToLocal, eicBox, RING_R, tileEntry, ringEntry, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
+import { engineLayout, asicTap, baillyAsicTap, edgeConnOf, elsOf, ELS_LANES, ASIC_HALF, ASIC_SUB_HALF, OSA, SUBS, osaRect, COPPER_HEADS, copperLane, copperChip, PAIR_HALF, cpoFiberRoutes, baillyLayout, baillyFiberRoutes, BAILLY, CPO_DIE, PLS, PLS_Z, CPO_MZM, CPO_EIC, FIBER_EXIT, engineTraceLandings, landingWorld, frameToLocal, eicBox, tileEntry, ringEntry, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
 
 // Codex's optics review, 09/28: floating-point side vectors sent 12 of 18 ASIC taps outside the chip and 15 of 18
 // connectors off the package edge; four laser modules fed more lanes than one can; an AEC pair missed its retimer.
@@ -27,6 +27,32 @@ function segmentDistance(p: number[], q: number[], r: number[], s: number[]) {
 }
 describe('CPO package geometry', () => {
   it('has 18 engines, three per subassembly', () => expect(engines.length).toBe(18));
+  // Hardware audit, 10/30/2026: NVIDIA's package photo and Hot Chips 2025 render show the six subassemblies in a
+  // pinwheel with 180° rotational symmetry against the switch chip's substrate, each about one die width long, with
+  // engines about a fifth of the die's width. Before, they were mirror-symmetric, 1 cm away and 1.46 die widths long.
+  it('places the six subassemblies in a 180° pinwheel against the chip substrate, none overlapping, about one die width long', () => {
+    const rects = SUBS.map(osaRect), die = 2 * ASIC_HALF;
+    for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+      const [a, b] = [rects[i], rects[j]];
+      expect(a[2] <= b[0] + 1e-9 || b[2] <= a[0] + 1e-9 || a[3] <= b[1] + 1e-9 || b[3] <= a[1] + 1e-9, `subassemblies ${i} and ${j}`).toBe(true);
+    }
+    // every subassembly's half-turn image is another subassembly (rotational symmetry), and none is its own mirror image
+    const key = (r: number[]) => r.map(v => v.toFixed(4)).join();
+    const set = new Set(rects.map(key));
+    for (const [x0, z0, x1, z1] of rects) expect(set.has(key([-x1, -z1, -x0, -z0]))).toBe(true);
+    const mirrored = rects.filter(([x0, z0, x1, z1]) => set.has(key([-x1, z0, -x0, z1])));
+    expect(mirrored).toHaveLength(0);
+    // four of them touch the chip's substrate border; the other two stand out past a neighbour's end
+    const inner = SUBS.filter(([, , r]) => Math.abs(r - OSA.D / 2 - ASIC_SUB_HALF) < 1e-9);
+    expect(inner).toHaveLength(4);
+    expect(OSA.L / die).toBeGreaterThan(.95); expect(OSA.L / die).toBeLessThan(1.15);
+    expect(CPO_DIE.ring.W / die).toBeGreaterThan(.15); expect(CPO_DIE.ring.W / die).toBeLessThan(.25);
+    // each side's engines lie inside their subassembly
+    for (const e of engines) {
+      const [x0, z0, x1, z1] = osaRect(e.sub);
+      expect(e.x).toBeGreaterThan(x0); expect(e.x).toBeLessThan(x1); expect(e.z).toBeGreaterThan(z0); expect(e.z).toBeLessThan(z1);
+    }
+  });
   it('every engine taps the ASIC on the edge it faces, inside the chip', () => {
     for (const e of engines) {
       const [x, z] = asicTap(e), along = e.out[0] !== 0 ? z : x, across = e.out[0] !== 0 ? x : z;
@@ -61,8 +87,8 @@ describe('CPO package geometry', () => {
       }
       for (const points of routes.cw) {
         expect(points[0][0]).toBe(7.24); // assigned ELS optical aperture
-        expect(points.at(-1)![0] * e.out[0] + points.at(-1)![2] * e.out[1]).toBeCloseTo(4.18);
-        for (const p of points.slice(1,-2)) expect(p[1]).toBeLessThan(1.2);
+        expect(points.at(-1)![0] * e.out[0] + points.at(-1)![2] * e.out[1]).toBeCloseTo(e.r + FIBER_EXIT);   // into the engine's fiber block
+        for (const p of points.slice(1,-3)) expect(p[1]).toBeLessThan(1.2);
       }
     }
   });
@@ -102,30 +128,36 @@ describe('CPO package geometry', () => {
 });
 describe('Broadcom-style CPO package geometry', () => {
   const tiles = baillyLayout(), { L, W } = CPO_DIE.mzm;
-  it('draws its TSV columns under the electronic die, clear of every waveguide and buried part', () => {
+  // Hardware audit, 10/30/2026: Broadcom's Hot Chips 2024 slide 13 stacks the photonic die on a fan-out layer that
+  // embeds the electronic die, with through-mold vias (TMVs); the site drew TSVs through the photonic die.
+  it('draws its through-mold vias in the mold beside the electronic die, under the photonic die', () => {
     const [x0, z0, x1, z1] = CPO_EIC.mzm, M = CPO_MZM, s = BAILLY.detail.s;
-    const r = .02 / s / L * CPO_DIE.mzm.fw;                     // the via radius in frame units (drawn at the detail scale)
-    const rx = Array.from({ length: 64 }, (_, i) => M.rxRow(i));
-    for (const x of M.tsvX) for (const z of M.tsvZ) {
-      expect(x).toBeGreaterThan(x0); expect(x).toBeLessThan(x1); expect(z).toBeGreaterThan(z0); expect(z).toBeLessThan(z1);
-      expect(x - r).toBeGreaterThan(M.trunkX + 2);                              // clear of the laser trunk
-      expect(x + r).toBeLessThan(M.pdX - M.pdW / 2 - 2);                         // short of the photodiodes: no receive waveguide here
-      expect(z).toBeGreaterThan(rx[0] - 4); expect(z).toBeLessThan(rx[63] + 4);  // in the receive half, where nothing runs this far in
-      for (const w of M.lasers) expect(Math.abs(z - w)).toBeGreaterThan(4);     // clear of the laser buses
+    const r = .03 / s / L * CPO_DIE.mzm.fw;                     // the via radius in frame units (drawn at the detail scale)
+    expect(M.mold[0]).toBeGreaterThanOrEqual(x1); expect(M.mold[1]).toBeLessThan(CPO_DIE.mzm.fw);
+    for (const x of M.tmvX) for (const z of M.tmvZ) {
+      expect(x - r).toBeGreaterThan(M.mold[0]); expect(x + r).toBeLessThan(M.mold[1]);   // in the mold, outside the electronic die
+      expect(z).toBeGreaterThan(z0); expect(z).toBeLessThan(z1);
     }
+    expect(BAILLY.detail.EY).toBeLessThan(-.5);                                          // the electronic die drawn below the photonic die
   });
-  it('has eight squared tiles, two per side, each tapping the ASIC directly under its own offset (not corner-pinned)', () => {
+  // Broadcom's package photo (Hot Chips 2024 slide 7): eight engines in four corner pods of two.
+  it('has eight tiles in four corner pods of two, past the switch die’s corners, each tapping the die edge it faces', () => {
     expect(tiles).toHaveLength(8);
-    for (const side of [0, 1, 2, 3]) expect(tiles.filter(t => t.side === side)).toHaveLength(2);
+    const pods = new Map<string, any[]>();
+    for (const t of tiles) { const k = `${Math.sign(t.x)},${Math.sign(t.z)}`; pods.set(k, [...(pods.get(k) || []), t]); }
+    expect(pods.size).toBe(4);
+    for (const pod of pods.values()) expect(pod).toHaveLength(2);
     for (const t of tiles) {
+      expect(Math.abs(t.z) - W / 2).toBeGreaterThan(ASIC_HALF);                            // past the die's corner
       const tap = baillyAsicTap(t), [x, z] = tap, across = t.out[0] !== 0 ? x : z, along = t.out[0] !== 0 ? z : x;
-      expect(Math.abs(across)).toBeCloseTo(ASIC_HALF, 9); expect(Math.abs(along)).toBeLessThan(ASIC_HALF);
-      const tanAlong = tap[0] * t.tan[0] + tap[1] * t.tan[1];
-      expect(tanAlong).toBeCloseTo(t.t, 9);                                                // straight under the tile, no corner renormalization
+      expect(Math.abs(across)).toBeCloseTo(ASIC_HALF, 9); expect(Math.abs(along)).toBeLessThanOrEqual(ASIC_HALF);
       expect(BAILLY.rIn).toBeGreaterThan(ASIC_HALF + .3);                                  // room for the package traces
       expect(BAILLY.conn[1]).toBeLessThan(SUB / 2);                                         // connector on the package
       expect(t.r + L / 2).toBeCloseTo(BAILLY.conn[0], 9);                                  // connector at the tile's outer end
     }
+    // Broadcom: "Pluggable Laser Modules x 16"; one column of two per tile
+    expect(PLS_Z.length * PLS.rows.length).toBe(16);
+    expect(new Set(tiles.map(t => t.els)).size).toBe(8);
   });
   it('tiles never overlap, the corner tiles of neighbouring sides included', () => {
     const box = (t: any) => { const r0 = BAILLY.rIn, r1 = BAILLY.conn[1], c = [t.out[0] !== 0 ? [r0 * t.out[0], r1 * t.out[0]] : [t.t - W / 2, t.t + W / 2].map(v => v * t.tan[0]), t.out[1] !== 0 ? [r0 * t.out[1], r1 * t.out[1]] : [t.t - W / 2, t.t + W / 2].map(v => v * t.tan[1])];
@@ -154,7 +186,7 @@ describe('Broadcom-style CPO package geometry', () => {
   });
 });
 describe('CPO package traces land across the whole electrical edge, not a sliver (Reed, 10/02/2026)', () => {
-  const cases: [string, number][] = [['ring', RING_R], ['mzm', BAILLY.rIn + CPO_DIE.mzm.L / 2]];
+  const cases: [string, number][] = [['ring', engines[0].r], ['mzm', BAILLY.rIn + CPO_DIE.mzm.L / 2]];
   for (const [kind, r] of cases) it(`${kind}: traces span at least 80% of the electronic chip's electrical edge and land inside it`, () => {
     const landings = engineTraceLandings(kind), box = eicBox(kind);
     expect(landings.length).toBeGreaterThanOrEqual(kind === 'mzm' ? CPO_MZM.groups : 8);
@@ -181,13 +213,12 @@ describe('CPO package traces land across the whole electrical edge, not a sliver
   // bus width itself needs its own check (two engines' bus intervals must not overlap, not just their individual
   // trace segments never crossing — parallel, non-crossing lines can still overlap).
   const busRoutes = (kind: 'ring' | 'mzm', list: any[], r: (e: any) => number, tapFn: (e: any) => number[]) => {
-    const entryR = engineEntryRadius(kind);
     return list.map(e => {
-      const { desired, scale } = engineBusWidth(kind, list, e, tapFn);
+      const { desired, scale } = engineBusWidth(kind, list, e, tapFn), entryR = engineEntryRadius(kind, e);
       return { e, desired, scale, points: engineTraceLandings(kind).map(([px, py]) => engineBusPoint(kind, e, r(e), px, py, scale, entryR, tapFn)) };
     });
   };
-  for (const [kind, list, r, tapFn] of [['mzm', baillyLayout(), (t: any) => t.r, baillyAsicTap], ['ring', engineLayout(), () => RING_R, asicTap]] as const)
+  for (const [kind, list, r, tapFn] of [['mzm', baillyLayout(), (t: any) => t.r, baillyAsicTap], ['ring', engineLayout(), (e: any) => e.r, asicTap]] as const)
     it(`${kind}: the wide bus never crosses another engine's, at the ASIC end or along the run`, () => {
       const routes = busRoutes(kind, list, r, tapFn);
       const segs = routes.flatMap(({ points }) => points.flatMap(([asic, entry, land]) => [[asic, entry], [entry, land]]));
@@ -204,30 +235,27 @@ describe('CPO package traces land across the whole electrical edge, not a sliver
         for (let k = 1; k < mine.length; k++) expect(mine[k][0], `${kind} side ${side} bus ${k}`).toBeGreaterThanOrEqual(mine[k - 1][1]);
       }
     });
-  it('mzm: the bus leaves the ASIC edge already at full width — straight, perpendicular, no taper (Reed/Opus, 10/02/2026)', () => {
+  // The straight, perpendicular mzm bus (Reed/Opus, 10/02/2026) held while the tiles faced the die two to a side. In
+  // Broadcom's corner pods (hardware audit, 10/30/2026) every tile sits past the die's corner, so its bus leaves the
+  // die's facing edge, inside the die, and fans out to the tile in lane order, as the ring engines' does.
+  it('mzm: each corner tile’s bus leaves the die’s facing edge inside the die and fans out in lane order', () => {
     const list = baillyLayout(), entryR = engineEntryRadius('mzm'), tol = 1e-9;
     for (const t of list) {
       const { scale } = engineBusWidth('mzm', list, t, baillyAsicTap);
-      expect(scale, `tile side ${t.side}/${t.t} bus scale`).toBeCloseTo(1, 6);
-      for (const [px, py] of engineTraceLandings('mzm')) {
-        const [asic, entry, land] = engineBusPoint('mzm', t, t.r, px, py, scale, entryR, baillyAsicTap);
-        // every lane: asic -> entry -> land is one straight line, parallel to `out`, perpendicular to the ASIC edge
-        const alongTan = (p: number[]) => p[0] * t.tan[0] + p[1] * t.tan[1];
-        expect(alongTan(asic), 'tan offset at the ASIC edge').toBeCloseTo(alongTan(entry), 6);
-        expect(alongTan(entry)).toBeCloseTo(alongTan(land), 6);
-        const alongOut = (p: number[]) => p[0] * t.out[0] + p[1] * t.out[1];
+      const lanes = engineTraceLandings('mzm').map(([px, py]) => engineBusPoint('mzm', t, t.r, px, py, scale, entryR, baillyAsicTap));
+      const alongTan = (p: number[]) => p[0] * t.tan[0] + p[1] * t.tan[1], alongOut = (p: number[]) => p[0] * t.out[0] + p[1] * t.out[1];
+      for (const [asic, entry, land] of lanes) {
+        expect(Math.abs(alongTan(asic))).toBeLessThan(ASIC_HALF);
         expect(alongOut(entry)).toBeGreaterThan(alongOut(asic) + tol);
-        expect(alongOut(land)).toBeGreaterThan(alongOut(entry) - tol);
+        expect(alongTan(entry)).toBeCloseTo(alongTan(land), 6);
       }
-      // width at the ASIC end matches the width at the landing (lane spread, in tan), within 10%
-      const lzs = engineTraceLandings('mzm').map(([px, py]) => frameToLocal('mzm', px, py)[1]);
-      const landWidth = Math.max(...lzs) - Math.min(...lzs);
-      const asicWidth = landWidth * scale;
-      expect(Math.abs(asicWidth - landWidth) / landWidth, `tile side ${t.side}/${t.t} width ratio`).toBeLessThan(0.1);
+      // the lane order is the same at the die edge and at the tile
+      const order = (k: number) => lanes.map((l, i) => [alongTan(l[k]), i]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
+      expect(order(0)).toEqual(order(1));
     }
   });
   it('each design: the entrance is inside the engine/tile\'s own die footprint, so the fan never leaves it', () => {
-    for (const [kind, list, r, entryOf] of [['mzm', baillyLayout(), null, tileEntry], ['ring', engineLayout(), RING_R, ringEntry]] as const) {
+    for (const [kind, list, r, entryOf] of [['mzm', baillyLayout(), null, tileEntry], ['ring', engineLayout(), null, ringEntry]] as const) {
       for (const e of list) {
         const radius = r ?? (e as any).r;
         const [ex, ez] = entryOf(e as any);
@@ -243,9 +271,9 @@ describe('CPO routing rules (design rules 2, 5 and 6)', () => {
     const o = (p: number[], q: number[], r: number[]) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
     return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
   };
-  const packages: [string, any[], number, (e: any) => number[]][] = [['NVIDIA-style', engineLayout(), 2.73, asicTap], ['Broadcom-style', baillyLayout(), BAILLY.rIn, baillyAsicTap]];
-  for (const [name, list, rIn, tapFn] of packages) it(`${name}: package traces fan out from distinct taps in engine order and never cross`, () => {
-    const inner = (e: any) => [e.out[0] * rIn + e.tan[0] * e.t, e.out[1] * rIn + e.tan[1] * e.t];
+  const packages: [string, any[], (e: any) => number, (e: any) => number[]][] = [['NVIDIA-style', engineLayout(), (e: any) => e.r - CPO_DIE.ring.L / 2, asicTap], ['Broadcom-style', baillyLayout(), () => BAILLY.rIn, baillyAsicTap]];
+  for (const [name, list, rInOf, tapFn] of packages) it(`${name}: package traces fan out from distinct taps in engine order and never cross`, () => {
+    const inner = (e: any) => { const rIn = rInOf(e); return [e.out[0] * rIn + e.tan[0] * e.t, e.out[1] * rIn + e.tan[1] * e.t]; };
     const keys = list.map(e => tapFn(e).map(v => v.toFixed(4)).join());
     expect(new Set(keys).size).toBe(list.length);
     for (const side of [0, 1, 2, 3]) {
@@ -256,12 +284,12 @@ describe('CPO routing rules (design rules 2, 5 and 6)', () => {
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++)
       expect(cross(tapFn(list[i]), inner(list[i]), tapFn(list[j]), inner(list[j])), `${name} traces ${i} and ${j}`).toBe(false);
     // short and direct: no trace longer than twice the straight gap from the chip edge to the engine
-    for (const e of list) expect(Math.hypot(...tapFn(e).map((v, k) => v - inner(e)[k]))).toBeLessThan(2 * (rIn - ASIC_HALF) + 1.2);
+    for (const e of list) expect(Math.hypot(...tapFn(e).map((v, k) => v - inner(e)[k]))).toBeLessThan(2 * (rInOf(e) - ASIC_HALF) + 2.2);
   });
   for (const [name, list] of packages) it(`${name}: each engine takes laser light from a module near its own side of the front panel`, () => {
     const sorted = [...list].sort((a, b) => b.z - a.z || b.x - a.x);
     for (let k = 1; k < sorted.length; k++) expect(sorted[k].els).toBeLessThanOrEqual(sorted[k - 1].els);
-    for (const e of list) expect(Math.abs(ELS_Z[e.els] - e.z)).toBeLessThan(3.5);
+    for (const e of list) expect(Math.abs(e.elsZ - e.z)).toBeLessThan(3.5);
   });
   it('fiber corners bend gently: no data corner tighter than 3 mm, no laser corner tighter than 2 mm (as drawn)', () => {
     const d = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - b[i]));

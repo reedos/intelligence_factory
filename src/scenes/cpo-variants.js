@@ -94,14 +94,14 @@ const centered = ([cx, cy], w, h) => [cx - w / 2, cy - h / 2, cx + w / 2, cy + h
 const BLOCK = { ring: { drv: [76, 30], tia: [64, 26] }, mzm: { drv: [590, 7.5], tia: [60, 7.5] } };
 const SUPPORT = {
   ring: [['HOST I/O', [14, 30, 60, 360]], ['PLL · CLOCK', [75, 30, 170, 100]], ['CONTROL', [75, 115, 170, 190]],
-    ['RING BIAS · HEATERS', [240, 30, 420, 95]], ['TEST', [240, 140, 420, 190]], ['POWER · DECAP', [75, 214, 330, 360]]],
+    ['RING BIAS · HEATERS', [240, 30, 390, 95]], ['TEST', [240, 140, 390, 190]], ['POWER · DECAP', [75, 214, 250, 360]]],
   mzm: [['HOST I/O', [8, 12, 30, 288]], ['TX PLL', [40, 157, 150, 181]], ['TX DSP · CDR', [40, 187, 150, 211]],
     ['ADC/DAC · CONTROL', [40, 217, 150, 241]], ['TEST', [40, 247, 92, 287]], ['POWER · DECAP', [98, 247, 150, 287]]],
 };
 // Lettering for the driver and TIA groups, placed in free space beside them; the arrow points at the group as seen
 // from the default view (canvas left is the die's fiber side).
 const GROUP_TEXT = {
-  ring: [['TX DRIVERS', [330, 117], [200, 117]], ['RX TIAs', [370, 290], [440, 290]]],
+  ring: [['TX DRIVERS', [330, 117], [200, 117]], ['RX TIAs', [303, 290], [370, 290]]],
   mzm: [['TX DRIVERS', [174, 60], [140, 60]], ['RX TIAs', [100, 150], [170, 150]]],
 };
 const NOTE_AT = { ring: [250, 202], mzm: [174, 100] };
@@ -209,7 +209,7 @@ export const CPO_VARIANT_NAME = { ring: 'Micro-ring modulators', mzm: 'Mach-Zehn
 export function cpoIntro(kind, mode) {
   if (kind !== 'mzm') return null;
   return {
-    power: 'A switch package with Mach-Zehnder modulators: eight 6.4 Tb/s optical engine tiles around a Tomahawk 5-class switch chip (8 × 6.4 Tb/s = 51.2 Tb/s). It follows the approach in Broadcom’s 51.2T Bailly-class CPO, as reported. Each engine is a tile with its electronics at the switch-chip end and its fiber connector at the package edge. Each engine is fed from the package substrate like the switch chip. Remote laser modules at the front supply the light. The package’s size and layout are representative; the counts are Broadcom’s.',
+    power: 'A switch package with Mach-Zehnder modulators: eight 6.4 Tb/s optical engine tiles in four corner pods around a Tomahawk 5-class switch chip (8 × 6.4 Tb/s = 51.2 Tb/s). It follows Broadcom’s 51.2T TH5-Bailly, as its Hot Chips 2024 slides show it. Each engine is a tile with its electronics at the switch-chip end, under its photonic die, and its fiber connector at the outer end. Each engine is fed from the package substrate like the switch chip. Sixteen pluggable laser modules at the front supply the light. The corner pods and the counts are Broadcom’s; sizes are representative.',
     data: 'Lanes leave the switch chip’s SerDes through package traces to the electronic die of each of the eight tiles, whose drivers swing segmented Mach-Zehnder modulators on the photonic die below; multiplexers put four wavelengths on each transmit fiber, as 400G FR4 ports do: 16 ports per engine, 64 lanes × 100 Gb/s = 6.4 Tb/s each way. Receive light is split by wavelength to photodiodes whose TIAs, on the electronic die, drive the switch chip directly. Laser light arrives by fiber from the front panel. It follows the approach in Broadcom’s 51.2T Bailly-class CPO, as reported.',
     heat: 'The switch chip and the eight engines share one package. Broadcom’s 51.2T reference system is air-cooled, so a finned heat sink is drawn over the package, in x-ray, with air through its channels; its shape is representative.',
   }[mode];

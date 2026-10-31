@@ -1,7 +1,10 @@
 // The inside of a campus line-terminal hut, cut away and set beside the hut on the campus (data layer only), like the
 // duct-bank section: a corner of an insulated shelter with two open telecom racks.
 //   Rack A, the line system: an 8-slot ROADM/amplifier shelf drawn to the published size of Ciena's 6500 RLS R8-300
-//   (330 x 440 x 281 mm, 7.5U) and a 2RU 64-channel mux/demux (Ciena's CMD64 is 2RU, 75 GHz, 64 channels).
+//   (330 x 440 x 281 mm, 7.5U) and a 2RU mux/demux with 32 channel ports at 150 GHz, the slot an 800G wave needs
+//   (the site's own lineterm card: about 150 GHz each, so 32 per fiber, not 64). Until 10/30/2026 it was drawn and
+//   captioned as a 64-channel unit like Ciena's fixed 75 GHz CMD64, which suits 400G-class waves (hardware audit).
+//   Its height matches the CMD64's 2RU; its port layout is representative.
 //   Rack B, a router whose own ports hold the coherent pluggables, one wavelength each.
 // Eight colored jumpers run from the pluggables to the mux; one amber fiber carries all of them on to the ROADM shelf
 // and out through the wall. Sizes other than the R8-300 shelf and the CMD64's height, the slot layout, the router and
@@ -111,10 +114,10 @@ export function addLineTerminalCutaway(group, { x: ox, z: oz, y: oy = 0.15, mobi
     leds.push({ p: at(cx - w / 2 + 0.008, cardY0 + cardH - 0.05, zFace + 0.008), color: '#5cf29a', rate: 0 });
     leds.push({ p: at(cx - w / 2 + 0.008, cardY0 + cardH - 0.065, zFace + 0.008), color: s === 0 ? '#5cf29a' : '#6ad0ff', rate: s === 3 ? 0.7 : 0 });
   }
-  // 2RU 64-channel mux/demux, 75 GHz C-band grid: 64 LC duplex ports in two rows, a common port at the left
+  // 2RU mux/demux for 800G waves, 150 GHz C-band slots: 32 LC duplex ports in two rows, a common port at the left
   const cmd = unit(xa, 28, 2, 0.24, M.light);
-  const cmdPort = ch => [xa - 0.15 + (ch % 32) * 0.0108, ch < 32 ? cmd.y + 0.017 : cmd.y - 0.017, zFace + 0.012];
-  for (let ch = 0; ch < 64; ch++) { const [px, py] = cmdPort(ch); box(B, 0.0085, 0.02, 0.012, M.port, px, py, zFace + 0.006); }
+  const cmdPort = ch => [xa - 0.15 + (ch % 16) * 0.0216, ch < 16 ? cmd.y + 0.017 : cmd.y - 0.017, zFace + 0.012];
+  for (let ch = 0; ch < 32; ch++) { const [px, py] = cmdPort(ch); box(B, 0.0085, 0.02, 0.012, M.port, px, py, zFace + 0.006); }
   const com = [xa - 0.195, cmd.y, zFace + 0.012];
   box(B, 0.012, 0.024, 0.012, M.port, com[0], com[1], zFace + 0.006);
   box(B, 0.02, 0.05, 0.002, M.latchAmber, xa - 0.218, cmd.y, zFace + 0.003);
@@ -176,7 +179,7 @@ export function addLineTerminalCutaway(group, { x: ox, z: oz, y: oy = 0.15, mobi
   const line = glowMat('#ffd35c', 1.8), jr = 0.0026; line.name = 'Line fiber (lit)';   // the dci flow rides inside it (tools/flow-audit.mjs conduit)
   const trough = zFace + 0.07, troughY = mgrY + 0.01;
   // one jumper per pluggable: out of the module, down into the finger manager, across, up into its mux channel
-  const chans = [3, 11, 19, 27, 35, 43, 51, 59];
+  const chans = [1, 5, 9, 13, 17, 21, 25, 29];
   const jumperPaths = plug.map((p, i) => {
     const c = cmdPort(chans[i]), dz = i * 0.004;
     return [p, [p[0], p[1] - 0.006, p[2] + 0.04 + dz], [p[0] - 0.02, troughY + 0.02, trough + dz], [xMgr, troughY - 0.004, trough + dz + 0.01],
@@ -204,7 +207,7 @@ export function addLineTerminalCutaway(group, { x: ox, z: oz, y: oy = 0.15, mobi
   // captions
   const cap = (text, p, color = '#e8ecf2') => { const s = textSprite(text, color, 0.07); s.position.set(...at(...p)); s.userData.caption = { text, color, height: 0.07 }; root.add(s); };
   cap('ROADM + AMPLIFIERS', [xa - 0.38, sh.y0 + sh.h * 0.6, zFace + 0.25], '#ffd35c');
-  cap('64-CH MUX / DEMUX', [xa - 0.38, cmd.y, zFace + 0.25], '#ffd35c');
+  cap('32 × 150 GHz MUX', [xa - 0.38, cmd.y, zFace + 0.25], '#ffd35c');
   cap('ROUTER · COHERENT PLUGGABLES', [xb + 0.06, rt.y0 - 0.1, zFace + 0.2]);
   cap('LINE FIBER OUT', [X0 + 0.25, yL + 0.14, zL + 0.12], '#ffd35c');
   group.add(root);

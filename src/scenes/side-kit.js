@@ -132,23 +132,25 @@ export function mzmPicTex() {
 // a CPO engine's photonic chip, representative (not NVIDIA's floorplan). Transmit: laser light comes in on a bus
 // along the top edge, a manifold at the left splits it into eight lane waveguides, and each lane passes its own
 // micro-ring, drawn beside the waveguide with a coupling gap, then carries on to its fiber (the ring modulates the
-// light passing it; the output is the same waveguide). Receive: eight waveguides from the fiber edge to photodiodes.
+// light passing it; the output is the same waveguide). Receive: eight waveguides from the fiber strip to photodiodes.
+// Every fiber couples through the top of the die at a grating coupler on the strip past the electronic die (gcX),
+// under a micro-lens (NVIDIA: "COUPE uLens with surface coupling", Hot Chips 2025 slide 14), not at the die's edge.
 // Each ring's bond to the driver above sits beside the ring, level with its center: between its own waveguide and the
 // previous lane's, clear of both (a pad above the ring would land on the previous lane's waveguide, 20 px up).
 // Rings stand in a straight row across the lanes (one ring on each lane's own waveguide, one lane per fiber), so
 // the drivers above them form a row too; photodiodes sit near the fiber edge, where the receive waveguides arrive,
 // under their TIAs (Reed, 10/01/2026).
-export const RING = { busY: 24, manX: 24, row: i => 50 + i * 20, ringX: _i => 200, ringR: 6, ringGap: 4, rxRow: i => 214 + i * 20, pdX: 440, w: 512, h: 384,
+export const RING = { busY: 24, manX: 24, row: i => 50 + i * 20, ringX: _i => 200, ringR: 6, ringGap: 4, rxRow: i => 214 + i * 20, pdX: 370, gcX: 458, w: 512, h: 384,
   bondAt: i => [200 + 13, 50 + i * 20 - 10] };
 export function ringPicTex() {
   return canvasTex(RING.w, RING.h, (g, w, h) => {
     g.fillStyle = '#4a5468'; g.fillRect(0, 0, w, h); g.lineCap = 'round'; g.lineJoin = 'round';
     g.strokeStyle = 'rgba(255,179,71,0.9)'; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(w - 12, RING.busY); g.lineTo(RING.manX, RING.busY); g.lineTo(RING.manX, RING.row(7)); g.stroke();   // bus and manifold
+    g.beginPath(); g.moveTo(RING.gcX, RING.busY); g.lineTo(RING.manX, RING.busY); g.lineTo(RING.manX, RING.row(7)); g.stroke();   // bus and manifold
     for (let i = 0; i < 8; i++) {
       const y = RING.row(i), rx = RING.ringX(i);
       g.strokeStyle = 'rgba(255,179,71,0.9)'; g.beginPath(); g.moveTo(RING.manX, y); g.lineTo(rx - 14, y); g.stroke();   // unmodulated, up to the ring
-      g.strokeStyle = 'rgba(98,230,255,0.95)'; g.lineWidth = 3; g.beginPath(); g.moveTo(rx - 14, y); g.lineTo(w - 12, y); g.stroke();   // modulated, past it
+      g.strokeStyle = 'rgba(98,230,255,0.95)'; g.lineWidth = 3; g.beginPath(); g.moveTo(rx - 14, y); g.lineTo(RING.gcX, y); g.stroke();   // modulated, past it
       g.lineWidth = 2.5; g.beginPath(); g.arc(rx, y - RING.ringR - RING.ringGap, RING.ringR, 0, Math.PI * 2); g.stroke();       // the ring, a gap above
       const [bx, by] = RING.bondAt(i); g.fillStyle = 'rgba(201,161,74,0.9)'; g.fillRect(bx - 3, by - 3, 6, 6);   // its bond to the driver above
       g.strokeStyle = 'rgba(98,230,255,0.95)'; g.lineWidth = 3;
@@ -156,10 +158,14 @@ export function ringPicTex() {
     g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(0, (RING.row(7) + RING.rxRow(0)) / 2, w, 2);
     for (let i = 0; i < 8; i++) {
       const y = RING.rxRow(i);
-      g.strokeStyle = 'rgba(255,122,217,0.9)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(w - 12, y); g.lineTo(RING.pdX + 13, y); g.stroke();
+      g.strokeStyle = 'rgba(255,122,217,0.9)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(RING.gcX, y); g.lineTo(RING.pdX + 13, y); g.stroke();
       g.fillStyle = 'rgba(255,122,217,0.95)'; g.fillRect(RING.pdX - 13, y - 6, 26, 12);
     }
-    g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(w - 12, 0, 12, h);
+    // a grating coupler per fiber on the strip: its teeth across the waveguide, the micro-lens above it in hardware
+    for (const y of [RING.busY, ...Array.from({ length: 8 }, (_, i) => RING.row(i)), ...Array.from({ length: 8 }, (_, i) => RING.rxRow(i))]) {
+      g.fillStyle = 'rgba(220,235,245,0.55)'; g.fillRect(RING.gcX - 2, y - 7, 18, 14);
+      g.fillStyle = 'rgba(40,48,62,0.9)'; for (let k = 0; k < 4; k++) g.fillRect(RING.gcX + 1 + k * 4, y - 6, 1.5, 12);
+    }
   });
 }
 // A CPO engine's electronic chip faces (bare silicon, driver blocks over their modulators, TIAs over their

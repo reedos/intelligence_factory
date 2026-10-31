@@ -2,37 +2,67 @@
 // World unit = 1 cm.
 
 // ---------- the CPO package ----------
-export const SUBS = [[1, -1.75], [1, 1.75], [3, -1.75], [3, 1.75], [0, 0], [2, 0]];   // [side, offset along it]: six subassemblies
 // exact unit vectors per side (never cos/sin of multiples of pi/2, whose tiny remainders once sent 15 of 18
 // connectors off the package edge): out points away from the ASIC, tan runs along the side
 export const OUT = [[1, 0], [0, 1], [-1, 0], [0, -1]], TAN = OUT.map(([x, z]) => [-z, x]);
 // Representative 24 mm square face, not a measured vendor die. Keep the drawn
 // monolithic die within a conventional lithography field; taps follow its edge.
 export const ASIC_HALF = 1.2, TAP_MAX = 1.0, ELS_LANES = 32;
+// The six optical subassemblies (OSAs), placed as NVIDIA's own pictures show them (hardware audit, 10/30/2026;
+// research/hardware-audit-fixes-2026-10-30-cpo.md): the Quantum-X Photonics package photo (nvidia-cpo-industry-
+// collaboration-blog, figure 1) and the Hot Chips 2025 render (nvidia-cpo-hotchips-2025, slide 13). Both show a
+// pinwheel with 180° rotational symmetry, not a mirror-symmetric ring: on two opposite sides a subassembly abuts the
+// switch chip's substrate, offset toward one corner, with a second one beside it standing out past the end of the
+// neighbouring side's subassembly; the other two sides hold one each, abutting the substrate and offset the other
+// way. Read from the photo (de-rotated about 11°, scaled on the 24 mm die, ±15% from perspective): subassembly
+// centers at about (-1.9, -2.2), (0.6, -2.9) and (2.9, -0.6) cm and their half-turn images; each bracket about
+// 1.05 die widths long. Positions below are that reading, snapped so the brackets touch without overlapping.
+// The chip's own substrate border, about 1.1 die widths in the photo (representative; not dimensioned by NVIDIA).
+export const ASIC_SUB_HALF = 1.35;
+// A subassembly's bracket: L along the side (about one die width, photo and render), D across it (representative);
+// its three engines sit `pitch` apart along the side (the render: three near-square engines spanning about 0.65 of
+// the die's width).
+export const OSA = { L: 2.5, D: 1.3, pitch: 0.56 };
+const OSA_IN = ASIC_SUB_HALF + OSA.D / 2, OSA_T = -0.59;                         // abutting; the single-OSA sides' offset
+const OSA_OUT = Math.abs(OSA_T) + OSA.L / 2 + 0.04 + OSA.D / 2;                   // standing out past that end
+// [side, offset along it, center radius]: six subassemblies of three engines, in a 180° pinwheel
+export const SUBS = [[3, -1.94, OSA_IN], [3, 0.63, OSA_OUT], [1, -1.94, OSA_IN], [1, 0.63, OSA_OUT], [0, OSA_T, OSA_IN], [2, OSA_T, OSA_IN]];
+// A subassembly's footprint in package [x, z]: [x0, z0, x1, z1].
+/** @param {number[]} sub [side, offset along it, center radius] @returns {number[]} */
+export const osaRect = sub => {
+  const [side, t0, r] = sub, o = OUT[side], tn = TAN[side], c = [o[0] * r + tn[0] * t0, o[1] * r + tn[1] * t0];
+  const hx = Math.abs(o[0]) * OSA.D / 2 + Math.abs(tn[0]) * OSA.L / 2, hz = Math.abs(o[1]) * OSA.D / 2 + Math.abs(tn[1]) * OSA.L / 2;
+  return [c[0] - hx, c[1] - hz, c[0] + hx, c[1] + hz];
+};
 // where an engine's traffic reaches the ASIC's SerDes edge: along the facing edge, never past its corner. The taps of
 // one side spread over the edge in the same order as their engines (scaled by the side's widest engine offset,
 // tMax), so the buses fan out without crossing and no two engines share a tap (design rules 2 and 6; before
 // 10/01/2026 two engines per long side clamped onto one corner tap).
 export const asicTap = e => { const t = TAP_MAX * e.t / (e.tMax || Math.max(Math.abs(e.t), TAP_MAX)); return [OUT[e.side][0] * ASIC_HALF + TAN[e.side][0] * t, OUT[e.side][1] * ASIC_HALF + TAN[e.side][1] * t]; };
-// Laser modules sit at the front panel (+x), five along it from z = -4.4 to 4.4. Each engine takes its light from the
-// module nearest its own z, four engines (32 transmit lanes, NVIDIA) at most per module: engines are ranked front to
-// back and dealt out in fours from the front module, so a fiber's run round the package stays short (design rule 5).
-export const ELS_Z = [-4.4, -2.2, 0, 2.2, 4.4];
-/** @template {{ z: number, x: number, els: number, elsSlot: number }} T @param {T[]} list @param {number} perModule @returns {T[]} */
-function dealLasers(list, perModule) {
+// The external laser sources (ELS) at the front panel (+x): five per package (18 serve the switch's four, NVIDIA via
+// Lambda), each a long pluggable about the size of an OSFP transceiver, as NVIDIA's Hot Chips 2025 slide 14 shows its
+// ELS module (a long module with a pull tab). Body width 22.58 mm and about 100 mm long, as in the OIF ELSFP class
+// (naddod-elsfp-datasheet, a third-party module: NVIDIA's own dimensions are not published); its height is
+// representative. The laser exit faces the package at x0; the body runs out to the panel, its pull tab outside.
+export const ELS = { x0: 7.3, len: 10.0, w: 2.258, h: 1.0, y: 1.5, pitch: 2.55, panel: 16.6 };
+// Each engine takes its light from the module nearest its own z, four engines (32 transmit lanes, NVIDIA) at most per
+// module: engines are ranked front to back and dealt out in fours from the front module, so a fiber's run round the
+// package stays short (design rule 5).
+export const ELS_Z = [-2, -1, 0, 1, 2].map(k => k * ELS.pitch);
+/** @template {{ z: number, x: number, els: number, elsSlot: number, elsZ: number }} T @param {T[]} list @param {number} perModule @param {number[]} zs @returns {T[]} */
+function dealLasers(list, perModule, zs = ELS_Z) {
   const order = list.map((e, i) => [e, i]).sort((a, b) => b[0].z - a[0].z || b[0].x - a[0].x);
-  order.forEach(([e], k) => { e.els = ELS_Z.length - 1 - Math.floor(k / perModule); e.elsSlot = k % perModule; });
+  order.forEach(([e], k) => { e.els = zs.length - 1 - Math.floor(k / perModule); e.elsSlot = k % perModule; e.elsZ = zs[e.els]; });
   return list;
 }
 // where its connector sits: on the package edge, in line with the engine; data and laser fibers both use it
 export const edgeConnOf = (e, SUB) => [OUT[e.side][0] * (SUB / 2 + 0.2) + TAN[e.side][0] * e.t, OUT[e.side][1] * (SUB / 2 + 0.2) + TAN[e.side][1] * e.t];
-// engines, in a fixed order, each with its side, its offset along the side and its position
-export const RING_R = 3.35;
+// engines, in a fixed order, each with its side, its offset along the side, its radius and its position
 export function engineLayout() {
-  const r = RING_R, list = [];
-  for (const [side, t0] of SUBS) for (let k = 0; k < 3; k++) {
-    const t = t0 + (k - 1) * 1.12, out = OUT[side], tan = TAN[side];
-    list.push({ side, t, out, tan, rot: side * Math.PI / 2, r, x: out[0] * r + tan[0] * t, z: out[1] * r + tan[1] * t, sub: [side, t0], tMax: 0, els: 0, elsSlot: 0 });
+  const list = [];
+  for (const [side, t0, r] of SUBS) for (let k = 0; k < 3; k++) {
+    const t = t0 + (k - 1) * OSA.pitch, out = OUT[side], tan = TAN[side];
+    list.push({ side, t, out, tan, rot: side * Math.PI / 2, r, x: out[0] * r + tan[0] * t, z: out[1] * r + tan[1] * t, sub: [side, t0, r], tMax: 0, els: 0, elsSlot: 0, elsZ: 0 });
   }
   for (const e of list) e.tMax = Math.max(...list.filter(o => o.side === e.side).map(o => Math.abs(o.t)));
   return dealLasers(list, ELS_LANES / 8);
@@ -41,30 +71,36 @@ export function engineLayout() {
 export const elsOf = i => Math.floor(i / (ELS_LANES / 8));
 export const ELS_COUNT = ELS_Z.length;
 
+// Fiber attach (NVIDIA: "COUPE uLens with surface coupling", Hot Chips 2025 slide 14; "wafer-level integration of
+// micro-lenses", the collaboration blog): light leaves each engine from the top of its photonic die, through a
+// micro-lens array on the strip the electronic die leaves uncovered (CPO_EIC), into a fiber block sitting on it; the
+// fibers leave that block level, outward. Radii relative to the engine center; FIBER_Y is the fibers' height there.
+export const FIBER_EXIT = 0.34, FIBER_Y = 1.775, FIBER_PITCH = 0.024, CW_T0 = 0.23;
 // Representative fan-out, not a vendor harness drawing. Data fibers continue
 // outward toward omitted front-panel ports; lower CW fibers terminate only at
 // their assigned engine. Separate elevations prevent an apparent optical bus.
 export function cpoFiberRoutes(e, i) {
   const { out, tan, side } = e;
   const point = (r, y, t) => [out[0] * r + tan[0] * t, y, out[1] * r + tan[1] * t];
+  const exit = e.r + FIBER_EXIT, over = exit + 0.7;      // out of the fiber block, then over the retainer (a 3 mm bend needs the run)
   const data = Array.from({ length: 16 }, (_, j) => {
-    const t = e.t + (j - 7.5) * .034;
-    return [point(4.18, 1.73, t), point(5.4, 1.2, t),
+    const t = e.t + (j - 7.5) * FIBER_PITCH;
+    return [point(exit, FIBER_Y, t), point(over, FIBER_Y - .03, t), point(5.4, 1.2, t),
       point(6.1, 1.2, t), point(6.8, 2.35, t), point(7.6, 2.35, t)];
   });
   const cw = Array.from({ length: 2 }, (_, j) => {
     const r = 5.94 + i * .032 + j * .013, y = .35 + i * .04 + j * .02;
-    const lz = ELS_Z[e.els ?? elsOf(i)] + ((e.elsSlot ?? i % 4) - 1.5) * .10 + (j - .5) * .028;
-    const t = e.t + .305 + j * .028;
+    const lz = (e.elsZ ?? ELS_Z[elsOf(i)]) + ((e.elsSlot ?? i % 4) - 1.5) * .10 + (j - .5) * .028;
+    const t = e.t + CW_T0 + j * FIBER_PITCH;
     // Descend outside the complete perimeter fan-out, then enter the assigned
     // elevation horizontally. A diagonal descent to r crosses other fibers.
     // An engine on the panel side (side 0) takes its fiber straight across from its module at its own height, no
     // short jog along the package edge (that tightened the bends); the others run round the outside.
-    const end = point(r, y, t), pts = [[7.24, 1.5, lz], [7.0, y, lz]];
+    const end = point(r, y, t), pts = [[7.24, ELS.y, lz], [7.0, y, lz]];
     if (side !== 0) pts.push([r, y, lz]);
     if (side === 1 || side === 3) pts.push([r, y, side === 3 ? -r : r]);
     if (side === 2) pts.push([r, y, r], [-r, y, r]);
-    pts.push(end, point(5.4, 1.2, t), point(4.18, 1.73, t));
+    pts.push(end, point(5.4, 1.2, t), point(over, FIBER_Y - .03, t), point(exit, FIBER_Y, t));
     return pts;
   });
   return { tx: data.slice(0, 8), rx: data.slice(8), cw };
@@ -73,10 +109,11 @@ export function cpoFiberRoutes(e, i) {
 // ---------- the CPO level's two packages (Reed, 10/01/2026) ----------
 // A toggle shows two shipping designs, each in its own package:
 //   ring  NVIDIA-style: the Quantum-X package above (six subassemblies of three engines), each engine an electronic
-//         die stacked on a micro-ring photonic die
-//   mzm   Broadcom-style: a 51.2T Bailly-class package, eight radial 6.4T engine tiles around a Tomahawk 5-class
-//         switch chip, each an electronic die over the electrical end of a photonic die with segmented Mach-Zehnder
-//         modulators (the write-ups of Broadcom's ISSCC 2026 paper 23.4); 400G FR4 ports, four wavelengths a fiber
+//         die stacked on a micro-ring photonic die (TSMC COUPE), its fibers surface-coupled through micro-lenses
+//   mzm   Broadcom-style: a 51.2T Bailly-class package, eight 6.4T engine tiles in four corner pods of two around a
+//         Tomahawk 5-class switch chip (Broadcom, Hot Chips 2024), each a photonic die with segmented Mach-Zehnder
+//         modulators (the write-ups of Broadcom's ISSCC 2026 paper 23.4) flip-chipped on a fan-out package that embeds
+//         its electronic die (Hot Chips 2024 slide 13); 400G FR4 ports, four wavelengths a fiber
 // Every engine follows the signal path: its electrical edge (frame x = 0, local -x) faces the switch chip, where the
 // package traces arrive; its fiber edge (frame x = W, local +x) faces the package edge, where the fibers leave. In
 // both designs each driver block sits directly over the modulator it drives and each TIA over its photodiode, in
@@ -87,12 +124,19 @@ export const CPO_VARIANTS = ['ring', 'mzm'];
 const lanes8 = f => Array.from({ length: 8 }, (_, i) => f(i));
 const txRow = i => 50 + i * 20, rxRow = i => 214 + i * 20;
 // Each engine's photonic die, in package cm, and its drawing frame in px (one px scale per die, isotropic).
-export const CPO_DIE = { ring: { L: 1.35, W: .95, fw: 512, fh: 384 }, mzm: { L: 1.6, W: 1.0, fw: 480, fh: 300 } };
+// The ring engine is about a fifth of the switch die's width (NVIDIA's Hot Chips 2025 render, slide 13: three
+// near-square engines per subassembly; hardware audit 10/30/2026). It was 1.35 × 0.95 cm, about twice that.
+export const CPO_DIE = { ring: { L: .62, W: .465, fw: 512, fh: 384 }, mzm: { L: 1.6, W: 1.0, fw: 480, fh: 300 } };
+// The ring engine's exploded detail: the same drawn size as before the engines shrank, so drawn larger (5.4×).
+export const RING_DETAIL = { s: 5.4, DX: -11.4, DY: 1.4, DZ: -8.4, FB: .3 };   // FB: the fibers' height over the fiber strip
 // The ring engine, as side-kit's RING draws it: one lane per fiber, each lane's ring above its own waveguide, the
 // eight in a straight row across the lanes with their drivers in a row above them, each bond pad beside its ring
-// (RING.bondAt); the photodiodes near the fiber edge, where the receive waveguides arrive, under their TIAs.
+// (RING.bondAt); the photodiodes toward the fiber strip, where the receive waveguides arrive, under their TIAs.
+// The fiber strip (frame x past CPO_EIC.ring's edge) holds one grating coupler per fiber at gcX, under the micro-lens
+// array: light couples through the top of the photonic die, not its edge (NVIDIA: "COUPE uLens with surface
+// coupling", Hot Chips 2025 slide 14). Ring size is drawn larger than true (rings are tens of microns).
 export const CPO_RING = {
-  busY: 24, manX: 24, row: txRow, rxRow, pdX: 440, ringR: 6,
+  busY: 24, manX: 24, row: txRow, rxRow, pdX: 370, ringR: 6, gcX: 458,
   ringX: _i => 200, ringZ: i => txRow(i) - 10, pad: i => [213, txRow(i) - 10],
 };
 // The Mach-Zehnder tile, frame 480 × 300 (1.6 × 1.0 cm, about 2.2 : 1 with its connector, as in Broadcom's package
@@ -118,14 +162,17 @@ export const CPO_MZM = {
   demux: g => groupBox(12, 20, mzTx0(g)), mux: g => groupBox(440, 452, mzTx0(g)), rxDemux: g => groupBox(440, 452, mzRx0(g)),
   split: 26, armIn: 30, armOut: 380, join: 384, arm: .6, elecW: 1.6, segments: 3,
   heater: [290, 330], seg: k => [36 + 40 * k, 72 + 40 * k], pad: k => 40 + 40 * k, coupler: [468, 478],
-  // through-silicon via columns drawn in the detail (representative): under the electronic die, in the receive half
-  // short of the photodiodes, where no waveguide runs, clear of the laser bus and trunk
-  tsvX: [60, 90, 120], tsvZ: [166, 196, 226, 256, 282],
+  // The fan-out layer under the photonic die (Broadcom, Hot Chips 2024 slide 13): the electronic die embedded in mold
+  // compound, with through-mold vias (TMVs) in the mold beside it carrying the package's signals and power up to the
+  // redistribution layer under the photonic die. Drawn in the detail: the mold strip past the electronic die's outer
+  // edge (frame x), two columns of vias in it; their count, pitch and size are representative. (Broadcom's
+  // first-generation Humboldt engine used through-silicon vias instead, slide 11.)
+  mold: [202, 238], tmvX: [212, 228], tmvZ: [22, 58, 94, 130, 170, 206, 242, 278],
 };
 // The electronic die of each design, as a rect in its photonic frame: the ring's covers the die but for the fiber
-// landing (1.23 × 0.902 cm, set back 0.5 mm from the fiber edge); the Mach-Zehnder tile's covers only the electrical
-// end, over the electrode segments and the photodiodes, so the arms show past it.
-export const CPO_EIC = { ring: [3.8, 9.7, 470.3, 374.3], mzm: [4, 4, 200, 296] };
+// strip, where the micro-lens array and fiber block sit (about a fifth of the die's length); the Mach-Zehnder tile's
+// lies under only the electrical end, beneath the electrode segments and the photodiodes, so the arms run past it.
+export const CPO_EIC = { ring: [3.8, 9.7, 405, 374.3], mzm: [4, 4, 200, 296] };
 // Where each design's driver and TIA blocks sit, in its frame: centered on the modulator they drive (the ring; the
 // middle of the Mach-Zehnder electrode run, which its block spans) and on their photodiode.
 export const cpoBlocks = kind => kind === 'ring'
@@ -166,7 +213,7 @@ export function landingWorld(kind, e, r, px, py) {
 // The substrate's single entrance point for a tile or engine, on its own radial line (no lateral fan yet): used
 // only by the data flow and the SerDes pin now (the package-trace bus below no longer funnels through it).
 export const tileEntry = t => [t.out[0] * BAILLY.rIn + t.tan[0] * t.t, t.out[1] * BAILLY.rIn + t.tan[1] * t.t];
-export const ringEntry = e => [e.x - e.out[0] * 0.62, e.z - e.out[1] * 0.62];
+export const ringEntry = e => [e.x - e.out[0] * (CPO_DIE.ring.L / 2 - .02), e.z - e.out[1] * (CPO_DIE.ring.L / 2 - .02)];
 // How wide this engine's bus can leave the ASIC's SerDes edge before it would either run past the chip's own face
 // (the corner tiles, whose single tap already sits at the face's edge) or crowd a same-side neighbour's own bus.
 // Returns the bus's wanted half-width (the landing cells' own lateral spread) and a 0-1 scale: 1 where the full
@@ -201,9 +248,9 @@ export function engineBusWidth(kind, list, e, tapFn = asicTap) {
 // to a (wide, far-out) landing cell directly, which a TIA cell's extra radial reach could still cross a
 // neighbour's nearer driver-cell trace despite every width check passing.
 // The die's own inner (electrical) edge radius, measured from the package centre: where the bus's per-lane
-// spread (engineBusPoint's `entry`) takes over from the ASIC-edge taper, same for every lane and every engine
-// of that design.
-export const engineEntryRadius = kind => kind === 'mzm' ? BAILLY.rIn : RING_R - CPO_DIE.ring.L / 2;
+// spread (engineBusPoint's `entry`) takes over from the ASIC-edge taper, the same for every lane of an engine and,
+// for the Broadcom-style tiles, for every tile. The ring engines sit at two radii (the pinwheel), so theirs is per engine.
+export const engineEntryRadius = (kind, e) => kind === 'mzm' ? BAILLY.rIn : e.r - CPO_DIE.ring.L / 2;
 // Returns a plain [asic, entry, land] triple (each a [x, z] pair) rather than named fields, so it serializes to
 // and from link-layout.json (tools/blender/export-cpo-layout.mjs, build-cpo.py) without translation.
 export function engineBusPoint(kind, e, r, px, py, scale, entryR, tapFn = asicTap) {
@@ -214,56 +261,60 @@ export function engineBusPoint(kind, e, r, px, py, scale, entryR, tapFn = asicTa
     landingWorld(kind, e, r, px, py),
   ];
 }
-// ---- the Broadcom-style package: eight radial tiles, two per side ----
-// Short edge at the switch chip, fiber connector (Broadcom Fiber Connector, BFC) at the outer end. Tiles on a side
-// sit 2 cm apart, clear of the corner tiles of the next side; their inner ends leave an 8 mm band for the package
-// traces from the switch chip's SerDes edge. The tile order sets laser-fiber elevations, as for the ring engines.
-// Reed/Opus review (10/02/2026): the two tiles on a side sit close enough to the switch chip's own
-// centreline (t = 0.65, against a tile half-width of 0.5 and each tile's own bus half-width of about
-// 0.457 — engineBusWidth('mzm', ...).desired) that baillyAsicTap below needs no corner compression:
-// cornerRoom (ASIC_HALF - t - margin = 1.2 - .65 - .05 = .5) and the same-side gap (t - margin = .6)
-// both clear desired with room to spare, so every mzm bus leaves the ASIC edge already at its tile's
-// full electrical-edge width (design-review-packages-modules-2026-10-01.md: straight, perpendicular,
-// evenly pitched, no fan past the tile's own footprint).
-const BAILLY_IN = 2.0, BAILLY_CONN = .6;
-export const BAILLY = { n: 8, rIn: BAILLY_IN, conn: [BAILLY_IN + CPO_DIE.mzm.L, BAILLY_IN + CPO_DIE.mzm.L + BAILLY_CONN], t: .65, connH: .3,
-  // the exploded detail of one tile: its scale and center (the die drawn 3.5x, so the 64 lanes' pitch reads)
-  detail: { s: 3.5, DX: -12.2, DY: 1.4, DZ: -8.4 } };
-// The Bailly-style package's own tap rule, distinct from the ring engines' asicTap (which pins every tap to the
-// ASIC's corner margin via TAP_MAX/tMax, right for the ring's eighteen asymmetric offsets but wrong here): the two
-// tiles on a side are always the same symmetric pair, so each tap sits directly under its own tile's true tan
-// offset, not renormalized toward the corner. With BAILLY.t chosen above that needs no further compression, so
-// the asic-to-entry run is dead straight and parallel to the entry-to-land run — one unbroken perpendicular
-// ribbon, not a taper (see engineBusWidth/engineBusPoint's tapFn parameter).
-export const baillyAsicTap = e => [OUT[e.side][0] * ASIC_HALF + TAN[e.side][0] * e.t, OUT[e.side][1] * ASIC_HALF + TAN[e.side][1] * e.t];
+// ---- the Broadcom-style package: eight tiles in four corner pods of two ----
+// Broadcom's own package photo (Hot Chips 2024, slide 7; broadcom-hotchips-2024) shows the TH5-Bailly engines in four
+// corner pods of two, under clear covers, around a window over the switch die, and its system photo (slide 12) shows
+// the cables leaving the package's two sides. Drawn so (hardware audit, 10/30/2026; before, two radial tiles sat at
+// the middle of each side): each pod holds two tiles side by side, both facing the nearer of the two cable sides (+x
+// or -x), electrical end toward the switch chip, a Broadcom Fiber Connector (BFC) at the outer end. Tile and pod sizes
+// are representative; the corner placement is Broadcom's. The pods sit past the switch die's corners, so each tile's
+// package traces leave the die's facing edge toward its corner and fan out to the tile (the same tapered bus as the
+// ring engines', engineBusWidth), not straight across as when the tiles faced the die.
+const BAILLY_IN = 1.9, BAILLY_CONN = .6, POD_T = [1.85, 2.95];
+export const BAILLY = { n: 8, rIn: BAILLY_IN, conn: [BAILLY_IN + CPO_DIE.mzm.L, BAILLY_IN + CPO_DIE.mzm.L + BAILLY_CONN], pod: POD_T, connH: .3,
+  // the exploded detail of one tile: its scale and center (the die drawn 3.5x, so the 64 lanes' pitch reads); the
+  // photonic die on top at DY and, EY below it, the fan-out layer that embeds the electronic die (Hot Chips 2024
+  // slide 13: "SiPh PIC + 7nm CMOS EIC + FOWLP")
+  detail: { s: 3.5, DX: -12.2, DY: 2.35, DZ: -8.4, EY: -.95 } };
+// The packaged tile's stack (package cm): the fan-out layer (mold compound with the electronic die and through-mold
+// vias) on the organic build-up layers (top 1.50), the photonic die flip-chipped on it.
+export const BAILLY_STACK = { fo: [1.50, 1.555], pic: [1.56, 1.62] };
+// Taps compress toward the facing edge's corner as the ring engines' do: a pod's tiles sit past the die's corner.
+export const baillyAsicTap = asicTap;
+// Sixteen pluggable laser sources at the front panel (Broadcom: "Pluggable Laser Modules x 16 (field serviceable)",
+// Hot Chips 2024 slide 7, which shows a finned pluggable with a pull loop): two rows of eight, one column per tile,
+// one module per laser fiber. Their size is not published; drawn smaller than the NVIDIA-style ELS, representative.
+export const PLS = { x0: 7.3, len: 5.5, w: 1.3, h: .8, cols: 8, pitch: 1.45, rows: [.75, 1.75], panel: 12.2 };
+export const PLS_Z = Array.from({ length: PLS.cols }, (_, c) => (c - (PLS.cols - 1) / 2) * PLS.pitch);
 export function baillyLayout() {
   const { L, W } = CPO_DIE.mzm, list = [];
-  for (const side of [1, 3, 0, 2]) for (const t of [-BAILLY.t, BAILLY.t]) {
+  for (const side of [0, 2]) for (const t of [-POD_T[1], -POD_T[0], POD_T[0], POD_T[1]]) {
     const out = OUT[side], tan = TAN[side], r = BAILLY.rIn + L / 2;
-    list.push({ side, t, out, tan, rot: side * Math.PI / 2, r, L, W, tMax: BAILLY.t, els: 0, elsSlot: 0, x: out[0] * r + tan[0] * t, z: out[1] * r + tan[1] * t });
+    list.push({ side, t, out, tan, rot: side * Math.PI / 2, r, L, W, tMax: POD_T[1], els: 0, elsSlot: 0, elsZ: 0, x: out[0] * r + tan[0] * t, z: out[1] * r + tan[1] * t });
   }
-  return dealLasers(list, 2);
+  // one column of laser modules per tile, front to back: the tile's two laser fibers come from its column's two rows
+  return dealLasers(list, 1, PLS_Z);
 }
 // Fibers out of each tile's connector: 16 transmit and 16 receive fibers (its sixteen 400G FR4 ports, duplex), drawn
-// as two flat ribbons that rise and leave toward the front panel, and two laser fibers from the remote laser modules
-// at the front, which run round the outside of the package low down and rise into the connector beside the data
+// as two flat ribbons that rise and leave toward the front panel, and two laser fibers from its two laser modules at
+// the front, which run round the outside of the package low down and rise into the connector beside the data
 // fibers. Same rules as the ring engines' routes: separate elevations, no crossings.
 export function baillyFiberRoutes(e, i) {
   const { out, tan, side } = e, rc = BAILLY.conn[1];
   const point = (r, y, t) => [out[0] * r + tan[0] * t, y, out[1] * r + tan[1] * t];
   const data = Array.from({ length: 32 }, (_, j) => {
     const t = e.t + (j - 15.5) * .028;
-    return [point(rc, 1.62, t), point(rc + .75, 1.62, t), point(6.6, 2.35, t), point(7.6, 2.35, t)];
+    return [point(rc, 1.66, t), point(rc + .75, 1.66, t), point(6.6, 2.35, t), point(7.6, 2.35, t)];
   });
   const cw = Array.from({ length: 2 }, (_, j) => {
-    const r = 5.94 + i * .032 + j * .013, y = .35 + i * .04 + j * .02;
-    const lz = ELS_Z[e.els] + (e.elsSlot - .5) * .10 + (j - .5) * .028;
+    const r = 5.94 + i * .032 + j * .013, y = .3 + i * .04 + j * .02;
+    const lz = e.elsZ + (j - .5) * .028;
     const t = e.t + .52 + j * .028;
-    const end = point(r, y, t), pts = [[7.24, 1.5, lz], [7.0, y, lz]];
+    const end = point(r, y, t), pts = [[7.24, PLS.rows[j], e.elsZ], [6.7, y, lz]];   // down from the module's row: a 2 mm bend needs the run
     if (side !== 0) pts.push([r, y, lz]);
     if (side === 1 || side === 3) pts.push([r, y, side === 3 ? -r : r]);
     if (side === 2) pts.push([r, y, r], [-r, y, r]);
-    pts.push(end, point(Math.max(rc + .6, 5.5), 1.3, t), point(rc, 1.52, t));   // lift clear of the package edge (5.2)
+    pts.push(end, point(Math.max(rc + .6, 5.5), 1.3, t), point(rc, 1.56, t));   // lift clear of the package edge (5.2)
     return pts;
   });
   return { tx: data.slice(0, 16), rx: data.slice(16), cw };
@@ -280,17 +331,20 @@ export function cpoVariantLayout() {
       feeds: lanesN(M.groups, M.feed), txOut: lanesN(M.groups, M.txOut), rxIn: lanesN(M.groups, M.rxIn),
       demux: lanesN(M.groups, M.demux), mux: lanesN(M.groups, M.mux), rxDemux: lanesN(M.groups, M.rxDemux),
       split: M.split, armIn: M.armIn, armOut: M.armOut, join: M.join, coupler: M.coupler,
-      arm: M.arm, elecW: M.elecW, heater: M.heater, tsvX: M.tsvX, tsvZ: M.tsvZ,
+      arm: M.arm, elecW: M.elecW, heater: M.heater, tmvX: M.tmvX, tmvZ: M.tmvZ, mold: M.mold,
       segs: Array.from({ length: M.segments }, (_, k) => M.seg(k)), pads: Array.from({ length: M.segments }, (_, k) => M.pad(k)) },
-    bailly: { ...BAILLY, tiles, taps: tiles.map(baillyAsicTap), fiberRoutes: tiles.map(baillyFiberRoutes) },
+    bailly: { ...BAILLY, stack: BAILLY_STACK, tiles, taps: tiles.map(baillyAsicTap), fiberRoutes: tiles.map(baillyFiberRoutes), pls: PLS, plsZ: PLS_Z },
     ringTaps: engineLayout().map(asicTap),
+    // the NVIDIA-style package's own numbers: the switch chip's substrate, the subassemblies, the engines' fiber exit,
+    // the exploded detail and the laser modules
+    ringPackage: { asicSubHalf: ASIC_SUB_HALF, osa: OSA, osaRects: SUBS.map(osaRect), gcX: R.gcX, fiberExit: FIBER_EXIT, fiberY: FIBER_Y, fiberPitch: FIBER_PITCH, cwT0: CW_T0, detail: RING_DETAIL, els: ELS, elsZ: ELS_Z },
     // The wide package-trace bus (Reed, 10/02/2026, revised after review): each engine/tile's own three route
     // points per lane (asic tap, entry at the die's own inner edge, landing cell), already fully computed in
     // world [x, z] (engineBusWidth, engineBusPoint). Pre-computed here so the Blender build draws the exact same
     // traces as the native scene, not a re-derivation of the same math.
-    ringBus: (() => { const list = engineLayout(), entryR = engineEntryRadius('ring'); return list.map(e => {
-      const { scale } = engineBusWidth('ring', list, e);
-      return engineTraceLandings('ring').map(([px, py]) => engineBusPoint('ring', e, RING_R, px, py, scale, entryR));
+    ringBus: (() => { const list = engineLayout(); return list.map(e => {
+      const { scale } = engineBusWidth('ring', list, e), entryR = engineEntryRadius('ring', e);
+      return engineTraceLandings('ring').map(([px, py]) => engineBusPoint('ring', e, e.r, px, py, scale, entryR));
     }); })(),
     mzmBus: (() => { const entryR = engineEntryRadius('mzm'); return tiles.map(t => {
       const { scale } = engineBusWidth('mzm', tiles, t, baillyAsicTap);
