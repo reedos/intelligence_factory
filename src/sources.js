@@ -483,7 +483,7 @@ export const SOURCES = {
   'ciena-6500-rls-datasheet': { title: '6500 Reconfigurable Line System data sheet (DS365)', publisher: 'Ciena', url: 'https://telecomcauliffe.com/wp-content/uploads/2023/10/Ciena_6500_Reconfigurable_Line_System_DS.pdf', published: '09/2023', dated: 'DS365 9.2023, copyright 2023 Ciena', via: 'reseller-hosted copy of the Ciena data sheet', accessed: '09/30/2026', kind: 'primary', marketing: true },
   'fs-64ch-cband-mux': { title: '64 Channels DWDM Mux Demux, Super C-band 75GHz', publisher: 'FS.com', url: 'https://www.fs.com/products/166004.html', published: 'undated', dated: 'live product page', accessed: '09/30/2026', kind: 'secondary', marketing: true },
   // ---- 10/11/2026, round-5 domain fixes: long-haul coherent reach, 800G channel slots, Vera Rubin power shelves ----
-  'juniper-jco800-zr-hp': { title: 'JCO800-QDD-ZR-M-HP optical standards parameters (800G ZR/ZR+ QSFP-DD)', publisher: 'Juniper Networks', url: 'https://www.juniper.net/documentation/ke-apps/hct/optStdParams/stdHtml/JCO800-QDD-ZR-M-HP.html', published: 'undated', dated: 'live Hardware Compatibility Tool page', accessed: '10/11/2026', kind: 'primary', marketing: false },
+  'juniper-jco800-zr-hp': { title: 'JCO800-QDD-ZR-M-HP optical standards parameters (800G ZR/ZR+ QSFP-DD)', publisher: 'Juniper Networks', url: 'https://www.juniper.net/documentation/ke-apps/hct/optStdParams/stdHtml/JCO800-QDD-ZR-M-HP.html', published: 'undated', dated: 'live Hardware Compatibility Tool page (redirects to networkingdocs.hpe.com)', accessed: '10/30/2026', kind: 'primary', marketing: false },
   'mapyourtech-psd-parity-zr': { title: 'Power Spectral Density Parity Across 400ZR, 800ZR and 1600ZR', publisher: 'MapYourTech', url: 'https://mapyourtech.com/power-spectral-density-parity-across-400zr-800zr-and-1600zr/', published: '09/16/2026', accessed: '10/11/2026', kind: 'secondary', marketing: false },
   'cisco-vera-rubin-nvl72-ds': { title: 'Cisco AI Rack for NVIDIA Vera Rubin NVL72 data sheet', publisher: 'Cisco', url: 'https://www.cisco.com/site/us/en/solutions/global-partners/supermicro/nvidia-vera-rubin-nvl72-ds.html', published: '09/15/2026', dated: 'page\'s own "Last Updated: September 15, 2026"', accessed: '10/11/2026', kind: 'primary', marketing: false },
   'gigabyte-vera-rubin-nvl72': { title: 'GIGABYTE AI DLC Rack, NVIDIA Vera Rubin NVL72', publisher: 'GIGABYTE', url: 'https://www.gigabyte.com/Enterprise/GIGAPOD-Rack-Scale/AI-DLC-Rack_NVIDIA-Vera-Rubin-NVL72', published: 'undated', dated: 'live product page', accessed: '10/11/2026', kind: 'primary', marketing: true, via: 'the page refuses automated fetches; its "4 x 3RU 110 kW power shelves" and "up to 240 kW" rack power were confirmed from search-result text of the rack and pod pages' },
@@ -494,13 +494,13 @@ export const SOURCES = {
 // PART_SOURCES: which sources back the specs on each card. Key = '<layer>:<sceneId>:<partId>',
 // layer is 'power' | 'data' | 'heat'. Empty array = the card is estimate-only, no source to cite.
 export const PART_SOURCES = {
-  'power:coherent:cdsp': ['fibermall-800g-zr'],
+  'power:coherent:cdsp': ['juniper-jco800-zr-hp', 'fibermall-800g-zr'],
   'power:coherent:itla': ['acacia-coherent-edge-access-2021', 'jlt-nano-itla-2023', 'effect-nitla17'],
   'power:coherent:driver': ['sumitomo-coherent-ics-2025', 'coherent-analog-ics-2025'],
   'power:coherent:cdm': ['lumentum-hb-cdm', 'sumitomo-coherent-ics-2025'],
   'power:coherent:icr': ['oif-dpc-rx-architecture', 'sumitomo-coherent-ics-2025'],
   'power:coherent:tia': ['sumitomo-coherent-ics-2025', 'coherent-tia-products'],
-  'heat:coherent:cdsp': ['fibermall-800g-zr'],
+  'heat:coherent:cdsp': ['juniper-jco800-zr-hp', 'fibermall-800g-zr'],
   'heat:coherent:itla': ['jlt-nano-itla-2023', 'effect-nitla17'],
   'heat:coherent:driver': ['sumitomo-coherent-ics-2025', 'coherent-analog-ics-2025'],
   'heat:coherent:cdm': ['lumentum-hb-cdm', 'sumitomo-coherent-ics-2025'],

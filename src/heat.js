@@ -129,10 +129,11 @@ export const PART_W = {
   // the DSP is the rest, and a transmit-only LRO DSP is the LRO module less the same 10 W.
   // dcdc: the two point-of-load stages' loss with the controller, the ≈2 W the LPO split leaves undrawn in heat.
   module: { dsp: 14, lroDsp: 6, driver: 3, tia: 2, lasers: 3, dcdc: 2, total: 24, lro: 16, lpo: 10 },
-  // 800ZR module, 24–25 W: the nano-ITLA's published 2.9 W; driver and TIA a few watts and about one; the optical
-  // modulator's bias and the photodiodes' bias well under half a watt; the DSP most of the rest.
-  // dcdc: the converters' loss, about 2 W of the module's 24.5 W at about 92% (an allocation, as in the module).
-  coherent: { dsp: 16, itla: 2.9, driver: 2, tia: 1, modulator: 0.3, receiverOptics: 0.05, dcdc: 2, total: 24.5 },
+  // 800ZR module, 28 W typical (Juniper's JCO800 in OIF 800ZR mode, 30 W max; hardware audit 10/30/2026, was FiberMall's
+  // 24–25 W): the nano-ITLA's published 2.9 W; driver and TIA a few watts and about one; the optical modulator's bias and
+  // the photodiodes' bias well under half a watt; the DSP the rest, 19.75 W.
+  // dcdc: the converters' loss, about 2 W of the module's 28 W at about 93% (an allocation, as in the module).
+  coherent: { dsp: 19.75, itla: 2.9, driver: 2, tia: 1, modulator: 0.3, receiverOptics: 0.05, dcdc: 2, total: 28 },
   // CPO switch package: NVIDIA's 3.95 kW Q3450 less its optics (≈9 W per port) and fans, over four packages, puts a
   // switch ASIC near 550 W; each 1.6T engine at the package about 13 W (laser light comes from the front panel).
   // A Broadcom-style 6.4T engine (Bailly-class): Broadcom puts its Tomahawk 6 CPO port at about 3.5 W per 800G,

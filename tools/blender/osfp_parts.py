@@ -4,19 +4,23 @@ Reed's own call on the pluggable module's shell and pull tab (public/models/osfp
 its '04_COVER' and '05_PULL_TAB' groups) is correct as drawn and is not rebuilt here. The coherent
 pluggable (build-links.py) is brought into the same family by importing those same two groups
 directly from the module's GLB -- the same finned shell with a flat label section, and the same
-rectangular pull tab shape -- rather than by a second, separately authored shell. Both are the same
-107.8 x 22.58 x 13.0 mm OSFP envelope (OSFP body, reported: ascentoptics-osfp-form-factor, restating
-the OSFP MSA; checked directly against product photos -- NVIDIA's MMS4X00-NM16 finned-top twin-port
-OSFP, networking-docs.nvidia.com/mms4x00nm16, and Coherent's 800G OSFP 800ZR/ZR+ transceiver,
-coherent.com/networking/transceivers/telecom/FTCE3L27E1PCL -- both show a finned shell with a flat
-label field and a loop-style tab; Reed's call keeps the module's own rectangular tab style for both
-rather than switching to a loop), so the import needs no rescaling, only a recolor of the pull tab
-(OSFP MSA rev 5.22 sec. 3.8, Table 3-3) and a vertical shift onto the caller's own lid height.
+rectangular pull tab shape -- rather than by a second, separately authored shell (checked against
+product photos -- NVIDIA's MMS4X00-NM16 finned-top twin-port OSFP, networking-docs.nvidia.com/mms4x00nm16,
+and Coherent's 800G OSFP 800ZR/ZR+ transceiver, coherent.com/networking/transceivers/telecom/FTCE3L27E1PCL --
+both show a finned shell with a flat label field and a loop-style tab; Reed's call keeps the module's own
+rectangular tab style for both rather than switching to a loop).
+
+Length (hardware audit, 10/30/2026): the module's cover is now NVIDIA's 116.0 mm finned twin-port (a Type 2
+OSFP; tools/blender/reshape-module-shell.py), while the coherent pluggable is drawn as a Type 1 OSFP, 100.40 mm
+max (OSFP MSA rev 5.22 Fig. 3-2; it was 107.8 mm with the case 7 mm past its cover). `length` fits the import
+to the caller's body: the fin field between 12 and 72 mm behind the card end is shortened, which keeps the fins'
+cross-section (OSFP MSA Fig. 3-20), the rear lead-in, the saddle, the nose and the tab unchanged. The pull tab
+is recolored (OSFP MSA rev 5.22 sec. 3.8, Table 3-3) and the shell shifted onto the caller's own lid height.
 """
 import bpy
 
 
-def import_module_shell(glb_path, cx, cy, mats, tab_color, tab_color_name, cover_name='OSFP lifted cover', pull_name='OSFP release pull tab'):
+def import_module_shell(glb_path, cx, cy, mats, tab_color, tab_color_name, cover_name='OSFP lifted cover', pull_name='OSFP release pull tab', length=None):
     """Import the pluggable module's own '04_COVER' and '05_PULL_TAB' groups from its GLB
     (glb_path) into the current scene, discarding everything else in that file, and:
       - shift them so the cover's own bottom face lands at the caller's `cy - .045` (the same
@@ -44,6 +48,21 @@ def import_module_shell(glb_path, cx, cy, mats, tab_color, tab_color_name, cover
     # use (same OSFP envelope, same convention: +X the fiber end), so only height (Z, up) and a
     # length offset (if the caller centres its own body somewhere other than the module's x = 0)
     # need to move.
+    if length is not None:
+        # Blender X is the module's length (glTF X), metres. Map x' = x behind a, x + d ahead of b, linear between.
+        meshes = [m for r in (cover_root, pull_root) for m in r.children_recursive if m.type == 'MESH']
+        xs = [(m.matrix_world @ c.co).x for m in cover_root.children_recursive if m.type == 'MESH' for c in m.data.vertices]
+        rear, front = min(xs), max(xs)
+        a, b = rear + .012, rear + .072
+        d = rear + length * .01 - front
+        k = (b - a + d) / (b - a)
+        for m in meshes:
+            mw = m.matrix_world; inv = mw.inverted()
+            for c in m.data.vertices:
+                w = mw @ c.co
+                w.x = w.x if w.x <= a else w.x + d if w.x >= b else a + (w.x - a) * k
+                c.co = inv @ w
+            m.data.update()
     cover_bottom = min(v[2] for m in cover_root.children_recursive if m.type == 'MESH' for v in [m.matrix_world @ c.co for c in m.data.vertices])
     dz = (cy - .045) * .01 - cover_bottom
     dx = cx * .01

@@ -92,9 +92,10 @@ describe('coherent packaging qualifications remain visible in the interactive sc
     const first=(points:number[][],box:THREE.Box3)=>points.findIndex(p=>insideXZ(box,new THREE.Vector3(...p)));
     for(const p of routes.lineTx) {expect(first(p,driver)).toBeGreaterThan(-1);expect(first(p,modulator)).toBeGreaterThan(first(p,driver));}
     for(const p of routes.lineRx) {expect(first(p,receiver)).toBe(0);expect(first(p,tia)).toBeGreaterThan(0);}
-    // host and line banks rise into the die at its west and east edges (design review 10/01/2026: DSP at -2.8 cm)
+    // host and line banks rise into the die at its west and east edges (design review 10/01/2026: DSP at -2.8 cm; the
+    // hardware audit's 100.4 mm Type 1 body, 10/30/2026, moved it to -3.2 cm)
     const west=routes.dspX-routes.dieHalf,east=routes.dspX+routes.dieHalf;
-    expect(west).toBeCloseTo(-3.375);expect(east).toBeCloseTo(-2.225);
+    expect(west).toBeCloseTo(-3.775);expect(east).toBeCloseTo(-2.625);
     for(const p of routes.hostTx) expect(p.at(-1)[0]).toBeCloseTo(west);
     for(const p of routes.hostRx) expect(p[0][0]).toBeCloseTo(west);
     for(const p of routes.lineTx) expect(p[0][0]).toBeCloseTo(east);
@@ -135,8 +136,9 @@ describe('coherent packaging qualifications remain visible in the interactive sc
     }
     const routes=b.scene.userData.coherentRouting;
     for(const route of [...routes.hostTx,...routes.hostRx]) for(const p of route) {
-      // the four point-of-load inductors occupy x -4.43..-3.80, |z| <= 0.36 (design review 10/01/2026)
-      if(p[0]<-3.8&&p[0]>-4.45)expect(Math.abs(p[2])).toBeGreaterThan(.4);
+      // the four point-of-load inductors occupy x -4.73..-4.10, |z| <= 0.36 (design review 10/01/2026; moved 3 mm toward the
+      // card with the shorter card-edge pads of the 100.4 mm body, hardware audit 10/30/2026)
+      if(p[0]<-4.10&&p[0]>-4.75)expect(Math.abs(p[2])).toBeGreaterThan(.4);
     }
     expect(routes.hostTx).toHaveLength(4);expect(routes.hostRx).toHaveLength(4);
     expect(routes.hostPathGroupsAreNotLaneCounts).toBe(true);
@@ -228,13 +230,16 @@ describe('Blender mechanical layers preserve native technical diagrams',()=>{
       aa.forEach((m,j)=>{expect(m.geometry === bb[j].geometry).toBe(false);expect(m.material === bb[j].material).toBe(false);});
     });
   }
-  it('coherent mechanics stay within the 107.8 × 22.58 mm OSFP footprint',()=>{
+  // hardware audit 10/30/2026: a Type 1 OSFP body, 100.40 mm max (OSFP MSA Fig. 3-2), was 107.8 mm; case and cover agree
+  it('coherent mechanics stay within the 100.4 × 22.58 mm OSFP Type 1 footprint, cover and case the same length',()=>{
     const b=build(1),asset=b.scene.children.find((o:THREE.Object3D)=>o.name.startsWith('Blender'));
     const shell=meshes(asset).find(m=>m.name==='coherent-hardware_base_shell');
     expect(shell).toBeDefined();
     asset.updateMatrixWorld(true);
     const size=new THREE.Box3().setFromObject(shell!).getSize(new THREE.Vector3());
-    expect(size.x).toBeCloseTo(10.78,4);expect(size.z).toBeCloseTo(2.258,4);
+    expect(size.x).toBeCloseTo(10.04,4);expect(size.z).toBeCloseTo(2.258,4);
+    const cover=asset.getObjectByName('coherent-hardware_cover_lid')!,box=new THREE.Box3().setFromObject(cover),case_=new THREE.Box3().setFromObject(shell!);
+    expect(box.min.x).toBeCloseTo(case_.min.x,3);expect(box.max.x).toBeCloseTo(case_.max.x,3);
   });
   it('three copper heads including lifted covers fit compact and tall-phone overview frames',()=>{
     const b=build(2),asset=b.scene.children.find((o:THREE.Object3D)=>o.name.startsWith('Blender'));
