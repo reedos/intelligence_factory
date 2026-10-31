@@ -700,6 +700,10 @@ export function content(M, opts = {}) {
       hbm: { basis: 'spec', ev: { refs: [['nvidia-h100-product-page', 'specifications table: "GPU Memory 80GB", "GPU Memory Bandwidth 3.35TB/s" (SXM5 column)']] } },
       nvlink: { basis: 'spec', ev: { refs: [['nvidia-hopper-architecture-indepth', 'body text: "900 GB/sec total bandwidth... 18 fourth-generation NVLink links at 25 GB/sec each"'], ['nvidia-h100-product-page', 'specifications table: NVLink 900GB/s']] } },
       pkgPower: { basis: 'spec', ev: { refs: [['nvidia-hopper-architecture-indepth', 'body text: SXM5 "700 Watts"'], ['nvidia-h100-product-page', 'specifications table: "Up to 700W (configurable)"']] } },
+      // the package as drawn (10/30/2026 audit fixes; research/hardware-audit-fixes-2026-10-30-chip.md)
+      dieSize: ['Die size, as drawn', '26 × 31 mm (814 mm²)', 'assumed', { assume: 'gpu-package-geometry' }],
+      stack: ['Stack footprint', '≈10.6 × 10 mm as drawn; SK hynix gives a 10 × 11 mm base', 'reported', { refs: [['sth-skhynix-hbm-hc2026', 'body text, SK hynix at Hot Chips 2026: "Package size grows too, from a 10×11 mm base to a 12.4×11 mm footprint on HBM4"'], ['tomshardware-hynix-hbm3-h100', 'body text: SK hynix HBM3 shipping "for its H100 compute GPUs"']] }],
+      mark: ['Marking, as drawn', 'NVIDIA and GH100-885K-A1, laser-marked on the die', 'reported', { refs: [['sth-gh100-closeup', 'photo: the die backside reads "NVIDIA", "T TW 2312A1", "U1M509.M09" and "GH100-885K-A1"; the HBM stack tops are bare']] }],
     },
     gb200: {
       pack: { basis: 'reported', ev: { refs: [['tomshardware-cowos-l-blackwell', 'headline and body: NVIDIA "shifts to CoWoS-L packaging for Blackwell GPU production"']] } },
@@ -711,6 +715,10 @@ export function content(M, opts = {}) {
       hbm: { basis: 'spec', ev: { refs: [['nvidia-gb200-nvl72', 'specifications: "372 GB" HBM3e and "16 TB/s" per Grace Blackwell Superchip (2 GPUs)'], ['micron-hbm3e-brief', 'specifications table: 24 GB at 8-Hi, >1.2 TB/s per stack']] } },
       nvlink: { basis: 'spec', ev: { refs: [['nvidia-gb200-nvl72', 'product page: "1.8 TB/s of GPU-to-GPU interconnect", fifth-generation NVLink'], ['nvidianews-blackwell-platform-arrival', 'body text: "1.8TB/s bidirectional throughput per GPU"']] } },
       pkgPower: { basis: 'reported', ev: { refs: [['semianalysis-gb200-nvl72-specs', 'the chip’s specifications table: "1,200 W" per GPU']] } },
+      dieSize: ['Die size, as drawn', '≈25.5 × 32 mm each, inside the 26 × 33 mm reticle', 'assumed', { assume: 'gpu-package-geometry' }],
+      stack: ['Stack footprint', '10 × 11 mm, SK hynix', 'reported', { refs: [['sth-skhynix-hbm-hc2026', 'body text, SK hynix at Hot Chips 2026: "Package size grows too, from a 10×11 mm base to a 12.4×11 mm footprint on HBM4"'], ['techinsights-b200-packaging', 'body text: the B200 package holds eight HBM3E stacks from SK hynix']] }],
+      mark: ['Marking, as drawn', 'NVIDIA on the lid; dies plain', 'reported', { refs: [['sth-hgx-b200-shots', 'photo "NVIDIA HGX B200 Baseboard 4x GPUs and NVLink Switches" (6/2024): each GPU lid carries the NVIDIA logo and name'], ['techinsights-b200-floorplan', 'body text: "The GB100-886N-A1 package was removed from a NVIDIA HGX B200 accelerator cluster" (the code; where it is marked is not shown)']] }],
+      lid: ['Lid', 'HGX B200 ships lidded; GB200 boards shown bare in a stiffener frame', 'reported', { refs: [['sth-hgx-b200-shots', 'photo "NVIDIA HGX B200 Baseboard 4x GPUs and NVLink Switches" (6/2024): a lid on every GPU'], ['sth-gb200-board-photo', 'photo, GTC 2024: the two B200 packages on the Grace Blackwell board bare, each in a stiffener frame']] }],
     },
     gb300: {
       pack: { basis: 'reported', ev: { refs: [['tomshardware-cowos-l-blackwell', 'headline and body: NVIDIA "shifts to CoWoS-L packaging for Blackwell GPU production" (Blackwell Ultra shares the platform)']] } },
@@ -722,6 +730,10 @@ export function content(M, opts = {}) {
       hbm: { basis: 'spec', ev: { refs: [['nvidia-blackwell-ultra-blog', 'body text: "288 GB of HBM3e per GPU" and "8 TB/s per GPU"'], ['micron-hbm3e-brief', 'specifications table: 36 GB at 12-Hi']] } },
       nvlink: { basis: 'spec', ev: { refs: [['nvidia-blackwell-ultra-blog', 'body text: "1.8 TB/s bidirectional (18 links x 100 GB/s)"']] } },
       pkgPower: { basis: 'assumed', ev: { assume: 'gb300-gpu-power', refs: [['nvidia-blackwell-ultra-blog', 'body text: per-GPU TDP "Up to 1,400W", the ceiling this modeled figure sits under']] } },
+      dieSize: ['Die size, as drawn', '≈25.5 × 32 mm each, inside the 26 × 33 mm reticle', 'assumed', { assume: 'gpu-package-geometry' }],
+      stack: ['Stack footprint', '11 × 11 mm, Micron', 'spec', { refs: [['micron-hbm3e-brief', 'specifications: package "11mm x 11mm x 0.72mm"'], ['techinsights-hgx-b300-hbm', 'body text: a Micron 12-high HBM3E package, "12 stacked (12Hi) 24 Gb DRAM dies", in an NVIDIA HGX B300']] }],
+      mark: ['Marking, as drawn', 'none: no public photo shows it', 'assumed', { assume: 'package-marking-drawing' }],
+      lid: ['Lid, as drawn', 'as on B200; no public photo of a B300 lid found', 'assumed', { assume: 'thermal-stack-layers' }],
     },
     rubin: {
       pack: { basis: 'assumed', ev: { assume: 'rubin-packaging' } },
@@ -733,13 +745,20 @@ export function content(M, opts = {}) {
       hbm: { basis: 'spec', ev: { refs: [['nvidia-vera-rubin-current-specs', 'GPU column, checked 9/29/2026: 288 GB HBM4 and 19.2 TB/s. Older architecture blogs retain 22 TB/s.']] } },
       nvlink: { basis: 'spec', ev: { refs: [['nvidia-nvlink-current-specs', 'Sixth-generation table, checked 9/29/2026: 3,000 GB/s per GPU and 216 TB/s per rack; preliminary. Older blogs retain 3.6 TB/s and 260 TB/s.']] } },
       pkgPower: { basis: 'assumed', ev: { assume: 'rubin-gpu-power' } },
+      dieSize: ['Die size, as drawn', '≈25.5 × 32 mm each, carried over from Blackwell', 'assumed', { assume: 'rubin-die-area' }],
+      io: ['I/O dies, as drawn', 'two, at the outer die edges; reported, not confirmed by NVIDIA', 'assumed', { assume: 'rubin-io-dies' }],
+      stack: ['Stack footprint', '12.4 × 11 mm, SK hynix HBM4', 'reported', { refs: [['sth-skhynix-hbm-hc2026', 'body text, SK hynix at Hot Chips 2026: "Package size grows too, from a 10×11 mm base to a 12.4×11 mm footprint on HBM4" (the article also gives a "12.8×11 mm part")']] }],
+      mark: ['Marking, as drawn', 'NVIDIA on the lid; its date and lot lines not drawn', 'reported', { refs: [['tomshardware-vera-rubin-superchip', 'body text: "Markings on the Rubin GPU say that they were packaged in Taiwan on the 38th week of 2025"; photo: each lid carries the NVIDIA logo and name, "T TW 2538" and a lot line']] }],
+      lid: ['Lid', 'lidded: NVIDIA showed it 10/2025', 'reported', { refs: [['tomshardware-vera-rubin-superchip', 'body text: "two Rubin GPUs covered with two large rectangular aluminum heat spreaders"; photo: portrait lids on the board']] }],
     },
   }[A.id];
 
   PARTS.chip = [
     { id: 'balls', title: 'Solder balls & substrate', kicker: 'A thousand-plus amps comes up here',
       body: 'Thousands of solder balls carry power and signals from the board into a many-layer organic substrate. Most of the balls are power and ground: at 0.8 V it takes many parallel paths to carry a thousand amps.',
-      specs: [['Core voltage', '≈0.7–0.9 V', 'assumed', { assume: 'core-voltage' }], ['Core current, die watts ÷ 0.8 V', `≈${n0(coreA)} A over several rails`, 'derived', { calc: 'core-current' }], ['Stiffener ring and capacitors, as drawn', 'representative', 'assumed', { assume: 'package-stiffener-drawing' }], ['Substrate size, as drawn', A.id === 'h100' ? '≈5.5 × 5.8 cm, representative' : '≈8.4 cm square, representative', 'assumed', { assume: 'gpu-package-geometry' }], ['Balls and bumps, as drawn', 'fewer, larger and coarser than real', 'assumed', { assume: 'package-solder-drawing' }]] },
+      specs: [['Core voltage', '≈0.7–0.9 V', 'assumed', { assume: 'core-voltage' }], ['Core current, die watts ÷ 0.8 V', `≈${n0(coreA)} A over several rails`, 'derived', { calc: 'core-current' }], ['Stiffener ring and capacitors, as drawn', 'representative', 'assumed', { assume: 'package-stiffener-drawing' }], A.id === 'rubin'
+        ? ['Substrate size, as drawn', '≈9.8 × 8.4 cm under a ≈9.5 × 8.1 cm lid, scaled from NVIDIA’s photo', 'assumed', { assume: 'gpu-package-geometry', refs: [['tomshardware-vera-rubin-superchip', 'photo: the lid measures about 81 × 95 mm against the SOCAMM2 modules beside Vera'], ['wikipedia-camm-socamm2', 'SOCAMM2 "approximately 90mm long, 14mm wide": the scale used on the photo']] }]
+        : ['Substrate size, as drawn', A.id === 'h100' ? '≈5.5 × 5.8 cm, representative' : '≈8.4 cm square, representative', 'assumed', { assume: 'gpu-package-geometry' }], ['Balls and bumps, as drawn', 'fewer, larger and coarser than real', 'assumed', { assume: 'package-solder-drawing' }]] },
     { id: 'interposer', title: 'Interposer', kicker: X.packaging.replace('TSMC ', ''),
       body: A.id === 'h100'
         ? 'A single silicon interposer wires the die and memory together with lines far finer than any circuit board can carry.'
@@ -753,11 +772,11 @@ export function content(M, opts = {}) {
         : 'One reticle-limit die, about as large as a chip can be made in one exposure. Nearly every watt that reaches it, whether it runs computation, on-chip memory, communication or leakage, ends as heat.',
       specs: [['Transistors', X.transistors, EV6.transistors.basis, EV6.transistors.ev],
         ...(A.dies > 1 ? [['Die-to-die link', '10 TB/s NV-HBI', EV6.dieRow.basis, EV6.dieRow.ev]] : [['Die area', '814 mm²', EV6.dieRow.basis, EV6.dieRow.ev]]),
-        ['Process', X.process, EV6.process.basis, EV6.process.ev], ['Die and stack sizes, as drawn', A.dies > 1 ? 'dies 26 × 33 mm, the reticle limit; stacks ≈11 × 10 mm' : 'die 26 × 31 mm (814 mm²); stacks ≈11 × 10 mm', 'assumed', { assume: 'gpu-package-geometry' }], ['Floorplan shown', 'illustrative x-ray', 'assumed', { assume: 'die-floorplan-drawing' }]] },
+        ['Process', X.process, EV6.process.basis, EV6.process.ev], EV6.dieSize, ...(EV6.io ? [EV6.io] : []), EV6.mark, ['Floorplan shown', 'illustrative x-ray', 'assumed', { assume: 'die-floorplan-drawing' }]] },
     { id: 'hbm', title: `${A.hbm.type} stacks`, kicker: `${stacksTxt}, ${A.hbm.gb} GB`,
       body: `Each stack, from suppliers such as SK hynix, Micron and Samsung, is ${A.hbm.layers} DRAM dies thinned and stacked with through-silicon vias. Moving model weights out of HBM for every token is a large share of inference energy.`,
       specs: [['Capacity', `${A.hbm.gb} GB${A.id === 'gb200' ? ' nominal; rack total implies ≈186 GB' : A.id === 'gb300' ? ' nominal; rounded rack total implies ≈278 GB' : ''}`, EV6.hbm.basis, EV6.hbm.ev], ['Bandwidth', hbmTB, EV6.hbm.basis, EV6.hbm.ev],
-        ['Layers per stack', `${A.hbm.layers}`, EV6.layers.basis, EV6.layers.ev], ['Share of GPU power', `≈${+(A.hbmShare * 100).toFixed(1)}%`, 'assumed', { assume: 'hbm-share-of-gpu-power' }], ['Stack height, as drawn', 'about 3× real', 'assumed', { assume: 'hbm-stack-drawing' }],
+        ['Layers per stack', `${A.hbm.layers}`, EV6.layers.basis, EV6.layers.ev], EV6.stack, ['Share of GPU power', `≈${+(A.hbmShare * 100).toFixed(1)}%`, 'assumed', { assume: 'hbm-share-of-gpu-power' }], ['Stack height, as drawn', 'about 3× real; tops bare', 'assumed', { assume: 'hbm-stack-drawing' }],
         // other makers' accelerators, not drawn or modeled: their own published memory and power, for comparison
         ['Not drawn: Google Ironwood TPU', '192 GB HBM at ≈7.37 TB/s per chip; Google publishes no chip power', 'spec', { refs: [ref('google-tpu7x-docs', '"Each chip is equipped with 192 GB of HBM" with "bandwidth of approximately 7.37 TB/s"; no power figure')] }],
         ['Not drawn: AWS Trainium2', '1.5 TB HBM3 at 46 TB/s per 16-chip instance; AWS publishes no chip power', 'spec', { refs: [ref('aws-trn2-instances', '"16 Trainium2 chips"; "1.5 TB HBM3 with 46 terabytes per second (TBps) of memory bandwidth"')] }],
@@ -1277,9 +1296,12 @@ export function content(M, opts = {}) {
       { id: 'tim', title: A.id === 'h100' ? 'Thermal interface and heat sink base' : 'Thermal interface and lid', kicker: 'The first hop out',
         body: A.id === 'h100'
           ? `A thin thermal interface material carries heat from the die and the HBM straight into the flat base of the ${nvl ? 'cold plate' : 'heat sink'}, drawn lifted and see-through so the heat shows through it. The H100 SXM5 module is reported to ship bare-die, with no lid. Each layer costs a few degrees.`
-          : `A thin thermal interface material carries heat from the ${A.dies > 1 ? 'dies' : 'die'} and the HBM into a metal lid, or heat spreader, and on into the ${nvl ? 'cold plate' : 'heat sink'}. The lid is drawn for clarity, lifted and see-through; this package may ship bare-die, as H100 does. Each layer costs a few degrees.`,
+          : `A thin thermal interface material carries heat from the ${A.dies > 1 ? 'dies' : 'die'} and the HBM into a metal lid, or heat spreader, and on into the ${nvl ? 'cold plate' : 'heat sink'}. ${{
+            gb200: 'HGX B200 ships with a lid; the GB200 boards NVIDIA showed carried the dies bare in a stiffener frame.',
+            gb300: 'No public photo of a B300 lid was found, so it is drawn as B200’s.',
+            rubin: 'NVIDIA has shown Rubin under a rectangular lid, as drawn.' }[A.id] || ''} The lid is drawn lifted and see-through so the heat shows through it. Each layer costs a few degrees.`,
         specs: [...(A.id === 'h100' ? [['Lid on the package', 'none: bare die', 'reported', { refs: [['tes-h100-sxm5-module', 'product listing: "Package: bare die, no heat spreader" and "Thermal: bare-die — heatsink mates directly to silicon"']] }]]
-          : [['Lid, as drawn', 'for clarity; may ship bare-die', 'assumed', { assume: 'thermal-stack-layers' }]]),
+          : [EV6.lid]),
           ['Layers to coolant', A.id === 'h100' ? `die, interface, ${nvl ? 'cold plate' : 'heat sink'}` : `die, interface, lid, interface, ${nvl ? 'cold plate' : 'heat sink'}`, 'assumed', { assume: 'thermal-stack-layers' }]] },
       { id: 'hbm', title: 'HBM stacks', kicker: 'Heat in layers',
         body: `Stacked DRAM traps heat between its ${A.hbm.layers} layers, and DRAM leaks more as it warms, so memory often sets the temperature limit before the GPU does.`,

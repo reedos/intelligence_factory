@@ -1,6 +1,7 @@
 import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
 import { compute, DEFAULT_SCENARIO } from '../model/engine';
+import { GPU_PACKAGE } from './gpu-package.js';
 
 // Engineering layout rules (Reed, 10/01/2026: "make sense from an engineering design perspective based on best
 // practices for layout, place and route"), encoded for the levels drawn natively: the GPU package (scene 5), the
@@ -92,16 +93,13 @@ describe('GPU package (scene 5): place and route', () => {
         expect(new Set(along.map((v: number) => v.toFixed(9))).size, `${accel}: one lane, no convergence`).toBe(1);
         // moves only toward the die, and lands on it from the stack's side: inside the die edge, short of its centre line
         for (let i = 1; i < across.length; i++) expect(Math.abs(across[i]), accel).toBeLessThanOrEqual(Math.abs(across[i - 1]) + 1e-9);
-        const end = Math.abs(across.at(-1)!), edge = twin ? 1.65 : 1.3;
+        const D = GPU_PACKAGE[accel].dies[0], end = Math.abs(across.at(-1)!), edge = twin ? D.d / 2 : D.w / 2;
         expect(end, accel).toBeLessThan(edge); expect(end, accel).toBeGreaterThan(edge / 2);
         expect(Math.sign(across.at(-1)!), accel).toBe(Math.sign(across[0]));
       }
       expect(planCrossings(routes.hbmDrawn), accel).toBe(0);
-      // no strand passes over a stack's printed memory type (the label sits on the stack's outer half)
-      const labels = built.scene.userData.hbmLabels as { x0: number; x1: number; z0: number; z1: number; y: number }[];
-      expect(labels.length, accel).toBe(routes.hbm.length / 3);
-      for (const r of routes.hbmDrawn) for (const p of r) for (const L of labels)
-        expect(p[0] > L.x0 - 0.02 && p[0] < L.x1 + 0.02 && p[2] > L.z0 - 0.02 && p[2] < L.z1 + 0.02, `${accel}: strand over the ${model.accel.hbm.type} label`).toBe(false);
+      // the stack tops are bare, as on the real parts (10/30/2026 audit): nothing is printed on them any more
+      expect(built.scene.userData.hbmLabels, accel).toBeUndefined();
       // evenly spaced across each stack's sheet
       for (let g = 0; g < routes.hbmDrawn.length; g += 11) {
         const t = routes.hbmDrawn.slice(g, g + 11).map((r: P3[]) => twin ? r[0][0] : r[0][2]);
@@ -110,12 +108,11 @@ describe('GPU package (scene 5): place and route', () => {
     }
   });
   it('the on-die activity stays on the dies: tiles inside the die faces, streaks on the die tops, only HBI streaks cross the seam', () => {
-    for (const { accel, model, routes, built } of builds()) {
-      const twin = model.accel.dies > 1, dieX = twin ? [-1.36, 1.36] : [0];
-      const onDie = (x: number, z: number) => dieX.some(d => Math.abs(x - d) <= 1.3 + 1e-6) && Math.abs(z) <= 1.65 + 1e-6;
+    for (const { accel, model, routes } of builds()) {
+      const twin = model.accel.dies > 1, P = GPU_PACKAGE[accel], dieX = P.dies.map(d => d.x), hw = P.dies[0].w / 2, hd = P.dies[0].d / 2;
+      const onDie = (x: number, z: number) => dieX.some(d => Math.abs(x - d) <= hw + 1e-6) && Math.abs(z) <= hd + 1e-6;
       for (const t of routes.dieTiles) { expect(onDie(t.lo[0], t.lo[1]) && onDie(t.hi[0], t.hi[1]), accel).toBe(true); }
       expect(routes.dieTiles.length, accel).toBe(64 * dieX.length);
-      const labels = built.scene.userData.hbmLabels;
       for (const p of routes.dieActivity) {
         expect(p.kind === 'hbi' ? twin : true, accel).toBe(true);
         for (let i = 1; i < p.pts.length; i++) {
@@ -123,8 +120,7 @@ describe('GPU package (scene 5): place and route', () => {
           for (let k = 0; k <= 20; k++) {
             const x = a[0] + (b[0] - a[0]) * k / 20, z = a[2] + (b[2] - a[2]) * k / 20;
             // on a die face, or (HBI only) inside the seam between the two
-            expect(onDie(x, z) || (p.kind === 'hbi' && Math.abs(x) < 0.1 && Math.abs(z) < 1.65), `${accel} ${p.kind}`).toBe(true);
-            for (const L of labels) expect(x > L.x0 && x < L.x1 && z > L.z0 && z < L.z1, `${accel}: activity over a label`).toBe(false);
+            expect(onDie(x, z) || (p.kind === 'hbi' && Math.abs(x) < 0.1 && Math.abs(z) < hd), `${accel} ${p.kind}`).toBe(true);
           }
         }
       }
@@ -164,7 +160,7 @@ describe('GPU package (scene 5): place and route', () => {
     for (const { accel, model, built } of builds()) {
       let c4: THREE.InstancedMesh | undefined;
       built.scene.traverse((o: any) => { if (o.userData.computeDynamic === 'c4') c4 = o; });
-      const twin = model.accel.dies > 1, IW = twin ? 6.2 : 6.0, ID = twin ? 5.9 : 4.0, m = new THREE.Matrix4(), p = new THREE.Vector3();
+      const { w: IW, d: ID } = GPU_PACKAGE[accel].interposer, m = new THREE.Matrix4(), p = new THREE.Vector3();
       for (let i = 0; i < c4!.count; i++) {
         c4!.getMatrixAt(i, m); p.setFromMatrixPosition(m);
         expect(Math.abs(p.x), accel).toBeLessThan(IW / 2); expect(Math.abs(p.z), accel).toBeLessThan(ID / 2);

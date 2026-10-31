@@ -1,8 +1,7 @@
 // Scene 5: the GPU package, exploded, and the tokens that leave it. World unit = 1 cm.
 // Blackwell and Rubin: two dies, HBM above and below. H100: one die, HBM sites left and right.
 import { THREE, MAT, Builder, flow, canvasTex, glowMat } from '../kit.js';
-import { etch, GPU_NAME } from './package-marks.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { marking, GPU_MARKS } from './package-marks.js';
 import { computeMaterials, finishCompute, boardFinish } from './compute-finish.js';
 import { STREAM_TPS, buildCycle, sampleAt, tick } from '../model/token-script.js';
 import { frameCompute } from './compute-framing.js';
@@ -36,7 +35,8 @@ function distToSeg(p, a, b) {
   const t = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)) : 0;
   return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
 }
-// The floorplan's layout in canvas pixels (1024 x 1300, the die's 2.56 x 3.26 cm face): shared by the x-ray decal and
+// The floorplan's layout in canvas pixels (1024 x 1300, stretched over the die's face, 2.51 x 3.16 cm on the two-die
+// packages and 2.56 x 3.09 cm on H100): shared by the x-ray decal and
 // the on-die activity (die-activity.js), so the lights sit on the tiles the decal draws.
 export function floorplanLayout(hbmEdges) {
   const w = 1024, h = 1300, phy = 70, pad = hbmEdges === 'z' ? phy + 26 : 40, padX = hbmEdges === 'x' ? phy + 26 : 40;
@@ -101,9 +101,6 @@ export const BGA = { pitch: GPU_PACKAGE.gb200.bga.pitch, n: GPU_PACKAGE.gb200.bg
 // the host board is cut square, a 1.2 cm margin around the package (gpu-package.js), and the escape runs end 0.15 cm inside its edge
 export const boardSize = gpuBoardCm;
 export const bgaFor = id => ({ ...GPU_PACKAGE[id].bga, reach: boardSize(id) / 2 - 0.15 });
-// the HBM print on a stack top, as fractions of the top: its length along the text, its height, and how far its centre
-// sits from the top's centre toward the stack's outer edge
-export const HBM_LABEL = { len: 0.6, h: 0.2, off: 0.24 };
 export function bgaRun(side, k, bga = BGA) {
   const along = -bga.half + (k + 1) * bga.pitch, t = (k - (BGA_RUNS - 1) / 2) / ((BGA_RUNS - 1) / 2), jog = t * Math.abs(t) * 0.85;
   const r0 = bga.half, r1 = bga.reach;
@@ -276,6 +273,8 @@ function buildPackage({ quality, state, model }) {
     };
     inlay(0.46, P.dies[0].d - 0.4, 0, 0);                                                    // under the die-to-die seam
     for (const [x, z] of P.hbm.sites) inlay(0.84, 0.62, x, Math.sign(z) * (P.dies[0].d / 2 + Math.abs(z) - P.hbm.d / 2) / 2);   // die-to-HBM edges
+    // Rubin: under each compute-to-I/O die edge, midway across the gap
+    for (const io of P.io) { const s = Math.sign(io.x), edge = Math.abs(P.dies[0].x) + P.dies[0].w / 2; inlay(0.34, io.d - 0.4, s * (edge + Math.abs(io.x) - io.w / 2) / 2, io.z); }
     scene.add(bridges);
   }
   // GPU dies: polished silicon backside with a dark sidewall; the floorplan is a
@@ -295,36 +294,28 @@ function buildPackage({ quality, state, model }) {
     plan.rotation.x = -Math.PI / 2; if (dx > 0) plan.rotation.z = Math.PI; plan.position.set(dx, Y.dies + 0.046, 0);
     plan.name = 'Illustrative die floorplan (x-ray)'; plan.renderOrder = 3; scene.add(plan); xray.push(plan);
   }
+  // Rubin's I/O dies (evidence 'rubin-io-dies'): reported, not confirmed by NVIDIA, beside each compute die's outer edge,
+  // the same polished backside but no compute floorplan and no animated glow (the model gives them no power of their own).
+  const ioMat = new THREE.MeshPhysicalMaterial({ color: 0x4a5262, roughness: 1, roughnessMap: dieMat.roughnessMap, metalness: 0.35, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 0.9 });
+  ioMat.name = 'GPU die silicon backside, I/O die';
+  for (const io of P.io) {
+    pkgLog.note(0, 'iodie', io.w, io.d, io.x, io.z);
+    const d = new THREE.Mesh(new THREE.BoxGeometry(io.w, 0.08, io.d), [dieSide, dieSide, ioMat, dieSide, dieSide, dieSide]);
+    d.position.set(io.x, Y.dies, io.z); d.name = 'Rubin I/O die (as reported)'; d.castShadow = true; scene.add(d);
+  }
   // NV-HBI seam: a thin inlaid line in power, brighter in the data layer
   const hbiMat = glowMat('#6fd8ff', 1.0);
   if (twin) { const hbi = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 3.0), hbiMat); hbi.position.set(0, Y.dies + 0.03, 0); scene.add(hbi); }
   // HBM stacks: one molded block per stack (logic base die plus DRAM dies in
-  // epoxy mold compound) with the memory type printed on its top, as a label
-  // for the reader. The layer count reads as a striped band on the cut face
+  // epoxy mold compound). The top is bare, as on the real parts (the GH100
+  // close-up shows plain stack tops; the memory type is on the cards, not
+  // printed here). The layer count reads as a striped band on the cut face
   // that carries the TSVs. Real stacks are about 0.72 mm tall, level with the
   // GPU die; the height here is drawn about 3x (representative) so the layers
   // stay visible.
   const mold = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.55, metalness: 0.05 }); mold.name = 'HBM epoxy mold compound';
-  // The memory type is printed on the stack's outer half, leaving the die-facing half clear for the data layer's
-  // waterfall (hbm-waterfall.js), and always upright toward the default camera (which looks from +x, +z): one canvas
-  // holds four prints, one per stack orientation, each in its own quadrant (a stack's top maps to one quadrant).
-  //   0 (top left)     a stack on the +z side: text across, on the quadrant's lower (+z) half
-  //   1 (top right)    a stack on the -z side: text across, on the upper (-z) half
-  //   2 (bottom left)  a stack on the +x side (H100): text turned to run along z, base toward +x, on the +x half
-  //   3 (bottom right) a stack on the -x side: the same turn, on the -x half
-  const LABEL_AT = [{ cx: 0.5, cy: 0.5 + HBM_LABEL.off, turn: false }, { cx: 0.5, cy: 0.5 - HBM_LABEL.off, turn: false },
-    { cx: 0.5 + HBM_LABEL.off, cy: 0.5, turn: true }, { cx: 0.5 - HBM_LABEL.off, cy: 0.5, turn: true }];
-  const hbmPrint = canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#2b2e35'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#8b939e'; g.font = '600 44px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    LABEL_AT.forEach(({ cx, cy, turn }, q) => {
-      g.save(); g.translate((q % 2 + cx) * 256, (Math.floor(q / 2) + cy) * 256);
-      if (turn) g.rotate(-Math.PI / 2);
-      g.fillText(A.hbm.type, 0, 0, 256 * HBM_LABEL.len); g.restore();
-    });
-  });
-  const hbmTopMat = new THREE.MeshStandardMaterial({ map: hbmPrint, roughness: 0.4, metalness: 0.3 }); hbmTopMat.name = `HBM printed top ${A.hbm.type}`;
-  const hbmTops = [], hbmLabels = [];                   // one textured mesh for all tops (the Builder would drop the UVs)
+  // the top skin: the same compound, a little smoother where the mold was ground flat
+  const hbmTopMat = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.42, metalness: 0.1 }); hbmTopMat.name = 'HBM molded top';
   const dramMat = new THREE.MeshStandardMaterial({ color: 0x59616c, roughness: 0.3, metalness: 0.35 }); dramMat.name = 'HBM DRAM die edge';
   const baseDieMat = new THREE.MeshStandardMaterial({ color: 0x7a6a52, roughness: 0.34, metalness: 0.4 }); baseDieMat.name = 'HBM logic base die edge';
   const spacerMat = new THREE.MeshPhysicalMaterial({ color: 0x8a929c, roughness: 0.12, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.08 }); spacerMat.name = 'Blank silicon spacer';
@@ -343,14 +334,7 @@ function buildPackage({ quality, state, model }) {
       return;
     }
     S.box(HW, stackH - 0.012, HD, mold, x, hb + (stackH - 0.012) / 2, z);
-    // this stack's quadrant of the print canvas (see LABEL_AT): its outer side picks the print
-    const q = twin ? (z > 0 ? 0 : 1) : (x > 0 ? 2 : 3), top = new THREE.BoxGeometry(HW - 0.04, 0.012, HD - 0.04), uv = top.attributes.uv;
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, (uv.getX(k) + q % 2) / 2, (uv.getY(k) + 1 - Math.floor(q / 2)) / 2);
-    hbmTops.push(top.translate(x, hb + stackH - 0.006, z));
-    // the label's footprint in world x/z: canvas x runs with world x, canvas y with world z
-    { const L = LABEL_AT[q], tw = HW - 0.04, td = HD - 0.04, half = { a: HBM_LABEL.len / 2, b: HBM_LABEL.h / 2 };
-      const [hx, hz] = L.turn ? [half.b, half.a] : [half.a, half.b];
-      hbmLabels.push({ x0: x + (L.cx - hx - 0.5) * tw, x1: x + (L.cx + hx - 0.5) * tw, z0: z + (L.cy - hz - 0.5) * td, z1: z + (L.cy + hz - 0.5) * td, y: hb + stackH }); }
+    S.box(HW - 0.04, 0.012, HD - 0.04, hbmTopMat, x, hb + stackH - 0.006, z);
     // the cut face on the package-edge side: base die, then one band per DRAM die, then TSVs
     const n = layers + 1, band = (stackH - 0.03) / n;
     const fx = twin ? 0 : Math.sign(x), fz = twin ? Math.sign(z) : 0;            // outward normal of the cut face
@@ -371,6 +355,7 @@ function buildPackage({ quality, state, model }) {
   const underfill = new THREE.MeshPhysicalMaterial({ color: 0x8a6a3a, map: dots(12, 3.2, '#6b5230', '#d8c08a'), roughness: 0.45, metalness: 0.2, transparent: true, opacity: cowosL ? 0.62 : 0.8 });
   underfill.name = 'Underfill and microbumps';
   for (const dx of dieX) texBox(DIE.w, 0.012, DIE.d, underfill, dx, Y.inter + 0.072, 0, 1.2);
+  for (const io of P.io) texBox(io.w, 0.012, io.d, underfill, io.x, Y.inter + 0.072, io.z, 1.2);
   for (const [x, z] of hbmPos) texBox(HW, 0.012, HD, underfill, x, Y.inter + 0.072, z, 1.2);
   const live = hbmPos.filter((_, i) => i !== spare);
   // Heat layer only: what sits above the silicon. A thin thermal interface
@@ -412,7 +397,6 @@ function buildPackage({ quality, state, model }) {
   for (const [x, z] of live) lidGlow(1.3, 1.2, x, z, 0.2);
   scene.add(lidOutline);
   scene.add(S.build()); scene.add(N.build({ cast: false }));
-  if (hbmTops.length) { const tops = new THREE.Mesh(mergeGeometries(hbmTops, false), hbmTopMat); tops.name = 'HBM printed tops'; tops.castShadow = tops.receiveShadow = true; scene.add(tops); }
   for (const [x, z] of spacerOutlines) {
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(HW + 0.04, stackH + 0.02, HD + 0.04)),
       new THREE.LineDashedMaterial({ color: 0xdfe6ee, dashSize: 0.06, gapSize: 0.045, transparent: true, opacity: 0.85 }));
@@ -450,6 +434,14 @@ function buildPackage({ quality, state, model }) {
     const ba = [[x0, yUnder, z + 0.1], [x0, yRdl, z + 0.1], [-x0, yRdl, z + 0.1], [-x0, yUnder, z + 0.1]];
     routes.hbi.push(ab, ba);
     dataFlows.push(flow(ab, 'hbi', { count: 3, speed: 1.2, size: 0.035, k: 3.2, trail: false }), flow(ba, 'hbi', { count: 3, speed: 1.2, size: 0.035, k: 3.2, trail: false }));
+  }
+  // Rubin: each compute die to its I/O die, the same way across the bridge under that gap, both directions
+  routes.io = [];
+  for (const io of P.io) for (let i = 0; i < 4; i++) {
+    const s = Math.sign(io.x), z = -0.9 + i * 0.6, a = s * (Math.abs(dieX[0]) + DIE_HALF.x - 0.15), b = s * (Math.abs(io.x) - io.w / 2 + 0.15);
+    const out = [[a, yUnder, z], [a, yRdl, z], [b, yRdl, z], [b, yUnder, z]], back = [...out].reverse().map(([x, y, zz]) => [x, y, zz + 0.1]);
+    routes.io.push(out, back);
+    dataFlows.push(flow(out, 'hbi', { count: 2, speed: 1.2, size: 0.035, k: 3.2, trail: false }), flow(back, 'hbi', { count: 2, speed: 1.2, size: 0.035, k: 3.2, trail: false }));
   }
   live.forEach(([x, z]) => {
     // each stack's PHY edge faces the die edge it sits beside; its lanes cross that gap perpendicular to it
@@ -490,7 +482,6 @@ function buildPackage({ quality, state, model }) {
     seam: twin ? [-1.0, -0.55, -0.1, 0.35, 0.8, 1.25] : [] });
   scene.add(activity.group);
   routes.dieActivity = activity.paths; routes.dieTiles = activity.tiles;
-  scene.userData.hbmLabels = hbmLabels;
   const serdes = glowMat('#ff5fd2', 0.5);                // an inlaid strip in power and heat, lit in the data layer
   // NVLink leaves the free edges: outer die edges on twins, top/bottom on H100. Below the die each lane takes the
   // same path: microbumps, out along the interposer to the C4 field's edge, down into the substrate, out through
@@ -505,9 +496,13 @@ function buildPackage({ quality, state, model }) {
   const nvlBuried = { within: [[-IW / 2, Y.inter - 0.06, -ID / 2, IW / 2, Y.inter + 0.06, ID / 2], [-IW / 2, Y.bumps - 0.06, -ID / 2, IW / 2, Y.bumps + 0.06, ID / 2],
     [-SW / 2, Y.sub - 0.14, -SD / 2, SW / 2, Y.sub + 0.15, SD / 2], [-SW / 2, -0.01, -SD / 2, SW / 2, 0.15, SD / 2]],
     why: 'NVLink lane: interposer through-via, its C4 bump, buried substrate trace, then its own BGA ball' };
+  // the outermost silicon on the NVLink sides: the compute dies' outer edges, or on Rubin the I/O dies' (NVIDIA's Rubin
+  // chip diagram puts NVLink, PCIe and NVLink-C2C at the outer ends)
+  const outerX = P.io.length ? Math.max(...P.io.map(io => Math.abs(io.x) + io.w / 2)) : Math.abs(dieX[dieX.length - 1]) + DIE_HALF.x;
+  const serdesLen = P.io.length ? Math.min(3.0, P.io[0].d - 0.4) : 3.0;
   for (const side of [-1, 1]) {
     const boardSide = twin ? (side > 0 ? 0 : 1) : (side > 0 ? 2 : 3);
-    if (twin) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.02, 3.0), serdes); m.position.set(side * (Math.abs(dieX[0]) + DIE_HALF.x - 0.06), Y.dies + 0.035, 0); scene.add(m); }
+    if (twin) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.02, serdesLen), serdes); m.position.set(side * (outerX - 0.06), Y.dies + 0.035, 0); scene.add(m); }
     else { const m = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.02, 0.04), serdes); m.position.set(0, Y.dies + 0.035, side * (DIE_HALF.z - 0.02)); scene.add(m); }
     for (let i = 0; i < n; i++) {
       const u = n > 1 ? -1 + 2 * i / (n - 1) : 0, along = (twin ? 1.3 : 1.1) * u;        // along the die edge
@@ -518,7 +513,7 @@ function buildPackage({ quality, state, model }) {
       const ball = run[0];
       // world point at distance r from the package centre toward this side, offset t along the edge
       const P = (r, y, t) => twin ? [side * r, y, t] : [t, y, side * r];
-      const die = twin ? dieX[1] + DIE_HALF.x - 0.11 : DIE_HALF.z - 0.1;               // the SerDes strip, just inside the outer edge
+      const die = twin ? outerX - 0.11 : DIE_HALF.z - 0.1;                             // the SerDes strip, just inside the outer edge
       const c4 = twin ? IW / 2 - 0.25 : ID / 2 - 0.15;                                 // last C4 column inside the interposer
       const subOut = (twin ? Math.abs(ball[0]) : Math.abs(ball[2])) - 0.3;            // one row in from the outer ball
       const tBall = twin ? ball[2] : ball[0];
@@ -667,10 +662,16 @@ function buildPackage({ quality, state, model }) {
     anchor: [-4.4, 6.95, 2.4], view: componentView([-1.8, 5.9, 0.9], [6, 4.6, 11], [7.8, 7.8, 3]),
     mobileAnchor: [1.1, 12.5, -0.6], mobileScale: 0.85, mobileView: componentView([1.0, 9.2, -0.4], [6, 4.6, 11], [5.4, 12.4, 2.5]) });
   const kB = bga.half / 3.75, kI = IW / 6.2, kS = SW / 8.4;   // the Blackwell package's views, scaled to this package
-  const nvphyHS = twin ? { pos: [Math.abs(dieX[0]) + DIE_HALF.x - 0.04, Y.dies + 0.1, -1.2], view: { pos: [8, 5, 1], target: [3, 2.6, 0] } } : { pos: [0.9, Y.dies + 0.1, DIE_HALF.z - 0.04], view: { pos: [2, 5.5, 8], target: [0, 2.6, 2.2] } };
+  const nvphyHS = twin ? { pos: [outerX - 0.04, Y.dies + 0.1, -1.2], view: { pos: [8, 5, 1], target: [3, 2.6, 0] } } : { pos: [0.9, Y.dies + 0.1, DIE_HALF.z - 0.04], view: { pos: [2, 5.5, 8], target: [0, 2.6, 2.2] } };
+  // What the real part carries, where it carries it (package-marks.js GPU_MARKS): a laser mark on the die backside (H100),
+  // the maker's name on the lid (B200, Rubin; shown with the lid, in the heat layer). HBM tops and the substrate stay bare.
+  const MK = GPU_MARKS[A.id] || {}, printSpots = [];
+  // laser marks read as a pale frost on the polished backside; on the see-through lid the print is light so it reads
+  if (MK.die) printSpots.push(marking('GPU die marking', MK.die.lines, MK.die.size, P.dies.map(d => ({ from: [d.x, 12, d.z], dir: [0, -1, 0], up: MK.die.up })), { ink: '#8796a6' }));
+  if (MK.lid) printSpots.push(marking('GPU lid marking', MK.lid.lines, MK.lid.size, [{ p: [0, Y.lid + PT / 2, 0], n: [0, 1, 0], up: MK.lid.up }],
+    { ink: '#cfd5dc', material: { roughness: .6, metalness: .2, opacity: .75 }, userData: { computeCoverOutline: 'ihs' } }));
   return {
-    // the GPU's name, laser-etched on the substrate margin between two capacitor clusters (package-marks.js)
-    printSpots: [etch('GPU package marking', GPU_NAME[A.id] || A.short, [1.3, .36], [{ from: [P.etch[0], 12, P.etch[1]], dir: [0, -1, 0] }])],
+    printSpots,
     scene, flows, powerDraw,
     look: { env: 'studio', envIntensity: 0.45, exposure: 0.94, bloom: 0.32, threshold: 2.0, ao: 0.12, dof: true },
     camera: { pos: [9.5, 8.2, 11.5], target: [0, 2.3, 0], near: 0.05, far: 500, min: 2, max: 40 },

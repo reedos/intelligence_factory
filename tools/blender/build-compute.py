@@ -110,6 +110,7 @@ def split_hero_parts(kind,accel):
     if not pkg:return
     cm=.01;feet=[(pkg['substrate']['w'],pkg['substrate']['d']),(pkg['interposer']['w'],pkg['interposer']['d']),
         (pkg['dies'][0]['w'],pkg['dies'][0]['d']),(pkg['hbm']['w'],pkg['hbm']['d']),(pkg['stiffener']['w'],pkg['stiffener']['d']),(pkg['lid']['w'],pkg['lid']['d'])]
+    feet+=[(d['w'],d['d']) for d in pkg.get('io',[])]   # Rubin's I/O dies (gpu-package.js)
     def near(a,b,t=.0006):return abs(a-b)<t
     def foot(sx,sy,w,d):return (near(sx,w*cm) and near(sy,d*cm)) or (near(sx,d*cm) and near(sy,w*cm))
     # Cold plates (tray units, references/rack-tray-layout.json): the GPU and CPU plates and every package part under one
@@ -519,6 +520,7 @@ def tray_package_finish(accel):
             sx,sy,sz=(max(q[i] for q in ps)-min(q[i] for q in ps) for i in range(3))
             faces={f for v in g for f in v.link_faces}
             if foot(sx,sy,die['w'],die['d']) and sz<.0025:kind='die'   # the die body and its printed top skin
+            elif any(foot(sx,sy,d['w'],d['d']) for d in pkg.get('io',[])) and sz<.0025:kind='die'   # Rubin's I/O dies, the same silicon
             elif pkg['id']!='h100' and foot(sx,sy,ip['w'],ip['d']) and sz<.003:kind='interposer'
             elif foot(sx,sy,hb['w'],hb['d']) and .002<sz<.006 and all(dark(o,f) for f in faces):kind='hbm'   # not the H100's blank silicon spacer
             elif foot(sx,sy,pkg['substrate']['w'],pkg['substrate']['d']) and .002<sz<.006:kind='substrate'
