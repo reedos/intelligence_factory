@@ -3,7 +3,13 @@ Run: blender --background --python tools/blender/build-cpo.py
 (needs node/npx: the export is quantized with @gltf-transform/cli, fetched by npx
  on first use. The script checks for npx before building and stops with a clear
  message if it is missing; IFX_SKIP_QUANTIZE=1 exports unquantized instead.)
-Reference: NVIDIA's public Quantum-X Photonics package imagery, not a production CAD model.
+Reference: NVIDIA's public Quantum-X Photonics package imagery (its developer blog's package photo and its Hot
+Chips 2025 slides 13-14) and Broadcom's Hot Chips 2024 TH5-Bailly slides (7, 12, 13); not a production CAD model.
+Hardware audit fixes, 10/30/2026 (research/hardware-audit-fixes-2026-10-30-cpo.md): the six subassemblies in NVIDIA's
+pinwheel against the switch chip's substrate, each about one die width long on its own socket interposer (no shared
+silicon interposer); engines about half their old size, fibers surface-coupled through micro-lenses on top of each
+photonic die; OSFP-size external laser sources; Broadcom-style tiles in four corner pods, each photonic die on a
+fan-out layer that embeds its electronic die (through-mold vias), and sixteen pluggable laser modules.
 All static hardware is authored here. Runtime JS retains only animated signals,
 labels, selection guides, and the reviewed path/anchor contract.
 """
@@ -59,9 +65,13 @@ asic = material('Switch ASIC silicon', (1,1,1), .35,.22)
 asic.node_tree.nodes.get('Principled BSDF').inputs['Emission Color'].default_value=(1,.15,.015,1)
 asic.node_tree.nodes.get('Principled BSDF').inputs['Emission Strength'].default_value=0
 pic = material('Photonic die passivation', (.08,.11,.16), .15,.26)
-# The interposer keeps its own polished-silicon finish; only the photonic dies
-# read as dielectric passivation.
-interposerMat = material('Silicon interposer', (.07,.10,.15), .55,.28)
+# NVIDIA-style: the switch chip on its own organic substrate, and each subassembly on a small socket interposer (a pad
+# array board; Hot Chips 2025 slide 14), not one shared silicon interposer under everything.
+asicSubMat = material('Switch ASIC substrate', (.035,.11,.12), .12,.45)
+socketMat = material('Socket interposer', (.03,.06,.09), .15,.45)
+lensMat = material('Micro-lens array', (.62,.82,.95), 0,.06,.45)
+# Broadcom-style: the fan-out layer's mold compound (Hot Chips 2024 slide 13)
+moldMat = material('Fan-out mold compound', (.035,.035,.04), .05,.55)
 gold = material('Gold bond pads', (.67,.43,.15), .8,.28)
 traceCu = material('Electrical copper', (.55,.29,.10), .82,.3)
 glass = material('Glass ferrule', (.55,.76,.86), 0,.12,.32)
@@ -121,9 +131,9 @@ def group(name):
 # Two packages share the board, the substrate, the switch chip and the front-panel laser modules; each has its own
 # groups, which the runtime shows one at a time (NVIDIA-style rings; Broadcom-style Mach-Zehnder, Bailly-class).
 VARIANTS=['ring','mzm']
-VIEW_GROUPS={'ring':['CPO_RING_PACKAGE','CPO_RETAINERS','CPO_INTERFACES','CPO_CONDUCTORS','CPO_FIBERS','CPO_RING_ENGINES','CPO_RING_DETAIL'],
-    'mzm':['CPO_MZM_PACKAGE','CPO_MZM_ENGINES','CPO_MZM_CONDUCTORS','CPO_MZM_FIBERS','CPO_MZM_DETAIL']}
-groups = {name: group(name) for name in ['CPO_BOARD','CPO_PACKAGE','CPO_ELS','CPO_COLDPLATE','CPO_MZM_HEATSINK','CPO_DIES']
+VIEW_GROUPS={'ring':['CPO_RING_PACKAGE','CPO_RETAINERS','CPO_INTERFACES','CPO_CONDUCTORS','CPO_FIBERS','CPO_RING_ENGINES','CPO_RING_DETAIL','CPO_ELS'],
+    'mzm':['CPO_MZM_PACKAGE','CPO_MZM_ENGINES','CPO_MZM_CONDUCTORS','CPO_MZM_FIBERS','CPO_MZM_DETAIL','CPO_MZM_LASERS']}
+groups = {name: group(name) for name in ['CPO_BOARD','CPO_PACKAGE','CPO_COLDPLATE','CPO_MZM_HEATSINK','CPO_DIES']
     +VIEW_GROUPS['ring']+VIEW_GROUPS['mzm']}
 
 def world(p): return (p[0]*CM, -p[2]*CM, p[1]*CM)
@@ -188,74 +198,97 @@ for x in [-4.72,4.72]:
     for z in [-4.72,4.72]:
         box('Socket clamp',(x,1.105,z),(.52,.11,.52),nickel,'CPO_PACKAGE',.065)
         screw(x,1.177,z,'CPO_PACKAGE',.10)
-box('Shared silicon interposer',(0,1.45,0),(9.0,.1,9.0),interposerMat,'CPO_RING_PACKAGE',.02)
+RP=LAYOUT['variants']['ringPackage']; OSA=RP['osa']; SUBH=RP['asicSubHalf']
+box('Switch ASIC substrate',(0,1.45,0),(2*SUBH,.1,2*SUBH),asicSubMat,'CPO_RING_PACKAGE',.02)
+# One socket interposer per subassembly: its footprint plus a margin outward that shows its pad array.
+SOCKET_MARGIN=.14
+for (side,t0,r),(x0,z0,x1,z1) in zip(LAYOUT['subassemblies'],RP['osaRects']):
+    out=[(1,0),(0,1),(-1,0),(0,-1)][side]; tan=(-out[1],out[0]); angle=side*math.pi/2
+    c=(out[0]*(r+SOCKET_MARGIN/2)+tan[0]*t0, out[1]*(r+SOCKET_MARGIN/2)+tan[1]*t0)
+    box('Socket interposer',(c[0],1.45,c[1]),(OSA['D']+SOCKET_MARGIN,.1,OSA['L']-.04),socketMat,'CPO_RING_PACKAGE',.015,angle)
+    for k in range(14):
+        tt=t0+(k-6.5)*(OSA['L']-.3)/13; rr=r+OSA['D']/2+SOCKET_MARGIN/2
+        box('Socket pad',(out[0]*rr+tan[0]*tt,1.503,out[1]*rr+tan[1]*tt),(.06,.006,.06),gold,'CPO_RING_PACKAGE',0)
 # Broadcom-style: the engines sit with the switch chip on a common organic substrate (Bailly release); its top
-# build-up layers are drawn where the ring package's interposer is, so the switch chip seats the same.
+# build-up layers are drawn at the height of the ring package's chip substrate, so the switch chip seats the same.
 box('Organic build-up layers',(0,1.45,0),(9.0,.1,9.0),buildup,'CPO_MZM_PACKAGE',.02)
-# Underfill (representative) skirts the bare die on the interposer; there is
+# Underfill (representative) skirts the bare die on its substrate; there is
 # no published lid or stiffener around it, so none is drawn.
 underfill = material('Underfill epoxy', (.14,.08,.03), 0,.5)
 for z in [-1.235,1.235]: box('Underfill fillet',(0,1.54,z),(2.53,.07,.06),underfill,'CPO_PACKAGE',.02)
 for x in [-1.235,1.235]: box('Underfill fillet',(x,1.539,0),(.06,.068,2.4),underfill,'CPO_PACKAGE',.02)
 
-# Six open retainers, three engines each. Their central apertures expose the
-# reviewed EIC/PIC surfaces. Front/back walls stay below fiber attachment height.
-for side,t0 in LAYOUT['subassemblies']:
+# Six open retainers, three engines each, in NVIDIA's pinwheel (side-geometry SUBS: [side, offset, radius]), each
+# about one switch-die width long. Their central apertures expose the reviewed EIC/PIC surfaces (a cutaway: NVIDIA's
+# subassemblies are closed under a metal lid). Front/back walls stay below the fibers' height.
+for side,t0,rc in LAYOUT['subassemblies']:
     out=[(1,0),(0,1),(-1,0),(0,-1)][side]; tan=(-out[1],out[0])
-    cx,cz=out[0]*3.35+tan[0]*t0,out[1]*3.35+tan[1]*t0
+    cx,cz=out[0]*rc+tan[0]*t0,out[1]*rc+tan[1]*t0
     angle=side*math.pi/2
     def pos(radial,tangent,y): return (cx+out[0]*radial+tan[0]*tangent,y+.15,cz+out[1]*radial+tan[1]*tangent)
-    box('Subassembly carrier',pos(0,0,1.415),(1.64,.1,3.5),dark,'CPO_RETAINERS',.035,angle)
-    for r in [-.94,.94]:
+    D,L=OSA['D'],OSA['L']
+    box('Subassembly carrier',pos(0,0,1.415),(D,.1,L),dark,'CPO_RETAINERS',.035,angle)
+    for r in [-(D/2-.13),D/2-.13]:
         railY=1.25 if r>0 else 1.38
-        box('Machined retainer rail',pos(r,0,railY),(.40,.16,3.42),nickel,'CPO_RETAINERS',.045,angle)
-        box('Retainer underside seam',pos(r,0,railY-.095),(.38,.025,3.32),dark,'CPO_RETAINERS',.008,angle)
-    for t in [-1.62,1.62]:
-        box('Retainer end bridge',pos(0,t,1.37),(1.82,.14,.16),nickel,'CPO_RETAINERS',.035,angle)
-        for r in [-.93,.93]:
-            p=pos(r,t,1.35 if r>0 else 1.48); screw(*p,'CPO_RETAINERS',r=.095)
+        box('Machined retainer rail',pos(r,0,railY),(.24,.16,L-.08),nickel,'CPO_RETAINERS',.04,angle)
+        box('Retainer underside seam',pos(r,0,railY-.095),(.22,.025,L-.16),dark,'CPO_RETAINERS',.008,angle)
+    for t in [-(L/2-.09),L/2-.09]:
+        box('Retainer end bridge',pos(0,t,1.37),(D+.1,.14,.14),nickel,'CPO_RETAINERS',.035,angle)
+        for r in [-(D/2-.12),D/2-.12]:
+            p=pos(r,t,1.35 if r>0 else 1.48); screw(*p,'CPO_RETAINERS',r=.075)
 
-# Mechanical ferrule supports surround the native glass interfaces. Clearances
-# above the drawn fibers stay open; these are not additional optical ports.
-for e,conn in zip(LAYOUT['engines'],LAYOUT['connectors']):
-    out=e['out']; tan=e['tan']; angle=e['side']*math.pi/2
-    def ip(r,t,y): return (e['x']+out[0]*r+tan[0]*t,y+.15,e['z']+out[1]*r+tan[1]*t)
-    for t in [-.43,.43]: box('Ferrule side cheek',ip(.83,t,1.56),(.36,.23,.045),cheek,'CPO_INTERFACES',.012,angle)
-    box('Ferrule lower seat',ip(.83,0,1.375),(.37,.03,.82),black,'CPO_INTERFACES',.008,angle)
-    for t in [-.5,.5]:
-        p=(conn[0]+tan[0]*t,1.22,conn[1]+tan[1]*t)
-        box('Connector guide cheek',p,(.35,.27,.035),cheek,'CPO_INTERFACES',.009,angle)
-
-# External laser sources as front-panel pluggables (enclosure shape
-# representative: the sources give counts and serviceability, not a form
-# factor). Each slim body stands in a front-panel bezel, heat-sink fins on its
-# rear half, a pull tab and label outside, and a receptacle frame around the
-# laser exit on its inward (-X) face. Nothing crosses that exit.
-# Lighter satin anodize and a wider edge radius: the bodies must separate from
-# the black ground in the overview, where a dark mirror finish reflected only it.
+# External laser sources as front-panel pluggables, one OSFP-size module each (NVIDIA's Hot Chips 2025 slide 14
+# shows its ELS module as a long pluggable with a pull tab; 22.58 mm wide and about 100 mm long, as in the OIF ELSFP
+# class: naddod-elsfp-datasheet, a third-party module). Height, shell detail and the bezel are representative.
+# Each body runs from its laser exit, facing the package at x0, out to the front panel; the pull tab and label sit
+# outside the panel; a host connector under its inner end brings power; a receptacle frame rings the laser exit.
+# Nothing crosses that exit. Lighter satin anodize and a wider edge radius: the bodies must separate from the black
+# ground in the overview, where a dark mirror finish reflected only it.
 elsBody = material('Laser module anodized body', (.30,.33,.37), .6,.38)
 elsFin = material('Laser module heat-sink fins', (.42,.44,.47), .85,.3)
 bezel = material('Front panel bezel', (.15,.16,.18), .6,.42)
-for i in range(5):
-    z=-4.4+i*2.2
-    box('External laser case',(8.48,1.5,z),(2.4,.6,1.0),elsBody,'CPO_ELS',.07)
-    for k in range(7): box('Laser heat-sink fin',(9.05,1.86,z-.39+k*.13),(1.15,.12,.035),elsFin,'CPO_ELS',0)
-    box('Laser module seam',(7.75,1.5,z),(.02,.605,1.005),dark,'CPO_ELS',0)
-    # Pull tab (bail) and label plate on the outward face.
-    for dz in [-.26,.26]: box('Laser pull tab',(9.86,1.34,z+dz),(.36,.04,.04),black,'CPO_ELS',0)
-    box('Laser pull tab',(10.02,1.34,z),(.04,.05,.56),black,'CPO_ELS',0)
-    box('Laser module label',(9.685,1.62,z),(.01,.2,.62),silk,'CPO_ELS',0)
-    # Receptacle frame around the aperture; the laser exit itself stays open.
-    for dy in [-.13,.13]: box('Laser receptacle',(7.2,1.5+dy,z),(.16,.05,.62),black,'CPO_ELS',0)
-    for dz in [-.29,.29]: box('Laser receptacle',(7.2,1.5,z+dz),(.16,.21,.04),black,'CPO_ELS',0)
-# Front-panel bezel strip: the modules plug through it, outside the package.
-for i in range(6):
-    z0=-5.5 if i==0 else -4.4+(i-1)*2.2+.52; z1=5.5 if i==5 else -4.4+i*2.2-.52
-    box('Front panel bezel',(9.35,1.0,(z0+z1)/2),(.2,1.86,z1-z0),bezel,'CPO_ELS',.02)
-for i in range(5):
-    z=-4.4+i*2.2
-    box('Front panel bezel',(9.35,.585,z),(.2,1.03,1.04),bezel,'CPO_ELS',.02)
-    box('Front panel bezel',(9.35,1.97,z),(.2,.06,1.04),bezel,'CPO_ELS',0)
+ELS=RP['els']; X0,LEN,EW,EH,EY=ELS['x0'],ELS['len'],ELS['w'],ELS['h'],ELS['y']; PANEL=ELS['panel']
+for z in RP['elsZ']:
+    box('External laser case',(X0+LEN/2,EY,z),(LEN,EH,EW),elsBody,'CPO_ELS',.07)
+    # shell seam between the upper and lower halves, and two shallow grooves along the top
+    box('Laser module seam',(X0+LEN/2,EY-.12,z+EW/2+.001),(LEN-.1,.012,.004),dark,'CPO_ELS',0)
+    box('Laser module seam',(X0+LEN/2,EY-.12,z-EW/2-.001),(LEN-.1,.012,.004),dark,'CPO_ELS',0)
+    for dz in [-.45,.45]: box('Laser heat-sink fin',(X0+LEN/2+.4,EY+EH/2+.004,z+dz),(LEN-1.4,.01,.06),elsFin,'CPO_ELS',0)
+    # pull tab (bail) and label outside the panel
+    for dz in [-.62,.62]: box('Laser pull tab',(X0+LEN+.55,EY-.2,z+dz),(1.1,.05,.06),black,'CPO_ELS',0)
+    box('Laser pull tab',(X0+LEN+1.1,EY-.2,z),(.06,.07,1.3),black,'CPO_ELS',0)
+    box('Laser module label',(X0+LEN-.55,EY+EH/2+.004,z),(.7,.008,1.5),silk,'CPO_ELS',0)
+    # host connector under the inner end, and the receptacle frame around the laser exit
+    box('Laser module connector',(X0+.9,EY-EH/2-.12,z),(1.2,.24,EW-.5),black,'CPO_ELS',.02)
+    for dy in [-.13,.13]: box('Laser receptacle',(X0-.08,EY+dy,z),(.16,.05,.62),black,'CPO_ELS',0)
+    for dz in [-.29,.29]: box('Laser receptacle',(X0-.08,EY,z+dz),(.16,.21,.04),black,'CPO_ELS',0)
+    box('Laser aperture',(X0-.06,EY,z),(.04,.18,.5),fiberCw,'CPO_ELS',.004)
+# Front-panel bezel: the modules pass through it to their pull tabs.
+zs=RP['elsZ']; edges=[zs[0]-EW/2-.5]+[(a+b)/2 for a,b in zip(zs,zs[1:])]+[zs[-1]+EW/2+.5]
+for i,z in enumerate(zs):
+    for z0,z1 in [(edges[i],z-EW/2-.03),(z+EW/2+.03,edges[i+1])]:
+        if z1-z0>.01: box('Front panel bezel',(PANEL,EY,(z0+z1)/2),(.2,EH+.9,z1-z0),bezel,'CPO_ELS',.02)
+    box('Front panel bezel',(PANEL,EY-EH/2-.23,z),(.2,.4,EW+.06),bezel,'CPO_ELS',.02)
+    box('Front panel bezel',(PANEL,EY+EH/2+.23,z),(.2,.4,EW+.06),bezel,'CPO_ELS',.02)
+
+# Broadcom-style: sixteen pluggable laser sources ("Pluggable Laser Modules x 16 (field serviceable)", Hot Chips
+# 2024 slide 7, which shows a finned module with a pull loop), two rows of eight. Size representative (not published).
+BL0=LAYOUT['variants']['bailly']; PL=BL0['pls']
+for z in BL0['plsZ']:
+    for y in PL['rows']:
+        x=PL['x0']+PL['len']/2
+        box('External laser case',(x,y,z),(PL['len'],PL['h']*.62,PL['w']),elsBody,'CPO_MZM_LASERS',.05)
+        y0=y-PL['h']/2+PL['h']*.62
+        for k in range(5): box('Laser heat-sink fin',(x+.3,y0+PL['h']*.19,z-PL['w']/2+.16+k*(PL['w']-.32)/4),(PL['len']-1.2,PL['h']*.38,.05),elsFin,'CPO_MZM_LASERS',0)
+        for dz in [-.42,.42]: box('Laser pull tab',(PL['x0']+PL['len']+.45,y-.1,z+dz),(.9,.04,.05),black,'CPO_MZM_LASERS',0)
+        box('Laser pull tab',(PL['x0']+PL['len']+.9,y-.1,z),(.05,.05,.9),black,'CPO_MZM_LASERS',0)
+        box('Laser aperture',(PL['x0']-.06,y,z),(.04,.14,.4),fiberCw,'CPO_MZM_LASERS',.004)
+        box('Laser module connector',(PL['x0']+.7,y-PL['h']/2-.06,z),(.9,.12,PL['w']-.4),black,'CPO_MZM_LASERS',.02)
+pz=BL0['plsZ']; pedges=[pz[0]-PL['w']/2-.4]+[(a+b)/2 for a,b in zip(pz,pz[1:])]+[pz[-1]+PL['w']/2+.4]
+for i,z in enumerate(pz):
+    for z0,z1 in [(pedges[i],z-PL['w']/2-.03),(z+PL['w']/2+.03,pedges[i+1])]:
+        if z1-z0>.01: box('Front panel bezel',(PL['panel'],1.25,(z0+z1)/2),(.2,2.2,z1-z0),bezel,'CPO_MZM_LASERS',.02)
+    box('Front panel bezel',(PL['panel'],1.25,z),(.2,.12,PL['w']+.06),bezel,'CPO_MZM_LASERS',0)
 
 # A lifted, open-center cold-plate study. The translucent center is explicitly
 # an x-ray cutaway; opaque perimeter and fittings supply mechanical edge cues.
@@ -287,7 +320,9 @@ for x in [-1.4,1.4]:
 
 # The exploded 2.5x engine is a separate diagram. A subtle backing gives the
 # photonic die a finished edge without changing its waveguides or bond guides.
-box('Detail die backing',(-11.4,1.245,-8.4),(3.50,.15,2.49),ceramic,'CPO_RING_DETAIL',.04)
+RD=RP['detail']
+RDIE=LAYOUT['variants']['die']['ring']
+box('Detail die backing',(RD['DX'],RD['DY']-.155,RD['DZ']),(RDIE['L']*RD['s']+.15,.15,RDIE['W']*RD['s']+.12),ceramic,'CPO_RING_DETAIL',.04)
 
 # Complete physical internals. Path locations match side-cpo.js, while the
 # close-up PIC topology is now actual Blender geometry instead of a flat map.
@@ -408,45 +443,54 @@ def photonic_die(cx,cy,cz,scale,angle,kind,exploded=False):
     # The underside: a hybrid-bond pad array (painted, representative pitch) on a thin face just below the die,
     # seen when the exploded view is orbited low. Upper bond pads hang just below it, not flush with its top.
     box('EIC hybrid-bond face',w(ex,ey-.06,ez),(ew-.02*scale,.004,ed-.022*scale),bondFace,role,0,angle,uv_top=True,uv_face=2)
-    path('CW bus',[w(px(512),top,pz(RG['busY'])),w(px(RG['manX']),top,pz(RG['busY'])),w(px(RG['manX']),top,pz(RG['rows'][7]))],radius,fiberCw,role)
+    GC=RP['gcX']
+    path('CW bus',[w(px(GC),top,pz(RG['busY'])),w(px(RG['manX']),top,pz(RG['busY'])),w(px(RG['manX']),top,pz(RG['rows'][7]))],radius,fiberCw,role)
     for row,(rx,ringz),(bx,bz) in zip(RG['rows'],RG['rings'],RG['pads']):
         path('CW branch',[w(px(RG['manX']),top,pz(row)),w(px(rx-14),top,pz(row))],radius,fiberCw,role)
-        path('TX waveguide',[w(px(rx-14),top,pz(row)),w(px(512),top,pz(row))],radius,fiberTx,role)
+        path('TX waveguide',[w(px(rx-14),top,pz(row)),w(px(GC),top,pz(row))],radius,fiberTx,role)
         r=RG['ringR'];pts=[w(px(rx+r*math.cos(k*math.tau/32)),top,pz(ringz+r*math.sin(k*math.tau/32))) for k in range(33)]
         tube('Ring modulator',pts,.0065,ringGlow,role,6)
         # The ring's bond pad sits beside the ring at its center height (RING.bondAt in side-kit.js); its driver
         # block on the EIC is centered over the ring.
         for by in [.09,.875]:cylinder('Face bonding pad',w(px(bx),by,pz(bz)),.020,.025,gold,role,12)
-    # Receive: the waveguides run in from the fiber edge to the photodiodes, which sit under their TIAs.
+    # Receive: the waveguides run in from the fiber strip to the photodiodes, which sit under their TIAs.
     pdx=RG['pdX']
     for rxrow in RG['rxRows']:
-        path('RX waveguide',[w(px(512),top,pz(rxrow)),w(px(pdx+13),top,pz(rxrow))],radius,fiberRx,role)
+        path('RX waveguide',[w(px(GC),top,pz(rxrow)),w(px(pdx+13),top,pz(rxrow))],radius,fiberRx,role)
         box('Photodiode',w(px(pdx),top,pz(rxrow)),(26/512*pw,.012,12/384*pd),tia,role,.004,angle)
         for by in [.09,.875]:cylinder('Face bonding pad',w(px(pdx),by,pz(rxrow)),.033,.025,gold,role,12)
-    # Fiber couplers at the fiber edge, one per lane and one per laser input (representative tapers).
-    for row in [24]+RG['rows']+RG['rxRows']:
-        box('Fiber coupler',w(px(503),.079,pz(row)),(14/512*pw,.008,7/384*pd),coupler,role,0,angle)
+    # Surface coupling (NVIDIA: "COUPE uLens with surface coupling", Hot Chips 2025 slide 14): a grating coupler per
+    # fiber on the strip past the electronic die, a micro-lens over each, and a glass fiber block on top that turns
+    # each fiber's light down onto its lens; the fibers leave the block level. Shapes and sizes representative.
+    FB=RP['detail']['FB']
+    for row in [RG['busY']]+RG['rows']+RG['rxRows']:
+        box('Grating coupler',w(px(GC+7),.079,pz(row)),(18/512*pw,.008,14/384*pd),coupler,role,0,angle)
+        cylinder('Micro-lens',w(px(GC+7),.096,pz(row)),.034,.022,lensMat,role,12)
+    x1=ex+ew/2                                      # the electronic die's outer edge: the strip runs from here
+    box('Micro-lens array',w((x1+pw/2)/2,.114,0),(pw/2-x1-.04,.012,pd-.12),lensMat,role,0,angle)
+    box('Glass fiber attach',w((x1+pw/2)/2+.15,FB-.04,0),(pw/2-x1+.3,.28,pd-.1),glass,role,.01,angle)
     # A stub of package trace into the EIC's electrical edge.
     for j in range(6):box('Detail electrical trace',w(ex-ew/2-.8,.95,-.55+j*.22),(1.6,.01,.05),traceCu,role,.002,angle)
-    box('Glass fiber attach',w(pw/2+.2,.1,0),(.4,.4,pd-.2),glass,role,.01,angle)
     for i in range(8):
-        for ry,zz,m in [(.1,pz(50+i*20),fiberTx),(.14,pz(214+i*20),fiberRx)]:
-            path('Detail fiber',[w(pw/2+.4,ry,zz),w(pw/2+2.6,ry,zz)],.02,m,role)
-    for d in [-.07,.07]:path('Detail laser fiber',[w(pw/2+.4,.1,pz(24)+d),w(pw/2+2.6,.1,pz(24)+d)],.02,fiberCw,role)
+        for zz,m in [(pz(50+i*20),fiberTx),(pz(214+i*20),fiberRx)]:
+            path('Detail fiber',[w(px(GC+7),FB,zz),w(pw/2+2.6,FB,zz)],.02,m,role)
+    for d in [-.07,.07]:path('Detail laser fiber',[w(px(GC+7),FB,pz(24)+d),w(pw/2+2.6,FB,pz(24)+d)],.02,fiberCw,role)
 
 for i,(e,conn) in enumerate(zip(LAYOUT['engines'],LAYOUT['connectors'])):
     x,z=e['x'],e['z'];out,tan=e['out'],e['tan'];angle=e['rot']
     photonic_die(x,1.65,z,1,angle,'ring')
-    # Fiber-array unit (representative): a V-groove block holds each lane under
-    # a clear lid, epoxied to the photonic die's edge.
+    # Fiber attach on top (surface coupling, NVIDIA Hot Chips 2025 slide 14): a micro-lens array on the photonic die's
+    # strip past the electronic die, and a clear fiber block on it holding the 16 data and 2 laser fibers, which leave
+    # it level, outward. Representative sizes.
     def fp(r,t,y): return (x+out[0]*r+tan[0]*t,y,z+out[1]*r+tan[1]*t)
-    box('Fiber array V-groove block',fp(.83,0,1.675),(.3,.09,.8),vgroove,'CPO_INTERFACES',.008,angle)
-    box('Engine glass ferrule',fp(.83,0,1.777),(.3,.111,.8),lidGlass,'CPO_INTERFACES',.008,angle)
-    box('Fiber array epoxy fillet',fp(.66,0,1.70),(.04,.08,.78),epoxy,'CPO_INTERFACES',0,angle)
+    sx0=eic_box('ring',1)[0]+eic_box('ring',1)[2]/2; sx1=DIE['ring']['L']/2; sw=sx1-sx0; sc=(sx0+sx1)/2
+    box('Micro-lens array',fp(sc,0,1.686),(sw-.01,.012,DIE['ring']['W']-.04),lensMat,'CPO_INTERFACES',0,angle)
+    box('Engine glass ferrule',fp(sc+.03,0,1.746),(sw+.06,.108,DIE['ring']['W']-.03),lidGlass,'CPO_INTERFACES',.008,angle)
+    FP=RP['fiberPitch']
     for j in range(16):
-        box('Fiber in groove',fp(.83,(j-7.5)*.034,1.726),(.3,.007,.012),fiberTx if j<8 else fiberRx,'CPO_INTERFACES',0,angle)
+        box('Fiber in block',fp(sc+.03,(j-7.5)*FP,RP['fiberY']),(sw+.06,.007,.012),fiberTx if j<8 else fiberRx,'CPO_INTERFACES',0,angle)
     for j in range(2):
-        box('Fiber in groove',fp(.83,.305+j*.028,1.726),(.3,.007,.012),fiberCw,'CPO_INTERFACES',0,angle)
+        box('Fiber in block',fp(sc+.03,RP['cwT0']+j*FP,RP['fiberY']),(sw+.06,.007,.012),fiberCw,'CPO_INTERFACES',0,angle)
     # A wide, evenly pitched bus (Reed, 10/02/2026, revised after review): each lane already at its own offset
     # leaving the ASIC's SerDes edge (narrowed only where engineBusWidth found a same-side neighbour or the
     # chip's own face required it), spreading to full width by the engine's own inner edge, then straight into
@@ -457,45 +501,55 @@ for i,(e,conn) in enumerate(zip(LAYOUT['engines'],LAYOUT['connectors'])):
         flat_trace(tuple(entry),tuple(land),1.041,.025,'CPO_CONDUCTORS')
     ex,ez=conn
     routes=LAYOUT['fiberRoutes'][i]
-    ribbon('Engine tx ribbon',routes['tx'],ribbonTx,'CPO_FIBERS')
-    ribbon('Engine rx ribbon',routes['rx'],ribbonRx,'CPO_FIBERS')
+    # each ribbon as wide as its 8 fibers at their pitch (they sit close now the engines are NVIDIA's size)
+    ribbon('Engine tx ribbon',routes['tx'],ribbonTx,'CPO_FIBERS',half=4*RP['fiberPitch']-.002)
+    ribbon('Engine rx ribbon',routes['rx'],ribbonRx,'CPO_FIBERS',half=4*RP['fiberPitch']-.002)
     for points in routes['cw']:tube('Engine cw fiber',round_corners(points,keep_cw,.4),.008,fiberCw,'CPO_FIBERS')
-    # MT-style ferrule connector at the package edge (representative geometry):
-    # molded body, two steel guide pins beside the fiber rows, boot and latch.
+    # MT-style ferrule connector at the package edge (representative geometry): molded body, boot and latch, sized to
+    # the engine's 0.56 cm pitch (NVIDIA's slide shows detachable fiber connectors; their size is not published).
     def cp(r,t,y): return (ex+out[0]*r+tan[0]*t,y,ez+out[1]*r+tan[1]*t)
-    box('Package fiber guide',cp(0,0,1.2),(.36,.22,.9),black,'CPO_INTERFACES',.03,angle)
-    box('Connector latch',cp(-.02,0,1.325),(.14,.04,.2),black,'CPO_INTERFACES',.012,angle)
-    box('Connector strain relief boot',cp(.22,0,1.2),(.08,.13,.66),boot,'CPO_INTERFACES',.02,angle)
-    for t in [-.4,.4]: segment('Connector guide pin',cp(.17,t,1.2),cp(.3,t,1.2),.035,pinSteel,'CPO_INTERFACES',8)
+    box('Package fiber guide',cp(0,.035,1.2),(.36,.22,.5),black,'CPO_INTERFACES',.03,angle)
+    box('Connector latch',cp(-.02,.035,1.325),(.14,.04,.16),black,'CPO_INTERFACES',.012,angle)
+    box('Connector strain relief boot',cp(.22,.035,1.2),(.08,.13,.44),boot,'CPO_INTERFACES',.02,angle)
 
-photonic_die(-11.4,1.4,-8.4,2.5,math.pi,'ring',True)
+photonic_die(RD['DX'],RD['DY'],RD['DZ'],RD['s'],math.pi,'ring',True)
 
-# ---- Broadcom-style: eight radial Mach-Zehnder tiles (a 51.2T Bailly-class package) ----
-# Each tile: a photonic die (its face painted at runtime with the same layout the detail models in 3D), the
-# electronic die over its electrical end, and a fiber connector (BFC) at its outer end; package traces from the
-# switch chip's SerDes edge to its inner end; two ribbons of 16 data fibers and two laser fibers out of the connector.
-MY=1.56   # photonic die center: on the organic build-up layers (top 1.50), bumps between
+# ---- Broadcom-style: eight Mach-Zehnder tiles in four corner pods (a 51.2T Bailly-class package) ----
+# Broadcom's Hot Chips 2024 slides: the engines in four corner pods of two around the switch die (slide 7), each a
+# photonic die flip-chipped on a fan-out layer that embeds the 7 nm electronic die in mold compound, with through-mold
+# vias beside it (slide 13, "SiPh PIC + 7nm CMOS EIC + FOWLP"). Each tile: that stack, its photonic die's face painted
+# at runtime with the same layout the detail models in 3D, a fiber connector (BFC) at its outer end; package traces
+# from the switch chip's SerDes edge to its inner end; two ribbons of 16 data fibers and two laser fibers.
+ST=BL['stack']; FO0,FO1=ST['fo']; PIC0,PIC1=ST['pic']
+MY=(PIC0+PIC1)/2; EICY=(FO0+FO1)/2   # the photonic die's center on the fan-out layer; the embedded electronic die's
 def mzm_tile(cx,cy,cz,scale,angle,exploded):
     role='CPO_MZM_DETAIL' if exploded else 'CPO_MZM_ENGINES'
     pw,pd,w,px,pz=frame('mzm',cx,cy,cz,scale,angle)
-    box('Photonic PIC',w(0,0,0),(pw,.15 if exploded else .06,pd),detailPic if exploded else mzmPicFace,role,.005*scale,angle,uv_top=not exploded)
-    ey=.95 if exploded else .073
+    box('Photonic PIC',w(0,0,0),(pw,.15 if exploded else PIC1-PIC0,pd),detailPic if exploded else mzmPicFace,role,.005*scale,angle,uv_top=not exploded)
+    ey=BL['detail']['EY'] if exploded else EICY-cy
     ex,ez,ew,ed=eic_box('mzm',scale)
-    box('Electronic EIC',w(ex,ey,ez),(ew,.12 if exploded else .07,ed),detailMzmEic if exploded else mzmEicFace,role,.005*scale,angle,uv_top=True)
+    eh=.12 if exploded else FO1-FO0+.002
+    box('Electronic EIC',w(ex,ey,ez),(ew,eh,ed),detailMzmEic if exploded else mzmEicFace,role,.005*scale,angle,uv_top=True)
     if not exploded:
-        box('Hybrid bond line',w(ex,.0340,ez),(ew-.02,.007,ed-.02),bondLine,role,0,angle)
+        # the fan-out layer's mold compound around the electronic die, under the whole photonic die
+        mx0=ex+ew/2+.004; box('Fan-out mold compound',w((mx0+pw/2)/2,ey,0),(pw/2-mx0,FO1-FO0,pd),moldMat,role,0,angle)
+        for zz in [-(pd/2-.002),pd/2-.002]: box('Fan-out mold compound',w(ex,ey,zz),(ew,FO1-FO0,.004),moldMat,role,0,angle)
         # the fiber connector at the outer end, its latch on top
         box('Fiber connector',w(pw/2+.3,.09,0),(.6,BL['connH'],pd),bfc,role,.03,angle)
         box('Connector latch',w(pw/2+.3,.09+BL['connH']/2+.02,0),(.3,.04,pd*.5),black,role,.012,angle)
         return
     # All 64 lanes each way, at the lane pitch: thin waveguides (radius r), electrodes and heaters just above them,
-    # bond pads on the electrodes and photodiodes (and under the electronic die), sized to the pitch.
+    # bond pads under the photonic die's electrodes and photodiodes and on the electronic die below, sized to the pitch.
+    # The photonic die is drawn face up so its circuits show; in the package it is flip-chipped face down.
     top=.082;r=.003;fx=pw/DIE['mzm']['fw'];fz=pd/DIE['mzm']['fh']
-    box('EIC hybrid-bond face',w(ex,ey-.06,ez),(ew-.02*scale,.004,ed-.02*scale),bondFace,role,0,angle,uv_top=True,uv_face=2)
-    # Through-silicon vias (TSVs): in an EIC-on-PIC stack the package's signals and power reach the electronic die
-    # through vias in the photonic die beneath it. A few columns, representative in count, pitch and size.
-    for tx in MZ['tsvX']:
-        for tz in MZ['tsvZ']:cylinder('Through-silicon via',w(px(tx),0,pz(tz)),.02,.17,traceCu,role,8)
+    # The fan-out layer around the electronic die: a mold-compound strip past its outer edge, under the photonic die,
+    # with through-mold vias (TMVs) carrying the package's signals and power up to the redistribution layer. Two
+    # columns drawn; their count, pitch and size are representative.
+    m0,m1=MZ['mold']
+    box('Fan-out mold compound',w(px((m0+m1)/2),ey,0),((m1-m0)*fx,.12,pd-.02),moldMat,role,.004,angle)
+    for tx in MZ['tmvX']:
+        for tz in MZ['tmvZ']:cylinder('Through-mold via',w(px(tx),ey,pz(tz)),.03,.125,traceCu,role,8)
+    PB,EB=-.087,ey+.072      # bond heights: under the photonic die, on top of the electronic die
     gbox=lambda name,rc,mat:box(name,w(px((rc[0]+rc[2])/2),.079,pz((rc[1]+rc[3])/2)),((rc[2]-rc[0])*fx,.01,(rc[3]-rc[1])*fz),mat,role,0,angle)
     # the two laser buses: in at the fiber edge, along the die to a trunk at the electrical end
     for f,lz in enumerate(MZ['lasers']):
@@ -520,18 +574,18 @@ def mzm_tile(cx,cy,cz,scale,angle,exploded):
             box('Mach-Zehnder bias heater',w(px((h0+h1)/2),.088,pz(row)),((h1-h0)*fx,.004,MZ['elecW']*fz),heaterMat,role,0,angle)
             path('TX waveguide',[w(px(MZ['join']),top,pz(row)),w(px(mx[0]),top,pz(row))],r,fiberTx,role)
             for pad in MZ['pads']:
-                cylinder('Face bonding pad',w(px(pad),.097,pz(row)),.0065,.012,gold,role,8)
-                cylinder('Face bonding pad',w(px(pad),.875,pz(row)),.0065,.025,gold,role,8)
+                cylinder('Face bonding pad',w(px(pad),PB,pz(row)),.0065,.012,gold,role,8)
+                cylinder('Face bonding pad',w(px(pad),EB,pz(row)),.0065,.025,gold,role,8)
             rr=MZ['rxRows'][i]
             path('RX waveguide',[w(px(rd[0]),top,pz(rr)),w(px(MZ['pdX']+MZ['pdW']/2),top,pz(rr))],r,fiberRx,role)
             box('Photodiode',w(px(MZ['pdX']),top,pz(rr)),(MZ['pdW']*fx,.012,MZ['pdH']*fz),tia,role,0,angle)
-            cylinder('Face bonding pad',w(px(MZ['pdX']),.097,pz(rr)),.0065,.012,gold,role,8)
-            cylinder('Face bonding pad',w(px(MZ['pdX']),.875,pz(rr)),.0065,.025,gold,role,8)
+            cylinder('Face bonding pad',w(px(MZ['pdX']),PB,pz(rr)),.0065,.012,gold,role,8)
+            cylinder('Face bonding pad',w(px(MZ['pdX']),EB,pz(rr)),.0065,.025,gold,role,8)
     # edge couplers at the fiber edge (Broadcom describes edge-coupled fiber attach): lasers in, transmit out, receive in
     c0,c1=MZ['coupler']
     for row in MZ['lasers']+MZ['txOut']+MZ['rxIn']:
         box('Fiber coupler',w(px((c0+c1)/2),.079,pz(row)),((c1-c0)*fx,.008,2.4*fz),coupler,role,0,angle)
-    for j in range(6):box('Detail electrical trace',w(ex-ew/2-.8,.95,-.55+j*.22),(1.6,.01,.05),traceCu,role,.002,angle)
+    for j in range(6):box('Detail electrical trace',w(ex-ew/2-.8,ey,-.55+j*.22),(1.6,.01,.05),traceCu,role,.002,angle)
     # the fiber attach and every fiber: 16 transmit, 16 receive and the two laser fibers
     box('Glass fiber attach',w(pw/2+.2,.1,0),(.4,.4,pd-.2),glass,role,.01,angle)
     for rows,m,ry in [(MZ['txOut'],fiberTx,.1),(MZ['rxIn'],fiberRx,.14),(MZ['lasers'],fiberCw,.1)]:
@@ -553,7 +607,7 @@ for i,(e,tap) in enumerate(zip(BL['tiles'],BL['taps'])):
     for points in routes['cw']:tube('Tile cw fiber',round_corners(points,keep_cw,.4),.008,fiberCw,'CPO_MZM_FIBERS')
 # the exploded tile, drawn at the detail scale (BAILLY.detail), on its own backing
 DT=BL['detail']
-box('Detail die backing',(DT['DX'],DT['DY']-.155,DT['DZ']),(DIE['mzm']['L']*DT['s']+.15,.15,DIE['mzm']['W']*DT['s']+.12),ceramic,'CPO_MZM_DETAIL',.04)
+box('Detail die backing',(DT['DX'],DT['DY']+DT['EY']-.155,DT['DZ']),(DIE['mzm']['L']*DT['s']+.15,.15,DIE['mzm']['W']*DT['s']+.12),ceramic,'CPO_MZM_DETAIL',.04)
 mzm_tile(DT['DX'],DT['DY'],DT['DZ'],DT['s'],math.pi,True)
 # The Broadcom reference system is air-cooled (Bailly release: "4RU system design with high-efficiency air
 # cooling"): a finned heat sink, x-rayed like the ring package's cold plate, stands in for the plate.
@@ -561,7 +615,6 @@ box('Heat sink base',(0,4.2,0),(9.27,.14,9.27),sinkGhost,'CPO_MZM_HEATSINK',.03)
 # Fins run front to back (along x, the front panel at +x), aligned with the system's airflow (design rule 4).
 for k in range(15):
     box('Heat sink fin',(0,4.75,-4.2+k*.6),(9.0,.95,.05),sinkFin,'CPO_MZM_HEATSINK',0)
-for i in range(5):box('Laser aperture',(7.24,1.5,-4.4+i*2.2),(.04,.18,.5),fiberCw,'CPO_ELS',.004)
 for x,m in [(-1.4,blue),(1.4,red)]:cylinder('Coolant pipe',(x,5.5,-4.2),.28,2.6,m,'CPO_COLDPLATE')
 
 # Bake and batch per semantic assembly/material. glTF converts Z-up to Y-up.
@@ -584,9 +637,10 @@ for parent in groups.values():
         bpy.context.object.name=parent.name+'__'+matname
 root=group('IFX_CPO_HARDWARE')
 for o in groups.values():o.parent=root
-root['ifx']=json.dumps({'version':6,'units':'m','coordinates':'gltf-root-rest','representative':True,
+root['ifx']=json.dumps({'version':7,'units':'m','coordinates':'gltf-root-rest','representative':True,
     'engineCount':len(LAYOUT['engines']),'subassemblyCount':len(LAYOUT['subassemblies']),
-    'interposerCm':[9.0,.1,9.0], 'interposerCenterCm':[0,1.45,0],
+    'asicSubstrateCm':[2*SUBH,.1,2*SUBH], 'socketInterposers':len(LAYOUT['subassemblies']), 'osaRectsCm':RP['osaRects'],
+    'elsCount':len(RP['elsZ']), 'baillyLaserModules':len(BL['plsZ'])*len(BL['pls']['rows']), 'ringDetailScale':RD['s'],
     'enginesCm':[[e['x'],1.65,e['z']] for e in LAYOUT['engines']],
     'scope':'all static physical geometry; runtime owns animated overlays, labels and selection guides',
     'physicalMeshes':'Blender authored', 'fiberRoutesCm':LAYOUT['fiberRoutes'], 'detailRingCount':8,'engineVariants':VARIANTS,'variantGroups':VIEW_GROUPS,'coolingGroups':{'ring':'CPO_COLDPLATE','mzm':'CPO_MZM_HEATSINK'},'baillyTiles':len(BL['tiles']),'baillyFiberRoutesCm':BL['fiberRoutes'],'txFibersPerEngine':8,'rxFibersPerEngine':8,'laserFibersPerEngine':2})

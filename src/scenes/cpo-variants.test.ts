@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from './gltf-loader.js';
-import { CPO_VARIANTS, CPO_RING, CPO_MZM, CPO_EIC, CPO_DIE, BAILLY, cpoBlocks, cpoVariantLayout, engineLayout, baillyLayout, eicBox, asicTap, baillyAsicTap } from './side-geometry.js';
+import { CPO_VARIANTS, CPO_RING, CPO_MZM, CPO_EIC, CPO_DIE, BAILLY, RING_DETAIL, cpoBlocks, cpoVariantLayout, engineLayout, baillyLayout, eicBox, asicTap, baillyAsicTap } from './side-geometry.js';
 
 function canvasDocument() {
   return { createElement(tag: string) {
@@ -42,8 +42,8 @@ const meshes = (root: THREE.Object3D) => { const m: THREE.Mesh[] = []; root.trav
 const matNames = (root: THREE.Object3D) => new Set(meshes(root).filter(shown).flatMap(m => (Array.isArray(m.material) ? m.material : [m.material]).map(x => x.name)));
 const RING_KEYS = { power: ['asic', 'engine', 'els', 'today', 'next'], data: ['asic', 'serdes', 'eic', 'rings', 'pd', 'els', 'fiberout', 'today', 'next'], heat: ['asic', 'coldplate'] };
 const MZM_KEYS = { power: ['mzm-asic', 'mzm-engine', 'mzm-laser', 'today', 'next'], data: ['mzm-asic', 'mzm-serdes', 'mzm-eic', 'mzm-mod', 'mzm-pd', 'mzm-laser', 'mzm-fiberout', 'today', 'next'], heat: ['mzm-asic', 'mzm-sink'] };
-// each design's detail (ring 2.5x, Mach-Zehnder at BAILLY.detail.s): center and scale, and the photonic frame
-const DETAIL = { ring: { DX: -(10.4 / 2 + 6.2), DY: 1.4, DZ: -(10.4 / 2 + 3.2), s: 2.5 }, mzm: BAILLY.detail };
+// each design's detail (ring at RING_DETAIL.s, Mach-Zehnder at BAILLY.detail.s): center and scale, and the photonic frame
+const DETAIL = { ring: RING_DETAIL, mzm: BAILLY.detail };
 const toPx = (kind: 'ring' | 'mzm', p: number[]) => {
   const { DX, DZ, s } = DETAIL[kind], d = CPO_DIE[kind];
   return [(DX - p[0] + d.L * s / 2) / (d.L * s) * d.fw, (DZ - p[2] + d.W * s / 2) / (d.W * s) * d.fh];
@@ -64,8 +64,10 @@ describe('CPO packages: authored hardware', () => {
     b.variant.set(kind); b.update(1, 1 / 60);
     for (const k of CPO_VARIANTS) for (const g of b.variant.groups[k]) expect(g.visible, `${g.name} in the ${kind} view`).toBe(k === kind);
     const names = matNames(b.scene), ring = kind === 'ring';
-    for (const n of ['Electronic die face', 'Ring modulator rim', 'Silicon interposer', 'Fiber array lid glass']) expect(names.has(n), n).toBe(ring);
-    for (const n of ['MZM electronic die face', 'MZM photonic die face', 'Mach-Zehnder arm', 'Mach-Zehnder electrode', 'Wavelength multiplexer', 'Fiber connector body', 'Organic build-up layers']) expect(names.has(n), n).toBe(!ring);
+    for (const n of ['Electronic die face', 'Ring modulator rim', 'Socket interposer', 'Switch ASIC substrate', 'Micro-lens array', 'Fiber array lid glass']) expect(names.has(n), n).toBe(ring);
+    for (const n of ['MZM electronic die face', 'MZM photonic die face', 'Mach-Zehnder arm', 'Mach-Zehnder electrode', 'Wavelength multiplexer', 'Fiber connector body', 'Organic build-up layers', 'Fan-out mold compound']) expect(names.has(n), n).toBe(!ring);
+    // no shared silicon interposer under the NVIDIA-style package any more (hardware audit, 10/30/2026)
+    expect(names.has('Silicon interposer')).toBe(false);
     for (const n of ['Switch ASIC silicon', 'Laser module anodized body', 'Transmit ribbon']) expect(names.has(n), n).toBe(true);
     // heat: the cold plate for the NVIDIA-style package, the heat sink for the Broadcom-style one
     const opts = options('heat'), h = authored.build(opts); h.variant.set(kind); h.update(1, 1 / 60);
@@ -100,12 +102,15 @@ describe('CPO packages: pins, flows and captions', () => {
   for (const builder of ['native', 'authored']) for (const kind of ['ring', 'mzm'] as const) it(`${builder} ${kind}: its own pins on the right layer, its own flows, its own captions`, () => {
     const b = (builder === 'native' ? native : authored).build(options());
     b.variant.set(kind); b.update(1, 1 / 60); b.scene.updateMatrixWorld(true);
-    const KEYS = kind === 'ring' ? RING_KEYS : MZM_KEYS, { DY } = DETAIL[kind];
+    const KEYS = kind === 'ring' ? RING_KEYS : MZM_KEYS, { DY } = DETAIL[kind], EY = kind === 'mzm' ? BAILLY.detail.EY : 0;
     expect(Object.keys(b.hotspots)).toEqual(KEYS.power); expect(Object.keys(b.dataHotspots)).toEqual(KEYS.data); expect(Object.keys(b.heatHotspots)).toEqual(KEYS.heat);
     const pins = b.dataHotspots, id = (k: string) => kind === 'ring' ? k : `mzm-${k === 'rings' ? 'mod' : k}`;
     const [mpx, mpy] = toPx(kind, pins[id('rings')].pos), [epx, epy] = toPx(kind, pins[id('eic')].pos), [dpx, dpy] = toPx(kind, pins[id('pd')].pos);
     // modulator and photodiode pins on the photonic die; the electronic chip's pin on the electronic die, over a driver
-    expect(pins[id('rings')].pos[1] - DY).toBeLessThan(.3); expect(pins[id('pd')].pos[1] - DY).toBeLessThan(.3); expect(pins[id('eic')].pos[1] - DY).toBeGreaterThan(.95);
+    // (the ring's electronic die is stacked above its photonic die, Broadcom's photonic die above its electronic die)
+    expect(Math.abs(pins[id('rings')].pos[1] - DY)).toBeLessThan(.3); expect(Math.abs(pins[id('pd')].pos[1] - DY)).toBeLessThan(.3);
+    if (kind === 'ring') expect(pins[id('eic')].pos[1] - DY).toBeGreaterThan(.95);
+    else expect(pins[id('eic')].pos[1] - DY).toBeLessThan(EY + .3);
     if (kind === 'ring') expect(Math.hypot(mpx - CPO_RING.ringX(3), mpy - CPO_RING.ringZ(3))).toBeLessThan(1);
     else { expect(mpx).toBeGreaterThan(CPO_EIC.mzm[2]); expect(mpx).toBeLessThan(CPO_MZM.armOut); expect(Math.abs(mpy - CPO_MZM.row(0))).toBeLessThan(1); }
     if (kind === 'ring') { const [bx, by] = cpoBlocks(kind).drivers[6]; expect(Math.hypot(epx - bx, epy - by)).toBeLessThan(1); }
@@ -121,7 +126,8 @@ describe('CPO packages: pins, flows and captions', () => {
     for (const f of own) expect(f.group.parent.name).toBe(`CPO engine view ${kind} flows`);
     expect(own).toHaveLength(kind === 'ring' ? 18 * 5 + 15 : 8 * 5 + 15);
     // no detail flow runs through a die: above the photonic die's waveguides, or straight down a bond, or inside the
-    // electronic die it serves
+    // electronic die it serves. The ring's light turns down through a micro-lens over the fiber strip, past its
+    // electronic die (surface coupling); Broadcom's electronic die lies below its photonic die (EY), bonds between.
     const pads = kind === 'ring'
       ? [...Array.from({ length: 8 }, (_, i) => CPO_RING.pad(i)), ...Array.from({ length: 8 }, (_, i) => [CPO_RING.pdX, CPO_RING.rxRow(i)])]
       : [...Array.from({ length: 64 }, (_, i) => [0, 1, 2].map(k => [CPO_MZM.pad(k), CPO_MZM.row(i)])).flat(), ...Array.from({ length: 64 }, (_, i) => [CPO_MZM.pdX, CPO_MZM.rxRow(i)])];
@@ -129,10 +135,18 @@ describe('CPO packages: pins, flows and captions', () => {
     for (const f of own) for (let t = 0; t <= 1; t += .02) {
       const p = f.path.getPoint(t), y = p.y - DY, [px, py] = toPx(kind, p.toArray());
       if (!(px > 0 && px < d.fw && py > 0 && py < d.fh) || Math.abs(p.z - DETAIL[kind].DZ) > 3) continue;
-      expect(y, `${kind} ${f.cls} at t=${t.toFixed(2)}`).toBeGreaterThan(.0865);
-      const inEic = y >= .8875 && y <= 1.01, inGap = y > .1025 && y < .8875;
-      if (inGap) expect(pads.some(([x, z]) => Math.hypot(px - x, py - z) < 1.5), `${kind} ${f.cls} crosses the gap away from a bond`).toBe(true);
-      else expect(inEic || y <= .1025 || y >= 1.01, `${kind} ${f.cls} at height ${y.toFixed(3)}`).toBe(true);
+      const nearPad = pads.some(([x, z]) => Math.hypot(px - x, py - z) < 1.5);
+      if (kind === 'ring') {
+        expect(y, `${kind} ${f.cls} at t=${t.toFixed(2)}`).toBeGreaterThan(.0865);
+        const overStrip = px > CPO_EIC.ring[2], inEic = y >= .8875 && y <= 1.01, inGap = y > .1025 && y < .8875;
+        if (overStrip) expect(['cw', 'tx', 'rx'], `${kind} ${f.cls} over the fiber strip`).toContain(f.cls);
+        else if (inGap) expect(nearPad, `${kind} ${f.cls} crosses the gap away from a bond`).toBe(true);
+        else expect(inEic || y <= .1025 || y >= 1.01, `${kind} ${f.cls} at height ${y.toFixed(3)}`).toBe(true);
+      } else {
+        const onTop = y > .0865, inEic = y >= EY - .061 && y <= EY + .0725, inGap = y > EY + .0725 && y < -.075;
+        if (inGap) expect(nearPad, `${kind} ${f.cls} crosses the gap away from a bond`).toBe(true);
+        else expect(onTop || inEic, `${kind} ${f.cls} at height ${y.toFixed(3)}`).toBe(true);
+      }
     }
     // captions naming the other package stay hidden
     const tagged = b.scene.children.filter((o: any) => o.isSprite && o.userData.cpoVariant);

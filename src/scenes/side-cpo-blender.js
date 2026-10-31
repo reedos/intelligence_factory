@@ -2,7 +2,7 @@
 // runtime signal paths, hotspots, labels and schematic registration guides.
 import { gltfLoader } from './gltf-loader.js';
 import { build as buildDiagram } from './side-cpo.js';
-import { engineLayout, CPO_VARIANTS } from './side-geometry.js';
+import { engineLayout, CPO_VARIANTS, RING_DETAIL, BAILLY } from './side-geometry.js';
 import { ringEicTex, eicMzmTex, mzmCpoPicTex } from './cpo-variants.js';
 import { THREE, eicBondTex } from './side-kit.js';
 import { directLink } from './link-art-direction.js';
@@ -11,7 +11,7 @@ import { attachFlowRibbons } from '../flow-ribbons.js';
 let source, pending;
 export function preload() {
   if (source) return Promise.resolve(source);
-  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/cpo-hardware.glb?v=26`)
+  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/cpo-hardware.glb?v=27`)
     .then(gltf => { source = gltf.scene; return source; })
     .catch(error => { pending = undefined; throw error; });
 }
@@ -150,11 +150,12 @@ export function build(args) {
   // bounding-box centre (tools/orbit-center.mjs) instead of a point hand-placed beside the package.
   // side-cpo.js's own `camera` is a getter keyed on the same `built.variant.kind`; redefine it here
   // rather than assigning into it, since buildDiagram's native `built.camera` is itself a getter.
+  // 10/30/2026 (hardware audit): the NVIDIA-style laser modules are now OSFP-size, about 10 cm long, so the ring view
+  // orbits a centre further right and stands back a little to keep them in frame; the Broadcom-style view's sixteen
+  // smaller modules reach less far. Offsets from target scaled from the cameras these replace.
   const CPO_CAMERA = {
-    ring: { pos: [-2.82, 27.17, 32.58], target: [-2.82, 1.17, -1.42], portrait: { pos: [13.18, 29.47, 26.58], target: [-2.82, 1.17, -1.42] } },
-    // mzm's target re-measured 10/02/2026 (tools/orbit-center.mjs) after the tile bus fix moved BAILLY.t: the
-    // package's own bbox centre shifted about 0.3 cm on x and z. pos keeps the same offset from target as before.
-    mzm: { pos: [-3.77, 27.17, 32.3], target: [-3.78, 1.17, -1.71], portrait: { pos: [12.23, 29.47, 26.3], target: [-3.78, 1.17, -1.71] } },
+    ring: { pos: [1.2, 28.8, 36.2], target: [1.2, 1.17, -1.42], portrait: { pos: [18.2, 31.3, 29.6], target: [1.2, 1.17, -1.42] } },
+    mzm: { pos: [-1.6, 27.17, 32.3], target: [-1.6, 1.17, -1.71], portrait: { pos: [14.4, 29.47, 26.3], target: [-1.6, 1.17, -1.71] } },
   };
   Object.defineProperty(built, 'camera', { configurable: true,
     get: () => ({ ...CPO_CAMERA[built.variant.kind], near: 0.05, far: 500, min: 2, max: 90 }) });
@@ -181,12 +182,13 @@ export function build(args) {
   const cooling = { ring: asset.getObjectByName(meta.coolingGroups.ring), mzm: asset.getObjectByName(meta.coolingGroups.mzm) };
   if (!cooling.ring || !cooling.mzm) throw new Error('CPO mechanical asset is missing its cooling assemblies');
   const plate = cooling.ring;
-  // The slab under each design's engines, x-rayed in Data and Power: the ring package's interposer, the Broadcom-style
-  // package's build-up layers. Each has its own Blender material; the clone keeps the inspection treatment private to
-  // this build so no optical chip is ever ghosted with it.
-  const slabs = { ring: asset.getObjectByName('CPO_RING_PACKAGE__Silicon_interposer'), mzm: asset.getObjectByName('CPO_MZM_PACKAGE__Organic_build-up_layers') };
-  if (!slabs.ring?.isMesh || !slabs.mzm?.isMesh) throw new Error('CPO hardware is missing its interposer or build-up layers');
-  for (const slab of Object.values(slabs)) slab.material = slab.material.clone();
+  // The slabs over each design's package traces, x-rayed in Data and Power: the ring package's switch-chip substrate
+  // and its six socket interposers (one per subassembly, as NVIDIA shows; until 10/30/2026 one shared silicon
+  // interposer), the Broadcom-style package's build-up layers. Each has its own Blender material; the clone keeps the
+  // inspection treatment private to this build so no optical chip is ever ghosted with it.
+  const slabs = ['CPO_RING_PACKAGE__Socket_interposer', 'CPO_RING_PACKAGE__Switch_ASIC_substrate', 'CPO_MZM_PACKAGE__Organic_build-up_layers'].map(name => asset.getObjectByName(name));
+  if (slabs.some(slab => !slab?.isMesh)) throw new Error('CPO hardware is missing its socket interposers, chip substrate or build-up layers');
+  for (const slab of slabs) slab.material = slab.material.clone();
   // Power arrives from below the board. An explicitly labeled inspection view
   // reveals those existing paths through selected stack layers; moving the
   // routes above the package would invent a different power connection.
@@ -220,7 +222,7 @@ export function build(args) {
       layer.mesh.castShadow = layer.castShadow && !power;
     }
     const electrical = args.state.mode === 'data' || args.state.mode === 'power';
-    for (const slab of Object.values(slabs)) {
+    for (const slab of slabs) {
       const m = slab.material;
       if (m.transparent !== electrical) { m.needsUpdate = true; dirty = true; }
       m.transparent = electrical; m.opacity = electrical ? .1 : 1; m.depthWrite = !electrical;
@@ -254,18 +256,18 @@ export function build(args) {
   });
   built.inspection.setCovers = value => { showPlate = !!value; syncPlate(); };
   const SCOPE = {
-    ring: 'Representative package and mechanics; six groups of three engines, counts NVIDIA’s. Package layers and the cold plate are separated for inspection. Data and Power show the interposer in x-ray to expose buried electrical routes; it is not transparent silicon. Power shows the board and package ceramic in x-ray, with the ASIC partially translucent so its footprint and the schematic supply paths from below remain visible. TX/RX fibers continue outward to front-panel ports outside this diagram; separate lower amber fibers supply laser light. Fiber routing is representative, with surface coupling unfolded for clarity rather than a literal edge-coupled NVIDIA die. Heat view shows the cold plate and coolant pipes in x-ray so their internal flow is visible; the fin channels inside the plate are representative. Power and data marks show direction, not lane counts, speed or watts; heat streams are sized by each part’s assumed watts on the site’s log heat scale (each 10× in power is 5× the motion). Electrical and heat motion across display gaps is schematic. The separate engine detail is enlarged 2.5×: its EIC/PIC faces are bonded in hardware, and its dashed leader identifies the enlarged engine. Each driver block sits over its ring and each TIA over its photodiode; the electronic die’s other blocks are representative.',
-    mzm: 'Representative Mach-Zehnder package, following the approach in Broadcom’s 51.2T Bailly-class CPO as reported: eight radial engine tiles, two per side, counts Broadcom’s. Tile proportions follow Broadcom’s published package images; sizes, the tile floorplan and the fiber routing are representative. Data and Power show the package build-up layers in x-ray to expose buried electrical routes. Power shows the board and package ceramic in x-ray, with the ASIC partially translucent. Each tile’s 16 transmit and 16 receive fibers leave its fiber connector toward front-panel ports outside this diagram; lower amber fibers bring laser light from remote laser modules, whose count and allocation are illustrative. Heat view shows a finned heat sink in x-ray, because the reference system is air-cooled; its shape is representative. The separate tile detail is enlarged 3.5×, with its bonded faces unfolded and its fibers edge-coupled, and draws all 64 lanes each way, as sixteen 400G FR4 groups of four wavelengths (16 × 4 lanes × 100 Gb/s = 6.4 Tb/s): its electronic die covers the electrical end, with each driver cell over its modulator’s electrode segments and each TIA over its photodiode, and the Mach-Zehnder arms run on past it. Drawn arm length is representative; real silicon Mach-Zehnder modulators run millimeters. Moving light is shown on three of the 64 lanes. Power and data marks show direction, not lane counts, speed or watts; heat streams are sized by each part’s assumed watts on the site’s log heat scale.',
+    ring: `Six groups of three engines, counts NVIDIA’s, laid out as NVIDIA’s package photo and Hot Chips 2025 render show them: a pinwheel of subassemblies against the switch chip’s substrate, each about one die width long, its engines about a fifth of the die’s width, each subassembly on its own socket interposer. Absolute sizes and the mechanics are representative; the subassemblies are drawn open (NVIDIA’s are closed under a metal lid). Package layers and the cold plate are separated for inspection. Data and Power show the chip’s substrate and the socket interposers in x-ray to expose buried electrical routes; they are not transparent. Power shows the board and package ceramic in x-ray, with the ASIC partially translucent so its footprint and the schematic supply paths from below remain visible. TX/RX fibers continue outward to front-panel ports outside this diagram; separate lower amber fibers supply laser light from OSFP-size laser modules at the front panel. Each engine’s fibers couple through a micro-lens array on top of its photonic die, as NVIDIA shows (surface coupling); the lens and fiber-block shapes and the fiber routing are representative. Heat view shows the cold plate and coolant pipes in x-ray so their internal flow is visible; the fin channels inside the plate are representative. Power and data marks show direction, not lane counts, speed or watts; heat streams are sized by each part’s assumed watts on the site’s log heat scale (each 10× in power is 5× the motion). Electrical and heat motion across display gaps is schematic. The separate engine detail is enlarged ${RING_DETAIL.s}×, with its rings drawn larger than their true size: its EIC/PIC faces are bonded in hardware, and its dashed leader identifies the enlarged engine. Each driver block sits over its ring and each TIA over its photodiode; the electronic die’s other blocks are representative.`,
+    mzm: `Representative Mach-Zehnder package, following Broadcom’s 51.2T TH5-Bailly as its Hot Chips 2024 slides show it: eight engine tiles in four corner pods of two around the switch die, counts Broadcom’s; each tile a photonic die on top of a fan-out layer that embeds its electronic die, with through-mold vias beside it; sixteen pluggable laser modules at the front panel. Tile and pod sizes, the tile floorplan, the laser modules’ size and the fiber routing are representative. Data and Power show the package build-up layers in x-ray to expose buried electrical routes. Power shows the board and package ceramic in x-ray, with the ASIC partially translucent. Each tile’s 16 transmit and 16 receive fibers leave its fiber connector toward front-panel ports outside this diagram; lower amber fibers bring laser light from the laser modules, two per tile as drawn (which module feeds which engine is not published). Heat view shows a finned heat sink in x-ray, because the reference system is air-cooled; its shape is representative. The separate tile detail is enlarged ${BAILLY.detail.s}×, with its bonded faces unfolded (the photonic die is drawn face up so its circuits show; in the package it is flip-chipped face down) and its fibers edge-coupled, and draws all 64 lanes each way, as sixteen 400G FR4 groups of four wavelengths (16 × 4 lanes × 100 Gb/s = 6.4 Tb/s): its electronic die lies under the electrical end, with each driver cell under its modulator’s electrode segments and each TIA under its photodiode, and the Mach-Zehnder arms run on past it. Drawn arm length is representative; real silicon Mach-Zehnder modulators run millimeters. Moving light is shown on three of the 64 lanes. Power and data marks show direction, not lane counts, speed or watts; heat streams are sized by each part’s assumed watts on the site’s log heat scale.`,
   };
   Object.defineProperty(built.inspection, 'scope', { get: () => SCOPE[built.variant.kind], configurable: true });
   const VIEWS = {
-    ring: { label: 'Engine detail · 2.5×', pos: [-10.7, 8.2, 1.8], target: [-11.7, 1.9, -8.4], portrait: { pos: [-10.7, 11, 6], target: [-11.7, 1.9, -8.4] } },
+    ring: { label: `Engine detail · ${RING_DETAIL.s}×`, pos: [-10.7, 8.2, 1.8], target: [-11.7, 1.9, -8.4], portrait: { pos: [-10.7, 11, 6], target: [-11.7, 1.9, -8.4] } },
     mzm: { label: 'Tile detail · 3.5×', pos: [-11.6, 10.2, 3.2], target: [-12.6, 1.9, -8.4], portrait: { pos: [-11.6, 14, 8], target: [-12.6, 1.9, -8.4] } },
   };
   const views = {
     diagram: { label: 'Complete diagram', ...built.camera },
-    package: { label: 'Package', pos: [14, 18, 27], target: [1, 1.1, 0],
-      portrait: { pos: [12, 23, 31], target: [.8, 1.1, 0] } },
+    package: { label: 'Package', pos: [15, 18, 27], target: [2, 1.1, 0],
+      portrait: { pos: [13, 23, 31], target: [1.8, 1.1, 0] } },
   };
   Object.defineProperty(views, 'detail', { get: () => VIEWS[built.variant.kind], enumerable: true });
   built.inspection.views = views;

@@ -3,16 +3,18 @@
 //   ring  NVIDIA-style, the default. Counts are NVIDIA's (six optical subassemblies of three engines per switch chip,
 //         18 fibers per engine: 8 transmit, 8 receive, 2 laser in; laser modules at the front panel, 32 transmit lanes
 //         each; subassemblies socketed, fibers through a sealed interface). Each engine is an electronic die stacked
-//         on a photonic die with micro-ring modulators.
-//   mzm   Broadcom-style, a 51.2T Bailly-class package: eight radial 6.4T engine tiles (cpo-bailly.js).
-// The package's size and layout, its cold plate and every die floorplan are representative. Electrical paths: the
+//         on a photonic die with micro-ring modulators. The subassemblies' pinwheel, their size against the switch
+//         die, the engines' size, the socket interposers and the OSFP-size laser modules follow NVIDIA's photo and its
+//         Hot Chips 2025 slides (hardware audit, 10/30/2026; side-geometry.js SUBS, OSA, CPO_DIE, ELS).
+//   mzm   Broadcom-style, a 51.2T Bailly-class package: eight 6.4T engine tiles in four corner pods (cpo-bailly.js).
+// Absolute sizes, the cold plate and every die floorplan are representative. Electrical paths: the
 // switch chip's SerDes to each engine through copper traces in the package substrate, then down through bonds from
 // the electronic chip to the photonic chip. Light: the laser fibers in, the modulated transmit fibers out, the
 // receive fibers in. One engine of each design is drawn again beside the package, lifted and exploded, as a labeled
-// 2.5x detail. Shared by both: the board, the substrate, the switch chip, the front-panel laser modules and their
-// power, the switch chip's power and heat. Everything else sits in its design's own groups, shown one at a time.
+// detail, drawn at RING_DETAIL.s. Shared by both: the board, the substrate, the switch chip, the switch chip's power and
+// heat. Everything else, the laser modules included, sits in its design's own groups, shown one at a time.
 import { THREE, MAT, Builder, flow, laneFlow, setup, materials, die, strand, trace, label, outline, FLOW, COL, note, unitCol, asicTex, ringPicTex, RING, glowMat } from './side-kit.js';
-import { SUBS, OUT, TAN, ASIC_HALF, asicTap, edgeConnOf, engineLayout, elsOf, cpoFiberRoutes, CPO_VARIANTS, CPO_RING, eicBox, frameToLocal, engineTraceLandings, landingWorld, RING_R, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
+import { SUBS, OUT, TAN, ASIC_HALF, ASIC_SUB_HALF, OSA, asicTap, edgeConnOf, engineLayout, elsOf, cpoFiberRoutes, CPO_VARIANTS, CPO_RING, CPO_DIE, RING_DETAIL, ELS, ELS_Z, FIBER_EXIT, eicBox, frameToLocal, engineTraceLandings, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
 import { ringEicTex, cpoIntro, cpoPartCopy } from './cpo-variants.js';
 import { roundCorners, keepCwCorner, CW_BEND, CPO_AUDIT as AU } from './side-cpo-routes.js';
 import { buildBailly, BAILLY_DETAIL, MY } from './cpo-bailly.js';
@@ -55,28 +57,38 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     N.cyl(0.19, 0.05, edgeMetal, x, 0.09, z, 12);
     N.box(0.2, 0.012, 0.045, MAT.pcbBlack, x, 0.121, z);
   }
-  // NVIDIA-style: one shared interposer supports the switch ASIC and optical engine ring. Its 9 cm square envelope
-  // is representative; the common integration is public.
-  if (!authoredHardware) R.B.box(9.0, 0.1, 9.0, MAT.silicon, 0, Y.inter, 0);
+  // NVIDIA-style: the switch chip on its own substrate, and each subassembly on its own small socket interposer (Hot
+  // Chips 2025 slide 14 labels "Interposer" on a pad-array board under one subassembly; NVIDIA's blog: a "socket-based
+  // design"). Until 10/30/2026 one 9 cm shared silicon interposer was drawn under everything, which NVIDIA does not show.
+  if (!authoredHardware) {
+    R.B.box(ASIC_SUB_HALF * 2, 0.1, ASIC_SUB_HALF * 2, MAT.pcbBlack, 0, Y.inter, 0);
+    for (const sub of SUBS) {
+      const [side, t0, r] = sub, out = OUT[side], tan = TAN[side], c = [out[0] * r + tan[0] * t0, out[1] * r + tan[1] * t0];
+      R.B.box(OSA.D, 0.1, OSA.L, MAT.pcbBlack, c[0], Y.inter, c[1], -side * Math.PI / 2);
+    }
+  }
   const asicTop = authoredHardware ? authoredAsicMaterial
     : die(scene, M, ASIC_HALF * 2, 0.1, ASIC_HALF * 2, asicTex(), 0, Y.die, 0);
 
   // ======================= NVIDIA-style package =======================
   const engines = engineLayout();
-  if (!authoredHardware) for (const [side, t0] of SUBS) {
-    const out = OUT[side], tan = TAN[side], r = 3.35;
-    const carrier = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.05, 3.5), MAT.pcbBlack); carrier.position.set(out[0] * r + tan[0] * t0, Y.eng - 0.055, out[1] * r + tan[1] * t0); carrier.rotation.y = -side * Math.PI / 2; R.group.add(carrier);
-    for (const d of [-0.78, 0.78]) {
+  if (!authoredHardware) for (const [side, t0, r] of SUBS) {
+    const out = OUT[side], tan = TAN[side];
+    const carrier = new THREE.Mesh(new THREE.BoxGeometry(OSA.D, 0.05, OSA.L), MAT.pcbBlack); carrier.position.set(out[0] * r + tan[0] * t0, Y.eng - 0.055, out[1] * r + tan[1] * t0); carrier.rotation.y = -side * Math.PI / 2; R.group.add(carrier);
+    for (const d of [-(OSA.D / 2 - .05), OSA.D / 2 - .05]) {
       const p = [out[0] * (r + d) + tan[0] * t0, out[1] * (r + d) + tan[1] * t0];
-      R.B.box(0.035, 0.04, 3.5, edgeMetal, p[0], Y.eng - 0.03, p[1], -side * Math.PI / 2);
+      R.B.box(0.035, 0.04, OSA.L, edgeMetal, p[0], Y.eng - 0.03, p[1], -side * Math.PI / 2);
     }
   }
+  const DIE_L = CPO_DIE.ring.L, DIE_W = CPO_DIE.ring.W, eicR = eicBox('ring');
+  // the fiber strip past the electronic die: micro-lens array and fiber block on top of the photonic die
+  const stripC = (eicR.cx + eicR.w / 2 + DIE_L / 2) / 2, stripW = DIE_L / 2 - (eicR.cx + eicR.w / 2);
   if (!authoredHardware) {
-    const pic = ringPicTex(), eic = ringEicTex(), e = eicBox('ring');   // the electronic die over its rect; local +x is outward
+    const pic = ringPicTex(), eic = ringEicTex();   // the electronic die over its rect; local +x is outward
     engines.forEach(({ x, z, out, rot }) => {
-      die(R.group, M, 1.35, 0.06, 0.95, pic, x, Y.eng, z, -rot);
-      die(R.group, M, e.w, 0.07, e.d, eic, x + out[0] * e.cx, Y.eng + 0.065, z + out[1] * e.cx, -rot);
-      const f = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.8), M.glass); f.position.set(x + out[0] * 0.83, Y.eng + 0.08, z + out[1] * 0.83); f.rotation.y = -rot; R.group.add(f);
+      die(R.group, M, DIE_L, 0.06, DIE_W, pic, x, Y.eng, z, -rot);
+      die(R.group, M, eicR.w, 0.07, eicR.d, eic, x + out[0] * eicR.cx, Y.eng + 0.065, z + out[1] * eicR.cx, -rot);
+      const f = new THREE.Mesh(new THREE.BoxGeometry(stripW + .06, 0.12, DIE_W - .03), M.glass); f.position.set(x + out[0] * (stripC + .03), Y.eng + 0.09, z + out[1] * (stripC + .03)); f.rotation.y = -rot; R.group.add(f);
     });
   }
   // electrical: a wide, evenly pitched bus of copper traces in the substrate from the ASIC's SerDes edge, landing
@@ -87,13 +99,13 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // (engineEntryRadius), then running straight into the die to its cell. asicEdge (asicTap) is kept only for the
   // SerDes pin below; the data flow now rides engineBusPoint's own per-lane points directly.
   const asicEdge = asicTap;
-  const ringLandings = engineTraceLandings('ring'), ringEntryR = engineEntryRadius('ring');
+  const ringLandings = engineTraceLandings('ring');
   engines.forEach(e => {
     const { desired, scale } = engineBusWidth('ring', engines, e);
     const pitch = ringLandings.length > 1 ? (2 * desired) / (ringLandings.length - 1) : desired;
     const w = Math.min(0.022, pitch * 0.4);
     for (const [px, py] of ringLandings) {
-      const [asic, entry, land] = engineBusPoint('ring', e, RING_R, px, py, scale, ringEntryR);
+      const [asic, entry, land] = engineBusPoint('ring', e, e.r, px, py, scale, engineEntryRadius('ring', e));
       trace(R.B, asic, entry, Y.subTop + 0.001, w);
       trace(R.B, entry, land, Y.subTop + 0.001, w);
     }
@@ -105,14 +117,15 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     const [ex, ez] = edgeConn[i];
     for (const [kind, material] of [['tx', M.fiberTx], ['rx', M.fiberRx], ['cw', M.fiberCw]])
       for (const points of fiberRoutes[i][kind]) strand(R.B, kind === 'cw' ? roundCorners(points, keepCwCorner, CW_BEND) : roundCorners(points), material, kind === 'cw' ? .008 : .007);
-    R.B.box(out[0] !== 0 ? .3 : .7, .3, out[0] !== 0 ? .7 : .3, MAT.polymer, ex, 1.2, ez);
+    R.B.box(out[0] !== 0 ? .3 : .5, .3, out[0] !== 0 ? .5 : .3, MAT.polymer, ex, 1.2, ez);
   });
-  // the laser modules at the front panel (both designs), each engine's two laser fibers running round the outside of
-  // the package and in through the engine's own connector with its data fibers. Five modules are shown: in the
-  // NVIDIA-style package four light four engines each and the fifth the last two. This allocation is illustrative;
-  // published totals do not specify the cross-package wiring.
-  const ELSX = SUB / 2 + 3.0, nEls = elsOf(engines.length - 1) + 1, els = [];
-  for (let i = 0; i < nEls; i++) { const z = -4.4 + i * 2.2; if (!authoredHardware) S.box(1.9, 0.9, 1.1, MAT.darkSteel, ELSX, Y.sub + 0.45, z); N.box(0.04, 0.18, 0.5, glowMat(COL.cw, 1.5), ELSX - 0.96, Y.sub + 0.6, z); els.push([ELSX, z]); }
+  // the laser modules at the front panel, each engine's two laser fibers running round the outside of the package and
+  // in through the engine's own connector with its data fibers. Five modules are shown, each a long OSFP-size
+  // pluggable (side-geometry ELS): four light four engines each and the fifth the last two. This allocation is
+  // illustrative; published totals do not specify the cross-package wiring. The Broadcom-style package draws its own
+  // sixteen (cpo-bailly.js).
+  const ELSX = ELS.x0 + ELS.len / 2, nEls = elsOf(engines.length - 1) + 1, els = [];
+  for (let i = 0; i < nEls; i++) { const z = ELS_Z[i]; if (!authoredHardware) R.B.box(ELS.len, ELS.h, ELS.w, MAT.darkSteel, ELSX, ELS.y, z); R.B.box(0.04, 0.18, 0.5, glowMat(COL.cw, 1.5), ELS.x0 - 0.06, ELS.y, z); els.push([ELSX, z]); }
   // the cold plate, lifted and see-through; water in and out straight up
   if (!authoredHardware) {
     const plate = new THREE.Mesh(new THREE.BoxGeometry(SUB - 0.6, 0.35, SUB - 0.6), new THREE.MeshPhysicalMaterial({ color: 0xc98a5c, metalness: 0.6, roughness: 0.45, transparent: true, opacity: 0.12, depthWrite: false }));
@@ -126,11 +139,12 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   if (!authoredHardware) for (const dx of [-1.4, 1.4]) coolant.cyl(0.4, 0.16, edgeMetal, dx, Y.plate + 0.23, pipeZ, 12);
   const coolingHardware = coolant.build(); coolingHardware.name = 'CPO cooling pipes'; scene.add(coolingHardware);
 
-  // ---- the detail: one engine, lifted out, exploded, drawn 2.5x ----
+  // ---- the detail: one engine, lifted out, exploded, drawn RING_DETAIL.s times its size ----
   // the detail stands off the back-left corner, clear of every fiber and trace of the package, turned so its fibers
-  // leave to the left, away from everything
-  const s = 2.5, DX = -(SUB / 2 + 6.2), DY = 1.4, DZ = -(SUB / 2 + 3.2), w = (lx, ly, lz) => [DX - lx, DY + ly, DZ - lz];
-  const PW = 1.35 * s, PD = 0.95 * s;
+  // leave to the left, away from everything. The engines shrank to NVIDIA's proportions on 10/30/2026; the detail
+  // keeps its drawn size, so its scale went from 2.5× to 5.4×.
+  const { s, DX, DY, DZ } = RING_DETAIL, w = (lx, ly, lz) => [DX - lx, DY + ly, DZ - lz];
+  const PW = CPO_DIE.ring.L * s, PD = CPO_DIE.ring.W * s;
   // the electronic die over its rect of the photonic die; its electrical edge faces the switch
   const eicD = eicBox('ring', s), electricalEdge = eicD.cx - eicD.w / 2;
   if (!authoredHardware) {
@@ -158,16 +172,19 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   }
   R.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(corners, 3)),
     new THREE.LineBasicMaterial({ color: 0x617187, transparent: true, opacity: 0.55 })));
-  // the fiber attach and all 18 fibers: 8 transmit, 8 receive, 2 laser in
-  R.B.box(0.4, 0.4, PD - 0.2, M.glass, ...w(PW / 2 + 0.2, 0.1, 0));
-  for (let i = 0; i < 8; i++) { strand(R.B, [w(PW / 2 + 0.4, 0.1, txRowZ(i)), w(PW / 2 + 2.6, 0.1, txRowZ(i))], M.fiberTx, 0.02); strand(R.B, [w(PW / 2 + 0.4, 0.14, rxRowZ(i)), w(PW / 2 + 2.6, 0.14, rxRowZ(i))], M.fiberRx, 0.02); }
-  for (const d of [-0.07, 0.07]) strand(R.B, [w(PW / 2 + 0.4, 0.1, pcz(RING.busY) + d), w(PW / 2 + 2.6, 0.1, pcz(RING.busY) + d)], M.fiberCw, 0.02);
+  // the fiber attach and all 18 fibers: 8 transmit, 8 receive, 2 laser in. Surface coupling (NVIDIA, Hot Chips 2025
+  // slide 14): each fiber's light turns down through a micro-lens onto a grating coupler on the photonic die's fiber
+  // strip; the fibers leave the fiber block on top level, outward. FB is the fibers' height in the detail.
+  const gcX = pcx(RING.gcX), FB = RING_DETAIL.FB;
+  if (!authoredHardware) R.B.box(PW / 2 - (electricalEdge + eicD.w) + 0.3, 0.3, PD - 0.1, M.glass, ...w((PW / 2 + electricalEdge + eicD.w) / 2 + 0.15, 0.24, 0));
+  for (let i = 0; i < 8; i++) { strand(R.B, [w(gcX, FB, txRowZ(i)), w(PW / 2 + 2.6, FB, txRowZ(i))], M.fiberTx, 0.02); strand(R.B, [w(gcX, FB, rxRowZ(i)), w(PW / 2 + 2.6, FB, rxRowZ(i))], M.fiberRx, 0.02); }
+  for (const d of [-0.07, 0.07]) strand(R.B, [w(gcX, FB, pcz(RING.busY) + d), w(PW / 2 + 2.6, FB, pcz(RING.busY) + d)], M.fiberCw, 0.02);
   // the electrical side: a stub of package trace from the switch chip into the electronic chip
   for (let j = 0; j < 6; j++) R.B.box(1.6, 0.01, 0.05, MAT.copper, ...w(electricalEdge - 0.8, 0.95, -0.55 + j * 0.22));
-  const EQ = engines[6];                                 // a back-side engine, the one nearest the detail
+  const EQ = engines[0];                                 // a back-side engine, the one nearest the detail
   // Corner brackets, the same drawn language as the detail's corner marks, pick
   // out the enlarged engine instead of a full wireframe box.
-  const eqTicks = [], eqHW = 1.55 / 2, eqHD = 1.15 / 2, eqY0 = Y.eng + 0.08 - 0.17, eqY1 = Y.eng + 0.08 + 0.17, tick = 0.34;
+  const eqTicks = [], eqHW = (DIE_L + 0.16) / 2, eqHD = (DIE_W + 0.12) / 2, eqY0 = Y.eng + 0.08 - 0.15, eqY1 = Y.eng + 0.08 + 0.15, tick = 0.12;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const x = sx * eqHW, z = sz * eqHD;
     eqTicks.push(x, eqY1, z, x - sx * tick, eqY1, z, x, eqY1, z, x, eqY1, z - sz * tick * 0.8, x, eqY1, z, x, eqY0, z);
@@ -198,10 +215,10 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   engines.forEach((e, i) => {
     const { scale } = engineBusWidth('ring', engines, e);
     const laneUp = ([asic, entry, land]) => {
-      const [lx, lz] = land, top = [lx - e.out[0] * 0.3, Y.eng + 0.1, lz - e.out[1] * 0.3];
+      const [lx, lz] = land, top = [lx - e.out[0] * 0.1, Y.eng + 0.1, lz - e.out[1] * 0.1];
       return [[asic[0], Y.subTop + 0.02, asic[1]], [entry[0], Y.subTop + 0.02, entry[1]], [land[0], Y.subTop + 0.02, land[1]], top];
     };
-    const lanesOf = set => set.map(([px, py]) => engineBusPoint('ring', e, RING_R, px, py, scale, ringEntryR)).map(laneUp);
+    const lanesOf = set => set.map(([px, py]) => engineBusPoint('ring', e, e.r, px, py, scale, engineEntryRadius('ring', e))).map(laneUp);
     // The route-ribbon overlay (flow-ribbons.js) draws every one of a flow's own path segments at full glow; with
     // 16 real lane segments this close together, across 18 engines, that reads as one solid sheet rather than a
     // bus. Tone it down the same way rack-optics.js does for its own per-lane flows; the moving pulses still
@@ -222,9 +239,10 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     const zIn = -0.55 + (i % 3) * 0.22, zOut = 0.55 - (i % 3) * 0.22;
     const [rx_] = ringAt(i), [bondX, bondZ] = ringBondAt(i);
     R.addFlow('data', flow([w(electricalEdge - 1.6, 0.96, zIn), w(electricalEdge, 0.96, zIn), w(bondX, 0.89, bondZ), w(bondX, 0.09, bondZ)], 'eth', { ...FLOW.elec, audit: AU.throughBond }));
-    R.addFlow('data', flow([w(PW / 2 + 2.6, 0.1, pcz(RING.busY)), w(PW / 2, 0.09, pcz(RING.busY)), w(pcx(RING.manX), 0.09, pcz(RING.busY)), w(pcx(RING.manX), 0.09, txRowZ(i)), w(rx_, 0.09, txRowZ(i))], 'cw', { ...FLOW.cw, audit: AU.throughGlass }));
-    R.addFlow('data', flow([w(rx_, 0.09, txRowZ(i)), w(PW / 2, 0.09, txRowZ(i)), w(PW / 2 + 2.6, 0.1, txRowZ(i))], 'tx', { ...FLOW.light, audit: AU.throughGlass }));
-    R.addFlow('data', flow([w(PW / 2 + 2.6, 0.14, rxRowZ(i)), w(PW / 2, 0.09, rxRowZ(i)), w(pdX, 0.09, rxRowZ(i))], 'rx', { ...FLOW.light, audit: AU.throughGlass }));
+    // light turns down (or up) through the micro-lens at the grating coupler: surface coupling, not the die's edge
+    R.addFlow('data', flow([w(PW / 2 + 2.6, FB, pcz(RING.busY)), w(gcX, FB, pcz(RING.busY)), w(gcX, 0.09, pcz(RING.busY)), w(pcx(RING.manX), 0.09, pcz(RING.busY)), w(pcx(RING.manX), 0.09, txRowZ(i)), w(rx_, 0.09, txRowZ(i))], 'cw', { ...FLOW.cw, audit: AU.throughGlass }));
+    R.addFlow('data', flow([w(rx_, 0.09, txRowZ(i)), w(gcX, 0.09, txRowZ(i)), w(gcX, FB, txRowZ(i)), w(PW / 2 + 2.6, FB, txRowZ(i))], 'tx', { ...FLOW.light, audit: AU.throughGlass }));
+    R.addFlow('data', flow([w(PW / 2 + 2.6, FB, rxRowZ(i)), w(gcX, FB, rxRowZ(i)), w(gcX, 0.09, rxRowZ(i)), w(pdX, 0.09, rxRowZ(i))], 'rx', { ...FLOW.light, audit: AU.throughGlass }));
     R.addFlow('data', flow([w(pdX, 0.09, rxRowZ(i)), w(pdX, 0.89, rxRowZ(i)), w(electricalEdge, 0.96, zOut), w(electricalEdge - 1.6, 0.96, zOut)], 'eth', { ...FLOW.elec, audit: AU.throughBond }));
   }
   engines.forEach(({ x, z }) => R.addFlow('power', flow([[x, -1.0, z], [x, Y.sub, z], [x, Y.eng, z]], 'v33', { ...FLOW.power, audit: AU.upStack })));
@@ -232,11 +250,12 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   engines.forEach(({ x, z }, i) => R.addFlow('heat', tagHeat(flow([[x, Y.eng + 0.1, z], [x, Y.plate - 0.2, z]], 'hot', FLOW.heat), `engine-${i}`, PART_W.cpo.engine)));
   R.addFlow('heat', tagHeat(flow([[-1.4, pipeTop, pipeZ], [-1.4, Y.plate, pipeZ], [-1.4, Y.plate, 3], [1.4, Y.plate, 3], [1.4, Y.plate, pipeZ], [1.4, pipeTop, pipeZ]], 'cool', { count: 10, speed: 1.6, size: 0.06, k: 2.2, trail: false }), 'coldplate-water', PART_W.cpo.asic + engines.length * PART_W.cpo.engine, 'carrier'));
 
-  // ---- shared flows: the switch chip's power and heat, the laser modules' power ----
+  // the laser modules' power: in from the host board at each module's inner end
+  els.forEach(([, z]) => R.addFlow('power', flow([[ELS.x0 + 1.6, Y.sub, z], [ELS.x0 + 1.6, ELS.y - 0.2, z], [ELS.x0 + 0.5, ELS.y - 0.2, z]], 'v33', { ...FLOW.power, audit: AU.intoEls })));
+  // ---- shared flows: the switch chip's power and heat ----
   const shared = (mode, f) => { lists[mode].push(f); scene.add(f.group); };
   const activeDieSpan = (ASIC_HALF - .2) * 2;
   for (let i = 0; i < 24; i++) { const x = (rnd() - 0.5) * activeDieSpan, z = (rnd() - 0.5) * activeDieSpan; shared('power', flow([[x, -1.2, z], [x, Y.sub, z], [x, Y.die, z]], 'core', { ...FLOW.power, audit: AU.upStack })); }
-  els.forEach(([x, z]) => shared('power', flow([[x + 2.3, Y.sub + 0.45, z], [x + 0.9, Y.sub + 0.45, z]], 'v33', { ...FLOW.power, audit: AU.intoEls })));
   // A few sampled columns read as rising heat; a dense sheet hid the die and the plate behind it.
   for (let i = 0; i < 14; i++) { const x = (rnd() - 0.5) * activeDieSpan, z = (rnd() - 0.5) * activeDieSpan; shared('heat', tagHeat(flow([[x, Y.die + 0.06, z], [x, Y.plate - 0.2, z]], 'hot', FLOW.heat), 'asic', PART_W.cpo.asic)); }
 
@@ -245,21 +264,22 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // captions that belong to one design; setVariant shows the current design's
   const viewLabel = (k, ...a) => { const sprite = label(scene, ...a); sprite.userData.cpoVariant = k; return sprite; };
   label(scene, 'Co-packaged optics · one switch package', [0, 0.6, FZ], '#e8ecf2', 0.36);
-  viewLabel('ring', 'Size and layout representative · counts are NVIDIA’s', [0, 0.1, FZ], note, 0.2);
+  viewLabel('ring', 'Layout after NVIDIA’s package photo · sizes representative · counts are NVIDIA’s', [0, 0.1, FZ], note, 0.2);
   viewLabel('ring', '18 engines × 1.6 Tb/s = 28.8 Tb/s each way', [0, -0.3, FZ], unitCol, 0.2);
   viewLabel('ring', 'Each engine: 8 lanes × 200 Gb/s = 1.6 Tb/s each way, like one 1.6T module', [0, -0.65, FZ], unitCol, 0.17);
-  viewLabel('ring', 'One engine lifted out · 2.5×', [DX, DY - 0.45, DZ + 2.2], '#e8ecf2', 0.15);
+  viewLabel('ring', `One engine lifted out · ${s}× · rings drawn larger`, [DX, DY - 0.45, DZ + 2.2], '#e8ecf2', 0.15);
   viewLabel('ring', 'Electronic chip: drivers (TX) and TIAs (RX)', [DX, DY + 2.35, DZ - 1.6], unitCol, 0.15);
   viewLabel('ring', 'Photonic chip: ring modulators (TX), photodiodes (RX)', [DX, DY + 0.55, DZ + 2.0], unitCol, 0.15);
   viewLabel('ring', 'Light · all 8 lanes each way: 8 TX, 8 RX fibers, 2 laser fibers', [DX - PW / 2 - 1.6, DY + 0.75, DZ], COL.tx, 0.15);
+  viewLabel('ring', 'Fibers couple through micro-lenses on top, not the edge', [DX - PW / 2 - 1.6, DY + 0.45, DZ], note, 0.13);
   viewLabel('ring', 'TX / RX fibers → front-panel ports (outside this diagram)', [0, 2.8, 7.8], COL.tx, .16);
   label(scene, 'Lower amber fibers: laser supply only · no engine-to-engine optical loop', [0, .5, 7.8], COL.cw, .14);
   label(scene, 'Electrical · copper traces in the substrate', [0, Y.subTop + 0.5, -2.6], COL.elec, 0.15);
-  viewLabel('ring', 'Laser modules · front panel, light only · 32 transmit lanes each', [ELSX, Y.sub + 1.6, 0], COL.cw, 0.16);
-  viewLabel('ring', 'Five shown · allocation illustrative · 18 serve the four-package switch', [ELSX, Y.sub + 1.25, els[nEls - 1][1]], note, 0.13);
+  viewLabel('ring', 'Laser modules · OSFP-size pluggables at the front panel · 32 transmit lanes each', [ELSX, ELS.y + 1.3, 0], COL.cw, 0.16);
+  viewLabel('ring', 'Five shown · allocation illustrative · 18 serve the four-package switch', [ELSX, ELS.y + 0.95, els[nEls - 1][1]], note, 0.13);
 
   // ======================= Broadcom-style package =======================
-  const bailly = buildBailly({ view: views.mzm, M, B: views.mzm.B, authoredHardware, Y, viewLabel, FZ, ELSX, els });
+  const bailly = buildBailly({ view: views.mzm, M, B: views.mzm.B, authoredHardware, Y, viewLabel, FZ });
   // one heat rule over both packages' streams: sources against sources, carriers (water, air) against carriers
   balanceHeat(heatFlows);
 
@@ -274,14 +294,14 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   const [r3x, r3z] = ringAt(3);
   const hs = {
     asic: fitted([0, Y.die + 0.1, 0], [-1, 8.5, 7], [0, Y.die, 0], [3.6, 0.5, 3.6]),
-    serdes: view([asicEdge(engines[1])[0], Y.subTop + 0.1, asicEdge(engines[1])[1] + 0.3], [engines[1].x + 1.5, 5, engines[1].z + 3.2], [engines[1].x * 0.7, Y.subTop, engines[1].z * 0.7]),
-    engine: view([EQ.x, Y.eng + 0.15, EQ.z], [EQ.x + 2.5, 5, EQ.z + 3.2], [EQ.x, Y.eng, EQ.z]),
+    serdes: view([asicEdge(engines[7])[0], Y.subTop + 0.1, asicEdge(engines[7])[1] + 0.15], [engines[7].x + 1.2, 4.2, engines[7].z + 2.6], [engines[7].x * 0.6, Y.subTop, engines[7].z * 0.6]),
+    engine: view([EQ.x, Y.eng + 0.15, EQ.z], [EQ.x + 1.6, 3.6, EQ.z + 2.4], [EQ.x, Y.eng, EQ.z]),
     // the electronic chip's pin on a driver block, over lane 6's ring; the rings' and photodiodes' on the photonic die
     eic: fitted(w(pcx(CPO_RING.ringX(6)), 1.1, pcz(CPO_RING.ringZ(6))), [DX + 1.5, DY + 4.2, DZ + 4.2], stack, stackSize),
     rings: fitted(w(r3x, 0.12, r3z), [DX + 0.5, DY + 3.6, DZ + 3.8], stack, stackSize),
     pd: fitted(w(pdX, 0.12, rxRowZ(4)), [DX + 1.2, DY + 2.3, DZ - 4.0], stack, stackSize),
-    els: view([ELSX, Y.sub + 1.0, 0], [ELSX + 3.2, 5, 5.5], [ELSX - 1, Y.sub, 0]),
-    fiberout: fitted([edgeConn[1][0], 1.45, edgeConn[1][1]], [edgeConn[1][0] + 4, 7.5, 10.7], [edgeConn[1][0], 1.6, 5.9], [4.2, 1.6, 3.4]),
+    els: view([ELSX, ELS.y + 0.6, ELS_Z[2]], [ELSX + 3, 16, 19], [ELSX - 1.5, ELS.y, 0]),
+    fiberout: fitted([edgeConn[7][0], 1.45, edgeConn[7][1]], [edgeConn[7][0] + 4, 7.5, 10.7], [edgeConn[7][0], 1.6, 5.9], [4.2, 1.6, 3.4]),
     // Pinned on the plate's return-leg microchannels, visible from the ASIC view too.
     coldplate: view([1.65, Y.plate + 0.14, 1.0], [6, 10, 11], [0, 2.4, 0]),
     // Landscape cards (who ships CPO, where it is heading): pinned on the substrate's two left corners, whole-package views.
@@ -307,10 +327,12 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   const pw = PART_W.cpo, onSlab = Y.inter + 0.056, lit = list => new Set(list.map(e => e.els));
   const powerDraw = [
     ...CPO_VARIANTS.map(k => ({ id: k === 'ring' ? 'asic' : 'mzm-asic', part: k === 'ring' ? 'asic' : 'mzm-asic', variants: [k], watts: pw.asic, at: [0, onSlab, 0], size: [ASIC_HALF * 2, ASIC_HALF * 2] })),
-    ...engines.map((e, i) => ({ id: `engine-${i}`, part: 'engine', variants: ['ring'], watts: pw.engine, volt: 'v33', at: [e.x, Y.eng - 0.035, e.z], size: [1.35, 0.95], yaw: -e.rot })),
+    ...engines.map((e, i) => ({ id: `engine-${i}`, part: 'engine', variants: ['ring'], watts: pw.engine, volt: 'v33', at: [e.x, Y.eng - 0.035, e.z], size: [DIE_L, DIE_W], yaw: -e.rot })),
     ...bailly.tiles.map((t, i) => ({ id: `tile-${i}`, part: 'mzm-engine', variants: ['mzm'], watts: pw.tile, volt: 'v33', at: [t.x, MY - 0.035, t.z], size: [t.L, t.W], yaw: -t.rot })),
-    ...CPO_VARIANTS.flatMap(k => els.map(([x, z], i) => ({ id: `${k}-els-${i}`, part: k === 'ring' ? 'els' : 'mzm-laser', variants: [k], watts: lit(k === 'ring' ? engines : bailly.tiles).has(i) ? pw.els : 0,
-      volt: 'v33', at: [x, Y.sub + 0.005, z], size: [1.9, 1.1] }))),
+    ...els.map(([x, z], i) => ({ id: `ring-els-${i}`, part: 'els', variants: ['ring'], watts: lit(engines).has(i) ? pw.els : 0,
+      volt: 'v33', at: [x, ELS.y - ELS.h / 2 - 0.005, z], size: [ELS.len, ELS.w] })),
+    ...bailly.lasers.map(([x, y, z], i) => ({ id: `mzm-els-${i}`, part: 'mzm-laser', variants: ['mzm'], watts: pw.els,
+      volt: 'v33', at: [x, y - bailly.laserH / 2 - 0.005, z], size: [bailly.laserLen, bailly.laserW] })),
   ];
   const glowActive = p => !p.variants || p.variants.includes(kind);
   let builtRef = null;
@@ -331,11 +353,12 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // This builder's own (native, ?module=native) geometry, not side-cpo-blender.js's authored hardware:
   // ring's visible cold-plate (coolingHardware, shown only for 'ring') measures noticeably taller than
   // mzm's package, so the two pivots differ in y by more than the two packages' x offset alone would.
+  // 10/30/2026 (hardware audit): the NVIDIA-style laser modules are now OSFP-size, about 10 cm long, so the ring view
+  // centres further right and stands back a little to keep them in frame; the Broadcom-style view's sixteen modules
+  // reach about 4 cm less far. Offsets from target scaled from the cameras these replace.
   const CAMERA = {
-    ring: { pos: [-3.27, 24.37, 25.51], target: [-3.27, 3.37, -.99], portrait: { pos: [12.73, 31.67, 27.01], target: [-3.27, 3.37, -.99] } },
-    // mzm's target re-measured 10/02/2026 (tools/orbit-center.mjs) after the tile bus fix moved BAILLY.t: the
-    // package's own bbox centre shifted about 0.3 cm on x and z. pos keeps the same offset from target as before.
-    mzm: { pos: [-4.23, 23.5, 25.22], target: [-4.23, 2.5, -1.28], portrait: { pos: [11.77, 30.8, 26.72], target: [-4.23, 2.5, -1.28] } },
+    ring: { pos: [1.2, 26.3, 28.0], target: [1.2, 3.37, -.99], portrait: { pos: [18.2, 34.1, 29.6], target: [1.2, 3.37, -.99] } },
+    mzm: { pos: [-1.6, 23.5, 25.22], target: [-1.6, 2.5, -1.28], portrait: { pos: [14.4, 30.8, 26.72], target: [-1.6, 2.5, -1.28] } },
   };
   return builtRef = {
     scene, flows, dataFlows, heatFlows, coolingHardware,

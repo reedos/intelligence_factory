@@ -189,25 +189,30 @@ function flowPaths(b:any,key:string){return b[key].map((f:any)=>({cls:f.cls,poin
 function meshes(root:THREE.Object3D){const m:THREE.Mesh[]=[];root.traverse(o=>{if(o instanceof THREE.Mesh)m.push(o);});return m;}
 
 describe('Blender mechanical layers preserve native technical diagrams',()=>{
-  it('CPO exposes buried electrical routes only through a qualified interposer x-ray',()=>{
+  // Hardware audit, 10/30/2026: the NVIDIA-style package draws the switch chip's own substrate and a socket interposer
+  // under each subassembly (NVIDIA, Hot Chips 2025 slide 14), not one shared silicon interposer; those slabs x-ray.
+  it('CPO exposes buried electrical routes only through a qualified substrate and socket-interposer x-ray',()=>{
     const opts=options(),b=wrappers[0].build(opts);
-    const interposer=b.scene.getObjectByName('CPO_RING_PACKAGE__Silicon_interposer') as THREE.Mesh;
-    expect(interposer).toBeDefined();
+    const slabs=['CPO_RING_PACKAGE__Socket_interposer','CPO_RING_PACKAGE__Switch_ASIC_substrate'].map(n=>b.scene.getObjectByName(n) as THREE.Mesh);
+    for(const slab of slabs)expect(slab).toBeDefined();
+    expect(b.scene.getObjectByName('CPO_RING_PACKAGE__Silicon_interposer')).toBeUndefined();
     b.scene.updateMatrixWorld(true);
     const path=b.dataFlows.find((f:any)=>f.cls==='eth').path;
     const p=path.curves[0].getPoint(.6), ray=new THREE.Raycaster(new THREE.Vector3(p.x,4,p.z),new THREE.Vector3(0,-1,0));
-    const hits=ray.intersectObject(interposer);
+    const hits=ray.intersectObjects(slabs);
     expect(hits.length).toBeGreaterThan(0);
     expect(hits[0].point.y).toBeGreaterThan(p.y);
-    const m=interposer.material as THREE.MeshStandardMaterial;
-    for(const mode of ['data','power','heat','data']) {
-      opts.state.mode=mode;b.update(1,1/60);
-      expect(m.transparent).toBe(mode!=='heat');expect(m.depthWrite).toBe(mode==='heat');
-      expect(m.opacity).toBe(mode==='heat'?1:.1);expect(m.depthTest).toBe(true);
+    for(const slab of slabs){
+      const m=slab.material as THREE.MeshStandardMaterial;
+      for(const mode of ['data','power','heat','data']) {
+        opts.state.mode=mode;b.update(1,1/60);
+        expect(m.transparent).toBe(mode!=='heat');expect(m.depthWrite).toBe(mode==='heat');
+        expect(m.opacity).toBe(mode==='heat'?1:.1);expect(m.depthTest).toBe(true);
+      }
     }
-    const pic=meshes(b.scene).find(o=>o!==interposer && !Array.isArray(o.material) && o.material.name==='Photonic die passivation');
+    const pic=meshes(b.scene).find(o=>!slabs.includes(o) && !Array.isArray(o.material) && o.material.name==='Photonic die passivation');
     expect(pic).toBeDefined();expect((pic!.material as THREE.Material).opacity).toBe(1);
-    expect(b.inspection.scope).toContain('not transparent silicon');
+    expect(b.inspection.scope).toContain('they are not transparent');
   });
   for (const [i,name] of ['cpo','coherent','copper'].entries()) {
     it(`${name}: keeps every source/destination, lane path, and clickable hotspot`,()=>{
@@ -324,19 +329,22 @@ describe('Blender mechanical layers preserve native technical diagrams',()=>{
   });
 });
 
-describe('shared CPO interposer correction',()=>{
- it('spans the ASIC and all 18 engines, with elevated carriers above its top',()=>{
+// Hardware audit, 10/30/2026: NVIDIA's Hot Chips 2025 slide 14 labels "Interposer" on a small pad-array board under one
+// socketed subassembly; the site drew one 9 × 9 cm silicon interposer under the chip and all 18 engines.
+describe('NVIDIA-style package substrate and socket interposers',()=>{
+ it('seats the switch chip on its own substrate and each subassembly on its own socket interposer, at the old slab height',()=>{
   const asset=assets.get('cpo').scene;asset.updateMatrixWorld(true);
-  const interposer=asset.getObjectByName('CPO_RING_PACKAGE__Silicon_interposer');
-  let target:THREE.Object3D|undefined;
-  asset.traverse((o:THREE.Object3D)=>{if(o.name.replaceAll('_',' ').includes('CPO RING PACKAGE  Silicon interposer'))target=o;});
-  const bounds=new THREE.Box3().setFromObject(interposer||target!);
-  const size=bounds.getSize(new THREE.Vector3());
-  expect(size.x*100).toBeCloseTo(9,4);expect(size.z*100).toBeCloseTo(9,4);
-  expect(bounds.max.y*100).toBeCloseTo(1.5,4);
   let meta:any;asset.traverse((o:THREE.Object3D)=>{if(o.userData.ifx)meta=JSON.parse(o.userData.ifx);});
-  expect(meta.interposerCm).toEqual([9,.1,9]);
-  for(const [x,y,z] of meta.enginesCm){expect(Math.abs(x)).toBeLessThan(4.5);expect(Math.abs(z)).toBeLessThan(4.5);expect(y).toBe(1.65);}
+  expect(meta.interposerCm).toBeUndefined();expect(meta.socketInterposers).toBe(6);
+  const sub=new THREE.Box3().setFromObject(asset.getObjectByName('CPO_RING_PACKAGE__Switch_ASIC_substrate')!);
+  const size=sub.getSize(new THREE.Vector3());
+  expect(size.x*100).toBeCloseTo(meta.asicSubstrateCm[0],3);expect(size.x*100).toBeLessThan(3.2);
+  expect(sub.max.y*100).toBeCloseTo(1.5,3);
+  const sockets=new THREE.Box3().setFromObject(asset.getObjectByName('CPO_RING_PACKAGE__Socket_interposer')!);
+  expect(sockets.max.y*100).toBeCloseTo(1.5,3);
+  // every engine sits inside its subassembly's footprint; the subassemblies stay within about 3.3 cm of the center
+  for(const [x0,z0,x1,z1] of meta.osaRectsCm){expect(Math.max(Math.abs(x0),Math.abs(x1))).toBeLessThan(3.3);expect(Math.max(Math.abs(z0),Math.abs(z1))).toBeLessThan(3.3);}
+  for(const [x,y,z] of meta.enginesCm){expect(meta.osaRectsCm.some(([x0,z0,x1,z1]:number[])=>x>x0&&x<x1&&z>z0&&z<z1)).toBe(true);expect(y).toBe(1.65);}
  });
 });
 

@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from './gltf-loader.js';
-import {engineLayout} from './side-geometry.js';
+import {engineLayout,FIBER_EXIT,CW_T0} from './side-geometry.js';
 let moduleBuilder:any,cpoBuilder:any;
 beforeAll(async()=>{
  const noop=()=>undefined,ctx=new Proxy({measureText:(t:string)=>({width:t.length*24}),createImageData:(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)}),createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop})} as Record<string,unknown>,{get:(t,k:string)=>k in t?t[k]:noop});
@@ -42,7 +42,7 @@ it('CPO activates all 18 actual engine CW paths and limits new stack x-ray to Po
  const cw=b.dataFlows.filter((f:any)=>f.cls==='cw'),engines=engineLayout();expect(cw).toHaveLength(32); // NVIDIA-style: 18 engine paths and three detail samples; Broadcom-style: 8 tile paths and three
  expect(cw.filter((f:any)=>f.group.parent?.visible!==false)).toHaveLength(21); // one package on screen, the NVIDIA-style one by default
  for(const [i,e]of engines.entries()){
-  const p=cw[i].path.getPoint(1);expect(p.x).toBeCloseTo(e.x+e.out[0]*.83+e.tan[0]*.305);expect(p.z).toBeCloseTo(e.z+e.out[1]*.83+e.tan[1]*.305);
+  const p=cw[i].path.getPoint(1);expect(p.x).toBeCloseTo(e.x+e.out[0]*FIBER_EXIT+e.tan[0]*CW_T0);expect(p.z).toBeCloseTo(e.z+e.out[1]*FIBER_EXIT+e.tan[1]*CW_T0);
  }
  for(const mode of ['data','power','heat','data']){
   state.mode=mode;b.update(2,.016);exactWorldRoutes(b);

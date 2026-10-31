@@ -35,9 +35,9 @@ export const CPO_AUDIT = {
   throughBond: { through: /Gold[ _]bond[ _]pads|electronic[ _]die[ _]face|hybrid-bond[ _]face/i, why: 'down through the EIC and its hybrid bond to the photonic die' },
   // detail: light enters and leaves the photonic die through its glass fiber-attach blocks
   throughGlass: { through: /(Transmit|Receive|Laser)[ _]glass/i, why: 'through the glass fiber-attach block on the photonic die' },
-  // Broadcom-style tile: as drawn the EIC sits on the PIC's electrical end, so lanes from the substrate rise through
-  // the photonic die and the bond into the stacked electronic die
-  intoStack: { through: /MZM[ _](photonic|electronic)[ _]die[ _]face/i, why: 'up through through-silicon vias (TSVs) in the photonic die, as drawn, into the stacked electronic die' },
+  // Broadcom-style tile: the electronic die sits in a fan-out layer under the photonic die (Hot Chips 2024 slide 13), so
+  // lanes from the substrate rise through the fan-out layer's redistribution into the embedded electronic die
+  intoStack: { through: /MZM[ _](photonic|electronic)[ _]die[ _]face|Fan-out mold compound/i, why: 'up through the fan-out layer, beside its through-mold vias, into the embedded electronic die' },
   // the per-lane bus flows (cpo-bailly.js, side-cpo.js): every sampled point rides the same three points
   // (asic tap, entry, landing cell) the wide package-trace bus itself is drawn from, end to end, including the
   // tap on the switch chip's own edge and the landing cell on the engine's die
