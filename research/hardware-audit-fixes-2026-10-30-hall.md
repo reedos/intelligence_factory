@@ -160,9 +160,10 @@ level and the across level's campus miniature read them.
   Either is a layout redesign, so it is left for Reed.
 - **Floor area per MW (H26).** Unchanged at ≈86 m² per IT MW. The room is now full, not larger. Abilene runs ≈433 m²/MW
   for the whole building. Growing the room as above, plus mechanical space, is the fix.
-- **Redundancy, Level 1 vs Level 2 (C10).** The model counts unit substations and UPS modules at N: 45 × 2.2 MW is the
+- ~~**Redundancy, Level 1 vs Level 2 (C10).** The model counts unit substations and UPS modules at N: 45 × 2.2 MW is the
   whole meter. The hall now draws the A side at N and says the B side exists. Counting 2N (≈90 unit substations at
-  100 MW) or block-redundant (≈60) moves the campus cards' figures. That is a model change, so it is planned, not done.
+  100 MW) or block-redundant (≈60) moves the campus cards' figures. That is a model change, so it is planned, not done.~~
+  Done 10/31/2026 as 2N; see "Campus building scale, option C (10/31/2026)" below.
   - One clean scheme for the slice: four systems of four blocks in a "4-make-3" distributed-redundant arrangement.
     That is 16 blocks.
   - The six rows map one-to-one onto the six pairs of systems.
@@ -180,13 +181,17 @@ level and the across level's campus miniature read them.
   345 kV yard (C32), one office per hall (C15).**
   - Each is a model rating or a layout change.
   - Towers: cap the cell at ≈10 MW (EVAPCO AT, 1,484–2,386 tons per cell), then draw `L.towers`.
-  - Main transformers above 400 MW: use ≤150–180 MVA or dual-secondary units, or a 345/138 kV step.
+  - Main transformers above 400 MW: use ≤150–180 MVA or dual-secondary units, or a 345/138 kV step. (Done 10/31/2026:
+    150 MVA units; see "Campus building scale, option C (10/31/2026)" below.)
   - Dry coolers: a fourth roof row, or 0.9 MW units.
   - These belong with the campus-scale plan below.
 - **Generator listings.** The DQKAN and C3000D6EB sizes come from reseller listings, not Cummins drawings. Cummins'
   own pages were blocked again.
 
 ## Plan for Reed: campus building scale (C12, C13, C14)
+
+*Decided 10/31/2026: Reed chose option C (tiered). What was built is in "Campus building scale, option C (10/31/2026)"
+at the end of this note; the plan below is kept as written.*
 
 **Where it stands.** The model sizes halls at 45 MW of IT each (`engine.ts` `layout.halls = ceil(IT_MW / 45)`), drawn as
 260 × 90 × 22 m shells. That gives 2 halls at 100 MW, 20 at 1 GW and 98 at 5 GW.
@@ -314,3 +319,181 @@ added); `public/models/hall-finish.glb` and `tools/blender/hall-finish.blend` (B
 `node tools/compress-models.mjs public/models/hall-finish.glb`); the loader's key went to `?v=20`. Blender script changed:
 `build-hall-finish.py` (`HALL_INROW` authored by a new `inrow()` at Delta's size with its filler; `H100_FACE` without handles
 or panel, with painted ears, bezel lips and the logo strip; `HL` loaded once, before the cooler).
+
+## Campus building scale, option C (10/31/2026)
+
+On 10/31/2026 Reed chose option C of the plan above: single-story data halls of about 100 MW up to 1 GW, two-story buildings
+of about 450 MW above. This closes audit rows C12, C13 and C14, and with them C10 (redundancy counting) and C6 (main
+transformers above 400 MW), which the plan put in the same change. Branch `fix/hardware-audit-2026-10-30`. Sources were
+read 10/31/2026; their register entries are in `src/sources.js`.
+
+| Key | Source and the words used |
+|---|---|
+| ABI-C | Crusoe, "Crusoe Expands AI Data Center Campus in Abilene to 1.2 Gigawatts", 03/18/2025: six more buildings, "bringing the total facility to eight buildings", "a total power capacity of 1.2 gigawatts (GW)" (`crusoe-abilene-1-2gw`) |
+| ABI-T | Texas TDLR, TABS2024023596, Project Ludicrous Building 1: "New approx. 479,721 SF 1 story Data Hall" (`tdlr-abilene-building1`) |
+| ABI-E | Epoch AI, Stargate Abilene, as read 10/31/2026: "618 MW = 6 x 103 MW, matching the per-building IT power figure Crusoe reported earlier" (`epoch-dc-abilene-oct`) |
+| HYP | IEEE Spectrum, 03/24/2026: "5 gigawatts of power across 11 buildings, which works out to just under 500 megawatts per building"; "over 370,000 square meters of floor space"; no per-building size or story count (`ieee-spectrum-hyperion`) |
+| FW | Microsoft, 09/18/2025: "three massive buildings with a combined 1.2 million square feet under roofs"; the racks "are laid out in a two-story datacenter configuration", networked "to additional racks above or below them" (`microsoft-fairwater-inside`). Microsoft, 11/12/2025: the two-story building "allows for placement of racks in three dimensions to minimize cable lengths" (`microsoft-infinite-scale`). Epoch: ≈369 MW of IT live (`epoch-dc-fairwater-wi`) |
+| H45 | ABC57, 01/16/2026, La Porte: the M1 Industrial portion has "a maximum height of buildings at 45 feet" (`abc57-laporte-height`) |
+| H52 | Connect CRE, 01/20/2026, near Luke AFB: "two stories with a total height of 52 feet" (`connectcre-luke-two-story`) |
+| H63 | Baxtel, 08/01/2022, AWS Hilliard: "increase the maximum building height to 63 feet from 45 feet" (`baxtel-aws-hilliard-height`) |
+| PA | PA Transformer, 345 kV project: "90 / 120 / 150 MVA (ONAN / ONAF / ONAF)", high side "345 kVY / 199.186kV", low side "34.5 kVY / 19.919kV" (`pa-transformer-345kv`, already cited) |
+
+### The tier rule
+
+- **Rule.** The building kind follows the campus's size at the meter, the number the scenario bar sets: up to and including
+  1 GW, single-story halls of about 100 MW of IT; above 1 GW, two-story buildings of about 450 MW. A campus's buildings are
+  all one kind. Count = max(1, ceil(IT MW ÷ IT per building)) (`engine.ts` `BUILDINGS`, `buildingFor`, `layout.halls`;
+  calc `campus-hall-count`, assumption `hall-it-capacity`).
+- **Why the meter and 1 GW.** It is what the scenario bar names ("1 GW"), and it keeps every preset in the kind the plan gave
+  it (1 / 1 / 9 / 10). The boundary is a choice: Abilene plans eight buildings of ≈103 MW for 1.2 GW (ABI-C, ABI-E), so a
+  1.2 GW campus could be either kind. The site says so in `hall-it-capacity`.
+- **In-between presets.** The slider is continuous; the real-campus presets land as below (warm-water GB200 for the sizes).
+
+| Meter | IT | Kind | Buildings | IT each | Old halls |
+|---|---|---|---|---|---|
+| 10 MW | 8.8 MW | single | 1 (drawn 70 × 90 m, below a full hall's load) | 9 MW | 1 |
+| 100 MW | 87.6 MW | single | 1 (drawn 298 × 130 m) | 88 MW | 2 |
+| 300 MW (Colossus 1) | 198–263 MW | single | 2–3 | 88–99 MW | 5–6 |
+| 450–585 MW (Fairwater WI, Abilene, Prometheus) | 394–491 MW | single | 4–5 | ≈98 MW | 9–11 |
+| 740 MW (Fairwater Atlanta) | 648 MW | single | 7 | 93 MW | 15 |
+| 1 GW | 876 MW | single | 9 | 97 MW | 20 |
+| 1.38–1.5 GW (Colossus 2 stage 0, Rainier, Hyperion) | 0.9–1.3 GW | two-story | 3 | 300–438 MW | 21–30 |
+| 2 GW | 1.75 GW | two-story | 4 | 438 MW | 39 |
+| 5 GW | 4.38 GW | two-story | 10 | 438 MW | 98 |
+
+A lone hall below a full hall's load is built shorter: its length is 340 m × IT ÷ 100 MW, at least 70 m, and it keeps the
+10 MW hall's 90 m depth until it is as long as it is deep (so 10 MW keeps its single short hall, now 13.5 m tall).
+
+### The two buildings
+
+| Item | Old | New | Source |
+|---|---|---|---|
+| IT per building | 45 MW, round | ≈100 MW single-story; ≈450 MW two-story | ABI-E (103 MW); HYP ("just under 500 MW") |
+| Single-story footprint | 260 × 90 m (23,400 m², ≈530 m² per IT MW at 44 MW) | 340 × 130 m (44,200 m², ≈442 m² per IT MW) | ABI-T and ABI-E: 479,721 sq ft for ≈103 MW, ≈433 m² per MW; proportions this model's (`hall-building-form`) |
+| Single-story height | 22 m shell, portals to 23.25 m | 13.5 m; portal crowns at 14.75 m; roof features under 14.9 m | H45 (45 ft = 13.7 m) |
+| Two-story building | none | 500 × 140 m, 18 m, two floors (140,000 m², ≈320 m² per IT MW at 438 MW) | FW (form; ≈300 m² per MW from 1.2 M sq ft ÷ 369 MW); H52 and H63 for the height. **Assumed:** Hyperion's form and size are not published |
+| Two-story details | none | a projecting second-floor band at 9.1 m with a drip shadow; a folded portal per story in each bay; a recessed louver screen high in each story; three stair towers out from each long face (6.2 × 4.5 m, a door and light at each floor); roof coping, east piers and crown as on the single-story hall | representative (`hall-building-form`) |
+
+Not used: IEEE Spectrum's "over 370,000 square meters" for Hyperion would be ≈34,000 m² a building, far denser than any
+cited building; it matches the 4 million sq ft of Meta's earlier, smaller plan, so it is noted on the assumption, not used.
+The Fairwater density pairs Microsoft's floor area for three buildings with the ≈369 MW Epoch lists as live; if that
+figure covers fewer than all three, Fairwater has more floor per MW than the model's two-story building.
+
+### The campus level (L1), drawn
+
+- **Layout.** The "two detailed halls plus expansion grid" idea stays. Hall A keeps its south face (z −125) and hall B its
+  north face (z 15), so the spine road, the A-side feeders, the duct bank, the interhall fiber and the pipe bridge between
+  them do not move. The compound grows instead (`campus-layout.js` `campusFootprint`): everything north of hall A (the
+  chiller plant, towers, tanks, the north fiber hut, the north fence and loop road) moves north by `F.N`, everything south
+  of hall B (south loop, parking, gardens, canopies, gatehouse, gate, arrival portal, south fiber vault and hut, south
+  fence) moves south by `F.S` (only when two halls are drawn), and the generator, fuel and battery yards, the east roads,
+  the fence and the expansion grid move east by `F.E`. The substation and battery yard to the west stay. At 100 MW the
+  compound grows 38 m east and 48 m north; at 1 GW 80 m east and 48 m north and south; at 5 GW 240 m east and 72 m north
+  and south.
+- **Expansion grid.** One cell per further building at the building's own size: 60 m between ends, 30 m between faces
+  (400 × 160 m cells at 1 GW, 560 × 170 m at 5 GW), avenues and cross streets between, conceptual power, fiber and water
+  branches to each envelope's west end as before. 1 GW draws 2 detailed halls and 7 envelopes, 5 GW 2 detailed two-story
+  buildings and 8 envelopes. The opening view fits every building (`campusOverviewBounds`); the compound's fixed views
+  scale with its size.
+- **Unit substations, 2N (C10).** Each detailed building carries its share of the campus count, half on each long face:
+  the A side's rows on the face toward the spine road, the B side's on the far face, each fed by its own feeders (the
+  B side's leave the same e-houses on separate duct banks: north of hall A, and south of hall B round the west side of the
+  battery yard). Rows hold units 6–11 m apart and stack up to three deep, 7 m apart. 10 MW: 5 a face; 100 MW: 45; 1 GW:
+  49; 5 GW: 221, three rows a face. Every unit the share needs is drawn; the B row north of hall A leaves gaps where the
+  plant's and towers' pipes cross it.
+- **Roof plant.** Warm-water halls carry their share of the dry coolers (ceil(campus ÷ buildings)) in rows 16 m apart:
+  6 rows of 21–25 on a single-story hall, which holds the full share (126 at 100 MW for 121; 150 at 1 GW for 134). The
+  10 MW hall holds 12 of its 13. A two-story building holds 7 rows of 36, 252 of its ≈603; the card says the rest stand in
+  ground yards, not drawn (`drycooler-ground-yards`). Chilled-water halls get rows of exhaust fans, one row per ≈45 m of
+  depth.
+- **Cooling yards.** The towers beside hall A are drawn for the detailed halls' share of the campus's towers, one or two
+  rows from x 15, up to what fits along hall A (3 at 10 MW, 6 at 100 MW warm, 10 a row at 100 MW chilled, 13–16 at 1 GW,
+  29 at 5 GW); the two tanks and the makeup-water plant follow the last cell. The chiller shed grows with its share, 60 m
+  at 100 MW to 130–140 m at 1–5 GW, with roof fans and louvers along it.
+- **Heights everywhere.** Shell, parapet, roof coolers (at H + 0.6), roof pipework and flows, the hall and dry-cooler
+  hotspots, the hall lettering and the native fallback trim all follow the building's height.
+- **Across level (L0).** The miniature draws every building at its own length, depth and height from the same cells
+  (`campusHallCells`), so the 5 GW campus reads as ten large blocks, not 98 small ones.
+
+### C10: 2N, not 4-make-3
+
+- **Old.** Unit substations ceil(meter × 0.97 ÷ 2.2) and UPS modules ceil(IT inlet ÷ 1.25), both at N, while the hall
+  level drew 2N A/B busways.
+- **New.** 2N: unit substations 2 × ceil(meter × 0.97 ÷ 2.2) (on 800 V DC, 2 × ceil(cooling and building MW ÷ 2.2)), UPS
+  modules 2 × ceil(IT inlet ÷ 1.25), solid-state transformers 2 × ceil(IT inlet ÷ 2.5) (`engine.ts` `layout`; calcs
+  `campus-unitsub-count`, `campus-ups-count`, `campus-sst-count`; assumption `power-2n`). 100 MW: 90 unit substations and
+  150 UPS modules; 1 GW: 882 and 1,494; 5 GW: 4,410 and 7,470.
+- **Why 2N.** The site's own source for the hall's power path is `dual-feed-redundancy`: every rack on an A and a B busway,
+  "each on its own UPS side", Tier III/IV practice. The hall level already draws exactly that (the A side's twelve
+  blocks, the B side's in a mirror room). The 4-make-3 distributed-redundant scheme suggested above needs about two
+  thirds as many units, but it shares blocks across busways, which would rewire the hall level's busways and power
+  room, and no source the site cites sets it for these halls. It stays a note in `power-2n`.
+- **Cards.** The campus unit-substation card (count "× 2.5 MVA, 2N" and a Redundancy row), the hall level's UPS and SST
+  cards ("Modules, 2N"), and the inventory rows say 2N.
+
+### C6: main transformers at 150 MVA
+
+- **Old.** 300 MVA units above 400 MW: ≈5,020 A on one 34.5 kV secondary, past the 2,000–3,000 A of 38 kV metal-clad
+  switchgear the audit found.
+- **New.** 150 MVA units above 400 MW, the top (ONAF) rating of PA Transformer's 345 kV / 34.5 kV unit (PA); 75 MVA units
+  at 400 MW and below, unchanged. A 150 MVA unit's 34.5 kV side carries ≈2,510 A (calc `campus-mpt-secondary-current`, a
+  new row on the card). N+1 as before: 1 GW 9 units, 5 GW 37 units; the yard still draws three, and the card says how
+  many the campus needs. Dual-secondary units or a 345/138 kV step were not needed.
+
+### Left representative
+
+- **The building proportions** (340 × 130, 500 × 140 m) and everything on the facades: portals, panels, louvers, stair
+  towers, doors, roof finishes (`hall-building-form`). Only the floor area per MW and the heights follow sources.
+- **The two-story building's size and form**: an extrapolation from Fairwater's density and form to Hyperion's
+  per-building MW; Hyperion's own buildings are not described.
+- **The tier boundary at 1 GW**: a choice (`hall-it-capacity`).
+- **The data-hall level (L2)** stays one representative slice (192 racks, 144 for DGX H100) of one of the campus's
+  buildings; its intro now says so: "Shown: a representative slice of one of the campus’s 9 halls (single-story, ≈700
+  racks each)…". The slice's twelve-block A-side power room is the same 2N the campus now counts.
+- **Unit-substation size** (2.5 MVA, `unitsub-mva`) and form; the dry-cooler and tower unit sizes; the office, one per
+  detailed building (C15, open).
+- **Ground yards** for a two-story building's dry coolers: counted, not drawn.
+- **The B-side feeder routes** and the expansion grid's services are conceptual, as the A side's are.
+
+### Tests changed
+
+- `claim-audit.test.ts`: buildings at 100 or 450 MW by tier; 2N counts even, their halves cover N; 5 GW added.
+- `claim-audit-recert.test.ts`: cross-hall strands at 300 MW, where there are halls to cross.
+- `hall-slice.test.ts`: the slice intro, "Modules, 2N", "per hall" or "per building", the tour titles at 100 MW, 300 MW
+  and 5 GW.
+- `campus-architecture.test.ts`: shells by name at the building's height; the tier and count; a 5 GW case; nothing over a
+  hall above its cornice, the office wing excepted.
+- `campus-blender.test.ts`: roof rows per the roof plan at 100 MW, 300 MW and 5 GW; the tower elbow from the layout; the
+  expansion services against the layout's cells; the authored hall under 14.91 m; poles clear of every junction.
+- `design-rules-rack-hall-site.test.ts`: chilled-water and trim pairs at 300 MW and 5 GW, where two halls are drawn.
+- `campus-roads.test.ts`: 1 GW and 5 GW road plans; envelopes at the building's size.
+- `across-blender.test.ts`: the miniature's scale from the cell's own depth.
+
+### Assets regenerated
+
+- `public/models/campus-architecture.glb` and `tools/blender/campus-architecture.blend`, from
+  `tools/blender/build-campus-architecture.py` (Blender 5.2), then `node tools/compress-models.mjs` (3.77 → 1.64 MB; was
+  1.08 MB). The asset now holds `HALL` (single-story, 340 × 13.5 × 130 m), `HALL2` (two-story, 500 × 18 × 140 m) and
+  `OFFICE`; the loader's key went to `?v=7`.
+- Not changed: `build-campus-catalog.py`, `build-campus-transformer.py`, `build-across-assets.py` and their assets.
+
+### Checks
+
+- `npm test`: 1,816 Vitest tests and the artifact test pass; `npm run typecheck` is clean; `npx tsx tools/claims.mjs`:
+  0 problems across 199,414 claim instances.
+- Flow check (`tools/flows.mjs`, levels 0–2, on the GPU; the 300 MW grid of accelerator × power × cooling, the size
+  presets 10 MW to 5 GW warm and liquid and on 800 V DC, and Colossus 2 stages 0 and 3), against `cd3f27d`: across 0
+  and 0 findings, campus 0 and 0, hall 24 and 24. The hall's 24 (12 routes) are the same Rubin 800 V DC hvdc stubs at
+  x −21.85 that `cd3f27d` has. One new campus finding during the work (the north long-haul fiber through a tree in the
+  moved north tree belt) was fixed: trees now keep off both long-haul fiber routes.
+
+### Commits
+
+- `6422a03` Option C buildings, the grown compound, the two authored building kinds, 2N counting (C10).
+- `13e1be1` Main transformers above 400 MW at 150 MVA (C6).
+
+Before and after pictures are in `if_unreal/Docs/audit/shots/campus/` (`before-*.png` from `cd3f27d`, `after-*.png` from
+this change, same names): the campus at 10 MW, 100 MW (warm and liquid), 200 MW, 300 MW, 1 GW and 5 GW, the 1 GW and 5 GW
+infrastructure views, the Data halls, unit-substation, main-transformer and dry-cooler cards, the across level at 100 MW
+and 5 GW with its "This campus" view at 100 MW, 1 GW and 5 GW, and the hall level's text and UPS card.
