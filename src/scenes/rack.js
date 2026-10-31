@@ -1,17 +1,17 @@
-import { RACK_RUNWAY, ROW_RUNWAY } from './fiber-routing.js';
+import { RACK_RUNWAY, ROW_RUNWAY, managedRoute } from './fiber-routing.js';
 // Scene 3: one rack. Units are meters. Front faces +z, open side faces +x.
 // NVL72 class (GB200, GB300, Rubin), or four air-cooled DGX H100 servers.
 import { THREE, MAT, Builder, mtx, flow, canvasTex, glowMat, spinners } from '../kit.js';
-import { rbox, bundle, blinkers, plumes, floorMirror } from '../fx.js';
+import { rbox, blinkers, plumes, floorMirror } from '../fx.js';
 import { computeMaterials, finishCompute } from './compute-finish.js';
 import { frameCompute } from './compute-framing.js';
 import { addRackOptics } from './rack-optics.js';
 import { addRackMgmt } from './rack-mgmt.js';
 import { etch } from './package-marks.js';
 import { rackUnits } from './site-signs.js';
-import { RACK, BASE as RACK_BASE, LAYOUT as NVL_LAYOUT, trayY as nvlTrayY, rowH as nvlRowH, bracingTop, usedTop, U_FLOOR, UNITS, ROWS as NVL_ROWS, PULLED as NVL_PULLED, SWITCH_PULLED as NVL_SWITCH_PULLED } from './nvl72-layout.js';
+import { RACK, LAYOUT as NVL_LAYOUT, trayY as nvlTrayY, rowH as nvlRowH, bracingTop, usedTop, U_FLOOR, UNITS, ROWS as NVL_ROWS, PULLED as NVL_PULLED, SWITCH_PULLED as NVL_SWITCH_PULLED } from './nvl72-layout.js';
 import { componentView } from '../app/housing-frame.js';
-import { DGX, DGX_RACK, dgxServerY } from './dgx-h100-layout.js';
+import { DGX, DGX_RACK, dgxServerY, dgxUnitY, dgxMgmtY, dgxPduY, dgxRackZ } from './dgx-h100-layout.js';
 // The pulled compute tray's cold plates and fans come from the same layout tray.js and tray-rubin.js build the
 // tray level from, in tray units (10 cm) converted to the rack's meters below (TRAY_UNIT), so the rack's LOD
 // tray cannot silently drift from the authoritative one (tests/rack-tray-match.test.ts checks this stays wired).
@@ -188,7 +188,7 @@ export function build(opts) {
 // reflections with), our own key + rim to match, a little bloom and AO, and desktop depth of field on tour close-ups.
 const LOOK = { exposure: 1.0, bloom: 0.48, threshold: 1.3, ao: 0.14, env: 'studio', envIntensity: 0.4, dof: true };
 
-function room(scene, quality, S, N, W, H, D, { rearRail = null } = {}) {
+function room(scene, quality, S, N, W, H, D, { rearRail = null, rails = null } = {}) {
   scene.background = new THREE.Color(0x0a0d13);
   scene.fog = new THREE.Fog(0x0a0d13, 3.4, 11.5);                                   // soft floor falloff into the dark stage
   scene.add(new THREE.HemisphereLight(0xa9bbdc, 0x15171b, 0.85));
@@ -201,28 +201,41 @@ function room(scene, quality, S, N, W, H, D, { rearRail = null } = {}) {
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
   if (quality.reflections) scene.add(floorMirror(9, 9, { y: 0.0016, strength: 0.16, tint: '#9fb2cc', blur: 1.8 }));
   for (let i = -8; i <= 8; i++) { N.box(0.005, 0.004, 16, MAT.darkSteel, i * 1.2, 0.004, 0); N.box(16, 0.004, 0.005, MAT.darkSteel, 0, 0.004, i * 1.2); }
-  S.slab(W, H, D, MAT.rack, -0.62, 0, 0);                                         // the neighbor rack
+  S.slab(W, H, D, MAT.rack, rails ? -(W + 0.02) : -0.62, 0, 0);                    // the neighbor rack, the same cabinet
   const X = W / 2, ZF = D / 2, ZB = -D / 2;
   for (const x of [-X + 0.02, X - 0.02]) for (const z of [ZF - 0.03, ZB + 0.03]) S.box(0.035, H, 0.035, MAT.rack, x, H / 2, z);
   S.slab(W, 0.04, D, MAT.rack, 0, H - 0.04, 0);
   S.slab(W, 0.1, D, MAT.rack, 0, 0, 0);
   rbox(S, 0.014, H - 0.006, D - 0.006, MAT.rackFace, -X - 0.008, H / 2, 0, { r: 0.03 });   // side panel, rounded edge
-  for (const x of [-0.25, 0.25]) for (const z of [-0.45, 0.45]) N.cyl(0.025, 0.04, MAT.darkSteel, x, 0.02, z, 12);
-  for (const x of [-X + 0.05, X - 0.05]) N.box(0.012, H - 0.2, 0.012, MAT.galv, x, H / 2, ZF - 0.06);
-  if (rearRail) for (const x of [-rearRail.x, rearRail.x]) N.box(0.008, H - 0.2, 0.012, MAT.galv, x, H / 2, rearRail.z);
-  else for (const x of [-X + 0.05, X - 0.05]) N.box(0.012, H - 0.2, 0.012, MAT.galv, x, H / 2, ZB + 0.06);
+  const feetX = rails ? X - 0.05 : 0.25, feetZ = rails ? ZF - 0.085 : 0.45;
+  for (const x of [-feetX, feetX]) for (const z of [-feetZ, feetZ]) N.cyl(0.025, 0.04, MAT.darkSteel, x, 0.02, z, 12);
+  if (rails) {
+    // A DGX H100 cabinet (dgx-h100-layout.js DGX_RACK.rail): the 19-inch mounting rails stand at the EIA-310 spacing inside the
+    // 800 mm cabinet, the front pair where the chassis mount and the rear pair 30 in behind them; they carry the hole pattern.
+    for (const x of [-rails.x, rails.x]) {
+      N.box(rails.w, H - 0.2, 0.012, MAT.galv, x, H / 2, rails.front - 0.0075);
+      N.box(rails.w, H - 0.2, 0.012, MAT.galv, x, H / 2, rails.rear + 0.0075);
+    }
+  } else {
+    for (const x of [-X + 0.05, X - 0.05]) N.box(0.012, H - 0.2, 0.012, MAT.galv, x, H / 2, ZF - 0.06);
+    if (rearRail) for (const x of [-rearRail.x, rearRail.x]) N.box(0.008, H - 0.2, 0.012, MAT.galv, x, H / 2, rearRail.z);
+    else for (const x of [-X + 0.05, X - 0.05]) N.box(0.012, H - 0.2, 0.012, MAT.galv, x, H / 2, ZB + 0.06);
+  }
   // Folded enclosure edges catch a continuous reflection down the cabinet.
   // This is mechanical trim, deliberately non-emissive so it cannot be mistaken
   // for a power or data route.
   for (const x of [-X + 0.016, X - 0.016]) {
     rbox(N, 0.009, H - 0.18, 0.012, COLLAR, x, H / 2, ZF - 0.02, { r: 0.18 });
-    // EIA-310 hole pattern: three holes per unit (6.35, 22.2 and 38.1 mm up from its bottom), 48 units from U_FLOOR
+    // EIA-310 hole pattern: three holes per unit (6.35, 22.2 and 38.1 mm up from its bottom), 48 units from U_FLOOR; on the NVL72
+    // cabinet's folded front edges, on a DGX H100 cabinet's front mounting rails
+    const hx = rails ? Math.sign(x) * rails.holeX : x, hz = rails ? rails.front - 0.0005 : ZF - 0.0135;
     if (!quality.mobile) for (let u = 0; u < UNITS; u++) for (const dy of [0.00635, 0.0222, 0.0381]) {
-      N.box(0.004, 0.004, 0.001, MAT.black, x, U_FLOOR + u * U + dy, ZF - 0.0135);
+      N.box(0.004, 0.004, 0.001, MAT.black, hx, U_FLOOR + u * U + dy, hz);
     }
   }
   rbox(N, W - 0.04, 0.008, D - 0.025, MAT.darkSteel, 0, H + 0.004, 0, { r: 0.28 });
-  rackUnits(scene, { X, ZF, U, H, floor: U_FLOOR, units: UNITS });   // U numbers beside the rail holes (site-signs.js)
+  if (rails) rackUnits(scene, { X, ZF: rails.front + 0.0525, U, H, floor: U_FLOOR, units: UNITS, labelX: rails.x + rails.w / 2 - 0.006 });   // beside the rail holes
+  else rackUnits(scene, { X, ZF, U, H, floor: U_FLOOR, units: UNITS });   // U numbers beside the rail holes (site-signs.js)
 }
 
 // Overhead plug-in busway and the rack's two tap-off units (the A and B feeds).
@@ -314,40 +327,48 @@ function blankTex(brush) {
     for (const x of [14, w - 42]) { g.fillStyle = '#3a4149'; g.fillRect(x, 26, 28, 44); g.fillStyle = '#0c0e10'; g.fillRect(x + 8, 34, 12, 28); }   // snap tabs
   });
 }
-function blanking(scene, N, y0, y1, z, w) {
+function blanking(scene, N, y0, y1, z, w, { brush: withBrush = true } = {}) {
   const n = Math.floor((y1 - y0) / U + 0.001);
   if (n < 1) return;
   const side = new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.7, metalness: 0.2 });
   const mats = [0, 1].map(k => new THREE.MeshStandardMaterial({ map: blankTex(k === 0), roughness: 0.68, metalness: 0.25 }));
   mats[0].name = 'Brush-strip cable manager'; mats[1].name = 'Snap-in blanking panel';
-  const brush = new THREE.Mesh(new THREE.BoxGeometry(w, U * 0.97, 0.012), [side, side, side, side, mats[0], side]);
-  brush.position.set(0, y0 + U / 2, z); scene.add(brush);
-  const panels = new THREE.InstancedMesh(new THREE.BoxGeometry(w, U * 0.97, 0.008), [side, side, side, side, mats[1], side], n - 1);
-  for (let k = 1; k < n; k++) panels.setMatrixAt(k - 1, mtx(0, y0 + (k + 0.5) * U, z - 0.002));
+  if (withBrush) {
+    const brush = new THREE.Mesh(new THREE.BoxGeometry(w, U * 0.97, 0.012), [side, side, side, side, mats[0], side]);
+    brush.position.set(0, y0 + U / 2, z); scene.add(brush);
+  }
+  const first = withBrush ? 1 : 0;   // without the cable manager (a DGX H100 rack's unused units below and between the servers) every unit is a panel
+  const panels = new THREE.InstancedMesh(new THREE.BoxGeometry(w, U * 0.97, 0.008), [side, side, side, side, mats[1], side], n - first);
+  for (let k = first; k < n; k++) panels.setMatrixAt(k - first, mtx(0, y0 + (k + 0.5) * U, z - 0.002));
   panels.castShadow = panels.receiveShadow = true; scene.add(panels);
   // back plate behind the panels closes any sliver left over at the top
   N.box(w, y1 - y0, 0.004, MAT.black, 0, (y0 + y1) / 2, z - 0.012);
 }
 
-// 0U vertical PDU face: C19 outlets in branch-circuit banks, each bank with its
-// own colored band. Outlet type follows the reported C19 class for these
-// strips; bank count, colors and layout are representative (ASSUMPTIONS
-// 'h100-pdu-cords').
-function pduTex(banks) {
-  return canvasTex(64, 1024, (g, w, h) => {
-    g.fillStyle = '#4a5058'; g.fillRect(0, 0, w, h);
-    const colors = ['#4f8fd6', '#e0a83a', '#9a6fd6'];
-    for (let b = 0; b < banks; b++) {
-      const y0 = 40 + b * (h - 80) / banks, bh = (h - 80) / banks - 12;
-      g.fillStyle = '#2a2f35'; g.fillRect(6, y0, w - 12, bh);
-      g.fillStyle = colors[b % 3]; g.fillRect(6, y0, 8, bh);
-      for (let o = 0; o < 5; o++) {
-        const oy = y0 + 10 + o * (bh - 20) / 5;
-        g.fillStyle = '#6a717a'; g.fillRect(18, oy - 2, 34, 24);
-        g.fillStyle = '#0a0b0d'; g.fillRect(20, oy, 30, 20);
-        g.fillStyle = '#5b626b'; g.fillRect(25, oy + 5, 20, 3); g.fillRect(25, oy + 12, 20, 3);
-      }
+// Horizontal rack PDU's rear (outlet) face, 2U: a row of C19 outlets in two branch-circuit banks, each bank with its own
+// colored band, and a breaker pair and meter window at the input end. Outlet type follows the C19/C20 cords NVIDIA ships
+// with the DGX H100; outlet count, banks, colors and layout are representative (ASSUMPTIONS 'h100-pdu-cords'). `outlets`
+// gives each outlet's x across the 0.44 m face, `inputLeft` puts the breaker end at the face's left as seen from the rear.
+function pduTex(outlets, inputLeft) {
+  return canvasTex(1024, 200, (g, w, h) => {
+    const px = x => (0.22 - x) / 0.44 * w;                                      // seen from the rear: +x is on the left
+    g.fillStyle = '#3d434a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#2a2f35'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6);
+    const half = outlets.length / 2, colors = ['#4f8fd6', '#e0a83a'];
+    for (let b = 0; b < 2; b++) {
+      const xs = outlets.slice(b * half, (b + 1) * half).map(px), x0 = Math.min(...xs) - 34, x1 = Math.max(...xs) + 34;
+      g.fillStyle = '#2a2f35'; g.fillRect(x0, 22, x1 - x0, h - 44);
+      g.fillStyle = colors[b]; g.fillRect(x0, 22, x1 - x0, 8);
     }
+    for (const x of outlets.map(px)) {
+      g.fillStyle = '#6a717a'; g.fillRect(x - 30, 58, 60, 96);
+      g.fillStyle = '#0a0b0d'; g.fillRect(x - 26, 62, 52, 88);
+      g.fillStyle = '#5b626b'; g.fillRect(x - 15, 84, 6, 30); g.fillRect(x + 9, 84, 6, 30); g.fillRect(x - 6, 124, 12, 6);
+    }
+    const ix = inputLeft ? 40 : w - 112;                                        // breakers and the meter at the input end
+    g.fillStyle = '#16191d'; g.fillRect(ix, 40, 72, 120);
+    for (let k = 0; k < 2; k++) { g.fillStyle = '#d7dadd'; g.fillRect(ix + 10 + k * 30, 56, 20, 34); }
+    g.fillStyle = '#0e2a33'; g.fillRect(ix + 8, 110, 56, 30); g.fillStyle = '#6fc3e0'; g.fillRect(ix + 14, 118, 40, 12);
   });
 }
 
@@ -475,12 +496,16 @@ function serviceFace(B, y, z, heavy, kind, rubin = false) {
 }
 
 // ---------- four DGX H100 servers, air-cooled ----------
+// The cabinet, elevation, front and power strips follow dgx-h100-layout.js DGX_RACK (NVIDIA's DGX SuperPOD H100 data center
+// design and DGX H100 user guide; 10/31/2026, research/hardware-audit-fixes-2026-10-30-compute.md).
 function buildHGX({ quality, model, state }) {
   const scene = new THREE.Scene();
   const flows = [], dataFlows = [], heatFlows = [];
   const S = new Builder(), N = new Builder();
-  const { W, D, H } = RACK, X = W / 2, ZF = D / 2, ZB = -D / 2, base = RACK_BASE;
-  room(scene, quality, S, N, W, H, D);
+  // NVIDIA's recommended 800 x 1,200 mm cabinet, not the NVL72's 600 x 1,070
+  const { W, D, H } = DGX_RACK.cabinet, X = W / 2, ZF = D / 2, ZB = -D / 2;
+  const RZ = dgxRackZ(), RL = DGX_RACK.rail, front = RZ.front;            // the front rails (chassis fronts), the chassis rear, the rear rails
+  room(scene, quality, S, N, W, H, D, { rails: { x: RL.x, w: RL.w, holeX: RL.holeX, front, rear: RZ.rearRail } });
   const SU = DGX_RACK.SU, sw = DGX_RACK.chassisW, sd = DGX_RACK.chassisD;      // dgx-h100-layout.js: the hall's rack faces draw the same bezels
   const sy = dgxServerY;                                                       // server centers, bottom up
   // An exploded service position exposes the complete server instead of
@@ -489,50 +514,63 @@ function buildHGX({ quality, model, state }) {
   const side = new THREE.MeshStandardMaterial({ color: 0x454c55, roughness: 0.5, metalness: 0.5 });
   const rear = new THREE.MeshStandardMaterial({ map: serverRearTex(), roughness: 0.6, metalness: 0.25 });
   const foam = foamMaps();
+  const { ears, screws, controls, logo, bezel: BZ } = DGX_RACK;
+  const tan = new THREE.MeshStandardMaterial({ color: new THREE.Color(`rgb(${ears.rgb.join(',')})`), roughness: 0.46, metalness: 0.35 }); tan.name = 'DGX bezel ears painted tan';
+  const stripMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(`rgb(${logo.rgb.join(',')})`), roughness: 0.4, metalness: 0.3 }); stripMat.name = 'DGX bezel logo strip';
   const inRack = [0, 1, 3];
   const m = new THREE.InstancedMesh(new THREE.BoxGeometry(sw, SU * 0.98, sd), [side, side, side, side, MAT.rackFace, rear], inRack.length);
-  inRack.forEach((k, n) => m.setMatrixAt(n, mtx(0, sy(k), ZF - 0.07 - sd / 2)));
+  inRack.forEach((k, n) => m.setMatrixAt(n, mtx(0, sy(k), front - sd / 2)));
   m.castShadow = m.receiveShadow = true; scene.add(m);
-  inRack.forEach(k => { for (const x of DGX_RACK.ears.x) N.box(DGX_RACK.ears.w, DGX_RACK.ears.h, 0.01, MAT.galv, x, sy(k), ZF - 0.065); });
-  if (!quality.mobile) inRack.forEach(k => earFasteners(N, sy(k), ZF - 0.0585, [-SU * 0.36, SU * 0.36]));
-  // Removable metal-foam bezel on every closed server: a proud plate inside the
-  // service perimeter, two carry handles, and the published front controls
-  // (power button, ID button, fault LED) on a small panel at the right.
-  const bz = ZF - 0.07 + 0.0075, bzFront = bz + 0.006;
+  // The front of every closed server, as NVIDIA's "With a Bezel" figure lays it out: the painted mounting ears out to +-0.241 m
+  // with three rack screws each, the power button (status LED), UID button and fault LED on the right ear, the metal-foam bezel
+  // between the ears and the smooth strip at its left that carries the NVIDIA wordmark. No handles on the face.
+  const earFront = front + 0.009;
+  inRack.forEach(k => { for (const x of ears.x) N.box(ears.w, ears.h, 0.009, tan, x, sy(k), front + 0.0045); });
+  if (!quality.mobile) inRack.forEach(k => { for (const x of screws.x) for (const dy of screws.dy) {
+    N.cylZ(0.0042, 0.003, COLLAR, x, sy(k) + dy, earFront + 0.0015, 10);
+    N.box(0.0048, 0.0008, 0.0004, MAT.black, x, sy(k) + dy, earFront + 0.0032);
+  } });
+  const amber = new THREE.MeshStandardMaterial({ color: 0x3a2508, roughness: 0.3 }); amber.name = 'DGX fault LED lens';
+  inRack.forEach(k => {
+    const [power, uid, fault] = controls.dy;
+    for (const [dy, r] of [[power, 0.0046], [uid, 0.004]]) {
+      N.cylZ(r, 0.002, MAT.black, controls.x, sy(k) + dy, earFront + 0.001, 16);                // the button's dark collar
+      N.cylZ(r - 0.001, 0.002, COLLAR, controls.x, sy(k) + dy, earFront + 0.0025, 16);          // the button
+    }
+    N.box(0.0042, 0.0042, 0.002, amber, controls.x, sy(k) + fault, earFront + 0.001);           // fault LED, dark
+  });
+  const bz = front + 0.0075, bzFront = bz + 0.006;
   // Instanced so the plate keeps its UVs (Builder geometry drops them).
-  const plates = new THREE.InstancedMesh(new THREE.BoxGeometry(DGX_RACK.bezel.w, DGX_RACK.bezel.h, 0.012), [side, side, side, side, foam, side], inRack.length);
+  const plates = new THREE.InstancedMesh(new THREE.BoxGeometry(BZ.w, BZ.h, 0.012), [side, side, side, side, foam, side], inRack.length);
   inRack.forEach((k, n) => plates.setMatrixAt(n, mtx(0, sy(k), bz)));
   plates.castShadow = plates.receiveShadow = true; scene.add(plates);
-  inRack.forEach(k => {
-    const { handle: hd, panel: pn } = DGX_RACK;
-    for (const x of hd.x) {
-      rbox(N, hd.w, hd.h, 0.012, COLLAR, x, sy(k) + hd.dy, bzFront + 0.007, { r: 0.35 });
-      for (const dy of hd.standoffDy) N.box(0.01, 0.012, 0.008, MAT.darkSteel, x, sy(k) + hd.dy + dy, bzFront + 0.002);
-    }
-    rbox(N, pn.w, pn.h, 0.004, MAT.black, pn.x, sy(k) + pn.dy, bzFront + 0.0022, { r: 0.3 });
-    N.cylZ(0.0055, 0.004, COLLAR, pn.x, sy(k) + pn.dy + pn.buttonsDy[0], bzFront + 0.0048, 16);   // power button
-    N.cylZ(0.0045, 0.004, COLLAR, pn.x, sy(k) + pn.dy + pn.buttonsDy[1], bzFront + 0.0048, 16);   // ID button
-    N.box(0.005, 0.005, 0.002, new THREE.MeshStandardMaterial({ color: 0x3a2508, roughness: 0.3 }), pn.x, sy(k) + pn.dy + pn.buttonsDy[2], bzFront + 0.0048); // fault LED, dark
-  });
+  // the logo strip: a radiused plate proud of the foam (an extruded rounded rectangle; RoundedBoxGeometry rounds by the thickness)
+  const stripShape = new THREE.Shape(), hw = logo.w / 2, hh = logo.h / 2, r = logo.r;
+  stripShape.moveTo(-hw + r, -hh); stripShape.lineTo(hw - r, -hh); stripShape.quadraticCurveTo(hw, -hh, hw, -hh + r); stripShape.lineTo(hw, hh - r);
+  stripShape.quadraticCurveTo(hw, hh, hw - r, hh); stripShape.lineTo(-hw + r, hh); stripShape.quadraticCurveTo(-hw, hh, -hw, hh - r); stripShape.lineTo(-hw, -hh + r);
+  stripShape.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+  const stripGeo = new THREE.ExtrudeGeometry(stripShape, { depth: 0.003, bevelEnabled: false, curveSegments: 4 });
+  inRack.forEach(k => N.addM(stripGeo, stripMat, new THREE.Matrix4().makeTranslation(logo.x, sy(k), bzFront - 0.0005)));
   // Rear supplies: a pull handle proud of each of the six bays.
-  inRack.forEach(k => { for (let i = 0; i < 6; i++) rbox(N, 0.034, 0.006, 0.012, MAT.galv, 0.185 - i * 0.0705 - 0.005, sy(k) - SU * 0.49 + 0.012, ZF - 0.07 - sd - 0.006, { r: 0.4 }); });
-  // management switch and blanking above
-  const topY = sy(3) + SU / 2 + 0.01;
+  inRack.forEach(k => { for (let i = 0; i < 6; i++) rbox(N, 0.034, 0.006, 0.012, MAT.galv, 0.185 - i * 0.0705 - 0.005, sy(k) - SU * 0.49 + 0.012, RZ.rear - 0.006, { r: 0.4 }); });
+  // the management switch right above the top server; blanking panels in every unused unit (NVIDIA: "install blanking panels in
+  // each unused RU position"): a cable manager and panels above the switch, panels under the servers and in the 3U airflow gap
+  const mgY = dgxMgmtY(), topY = mgY - U / 2;
   const mg = trayTex('mgmt');
   const mgm = new THREE.Mesh(new THREE.BoxGeometry(sw, U * 0.94, 0.5), [side, side, side, side, new THREE.MeshStandardMaterial({ map: mg, roughness: 0.5, metalness: 0.35 }), side]);
-  mgm.position.set(0, topY + U / 2, ZF - 0.07 - 0.25); scene.add(mgm);
-  blanking(scene, N, topY + U, H - 0.05, ZF - 0.07 + 0.001, sw);
-  mgmtHardware(N, topY + U / 2, ZF - 0.07, !quality.mobile);
+  mgm.position.set(0, mgY, front - 0.25); scene.add(mgm);
+  blanking(scene, N, topY + U, H - 0.05, front + 0.001, sw);
+  for (const [u0, u1] of [[1, DGX_RACK.units[0]], [DGX_RACK.units[1] + 8, DGX_RACK.units[2]]]) blanking(scene, N, dgxUnitY(u0), dgxUnitY(u1), front + 0.001, sw, { brush: false });
+  mgmtHardware(N, mgY, front, !quality.mobile);
 
-  // The pulled server, lid off and its near wall cut low, laid out like the server level (tray.js DGX, 10 cm units
-  // scaled to the 0.84 m chassis): twelve fan modules over eight drives at the front, the GPU tray on top with eight
-  // heat sinks and four NVSwitch sinks, the motherboard tray under it (CPUs, 32 DIMMs, two network modules), six
-  // supplies across the bottom of the rear and the midplane behind the fans.
-  // The pulled server is the server level's own hardware: compute-blender.js seats the tray GLB (the file the server level
-  // shows, 0.9 m deep as DGX.D draws it - the closed chassis are 0.84) at scene.userData.pulledTray, so nothing of the server
-  // itself is drawn here. What stays is what belongs to the rack - the slide rails - and the fans' spinning rotors.
+  // The pulled server, lid off and its near wall cut low, laid out like the server level (tray.js DGX, 10 cm units): twelve fan
+  // modules over eight drives at the front, the GPU tray on top with eight heat sinks and four NVSwitch sinks, the motherboard
+  // tray under it (CPUs, 32 DIMMs, two network modules), six supplies across the bottom of the rear and the midplane behind
+  // the fans. It is the server level's own hardware: compute-blender.js seats the tray GLB (0.9 m deep as DGX.D draws it,
+  // within 3 mm of the closed chassis' 0.897) at scene.userData.pulledTray, so nothing of the server itself is drawn here.
+  // What stays is what belongs to the rack - the slide rails - and the fans' spinning rotors.
   const psd = DGX.D * 0.1, kz = psd / DGX.D;
-  const py = sy(PULLED), pz = ZF - 0.07 - psd / 2 + out, yb = py - SU / 2;
+  const py = sy(PULLED), pz = front - psd / 2 + out, yb = py - SU / 2;
   scene.userData.pulledTray = { x: 0, floor: yb, z: pz, width: sw, depth: psd, front: ZF, accel: model.accel.id };   // the pulled server's frame in the rack (compute-blender.js, tools/tray-overlay.mjs)
   const tx = x => x * 0.1, ty = y => yb + y * 0.1, tz = z => pz + z * kz;
   const pulled = new Builder();
@@ -545,44 +583,59 @@ function buildHGX({ quality, model, state }) {
   fans.mesh.userData.computeDynamic = 'rotor';
   scene.add(fans.mesh);
 
-  // rear: two 0U vertical power strips and 24 C19-C20 cords (six supplies per
-  // server, three from each strip) plugged into the supplies across the bottom
-  // of each server's rear panel. Supply inlet positions follow serverRearTex().
-  const pduX = [-0.22, 0.22], pduZ = ZB + 0.105, pTop = sy(3) + SU / 2, pBot = sy(0) - SU / 2;
-  const psuX = i => 0.1598 - 0.0705 * i, psuY = k => sy(k) - 0.147, psuZ = ZF - 0.07 - sd - 0.0105;
+  // ---------- power: two horizontal strips near the top, the cords up the side channels ----------
+  // NVIDIA's DGX SuperPOD H100 white-space guide: "Horizontal rPDUs are typically placed near the top of the rack", and the
+  // 800 mm cabinet it recommends for "rPDU placement" and "service clearance to the rear of the systems". Two 2U strips on the
+  // rear rails, outlets facing the rear: A (dgx-h100-layout.js pdu.units) takes the three supplies on the left half of every
+  // server (-x, seen from the front), B the three on the right. Each cord leaves its supply's C20 inlet (supply positions
+  // follow serverRearTex()), turns out behind the chassis to the side channel the wider cabinet leaves outboard of the
+  // 19-inch rails, rises there in a lane of its own (lower servers nearer the strips' face, so no cord crosses another) and
+  // runs in behind its strip to its outlet. The pulled server's six cords are unplugged and not drawn. Lanes, outlet order
+  // and routing are representative ('h100-pdu-cords').
+  const PDU = DGX_RACK.pdu, pduH = PDU.U * U * 0.97, faceZ = RZ.rearRail - 0.004;          // the outlet face, just behind the rear rails
+  const outletX = Array.from({ length: PDU.outlets }, (_, i) => -0.165 + i * 0.03);
+  const psuX = i => 0.1598 - 0.0705 * i, psuY = k => sy(k) - 0.147, psuZ = RZ.rear - 0.0105;
+  const chX = X - 0.07, laneZ = L => faceZ - 0.031 - L * 0.0095, backZ = j => RZ.rear - 0.03 - j * 0.0095, inputX = 0.2;
   const PDUBODY = new THREE.MeshStandardMaterial({ color: 0x454b53, roughness: 0.46, metalness: 0.45 }); PDUBODY.name = 'PDU extrusion';
   const PLUG = new THREE.MeshStandardMaterial({ color: 0x121316, roughness: 0.55, metalness: 0.05 }); PLUG.name = 'Molded C19/C20 plug';
-  const outletFace = new THREE.MeshStandardMaterial({ map: pduTex(8), roughness: 0.55, metalness: 0.3 });
-  const cordEnds = [];
-  pduX.forEach((x, side) => {
-    const inward = -Math.sign(x);
-    const faces = [PDUBODY, PDUBODY, PDUBODY, PDUBODY, PDUBODY, PDUBODY]; faces[inward > 0 ? 0 : 1] = outletFace;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.055, pTop - pBot, 0.055), faces);
-    body.position.set(x, (pTop + pBot) / 2, pduZ); body.castShadow = body.receiveShadow = true; scene.add(body);
-    // input head: breaker block with toggles and a small meter window
-    rbox(N, 0.06, 0.07, 0.06, PDUBODY, x, pTop + 0.035, pduZ, { r: 0.12 });
-    for (const dy of [0.012, 0.042]) N.box(0.008, 0.014, 0.01, MAT.white, x + inward * 0.031, pTop + dy, pduZ);
-    N.box(0.003, 0.014, 0.03, glowMat('#6fc3e0', 0.3), x + inward * 0.031, pTop + 0.027, pduZ + 0.008);
-    N.cyl(0.014, 0.02, GLAND, x, pTop + 0.078, pduZ, 12);
-    [0, 1, 3].forEach(k => [0, 1, 2].forEach(o => {
-      const oy = sy(k) - 0.035 + o * 0.035, px = x + inward * 0.036, psu = side ? o : 3 + o;
-      N.box(0.022, 0.026, 0.03, PLUG, px, oy, pduZ);                                          // cord's C20 plug in a C19 strip outlet
-      N.box(0.03, 0.03, 0.022, PLUG, psuX(psu), psuY(k), psuZ);                                 // cord's C19 connector on the supply's C20 inlet
-      bundle(N, [px + inward * 0.012, oy, pduZ], [psuX(psu), psuY(k), psuZ - 0.01], { n: 1, r: 0.0042, sag: 0.05 + o * 0.012, mats: [MAT.black], seed: k * 7 + o + side * 3, seg: 6 });
-      if (o === 1) cordEnds.push({ k, from: [px + inward * 0.012, oy, pduZ], to: [psuX(psu), psuY(k), psuZ - 0.01] });
+  const CORD = MAT.black.clone(); CORD.name = 'C19/C20 power cord jacket';
+  const cordPath = points => { const c = new THREE.CurvePath(), v = managedRoute(points, 0.02).map(p => new THREE.Vector3(...p)); for (let i = 1; i < v.length; i++) c.add(new THREE.LineCurve3(v[i - 1], v[i])); return c; };
+  const strips = [{ id: 'A', s: -1, psus: [3, 4, 5] }, { id: 'B', s: 1, psus: [2, 1, 0] }];   // each side's supplies, nearest its channel first
+  const cordFlows = [], feeds = [];
+  for (const { id, s, psus } of strips) {
+    const yP = dgxPduY(id), yOut = yP - 0.008, yIn = yP + 0.022;
+    const face = new THREE.MeshStandardMaterial({ map: pduTex(outletX, s > 0), roughness: 0.55, metalness: 0.3 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.44, pduH, PDU.depth), [PDUBODY, PDUBODY, PDUBODY, PDUBODY, PDUBODY, face]);
+    body.position.set(0, yP, faceZ + PDU.depth / 2); body.castShadow = body.receiveShadow = true; scene.add(body);
+    for (const e of [-1, 1]) N.box(0.025, pduH, 0.004, PDUBODY, e * 0.2325, yP, faceZ - 0.002);                // mounting ears on the rear rails
+    N.cylZ(0.014, 0.02, GLAND, s * inputX, yIn, faceZ - 0.01, 12);                                              // input cord grip
+    // outlets in order of distance from this side's channel: the cord in the lane nearest the face takes the nearest one
+    const outlets = [...outletX].sort((p, q) => Math.abs(s * chX - p) - Math.abs(s * chX - q));
+    inRack.forEach((k, n) => psus.forEach((psu, j) => {
+      const L = n * 3 + j, zL = laneZ(L), ox = outlets[L];
+      const px = psuX(psu), y0 = psuY(k), yj = y0 + j * 0.0095;
+      N.box(0.03, 0.03, 0.022, PLUG, px, y0, psuZ);                                                             // the cord's C19 on the supply's C20 inlet
+      N.box(0.022, 0.026, 0.03, PLUG, ox, yOut, faceZ - 0.015);                                                 // its C20 in a C19 strip outlet
+      // outlet -> back behind the strip -> out to the channel -> down its lane -> back behind the chassis -> along to the supply -> inlet
+      const pts = [[ox, yOut, faceZ - 0.03], [ox, yOut, zL], [s * chX, yOut, zL], [s * chX, yj, zL], [s * chX, yj, backZ(j)], [px, yj, backZ(j)], [px, y0, psuZ - 0.04], [px, y0, psuZ - 0.011]];
+      N.addM(new THREE.TubeGeometry(cordPath(pts), 64, 0.0042, 6, false), CORD, new THREE.Matrix4());
+      if (j === 1) cordFlows.push(pts);
     }));
-  });
-  // feed from the busway above to the top of each strip
-  busway(scene, S, N, pduX.map(x => x * 0.5), glowMat('#ff8a3d', 0.9), H);
-  pduX.forEach(x => { N.strut([x * 0.5, TAP.glandY, -0.25], [x * 0.5, H + 0.02, -0.25], 0.012, MAT.black, 8); N.strut([x * 0.5, H, -0.25], [x, pTop + 0.085, pduZ], 0.012, MAT.black, 8); });
+    // the strip's feed: down from its busway tap through the roof grommet, in behind the strip to its input grip
+    const tap = s * inputX, feed = [[tap, TAP.glandY, -0.25], [tap, H + 0.02, -0.25], [tap, yIn, -0.25], [tap, yIn, faceZ - 0.02]];
+    N.strut(feed[0], feed[1], 0.012, MAT.black, 8);
+    N.addM(new THREE.TubeGeometry(cordPath(feed.slice(1)), 24, 0.012, 8, false), MAT.black, new THREE.Matrix4());
+    feeds.push({ feed, along: [[tap, yIn, faceZ + 0.04], [-tap, yIn, faceZ + 0.04]] });
+  }
+  busway(scene, S, N, [-inputX, inputX], glowMat('#ff8a3d', 0.9), H);
   // data: fiber from each server's rear cages up the back to the runway
   const fx = 0.12, fz = ZB + 0.06;
   S.box(RACK_RUNWAY.width,.03,RACK_RUNWAY.length,MAT.yellowTray,RACK_RUNWAY.x,RACK_RUNWAY.floorY,0); for(const side of [-1,1]) S.box(.012,.1,RACK_RUNWAY.length,MAT.yellowTray,RACK_RUNWAY.x+side*.14,3.66,0);
   scene.add(S.build()); scene.add(N.build({ cast: false }));
 
   // ---------- flows ----------
-  pduX.forEach(x => flows.push(flow([[x * 0.5, TAP.glandY, -0.25], [x * 0.5, H + 0.02, -0.25], [x, pTop + 0.085, pduZ], [x, pBot, pduZ]], 'lv', { count: 16, speed: 0.35, size: 0.012, trailR: 0.004, audit: { through: true, why: 'current inside the drawn feed cord: down from the busway tap, through its grommet in the top cap, into the strip head and down the strip' } })));
-  cordEnds.forEach(({ from, to }) => flows.push(flow([from, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2 - 0.04, (from[2] + to[2]) / 2], to], 'lv', { count: 3, speed: 0.2, size: 0.009, trail: false, audit: { through: true, why: 'current inside the drawn C19/C20 cord from the strip outlet to the supply inlet' } })));
+  for (const { feed, along } of feeds) flows.push(flow([...feed, ...along], 'lv', { count: 16, speed: 0.35, size: 0.012, trailR: 0.004, audit: { through: true, why: 'current inside the drawn feed cord: down from the busway tap, through its grommet in the roof, into the strip\'s input grip and along the strip' } }));
+  cordFlows.forEach(pts => flows.push(flow(managedRoute(pts, 0.02), 'lv', { count: 4, speed: 0.2, size: 0.009, trail: false, audit: { through: true, why: 'current inside the drawn C19/C20 cord from the strip outlet down the side channel to the supply inlet' } })));
   // 54 V forward along the floor copper under the motherboard tray, up the midplane into the GPU tray: the server level's own routes
   // (tray.js dgxPowerRoute), in the rack's meters at the pulled server's frame
   const atServer = ([x, y, z]) => [tx(x), ty(y), tz(z)], audit = dgxFlowAudit();
@@ -593,7 +646,7 @@ function buildHGX({ quality, model, state }) {
   // heat: cold air in the front of every server, hot air out the back
   // each closed server's air carries all of that server's heat; in the pulled one, each GPU sink's air its GPU's
   const serverW = model.rack.kw * 1000 / (model.accel.gpusPerRack / 8);
-  [0, 1, 3].forEach(k => { for (const x of [-0.14, 0, 0.14]) for (const dy of [-0.08, 0.08]) {
+  inRack.forEach(k => { for (const x of [-0.14, 0, 0.14]) for (const dy of [-0.08, 0.08]) {
     heatFlows.push(tagHeat(flow([[x, sy(k) + dy, ZF + 0.8], [x, sy(k) + dy, ZF]], 'cool', { count: 3, speed: 0.4, size: 0.02, k: 2.0, opacity: 0.8, trail: false }), `server-${k}-air`, serverW, 'carrier'));
     heatFlows.push(tagHeat(flow([[x, sy(k) + dy, ZB], [x * 1.3, sy(k) + dy + 0.1, ZB - 0.8]], 'air', { count: 3, speed: 0.45, size: 0.024, k: 2.4, opacity: 0.9, trail: false }), `server-${k}-air`, serverW, 'carrier'));
   } });
@@ -602,18 +655,16 @@ function buildHGX({ quality, model, state }) {
   [flows, dataFlows, heatFlows].forEach(list => list.forEach(f => scene.add(f.group)));
 
   // ---------- activity: status LEDs and warm exhaust shimmer (all four servers are air-cooled) ----------
-  const ledStep = quality.mobile ? 2 : 1;
   const ledItems = [], portLeds = [];
-  // Front: power LED (solid green when on) and the ID button's blue LED, which
-  // only some servers show, as an operator locating one would see. Rear: each
-  // supply's status light.
+  // Front, on the right ear: the power button's status LED (solid green when on) and the UID button's blue LED, which only
+  // some servers show, as an operator locating one would see. Rear: each supply's status light.
   inRack.forEach((k, i) => {
-    ledItems.push({ p: [0.155, sy(k) + SU * 0.3 + 0.024, bzFront + 0.0075], color: '#5cf29a', rate: 0 });
-    if (i === 1) ledItems.push({ p: [0.155, sy(k) + SU * 0.3, bzFront + 0.0075], color: '#4aa8ff', rate: 0.5, duty: 0.5 });
-    if (!quality.mobile) for (let s = 0; s < 6; s++) ledItems.push({ p: [0.2 - s * 0.0705 - 0.03, sy(k) - SU * 0.49 + 0.0165, ZF - 0.07 - sd - 0.003], color: '#5cf29a', rate: 0 });
+    ledItems.push({ p: [controls.x, sy(k) + controls.dy[0], earFront + 0.0045], color: '#5cf29a', rate: 0 });
+    if (i === 1) ledItems.push({ p: [controls.x, sy(k) + controls.dy[1], earFront + 0.0045], color: '#4aa8ff', rate: 0.5, duty: 0.5 });
+    if (!quality.mobile) for (let s = 0; s < 6; s++) ledItems.push({ p: [0.2 - s * 0.0705 - 0.03, sy(k) - SU * 0.49 + 0.0165, RZ.rear - 0.003], color: '#5cf29a', rate: 0 });
   });
-  for (let b = 0; b < 4; b++) portLeds.push({ p: [-0.22 + (140 + b * 170 + 64) / 1024 * 0.44, topY + U / 2 + U * 0.36, ZF - 0.067], color: '#5cf29a', rate: 1.3 + b * 0.37, duty: 0.35 });
-  const leds = blinkers(ledItems, { size: 0.008 }), links = blinkers(portLeds, { size: 0.0032 });
+  for (let b = 0; b < 4; b++) portLeds.push({ p: [-0.22 + (140 + b * 170 + 64) / 1024 * 0.44, mgY + U * 0.36, front + 0.003], color: '#5cf29a', rate: 1.3 + b * 0.37, duty: 0.35 });
+  const leds = blinkers(ledItems, { size: 0.006 }), links = blinkers(portLeds, { size: 0.0032 });
   scene.add(links.mesh);
   scene.add(leds.mesh);
   const haze = plumes(
@@ -622,30 +673,33 @@ function buildHGX({ quality, model, state }) {
   );
   scene.add(haze.points);
 
-  const srv = { pos: [0.2, py + 0.12, pz + 0.3], view: { pos: [0.7, 1.9, 1.8], target: [0, py, pz] } };
+  // part views framed from the pulled server, so they follow it when the elevation moves
+  const srv = { pos: [0.2, py + 0.12, pz + 0.3], view: { pos: [0.7, py + 0.843, pz + 0.785], target: [0, py, pz] } };
   // The power layer's glow (src/power-glow.js): each closed server on its rear face (the camera's side) by its share
   // of the rack, and inside the pulled server its GPUs, NVSwitches, CPUs and supplies on the server level's watts.
   const PW = PART_W.dgxH100, A_ = model.accel, PD = [];
-  inRack.forEach(k => PD.push({ id: `server-${k}`, part: 'servers', watts: model.rack.kw * 1000 / (A_.gpusPerRack / 8), at: [0, sy(k), ZF - 0.07 - sd - 0.004], size: [sw, SU * 0.94], normal: [0, 0, -1], margin: 0.01, fill: 0.04 }));
+  inRack.forEach(k => PD.push({ id: `server-${k}`, part: 'servers', watts: model.rack.kw * 1000 / (A_.gpusPerRack / 8), at: [0, sy(k), RZ.rear - 0.004], size: [sw, SU * 0.94], normal: [0, 0, -1], margin: 0.01, fill: 0.04 }));
   for (const z of DGX.gpuZ) for (const x of DGX.gpuX) PD.push({ id: `pulled-gpu-${x}-${z}`, part: 'servers', watts: A_.gpuW, volt: 'core', at: [tx(x), ty(DGX.gy) + 0.0006, tz(z)], size: [0.09, 1.4 * kz] });
   for (const x of DGX.swX) PD.push({ id: `pulled-nvswitch-${x}`, part: 'servers', watts: PW.nvswitch, at: [tx(x), ty(DGX.gy) + 0.0006, tz(DGX.swZ)], size: [0.09, 1.1 * kz] });
   for (const x of DGX.cpuX) PD.push({ id: `pulled-cpu-${x}`, part: 'servers', watts: PW.cpu, volt: 'core', at: [tx(x), ty(DGX.my) + 0.0006, tz(DGX.cpuZ)], size: [0.074, 0.7 * kz] });
   for (let i = 0; i < 6; i++) PD.push({ id: `pulled-psu-${i}`, part: 'psus', watts: PW.psuLoss, volt: 'lv', at: [tx(DGX.psuX(i)), yb + 0.0065, tz(DGX.ZB + 1.22)], size: [0.068, 2.4 * kz] });
+  const yA = dgxPduY('A'), yB = dgxPduY('B'), ribbonZ = (laneZ(0) + laneZ(8)) / 2, mgrZ = ZB + 0.535 - 0.575;   // mgrZ: the fiber managers, behind the rear (rack-optics.js)
   return {
     powerDraw: PD,
-    // the server's model name on each closed server's bezel, upper left, text only (package-marks.js etch style)
-    printSpots: [etch('DGX H100 bezel name', 'DGX H100', [.1, .02], inRack.map(k => ({ from: [-.12, sy(k) + SU * 0.3, ZF + 1], dir: [0, 0, -1] })), { ink: '#d5dbe2' })],
+    // the NVIDIA wordmark up the logo strip of each closed server's bezel, reading top to bottom as on NVIDIA's figure (text
+    // only, package-marks.js etch style; the eye mark above it is not drawn)
+    printSpots: [etch('DGX H100 bezel wordmark', 'NVIDIA', [logo.print.length, logo.print.height], inRack.map(k => ({ from: [logo.x, sy(k) + logo.print.dy, ZF + 1], dir: [0, 0, -1], roll: -Math.PI / 2 })), { ink: '#776f5c' })],
     scene, flows,
     camera: { pos: [3.1, 2.3, -3.7], target: [0, 1.0, -0.1], near: 0.01, far: 200, min: 0.4, max: 9 },
     hotspots: {
-      feed: { pos: [0.12, 3.03, -0.165], view: { pos: [1.2, 3.1, 1.0], target: [0, 2.7, -0.25] } },
-      // From the rear on the far side, so the strip's outlet face (it faces
-      // into the rack) and its plugged cords are in view, not its blank back.
-      pdu: { pos: [pduX[1] - 0.03, sy(1) + 0.1, pduZ], view: componentView([pduX[1] - 0.03, sy(1) + 0.05, pduZ], [-0.62, 0.2, -0.72], [0.22, 0.62, 0.22]) },
+      feed: { pos: [inputX, 3.03, -0.165], view: { pos: [1.2, 3.1, 1.0], target: [0, 2.7, -0.25] } },
+      // From the rear, so both strips' outlet faces and their plugged cords are in view; between the two fiber managers
+      pdu: { pos: [0.1, yB, faceZ - 0.01], view: componentView([0, (yA + yB) / 2, faceZ - 0.05], [0.15, 0.22, -0.95], [0.5, 0.25, 0.3]) },
       servers: srv,
-      psus: { pos: [tx(DGX.psuX(4)), ty(DGX.psuY + 0.2), pz - psd / 2 + 0.03], view: { pos: [0.9, 1.5, -0.9], target: [0, yb, pz - 0.4] } },
-      cabling: { pos: [pduX[0] * 0.7, sy(0), ZB + 0.15], view: { pos: [-0.8, 0.9, -1.5], target: [0, 0.6, ZB] } },
-      mgmt: { pos: [0.22, topY + U / 2, ZF - 0.03], view: componentView([0.02, topY + U / 2, ZF - 0.02], [0.32, 0.16, 0.9], [0.5, 0.12, 0.2]) },
+      psus: { pos: [tx(DGX.psuX(4)), ty(DGX.psuY + 0.2), pz - psd / 2 + 0.03], view: { pos: [0.9, yb + 0.621, pz - 1.915], target: [0, yb, pz - 0.4] } },
+      // through the open rear, past the corner post and the fiber manager, onto the left channel's cords
+      cabling: { pos: [-chX, sy(1), ribbonZ], view: { pos: [-0.2, 1.4, -2.0], target: [-0.3, 0.95, -0.35] } },
+      mgmt: { pos: [0.22, mgY, front + 0.04], view: componentView([0.02, mgY, front + 0.05], [0.32, 0.16, 0.9], [0.5, 0.12, 0.2]) },
     },
     dataFlows, heatFlows,
     heatHotspots: {
@@ -654,13 +708,13 @@ function buildHGX({ quality, model, state }) {
       servers: srv,
     },
     dataHotspots: {
-      tp: { pos: [tx(DGX.gpuX[1]), ty(DGX.gy + 1.7), tz(DGX.gpuZ[0])], view: { pos: [0.5, 1.6, 1.5], target: [0, py, pz] } },
+      tp: { pos: [tx(DGX.gpuX[1]), ty(DGX.gy + 1.7), tz(DGX.gpuZ[0])], view: { pos: [0.5, py + 0.543, pz + 0.485], target: [0, py, pz] } },
       servers: srv,
       uplinks: { pos: [fx, H + 0.2, fz], view: { pos: [1.3, 2.9, -1.6], target: [0.2, 2.2, fz] } },
       // The rear cage rows, the combed fiber manager and its patch strip: the
       // scale-out optics this card contrasts with scale-up copper.
-      optical: { pos: [0.259, 1.62, ZB - 0.06], view: componentView([0.02, 1.28, ZB + 0.06], [0.75, 0.3, -0.95], [0.6, 1.0, 0.4]) },
-      mgmt: { pos: [0.22, topY + U / 2, ZF - 0.03], view: componentView([0.02, topY + U / 2, ZF - 0.02], [0.32, 0.16, 0.9], [0.5, 0.12, 0.2]) },
+      optical: { pos: [0.259, 1.62, mgrZ - 0.02], view: componentView([0.02, 1.28, mgrZ + 0.1], [0.75, 0.3, -0.95], [0.6, 1.0, 0.4]) },
+      mgmt: { pos: [0.22, mgY, front + 0.04], view: componentView([0.02, mgY, front + 0.05], [0.32, 0.16, 0.9], [0.5, 0.12, 0.2]) },
     },
     look: LOOK,
     update(t) { leds.update(t); links.update(t); haze.points.visible = state.mode === 'heat'; if (haze.points.visible) haze.update(t); fans.update(t); },

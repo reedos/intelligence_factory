@@ -59,7 +59,7 @@ export function frameCompute(built, kind, accel) {
   const rackSizes = {
     feed: [.55,.7,.45], shelves: [.55,.18,.30], busbar: [.18,1.15,.15],
     spine: [.48,1.15,.22], manifold: [.20,.55,.23], nvswitch: [.48,.12,.85],
-    mgmt: [.52,.10,.22], pdu: [.50,1.2,.22], cabling: [.5,.65,.35],
+    mgmt: [.52,.10,.22], pdu: [.50,.25,.30], cabling: [.3,1.6,.35],
     uplinks: [.48,.75,.40], front: [.6,1.4,.8], rearair: [.65,1.5,.85], psus: [.46,.16,.22],
   };
   const traySizes = {
@@ -95,8 +95,11 @@ export function frameCompute(built, kind, accel) {
       continue;
     }
     if (kind === 'rack' && (id === 'compute' || id === 'servers' || id === 'tp')) {
-      const yb = h100 ? .16+2*(8*.04445+.004) : nvlTrayY(NVL_PULLED, accel)-.04445/2;
-      const z = h100 ? 1.045 : .965;
+      // the DGX H100's pulled server frame comes from the rack (rack.js scene.userData.pulledTray: its elevation follows
+      // dgx-h100-layout.js), 3 cm ahead of its center as before
+      const T = built.scene.userData.pulledTray;
+      const yb = h100 ? T.floor : nvlTrayY(NVL_PULLED, accel)-.04445/2;
+      const z = h100 ? T.z + .03 : .965;
       h.pos = id === 'tp' && !h100 ? [-.11,yb+.06,z-.20] : [.13,yb+(h100 ? .15 : .06),z+.10];
       h.view = componentView([0,yb+(h100 ? .17 : .03),z], [.7,.9,1.1], [.5,h100 ? .37 : .13,.96]);
       continue;
@@ -108,7 +111,8 @@ export function frameCompute(built, kind, accel) {
       continue;
     }
     if (kind === 'rack' && h100 && id === 'psus') {
-      h.view = componentView([.03,1.0,.715], [.7,.6,.15], [.46,.18,.24]);
+      const T = built.scene.userData.pulledTray;   // the pulled server's supplies, under its rear (rack.js)
+      h.view = componentView([.03,T.floor+.121,T.z-.3], [.7,.6,.15], [.46,.18,.24]);
       continue;
     }
     if (kind === 'tray' && accel === 'rubin' && id === 'c2c') {

@@ -19,7 +19,7 @@ const assetKey = (kind, model) => `compute-${kind}-${variant(kind, model)}`;
 
 async function load(key) {
   if (cache.has(key)) return;
-  if (!pending.has(key)) pending.set(key, gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${key}.glb?v=r11braid`)
+  if (!pending.has(key)) pending.set(key, gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${key}.glb?v=r12h100`)
     .then(gltf => { cache.set(key, gltf.scene); pending.delete(key); })
     .catch(error => { pending.delete(key); throw error; }));
   await pending.get(key);
@@ -42,7 +42,7 @@ const contactTextures = new Map();
 function loadContact(model) {
   const key = CONTACT[model.accel.id];
   if (!key || typeof Image === 'undefined') return null;   // unit tests: no image decoding
-  if (!contactTextures.has(key)) contactTextures.set(key, new THREE.TextureLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${key}.png?v=cs1`)
+  if (!contactTextures.has(key)) contactTextures.set(key, new THREE.TextureLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${key}.png?v=cs2`)
     .then(texture => { texture.colorSpace = THREE.NoColorSpace; texture.anisotropy = 4; contactTextures.set(key, texture); return texture; })
     .catch(() => { contactTextures.delete(key); return null; }));
   return contactTextures.get(key);

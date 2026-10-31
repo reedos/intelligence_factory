@@ -21,18 +21,50 @@ const opts = (scenario: any = {}) => ({ quality: { mobile: true, shadows: false,
 
 describe('the hall draws the slice hall-slice.js says it does, in every scenario', () => {
   for (const scenario of [{}, { accel: 'h100', cooling: 'air' }, { accel: 'rubin', power: 'dc800' }, { meterMW: 1000 }] as any[]) it(`${scenario.accel ?? 'gb200'}${scenario.power ? ' ' + scenario.power : ''}${scenario.meterMW ? ' ' + scenario.meterMW + ' MW' : ''}`, () => {
-    const d = hall.build(opts(scenario)).scene.userData.hallSlice, H = S.HALL_SLICE;
-    expect(d.racks).toBe(H.racks); expect(d.racks).toBe(192);
-    expect(d.cdus).toBe(H.cdus); expect(d.cdus).toBe(24);
+    const model = compute({ ...DEFAULT_SCENARIO, ...scenario }), h100 = model.accel.id === 'h100';
+    const d = hall.build(opts(scenario)).scene.userData.hallSlice, H = S.hallSliceFor(model.accel);
+    // NVL72: 192 racks, a coolant unit per group of eight; DGX H100 (10/31/2026): 144 racks in 800 mm cabinets, three groups a
+    // row, an in-row cooler per pair of racks plus a spare at each row's end
+    expect(H).toBe(h100 ? S.H100_SLICE : S.HALL_SLICE);
+    expect(d.racks).toBe(H.racks); expect(d.racks).toBe(h100 ? 144 : 192);
+    expect(d.cdus).toBe(H.cdus); expect(d.cdus).toBe(h100 ? 78 : 24);
     // the power room: twelve power blocks, the A side (10/30/2026 hardware audit): 24 UPS modules (or SSTs), 48 switchgear
     // sections, 96 battery cabinets and 12 unit substations for ≈25 MW of racks; a busway run a side over every group
     expect(d.ups).toBe(H.ups); expect(d.ups).toBe(24);
     expect(d.rows).toBe(H.rows); expect(d.switchgear).toBe(H.switchgear); expect(d.switchgear).toBe(48);
     expect(d.unitSubs).toBe(H.unitSubs); expect(d.unitSubs).toBe(12);
-    expect(d.batteries).toBe(H.batteries); expect(d.blocks * H.racksPerBlock).toBe(H.racks);
-    expect(d.busRuns).toBe(H.busRuns); expect(d.busRuns).toBe(48);
+    expect(d.batteries).toBe(H.batteries);
+    if (h100) expect(d.blocks * H.racksPerBlock).toBeGreaterThanOrEqual(H.racks); else expect(d.blocks * H.racksPerBlock).toBe(H.racks);
+    expect(d.busRuns).toBe(H.busRuns); expect(d.busRuns).toBe(h100 ? 36 : 48);
     expect(d.whipsPerRack).toBe(2 * H.whipsPerSide(compute({ ...DEFAULT_SCENARIO, ...scenario }).accel));
   }, 60000);
+});
+
+describe('the DGX H100 hall: 800 mm cabinets and in-row coolers that carry the load (10/31/2026, hall audit H23)', () => {
+  const model = compute({ ...DEFAULT_SCENARIO, accel: 'h100', cooling: 'air' } as any);
+  it('every row is three groups of eight 0.8 x 1.2 m racks with a 0.6 m cooler ahead of each pair and one at the end', async () => {
+    const G = await import('./dgx-h100-layout.js'), b = hall.build(opts({ accel: 'h100', cooling: 'air' })), d = b.scene.userData.hallSlice, P = b.scene.userData.hallPlan;
+    expect([d.rackWidth, d.rackDepth]).toEqual([G.DGX_RACK.cabinet.W, G.DGX_RACK.cabinet.D]);   // the rack level's cabinet
+    expect(d.coolersPerRow).toBe(13);
+    // the row ends clear of the leaf rack and the fan wall's face (x 23.36): one fewer group than the NVL72 rows
+    expect(P.rowX1 + 0.75).toBeLessThan(23.36 - 1.5);
+    // aisles: NVIDIA's guide asks a cold aisle of at least 48 in (1.22 m); the hot aisles keep at least 1 m
+    const z = P.rows.map((r: any) => r.z);
+    for (let i = 0; i < z.length - 1; i++) expect(Math.abs(z[i + 1] - z[i]) - P.rackDepth).toBeGreaterThan(i % 2 ? 1.22 : 1.0);
+  }, 60000);
+  it('the in-row coolers cover the racks: N+1 a row at the model\'s rack power, and an aisle\'s 26 cover NVIDIA\'s 40.8 kW racks', () => {
+    const H = S.H100_SLICE, racksPerRow = H.groups * H.racksPerGroup, perRow = H.coolersPerRow;
+    expect(H.coolerKW).toBe(79.4);                                                       // Delta RowCool CW-95 at 12 °C water (delta-rowcool-cw)
+    expect((perRow - 1) * H.coolerKW).toBeGreaterThanOrEqual(racksPerRow * model.rack.kw);   // twelve carry the row
+    expect((perRow - 2) * H.coolerKW).toBeLessThan(racksPerRow * model.rack.kw);             // so the thirteenth is the spare
+    expect(2 * perRow * H.coolerKW).toBeGreaterThanOrEqual(2 * racksPerRow * 40.8);           // a contained aisle at NVIDIA's maximum
+    // the card quotes the unit and the drawn count, and the campus count uses the same unit and spare rule
+    const card = content(model).PARTS.hall.find((p: any) => p.id === 'inrow');
+    expect(card.specs.find((r: string[]) => r[0] === 'Capacity')[1]).toContain('79.4 kW');
+    expect(card.specs.find((r: string[]) => r[0] === 'In the hall drawn')[1]).toContain(`${perRow} a row`);
+    const n = Math.ceil(model.IT_MW * 1000 / 79.4 - 1e-9);
+    expect(model.layout.airUnits).toBe(n + Math.ceil(n / 12));
+  });
 });
 
 describe('hall cards never put a model count over "here"', () => {
@@ -40,7 +72,7 @@ describe('hall cards never put a model count over "here"', () => {
   const fixes = [{}, { accel: 'h100', cooling: 'air' }, { accel: 'gb300', meterMW: 1000 }, { accel: 'rubin', power: 'dc800' }, { meterMW: 40 }] as any[];
   for (const scenario of fixes) it(`${JSON.stringify(scenario)}: the level says what it shows, and each facility count says what it covers`, () => {
     const M = model(scenario), C = content(M), hallScene: any = C.SCENES.find((s: any) => s.id === 'hall');
-    expect(hallScene.intro).toContain('Shown: a representative hall of 192 racks in six rows');
+    expect(hallScene.intro).toContain(`Shown: a representative hall of ${M.accel.id === 'h100' ? 144 : 192} racks in six rows`);
     for (const parts of [C.PARTS.hall, C.PARTS_HEAT.hall]) for (const p of parts) for (const row of p.specs || []) {
       const [label, value] = row as string[];
       if (/\bhere\b/.test(label) && /^≈?\d/.test(String(value))) throw new Error(`${p.id}: "${label}" quotes ${value} as if it were drawn here`);

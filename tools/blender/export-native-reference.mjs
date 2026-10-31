@@ -98,16 +98,18 @@ if (process.argv.includes('--optics')) {
 }
 if (process.argv.includes('--hall')) {
   // The rack faces the data hall draws (build-hall-finish.py: NVL_FACE, H100_FACE), from the same records the rack level and
-  // hall.js build from: nvl72-layout.js (rows, pitch, cabinet size), dgx-h100-layout.js (DGX_RACK: chassis, bezel, handles,
-  // panel) and hall-rack-face.js (the face plane). Meters, rack frame, front +z. hall-rack-face.test.ts keeps this file and the
-  // GLB in step with them.
+  // hall.js build from: nvl72-layout.js (rows, pitch, cabinet size), dgx-h100-layout.js (DGX_RACK: cabinet, chassis, ears,
+  // bezel, logo strip, controls) and hall-rack-face.js (the face planes). Meters, rack frame, front +z. hall-rack-face.test.ts
+  // keeps this file and the GLB in step with them. `inrow` is the DGX H100 hall's in-row cooler (hall-slice.js H100_SLICE:
+  // Delta RowCool CW-95, 600 x 1,090 x 2,000 mm), under a containment filler up to the racks' 2.3 m.
   try {
     const L = await server.ssrLoadModule('/src/scenes/nvl72-layout.js'), G = await server.ssrLoadModule('/src/scenes/dgx-h100-layout.js'),
-      F = await server.ssrLoadModule('/src/scenes/hall-rack-face.js');
+      F = await server.ssrLoadModule('/src/scenes/hall-rack-face.js'), HS = await server.ssrLoadModule('/src/scenes/hall-slice.js');
     await fs.writeFile(path.join(referenceDirectory, 'hall-layout.json'), JSON.stringify({ unit: 1,
       rack: L.RACK, face: F.FACE,
       nvl: { pitch: L.U, rows: F.nvlFaceRows(), pulledKinds: ['power', 'compute'] },
-      h100: { ...G.DGX_RACK, serverY: F.h100FaceServers().map(s => s.y), mgmtY: F.h100FaceMgmtY() } }, null, 1) + '\n');
+      h100: { ...G.DGX_RACK, serverY: F.h100FaceServers().map(s => s.y), mgmtY: F.h100FaceMgmtY(), face: F.FACE_H100, blanks: F.h100FaceBlanks() },
+      inrow: { w: HS.H100_SLICE.coolerW, d: HS.H100_SLICE.coolerD, h: HS.H100_SLICE.coolerH, top: 2.3 } }, null, 1) + '\n');
     console.log(JSON.stringify({ name: 'hall-layout', target: path.join(referenceDirectory, 'hall-layout.json') }));
   } finally { await server.close(); }
 }
@@ -139,14 +141,18 @@ if (process.argv.includes('--compute')) {
       modulePorts: Object.fromEntries(['h100', 'gb200', 'gb300', 'rubin'].map(a => [a, LL.modulePorts(a)])),
       // rowY: each LAYOUT row's center height, per generation (Vera Rubin's 3RU shelves move its shelf and management rows)
       rack: { layout: L.LAYOUT, pulled: L.PULLED, switchPulled: L.SWITCH_PULLED, base: L.BASE + 0.02, pitch: L.U, pulledTray, switchTray,
-        rowY: Object.fromEntries(['gb200', 'gb300', 'rubin'].map(a => [a, L.LAYOUT.map((_, i) => L.trayY(i, a))])), usedTop: Object.fromEntries(['gb200', 'gb300', 'rubin'].map(a => [a, L.usedTop(a)])) },
+        rowY: Object.fromEntries(['gb200', 'gb300', 'rubin'].map(a => [a, L.LAYOUT.map((_, i) => L.trayY(i, a))])), usedTop: Object.fromEntries(['gb200', 'gb300', 'rubin'].map(a => [a, L.usedTop(a)])),
+        // each generation's cabinet (nvl72-layout.js RACK; dgx-h100-layout.js DGX_RACK.cabinet, NVIDIA's recommended 800 x 1,200 mm)
+        cabinet: { gb200: L.RACK, gb300: L.RACK, rubin: L.RACK, h100: G.DGX_RACK.cabinet } },
       nvl: { tray: T.NVL_TRAY, boardX: T.NVL_BOARD_X, board: T.NVL_BOARD, gpus: T.NVL_GPU, cpus: T.NVL_CPU, nics: T.NVL_NIC, lpddr: T.NVL_LPDDR, plates: K.NVL_COLD_PLATES,
         fans: T.NVL_FANS, rotors: T.NVL_FAN_ROTORS, manifold: T.NVL_MANIFOLD, pdb: T.NVL_PDB, rear: T.NVL_REAR,
         // the front, with its DensiLink cables' polylines for build-compute.py's braided sleeves (nvl-tray-layout.js)
         front: T.nvlFrontForBlender(),
         densilink: T.DENSILINK, mezz: T.NVL_MEZZ },
       rubin: { plates: R.RUBIN_COLD_PLATES, front: R.RUBIN_FRONT, rear: R.RUBIN_REAR, nic: R.RUBIN_NIC, dpu: R.RUBIN_DPU, bays: R.RUBIN_CENTER_BAYS },
-      h100: { cageX: G.DGX.cageX, cageY: G.DGX.cageY, storageX: G.DGX.storageX, storageDY: G.DGX.storageDY, cardY: G.DGX.cardY, driveX: G.DGX.driveX, driveY: G.DGX.driveY } }, null, 1));
+      h100: { cageX: G.DGX.cageX, cageY: G.DGX.cageY, storageX: G.DGX.storageX, storageDY: G.DGX.storageDY, cardY: G.DGX.cardY, driveX: G.DGX.driveX, driveY: G.DGX.driveY,
+        // the closed servers in the rack (dgx-h100-layout.js): their centers, the chassis front and rear, and the bezel
+        serverY: [0, 1, 2, 3].map(G.dgxServerY), rackZ: G.dgxRackZ(), bezel: G.DGX_RACK.bezel, ears: G.DGX_RACK.ears } }, null, 1));
     // The GPU package, once: the same descriptor chip.js, tray.js and tray-rubin.js build from, for build-compute.py
     // (stiffener ring and fiducials). gpu-package.test.ts keeps this file in step with the module.
     const GP = await server.ssrLoadModule('/src/scenes/gpu-package.js');

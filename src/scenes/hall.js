@@ -13,7 +13,7 @@ import { printDecals, textTexture, printTexture, SANS } from './print-kit.js';
 import { switchLabel, labelLines } from './lid-labels.js';
 import { OSFP } from './osfp-size.js';
 import { RACK } from './nvl72-layout.js';
-import { HALL_SLICE } from './hall-slice.js';
+import { HALL_SLICE, hallSliceFor } from './hall-slice.js';
 import { paintNvlFace, paintH100Face } from './hall-rack-face.js';
 import { CPO_SWITCH } from './cpo-switch.js';
 import { hallMarks } from './electrical-marks.js';
@@ -460,9 +460,15 @@ export function build({ quality, model }) {
   for (const [name, list] of trueSize) { const g = campusCatalogInstances(name, list); g.userData.trueSizeSection = name; scene.add(g); }
 
   // ---------- data hall: three contained pods, six rows ----------
-  const rowX0 = -7.2, groups = HALL_SLICE.groups, perGroup = HALL_SLICE.racksPerGroup, RW = 0.6, CW = 0.8, GAP = 0.6;
+  // The NVL72 rows (hall-slice.js HALL_SLICE): 600 x 1,070 mm racks in groups of eight, a 0.8 m coolant unit ahead of each
+  // group. The DGX H100 rows (H100_SLICE, 10/31/2026): the rack level's 800 x 1,200 mm DGX H100 cabinet, three groups a row,
+  // and a 0.6 m in-row cooler ahead of every pair of racks plus one at the row's end. Same rows, row pitch and aisles' centers.
+  const SL = hallSliceFor(model.accel), pairs = SL.racksPerCooler === 2;
+  const rowX0 = -7.2, groups = SL.groups, perGroup = SL.racksPerGroup, RW = SL.rackW ?? 0.6, CW = SL.coolerW ?? 0.8, GAP = 0.6;
+  const rackD = SL.rackD ?? RACK.D, coolerD = SL.coolerD ?? 1.2, coolerH = SL.coolerH ?? 2.3, SW = 0.6;   // SW: the storage and control racks
+  const groupW = pairs ? perGroup / 2 * CW + perGroup * RW : CW + perGroup * RW;
   const rowZs = [-11.2, -8.2, -4.6, -1.6, 2.0, 5.0];
-  const RDZ = (RACK.D - 1.2) / 2;                       // the rack front's shift from the 1.2 m depth the hall was first typed for (rackDrop, LEDs)
+  const RDZ = (rackD - 1.2) / 2;                        // the rack front's shift from the 1.2 m depth the hall was first typed for (rackDrop, LEDs)
   const facing = [-1, 1, -1, 1, -1, 1];
   // Overhead plan per row (TIA-942 / BICSI practice, research/design-review-rack-hall-site-2026-10-01.md): each rack's
   // front faces its cold aisle, its rear the contained hot aisle. Power rides at the rear, where the NVL72 power shelves
@@ -482,11 +488,15 @@ export function build({ quality, model }) {
   rowZs.forEach((z, r) => {
     let x = rowX0;
     for (let gI = 0; gI < groups; gI++) {
-      cduMx.push({ x: x + CW / 2, z, f: facing[r] }); x += CW;
-      for (let i = 0; i < perGroup; i++) { rackMx.push({ x: x + RW / 2, z, f: facing[r] }); x += RW; }
+      for (let p = 0; p < (pairs ? perGroup / 2 : 1); p++) {
+        cduMx.push({ x: x + CW / 2, z, f: facing[r] }); x += CW;
+        for (let i = 0; i < (pairs ? 2 : perGroup); i++) { rackMx.push({ x: x + RW / 2, z, f: facing[r] }); x += RW; }
+      }
       x += GAP;
     }
-    rowEnds.push(x - GAP);
+    x -= GAP;
+    for (let i = 0; i < (SL.rowEndCoolers ?? 0); i++) { cduMx.push({ x: x + CW / 2, z, f: facing[r] }); x += CW; }   // the row's spare in-row cooler (N+1)
+    rowEnds.push(x);
   });
   const rowX1 = rowEnds[0];
   const instanced = (w, h, d, tex, sideColor, items) => {
@@ -509,7 +519,8 @@ export function build({ quality, model }) {
     scene.add(enclosure.instance(matrices));
     // the authored face relief stands on a 1.2 m cabinet's front; on a shallower one (the rack's 1.07 m) it moves back with the
     // front instead of stretching with the body, so it stays on the face texture's plane
-    const reliefMx = items.map(it => { const matrix = mtx(it.x, 0, it.z, it.f > 0 ? 0 : Math.PI).multiply(new THREE.Matrix4().makeTranslation(0, 0, d / 2 - .6)); return hasCampusCatalog() ? matrix.scale(new THREE.Vector3(w / .58, h / 2.3, 1)) : matrix; });
+    // (the DGX H100 face is authored at true size, 19-inch chassis inside the 800 mm cabinet, so it never stretches across)
+    const reliefMx = items.map(it => { const matrix = mtx(it.x, 0, it.z, it.f > 0 ? 0 : Math.PI).multiply(new THREE.Matrix4().makeTranslation(0, 0, d / 2 - .6)); return hasCampusCatalog() ? matrix.scale(new THREE.Vector3(tex === TEX.rack && !nvl ? 1 : w / .58, h / 2.3, 1)) : matrix; });
     const computeFace=tex===TEX.rack&&hasHallFinish()&&!quality.mobile; // phones rely on the face texture: the relief is sub-centimetre and repeats 192x
     const geo = new THREE.PlaneGeometry(w - .06, h - .1); geo.translate(0, h / 2, d / 2 + (computeFace ? .032 : .003));
     if(computeFace)scene.add(hallFinishInstances(nvl?'NVL_FACE':'H100_FACE',reliefMx));
@@ -518,7 +529,7 @@ export function build({ quality, model }) {
     items.forEach((it, i) => m.setMatrixAt(i, mtx(it.x, 0.0, it.z, it.f > 0 ? 0 : Math.PI)));
     m.castShadow = m.receiveShadow = true; scene.add(m); return m;
   };
-  instanced(RW - 0.02, 2.3, RACK.D, TEX.rack, 0x131519, rackMx);       // the rack level's cabinet depth (nvl72-layout.js), not the 1.2 m the coolant units and network racks keep
+  instanced(RW - 0.02, 2.3, rackD, TEX.rack, 0x131519, rackMx);       // the rack level's cabinet (nvl72-layout.js RACK, dgx-h100-layout.js DGX_RACK.cabinet)
   // CDU / in-row cooler cabinets: rounded bodies merge straight into S (no extra draw call), the shared
   // front graphic rides as one instanced panel held proud of every body by the same gap as the electrical room.
   if (hasHallFinish()) {
@@ -532,10 +543,10 @@ export function build({ quality, model }) {
     }));
     scene.add(hallFinishInstances('CDU_PORT', ports));
   } else {
-    const cduH = 2.3, cduBody = new THREE.MeshStandardMaterial({ color: 0xc9ccce, roughness: 0.55, metalness: 0.25 });
-    cduMx.forEach(it => rbox(S, CW - 0.02 - 0.05, cduH - 0.02, 1.2 - 0.05, cduBody, it.x, cduH / 2, it.z, { r: 0.05, ry: it.f > 0 ? 0 : Math.PI }));
+    const cduH = coolerH, cduBody = new THREE.MeshStandardMaterial({ color: 0xc9ccce, roughness: 0.55, metalness: 0.25 });
+    cduMx.forEach(it => rbox(S, CW - 0.02 - 0.05, cduH - 0.02, coolerD - 0.05, cduBody, it.x, cduH / 2, it.z, { r: 0.05, ry: it.f > 0 ? 0 : Math.PI }));
     const cduFront = new THREE.MeshStandardMaterial({ map: TEX.cdu, roughness: 0.5, metalness: 0.2 });
-    const cduFrontGeo = new THREE.PlaneGeometry(CW - 0.02 - 0.08, cduH - 0.06); cduFrontGeo.translate(0, cduH / 2, 1.2 / 2 + 0.016);
+    const cduFrontGeo = new THREE.PlaneGeometry(CW - 0.02 - 0.08, cduH - 0.06); cduFrontGeo.translate(0, cduH / 2, coolerD / 2 + 0.016);
     const cduPanels = new THREE.InstancedMesh(cduFrontGeo, cduFront, cduMx.length);
     cduMx.forEach((it, i) => cduPanels.setMatrixAt(i, mtx(it.x, 0, it.z, it.f > 0 ? 0 : Math.PI)));
     cduPanels.receiveShadow = true; scene.add(cduPanels);
@@ -544,7 +555,7 @@ export function build({ quality, model }) {
   const containmentTrim = new THREE.MeshStandardMaterial({ color: 0x8799a6, roughness: .3, metalness: .72 });
   const glass = new THREE.MeshPhysicalMaterial({ color: 0xa8c4dd, roughness: 0.22, metalness: 0, ior: 1.5, specularIntensity: 1, envMapIntensity: 1.3, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
   for (let p = 0; p < 3; p++) {
-    const za = rowZs[p * 2], zb = rowZs[p * 2 + 1], zc = (za + zb) / 2, aisle = Math.abs(zb - za) - RACK.D;
+    const za = rowZs[p * 2], zb = rowZs[p * 2 + 1], zc = (za + zb) / 2, aisle = Math.abs(zb - za) - rackD;
     const roofM = new THREE.Mesh(new THREE.BoxGeometry(rowX1 - rowX0, 0.04, aisle), glass); roofM.position.set((rowX0 + rowX1) / 2, 2.35, zc); scene.add(roofM);
     for (const x of [rowX0 - 0.02, rowX1 + 0.02]) {
       const d = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.3, aisle), glass); d.position.set(x, 1.15, zc); scene.add(d);
@@ -592,7 +603,7 @@ export function build({ quality, model }) {
     if (!tapMx.has(asset)) tapMx.set(asset, []);
     tapMx.get(asset).push(mtx(x, tapUnder, z));
   };
-  const groupX = gI => rowX0 + gI * (CW + perGroup * RW + GAP);
+  const groupX = gI => rowX0 + gI * (groupW + GAP);
   // a cable ladder along one axis, rails and rungs, with its feeder cables lying on the rungs
   const ladder = (a, b, width, cable = true) => {
     const [ax, ay, az] = a, [bx, , bz2] = b, alongX = Math.abs(bx - ax) > Math.abs(bz2 - az), len = alongX ? Math.abs(bx - ax) : Math.abs(bz2 - az);
@@ -610,13 +621,13 @@ export function build({ quality, model }) {
       ladder([dropX, TRAY_Y, bz], [groupX(groups - 1) + .25, TRAY_Y, bz], .24);
       N.box(.24, side === 'A' ? TRUNK_Y - TRAY_Y : B_TRUNK_Y - TRAY_Y, .16, feederCable, dropX, ((side === 'A' ? TRUNK_Y : B_TRUNK_Y) + TRAY_Y) / 2, bz);   // the drop to the tray
       for (let gI = 0; gI < groups; gI++) {
-        const gx = groupX(gI), xs = gx + .5, xe = gx + CW + perGroup * RW + (side === 'A' && gI === groups - 1 ? (rowX1 + .45 + .35) - (gx + CW + perGroup * RW) : 0);
+        const gx = groupX(gI), xs = gx + .5, xe = gx + groupW + (side === 'A' && gI === groups - 1 ? (rowX1 + .45 + .35) - (gx + groupW) : 0);
         S.box(xe - xs, BUS.h, BUS.w, busway, (xs + xe) / 2, BUS.y, bz);
         // end-feed box over the coolant unit, its feeder entering through the roof from the tray
         N.box(.5, .48, .32, MAT.darkSteel, gx + .25, BUS.y + .12, bz);
         N.box(.2, TRAY_Y - (BUS.y + .36), .12, feederCable, gx + .25, (TRAY_Y + BUS.y + .36) / 2, bz);
         N.box(.02, BUS.h + .02, BUS.w + .02, MAT.darkSteel, xe + .01, BUS.y, bz);                       // end cap
-        if (hasHallFinish()) jointMx.push(mtx(gx + CW + 4 * RW, BUS.y, bz).scale(new THREE.Vector3(1, .19 / .25, (BUS.w + .04) / .21)));
+        if (hasHallFinish()) jointMx.push(mtx(pairs ? gx + groupW / 2 : gx + CW + 4 * RW, BUS.y, bz).scale(new THREE.Vector3(1, .19 / .25, (BUS.w + .04) / .21)));
         // two trapeze hangers per run: rods to the roof steel, a strut under the busway and one under the tray
         for (const hx of [xs + .9, xe - .9]) {
           for (const dz of [-.14, .14]) N.strut([hx, BUS.y - BUS.h / 2 - .03, bz + dz], [hx, WALL_H - 0.9, bz + dz], 0.008, MAT.galv, 6);
@@ -626,7 +637,7 @@ export function build({ quality, model }) {
         runs.push({ side, r, g: gI, z: bz, x0: gx, from: xs, to: xe });
         // the feeder into this run's end feed, then along the run
         const feedPath = side === 'A'
-          ? (() => { const b = blocks[Math.floor((r * groups + gI) / 2)], tx = panelX;
+          ? (() => { const b = blocks[Math.floor((r * groups + gI) * blocks.length / (rowZs.length * groups))], tx = panelX;
             return [[tx, 2.3, b.z], [tx, TRUNK_Y, b.z], [A_TRUNK_X, TRUNK_Y, b.z], [A_TRUNK_X, TRUNK_Y, bz], [dropX, TRUNK_Y, bz], [dropX, TRAY_Y, bz], [gx + .25, TRAY_Y, bz], [gx + .25, BUS.y + .12, bz]]; })()
           : [[B_TRUNK_X, B_TRUNK_Y, Z0 - .3], [B_TRUNK_X, B_TRUNK_Y, bz], [dropX, B_TRUNK_Y, bz], [dropX, TRAY_Y, bz], [gx + .25, TRAY_Y, bz], [gx + .25, BUS.y + .12, bz]];
         const feed = flow(feedPath, itV, { count: 8, speed: 2.4, size: 0.07, trailR: 0.02, trailK: 0.25,
@@ -760,8 +771,8 @@ export function build({ quality, model }) {
   // storage: short 2U drive-shelf racks (dense drive-bay grid, no NVLink gear, no coolant manifolds) plus a
   // pair of storage/front-end Ethernet switches on top of the last one; control: head/login/scheduler nodes
   const svcZ = 12.0, svcGap = 0.6, storageX0 = 6.0;
-  const storageMx = []; for (let i = 0; i < 4; i++) storageMx.push({ x: storageX0 + i * RW + RW / 2, z: svcZ, f: 1 });
-  instanced(RW - 0.02, 2.3, 1.2, TEX.storage, 0x131519, storageMx).name = 'Storage rack faces';
+  const storageMx = []; for (let i = 0; i < 4; i++) storageMx.push({ x: storageX0 + i * SW + SW / 2, z: svcZ, f: 1 });
+  instanced(SW - 0.02, 2.3, 1.2, TEX.storage, 0x131519, storageMx).name = 'Storage rack faces';
   const storLast = storageMx[3];
   pluggableFace(storLast.x, storLast.z, storLast.f, { forms: ['tor', 'tor'], y0: 2.02 });   // representative storage/front-end pair
   N.box(2.0, 0.04, 0.3, runwayMat, storLast.x, 4.3, svcZ);                             // short local runway stub
@@ -769,9 +780,9 @@ export function build({ quality, model }) {
   // Rear wall leaves a T-junction into the storage-to-ODF spur.
   for(const side of [-1,1])N.box(.8,.1,.02,runwayMat,storLast.x+side*.6,4.35,svcZ+.15);
 
-  const controlX0 = storageX0 + 4 * RW + svcGap;
-  const controlMx = []; for (let i = 0; i < 2; i++) controlMx.push({ x: controlX0 + i * RW + RW / 2, z: svcZ, f: 1 });
-  instanced(RW - 0.02, 2.3, 1.2, TEX.cpu, 0x131519, controlMx).name = 'Control rack faces';
+  const controlX0 = storageX0 + 4 * SW + svcGap;
+  const controlMx = []; for (let i = 0; i < 2; i++) controlMx.push({ x: controlX0 + i * SW + SW / 2, z: svcZ, f: 1 });
+  instanced(SW - 0.02, 2.3, 1.2, TEX.cpu, 0x131519, controlMx).name = 'Control rack faces';
   scene.userData.supportRacks = { storage: storageMx.length, control: controlMx.length, representative: true };
   const ctrlFirst = controlMx[0];
   N.box(ctrlFirst.x-sleeveX,.04,.3,runwayMat,(ctrlFirst.x+sleeveX)/2,4.3,14.2);
@@ -958,7 +969,7 @@ export function build({ quality, model }) {
   if (!air) rowZs.forEach((z, r) => {
     const { supply: zS, ret: zR } = tcsZ(r), f = facing[r];
     for (let gI = 0; gI < groups; gI++) {
-      const x0 = rowX0 + gI * (CW + perGroup * RW + GAP), x1 = x0 + CW + perGroup * RW;
+      const x0 = groupX(gI), x1 = x0 + groupW;
       // Two isolated secondary circuits exit the CDU; every rack has paired
       // drops. Facility water terminates separately on the CDU top, at its front.
       const cx=x0+CW/2;
@@ -994,13 +1005,14 @@ export function build({ quality, model }) {
   heatFlows.push(water(flow([[rowX1 + 2, hdrY - 0.7, -16.4], [X0 + 2.8, hdrY - 0.7, -16.4], [X0 + 2.8, hdrY - 0.7, returnRiserZ], [X0 + 2.8, hdrY + 2.8, returnRiserZ]], 'warm', { count: 36, speed: 3, size: 0.14, k: 2.4, trailR: 0.1, trailK: 0.4 })));
   cduMx.forEach(c => {
     const z = fwZ(c);
-    heatFlows.push(water(flow([[c.x - 0.15, hdrY, -16.4], [c.x - 0.15, hdrY, z], [c.x - 0.15, 2.3, z]], 'cool', { count: 5, speed: 2.2, size: 0.13, k: 1.5, trail: false })));
-    heatFlows.push(water(flow([[c.x + 0.15, 2.3, z], [c.x + 0.15, hdrY - 0.7, z], [c.x + 0.15, hdrY - 0.7, -16.4]], 'warm', { count: 5, speed: 2.2, size: 0.13, k: 1.5, trail: false })));
+    const n = cduMx.length > 40 ? 3 : 5;
+    heatFlows.push(water(flow([[c.x - 0.15, hdrY, -16.4], [c.x - 0.15, hdrY, z], [c.x - 0.15, 2.3, z]], 'cool', { count: n, speed: 2.2, size: 0.13, k: 1.5, trail: false })));
+    heatFlows.push(water(flow([[c.x + 0.15, 2.3, z], [c.x + 0.15, hdrY - 0.7, z], [c.x + 0.15, hdrY - 0.7, -16.4]], 'warm', { count: n, speed: 2.2, size: 0.13, k: 1.5, trail: false })));
   });
   if (!air) rowZs.forEach((z, r) => {
     const { supply: zS, ret: zR } = tcsZ(r);
     for (let gI = 0; gI < groups; gI++) {
-      const x0 = rowX0 + gI * (CW + perGroup * RW + GAP), x1 = x0 + CW + perGroup * RW;
+      const x0 = groupX(gI), x1 = x0 + groupW;
       heatFlows.push(water(flow([[x0 + CW / 2 - .18, TCS.y, zS], [x1, TCS.y, zS]], 'cool', { count: 6, speed: 1.2, size: 0.1, k: 1.5, trail: false })));
       heatFlows.push(water(flow([[x1, TCS.y, zR], [x0 + CW / 2 + .18, TCS.y, zR]], 'warm', { count: 6, speed: 1.2, size: 0.1, k: 1.5, trail: false })));
     }
@@ -1038,7 +1050,7 @@ export function build({ quality, model }) {
   buildBreakout({ model, scene, layer: par, leafX, rowZs, ports: networkPorts.get(`${leafX}:${rowZs[1]}`), racks: rackMx.filter(k => k.z === rowZs[1]), quality, rackDz: RDZ });
   scene.userData.hallCoolant=coolantAudit;
   // the overhead plan the design-rule tests check (design-rules-rack-hall-site.test.ts)
-  scene.userData.hallPlan = { ...HALL_PLAN, rackDepth: RACK.D, busY: BUS.y, busHalfDepth: BUS.w / 2, busHalfHeight: BUS.h / 2, runwayY: HALL_RUNWAY.floorY, runwayHalfWidth: .15, tcsY: TCS.y, tcsRadius: TCS.r5, busRuns: runs.length,
+  scene.userData.hallPlan = { ...HALL_PLAN, rackDepth: rackD, busY: BUS.y, busHalfDepth: BUS.w / 2, busHalfHeight: BUS.h / 2, runwayY: HALL_RUNWAY.floorY, runwayHalfWidth: .15, tcsY: TCS.y, tcsRadius: TCS.r5, busRuns: runs.length,
     rowX0, rowX1, rows: rowZs.map((z, r) => ({ z, f: facing[r], busZ: busZOf(r), busZB: busZBOf(r), runwayZ: z, ...(air ? {} : { tcsSupplyZ: tcsZ(r).supply, tcsReturnZ: tcsZ(r).ret }) })) };
   // headers leave through the roof to the facility cooling plant
   if (!hasHallFinish()) { S.cyl(0.26, 3, MAT.pipeBlue, X0 + 2, hdrY + 1.4, -16.4, 16); S.cylZ(0.26, 1.6, MAT.pipeRed, X0 + 2.8, hdrY - .7, -15.6, 16); S.cyl(0.26, 3.6, MAT.pipeRed, X0 + 2.8, hdrY + 1.1, returnRiserZ, 16); }
@@ -1140,8 +1152,8 @@ export function build({ quality, model }) {
   // cool LED strips along every rack top (a thin glowing line, distinct from the canvas texture's static dots)
   const ledStrip = glowMat('#8fe4ff', 1.6, 1);
   rowZs.forEach(z => N.box(rowX1 - rowX0, 0.012, 0.05, ledStrip, (rowX0 + rowX1) / 2, 2.312, z));
-  N.box(4 * RW, 0.012, 0.05, ledStrip, storageX0 + 2 * RW, 2.312, svcZ);
-  N.box(2 * RW, 0.012, 0.05, ledStrip, controlX0 + RW, 2.312, svcZ);
+  N.box(4 * SW, 0.012, 0.05, ledStrip, storageX0 + 2 * SW, 2.312, svcZ);
+  N.box(2 * SW, 0.012, 0.05, ledStrip, controlX0 + SW, 2.312, svcZ);
 
   // rack-front status LEDs, blinking at their own rate; modest count, fewer on phones
   const perRackLed = quality.mobile ? 1 : 3;
@@ -1200,7 +1212,7 @@ export function build({ quality, model }) {
   for (const [form, placements] of facePrints) printDecals(scene, { texture: faceTexture(form), size: [.438, SWITCH_FORMS[form].h - .002],
     placements, lift: .0002, name: `Switch face print ${form}`, material: { roughness: .6 } });
   // Rack labels and the hall's name over the back-wall pipework (site-signs.js).
-  hallIds(scene, { rackMx, rowZs, rowX0, d: RACK.D, wall: { p: [-4, 6.98, Z0 + .03] } });
+  hallIds(scene, { rackMx, rowZs, rowX0, d: rackD, wall: { p: [-4, 6.98, Z0 + .03] } });
   if (!air) cduPlates(scene, { cduMx });
   // Nameplates, voltage stencils and hazard signs on the power gear (electrical-marks.js).
   hallMarks(scene, model, { units: blocks.map(b => b.us), lineups: blocks.map(b => ({ k: b.k, x0: slotX.swgr.x0, w: slotX.swgr.w, n: slotX.swgr.n, zFront: b.front })),
@@ -1216,7 +1228,7 @@ export function build({ quality, model }) {
   uprightFaceUVs(scene);
   // CDU close-up: the first unit of the front row, whose front faces the open service aisle, seen from
   // below the light rails so no diffuser sits in the line of sight (the back-row unit faced the wall).
-  const cduHero = cduMx[(rowZs.length - 1) * groups];
+  const cduHero = cduMx.find(c => c.z === rowZs.at(-1));
   const cduSpot = { pos: [cduHero.x, 2.75, cduHero.z], view: { pos: [cduHero.x - 3.4, 3.1, cduHero.z + 4.6], target: [cduHero.x + .2, 1.35, cduHero.z] } };
   // The switch faces are true size: a lid label is 19 x 9.5 mm and a cage number 3.2 mm tall. These two part views
   // stand close (about 0.35 m on a desktop, 0.26 m on a phone, whose view is narrower), looking down ~38 degrees so
@@ -1237,7 +1249,7 @@ export function build({ quality, model }) {
   // battery cabinets store energy and the busway carries it, so neither glows.
   const PD = [], FAC = PART_W.facility, F_ = FABRICS[model.accel.nicPortGbps], switchW = F_.switchKW * 1000 + F_.radix * F_.portModuleW;
   const lay = model.layout, onFloor = 0.158;                 // the floor slab's top is at 0.15
-  rackMx.forEach((it, i) => PD.push({ id: `rack-${i}`, part: 'racks', watts: model.rack.kw * 1000, at: [it.x, onFloor, it.z], size: [RW - 0.02, RACK.D] }));
+  rackMx.forEach((it, i) => PD.push({ id: `rack-${i}`, part: 'racks', watts: model.rack.kw * 1000, at: [it.x, onFloor, it.z], size: [RW - 0.02, rackD] }));
   const conv = dc ? ['sst', ledgerW(model, 2, 'sst') / Math.max(1, lay.sstModules)] : ['ups', ledgerW(model, 2, 'ups') / Math.max(1, lay.upsModules)];
   // every power block's modules, switchgear sections and unit substation (the 480 → 415 V transformers' loss sits in the
   // busway's ledger row, which does not glow)
@@ -1248,7 +1260,7 @@ export function build({ quality, model }) {
     PD.push({ id: `unitsub-${b.k}`, part: 'unitsub', watts: ledgerW(model, 2, 'unitsub') / Math.max(1, lay.unitSubs), at: [b.us.x, 0.305, b.us.z], size: [2.6, 3.8] });
   }
   const perUnit = rackMx.length * model.rack.kw * 1000 / Math.max(1, cduMx.length);
-  cduMx.forEach((c, i) => PD.push({ id: `${air ? 'inrow' : 'cdu'}-${i}`, part: air ? 'inrow' : 'cdu', watts: perUnit * (air ? FAC.fans : FAC.cduPump * model.accel.liquidShare), at: [c.x, onFloor, c.z], size: [CW - 0.02, 1.2] }));
+  cduMx.forEach((c, i) => PD.push({ id: `${air ? 'inrow' : 'cdu'}-${i}`, part: air ? 'inrow' : 'cdu', watts: perUnit * (air ? FAC.fans : FAC.cduPump * model.accel.liquidShare), at: [c.x, onFloor, c.z], size: [CW - 0.02, coolerD] }));
   wallFans.forEach((f, i) => PD.push({ id: `fanwall-${i}`, part: 'fanwall', watts: FAC.fans * airW / wallFans.length, at: [X1 - 1.62, f.p[1], f.p[2]], size: [1.3, 1.3], normal: [-1, 0, 0], fill: 0.04 }));
   netItems.forEach((it, i) => PD.push({ id: i === CPO_I ? 'cpo-switch' : `spine-${i}`, part: i === CPO_I ? 'cpo' : 'network', watts: i === CPO_I ? 3950 /* NVIDIA's Q3450 figure, the CPO card's */ : (bigSwitch ? 2 : 4) * switchW, at: [it.x, onFloor, it.z], size: [0.6, 1.2] }));
   rowZs.forEach((z, r) => PD.push({ id: `leaf-${r}`, part: 'network', watts: (bigSwitch ? 1 : 2) * switchW, at: [leafX, onFloor, z], size: [0.6, 1.2] }));
@@ -1256,7 +1268,7 @@ export function build({ quality, model }) {
   // what this level drew, counted off the built scene (hall-slice.test.ts holds it to HALL_SLICE, which data.js words the cards from)
   scene.userData.hallSlice = { rows: rowZs.length, racks: rackMx.length, cdus: cduMx.length, ups: PD.filter(p => p.part === conv[0]).length, switchgear: PD.filter(p => p.part === 'swgr').length,
     unitSubs: PD.filter(p => p.part === 'unitsub').length, blocks: blocks.length, batteries: blocks.length * slotX.batt.n, busRuns: runs.length,
-    whipsPerRack: 2 * whips, rackDepth: RACK.D, coolingUnit: air ? 'inrow' : 'cdu' };
+    whipsPerRack: 2 * whips, rackDepth: rackD, rackWidth: RW, coolingUnit: air ? 'inrow' : 'cdu', ...(air ? { coolerKW: SL.coolerKW, coolersPerRow: cduMx.length / rowZs.length } : {}) };
 
   const heroBlk = blocks.at(-1), heroUs = blocks[0].us;   // the front lineup; the back unit substation of the inner column, in the overview's frame
   const heroSw = slotX.swgr.x0 + slotX.swgr.n * slotX.swgr.w / 2, heroBatt = slotX.batt.x0 + slotX.batt.n * slotX.batt.w / 2, heroUps = slotX.ups.x0 + slotX.ups.n * slotX.ups.w / 2;

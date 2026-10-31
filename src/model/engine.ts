@@ -143,6 +143,12 @@ export const LOOP = {
   condenserC: 35,        // condenser water leaving the chillers for the cooling towers
 };
 export interface Temps { die: number; lid: number; tcsSupply?: number; tcsReturn?: number; fwsSupply: number; fwsReturn: number; coldAisle?: number; hotAisle?: number; ambient: number; condenser?: number }
+// The in-row cooler of the air-cooled design (10/31/2026, research/hardware-audit-fixes-2026-10-30-hall.md): Delta's RowCool
+// CW-95, 79.4 kW sensible at 40.6 °C return air with 12 °C water in and 21 °C out (delta-rowcool-cw), this design's chilled-water
+// point (WATER.airSupplyC, LOOP.rackRiseC) and hot aisle (LOOP.coldAisleC + LOOP.airRiseC = 40 °C). Units carry the air
+// load at N, plus one spare for every twelve: N+1 in each 24-rack row of the hall drawn (hall-slice.js H100_SLICE).
+export const INROW = { kw: 79.4, spareEvery: 12 };
+export const inrowUnits = (airMW: number) => { const n = Math.ceil(airMW * 1000 / INROW.kw - 1e-9); return n + Math.ceil(n / INROW.spareEvery); };
 export function loopTemps(coolingId: CoolingId): Temps {
   const ambient = WATER.warmAdiabaticC;                                  // the hot afternoon the plant is designed for
   if (coolingId === 'air') {
@@ -398,7 +404,7 @@ export function compute(s: Scenario) {
     upsModules: power.id === 'dc800' ? 0 : Math.ceil(itIn / 1.25),
     sstModules: power.id === 'dc800' ? Math.ceil(itIn / 2.5) : 0,
     cdus: Math.ceil(liquidMW / 1.25),
-    airUnits: Math.ceil((IT_MW - liquidMW) / (cooling.id === 'air' ? 0.1 : 0.4)),   // in-row coolers, or fan-wall sections
+    airUnits: cooling.id === 'air' ? inrowUnits(IT_MW - liquidMW) : Math.ceil((IT_MW - liquidMW) / 0.4),   // in-row coolers (INROW), or 0.4 MW fan-wall sections
     dryCoolers: cooling.id === 'warm' ? Math.ceil(IT_MW * 1.1 / 0.8) : 0,
     chillers: cooling.id === 'warm' ? 0 : Math.ceil(IT_MW * 1.1 / 4),              // 4 MW (≈1,100 ton) chillers
     towers: closedLoop ? 0 : cooling.id === 'warm' ? Math.ceil(IT_MW / 16) : Math.ceil(IT_MW * 1.3 / 6),
