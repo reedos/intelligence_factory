@@ -409,7 +409,10 @@ export function compute(s: Scenario) {
   // (its power rating, never published, is assumed to carry the whole campus), a closed cooling loop with no towers.
   // the closed loop is the operator's own cooling design: it holds only while the reader keeps that design
   const batteryBackup = plant?.backup === 'battery', closedLoop = !!plant?.closedLoop && cooling.id === site?.scenario.cooling;
-  const mvaUnit = meterMW > 400 ? 300 : 75;                // big campuses buy bigger main transformers
+  // Main transformers (10/31/2026, audit row C6): big campuses buy 150 MVA units, the top (ONAF) rating of PA Transformer's
+  // 345 kV / 34.5 kV unit (pa-transformer-345kv, 90/120/150 MVA), so no unit's 34.5 kV side carries more than ≈2,500 A; the
+  // 300 MVA units used before put ≈5,000 A on one secondary. Small campuses keep 75 MVA units.
+  const mvaUnit = meterMW > 400 ? 150 : 75;
   const liquidMW = IT_MW * (cooling.id === 'air' ? 0 : perRack(m => m.rack.kw * m.accel.liquidShare) / perRack(m => m.rack.kw));
   const building = buildingFor(meterMW);
   // Power-path redundancy (10/31/2026, audit row C10): 2N. Every rack takes an A and a B busway, each from its own UPS

@@ -355,7 +355,8 @@ export function content(M, opts = {}) {
     { id: 'mpt', title: 'Main power transformers', kicker: '345 kV → 34.5 kV',
       body: `Oil-filled transformers, each the weight of a loaded freight car, step the line down to the campus distribution voltage. Radiators and fans shed their heat; concrete fire walls keep one fire from taking the others.${L.transformers > 3 ? ` Three are drawn; this campus needs ${L.transformers}.` : ''}`,
       specs: [
-        ['Rating', `${L.transformers} × ${L.mvaUnit} MVA, N+1`, 'derived', evCalc('campus-transformer-count')],
+        ['Rating', `${L.transformers} × ${L.mvaUnit} MVA, N+1`, 'derived', evCalc('campus-transformer-count', [['pa-transformer-345kv', 'project specifications: "90 / 120 / 150 MVA (ONAN / ONAF / ONAF)", "345 kVY / 199.186kV" high side, "34.5 kVY / 19.919kV" low side']])],
+        ['34.5 kV side, each unit', `≈${n0(Math.round(L.mvaUnit * 1e6 / (Math.sqrt(3) * 34500) / 10) * 10)} A at full rating`, 'derived', evCalc('campus-mpt-secondary-current')],
         ['Efficiency, 345 kV class', '>99.6% at all loading levels', 'spec', evRefs([['pa-transformer-345kv', 'product page: "High efficiency: exceeding 99.6% at all loading levels"']])],
         [`Loss at ${meter}`, lossTxt('Main power'), 'derived', evCalc('campus-transformer-loss')],
         ['Fittings drawn', 'radiator banks, fans, bushings: a typical layout', 'assumed', evAssume('campus-mpt-drawing')],
