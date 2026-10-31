@@ -235,7 +235,10 @@ bevel(nose,.00022)
 # Fin field: the reference's 21 fins at 0.96 mm pitch alias into moire at the
 # overview distance. Re-cut 16 fins at 1.3 mm pitch, 0.5 mm thick, rounded tips,
 # rooted 7.32 mm up like the reference fins, on the same 13.0 mm envelope.
-# Fin count and pitch are representative (not published).
+# SUPERSEDED (hardware audit, 10/30/2026): the pitch IS published. OSFP MSA rev 5.22
+# Fig. 3-20 sets an open-top heat sink at 6 fins 1.00 mm thick on a 2.90 mm pitch
+# between 1.64 mm side walls; tools/blender/reshape-module-shell.py re-cuts the shipped
+# GLB to it (and to NVIDIA's 116.0 mm twin-port length). This block is kept as history.
 removed=0
 for fins_src in [c for c in cover.children if c.type=='MESH' and c.data.materials[0].name.startswith('01 |')]:
  bm=bmesh.new();bm.from_mesh(fins_src.data);mw=fins_src.matrix_world;doomed=[]

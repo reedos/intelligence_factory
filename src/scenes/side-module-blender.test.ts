@@ -56,6 +56,12 @@ const expectedPins: Record<Mode, string[]> = {
 const maps = { power: 'hotspots', data: 'dataHotspots', heat: 'heatHotspots' } as const;
 const arrays = { power: 'flows', data: 'dataFlows', heat: 'heatFlows' } as const;
 
+// the switch build (the default) drops the NIC side's flat-top cover from its clone (module-shell.js)
+function inSwitchBuild(source: THREE.Object3D) {
+  for (let o: THREE.Object3D | null = source; o; o = o.parent) if (o.name === '04_COVER_FLAT') return false;
+  return true;
+}
+
 function build(mode: Mode = 'data') {
   const state = { mode };
   const result = module.build({ quality: { shadows: false }, state });
@@ -123,7 +129,7 @@ describe('Blender optical module integration', () => {
     expect(a.scene.getObjectByName('IFX_OSFP')).not.toBe(b.scene.getObjectByName('IFX_OSFP'));
     // Changing a scenario disposes its built scene. That must not invalidate the cached asset or another build.
     asset.scene.traverse(source => {
-      if (!(source instanceof THREE.Mesh)) return;
+      if (!(source instanceof THREE.Mesh) || !inSwitchBuild(source)) return;
       const meshA = a.scene.getObjectByName(source.name) as THREE.Mesh;
       const meshB = b.scene.getObjectByName(source.name) as THREE.Mesh;
       expect(meshA.geometry === source.geometry, `${source.name}: cached geometry is isolated`).toBe(false);
@@ -393,7 +399,8 @@ describe('Blender optical module integration', () => {
     }
     // The release tab extends beyond the standardized module envelope and is deliberately excluded.
     const size = envelope.getSize(new THREE.Vector3());
-    for (const [axis, expected] of [['x', 10.78], ['y', 1.3], ['z', 2.258]] as const) {
+    // NVIDIA's finned twin-port drawings: 116.0 mm (MMS4A00), the housing reaching the card end (hardware audit 10/30/2026)
+    for (const [axis, expected] of [['x', 11.6], ['y', 1.3], ['z', 2.258]] as const) {
       expect.soft(size[axis], `assembled envelope ${axis}, cm`).toBeCloseTo(expected, 2);
     }
     const after = new THREE.Box3().setFromObject(pcb).getSize(new THREE.Vector3());
@@ -493,7 +500,7 @@ describe('Blender optical module integration', () => {
     expect(matched.look).toBeUndefined();
     const sourceRoot = asset.scene.getObjectByName('IFX_OSFP')!;
     sourceRoot.traverse(source => {
-      if (!(source instanceof THREE.Mesh)) return;
+      if (!(source instanceof THREE.Mesh) || !inSwitchBuild(source)) return;
       const a = studio.scene.getObjectByName(source.name) as THREE.Mesh;
       const b = matched.scene.getObjectByName(source.name) as THREE.Mesh;
       for (const name of Object.keys(source.geometry.attributes)) {
@@ -959,5 +966,87 @@ describe('module level NIC side', () => {
     expect(C.PARTS_DATA.hall.find((p: any) => p.id === 'optics').doorName).toBe(switchLabel(accel));
     expect(C.PARTS_DATA.tray.find((p: any) => p.id === 'osfp').doorName).toBe(label);
     expect(moduleTier(accel, 'nic')).toMatchObject({ lanes: 4, ports: 1, rate });
+  });
+});
+
+// Hardware audit, 10/30/2026 (research/hardware-audit-fixes-2026-10-30-optics.md): the shell follows the OSFP MSA's
+// open-top fin pitch and NVIDIA's drawings: a 116.0 mm finned twin-port at the switch, a 107.8 mm flat top at the NIC.
+describe('the module shell, as published', () => {
+  const buildSide = (id: string, side: string) => {
+    const result = (module as any).build({ quality: { shadows: false }, state: { mode: 'data' }, model: { accel: (ACCELERATORS as any)[id] }, side });
+    builds.push(result); result.update(0); return result;
+  };
+  const shell = () => (metadata as any).shell;
+  // blade tops across the module's width at one station, from rays cast straight down: [start, end] in mm
+  const blades = (root: THREE.Object3D, coverName: string, x: number, aboveMm: number, mmPerUnit = 1000) => {
+    root.updateMatrixWorld(true);
+    const cover = root.getObjectByName(coverName)!, meshes: THREE.Mesh[] = [];
+    cover.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
+    const ray = new THREE.Raycaster(), runs: number[][] = [];
+    let open: number[] | null = null;
+    for (let z = -11.4; z <= 11.4; z += 0.02) {
+      ray.set(new THREE.Vector3(x, 50 / mmPerUnit, z / mmPerUnit), new THREE.Vector3(0, -1, 0));
+      const hit = ray.intersectObjects(meshes, false)[0], top = hit ? hit.point.y * mmPerUnit : -1;
+      if (top > aboveMm) { if (!open) open = [z, z]; else open[1] = z; } else if (open) { runs.push(open); open = null; }
+    }
+    if (open) runs.push(open);
+    return runs;
+  };
+  it('cuts the switch side’s open-top fin field to OSFP MSA Fig. 3-20: six 1.00 mm fins at 2.90 mm, 1.64 mm walls', () => {
+    expect(shell().switch).toMatchObject({ fins: 6, finMm: 1.0, pitchMm: 2.9, wallMm: 1.64, lengthMm: 116.0, heightMm: 13.0 });
+    const runs = blades(asset.scene, '04_COVER', 0, 12.0);
+    expect(runs, 'two walls and six fins reach the top').toHaveLength(8);
+    const width = (r: number[]) => r[1] - r[0], centre = (r: number[]) => (r[0] + r[1]) / 2;
+    for (const r of [runs[0], runs[7]]) expect(width(r), 'side wall').toBeCloseTo(1.64, 0);
+    const fins = runs.slice(1, 7);
+    for (const r of fins) expect(Math.abs(width(r) - 1.0), 'fin thickness').toBeLessThan(0.15);
+    fins.slice(1).forEach((r, i) => expect(Math.abs(centre(r) - centre(fins[i]) - 2.9), 'fin pitch').toBeLessThan(0.05));
+    expect(Math.abs(centre(fins[0]) + 7.25)).toBeLessThan(0.05);
+    // the slots between them are open down to the (3.80) mm reference depth
+    expect(blades(asset.scene, '04_COVER', 0, 9.3)).toHaveLength(8);
+    expect(blades(asset.scene, '04_COVER', 0, 9.1)).toHaveLength(1);
+  });
+  it('encloses the paddle card: the housing reaches the card end on both sides', () => {
+    const box = (name: string) => new THREE.Box3().setFromObject(asset.scene.getObjectByName(name)!);
+    const card = box('PART_BOARD').min.x, base = box('01_BASE').min.x, cover = box('04_COVER').min.x, flat = box('04_COVER_FLAT').min.x;
+    for (const end of [base, cover, flat]) expect(Math.abs(end - card) * 1000, 'housing end to card end, mm').toBeLessThan(0.05);
+    expect((box('04_COVER').max.x - card) * 1000, 'finned twin-port, card end to nose, mm').toBeCloseTo(116.0, 1);
+    expect((box('04_COVER_FLAT').max.x - card) * 1000, 'flat top, card end to nose, mm').toBeCloseTo(107.8, 1);
+  });
+  it.each(['h100', 'gb200', 'gb300', 'rubin'])('%s: the NIC side is the flat-top module, 107.8 mm long and 9.5 mm tall, conductors registered', id => {
+    const result = buildSide(id, 'nic');
+    result.presentation.setExplode(0, { immediate: true });
+    result.scene.updateMatrixWorld(true);
+    const envelope = new THREE.Box3();
+    for (const name of ['01_BASE', '02_BOARD', '03_THERMAL', '04_COVER']) envelope.union(new THREE.Box3().setFromObject(result.scene.getObjectByName(name)!));
+    const size = envelope.getSize(new THREE.Vector3());
+    expect(size.x, 'length, cm').toBeCloseTo(10.78, 2);
+    expect(size.y, 'height at the raised nose, cm').toBeCloseTo(1.277, 2);
+    expect(size.z, 'width, cm').toBeCloseTo(2.258, 2);
+    expect(result.scene.getObjectByName('04_COVER_FLAT'), 'the flat cover takes the cover’s place').toBeUndefined();
+    expect(result.scene.userData.blenderModule.shell).toMatchObject({ side: 'nic', lengthMm: 107.8, heightMm: 9.5 });
+    // blade tops: no fins on a flat top, only the one plate behind the nose
+    expect(blades(result.scene, '04_COVER', 0, 9.0, 10)).toHaveLength(1);
+    expect(blades(result.scene, '04_COVER', 0, 9.7, 10)).toHaveLength(0);
+    // the fibers and connectors came back with the shorter front: every lane still runs on its conductor's ends
+    const inverse = (x: number) => { const { a, b, d } = shell().lengthMap, k = (b - a + d) / (b - a); return x <= a ? x : x >= b + d ? x - d : a + (x - a) / k; };
+    const exported = new Map((metadata as any).routes.map((route: any) => [route.name, route]));
+    const assembly = result.scene.getObjectByName('02_BOARD')!;
+    result.presentation.setExplode(1, { immediate: true }); result.scene.updateMatrixWorld(true);
+    for (const flow of result.dataFlows.filter((f: any) => f.route.sources && /optical|fiber/i.test(f.route.id))) {
+      flow.route.sources.forEach((group: string | string[], lane: number) => {
+        let points = (Array.isArray(group) ? group : [group]).flatMap(name => (exported.get(name) as any).points);
+        if (flow.route.direction === 'reverse') points = [...points].reverse();
+        const path = flow.lanePaths[lane], last = points.length - 1;
+        const actual = flow.group.localToWorld(path.curves[last - 1].getPoint(1)).toArray();
+        const expected = assembly.localToWorld(new THREE.Vector3(inverse(points[last][0]), points[last][1], points[last][2])).toArray();
+        expectPoint(actual, expected, `${flow.route.id} lane ${lane} end`);
+      });
+    }
+  });
+  it('keeps the switch side’s finned cover and drops the flat one', () => {
+    const result = buildSide('gb300', 'switch');
+    expect(result.scene.getObjectByName('04_COVER_FLAT')).toBeUndefined();
+    expect(result.scene.userData.blenderModule.shell).toMatchObject({ side: 'switch', lengthMm: 116.0, fins: 6 });
   });
 });

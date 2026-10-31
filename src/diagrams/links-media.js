@@ -90,12 +90,14 @@ export const MEDIA_LADDER = [
     reach: '≈40 km unamplified at 400ZR’s standard 11 dB loss budget, extending toward ≈75 km in longer-reach variants (both per OIF); 80–120 km per amplified span for longer routes — repeating amplifiers every ≈80 km extends reach, but noise accumulates with every span, so it is not unlimited',
     // interconnect-sources.md:68 splits 800ZR (≈23-25 W) from the longer-reach 800ZR+ variant (≈26-30 W);
     // blending them into one "23-30 W at 800ZR" figure would misstate plain 800ZR's own power draw
-    power: '≈15–20 W at 400ZR; ≈23–25 W at 800ZR (≈26–30 W in longer-reach 800ZR+ variants)',
+    // hardware audit 10/30/2026: Juniper's own 800ZR parameters (cited at Scale across) put one module at 28 W typical
+    power: '≈15–20 W at 400ZR; ≈23–28 W at 800ZR, up to 30 W (≈26–31 W in longer-reach 800ZR+ variants)',
     where: 'Scale-across: building-to-building and site-to-site links',
     basis: 'reported',
     ev: { refs: [
       ['edgeoptic-400g-coherent-guide', '"≈40 km unamplified" / "≈120 km amplified" for 400ZR, and 50–75 km unamplified for the longer-reach MZR-class variant'],
       ['ascentoptics-coherent-power', '"400ZR (Standard)... Typical Power 18 to 20 W... Maximum Power 22 W"; 800ZR "typically... 23 to 25 watts"; 800ZR+ "approximately 20–30W" with real modules rated to 30 W max'],
+      ['juniper-jco800-zr-hp', 'parameters table: OIF 800ZR mode 28 W typical and 30 W maximum; 800G ZR+ 29 W typical and 31 W maximum'],
     ] } },
   { id: 'cpo', cls: 'eth', name: 'CPO — co-packaged optics', scope: 'built into the switch, leaf and spine',
     what: 'The optical engines move onto or next to the switch ASIC’s own package, shortening the electrical channel and removing the pluggable module and its connector — it does not by itself mean fewer traffic fibers.',

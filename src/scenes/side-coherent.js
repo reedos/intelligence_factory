@@ -35,25 +35,29 @@ export function build({ quality, state, authoredHardware = false }) {
   const scene = setup(quality, 9), M = materials();
   const S = new Builder(), N = new Builder();
   const flows = [], dataFlows = [], heatFlows = [];
-  const LEN = 10.78, MW = 2.258, MX0 = -LEN / 2, MX1 = LEN / 2, mx = u => MX0 + u;
+  // OSFP Type 1 body, 100.40 mm max (OSFP MSA rev 5.22 Fig. 3-2; hardware audit 10/30/2026, was 107.8 mm), from the card's
+  // end (MX0, where the pluggable module's housing also ends) to the LC face. The layout ahead of the card was tightened
+  // to fit: shorter card-edge pads (the MSA's are about 2 mm), a 15 mm DSP package, 8 mm optical dies and a shorter
+  // laser boot; every fiber keeps its bends (design-rules.test.ts).
+  const MX0 = -5.39, MX1 = 4.65, LEN = MX1 - MX0, MXC = (MX0 + MX1) / 2, MW = 2.258, mx = u => MX0 + u;
   const Y = { shell: 0, pcb: 1.3, top: 1.35, lid: 3.4 };
   const shellEdge = new THREE.MeshStandardMaterial({ color: 0x81909e, metalness: 0.8, roughness: 0.3 });
   const laminate = new THREE.MeshStandardMaterial({ color: 0x465a3f, roughness: 0.7, metalness: 0.05 });
   const engraving = new THREE.MeshStandardMaterial({ color: 0x25313d, roughness: 0.55, metalness: 0.4, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const lidDetail = new THREE.MeshStandardMaterial({ color: 0xa3b1bf, metalness: 0.7, roughness: 0.4, transparent: true, opacity: 0.22, depthWrite: false });
   if (!authoredHardware) {
-  S.box(LEN, 0.12, MW, MAT.darkSteel, 0, Y.shell, 0);
-  S.box(LEN, 0.55, 0.1, MAT.darkSteel, 0, Y.shell + 0.3, -MW / 2 + 0.05);
-  S.box(LEN, 0.55, 0.1, MAT.darkSteel, 0, Y.shell + 0.3, MW / 2 - 0.05);
-  for (const z of [-MW / 2 + 0.05, MW / 2 - 0.05]) N.box(LEN - 0.12, 0.035, 0.055, shellEdge, 0, Y.shell + 0.57, z);
+  S.box(LEN, 0.12, MW, MAT.darkSteel, MXC, Y.shell, 0);
+  S.box(LEN, 0.55, 0.1, MAT.darkSteel, MXC, Y.shell + 0.3, -MW / 2 + 0.05);
+  S.box(LEN, 0.55, 0.1, MAT.darkSteel, MXC, Y.shell + 0.3, MW / 2 - 0.05);
+  for (const z of [-MW / 2 + 0.05, MW / 2 - 0.05]) N.box(LEN - 0.12, 0.035, 0.055, shellEdge, MXC, Y.shell + 0.57, z);
   }
   S.box(LEN - 0.9, 0.1, MW - 0.24, MAT.pcb, (MX0 + MX1 - 0.9) / 2 + 0.05, Y.pcb, 0);
-  for (const z of [-(MW - 0.24) / 2, (MW - 0.24) / 2]) N.box(LEN - 0.92, 0.025, 0.008, laminate, -0.4, Y.pcb, z);
+  for (const z of [-(MW - 0.24) / 2, (MW - 0.24) / 2]) N.box(LEN - 0.92, 0.025, 0.008, laminate, (MX0 + MX1 - 0.9) / 2 + 0.05, Y.pcb, z);
   // 60-contact card edge, 30 pads a side. Sequenced mating: ground pads reach
   // closest to the leading edge, then power, then signal (OSFP MSA Rev 5.0
   // sec. 3.5); pads 15/16 and 45/46 are the wider power pads. The ground and
   // signal order between them is representative, not the MSA pinout.
-  const trail = mx(0.33) + 0.275;
+  const trail = mx(0.29);                                  // ground pads 2.35 mm, signal 1.85 mm
   for (let i = 0; i < 30; i++) {
     if (i === 15) continue;                                  // joined into the 15/16 power pad
     const power = i === 14, ground = !power && i % 3 === 0;
@@ -63,18 +67,18 @@ export function build({ quality, state, authoredHardware = false }) {
   }
   // Point-of-load converters in the centre band between the host lane banks, right behind the edge connector's
   // power pad and next to the DSP they feed (the high-speed banks pass them 3 mm away, never between them).
-  const IND = 0.28, INDX = [mx(1.105), mx(1.445)];
+  const IND = 0.28, INDX = [mx(0.805), mx(1.145)];
   for (let i = 0; i < 4; i++) S.box(IND, 0.22, IND, MAT.inductor, INDX[i % 2], Y.top + 0.11, i < 2 ? -0.22 : 0.22);
   // the coherent DSP
-  const DSPX = mx(2.59), DH = 0.85;
-  S.box(1.7, 0.1, 1.7, MAT.pcbBlack, DSPX, Y.top + 0.05, 0);
+  const DSPX = mx(2.19), DH = 0.75;
+  S.box(2 * DH, 0.1, 2 * DH, MAT.pcbBlack, DSPX, Y.top + 0.05, 0);
   const dspTop = die(scene, M, 1.15, 0.06, 1.15, dspTex(), DSPX, Y.top + 0.13, 0);
   // Names travel into the Blender reference export (userData.sourceMesh).
   const named = name => { scene.children.at(-1).name = name; };
   named('Coherent DSP die');
   // the tunable laser, to its published size, toward the fiber end and off the
   // DSP-to-analog path; its pigtail leaves the host-facing end toward the splitter
-  const ITX = 2.75, ITL = 2.5, ITW = 1.56, ITH = 0.65;
+  const ITX = 2.01, ITL = 2.5, ITW = 1.56, ITH = 0.65;
   if (!authoredHardware) {
   S.box(ITL, ITH - 0.07, ITW, MAT.nickel, ITX, Y.top + (ITH - 0.07) / 2, 0);
   S.box(ITL - 0.02, 0.014, ITW - 0.02, MAT.darkSteel, ITX, Y.top + ITH - 0.063, 0);
@@ -89,14 +93,14 @@ export function build({ quality, state, authoredHardware = false }) {
   // A fused tap (about 1 x 1 x 3 mm, on a mount in the Blender asset) splits the
   // laser's light between the transmit carrier and the receiver's local oscillator.
   // It sits at pigtail height, so the pigtail runs straight in with no bend.
-  const TAPX = 0.85, tap = [TAPX, Y.top + 0.33, 0];
+  const TAPX = 0.21, tap = [TAPX, Y.top + 0.33, 0];
   S.box(0.3, 0.1, 0.1, M.glass, tap[0], tap[1], 0);
   // Two-by-two board layout: closed electronic packages beside the DSP's
   // line-side edge, distinct optical assemblies right after them, fibers out of
   // the far end. No shared substrate or lid.
-  const CX0=-.8, CL=.90, CX_=CX0+CL/2, cdmZ=-.55;
-  const RX0=-.8, RL=.90, RX_=RX0+RL/2, icrZ=.55;
-  const DRX=-1.35, TIAX=-1.35, drvZ=cdmZ, tiaZ=icrZ, EW=.55;
+  const CX0=-1.34, CL=.80, CX_=CX0+CL/2, cdmZ=-.55;
+  const RX0=-1.34, RL=.80, RX_=RX0+RL/2, icrZ=.55;
+  const DRX=-1.89, TIAX=-1.89, drvZ=cdmZ, tiaZ=icrZ, EW=.55;
   if (!authoredHardware) {
     for(const [x,z,l,w] of [[CX_,cdmZ,CL+.08,.72],[DRX,drvZ,.61,.61],
       [RX_,icrZ,RL+.08,.72],[TIAX,tiaZ,.61,.61]])
@@ -134,7 +138,7 @@ export function build({ quality, state, authoredHardware = false }) {
   // through its snout and boot (0.6 cm) and runs straight into the tap.
   const bez=(p0,p1,p2,p3,n=10)=>Array.from({length:n-1},(_,i)=>{const t=(i+1)/n,u=1-t;
     return [0,1,2].map(k=>u*u*u*p0[k]+3*u*u*t*p1[k]+3*u*t*t*p2[k]+t*t*t*p3[k]);});
-  const bootEnd=[itOut[0]-.5,itOut[1],0];
+  const bootEnd=[itOut[0]-.4,itOut[1],0];
   const laserTrunk=[itOut,bootEnd,tap];
   // each branch is one gentle S-bend from the tap's output to its port (control arms at 45% of the run)
   const branch=(end,s)=>{const a=[tap[0]-.15,tap[1],s*.06],arm=(a[0]-end[0])*.48;
@@ -147,7 +151,7 @@ export function build({ quality, state, authoredHardware = false }) {
   // molded body, bores, sleeves and bracket). Fibers land on its rear face;
   // the fiber cores glow at the ferrule stub faces inside the bores. The line
   // fibers pass the laser case in the 2.5 mm channels beside it.
-  const LCX = MX1 - 0.3, LCY = Y.top + 0.3, LCR = 4.78, LCF = 5.165, SIDE = .89, FY = Y.top + .1;
+  const LCX = MX1 - 0.3, LCY = Y.top + 0.3, LCR = MX1 - 0.61, LCF = MX1 - 0.225, SIDE = .89, FY = Y.top + .1;
   const lcTx = [LCR, LCY, -0.3], lcRx = [LCR, LCY, 0.3];
   const sideRun = s => [...bez([OPT, FY, s*.55], [OPT+.3, FY, s*.55], [OPT+.5, FY, s*SIDE], [OPT+.8, FY, s*SIDE], 14),
     [OPT+.8, FY, s*SIDE], [ITX+ITL/2, FY, s*SIDE], ...bez([ITX+ITL/2, FY, s*SIDE], [(ITX+ITL/2)*.5+LCR*.5, FY, s*SIDE], [(ITX+ITL/2)*.5+LCR*.5, LCY, s*.3], [LCR, LCY, s*.3], 14)];
@@ -175,8 +179,8 @@ export function build({ quality, state, authoredHardware = false }) {
     // the package), never across the package top. The flows rise into the die through the package, vertically,
     // at the die edge that carries their interface bank.
     const dieIn=dieHalf;
-    const tx=[[mx(.62),yTrace,ht],[DSPX-DH-.2,yTrace,ht],[DSPX-DH,yTrace,dt]];
-    const rx=[[DSPX-DH,yTrace,dr],[DSPX-DH-.2,yTrace,hr],[mx(.62),yTrace,hr]];
+    const tx=[[mx(.32),yTrace,ht],[DSPX-DH-.2,yTrace,ht],[DSPX-DH,yTrace,dt]];
+    const rx=[[DSPX-DH,yTrace,dr],[DSPX-DH-.2,yTrace,hr],[mx(.32),yTrace,hr]];
     const lt=[[DSPX+DH,yTrace,dt],[DRX-EW/2-.15,yTrace,dz],...driverInputs[i],...driverBonds[i]];
     const lr=[...tiaBonds[i],...tiaOutputs[i],[TIAX-EW/2-.15,yTrace,rz],[DSPX+DH,yTrace,dr]];
     hostTx.push([[MX0-.9,yTrace,ht],...tx,[DSPX-dieIn,yTrace,dt],[DSPX-dieIn,yDie,dt]]);
@@ -193,7 +197,7 @@ export function build({ quality, state, authoredHardware = false }) {
   pad.name='Coherent DSP thermal pad';
   pad.position.set(DSPX, 3.145, 0); scene.add(pad);
   if (!authoredHardware) {
-  lidBox(scene, M, LEN, MW, [0, Y.lid, 0]);
+  lidBox(scene, M, LEN, MW, [MXC, Y.lid, 0]);
   // A restrained translucent fin silhouette keeps the interior readable in the
   // exploded teaching view; it is representative, not a thermal design claim.
   for (let i = 0; i < 13; i++) N.box(LEN * 0.67, 0.23, 0.025, lidDetail, -1.25, Y.lid + 0.185, -0.9 + i * 0.15);
@@ -213,7 +217,7 @@ export function build({ quality, state, authoredHardware = false }) {
   // rises through the substrate into the die); the driver and TIA packages and the modulator and receiver carriers
   // (the signal goes into each package at its pads and out at its bond lands); the PMIC the 3.3 V feed enters first.
   const pkgBox = (x, z, hx, hz, top = .3) => [x - hx, Y.top - .06, z - hz, x + hx, Y.top + top, z + hz];
-  const contacts = [MX0 - .1, Y.pcb - .1, -1, mx(.62), Y.top + .05, 1];
+  const contacts = [MX0 - .1, Y.pcb - .1, -1, mx(.32), Y.top + .05, 1];
   const packages = [pkgBox(DSPX, 0, DH + .03, DH + .03), pkgBox(DRX, drvZ, EW / 2 + .12, .33), pkgBox(TIAX, tiaZ, EW / 2 + .12, .33),
     pkgBox(CX_, cdmZ, CL / 2 + .08, .38), pkgBox(RX_, icrZ, RL / 2 + .08, .38)];
   const intoPackages = { within: [contacts, ...packages], why: 'from the card-edge contacts, under the DSP package edge to its balls, through the driver/TIA packages and into the optics at their RF pads' };
@@ -237,8 +241,8 @@ export function build({ quality, state, authoredHardware = false }) {
   const PWR_Z = -0.95 + 14 * 0.066 + 0.033, LX = INDX, LZ = [-0.22, 0.22];
   // one feed down the gap between the four converters, a short branch into each
   for (const lx of LX) for (const lz of LZ)
-    flows.push(flow([[MX0 - 1.1, yT, PWR_Z], [mx(0.3), yT, PWR_Z], [LX[0] - 0.3, yT, 0], [lx, yT, 0], [lx, Y.top + 0.1, lz]], 'v33',
-      { ...FLOW.power, audit: { within: [contacts, pkgBox(mx(.785), 0, .13, .13, .1)], why: 'its VCC contact on the card edge, then into the PMIC controller' } }));
+    flows.push(flow([[MX0 - 1.1, yT, PWR_Z], [mx(0.17), yT, PWR_Z], [LX[0] - 0.3, yT, 0], [lx, yT, 0], [lx, Y.top + 0.1, lz]], 'v33',
+      { ...FLOW.power, audit: { within: [contacts, pkgBox(mx(.485), 0, .13, .13, .1)], why: 'its VCC contact on the card edge, then into the PMIC controller' } }));
   const railX0 = INDX[1], under = DSPX - 0.3;
   const underDsp = { within: [packages[0]], why: 'a power plane under the DSP package, up through its balls' };
   // the branches also enter the optics' ceramic carriers at their bias pads on the way into the dies
@@ -267,7 +271,7 @@ export function build({ quality, state, authoredHardware = false }) {
   // modulator's and photodiodes' bias are declared too and fall under the rule's threshold, so they draw none.
   const onBoard = Y.top + 0.004;
   const powerDraw = [
-    { id: 'cdsp', watts: P.dsp, at: [DSPX, onBoard, 0], size: [1.7, 1.7] },
+    { id: 'cdsp', watts: P.dsp, at: [DSPX, onBoard, 0], size: [2 * DH, 2 * DH] },
     { id: 'itla', watts: P.itla, at: [ITX, onBoard, 0], size: [ITL, ITW] },
     { id: 'driver', watts: P.driver, at: [DRX, onBoard, drvZ], size: [0.61, 0.61] },
     { id: 'tia', watts: P.tia, at: [TIAX, onBoard, tiaZ], size: [0.61, 0.61] },

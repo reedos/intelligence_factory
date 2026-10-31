@@ -14,7 +14,7 @@ let pending;
 export function preloadLinks() {
   if (cached.size === 2) return Promise.resolve();
   if (!pending) pending = Promise.all(['coherent', 'copper'].map(async name => {
-    const gltf = await gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${name}-hardware.glb?v=${name === 'copper' ? 21 : 20}`);
+    const gltf = await gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${name}-hardware.glb?v=${name === 'copper' ? 22 : 21}`);
     cached.set(name, gltf.scene);
   })).catch(error => { pending = null; throw error; });
   return pending;
@@ -119,12 +119,13 @@ function build(name, nativeBuilder, options) {
   });
   for (const mesh of staticMeshes) { mesh.removeFromParent(); mesh.geometry.dispose(); }
   if (name === 'coherent') {
-    built.camera.pos = [3.2, 16, 11];
-    built.camera.target = [1.3, 1.6, -1];
-    built.camera.compact = { pos: [3.5, 24.2, 15.8], target: [1.3, 1.6, -1] };
-    // Phones: look down from the fiber-end corner so the 10.8 cm module runs
+    // centred on the 100.4 mm body (hardware audit 10/30/2026: it was 107.8 mm, 0.37 cm further toward the fiber end)
+    built.camera.pos = [2.83, 16, 11];
+    built.camera.target = [0.93, 1.6, -1];
+    built.camera.compact = { pos: [3.13, 24.2, 15.8], target: [0.93, 1.6, -1] };
+    // Phones: look down from the fiber-end corner so the 10.0 cm module runs
     // diagonally up the tall frame instead of across its narrow width.
-    built.camera.portrait = { pos: [11.5, 15.2, 4.1], target: [1.3, 1.6, -1], fit: { aspect: 1, fov: 35, minScale: 1.2 } };
+    built.camera.portrait = { pos: [10.84, 14.79, 3.95], target: [0.95, 1.6, -1], fit: { aspect: 1, fov: 35, minScale: 1.2 } };
   }
   if (name === 'copper') {
     // The three raised covers span more width than the exposed boards. Preserve
@@ -152,7 +153,7 @@ function build(name, nativeBuilder, options) {
     built.scene.add(rim, rim.target);
   }
   built.inspection.scope = name === 'coherent'
-    ? 'Discrete board-level design: the driver and TIA are each in their own electronic package, physically separate from the IQ modulator and receiver optical assemblies. No shared package or substrate joins electronics to optics here. This packaging choice, dimensions and RF routing are representative assumptions, not a teardown of a shipping 800ZR. The order along the board follows the OIF HB-CDM, micro-ICR and IC-TROSA agreements, which put each optical package’s RF interface at the end facing the DSP and its fibers at the opposite end: DSP, then driver and TIA, then the optics, with the laser toward the fiber end and off the RF path. Exact die placement varies. OSFP shell footprint and the nano-ITLA case envelope are to scale; the remaining layout is representative. The label sits where OSFP MSA Fig. 3-4 recommends, a 15 × 20 mm field on top at the fiber end; its wording and stock are representative. The finned shell and the pull tab are the same shapes the pluggable module draws, not authored separately; the tab is recolored white, the OSFP MSA color for 1550 nm modules up to 80 km, because the MSA table has no coherent row. With it the model stays within the 116 mm maximum length Cisco lists for its OSFP 800G modules with pull tab. Layers are separated for inspection; transfer across display gaps is schematic. The same tunable laser supplies the transmit carrier and receive local oscillator. Heat streams are sized by each part’s assumed watts on the site’s log heat scale (each 10× in power is 5× the motion); the modulator’s and photodiodes’ bias, well under half a watt, draws none.'
+    ? 'Discrete board-level design: the driver and TIA are each in their own electronic package, physically separate from the IQ modulator and receiver optical assemblies. No shared package or substrate joins electronics to optics here. This packaging choice, dimensions and RF routing are representative assumptions, not a teardown of a shipping 800ZR. The order along the board follows the OIF HB-CDM, micro-ICR and IC-TROSA agreements, which put each optical package’s RF interface at the end facing the DSP and its fibers at the opposite end: DSP, then driver and TIA, then the optics, with the laser toward the fiber end and off the RF path. Exact die placement varies. The OSFP shell is to scale, a Type 1 body of 100.4 mm, the OSFP MSA’s maximum, from the card end to the LC face, and so is the nano-ITLA case envelope; the remaining layout is representative. The label sits where OSFP MSA Fig. 3-4 recommends, a 15 × 20 mm field on top at the fiber end; its wording and stock are representative. The finned shell and the pull tab are the same shapes the pluggable module draws, not authored separately; the tab is recolored white, the OSFP MSA color for 1550 nm modules up to 80 km, because the MSA table has no coherent row. With it the model measures about 115 mm, within the 116 mm maximum length Cisco lists for its OSFP 800G modules with pull tab. Layers are separated for inspection; transfer across display gaps is schematic. The same tunable laser supplies the transmit carrier and receive local oscillator. Heat streams are sized by each part’s assumed watts on the site’s log heat scale (each 10× in power is 5× the motion); the modulator’s and photodiodes’ bias, well under half a watt, draws none.'
     : 'Representative DAC, ACC and AEC circuits in a two-piece die-cast clamshell at QSFP112 width and height (about 18.4 by 8.5 mm), informed by public exterior photographs rather than a teardown. The body is drawn shorter than a 72.4 mm Type 1 module; the nose, card supports, latch sliders, grounding fingers and internal placement are illustrative. Four transmit and four receive pairs are shown. Layers, pair shields and the upper half of the cable jacket are opened for inspection, and the cable is cut short behind the boot to show a representative cross-section. Every signal path is electrical. The ACC redriver handles receive; the AEC retimer handles both directions. Heat motion shows transfer from the active chips to the case and surroundings across exploded gaps, sized by each chip’s assumed watts on the site’s log heat scale (each 10× in power is 5× the motion); the passive DAC draws none. Release hardware adds no signal connections.';
   built.inspection.scope += ' Lids lift straight above their bodies without lateral displacement. Their surfaces use an x-ray inspection treatment to keep internal paths visible; this is not transparent metal. In Heat, each lid is an x-ray thermal target.';
   const view = (label, hotspot) => ({ label, ...hotspot.view });
@@ -206,7 +207,7 @@ function build(name, nativeBuilder, options) {
     // OSFP MSA rev 5.22 Fig. 3-4: the recommended label location is a 15 x 20 mm field on the top face at the fiber
     // end. The closed-top housing's flat top skin carries it in a shallow pocket (Blender), so the print lands on the
     // pocket floor. Light label stock with dark ink, so it reads against the x-ray lid; wording representative.
-    const hit = surfaceHit(model, [4.14, 9, 0], [0, -1, 0], o => /lifted cover/i.test(o.material?.name || ''));
+    const hit = surfaceHit(model, [3.55, 9, 0], [0, -1, 0], o => /lifted cover/i.test(o.material?.name || ''));   // the nose's label recess
     // The same plate, type sizes and three-line-plus-caption layout as the pluggable module's own lid label
     // (module-art-direction.js's drawLabel), so the two read as a matched pair (Reed, 10/02/2026).
     if (hit) coherentLabel = printDecals(built.scene, { texture: textTexture([{ text: 'OSFP', size: .17, weight: 600 }, { text: COHERENT_LABEL, size: .36, weight: 800 }, { text: 'C-BAND DWDM', size: .14, weight: 600 },

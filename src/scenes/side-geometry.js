@@ -326,11 +326,21 @@ export const copperChip = (kind, hx) => kind === 'acc' ? { x: hx + 0.475, w: 0.5
 // pairs on the left half of the ring, receive on the right, outer lanes nearer the horizontal, alternating above and
 // below so neighbours never cross. Centerline control points (world cm) for pair i.
 export const COPPER_RING = 0.24;
-export function copperPairRoute(hx, i, rx, { cardTop = 0.94, cardY = 0.9, start = -2.02, end = -6.2 } = {}) {
+// Twinax by cable type (hardware audit 10/30/2026), world cm. Gauge follows reach and type: NVIDIA's DACs use 30 AWG up to
+// 1 m and 26 AWG at 2-3 m, its LACCs 30 AWG at 3-4 m (nvidia-copper-dac-lacc-overview); Credo's HiWire 800G AEC is
+// 32 AWG in a 6.8 mm cable (credo-hiwire-800g-aec). Drawn: the DAC as a short (1 m) 30 AWG cable and the ACC at 30 AWG,
+// both as before; the AEC at 32 AWG (0.20 mm conductor), its insulation, foil, drain and pack scaled with it. A 26 AWG
+// pair (about 2.4 mm wide) would not fit the cards' 1.5 mm pair pitch, so the 2-3 m DAC is named, not drawn.
+export const COPPER_TWINAX = {
+  dac: { awg: 30, cond: 0.013, diel: 0.036, ring: 0.24, jacket: 0.43 },
+  acc: { awg: 30, cond: 0.013, diel: 0.036, ring: 0.24, jacket: 0.43 },
+  aec: { awg: 32, cond: 0.0101, diel: 0.0285, ring: 0.2, jacket: 0.34 },
+};
+export function copperPairRoute(hx, i, rx, { cardTop = 0.94, cardY = 0.9, start = -2.02, end = -6.2, diel = 0.036, ring = COPPER_RING } = {}) {
   const x = copperLane(hx, i, rx), k = rx ? 3 - i : i;                  // k: 0 outermost .. 3 innermost
   const deg = [157.5, 202.5, 112.5, 247.5][k] * Math.PI / 180, sx = rx ? -1 : 1;
-  const rxp = hx + sx * COPPER_RING * Math.cos(deg), ryp = COPPER_RING * Math.sin(deg);
-  const yA = cardTop + 0.036;                                              // resting on the card: dielectric radius
+  const rxp = hx + sx * ring * Math.cos(deg), ryp = ring * Math.sin(deg);
+  const yA = cardTop + diel;                                               // resting on the card: dielectric radius
   return [[x, yA, start], [x, yA + 0.02, start - 0.33], [x * 0.35 + rxp * 0.65, cardY + ryp * 0.7 + (yA - cardY) * 0.3, -3.15],
     [rxp, cardY + ryp, -3.9], [rxp, cardY + ryp, end]];
 }

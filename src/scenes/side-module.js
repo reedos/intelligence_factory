@@ -52,7 +52,8 @@ export function build({ quality, state, model }) {
   const dspOnly = new Set(), lpoOnly = new Set(), rxSide = new Set();
   const lpo = { on: false, kind: 'dsp' };
 
-  const LEN = 10.78, MW = 2.258, MX0 = -LEN / 2, MX1 = LEN / 2, mx = u => MX0 + u;
+  // the finned twin-port's 116.0 mm (NVIDIA MMS4A00; osfp-size.js), 22.58 mm wide (hardware audit 10/30/2026)
+  const LEN = 11.6, MW = 2.258, MX0 = -LEN / 2, MX1 = LEN / 2, mx = u => MX0 + u;
   const Y = { shell: 0, pcb: 1.3, top: 1.35, lid: 3.4 };
   // shell and board
   S.box(LEN, 0.12, MW, MAT.darkSteel, 0, Y.shell, 0);
@@ -189,7 +190,8 @@ export function build({ quality, state, model }) {
   // ---- shell top with fins, lifted ----
   lidBox(scene, M, LEN, MW, [0, Y.lid, 0]);
   const finMat = new THREE.MeshStandardMaterial({ map: finTex(), color: 0xc2c9d0, metalness: 0.8, roughness: 0.35, transparent: true, opacity: 0.3, depthWrite: false });
-  for (let i = 0; i < 26; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(LEN - 2.2, 0.62, 0.035), finMat); f.position.set(-0.6, Y.lid + 0.38, -MW / 2 + 0.12 + i * 0.08); scene.add(f); }
+  // OSFP MSA Fig. 3-20: six fins 1.00 mm thick on a 2.90 mm pitch (the side walls are the lid's own edges here)
+  for (const z of [-0.725, -0.435, -0.145, 0.145, 0.435, 0.725]) { const f = new THREE.Mesh(new THREE.BoxGeometry(LEN - 2.2, 0.38, 0.1), finMat); f.position.set(-0.6, Y.lid + 0.26, z); scene.add(f); }
   scene.add(S.build()); scene.add(N.build({ cast: false }));
 
   [flows, dataFlows, heatFlows].forEach(a => a.forEach(f => scene.add(f.group)));

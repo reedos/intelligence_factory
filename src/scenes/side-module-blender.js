@@ -7,6 +7,7 @@ import { applyArtDirection } from './module-art-direction.js';
 import { MODULE_VARIANTS, LRO_COLOR, inVariant, splitByZ, lroDieTop, lroIntro, lroPartCopy, dspMarkingTop } from './module-lro.js';
 import { moduleLabel, moduleTier, moduleName, normSide } from './lid-labels.js';
 import { keepEngine } from './module-engine.js';
+import { useShell } from './module-shell.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
 import { tagHeat, balanceHeat, heatIntensity, PART_W } from '../heat.js';
 import { hardwareBounds, componentView } from '../app/housing-frame.js';
@@ -29,7 +30,7 @@ const PIN_OFFSET = {
 const key = name => name.replace(/[\s_]+/g, ' ').trim().toLowerCase();
 const cm = point => point.map(value => value * CM);
 
-export function preload(url = `${import.meta.env?.BASE_URL || '/'}models/osfp-module-runtime.glb?v=orig1`) {
+export function preload(url = `${import.meta.env?.BASE_URL || '/'}models/osfp-module-runtime.glb?v=audit1030`) {
   if (cached) return Promise.resolve(cached);
   if (!pending) pending = gltfLoader().loadAsync(url).then(gltf => {
     cached = gltf;
@@ -76,6 +77,16 @@ export function build({ quality, state, model: scenario, side: sideOption }) {
   if (!cached) throw new Error('Blender module must finish preload() before build().');
   const accel = scenario?.accel, side = normSide(sideOption), tier = moduleTier(accel, side), single = tier.lanes === 4;
   const scene = setup(quality, 9), model = cloneAsset(cached.scene);
+  let metadata;
+  model.traverse(node => {
+    if (node.userData.ifx) metadata = typeof node.userData.ifx === 'string'
+      ? JSON.parse(node.userData.ifx) : structuredClone(node.userData.ifx);
+  });
+  if (metadata?.version !== 1 || metadata.units !== 'm' || metadata.coordinates !== 'gltf-root-rest') {
+    throw new Error('Blender module requires version 1 IFX route metadata in glTF-root-rest metres.');
+  }
+  // the side's shell (module-shell.js): the finned twin-port at the switch, 116.0 mm; flat-top and 107.8 mm at the NIC
+  const shell = useShell(model, metadata, side);
   const objects = new Map();
   model.traverse(object => {
     objects.set(key(object.name), object);
@@ -87,14 +98,6 @@ export function build({ quality, state, model: scenario, side: sideOption }) {
     if (!found) throw new Error(`Blender module is missing semantic group: ${name}`);
     return found;
   };
-  let metadata;
-  model.traverse(node => {
-    if (node.userData.ifx) metadata = typeof node.userData.ifx === 'string'
-      ? JSON.parse(node.userData.ifx) : node.userData.ifx;
-  });
-  if (metadata?.version !== 1 || metadata.units !== 'm' || metadata.coordinates !== 'gltf-root-rest') {
-    throw new Error('Blender module requires version 1 IFX route metadata in glTF-root-rest metres.');
-  }
   const routes = new Map(metadata.routes.map(route => [route.name, route]));
   // a single-port NIC module is engine 1 alone: lanes 0-3 and the first MPO, the other engine's parts removed
   if (single) keepEngine(model, metadata, 1);
@@ -397,7 +400,8 @@ float ifxBrush(vec3 w) {
     [dspAnchor[0], dspAnchor[1] + 0.6, dspAnchor[2]], '#8fd3ff', 0.15);
   // which end of the link the reader is on: the switch cage's module, the tray's NIC cage's, or (H100, Rubin) one module at both
   const headLine = `${side === 'nic' && !tier.same ? `${tier.nicName} NIC-side module` : 'Pluggable module'} · ${moduleName(tier)}`;
-  label(scene, tier.same ? `${headLine} · ${side === 'nic' ? `${tier.nicName} NIC end` : 'switch end'}, same module at both ends` : headLine, [0.6, -0.35, 2.6], '#e8ecf2', 0.32);
+  // H100 and Rubin: one module type at both ends, finned in the switch cages and flat-top in the server's (module-shell.js)
+  label(scene, tier.same ? `${headLine} · ${side === 'nic' ? `${tier.nicName} NIC end, flat-top; finned at the switch` : `switch end, finned; flat-top at the ${tier.nicName} NIC`}` : headLine, [0.6, -0.35, 2.6], '#e8ecf2', 0.32);
   // One caption line, as on the CPO and coherent levels: footprint, exploded spacing, representative internals, the
   // DSP's lanes and the schematic arrows are in the level's intro and part cards. End-to-end TX/RX explanations live
   // in the panel too: placed at the host connector they would imply that light enters or leaves that interface.
@@ -503,7 +507,7 @@ float ifxBrush(vec3 w) {
   setLpo(false);
   scene.userData.blenderModule = { version: metadata.version, units: 'cm', source: 'osfp-module-runtime.glb',
     tier: tier.key, side, lanes: tier.lanes, ports: tier.ports,
-    scope: `Representative single-DSP implementation: ${single ? `${tier.lanes} ${tier.lane} lanes per direction on one ${tier.port} DR4 optical port (one engine of the twin-port drawing)` : `eight ${tier.lane} lanes per direction, split across two ${tier.port} optical ports`}. Exterior informed by public OSFP photographs. Exploded spacing; internals are illustrative.` };
+    scope: `Representative single-DSP implementation: ${single ? `${tier.lanes} ${tier.lane} lanes per direction on one ${tier.port} DR4 optical port (one engine of the twin-port drawing)` : `eight ${tier.lane} lanes per direction, split across two ${tier.port} optical ports`}. ${shell ? `Shell: ${shell.side === 'nic' ? `flat-top, ${shell.lengthMm} × 22.58 × ${shell.heightMm} mm (NVIDIA's flat-top drawing, the MSA's riding-heat-sink height)` : `finned, ${shell.lengthMm} × 22.58 × ${shell.heightMm} mm, six fins at 2.90 mm pitch (OSFP MSA Fig. 3-20; NVIDIA's twin-port drawings)`}.` : 'Exterior informed by public OSFP photographs.'} Exploded spacing; internals are illustrative.`, shell };
   const built = {
     scene, flows, dataFlows, heatFlows, look,
     powerDraw, powerDrawRef: P.dsp, powerDrawParent: boardOverlay, powerDrawActive: glowActive,

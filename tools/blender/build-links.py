@@ -95,7 +95,12 @@ def lid(name, cx, cy, cz, length, width, along_x, mats):
     box(name+'_rear shoulder', (cx,cy+.065,cz-length/2+.58), (width-.14,.13,1.0), mats['lid'], .065)
     box(name+'_label landing', (cx,cy+.048,cz+.35), (width-.65,.008,2.3), mats['shell'], .045)
 
-def boot_stations():
+# Twinax and jacket by cable type (hardware audit 10/30/2026; side-geometry.js COPPER_TWINAX, scene cm): 30 AWG pairs in an
+# 8.6 mm jacket for the DAC and ACC, 32 AWG pairs in a 6.8 mm jacket for the AEC (Credo HiWire 800G AEC: "32 AWG,
+# 6.8mmOD", credo-hiwire-800g-aec). k scales the pair section (insulation, foil, conductor) with the gauge.
+TWINAX={'DAC':{'k':1.0,'ring':.24,'jacket':.43},'ACC':{'k':1.0,'ring':.24,'jacket':.43},'AEC':{'k':.0285/.036,'ring':.20,'jacket':.34}}
+
+def boot_stations(jr=.43):
     # Tapered strain-relief overmold (representative: no dimensioned source),
     # 12.4 mm across at the neck collar, easing to the jacket over 25 mm with
     # five flex-relief grooves, then the jacket itself to the end of the cutaway.
@@ -106,18 +111,18 @@ def boot_stations():
         zg=-3.85-k*.4; r=.62-(k+1)*.028
         for i in range(7):
             u=i/6;st.append((zg+.07-.14*u,r-.04*(1-math.cos(2*math.pi*u))/2))
-    st+= [(-5.75,.47),(-5.82,.43),(-6.0,.43)]
+    st+= [(-5.75,jr+.04),(-5.82,jr),(-6.0,jr)]
     return st
 
-def cable_cutaway(name, cx, mats):
+def cable_cutaway(name, cx, mats, tw=TWINAX['DAC']):
     # Lower half-shell of the boot and jacket: sectioned through the upper half
     # so the modeled conductors remain visible. Not transparent polymer. The
     # section faces carry their own lighter "cut" finish so the cut reads as
     # intentional.
-    stations=boot_stations()
+    jr=tw['jacket']; stations=boot_stations(jr)
     n=32;verts=[]
     for z,r in stations:
-        t=.08 if r>.45 else .06
+        t=.08 if r>jr+.02 else .06
         for radius in [r,r-t]:
             for i in range(n+1):
                 a=math.pi+i*math.pi/n
@@ -163,14 +168,14 @@ def cable_cutaway(name, cx, mats):
     bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.mesh.normals_make_consistent(inside=False);bpy.ops.object.mode_set(mode='OBJECT');co.select_set(False)
     # Beyond the cutaway the jacket is whole: a closed round cable whose cut
     # end faces the viewer, so the pairs run into the cable, not into air.
-    bpy.ops.mesh.primitive_cylinder_add(vertices=40,radius=.43*.01,depth=.9*.01,location=xyz((cx,.9,-6.45)),rotation=(math.pi/2,0,0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=40,radius=jr*.01,depth=.9*.01,location=xyz((cx,.9,-6.45)),rotation=(math.pi/2,0,0))
     j=bpy.context.object;j.name=name+' closed jacket';j.data.materials.append(mats['boot'])
     b=j.modifiers.new('Jacket edge','BEVEL');b.width=.0003;b.segments=3;b.limit_method='ANGLE'
     bpy.ops.object.modifier_apply(modifier=b.name)
     for p in j.data.polygons:p.use_smooth=len(p.vertices)<=4
-    cable_end_section(name,cx,-6.9,mats)
+    cable_end_section(name,cx,-6.9,mats,tw)
     # the cut end facing the cutaway, a hair proud of the cap
-    bpy.ops.mesh.primitive_circle_add(vertices=40,radius=.41*.01,fill_type='NGON',location=xyz((cx,.9,-5.994)),rotation=(math.pi/2,0,0))
+    bpy.ops.mesh.primitive_circle_add(vertices=40,radius=(jr-.02)*.01,fill_type='NGON',location=xyz((cx,.9,-5.994)),rotation=(math.pi/2,0,0))
     c=bpy.context.object;c.name=name+' jacket cut face';c.data.materials.append(mats['cut'])
 
 def end_disc(name, cx, cy, z, rx, ry, material, n=24, inner=0):
@@ -189,21 +194,22 @@ def end_disc(name, cx, cy, z, rx, ry, material, n=24, inner=0):
     o=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(o);mesh.materials.append(material)
     return o
 
-def cable_end_section(name, cx, z, mats):
+def cable_end_section(name, cx, z, mats, tw=TWINAX['DAC']):
     # The cable is cut short behind the boot. Its end shows the construction the
     # opened pairs already carry (representative layout): an overall shield
     # under the jacket, filler, and the eight pairs in their round pack, each two
     # insulated conductors in an oval foil. Layers step 0.03 mm toward the viewer.
-    cy=.9;ring=.24;d=.036
-    end_disc(name+' end filler',cx,cy,z-.003,.405,.405,mats['endfill'],40)
-    end_disc(name+' end overall shield',cx,cy,z-.0045,.385,.385,mats['endfoil'],40,.355)
+    # Sizes follow the cable type's gauge (TWINAX).
+    cy=.9;ring=tw['ring'];k=tw['k'];d=.036*k;jr=tw['jacket']
+    end_disc(name+' end filler',cx,cy,z-.003,jr-.025,jr-.025,mats['endfill'],40)
+    end_disc(name+' end overall shield',cx,cy,z-.0045,jr-.045,jr-.045,mats['endfoil'],40,jr-.075)
     for sx in [1,-1]:
         for deg in [157.5,202.5,112.5,247.5]:
             a=math.radians(deg);px=cx+sx*ring*math.cos(a);py=cy+ring*math.sin(a)
-            end_disc(name+' end pair foil',px,py+.01,z-.006,.078,.062,mats['endfoil'],20)
+            end_disc(name+' end pair foil',px,py+.01*k,z-.006,.078*k,.062*k,mats['endfoil'],20)
             for ox in [-d,d]:
                 end_disc(name+' end insulation',px+ox,py,z-.009,d*.92,d*.92,mats['endinsul'],14)
-                end_disc(name+' end conductor',px+ox,py,z-.012,.013,.013,mats['endcu'],10)
+                end_disc(name+' end conductor',px+ox,py,z-.012,.013*k,.013*k,mats['endcu'],10)
 
 def copper_pull(name, cx, mats):
     # Flat molded pull tab (representative, photo-inspired): two straps from
@@ -365,7 +371,10 @@ def refine_edges(o, width, segments=2):
 # the end facing the DSP, fibers at the opposite end).
 # Native side-coherent.js layout (design review 10/01/2026): converters behind the power pad, DSP right after,
 # shorter optics and the laser moved toward the host so the line fibers reach the LC with gentle bends.
-DSPX=-2.80; ANALOGX=-1.35; OPTL=.90; OPTX=-.80+OPTL/2; OPT_END=-.80+OPTL; ITLAX=2.75; TAPX=.85; INDX=[-4.285,-3.945]; IND=.28
+# Hardware audit 10/30/2026: the body is an OSFP Type 1, 100.40 mm max (OSFP MSA Fig. 3-2), from the card end at X0 to the
+# LC face at X1 (was 107.8 mm); the board ahead of the card was tightened to fit (side-coherent.js).
+X0=-5.39; X1=4.65; DSPH=.75
+DSPX=-3.20; ANALOGX=-1.89; OPTL=.80; OPTX=-1.34+OPTL/2; OPT_END=-1.34+OPTL; ITLAX=2.01; TAPX=.21; INDX=[-4.585,-4.245]; IND=.28
 
 def coherent_board_detail(m):
     """Package and board detail on the imported audited layout (scene cm).
@@ -395,12 +404,12 @@ def coherent_board_detail(m):
     # Die-edge signal banks (native dspTex and routing) stay clear of capacitors.
     banks=[(49+i*52)/512*1.15-.575 for i in range(4)]+[(301+i*52)/512*1.15-.575 for i in range(4)]
     for s in [-1,1]:
-        box('DSP stiffener ring',(dx+s*.78,S+.02,0),(.1,.04,1.66),m['seal'],.01)
-        box('DSP stiffener ring',(dx,S+.02,s*.78),(1.46,.04,.1),m['seal'],.01)
+        box('DSP stiffener ring',(dx+s*(DSPH-.06),S+.02,0),(.08,.04,2*DSPH-.04),m['seal'],.01)
+        box('DSP stiffener ring',(dx,S+.02,s*(DSPH-.06)),(2*DSPH-.2,.04,.08),m['seal'],.01)
     for i in range(10):
         u=-.6+i*.1333
         for s in [-1,1]:
-            for x,z,ax in [(dx+s*.68,u,False),(dx+u,s*.68,True)]:
+            for x,z,ax in [(dx+s*(DSPH-.13),u,False),(dx+u,s*(DSPH-.13),True)]:
                 if not ax and min(abs(u-b) for b in banks)<.045:continue
                 l,h,w=.06,.03,.03;t=.012
                 box('DSP decoupling capacitor',(x,S+h/2,z),(l-2*t,h*.96,w*.96) if ax else (w*.96,h*.96,l-2*t),m['cap'],0)
@@ -451,7 +460,7 @@ def coherent_board_detail(m):
         for s in [-1,1]:box('Inductor termination',(x+s*(IND/2-.012),T+.113,z),(.03,.226,IND-.04),m['tin'],.006)
     # Representative passives and two small controller/PMIC packages, placed
     # clear of every native trace, fiber and animated feed.
-    for x,z,l in [(.85,.5,.22),(-4.605,0,.2)]:
+    for x,z,l in [(TAPX,.5,.22),(INDX[0]-.32,0,.2)]:
         box('Board QFN controller',(x,T+.03,z),(l,.06,l),m['package'],.012)
         for i in range(5):
             u=-l/2+.04+i*(l-.08)/4
@@ -464,8 +473,8 @@ def coherent_board_detail(m):
         for dx in [-.15,.15]:cap(ANALOGX+dx,z,False);cap(OPTX+dx*1.4,z,False)
     # (no capacitors between the converters and the DSP: the host lanes jog across that strip to the DSP's balls)
     for s in [-1,1]:
-        cap(-4.63,s*.22,False)
-    for x in [.55,1.25]:cap(x,.5,False)
+        cap(INDX[0]-.345,s*.22,False)
+    for x in [TAPX-.3,TAPX+.4]:cap(x,.5,False)
 
 def tube(name, x0, x1, y, z, r, material, n=24, inner=0):
     # A cylinder (or open tube when inner>0) along +x, in scene cm.
@@ -483,24 +492,24 @@ def duplex_lc_receptacle(m):
     # body styling, sizes and the 6 mm port pitch here are representative.
     m['lcbody']=mat('Molded LC receptacle body',(.055,.06,.066),0,.5)
     m['zirconia']=mat('Zirconia ferrule sleeve',(.86,.85,.80),0,.35)
-    x0,x1,y,h,hw=4.78,5.36,1.65,.8,.61
+    x0,x1,y,h,hw=X1-.61,X1-.03,1.65,.8,.61
     body=box('LC receptacle body',((x0+x1)/2,y,0),(x1-x0,h,2*hw),m['lcbody'],.03)
     cuts=[]
     for z in [-.3,.3]:
-        cuts.append(box('cut',(5.15,y,z),(.46,.46,.46),m['lcbody'],0))           # bore, 4.2 mm deep
-        cuts.append(box('cut',(5.36,y,z),(.1,.53,.53),m['lcbody'],0))            # stepped mouth
-        cuts.append(box('cut',(5.30,y+.25,z),(.2,.1,.16),m['lcbody'],0))         # latch-key slot
+        cuts.append(box('cut',(x1-.21,y,z),(.46,.46,.46),m['lcbody'],0))         # bore, 4.2 mm deep
+        cuts.append(box('cut',(x1,y,z),(.1,.53,.53),m['lcbody'],0))              # stepped mouth
+        cuts.append(box('cut',(x1-.06,y+.25,z),(.2,.1,.16),m['lcbody'],0))       # latch-key slot
     for c in cuts:
         mod=body.modifiers.new('Port','BOOLEAN');mod.operation='DIFFERENCE';mod.object=c
         bpy.context.view_layer.objects.active=body;bpy.ops.object.modifier_apply(modifier=mod.name)
         bpy.data.objects.remove(c,do_unlink=True)
     reweight(body)
     for z in [-.3,.3]:
-        tube('LC split sleeve',4.93,5.20,y,z,.085,m['zirconia'],32,.0625)
-        tube('LC ferrule stub',4.93,5.16,y,z,.0625,m['zirconia'],24)
-        tube('LC fiber strain relief',4.70,4.785,y,z,.045,m['boot'],16)
-    box('LC receptacle bracket',(4.83,1.23,0),(1.06,.04,1.3),m['edge'],.008)
-    for z in [-.45,.45]:screw('LC bracket screw',4.66,1.25,z,m,.04)
+        tube('LC split sleeve',x1-.43,x1-.16,y,z,.085,m['zirconia'],32,.0625)
+        tube('LC ferrule stub',x1-.43,x1-.20,y,z,.0625,m['zirconia'],24)
+        tube('LC fiber strain relief',x0-.08,x0+.005,y,z,.045,m['boot'],16)
+    box('LC receptacle bracket',(x1-.53,1.23,0),(1.06,.04,1.3),m['edge'],.008)
+    for z in [-.45,.45]:screw('LC bracket screw',x1-.70,1.25,z,m,.04)
 
 def dsp_gap_pad(m, lid_y=3.4, lid_half=.045):
     # The native layout carries a loose pad halfway between board and lid.
@@ -523,30 +532,30 @@ def cut_away(target, cutters):
     reweight(target)
 
 def coherent():
-    m=reset(); L=10.78; W=2.258
+    m=reset(); L=X1-X0; XC=(X0+X1)/2; W=2.258
     # A die-cast lower case: satin cast finish, rougher than the machined edges.
     m['shell']=mat('Die-cast lower case',(.34,.39,.44),.8,.42)
-    tray=box('OSFP lower tray', (0,0,0), (L,.12,W), m['shell'], .045)
+    tray=box('OSFP lower tray', (XC,0,0), (L,.12,W), m['shell'], .045)
     # Shallow (0.4 mm) cast pockets between stiffening webs replace flat ribs.
-    webs=[-5.0,-3.6,-2.2,-.8,.6,2.0,3.4,4.8]
+    webs=[X0+.39+k*(L-.74)/7 for k in range(8)]
     cut_away(tray,[box('cut',((a+b)/2,.06,0),(b-a-.16,.08,W-.46),m['shell'],0) for a,b in zip(webs,webs[1:])])
     for s in [-1,1]:
         z=s*(W/2-.05)
-        wall=box('Folded shell wall',(0,.3,z),(L,.55,.1),m['shell'],.03)
+        wall=box('Folded shell wall',(XC,.3,z),(L,.55,.1),m['shell'],.03)
         # Latch pockets sit on the outer faces of the side walls.
-        cut_away(wall,[box('cut',(x,.3,s*W/2),(.4,.16,.04),m['shell'],0) for x in [-3.7,-.8,2.15]])
-        box('Machined lip',(0,.575,z),(L-.08,.025,.07),m['edge'],.009)
-        box('Longitudinal rebate',(0,.16,s*(W/2-.105)),(L-.3,.04,.022),m['dark'],.006)
+        cut_away(wall,[box('cut',(x,.3,s*W/2),(.4,.16,.04),m['shell'],0) for x in [-3.7,-.8,1.8]])
+        box('Machined lip',(XC,.575,z),(L-.08,.025,.07),m['edge'],.009)
+        box('Longitudinal rebate',(XC,.16,s*(W/2-.105)),(L-.3,.04,.022),m['dark'],.006)
         # Forward stop: the side walls rise to 7 mm above the module bottom
         # near the nose (OSFP MSA Rev 5.0 sec. 3.2); its position is representative.
         box('Forward stop wall',(-4.7,.295,z),(1.0,.71,.1),m['shell'],.03)
         # Fixing bosses are cast into the walls; captive screws clamp the cover.
-        for x in [-4.95,-2.8,-.65,1.55,4.95]:
+        for x in [-4.95,-2.8,-.65,1.3,X1-.44]:
             box('Cast fixing boss',(x,.3,s*.93),(.23,.5,.2),m['shell'],.03)
             screw('Captive fastener',x,.56,s*.93,m)
         # Front bulkhead pillars and sill frame the LC receptacle opening.
-        box('Front bulkhead',(5.25,.305,s*.855),(.1,.49,.35),m['shell'],.02)
-    box('Front bulkhead sill',(5.25,.13,0),(.1,.14,1.36),m['shell'],.02)
+        box('Front bulkhead',(X1-.14,.305,s*.855),(.1,.49,.35),m['shell'],.02)
+    box('Front bulkhead sill',(X1-.14,.13,0),(.1,.14,1.36),m['shell'],.02)
     # Research-sized nano-ITLA case, not a claimed teardown of any named 800ZR.
     # Everything in the itla semantic group stays within 25 x 15.6 x 6.5 mm.
     ix=ITLAX; y0=1.35
@@ -584,7 +593,7 @@ def coherent():
     # pigtail and a Molex board connector; which end carries which is drawn).
     ox=ix-1.25; oy=1.68
     tube('ITLA pigtail feedthrough snout',ox-.25,ox+.01,oy,0,.08,m['kovar'],24)
-    tube('ITLA pigtail strain relief boot',ox-.5,ox-.25,oy,0,.06,m['boot'],20)
+    tube('ITLA pigtail strain relief boot',ox-.4,ox-.25,oy,0,.06,m['boot'],20)
     hx=ix+1.25
     box('ITLA flex tail riser',(hx+.012,1.53,0),(.015,.34,.5),m['flex'],0)
     box('ITLA flex tail run',(hx+.053,1.362,0),(.095,.015,.5),m['flex'],0)
@@ -605,7 +614,7 @@ def coherent():
     # little higher than the module's own gap so its end band clears the driver/TIA sightlines
     # from the package overview camera (side-hardware-blender.test.ts).
     LID_Y=3.7
-    osfp_parts.import_module_shell(OUT/'osfp-module-runtime.glb', 0, LID_Y, m, (.80, .81, .80), 'white (coherent, no MSA row)')
+    osfp_parts.import_module_shell(OUT/'osfp-module-runtime.glb', 0, LID_Y, m, (.80, .81, .80), 'white (coherent, no MSA row)', length=L)
     internals('coherent')
     coherent_board_detail(m)
     dsp_gap_pad(m, lid_y=LID_Y)
@@ -801,7 +810,7 @@ def copper():
     m['silk']=mat('White silkscreen',(.8,.82,.8),0,.7)
     for kind,x in [('DAC',-4.6),('ACC',0),('AEC',4.6)]:
         copper_shell(kind,x,zc,W,m)
-        cable_cutaway(kind+' sectioned jacket',x,m)
+        cable_cutaway(kind+' sectioned jacket',x,m,TWINAX[kind])
         if kind!='DAC':
             copper_active_package(kind,x,zc,m)
         copper_card_detail(kind,x,zc,m)
