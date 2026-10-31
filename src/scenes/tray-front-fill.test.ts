@@ -75,8 +75,10 @@ describe('the GB200/GB300 front half is packed, as NVIDIA\'s top views show it',
       expect(squares).toEqual([]);
     }, 30000);
   }
-  it('GB200 draws a BlueField-3 and a riser in each module; GB300 one BlueField-3, at the right, and no riser (NVIDIA\'s top views)', () => {
-    expect(L.NVL_FRONT.gb200.dpuX).toEqual([-1.5, 1.5]); expect(L.NVL_FRONT.gb200.riser.x).toHaveLength(2);
+  // The GB200 riser (a board at the rear of each module where the NIC cables landed before a second flyover to the cages) went
+  // with the cable redraw (10/31/2026): no source shows one, and the NIC cables now run straight to the cages (tray-cables.test.ts).
+  it('GB200 draws a BlueField-3 in each module, GB300 one, at the right (NVIDIA\'s top views); neither draws a riser board', () => {
+    expect(L.NVL_FRONT.gb200.dpuX).toEqual([-1.5, 1.5]); expect(L.NVL_FRONT.gb200.riser).toBeNull();
     expect(L.NVL_FRONT.gb300.dpuX).toEqual([1.5]); expect(L.NVL_FRONT.gb300.riser).toBeNull();
     // the BlueField-3 heat sink sits on the card's rear half, ahead of the cover, where the top views show it
     for (const accel of ['gb200', 'gb300']) {
@@ -87,7 +89,7 @@ describe('the GB200/GB300 front half is packed, as NVIDIA\'s top views show it',
   });
 });
 
-// Reed asked whether cables should carry data inside the tray (they do: DensiLink/MCIO-class twinax), and NVIDIA's block
+// Reed asked whether cables should carry data inside the tray (they do: DensiLink twinax for the NIC lanes, MCIO for PCIe), and NVIDIA's block
 // diagrams ("DGX GB200 / GB300 Compute Tray - Block diagram") fix what they join: on GB200 the E1.S drives hang off the two
 // BlueField-3s, two each; on GB300 off the four ConnectX-8s, one each; each BlueField-3 and each ConnectX on PCIe to a Grace.
 // The drawing's drive cables and storage flows end there, not at the superchip boards.

@@ -226,7 +226,8 @@ def refine_reference(kind,accel):
         # Swept twinax ribbons already have a rounded, lobed section, and 0402/0201
         # passives are a millimetre long: an angle bevel only folds sub-millimetre
         # slivers and triples their triangles.
-        if any(m and (m.name.startswith('Twinax flyover jacket') or m.name.startswith('PCB passive')) for m in o.data.materials):
+        # The tray's cables (tray.js CABLE_MATS: the DensiLink boots, the MCIO ribbons) are smooth sweeps too.
+        if any(m and m.name.startswith(('Twinax flyover jacket','PCB passive','MCIO twinax ribbon','DensiLink cable heat-shrink','DensiLink twinax')) for m in o.data.materials):
             o.modifiers.new('Precision surface normals','WEIGHTED_NORMAL');continue
         mod=o.modifiers.new('Blender manufactured edge finish','BEVEL')
         mod.width={'rack':.00035,'tray':.00022,'chip':.000025}[kind]
@@ -274,6 +275,91 @@ def tray_hardware(accel,m):
                 screw((x,.065,z),.032,m,u)
         h100_chassis_detail(m,u)
     # The ConnectX NICs are cold-plated (SemiAnalysis; Lenovo LP2357), so no NIC heat-sink fins are authored any more.
+    if accel in ['gb200','gb300']:densilink_braid(accel)
+
+def braid_images():
+    # One tile of the DensiLink cables' braided sleeve (Amphenol's DensiLink OverPass datasheet: the cable is bundled by wraps or
+    # a snakeskin jacket; the HighYield GB200 photo: black braided sleeving): a 2-over-2 twill of flat strands at +-45 degrees,
+    # four each way per tile, each strand a bundle of fine filaments. A height field gives the normal map; the base color is
+    # near-black with each strand's crown a little lighter. Tileable in both directions (an even strand count).
+    import numpy as np
+    if 'DensiLink braid color' in bpy.data.images:return bpy.data.images['DensiLink braid color'],bpy.data.images['DensiLink braid normal']
+    n=256;k=4
+    v,u=np.mgrid[0:n,0:n]/n
+    a=(u-v)*k;b=(u+v)*k;ia=np.floor(a);ib=np.floor(b);sa=a-ia;sb=b-ib
+    q=np.mod(ia-ib,4);topA=q<2
+    s=np.where(topA,sa,sb)                                       # across the top strand
+    phi=np.where(topA,((1-q)+sb)/2,((q-2)+sa)/2)                 # along its float over two crossings
+    crown=np.sin(np.pi*np.clip(s,0,1))**.55
+    h=crown*(.5+.5*np.sin(np.pi*np.clip(phi,0,1))**.6)
+    fil=1+.10*np.sin(2*np.pi*9*s)                                 # filaments along the strand
+    hf=h*fil
+    def grad(z,axis):return (np.roll(z,-1,axis)-np.roll(z,1,axis))*n/2
+    dx=grad(hf,1);dy=grad(hf,0);strength=.018
+    nx=-dx*strength;ny=-dy*strength;nz=np.ones_like(nx);L=np.sqrt(nx*nx+ny*ny+nz*nz)
+    nrm=np.stack([(nx/L+1)/2,(ny/L+1)/2,(nz/L+1)/2,np.ones_like(nx)],-1)
+    c=.075+.11*h*(.85+.15*fil)                                    # sRGB: about .02 linear in the gaps, .05 on the crowns
+    col=np.stack([c,c*1.02,c*1.06,np.ones_like(c)],-1)
+    imgs=[]
+    for name,data,space in [('DensiLink braid color',col,'sRGB'),('DensiLink braid normal',nrm,'Non-Color')]:
+        img=bpy.data.images.new(name,n,n,alpha=False);img.colorspace_settings.name=space
+        img.pixels.foreach_set(data.astype(np.float32).ravel());img.pack();imgs.append(img)
+    return imgs
+
+def densilink_braid(accel):
+    # The NIC-to-cage DensiLink cables (nvl-tray-layout.js nvlCables, research/tray-internal-cables-2026-10-31.md): the reference
+    # carries them as plain tubes; here each is swept again along the same polyline (references/rack-tray-layout.json, 4 mm
+    # samples) with UVs that run along it, under the braided-sleeve material, so the weave reads at close range. The heat-shrink
+    # boots, plugs, headers and terminations stay as drawn.
+    cables=LAY['nvl']['front'][accel].get('cables',{}).get('densilink',[])
+    if not cables:return
+    for o in [o for o in bpy.context.scene.objects if o.type=='MESH' and any(m and m.name.startswith('DensiLink twinax cable braided sleeve') for m in o.data.materials)]:
+        bpy.data.objects.remove(o,do_unlink=True)
+    col,nrm=braid_images()
+    mat=bpy.data.materials.new('DensiLink twinax cable braided sleeve (woven)');mat.use_nodes=True
+    nt=mat.node_tree;p=nt.nodes.get('Principled BSDF')
+    p.inputs['Metallic'].default_value=.05;p.inputs['Roughness'].default_value=.58
+    tc=nt.nodes.new('ShaderNodeTexImage');tc.image=col;nt.links.new(tc.outputs['Color'],p.inputs['Base Color'])
+    tn=nt.nodes.new('ShaderNodeTexImage');tn.image=nrm;nm=nt.nodes.new('ShaderNodeNormalMap');nm.inputs['Strength'].default_value=1.0
+    nt.links.new(tn.outputs['Color'],nm.inputs['Color']);nt.links.new(nm.outputs['Normal'],p.inputs['Normal'])
+    mat.diffuse_color=(.02,.02,.022,1)
+    seg=18;U=6;VL=.0045                       # 18 sides; six tiles round the 8.6 mm sleeve, a tile every 4.5 mm along it
+    verts=[];faces=[];uvs=[]
+    def thin(P,deg=2.5,run=.014):
+        # keep a sample wherever the run has turned more than deg since the last kept one, or every run metres
+        keep=[0]
+        for i in range(1,len(P)-1):
+            a=(P[keep[-1]+1]-P[keep[-1]]).normalized();b=(P[i+1]-P[i]).normalized()
+            if math.degrees(a.angle(b,0))>deg or (P[i]-P[keep[-1]]).length>run:keep.append(i)
+        return [P[i] for i in keep]+[P[-1]]
+    for c in cables:
+        P=thin([Vector(p3(q,.1)) for q in c['poly']]);r=c['r']*.1;n=len(P)
+        T=[(P[min(i+1,n-1)]-P[max(i-1,0)]).normalized() for i in range(n)]
+        w=Vector((0,0,1)).cross(T[0])
+        if w.length<1e-6:w=Vector((1,0,0))
+        w=(w-T[0]*w.dot(T[0])).normalized();W=[w.copy()]
+        for i in range(1,n):
+            ax=T[i-1].cross(T[i])
+            if ax.length>1e-9:
+                from mathutils import Matrix
+                w=Matrix.Rotation(math.atan2(ax.length,T[i-1].dot(T[i])),3,ax.normalized())@w
+            w=(w-T[i]*w.dot(T[i])).normalized();W.append(w.copy())
+        base=len(verts);s=0
+        for i in range(n):
+            if i:s+=(P[i]-P[i-1]).length
+            N=T[i].cross(W[i])
+            for j in range(seg+1):
+                a=j/seg*math.tau;verts.append(P[i]+W[i]*(math.cos(a)*r)+N*(math.sin(a)*r));uvs.append((j/seg*U,s/VL))
+        for i in range(n-1):
+            for j in range(seg):
+                a=base+i*(seg+1)+j;faces.append((a,a+1,a+seg+2,a+seg+1))
+    me=bpy.data.meshes.new('DensiLink braided sleeve');me.from_pydata([tuple(v) for v in verts],[],faces);me.update()
+    uv=me.uv_layers.new(name='UVMap')
+    for poly in me.polygons:
+        poly.use_smooth=True
+        for li in poly.loop_indices:uv.data[li].uv=uvs[me.loops[li].vertex_index]
+    o=bpy.data.objects.new('DensiLink braided sleeve',me);bpy.context.collection.objects.link(o);o.data.materials.append(mat)
+    print('DENSILINK_BRAID',accel,len(cables),'cables',len(faces)*2,'triangles')
 
 def h100_chassis_detail(m,u):
     # DGX H100 (8U): detail on the large plain sheet-metal planes. Pressed

@@ -108,10 +108,11 @@ def enhance(kind,accel,m,box,cylinder,p3,material):
                 for x in [center+SK['dx']-SK['w']/2-.025,center+SK['dx']+SK['w']/2+.025]:box('DPU thermal edge shoulder',(x,.31,SK['z']),(.025,.12,SK['d']+.03),titanium,u,.01)
             # The front half (nvl-tray-layout.js NVL_FRONT io, cover; NVIDIA's top views): a pressed stiffening rib along the
             # low rear section of each I/O module's inner wall, on its center side, and two formed beads across the front cover.
-            IO=FR['io'];CV=FR['cover']
+            # The low section starts behind the module's rear cable notch (nvl-tray-layout.js io.notch, cables redrawn 10/31/2026).
+            IO=FR['io'];CV=FR['cover'];z0=IO['z0']+IO.get('notch',{}).get('d',0)
             for bx in FR['bays']:
                 sIn=-1 if bx>0 else 1;wx=bx+sIn*(IO['w']/2-.006)
-                box('I/O module pressed wall rib',(wx+sIn*.009,.03+IO['lowH']*.55,(IO['z0']+CV['z0'])/2),(.008,.022,CV['z0']-IO['z0']-.16),m['shell'],u,.004)
+                box('I/O module pressed wall rib',(wx+sIn*.009,.03+IO['lowH']*.55,(z0+CV['z0'])/2),(.008,.022,CV['z0']-z0-.16),m['shell'],u,.004)
             for z in [CV['z0']+.045,CV['z0']+.49]:box('Front cover formed bead',(0,CV['y']+CV['t']/2+.004,z),(CV['w']-.12,.008,.02),m['shell'],u,.004)
         else:
             # Twelve front fan modules, four by three, two fans each behind

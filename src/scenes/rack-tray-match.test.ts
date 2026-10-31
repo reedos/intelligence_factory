@@ -236,7 +236,7 @@ describe('the Blender hand-off carries the tray front, rear and OSFP envelope', 
   it('rack-tray-layout.json matches the exported front/rear/OSFP constants', async () => {
     // @ts-ignore vite ?raw import
     const j = JSON.parse((await import('../../tools/blender/references/rack-tray-layout.json?raw')).default);
-    expect(j.nvl.front).toEqual(plain(tray.NVL_FRONT));
+    expect(j.nvl.front).toEqual(plain(tray.nvlFrontForBlender()));   // the front less the cables Blender takes as drawn
     expect(j.nvl.rear).toEqual(plain(tray.NVL_REAR));
     expect(j.rubin.front).toEqual(plain(trayRubin.RUBIN_FRONT));
     expect(j.rubin.rear).toEqual(plain(trayRubin.RUBIN_REAR));

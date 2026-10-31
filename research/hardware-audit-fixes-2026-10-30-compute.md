@@ -239,3 +239,112 @@ Assets regenerated: `tools/blender/references/tray-rubin.glb` and `rack-tray-lay
 `public/models/compute-tray-rubin.glb` (Blender `build-compute.py -- tray rubin`, then `npm run models:compress`);
 `compute-tray-rubin.blend` re-saved. The rack references came out byte-identical, so the rack models were not rebuilt (the
 rack's pulled tray is the tray GLB). The compute models' cache key moved to `?v=r9rubin`.
+
+## Cables redrawn (10/31/2026)
+
+Reed questioned the in-tray cabling ("if we can confirm that flyover MCIO cables are for sure in use then let's do that").
+The research note `research/tray-internal-cables-2026-10-31.md` (committed `33bb705`) settled it: the NIC lanes do run on
+flyover cables, but they are Amphenol **DensiLink OverPass** cables (round, black, braided), not MCIO; **MCIO and SlimSAS**
+carry PCIe. This section redraws the GB200/GB300 tray's internal cables to that note's "Drawing spec" and clears its
+"Contradictions with the current drawing". Source keys are the note's (S1-S30). Positions are in the drawing's units (10 cm
+per unit; z from the rear at -3.83 to the front at +3.83, x across, y up).
+
+| Item | Old | New | Source |
+|---|---|---|---|
+| NIC to cage, GB200 | one 4.8 mm tube per NIC to a connector on a riser board at the rear of each I/O module, then a second 4.0 mm flyover to the cage (two more connectors and a board in the 100G lanes) | two Amphenol DensiLink OverPass cables per NIC, continuous from the mezzanine to the cage: round, 8.6 mm across, black braided sleeve, a black heat-shrink boot at each end; the plug enters its header vertically from above, with a polypropylene pull tab | S1 (DensiLink to the cages), S2/S4 (one DensiLink connector per ConnectX at the mezzanine's front edge), S3 (four braided cables per mezzanine, vertical heat-shrunk heads, through the fan gaps), S8/S9 (snakeskin jacket, pull tab, stainless frame) |
+| NIC to cage, GB300 | one tube per NIC to a connector on the OSFP board's rear edge; the 200G lanes then ran 11-13 cm on that board to the cage | the same DensiLink cables, cable-terminated into the cage's rear (an OverPass termination block behind each cage). The OSFP board stays, carrying the cages' power, sideband and LEDs | the note's "Cage end" (its lean: cable-terminated; S8, S16, the SemiAnalysis parts snippet); Lenovo's "OSFP Boards" (S15) kept as the cage board |
+| GB200 riser | an 80 x 46 mm board on a bracket at the rear of each I/O module | removed (`NVL_FRONT.riser` is null for both generations) | no source shows one carrying the NIC lanes (see "Left representative") |
+| Route | through the fan row's side channels, one thin tube each | each side's four cables as a 2 x 2 bundle through the 20 mm side channel between the outer fan group and the inner fan (the side's inner NIC's pair in the lower row, its outer NIC's in the upper), out ahead of the fans, in through a new notch at the I/O module's rear inner corner (34 x 45 mm), down to the module floor and forward, under the BlueField-3 card, to the cage | S3 (through the gaps in the fan row), S5 (round black cables through the fan gaps into both front bays) |
+| Cable heads | a low horizontal box with a flat tab at the NIC board's front edge | per NIC two DensiLink headers on the mezzanine's front edge (14 x 12 mm, a light housing in a stainless frame, 3.5 mm tall), the plug down in each, a boot over the plug end and the bend (10.6 mm across, 27 mm long) | S3, S9, S18 (white housings); sizes representative |
+| NIC mezzanine | GB200 one board per NIC (four), GB300 one per Grace; 4.5 mm over the board with nothing under it; the host link's board-to-board connector behind it | one black mezzanine per Grace on both generations (130 x 46 mm), two ConnectX each, standing on Molex Mirror Mezz at a 5.00 mm stack: a Mirror Mezz pair under each chip (24 x 8 mm), standoffs at the corners. The NIC chips moved 4 mm rearward (z -1.03 to -1.07, their cold plates with them) so the header row fits ahead of them | S1 (Mirror Mezz), S2/S3/S4/S13 (one mezzanine per Grace, two ConnectX each), S11 (5.00, 8.00, 11.00 mm stacks) |
+| PCIe on the superchip boards | one "BlueField-3 host" box connector at each board's front edge | vertical receptacles in each board's inner strip beside the mezzanine: black, a latch window either side of each long face, 26 x 7.7 x 9 mm (8X). GB200: one MCIO x16 drawn as two 8X (the BlueField-3 host, plugged, each plug with a stainless latch) and two SlimSAS x8 (empty). GB300: two MCIO x16 per superchip board as four 8X; on CPU 1's board the rear pair carries the BlueField-3 host, the rest are empty | S2 (one MCIO x16, two SlimSAS x8 per Bianca board), S4 (two MCIO x16 per GB300 superchip), S19-S21 (dimensions, black housing, metal latch); S3 (one plugged receptacle beside two empty ones) |
+| BlueField-3 host cable | a 3.6 mm tube from the card's outer rear corner back along the module's outer side and the side channel to the board edge | two MCIO x8 twinax ribbons (17 x 2 mm each, stacked into one x16 run) from the board's inner strip: forward over the empty receptacles, in and down into the fan row's center channel over the DC and 12 V cables (the side channels carry only the DensiLink bundles, as the photo shows the gaps), out ahead of the fans, up behind the converter and over the NIC bundle where it turns into the module, and over the NIC cables to two right-angle MCIO 8X receptacles on the card's rear edge (the upper ribbon to the nearer one, the lower on under it to the farther) | the block diagrams (endpoints), S2/S4 (MCIO x16), S22 (85 ohm, 30 AWG, 24 pairs); form and card end representative |
+| E1.S drive cables | 3.2 mm tubes | MCIO x4 ribbons (10 x 1.5 mm) from the backplane housing's plugs. GB200: back, over the module's low inner wall and forward into right-angle MCIO 4X receptacles on the card's rear edge. GB300: over the PDB beside its converters, stacked through the fan row's center channel, back between the superchip boards, out over the board receptacles and behind the DensiLink heads to a vertical MCIO 4X receptacle on the mezzanine beside each ConnectX-8 | the block diagrams (endpoints); the note's drawing spec, items 2-3; routes representative |
+| BlueField-3 heat sink | 55 mm deep, its rear edge 4 mm from the card's rear edge | 45 mm deep, its front edge unchanged (z 2.255 to 2.705), so the card's rear-edge receptacles fit behind it | drawing fix, within the ±3% the top views were measured to |
+| 12 V cables | to the lugs diagonally under the NIC fan-out; to each I/O module over its rear wall and the riser | to the lugs straight back between the boards, then out along the boards' front strip under the NIC cables; to each module from a connector on the PDB's side edge, in over the module's low inner wall and along its floor | routes representative (`tray-front-fill`) |
+| BMC cables | from the BMC board's outer rear corner, across the side channel's exit | from its inner rear corner, high through the fan row's center channel and over the host ribbons, to the same connectors at x ±0.46 on the boards' front edges | routes representative |
+| BlueField-3 port flow | out through the front face between the two QSFP112 cages | into the first cage, ending behind its mouth (the flow gate caught it crossing the face plate once the sink moved) | drawing fix |
+
+**Connector mapping.** SemiAnalysis draws each GB200 Bianca board with one "MCIO x16" and two "SlimSAS PCIe x8", and each
+GB300 superchip with two "MCIO x16". The drawing takes each MCIO x16 as two MCIO 8X (74-position) receptacles side by side,
+each with its own x8 ribbon: Supermicro's tray guide lists 74-pin MCIO x8 (S23), and the drawing spec allows "MCIO x16
+(124-position class), or two MCIO x8". The two SlimSAS x8 are drawn the same size (both 0.60 mm pitch, 74 positions), with end
+ears to tell them apart. What each carries: NVIDIA's block diagrams need one x16 per BlueField-3 (GB200: each board's x16 to
+that side's BlueField-3; GB300: CPU 1's rear pair to the one BlueField-3). The drives do not land on the superchip boards
+(GB200: on the BlueField-3; GB300: on the ConnectX-8, at a receptacle beside it on the mezzanine, where NVIDIA's GB300 board
+render shows narrow vertical connectors), so the GB200 SlimSAS pair and the GB300's other three x16 are drawn empty, as the
+HighYield photo shows two empty narrow receptacles beside a plugged one. The drives' links are x4, drawn as MCIO 4X (15.2 mm).
+
+**Drawn lengths**, connector to connector (the drawn cable plus its plug bodies; for DensiLink, the plug over its header and
+the termination into the cage), as `tray-cables.test.ts` measures them:
+
+| Cable | Count | Drawn | The research note's estimate |
+|---|---|---|---|
+| DensiLink, NIC to cage | 8 (2 per NIC) | 0.453-0.534 m (NIC 0: 0.527 and 0.534; NIC 1: 0.471, 0.472; NIC 2: 0.453, 0.455; NIC 3: 0.506, 0.513) | 0.45-0.6 m (none crosses to the far bay) |
+| MCIO x8, BlueField-3 host | 2 per BlueField-3 (GB200 4, GB300 2) | 0.436 m (to the nearer receptacle) and 0.441 m (to the farther) | 0.4-0.45 m |
+| MCIO x4, GB200 E1.S to BlueField-3 | 4 | 0.171-0.270 m | 0.15-0.3 m |
+| MCIO x4, GB300 E1.S to ConnectX-8 | 4 | 0.409-0.466 m | 0.4-0.47 m |
+
+**Why cables, not traces**: a new row on the data layer's "Optical modules" card, a vendor claim against routing on PCB:
+Amphenol's reach figure (S10: a 16 dB host channel at 29 GHz reaches 1456 mm on 32 AWG twinax, against 160-320 mm on PCB)
+and the cost of each connector the cable adds (Palkert, S25: about 1 dB per side).
+
+**Cards and sources.** NICs card (tray, power layer): rows "NIC mounting" (one mezzanine per Grace on Mirror Mezz), "Mirror
+Mezz stack, as drawn", "NIC to cage" (DensiLink OverPass, through the fan row), "DensiLink cable" (round twinax in a braided
+sleeve; Amphenol's datasheet), "PCIe cables" (MCIO and SlimSAS per SemiAnalysis' diagrams), "MCIO connector" (SFF-TA-1016,
+Amphenol G97, TE 2366780) and two "as drawn" rows; they replace GB300's "NIC board to cage board" and GB200's "To the front
+cages" and "Cable path and cage board". Optical modules card (data layer): "Lanes to the cages" (DensiLink), "Why cables, not
+board traces", "Cable route and cage end". BlueField DPU card: "Its cables, as drawn". New sources (`sources.js`, accessed
+10/31/2026): `amphenol-densilink-overpass`, `amphenol-densilink-datasheet`, `amphenol-overpass-presentation`,
+`molex-mirror-mezz`, `snia-sff-ta-1016`, `amphenol-g97-mcio`, `te-mcio-2366780`, `ieee-palkert-100gel`,
+`naddod-gb300-reference-board`. Assumptions: `tray-nic-cage-cabling` rewritten (DensiLink as sourced; routes, counts, cage
+end, header size and stack height representative), `tray-pcie-cabling` new, `tray-front-fill` no longer describes a riser.
+
+Left representative, and why:
+
+- **Routes.** The photo and NVIDIA's top views fix where the NIC cables leave the mezzanine and that they pass through the fan
+  gaps; the 2 x 2 bundle, the module notch (sheet-metal practice) and the run along the module floor are drawn.
+- **Counts beyond the photo.** Two DensiLink cables per NIC follows the HighYield photo's four per mezzanine. Whether all four
+  carry lanes (a 16-pair DensiLink carries eight lanes, two OSFP ports' worth) or some are sideband is not stated.
+- **The cage end.** Cable-terminated into the cage's rear, the note's lean; a double-ended DensiLink onto a small board just
+  behind the cages is the alternative (Amphenol's catalog parts are double-ended; Lenovo names "OSFP Boards").
+- **Header, plug and boot sizes** (none published), the **Mirror Mezz stack** (5 mm, Molex's lowest) and footprint, and
+  where the receptacles sit on the cards and the mezzanine.
+- **PCIe cable form.** Flat twinax ribbons are drawn; sleeved round bundles are as common (the braided cable in the GB200 photo's
+  plugged board receptacle may be one). The card end is drawn as right-angle MCIO receptacles. Lenovo shows a "PCIe Riser" in
+  the GB300 bay, and NVIDIA's GB200 top view shows an unlabeled small board in a bracket at the rear of each I/O module with two
+  cable connectors on its rear edge, which may be such a riser for the BlueField-3. It is not drawn: it had been drawn as where
+  the NIC cables landed, which no source supports. If a source names it, it would take the host cables, not the NIC lanes.
+
+Board atlas (`tray-pcb.js`): one mezzanine per board (a terminal for the NIC host buses, whose Mirror Mezz connectors are
+hidden under it), the board receptacles and the card receptacles as parts, the riser gone, the BMC's rear header at the
+board's inner corner.
+
+Blender (`tools/blender/build-compute.py`): `densilink_braid` deletes the reference's plain DensiLink sleeves and sweeps each
+cable again along its polyline (`references/rack-tray-layout.json`, which now carries the DensiLink polylines) with UVs along
+it: 18 sides, a ring wherever the run turns more than 2.5 degrees or every 14 mm (about 2,200 triangles a cable), under a
+braided-sleeve material, a generated 256 px twill tile (2-over-2 strands at ±45 degrees, four each way, with filament streaks)
+as base color and normal map, six tiles round the sleeve and one every 4.5 mm along it. The boots, plugs, headers,
+receptacles and ribbons come from the reference as drawn; `refine_reference` leaves the cable sweeps unbeveled.
+`compute-hero-detail.py`: the I/O module's pressed wall rib starts behind the new notch. Tray GLBs after meshopt: GB200 116k to
+146k triangles and 1.67 to 2.07 MB; GB300 1.64 to 2.02 MB.
+
+Tests: `tray-cables.test.ts` (new): each NIC's two DensiLink cables leave its mezzanine's front edge vertically, pass the fan
+row in their side's channel clear of the fans, and end at their own cage's rear with no board between; every cable's drawn
+length is within the note's estimate; the Mirror Mezz stack is one Molex lists, each connector under the mezzanine;
+SemiAnalysis' connector counts and the block diagrams' endpoints for the MCIO cables; the host ribbons pass the fan row over
+the NIC bundle; no cable runs through the tray's hardware or through another cable. `tray-front-fill.test.ts`: no riser.
+`rack-tray-match.test.ts`: the hand-off's front is `nvlFrontForBlender()` (the front less the cables Blender takes as drawn).
+
+Flows moved with the cables: each NIC's Ethernet path runs out of its chip into its header, along its cable (at the side
+channel's middle, over the bundle) and through the OverPass termination into the cage; the NIC host path
+dives under the mezzanine into its Mirror Mezz connector; the BlueField-3 host path starts at Grace, runs on an inner layer to
+the board's MCIO receptacle and along the upper x8 ribbon to the card; the drive paths follow their ribbons into the card's or
+the mezzanine's receptacle. Each has `audit` boxes for the connectors and boards it passes through. The flow gate (`tools/flows.mjs`, tray, GB200 and GB300, every power and
+cooling option and the size presets: 10 scenarios) finds 0 defects in 472 flows.
+
+Assets regenerated: `tools/blender/references/tray-gb200.glb`, `tray-gb300.glb`, `rack-tray-layout.json`;
+`public/models/compute-tray-gb200.glb`, `compute-tray-gb300.glb` (Blender `build-compute.py -- tray gb200 gb300`, then
+`npm run models:compress`); `compute-tray-gb200.blend` and `compute-tray-gb300.blend` re-saved. The rack, H100 and Rubin
+references came out byte-identical, so their models were not rebuilt (the rack's pulled tray is the tray GLB). The compute
+models' cache key moved to `?v=r10cables`. Screenshots: `if_unreal/Docs/audit/shots/compute/after4-tray-*.png`.

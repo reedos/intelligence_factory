@@ -14,7 +14,7 @@
 // board, nothing crosses on its own layer, and everything keeps a 3 px clearance.
 import { trayPackage } from './gpu-package.js';
 import { RUBIN_GPU, RUBIN_CPU, RUBIN_NIC, RUBIN_CENTER_BAYS, RUBIN_SOCAMM, RUBIN_SOCAMM_AT } from './rubin-tray-layout.js';
-import { NVL_BOARD, NVL_BOARD_X, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_ZF } from './nvl-tray-layout.js';
+import { NVL_BOARD, NVL_BOARD_X, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_ZF, NVL_MEZZ, MCIO } from './nvl-tray-layout.js';
 import * as THREE from 'three';
 import { Clearance, segsOf, pointSeg } from './pcb-check.js';
 import { TEX } from '../app/render-quality.js';
@@ -52,10 +52,10 @@ const part = (L, id, x, z, w, d, more = {}) => L.parts.push({ id, kind: 'part', 
 
 function nvlLayout(accel) {
   // GB200/GB300 (nvl-tray-layout.js, after NVIDIA's DGX GB top view): two superchip boards across the rear half, each with its
-  // two GPUs in a row at the rear edge, its Grace centered ahead of them with sixteen LPDDR5X packages, and its two NICs on
-  // mezzanines ahead of Grace; in the front half the I/O modules' cage boards (and GB200's risers), the tray BMC board beside
-  // the PDB and the console board behind the front ports.
-  const L = base(), PKG = trayPackage(accel), B = NVL_BOARD, ultra = accel === 'gb300';
+  // two GPUs in a row at the rear edge, its Grace centered ahead of them with sixteen LPDDR5X packages, and its two NICs on one
+  // mezzanine ahead of Grace; in the front half the I/O modules' cage boards, the tray BMC board beside the PDB and the console
+  // board behind the front ports.
+  const L = base(), PKG = trayPackage(accel), B = NVL_BOARD;
   const c2cSide = gx => Math.sign((gx < 0 ? NVL_BOARD_X[0] : NVL_BOARD_X[1]) - gx);
   for (const bx of NVL_BOARD_X) L.boards.push({ x: bx, z: (B.z0 + B.z1) / 2, w: B.w, d: B.z1 - B.z0 });
   NVL_CPU.forEach(([cx, cz], i) => {
@@ -97,15 +97,16 @@ function nvlLayout(accel) {
     // cold-plate mounting holes behind the package, either side of the NVLink run
     for (const sx of [-1, 1]) L.holes.push([gx + sx * 0.3, -3.5, 0.018]);
   });
-  // NICs: each on a mezzanine (GB200) or two to an IO board (GB300) ahead of Grace, its host PCIe from Grace's front edge to a
-  // board-to-board connector just behind it
-  const mezz = ultra ? NVL_BOARD_X.map(bx => [bx, 1.3]) : NVL_NIC.map(([x]) => [x, 0.42]), nz = NVL_NIC[0][1];
-  mezz.forEach(([x, w]) => L.boards.push({ x, z: nz, w, d: 0.4, module: true }));
+  // NICs: two to a mezzanine ahead of each Grace (nvl-tray-layout.js NVL_MEZZ), each one's host PCIe from Grace's front edge to
+  // the mezzanine's rear edge, where it dives under it to the chip's Mirror Mezz connector. The connectors stand under the
+  // mezzanine, hidden from above, so the painted board ends each bus at the mezzanine (a terminal: 'mezz' below).
+  for (const bx of NVL_BOARD_X) L.boards.push({ x: bx, z: (NVL_MEZZ.z0 + NVL_MEZZ.z1) / 2, w: NVL_MEZZ.w, d: NVL_MEZZ.z1 - NVL_MEZZ.z0, module: true, mezz: true });
   NVL_NIC.forEach(([nx], i) => {
     const l = NVL_NIC_LINK[i], cz = NVL_CPU[0][1];
     L.buses.push({ id: `PCIe NIC ${i + 1}`, pts: [[l.escapeX, cz + 0.25], [l.escapeX, l.viaZ], [l.connX, l.endZ]], pairs: 8, layers: ['in', 'top'] });
-    L.conns.push({ x: l.connX, z: l.connZ, w: 0.16, d: 0.04, ref: `J${10 + i}` });
   });
+  // the PCIe cable receptacles in each board's inner strip (nvl-tray-layout.js boardPcie: MCIO 8X, and GB200's SlimSAS x8)
+  for (const b of NVL_FRONT[accel].boardPcie) part(L, `${b.kind === 'slimsas8' ? 'SlimSAS x8' : 'MCIO 8X'} receptacle (${b.use})`, b.x, b.z, MCIO.v8.w, MCIO.v8.d);
   // 12 V: the RapidLock lugs at each board's front edge, a pour under them (the plane runs on inner layers to the regulators)
   for (const bx of NVL_BOARD_X) {
     for (const dx of [-0.12, 0.12]) part(L, '12 V lug', bx + dx, NVL_PDB.lugZ, 0.1, 0.08);
@@ -120,8 +121,8 @@ function nvlLayout(accel) {
   const EC = NVL_FRONT[accel].edgeConn;
   EC.x.forEach((x, i) => part(L, `${EC.role[i]} cable connector`, x, EC.z, 0.1, 0.05));
   // the front half (nvl-tray-layout.js NVL_FRONT, NVL_BMC; NVIDIA's top views): each I/O module's cage board under its OSFP
-  // cages, GB200's riser boards with their cable connectors, the tray BMC board beside the PDB, the console board
-  const F = NVL_FRONT[accel], CB = F.cageBoard, R = F.riser;
+  // cages, the tray BMC board beside the PDB, the console board
+  const F = NVL_FRONT[accel], CB = F.cageBoard;
   for (const bx of F.bays) {
     L.boards.push({ x: bx, z: (CB.z0 + CB.z1) / 2, w: CB.w, d: CB.z1 - CB.z0 });
     for (const sx of [-1, 1]) for (const z of [CB.z0 + 0.27, CB.z1 - 0.05]) L.holes.push([bx + sx * (CB.w / 2 - 0.04), z, 0.014]);
@@ -132,26 +133,18 @@ function nvlLayout(accel) {
     const DC = F.dpuCard, K = F.dpuSink;
     L.boards.push({ x, z: (DC.z0 + DC.z1) / 2, w: DC.w, d: DC.z1 - DC.z0 });
     L.pkgs.push({ x: x + K.dx, z: K.z, w: 0.36, d: 0.36, ref: 'U90', fan: 0, m: 0.01 });
-    // its drive cable connectors (GB200: two drives on each BlueField-3) and its host cable connector
-    for (const st of F.storage.filter(st => st.to === 'dpu' && F.dpuX[st.index] === x)) part(L, 'drive cable connector', st.land[0], st.land[1], 0.06, 0.06);
-    for (const h of F.dpuHost.filter(h => Math.sign(h.card[0]) === Math.sign(x))) part(L, 'host cable connector', h.card[0], h.card[1], 0.1, 0.06);
+    // its right-angle MCIO receptacles on the card's rear edge: the drives' 4X (GB200: two drives on each BlueField-3) and the
+    // host link's two 8X
+    for (const st of F.storage.filter(st => st.to === 'dpu' && F.dpuX[st.index] === x)) part(L, 'drive MCIO 4X receptacle', st.land[0], st.land[1], MCIO.ra4.w, MCIO.ra4.d);
+    for (const h of F.dpuHost.filter(h => Math.sign(h.card[0][0]) === Math.sign(x))) for (const [hx, hz] of h.card) part(L, 'host MCIO 8X receptacle', hx, hz, MCIO.ra8.w, MCIO.ra8.d);
     for (const sx of [-1, 1]) L.holes.push([x + sx * 0.5, DC.z0 + 0.5, 0.012]);
-  }
-  if (R) {
-    R.x.forEach((rx, b) => {
-      L.boards.push({ x: rx, z: R.z, w: R.w, d: R.d });
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) L.holes.push([rx + sx * (R.w / 2 - 0.03), R.z + sz * (R.d / 2 - 0.04), 0.012]);
-      L.conns.push({ x: rx, z: R.flyZ, w: 0.46, d: 0.05, ref: `J${40 + b}` });
-      part(L, 'riser retimer', rx + 0.02, R.z + 0.02, 0.09, 0.09, { land: true });
-    });
-    F.cageX.forEach((cx, i) => L.conns.push({ x: cx, z: R.connZ, w: 0.16, d: 0.08, ref: `J${30 + i}` }));
   }
   const BM = NVL_BMC;
   L.boards.push({ x: BM.x, z: BM.z, w: BM.w, d: BM.d });
   part(L, 'BMC module slot', BM.x + 0.07, BM.z, 0.035, BM.d - 0.2);
   part(L, 'BMC SoC', BM.x - 0.06, BM.z - 0.25, 0.1, 0.1, { land: true });
   part(L, 'BMC memory', BM.x - 0.06, BM.z - 0.08, 0.06, 0.1, { land: true });
-  for (const z of [BM.z - BM.d / 2 + 0.06, BM.z + BM.d / 2 - 0.06]) part(L, 'BMC cable header', BM.x - 0.07, z, 0.09, 0.06);
+  for (const [x, z] of [[BM.x + 0.08, BM.z - BM.d / 2 + 0.06], [BM.x - 0.07, BM.z + BM.d / 2 - 0.06]]) part(L, 'BMC cable header', x, z, 0.09, 0.06);
   L.boards.push({ x: F.auxBoard.x, z: F.auxBoard.z, w: F.auxBoard.w, d: F.auxBoard.d });
   part(L, 'aux board connector', F.auxBoard.x - 0.04, F.auxBoard.z - 0.1, 0.08, 0.14);
   L.boards.push({ x: 0.65, z: NVL_ZF - 0.45, w: 0.3, d: 0.8 });
@@ -340,7 +333,7 @@ export function pcbPlan(accel, lod = 'tray') {
   L.tps.forEach(([x, z], i) => obstacles.push({ id: `TP${i + 1}`, kind: 'test point', x, z, r: 0.008, layer: 'top', pad: true }));
   L.holes.forEach(([x, z, r], i) => obstacles.push({ id: `H${i + 1} (${x.toFixed(2)}, ${z.toFixed(2)})`, kind: 'hole', x, z, r: r * 2.1, layer: 'all' }));
   L.pours.forEach((p, i) => obstacles.push({ id: `pour${i}`, kind: 'pour', x: p.x, z: p.z, w: p.w, d: p.d, layer: 'top' }));
-  L.boards.filter(b => b.module).forEach((b, i) => obstacles.push({ id: `M${i + 1}`, kind: 'module', x: b.x, z: b.z, w: b.w, d: b.d, layer: 'all', pad: true }));
+  L.boards.filter(b => b.module).forEach((b, i) => obstacles.push({ id: `M${i + 1}`, kind: 'module', x: b.x, z: b.z, w: b.w, d: b.d, layer: 'all', pad: true, term: !!b.mezz }));
   L.parts.forEach((p, i) => obstacles.push({ id: p.id || `part${i}`, kind: p.kind || 'part', x: p.x, z: p.z, w: p.w, d: p.d, layer: p.layer || 'top', term: !!p.term, pad: true, model: true }));
   const buses = L.buses.map((b, i) => ({ ...b, id: b.id || `bus ${i}`, layers: busLayers(b), hw: (busWidth(b) + 0.006) / 2 }));
   // thermal vias through each pour, a through-hole each, so none lands on an inner-layer run passing under the pour
