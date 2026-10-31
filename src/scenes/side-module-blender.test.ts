@@ -1016,6 +1016,59 @@ describe('the module shell, as published', () => {
     expect((box('04_COVER').max.x - card) * 1000, 'finned twin-port, card end to nose, mm').toBeCloseTo(116.0, 1);
     expect((box('04_COVER_FLAT').max.x - card) * 1000, 'flat top, card end to nose, mm').toBeCloseTo(107.8, 1);
   });
+  // 10/31/2026: OSFP MSA Fig. 3-8 and NVIDIA's finned drawing put the forward stop (the base walls' rear faces) 9.62 mm
+  // from the back; the flat top is an OSFP-RHS, its stop 5.7 mm nearer the back (sec. 12.2). Behind the stop only the
+  // top guard (underside 8.20 mm, Fig. 3-8) and the bottom sled remain, clear of the connector (Fig. 3-9).
+  const stopAndGuard = (root: THREE.Object3D, mmPerUnit: number, behindMm: number) => {
+    root.updateMatrixWorld(true);
+    const card = new THREE.Box3().setFromObject(root.getObjectByName('PART_BOARD')!).min.x, p = new THREE.Vector3();
+    const base = new THREE.Box3().setFromObject(root.getObjectByName('01_BASE')!), mid = base.getCenter(new THREE.Vector3());
+    let stop = Infinity;
+    root.getObjectByName('01_BASE')!.traverse(o => {
+      const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
+      const pos = mesh.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+        const y = (p.y - base.min.y) * mmPerUnit, z = Math.abs(p.z - mid.z) * mmPerUnit;
+        if (y > 4.5 && y < 5.6 && z > 10.9) stop = Math.min(stop, p.x);   // the walls' top corners
+      }
+    });
+    const covers: THREE.Mesh[] = [];
+    root.getObjectByName('04_COVER')!.traverse(o => { if ((o as THREE.Mesh).isMesh) covers.push(o as THREE.Mesh); });
+    const ray = new THREE.Raycaster(new THREE.Vector3(card + behindMm / mmPerUnit, base.min.y + 3.5 / mmPerUnit, mid.z), new THREE.Vector3(0, 1, 0));
+    const hit = ray.intersectObjects(covers, false)[0];
+    return { stopMm: (stop - card) * mmPerUnit, guardMm: hit ? (hit.point.y - base.min.y) * mmPerUnit : NaN };
+  };
+  it('the copper heads’ card edge is this module’s contact layout (side-geometry.js OSFP_PADS)', async () => {
+    const { OSFP_PADS, PAD_SPAN } = await import('./side-geometry.js');
+    const card = -0.0539, contacts = (metadata as any).contacts as { pins: number[], signal: string, position: number[] }[];
+    expect(OSFP_PADS).toHaveLength(contacts.length);
+    for (const c of contacts) {
+      const pins = [...c.pins].sort((a, b) => a - b), pad = OSFP_PADS.find(p => p.pins.join() === pins.join())!;
+      expect(pad, `pins ${pins}`).toBeDefined();
+      expect(pad.signal, `pins ${pins}`).toBe(c.signal);
+      expect(pad.face, `pins ${pins}`).toBe(c.position[1] > 0.0022 ? 'top' : 'bottom');
+      expect(pad.x, `pins ${pins} across, cm`).toBeCloseTo(c.position[2] * 100, 4);
+      const [f0, f1] = (PAD_SPAN as any)[pad.kind];
+      expect((f0 + f1) / 2, `pins ${pins} centre from the card end, cm`).toBeCloseTo((c.position[0] - card) * 100, 3);
+    }
+  });
+  it('ends the base walls at the forward stop, 9.62 mm from the back, with the guard over the connector at 8.2 mm', () => {
+    expect(shell().forwardStop).toMatchObject({ switchMm: 9.62, nicMm: 3.92, guardMm: 8.2 });
+    const { stopMm, guardMm } = stopAndGuard(asset.scene, 1000, 4);
+    expect(stopMm, 'forward stop from the card end, mm').toBeCloseTo(9.62, 1);
+    expect(guardMm, 'guard underside behind the stop, mm').toBeCloseTo(8.2, 1);
+    const result = buildSide('gb300', 'switch');
+    expect(result.scene.userData.blenderModule.shell).toMatchObject({ forwardStopMm: 9.62 });
+  });
+  it('moves the NIC side’s forward stop to the OSFP-RHS position, 3.92 mm from the back', () => {
+    const result = buildSide('gb200', 'nic');
+    result.presentation.setExplode(0, { immediate: true });
+    const { stopMm, guardMm } = stopAndGuard(result.scene, 10, 2);
+    expect(stopMm, 'RHS forward stop from the card end, mm').toBeCloseTo(3.92, 1);
+    expect(guardMm, 'flat top guard underside behind the stop, mm').toBeCloseTo(8.2, 1);
+    expect(result.scene.userData.blenderModule.shell).toMatchObject({ side: 'nic', forwardStopMm: 3.92 });
+  });
   it.each(['h100', 'gb200', 'gb300', 'rubin'])('%s: the NIC side is the flat-top module, 107.8 mm long and 9.5 mm tall, conductors registered', id => {
     const result = buildSide(id, 'nic');
     result.presentation.setExplode(0, { immediate: true });

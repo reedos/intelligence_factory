@@ -80,19 +80,19 @@ pass on the new asset.
 
 ## Left representative or open, and why
 
-- **The copper heads are still QSFP112 plugs.** Redrawing them as NVIDIA's twin-port OSFP LACC (and twin-port OSFP DACs
-  and AECs) is a redesign: a 22.58 mm shell, a 60-contact card (the OSFP pinout the module already carries), 16 pairs
-  each way, two cable exits per twin-port head, the black OSFP copper tab (MSA Table 3-3), and new pair routing and
-  Blender clamshells. Plan: (1) give `side-geometry.js` an OSFP head (card 18.77 mm at the contacts, 16 pairs on two
+- **The copper heads are still QSFP112 plugs.** Done 10/31/2026: see "Copper heads as twin-port OSFP (10/31/2026)"
+  below. (The plan was: (1) give `side-geometry.js` an OSFP head (card 18.77 mm at the contacts, 16 pairs on two
   banks at the module's lane pitch); (2) reuse the module's contact layout for the card edge; (3) author the shell in
   `build-links.py` from the module's base and a flat top, finned for the switch end; (4) move every reach, power and
   gauge row to the twin-port parts they quote (NVIDIA MCA4J80 LACC, MCP4Y10 DAC, Credo HiWire O-O AEC); (5) re-export
-  and rebuild as above. Until then the cards say which class each row belongs to.
+  and rebuild as above.)
 - **2–3 m DACs use 26 AWG**, which the drawing does not show: a 26 AWG pair is about 2.4 mm wide, wider than the cards'
   1.5 mm pair pitch, so drawing it means terminating pairs on both card faces. The DAC is named a 1 m cable instead.
+  Rechecked 10/31/2026 on the OSFP card: the pairs now do terminate on both faces, but at the module's 1.8 mm lane pitch
+  a 2.4 mm pair still does not fit; the DAC and ACC are drawn at their 30 AWG lengths (MCP4Y10 0.5–1.5 m, MCA4J80 3–4 m).
 - **The forward-stop position** on the module (MSA: 9.62 mm from the back; NVIDIA's drawings agree) is not moved: the
   base's full-height walls still end 7.0 mm ahead of the card end. The audit did not check it; it is a short follow-up
-  in `reshape-module-shell.py`.
+  in `reshape-module-shell.py`. Done 10/31/2026: see the same section.
 - **Fin slot depth** follows the MSA's (3.80) mm reference; the MSA lets a maker change heat-sink height and length.
   NVIDIA's side views do not dimension it.
 - **The flat top's ramp and nose length** are scaled from NVIDIA's flat-top side view, not dimensioned.
@@ -105,3 +105,106 @@ pass on the new asset.
 - **Not touched from the audit's smaller rows**: the module's pull-tab shape (Reed's documented choice), the card-edge
   width and neck (18.77 mm with a 16.25 mm neck), the MPO's male pins and 8° APC face, the QSFP112 top-face power pads
   and RX lane order, and the copper plug's reference length.
+
+## Copper heads as twin-port OSFP (10/31/2026)
+
+The copper level's three heads were 4-lane QSFP112 plugs while their cards quoted 800G-class twin-port cables. Each head
+is now drawn as the OSFP plug of the part its card quotes, and every reach, power and gauge row quotes that part. The
+same pass moved the pluggable module's forward stop. Branch `fix/hw-copper-osfp` (from `fix/hardware-audit-2026-10-30`
+at 33bb705). Before and after pictures: `C:\Users\reedo\projects\if_unreal\Docs\audit\shots\copper\`
+(`after2-before-L9-*` from 33bb705, `after2-L9-*` from this branch, same view names).
+
+### Sources (read 10/31/2026)
+
+- **NVIDIA MCP4Y10-Nxxx** (passive DAC, 2x400G twin-port OSFP to twin-port OSFP), overview:
+  https://networking-docs.nvidia.com/mcp4y10nxxx2x400pub ("0.5, 1, 1.5, and 2-meter lengths"; "Based on 8-channels of
+  100G-PAM4 modulation"; last updated 08/31/2026). Source id `nvidia-mcp4y10`.
+- **NVIDIA MCP4Y10-Nxxx specifications**: https://networking-docs.nvidia.com/mcp4y10nxxx2x400pub/specifications. Power
+  consumption 0.1 W max; Minimum Bend Radius table: 0.5–1.5 m 30AWG, 2x8 pairs, 7.2 mm cable; 2.0 m 26AWG, 2x8 pairs,
+  8.9 mm; mechanical drawings, Option 1 finned top (13.00 +0.10/−0.20 mm tall, 22.58 ± 0.10 mm wide, 100.0 mm metal
+  body, (10.6) mm from the back to the forward stop, 138.40 mm to the end of the backshell, (155.00) mm overall, 22.80 mm
+  over the two cable exits), Option 2 flat top (9.50 +0.10/−0.20 mm tall, 100.0 mm, 84.40 mm to its raised front),
+  Option 3 finned (two cables, a black pull loop marked 800G on the backshell). Source id `nvidia-mcp4y10-specs`.
+- **NVIDIA MCP4Y10-Nxxx ordering information**: https://networking-docs.nvidia.com/mcp4y10nxxx2x400pub/ordering-information
+  (-N00A, -N001, -N01A, -N002 and the -FLT "flat top" versions; last updated 10/01/2025). Source id `nvidia-mcp4y10-ordering`.
+- **NVIDIA MCA4J80-Nxxx** (linear active copper cable, LACC), overview, re-read:
+  https://networking-docs.nvidia.com/mca4j80nxxx800pub ("800Gbps Twin-port 2x400Gbps OSFP to 2x400Gbps OSFP InfiniBand
+  LACC"; "1.5 Watts max per end"; "to 3, 4, and 5 meters"; "For lengths less than 3 meters, use passive DAC cables.";
+  "Thin 30AWG is used for 4m lengths and thicker 26AWG for 5m."). Source id `nvidia-mca4j80n-datasheet`.
+- **NVIDIA MCA4J80-Nxxx specifications**: https://networking-docs.nvidia.com/mca4j80nxxx800pub/specifications (power
+  1.5 W max; MCA4J80-N003 and -N004 "30AWG, 2x8pairs", 7.2 mm; -N005 "26AWG, 2x8pairs", 8.9 mm). Source id
+  `nvidia-mca4j80n-specs`.
+- **NVIDIA MCA4J80-Nxxx ordering information**: https://networking-docs.nvidia.com/mca4j80nxxx800pub/ordering-information
+  (-N003/-N004/-N005, -N003-FLT "flat top", -N003-FTF "flat to finned"). Source id `nvidia-mca4j80n-ordering`.
+- **Credo HiWire CLOS AEC, 800G OSFP to 800G OSFP (CAC8XX321A1A-B0-HW), product brief**, REV 012623, read from a
+  distributor's copy: https://stordis.com/wp-content/uploads/2024/03/credo-hiwire-clos-aec-800g-cac8xx321a1a-b0-product-brief-1.pdf
+  (Credo's own copy, credosemi.com/documents/Credo-HiWire-CLOS-AEC-800G-CAC8XX321A1A-B0-Product-Brief.pdf, returned 404).
+  "800G OSFP PAM4 to 800G OSFP PAM4"; "8 lanes of 106G-PAM4 signal in each direction"; "Typ. 10W power dissipation each
+  end"; "Recognizable, purple LSZH jacket"; lengths 0.5–2.5 m, all 32 AWG; cable type "16P 32AWG", 6.8 mm; its drawing
+  shows a 100 mm OSFP body 13.0 mm tall and one cable. Source id `credo-clos-aec-800g-brief`. The OCP listing already
+  cited (`credo-hiwire-800g-aec`) gives the same 32 AWG, 6.8 mm cable as "HiWire 800G O-O".
+- **OSFP MSA rev 5.22**, re-read from the PDF (`osfp-msa`): Fig. 3-8 (forward stop, datum B, 9.62 ± 0.10 mm from the
+  back of the sled; the top guard 10.61 mm and the card (9.80) mm behind it; the guard's underside 8.20 +0/−1.00 mm above
+  the bottom; the card's mid-plane 3.90 mm above it), Fig. 3-9 (the connector keep-out, 6.60 mm min. above a 1.20 mm max.
+  sled, starting 5.00 mm max. behind B), Fig. 3-10 ("the left and right vertical side walls of the bottom case"), Figs.
+  3-11 and 3-24 (card 18.77 mm at the contacts, 16.25 mm neck), Fig. 3-14 (pads 1–30 on the bottom face, 31–60 on top),
+  sec. 12.2 and Fig. 12-6 (OSFP-RHS: "the location of the datum B (forward stop of the module) is shifted 5.7mm"),
+  Table 3-3 ("OSFP copper cables ... Black"), Table 15-3 (2x400G: lanes 1–4 port 1, 5–8 port 2).
+- **NVIDIA MMS4X00-NM specifications**, re-read (`nvidia-mms4x00-nm-specs`): the finned top view dimensions the forward
+  stop 9.62 ± 0.10 mm from the back; the side views give 44.59 ± 0.08 mm from it to the latch feature (finned) and 50.29
+  ± 0.08 mm on the flat top, which puts the flat top's stop 5.7 mm nearer the back, 3.92 mm, as the MSA's RHS rule says.
+- **NVIDIA Copper DAC and LACC Cables Overview**, re-read (`nvidia-copper-dac-lacc-overview`): every quote the cards use
+  is still on the page (last updated 11/18/2025).
+
+### Changes
+
+| # | What | Old | New | Source | Files |
+|---|---|---|---|---|---|
+| 1 | Which part each head is | three generic QSFP112 plugs | DAC end: NVIDIA MCP4Y10 twin-port, flat-top version (-FLT, the NIC end NVIDIA makes for the DGX H100's cages); ACC end: MCA4J80 LACC at a switch, finned; AEC end: Credo's 800G OSFP CLOS AEC, finned | MCP4Y10 and MCA4J80 ordering pages; MMA4Z00-NS ("flat-top transceivers, ACCs, and DACs in the DGX H100"); Credo brief | `side-geometry.js` (`COPPER_HEAD_KIND`), `side-copper.js`, `build-links.py` (`TOPS`) |
+| 2 | Shell | 18.4 × 8.5 mm two-piece clamshell | OSFP: 22.58 mm wide; 13.0 mm finned with the MSA's open-top fin field (six 1.00 mm fins at 2.90 mm between 1.64 mm walls, 3.80 mm slots, 2.0 mm rear lead-in), 9.5 mm flat with a raised front; bottom case walls end at the forward stop, 9.62 mm from the back (flat top, an OSFP-RHS: 3.92 mm); behind it only the 1.0 mm sled and the guard, its underside 8.2 mm up | MSA Figs. 3-8, 3-10, 3-20, 12-6; MCP4Y10 Options 1 and 2 | `build-links.py` (`osfp_lower_case`, `osfp_cover`), `side-copper.js` (native stand-in) |
+| 3 | Length | 60 mm clamshell "shortened for the diagram" | still shortened: a 60 mm metal body (NVIDIA: 100.0 mm) and an 11.5 mm black backshell (NVIDIA: to 138.40 mm), 22.80 mm wide over the cables | MCP4Y10 drawings | same |
+| 4 | Card edge | 38 contacts, 19 a face at a representative 0.8 mm | the OSFP pin list (60 contacts, 58 pads with the power pairs joined) on the pluggable module's own contact layout: 30 a face at 0.60 mm, 0.38 mm wide, grounds 2.25 mm long, power 1.95 mm, signal 1.40 mm; 18.77 mm card with a 16.25 mm neck, 1.00 mm thick; a test checks every pad against the module asset's contacts | MSA Figs. 3-11, 3-14, 3-22 to 3-24; module metadata | `side-geometry.js` (`OSFP_PADS`, `PAD_SPAN`, `COPPER_CARD`) |
+| 5 | Lanes and routing | 4 pairs each way, all terminating on the top face, bottom-face pads reaching it through vias | 8 each way on two banks, the card's two faces, at the module's 1.8 mm lane pitch; transmit on the right half seen from the host (the pin list's orientation: it was drawn on the left), receive on the left; each pair runs straight from its pads to its rear termination on its own face; a bottom-face pair that reaches a top-side chip jogs half a pitch outward past the neck, climbs a via, crosses the chip and comes back down | MSA pin list; routing representative | `side-geometry.js` (`COPPER_LANES`, `COPPER_Z`), `side-copper.js` |
+| 6 | Chips | ACC redriver over the receive half (4 lanes); AEC retimer 15 mm wide | ACC: one leaded QFN redriver over all 8 receive lanes ("an additional IC in each end"); AEC: one lidded BGA retimer 18.4 mm wide across all 16 | NVIDIA LACC overview; sizes representative | `side-geometry.js` (`copperChip`), `build-links.py` |
+| 7 | Cable exits | one 8-pair cable per head | twin-port heads: two cables of 8 pairs, 7.2 mm, one per 400G port (lanes 1–4, 5–8), 10.4 mm apart; port 1's transmit pairs cross over (top face) or under (bottom face) the other port's to reach their cable. AEC: one cable of 16 pairs, 6.8 mm, in Credo's purple jacket | MCP4Y10 and MCA4J80 "2x8pairs"; MSA Table 15-3; Credo "16P 32AWG", "purple LSZH jacket" | `side-geometry.js` (`copperCables`, `copperPackSlots`, `copperPairRoute`), `build-links.py` (`TWINAX`, `cable_cutaway`, `cable_end_section`) |
+| 8 | Pull tab | dark grey flat tab under the boot | black (MSA Table 3-3), a flat strap with a grip on top of the backshell, as NVIDIA's drawings put the release | MSA Table 3-3; MCP4Y10 drawings | `build-links.py` (`copper_pull`, `osfp_backshell`) |
+| 9 | Power rows | DAC ≈0.1 W per end (NVIDIA overview); ACC "a couple of watts per end, ≈3 m at 200G/lane" (Vik's Newsletter); AEC "≈20 W per end at 200G/lane; 2.5–3.5 W" | DAC 0.1 W max per end (MCP4Y10); ACC 1.5 W max per end (MCA4J80); AEC typically 10 W each end (Credo). Heat model: ACC 2 → 1.5 W; AEC stays 10 W, now sourced | as listed | `data.js`, `heat.js` (`PART_W.copper`) |
+| 10 | Reach rows | DAC "0.5–2 m (1–2 m typical)" (Flexoptix, NVIDIA overview) | DAC 0.5, 1, 1.5 and 2 m (MCP4Y10); ACC 3, 4 and 5 m (MCA4J80); AEC 0.5–2.5 m (Credo; OCP listing to 2.75 m) | as listed | `data.js` |
+| 11 | Gauge rows | NVIDIA's family rules (30 AWG to 1 m; 26 AWG 2–3 m) | per part: MCP4Y10 30 AWG at 0.5–1.5 m, 26 AWG at 2 m; MCA4J80 30 AWG at 3–4 m, 26 AWG at 5 m; Credo 32 AWG, one 16-pair 6.8 mm cable | as listed | `data.js` |
+| 12 | Plug rows | "Plug as drawn: QSFP112 ... the reach and power rows are for 800G-class and 200G-per-lane cables" (assumed); "NVIDIA's LACC, form factor: twin-port OSFP only; the plug drawn here is a 4-lane QSFP112" | one "Plug as drawn" row per card, Spec, naming the part, top and ports | as listed | `data.js`, `evidence.js` (`copper-head-layout`), `sources.js` |
+| 13 | Module forward stop | the bottom case's walls ended 7.0 mm ahead of the card end, the cover's skirt band and 6.3 mm underside ran back to it | walls end 9.62 mm from the back (switch, finned); the skirt ends there too and the guard's underside behind it is 8.2 mm; the NIC side's flat top (OSFP-RHS) has its stop 3.92 mm from the back, its skirt and guard to match | MSA Figs. 3-8, 3-9, 3-10, 12-6; NVIDIA MMS4X00-NM drawings | `reshape-module-shell.py` (metadata `shell.forwardStop`), `module-shell.js`, `osfp-module-runtime.glb`, `osfp-module-complete.blend`; evidence `module-exterior-detail` |
+
+Assets regenerated: `public/models/osfp-module-runtime.glb` (from the GLB at 3ef8bef, through the amended
+`reshape-module-shell.py`; uncompressed as shipped) and `tools/blender/osfp-module-complete.blend`; then
+`public/models/coherent-hardware.glb` and `tools/blender/coherent-hardware.blend` (its cover is imported from the
+module, so it picks up the trimmed skirt and the raised guard; nothing else of it changed); then
+`tools/blender/references/copper-internals.glb` (`node tools/blender/export-copper-reference.mjs`),
+`public/models/copper-hardware.glb` and `tools/blender/copper-hardware.blend`
+(`blender -b --factory-startup --python tools/blender/build-links.py`), then `npm run models:compress`. Cache keys:
+module `audit1031`, coherent `v=22`, copper `v=23`.
+
+Checks: 1,798 tests pass (1,792 before; new: the copper shell's width, forward stop and guard; its cover heights and
+fin slots; two cable exits and the black pull; every card-edge pad against the module asset's contacts; the module's
+forward stop on both sides), typecheck clean, `npx tsx tools/claims.mjs` 0 problems, and the browser flow gate for the
+level (`ONLY_SCENE=9 QUICK=1 node tools/flows.mjs`) 100 flows, 0 defects.
+
+### What stays representative or open
+
+- **Length.** The heads are to scale across and up, not along: the body is drawn 60 mm (100.0 mm) and the backshell
+  11.5 mm (38.4 mm), so the card and cable transition fit the level's frame.
+- **Inside the head.** No teardown of these cables is public: the chips' packages, sizes and places, the card's routing
+  (the half-pitch jog and vias for bottom-face pairs, the termination, the drain-wire pads), which ring slot each pair
+  takes in its cable, the crossover of port 1's transmit pairs and the strain reliefs are drawn as typical.
+- **The flat top's raised front** is scaled from NVIDIA's MCP4Y10 flat-top side view (84.40 mm to it), not dimensioned;
+  the finned head's flat front plate with two screws follows Option 3's top view.
+- **The AEC is not a twin-port.** Credo's 800G OSFP AEC is one 800G port with one 16-pair cable, so its head has one cable
+  exit; only NVIDIA's twin-port DAC and LACC have two.
+- **26 AWG** (the 2 m MCP4Y10, the 5 m MCA4J80) is still not drawn: a 26 AWG pair, about 2.4 mm wide, does not fit the
+  1.8 mm lane pitch on a face, so the DAC and ACC are drawn at their 30 AWG lengths.
+- **Found, not moved: the module's card height.** MSA Fig. 3-8 and NVIDIA's side view put the paddle card's mid-plane
+  3.90 mm above the module's bottom; the module asset draws it 2.2 mm up. Moving it means moving the board, every route
+  and anchor; left for a later pass. (The copper heads draw their card lifted clear of the shell, exploded, so they do not
+  show it either way.) The module's signal pads also start 7.93 mm behind its new forward stop, where Fig. 3-14 gives
+  8.40 ± 0.18 mm from B to the pads' leading edge: within half a millimeter, left.
+- **The coherent module's own lower case** still runs its walls to the card end, with a representative "forward stop
+  wall"; only its imported cover changed here.

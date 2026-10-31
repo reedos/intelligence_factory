@@ -26,6 +26,17 @@ What changes (sources in research/hardware-audit-fixes-2026-10-30-optics.md; ids
   12.77 mm tall, the MSA's riding-heat-sink height (osfp-msa sec. 12, OSFP-RHS 9.5 mm); NVIDIA's single-port flat-top
   (MMA4Z00-NS400 datasheet p. 15) is 107.75 x 22.58 x 9.50 mm. The runtime (side-module-blender.js, module-shell.js)
   shows this cover on the NIC side and takes the front stretch back out (metadata 'shell.lengthMap').
+- Forward stop (10/31/2026; research note, "Copper heads as twin-port OSFP"). The forward stop is the rear face of the
+  bottom case's two side walls (osfp-msa sec. 3.2, Fig. 3-10, datum B). Fig. 3-8 puts it 9.62 +/- 0.10 mm ahead of the
+  back of the module, with the top guard reaching 10.61 mm and the card (9.80) mm behind it, and NVIDIA's finned
+  twin-port top view dimensions the same 9.62 +/- 0.10 mm (nvidia-mms4x00-nm-specs). The walls ended 7.0 mm ahead of
+  the card end; they now end 9.62 mm ahead of it. Behind the stop only the top guard and the bottom sled remain, as
+  in Figs. 3-8 and 3-9: the cover's skirt band ends at the stop, and the guard's underside rises to 8.20 mm (Fig. 3-8,
+  8.20 +0/-1.00 above datum C) so the connector's keep-out (Fig. 3-9: 6.60 mm min. above a 1.20 mm max. sled) is
+  clear. The NIC side's flat top is NVIDIA's flat-top twin-port, an OSFP-RHS, whose forward stop sits 5.7 mm nearer
+  the back (osfp-msa sec. 12.2 and Fig. 12-6; NVIDIA's flat-top drawing gives 50.29 mm from its stop to the same
+  latch feature the finned drawing puts 44.59 mm from its own): 3.92 mm. The flat cover's skirt and guard follow
+  that stop here; module-shell.js moves the shared base's wall faces to it at runtime (metadata 'shell.forwardStop').
 Every board route, anchor and contact in the 'ifx' metadata moves with the geometry, so side-module-blender.js's
 flows stay on their conductors. Electrical interface unchanged: contacts, pad pitch, MPO pitch and channel map.
 """
@@ -116,6 +127,24 @@ for v in base.data.vertices:
     if tuple(round(c, 7) for c in g) in floor and g[0] < -.0464: g[0] -= .0070; v.co = inv @ B(g)
 base.data.update()
 
+# ---- 2b. The forward stop (10/31/2026): the walls' rear faces, 7.0 mm ahead of the card end in the GLB at 3ef8bef,
+# move to 9.62 mm (osfp-msa Fig. 3-8; nvidia-mms4x00-nm-specs, finned top view). Nothing else of the base lies between
+# them and the bosses 13 mm ahead, so the rear faces (and the machined rail along the walls' inner foot, which started
+# 1.9 mm ahead of them) are the only vertices moved. The flat top's (OSFP-RHS) stop is recorded for the runtime.
+OLD_STOP = -.0469                       # the walls' rear face in the 3ef8bef GLB (bevel runs 0.18 mm forward of it)
+STOP_SW, STOP_NIC, GUARD = REAR + .00962, REAR + .00962 - .0057, .0082
+for v in base.data.vertices:
+    g = list(G(mw @ v.co))
+    if tuple(round(c, 7) for c in g) not in floor and OLD_STOP - .0001 < g[0] < OLD_STOP + .0004 and g[1] > .0004:
+        g[0] += STOP_SW - OLD_STOP; v.co = inv @ B(g)
+base.data.update()
+rail = bpy.data.objects['01_BASE__02']
+mwr = rail.matrix_world; invr = mwr.inverted()
+for v in rail.data.vertices:
+    g = list(G(mwr @ v.co))
+    if g[0] < STOP_SW: g[0] += STOP_SW + .0001 - (-.0450); v.co = invr @ B(g)
+rail.data.update()
+
 # ---- helpers (as convert-module-twin.py) ----
 def mesh_obj(name, verts, faces, mat, parent, recalc=True):
     me = bpy.data.meshes.new(name); me.from_pydata([tuple(B(v)) for v in verts], [], faces); me.update()
@@ -166,18 +195,21 @@ skirt = next(c for c in cover.children if c.type == 'MESH' and M[2] in list(c.da
 label = next(c for c in cover.children if c.type == 'MESH' and M[17] in list(c.data.materials))
 flat_skirt = skirt.copy(); flat_skirt.data = skirt.data.copy(); bpy.context.collection.objects.link(flat_skirt)
 flat_label = label.copy(); flat_label.data = label.data.copy(); bpy.context.collection.objects.link(flat_label)
-remap_x(skirt, lambda x: x - .0070 if x < -.0464 else x + (NOSE_START - OLD_NOSE_START) if x > .0255 else x)
+# the skirt band sits on the walls, so it ends at the forward stop like them (it ran back to the card end)
+remap_x(skirt, lambda x: x + STOP_SW - OLD_STOP if x < -.0464 else x + (NOSE_START - OLD_NOSE_START) if x > .0255 else x)
 OLD_LABEL_C, LABEL_C = .0445, (SADDLE_END + NOSE_END) / 2
 remap_x(label, lambda x: x + LABEL_C - OLD_LABEL_C)
 FRONT = NOSE_START + .0003             # blades end inside the saddle's rear face
 blades = []
 def blade(name, z0, z1, bottom):
-    prof = [(REAR, bottom), (FRONT, bottom), (FRONT, TOP), (REAR + LEAD_X, TOP), (REAR, TOP - LEAD_DROP)]
+    # behind the forward stop the guard's underside is at GUARD (Fig. 3-8), clear of the connector (Fig. 3-9)
+    under = [(REAR, GUARD), (STOP_SW, GUARD), (STOP_SW, bottom)] if bottom < GUARD else [(REAR, bottom)]
+    prof = under + [(FRONT, bottom), (FRONT, TOP), (REAR + LEAD_X, TOP), (REAR, TOP - LEAD_DROP)]
     o = extrude_profile(name, prof, z0, z1, M[1], cover); bevel(o, .00015, 2); blades.append(o)
 for s in [-1, 1]:
     lo, hi = sorted([s * (HALF - WALL), s * HALF]); blade('Heat sink side wall', lo, hi, PLATE)
 for c in FIN_C: blade('Heat sink fin', c - FIN / 2, c + FIN / 2, FLOOR - .0001)
-plate = extrude_profile('Heat sink base', [(REAR, PLATE), (FRONT, PLATE), (FRONT, FLOOR), (REAR, FLOOR)], -(HALF - WALL) - .00001, HALF - WALL + .00001, M[1], cover)
+plate = extrude_profile('Heat sink base', [(REAR, GUARD), (STOP_SW, GUARD), (STOP_SW, PLATE), (FRONT, PLATE), (FRONT, FLOOR), (REAR, FLOOR)], -(HALF - WALL) - .00001, HALF - WALL + .00001, M[1], cover)
 bevel(plate, .0001, 1); blades.append(plate)
 join(blades, '04_COVER 01 | Satin nickel aluminium')
 # Optical nose (as convert-module-twin.py), re-proportioned: a longer saddle and nose.
@@ -196,8 +228,10 @@ flat['role'] = 'assembly'; flat['representative'] = True
 FLAT_TOP, FLAT_NOSE = .0095, .01277
 R1, R2, R3, R4 = .0318, .0341, .0398, .0410     # two-step ramp up to the raised nose, scaled from NVIDIA's side view
 NIC_FRONT = REAR + NIC_LEN
-prof = [(REAR, PLATE), (REAR, FLAT_TOP - .0008), (REAR + .0015, FLAT_TOP), (R1, FLAT_TOP), (R2, FLAT_TOP + .0010), (R3, FLAT_TOP + .0010),
-        (R4, FLAT_NOSE), (NIC_FRONT - .0004, FLAT_NOSE), (NIC_FRONT, FLAT_NOSE - .0004), (NIC_FRONT, .00535), (R1, .00535), (R1, PLATE)]
+# behind the OSFP-RHS forward stop (3.92 mm from the back) the guard's underside clears the connector, as on the switch side
+prof = [(REAR, GUARD), (REAR, FLAT_TOP - .0008), (REAR + .0015, FLAT_TOP), (R1, FLAT_TOP), (R2, FLAT_TOP + .0010), (R3, FLAT_TOP + .0010),
+        (R4, FLAT_NOSE), (NIC_FRONT - .0004, FLAT_NOSE), (NIC_FRONT, FLAT_NOSE - .0004), (NIC_FRONT, .00535), (R1, .00535), (R1, PLATE),
+        (STOP_NIC, PLATE), (STOP_NIC, GUARD)]
 lid = extrude_profile('04_COVER_FLAT 01 | Satin nickel aluminium', prof, -HALF, HALF, M[1], flat)
 FLAT_LABEL_C = .0222
 cut(lid, (FLAT_LABEL_C, FLAT_TOP, 0), (.0164, .0003, .0134), M[1])
@@ -205,7 +239,7 @@ cut(lid, ((.0345 + NIC_FRONT + .0021) / 2, .0071, 0), (NIC_FRONT + .0021 - .0345
 cut(lid, ((.0415 + NIC_FRONT + .0021) / 2, .0085, 0), (NIC_FRONT + .0021 - .0415, .0066, 2 * (HALF - .0007)), M[1])
 bevel(lid, .00022)
 flat_skirt.parent = flat; flat_skirt.name = '04_COVER_FLAT hood skirt'
-remap_x(flat_skirt, lambda x: x - .0070 if x < -.0464 else x + (R1 + .0006 - OLD_NOSE_START) if x > .0255 else x)
+remap_x(flat_skirt, lambda x: x + STOP_NIC - OLD_STOP if x < -.0464 else x + (R1 + .0006 - OLD_NOSE_START) if x > .0255 else x)
 flat_label.parent = flat; flat_label.name = '04_COVER_FLAT label'
 mw = flat_label.matrix_world; inv = mw.inverted()
 for v in flat_label.data.vertices:
@@ -222,6 +256,12 @@ meta['shell'] = {
     # x' = x behind a, x + d ahead of b, linear between (glTF metres). The GLB is authored at the switch length; the
     # NIC side applies the inverse to the base, board, thermal and pull tab and shows the flat cover.
     'lengthMap': {'a': A, 'b': BZ, 'd': D},
+    # The forward stop (datum B), the walls' rear faces, from the back of the module: the switch side's standard OSFP
+    # (osfp-msa Fig. 3-8; NVIDIA finned drawing) and the NIC side's OSFP-RHS (sec. 12.2, 5.7 mm nearer the back). The
+    # base is authored at the switch stop; the runtime moves every base vertex in 'band' (glTF metres) by nic - switch.
+    # Behind the stop the guard's underside is at guardMm (Fig. 3-8, 8.20 +0/-1.00).
+    'forwardStop': {'switchMm': 9.62, 'nicMm': 3.92, 'guardMm': 8.2, 'band': [round(STOP_SW - .0001, 6), round(STOP_SW + .0004, 6)],
+                    'source': 'OSFP MSA rev 5.22 Figs. 3-8, 3-10, 12-6; NVIDIA MMS4X00-NM finned 9.62 +/- 0.10 mm, flat-top 50.29 vs 44.59 mm'},
 }
 root['ifx'] = json.dumps(meta, separators=(',', ':')); root['authoredStatic'] = True
 bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / 'tools/blender/osfp-module-complete.blend'))

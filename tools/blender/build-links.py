@@ -83,46 +83,39 @@ def screw(name, x, y, z, mats, r=.058):
 # The coherent pluggable's OSFP shell and pull tab are imported from the pluggable module's own
 # GLB, not authored a second time here -- see osfp_parts.import_module_shell, called from
 # coherent() below (Reed, 10/02/2026, revised after review).
-def lid(name, cx, cy, cz, length, width, along_x, mats):
-    # Opaque metal, lifted for inspection. The UI can hide the cover entirely. (along_x is unused
-    # now that the OSFP cover comes from osfp_parts.import_module_shell; kept for copper's call.)
-    dims=(width,.09,length)
-    box(name+'_cutaway', (cx,cy,cz), dims, mats['lid'], .035)
-    for x in [-width/2+.05,width/2-.05]: box(name+'_fold', (cx+x,cy,cz), (.1,.12,length), mats['edge'])
-    for z in [-length/2+.09,length/2-.09]: box(name+'_end', (cx,cy,cz+z), (width-.2,.12,.18), mats['shell'])
-    # Flat QSFP-style clamshell: no invented cooling ribs. The shallow rear
-    # shoulder and inset label landing follow the public QSFP112 DAC photo.
-    box(name+'_rear shoulder', (cx,cy+.065,cz-length/2+.58), (width-.14,.13,1.0), mats['lid'], .065)
-    box(name+'_label landing', (cx,cy+.048,cz+.35), (width-.65,.008,2.3), mats['shell'], .045)
 
-# Twinax and jacket by cable type (hardware audit 10/30/2026; side-geometry.js COPPER_TWINAX, scene cm): 30 AWG pairs in an
-# 8.6 mm jacket for the DAC and ACC, 32 AWG pairs in a 6.8 mm jacket for the AEC (Credo HiWire 800G AEC: "32 AWG,
-# 6.8mmOD", credo-hiwire-800g-aec). k scales the pair section (insulation, foil, conductor) with the gauge.
-TWINAX={'DAC':{'k':1.0,'ring':.24,'jacket':.43},'ACC':{'k':1.0,'ring':.24,'jacket':.43},'AEC':{'k':.0285/.036,'ring':.20,'jacket':.34}}
+# Twinax and jacket by cable type (hardware audit 10/30/2026; per part 10/31/2026; side-geometry.js COPPER_TWINAX, scene
+# cm): NVIDIA's MCP4Y10 DAC and MCA4J80 LACC run two cables of eight 30 AWG pairs, 7.2 mm across ("2x8pairs"; nvidia-
+# mcp4y10-specs, nvidia-mca4j80n-specs); Credo's 800G OSFP AEC one cable of sixteen 32 AWG pairs, 6.8 mm across ("16P
+# 32AWG", credo-clos-aec-800g-brief). k scales the pair section (insulation, foil, conductor) with the gauge; rings are
+# the pack's [radius, pairs]; pitch is the twin cables' centre spacing (NVIDIA: 22.80 mm over both).
+TWINAX={'DAC':{'k':1.0,'rings':[(.205,8)],'jacket':.36,'cables':2},'ACC':{'k':1.0,'rings':[(.205,8)],'jacket':.36,'cables':2},
+        'AEC':{'k':.0285/.036,'rings':[(.205,10),(.095,6)],'jacket':.34,'cables':1}}
+CABLE_PITCH=1.04
+def cable_xs(kind, x):
+    return [x-CABLE_PITCH/2,x+CABLE_PITCH/2] if TWINAX[kind]['cables']==2 else [x]
 
-def boot_stations(jr=.43):
-    # Tapered strain-relief overmold (representative: no dimensioned source),
-    # 12.4 mm across at the neck collar, easing to the jacket over 25 mm with
-    # five flex-relief grooves, then the jacket itself to the end of the cutaway.
-    # Each groove is a rounded trough (half a cosine, 1.4 mm wide, 0.4 mm deep)
-    # so its section reads as a molded flex relief, not a machined sawtooth.
-    st=[(-3.2,.62),(-3.55,.62)]
-    for k in range(5):
-        zg=-3.85-k*.4; r=.62-(k+1)*.028
+def boot_stations(jr, r0):
+    # Tapered strain relief (representative: NVIDIA draws heat shrink over each cable behind the backshell), r0 at
+    # the backshell's mouth, easing to the jacket over 12 mm with three flex-relief grooves, then the jacket itself to
+    # the end of the cutaway. Each groove is a rounded trough (half a cosine) so it reads as molded, not machined.
+    st=[(-4.55,r0),(-4.75,r0)]
+    for k in range(3):
+        zg=-5.0-k*.25; r=r0-(k+1)*(r0-jr-.04)/3.4
         for i in range(7):
-            u=i/6;st.append((zg+.07-.14*u,r-.04*(1-math.cos(2*math.pi*u))/2))
+            u=i/6;st.append((zg+.07-.14*u,r-.03*(1-math.cos(2*math.pi*u))/2))
     st+= [(-5.75,jr+.04),(-5.82,jr),(-6.0,jr)]
     return st
 
-def cable_cutaway(name, cx, mats, tw=TWINAX['DAC']):
+def cable_cutaway(name, cx, mats, tw=TWINAX['DAC'], r0=.46, jacket=None):
     # Lower half-shell of the boot and jacket: sectioned through the upper half
     # so the modeled conductors remain visible. Not transparent polymer. The
     # section faces carry their own lighter "cut" finish so the cut reads as
     # intentional.
-    jr=tw['jacket']; stations=boot_stations(jr)
+    jr=tw['jacket']; stations=boot_stations(jr,r0)
     n=32;verts=[]
     for z,r in stations:
-        t=.08 if r>jr+.02 else .06
+        t=.06 if r>jr+.02 else .05
         for radius in [r,r-t]:
             for i in range(n+1):
                 a=math.pi+i*math.pi/n
@@ -152,24 +145,10 @@ def cable_cutaway(name, cx, mats, tw=TWINAX['DAC']):
         for p in part.data.polygons:p.material_index=0;p.use_smooth=True
         while len(part.data.materials)>1:part.data.materials.pop(index=1)
     bpy.ops.object.select_all(action='DESELECT')
-    # Crimp collar where the overmold grips the housing neck (lower half).
-    n2=24;cv=[]
-    for z in [-3.12,-3.32]:
-        for r in [.6,.52]:
-            for i in range(n2+1):
-                a=math.pi+.04+i*(math.pi-.08)/n2;cv.append(xyz((cx+r*math.cos(a),.9+r*math.sin(a),z)))
-    cf=[];st=2*(n2+1)
-    for i in range(n2):
-        cf+=[(i,i+1,st+i+1,st+i),(n2+1+i,st+n2+1+i,st+n2+2+i,n2+2+i),(i,n2+1+i,n2+2+i,i+1),(st+i,st+i+1,st+n2+2+i,st+n2+1+i)]
-    for i in [0,n2]:cf.append((i,st+i,st+n2+1+i,n2+1+i))
-    cm=bpy.data.meshes.new(name+' collar');cm.from_pydata(cv,[],cf);cm.update()
-    co=bpy.data.objects.new(name+' crimp collar',cm);bpy.context.collection.objects.link(co);cm.materials.append(mats['edge'])
-    bpy.context.view_layer.objects.active=co;co.select_set(True)
-    bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.mesh.normals_make_consistent(inside=False);bpy.ops.object.mode_set(mode='OBJECT');co.select_set(False)
     # Beyond the cutaway the jacket is whole: a closed round cable whose cut
     # end faces the viewer, so the pairs run into the cable, not into air.
     bpy.ops.mesh.primitive_cylinder_add(vertices=40,radius=jr*.01,depth=.9*.01,location=xyz((cx,.9,-6.45)),rotation=(math.pi/2,0,0))
-    j=bpy.context.object;j.name=name+' closed jacket';j.data.materials.append(mats['boot'])
+    j=bpy.context.object;j.name=name+' closed jacket';j.data.materials.append(jacket or mats['boot'])
     b=j.modifiers.new('Jacket edge','BEVEL');b.width=.0003;b.segments=3;b.limit_method='ANGLE'
     bpy.ops.object.modifier_apply(modifier=b.name)
     for p in j.data.polygons:p.use_smooth=len(p.vertices)<=4
@@ -194,33 +173,37 @@ def end_disc(name, cx, cy, z, rx, ry, material, n=24, inner=0):
     o=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(o);mesh.materials.append(material)
     return o
 
+def ring_slots(rings):
+    # side-geometry.js copperPackSlots: each ring's slots evenly round it from the transmit side, offset half a slot
+    return [(r*math.cos((k+.5)*2*math.pi/n),r*math.sin((k+.5)*2*math.pi/n)) for r,n in rings for k in range(n)]
+
 def cable_end_section(name, cx, z, mats, tw=TWINAX['DAC']):
     # The cable is cut short behind the boot. Its end shows the construction the
     # opened pairs already carry (representative layout): an overall shield
-    # under the jacket, filler, and the eight pairs in their round pack, each two
-    # insulated conductors in an oval foil. Layers step 0.03 mm toward the viewer.
-    # Sizes follow the cable type's gauge (TWINAX).
-    cy=.9;ring=tw['ring'];k=tw['k'];d=.036*k;jr=tw['jacket']
+    # under the jacket, filler, and the pairs in their round pack (one ring of
+    # eight, or the AEC's sixteen in two rings), each two insulated conductors
+    # in an oval foil. Layers step 0.03 mm toward the viewer. Sizes follow the
+    # cable type's gauge (TWINAX).
+    cy=.9;k=tw['k'];d=.036*k;jr=tw['jacket']
     end_disc(name+' end filler',cx,cy,z-.003,jr-.025,jr-.025,mats['endfill'],40)
     end_disc(name+' end overall shield',cx,cy,z-.0045,jr-.045,jr-.045,mats['endfoil'],40,jr-.075)
-    for sx in [1,-1]:
-        for deg in [157.5,202.5,112.5,247.5]:
-            a=math.radians(deg);px=cx+sx*ring*math.cos(a);py=cy+ring*math.sin(a)
-            end_disc(name+' end pair foil',px,py+.01*k,z-.006,.078*k,.062*k,mats['endfoil'],20)
-            for ox in [-d,d]:
-                end_disc(name+' end insulation',px+ox,py,z-.009,d*.92,d*.92,mats['endinsul'],14)
-                end_disc(name+' end conductor',px+ox,py,z-.012,.013*k,.013*k,mats['endcu'],10)
+    for dx,dy in ring_slots(tw['rings']):
+        px=cx+dx;py=cy+dy
+        end_disc(name+' end pair foil',px,py+.01*k,z-.006,.078*k,.062*k,mats['endfoil'],20)
+        for ox in [-d,d]:
+            end_disc(name+' end insulation',px+ox,py,z-.009,d*.92,d*.92,mats['endinsul'],14)
+            end_disc(name+' end conductor',px+ox,py,z-.012,.013*k,.013*k,mats['endcu'],10)
 
-def copper_pull(name, cx, mats):
-    # Flat molded pull tab (representative, photo-inspired): two straps from
-    # the stamped de-latch sliders on the housing sides, joining into one
-    # 1.2 mm polymer tab that runs back under the boot to a rounded grip.
+def copper_pull(name, cx, mats, y0):
+    # The release pull, black: OSFP MSA rev 5.22 sec. 3.8, Table 3-3 ("OSFP copper cables ... Black"). NVIDIA's
+    # MCP4Y10 drawings put it on top, a flat lever from the metal body's front back over the backshell; drawn as a
+    # 1.0 mm molded strap ending in a rounded grip (shape representative), lifted with the backshell's upper half.
     import bmesh
-    outer=[(-.975,-.9),(-.975,-2.95),(-.62,-3.6),(-.62,-6.05)]
+    outer=[(-.25,-3.1),(-.25,-4.45),(-.45,-4.7),(-.45,-5.15)]
     for k in range(9):
-        a=math.pi+k*math.pi/8;outer.append((.62*math.cos(a),-6.05+.3*math.sin(a)))
-    outer+=[(.62,-3.6),(.975,-2.95),(.975,-.9),(.94,-.9),(.94,-2.97),(.56,-3.55),(-.56,-3.55),(-.94,-2.97),(-.94,-.9)]
-    y0,h=.14,.12
+        a=math.pi+k*math.pi/8;outer.append((.45*math.cos(a),-5.15+.25*math.sin(a)))
+    outer+=[(.45,-5.15),(.45,-4.7),(.25,-4.45),(.25,-3.1)]
+    h=.1
     bm=bmesh.new()
     vb=[bm.verts.new(xyz((cx+u,y0,z))) for u,z in outer]
     face=bm.faces.new(vb)
@@ -237,8 +220,8 @@ def copper_pull(name, cx, mats):
     # debossed chevrons on the grip
     for k in range(3):
         for sgn in [-1,1]:
-            bpy.ops.mesh.primitive_cube_add(size=1,location=xyz((cx+sgn*.14,y0+h-.004,-5.7-k*.16)))
-            c=bpy.context.object;c.name=name+' grip chevron';c.dimensions=(.3*.01,.05*.01,.01*.01)
+            bpy.ops.mesh.primitive_cube_add(size=1,location=xyz((cx+sgn*.12,y0+h-.004,-4.8-k*.15)))
+            c=bpy.context.object;c.name=name+' grip chevron';c.dimensions=(.26*.01,.05*.01,.01*.01)
             c.rotation_euler=(0,0,sgn*math.radians(35));c.data.materials.append(mats['dark'])
             bpy.ops.object.transform_apply(location=False,rotation=True,scale=True)
 
@@ -620,26 +603,121 @@ def coherent():
     dsp_gap_pad(m, lid_y=LID_Y)
     export('coherent-hardware',m,[L,W])
 
+# ---------- the copper heads: twin-port OSFP plugs (10/31/2026) ----------
+# Scene cm, as side-geometry.js (OSFP_HEAD, COPPER_CARD): x across, y up, z along the head (host at +z). The shell
+# follows the OSFP MSA rev 5.22 (osfp-msa) and NVIDIA's MCP4Y10 drawings (nvidia-mcp4y10-specs): 22.58 mm wide,
+# 13.00 mm tall finned and 9.50 mm flat; the forward stop (the bottom case's wall faces) 9.62 mm from the back, 3.92 mm
+# on the flat top (an OSFP-RHS, sec. 12.2); behind it only the bottom sled (1.00 mm max., Fig. 3-8) and the top guard,
+# its underside 8.20 mm up; the open-top fin field of MSA Fig. 3-20 (six 1.00 mm fins at 2.90 mm between 1.64 mm
+# walls, 3.80 mm slots, the 2.0 mm rear lead-in), as the pluggable module draws it (reshape-module-shell.py). NVIDIA's
+# metal body is 100.0 mm and its black backshell runs to 138.40 mm, 22.80 mm wide over the two cables: the body is
+# drawn 60 mm and the backshell 11.5 mm, shortened for the diagram; the cover and the backshell's upper half are
+# lifted for inspection. The DAC end is the flat-top version (MCP4Y10 -FLT), the ACC and AEC ends finned.
+OSFP_W=2.258; BACK=2.6; FRONT=-3.4; GUARD=.82; PLATE=.63; WALL_H=.555; LIFT=1.465
+STOP={'finned':.962,'flat':.392}; HEIGHT={'finned':1.3,'flat':.95}
+TOPS={'DAC':'flat','ACC':'finned','AEC':'finned'}
+FIN_C=[-.725,-.435,-.145,.145,.435,.725]; FIN=.1; HS_WALL=.164; SLOT_FLOOR=1.3-.38; LEAD_X,LEAD_DROP=1.15,.2; FIN_END=-2.5
+FLAT_RISE,FLAT_NOSE=-2.55,1.25          # the flat top's raised front, scaled from NVIDIA's flat-top side view (not dimensioned)
+BACKSHELL=(-3.4,-4.55); BACKSHELL_W=2.28; BACKSHELL_R=.62
+CARD_TOP=.95
+
+def extrude_zy(name, prof, x0, x1, material, bevel=.006):
+    # A side profile [(z, y), ...] extruded across x from x0 to x1: one closed prism, normals outward.
+    import bmesh
+    n=len(prof)
+    verts=[xyz((x0,y,z)) for z,y in prof]+[xyz((x1,y,z)) for z,y in prof]
+    faces=[tuple(range(n)),tuple(range(2*n-1,n-1,-1))]+[(k,(k+1)%n,n+(k+1)%n,n+k) for k in range(n)]
+    me=bpy.data.meshes.new(name);me.from_pydata(verts,[],faces);me.update()
+    bm=bmesh.new();bm.from_mesh(me);bmesh.ops.recalc_face_normals(bm,faces=bm.faces);bm.to_mesh(me);bm.free()
+    o=bpy.data.objects.new(name,me);bpy.context.collection.objects.link(o);me.materials.append(material)
+    if bevel:
+        bpy.ops.object.select_all(action='DESELECT');bpy.context.view_layer.objects.active=o;o.select_set(True)
+        b=o.modifiers.new('Die-cast edge radius','BEVEL');b.width=bevel*.01;b.segments=2;b.limit_method='ANGLE'
+        bpy.ops.object.modifier_apply(modifier=b.name)
+        w=o.modifiers.new('Face weighted normals','WEIGHTED_NORMAL');w.keep_sharp=True
+        bpy.ops.object.modifier_apply(modifier=w.name)
+        o.select_set(False)
+    return o
+
+def osfp_lower_case(kind, x, top, m):
+    # The die-cast bottom case: floor and side walls from the forward stop to the front, the walls' rear faces being
+    # the stop (OSFP MSA Fig. 3-10); behind the stop only the sled under the card, its back edge chamfered (C0.4).
+    stop=BACK-STOP[top]
+    loft_u(kind+' OSFP bottom case',x,[(stop,OSFP_W,WALL_H),(FRONT,OSFP_W,WALL_H)],0,.1,.1,m['shell'])
+    extrude_zy(kind+' OSFP bottom sled',[(BACK,0),(BACK,.06),(BACK-.04,.1),(stop+.01,.1),(stop+.01,0)],x-OSFP_W/2+.02,x+OSFP_W/2-.02,m['shell'])
+    for s_ in [-1,1]:
+        box(kind+' forward stop face',(x+s_*(OSFP_W/2-.05),WALL_H/2+.03,stop+.003),(.1,WALL_H-.08,.006),m['edge'],.002)
+        # a latch pocket on each wall's outer face (OSFP MSA Figs. 3-26 to 3-28; position representative)
+        box(kind+' latch pocket',(x+s_*(OSFP_W/2+.001),.3,stop-2.0),(.012,.16,.5),m['dark'],0)
+        box(kind+' wall lip',(x+s_*(OSFP_W/2-.05),WALL_H+.006,(stop+FRONT)/2),(.07,.012,stop-FRONT-.1),m['edge'],.004)
+        box(kind+' parting groove',(x+s_*(OSFP_W/2-.004),WALL_H-.06,(stop+FRONT)/2),(.014,.018,stop-FRONT-.2),m['dark'],0)
+    # card standoffs, floor ribs and fasteners (representative)
+    for s_ in [-1,1]:
+        for dz in [-1.0,1.0]:
+            bpy.ops.mesh.primitive_cylinder_add(vertices=20,radius=.075*.01,depth=.26*.01,location=xyz((x+s_*.75,.23,dz)))
+            o=bpy.context.object;o.name=kind+' card boss';o.data.materials.append(m['shell'])
+            box(kind+' boss insert',(x+s_*.75,.361,dz),(.06,.006,.06),m['dark'],0)
+        for dz in [-2.4,.2]:
+            screw(kind+' fastener',x+s_*.42,.1+.0095,dz,m,.06)
+    for dz in [-2.8,-1.6,-.4,.6]:
+        box(kind+' tray rib',(x,.108,dz),(OSFP_W-.36,.02,.06),m['edge'],.006)
+
+def osfp_cover(kind, x, top, m):
+    # The cover, lifted straight up for inspection: the finned open-top heat sink (switch end) or the flat top.
+    stop=BACK-STOP[top]; n=kind+' lifted cover'; hw=OSFP_W/2
+    lift=lambda prof:[(z,y+LIFT) for z,y in prof]
+    if top=='finned':
+        H=HEIGHT['finned']
+        wall=[(BACK,GUARD),(stop,GUARD),(stop,PLATE),(FRONT,PLATE),(FRONT,H),(BACK-LEAD_X,H),(BACK,H-LEAD_DROP)]
+        for s_ in [-1,1]:
+            lo,hi=sorted([s_*(hw-HS_WALL),s_*hw]);extrude_zy(n+' heat sink wall',lift(wall),x+lo,x+hi,m['lid'])
+        fin=[(BACK,SLOT_FLOOR-.01),(FIN_END,SLOT_FLOOR-.01),(FIN_END,H),(BACK-LEAD_X,H),(BACK,H-LEAD_DROP)]
+        for c in FIN_C:extrude_zy(n+' heat sink fin',lift(fin),x+c-FIN/2,x+c+FIN/2,m['lid'],.004)
+        base=[(BACK,GUARD),(stop,GUARD),(stop,PLATE),(FRONT,PLATE),(FRONT,SLOT_FLOOR),(BACK,SLOT_FLOOR)]
+        extrude_zy(n+' heat sink base',lift(base),x-(hw-HS_WALL)-.0001,x+(hw-HS_WALL)+.0001,m['lid'])
+        # past the fin field a flat front plate, flush with the fin tops, with two screws (NVIDIA's finned twin-port
+        # drawings end the fins short of the backshell); the class label prints on it
+        extrude_zy(n+' front plate',lift([(FIN_END+.02,SLOT_FLOOR-.01),(FRONT,SLOT_FLOOR-.01),(FRONT,H),(FIN_END+.02,H)]),x-(hw-HS_WALL)-.0001,x+(hw-HS_WALL)+.0001,m['lid'])
+        for s_ in [-1,1]:screw(n+' screw',x+s_*.78,H+LIFT+.0095,FRONT+.28,m,.05)
+    else:
+        H=HEIGHT['flat']
+        prof=[(BACK,GUARD),(BACK,H-.08),(BACK-.15,H),(FLAT_RISE+.25,H),(FLAT_RISE,FLAT_NOSE),(FRONT+.04,FLAT_NOSE),(FRONT,FLAT_NOSE-.04),(FRONT,PLATE),(stop,PLATE),(stop,GUARD)]
+        extrude_zy(n+' flat top',lift(prof),x-hw,x+hw,m['lid'])
+    # the skirt band along the cover's lower sides, from the stop forward (as the pluggable module's)
+    for s_ in [-1,1]:box(n+' skirt band',(x+s_*(hw-.015),.605+LIFT,(stop+FRONT)/2),(.03,.14,stop-FRONT),m['edge'],.004)
+
+def osfp_backshell(kind, x, m):
+    # The black molded backshell where the cables leave (NVIDIA: 22.80 mm wide over both), sectioned like the boots:
+    # its lower half in place, its upper half lifted with the cover. The lighter strips are the section's cut faces.
+    z0,z1=BACKSHELL;w=BACKSHELL_W;r=BACKSHELL_R
+    loft_u(kind+' backshell lower half',x,[(z0,w,r),(z1,w,r)],.9-r,.08,.08,m['backshell'],bevel=.03)
+    for s_ in [-1,1]:box(kind+' backshell section',(x+s_*(w/2-.04),.9+.002,(z0+z1)/2),(.08,.004,z0-z1-.02),m['cut'],0)
+    loft_u(kind+' lifted cover backshell upper half',x,[(z0,w,r),(z1,w,r)],.9+LIFT,.08,.08,m['backshell'],flip=True,bevel=.03)
+
 def copper_active_package(kind, x, zc, m):
     # Package styles are representative (no teardown of a named cable is
-    # public): the AEC DSP as a lidded flip-chip BGA with decoupling
-    # capacitors, the ACC redriver as a small leaded QFN. Marks are quiet
+    # public): the AEC retimer as a lidded flip-chip BGA with decoupling
+    # capacitors, spanning the eight lanes each way that reach it; the ACC
+    # redriver as a leaded QFN over the receive half. Marks are quiet
     # laser-etch bars and a pin-1 dot; the UI caption carries the function.
-    top=.94
+    top=CARD_TOP
     if kind=='ACC':
-        cx,cw,cd,h=x+.475,.58,.6,.085
+        cx,cw,cd,h=x-.555,.74,.6,.085
         box('ACC active QFN body',(cx,top+h/2-.001,zc),(cw-.05,h,cd-.05),m['package'],.012)
+        for i in range(10):
+            t=(i-4.5)*.062
+            for s in [-1,1]:
+                box('ACC active QFN lead',(cx+t,top+.005,zc+s*(cd/2-.03)),(.026,.012,.05),m['lead'],0)
         for i in range(8):
             t=(i-3.5)*.062
             for s in [-1,1]:
                 box('ACC active QFN lead',(cx+s*(cw/2-.03),top+.005,zc+t),(.05,.012,.026),m['lead'],0)
-                box('ACC active QFN lead',(cx+t,top+.005,zc+s*(cd/2-.03)),(.026,.012,.05),m['lead'],0)
         box('ACC active pin one mark',(cx-cw/2+.1,top+h+.0006,zc+cd/2-.1),(.045,.001,.045),m['etch'],.02)
         for j,w in enumerate([.16,.11,.2]):
             box('ACC active laser etch',(cx-.02,top+h+.0006,zc-.1+j*.075),(w,.001,.022),m['etch'],0)
         return
-    cx,cw,cd=x,1.5,.95
-    sub=.1; lw,ld,lh=1.08,.72,.07
+    cx,cw,cd=x,1.84,.95
+    sub=.1; lw,ld,lh=1.5,.72,.07
     box('AEC active BGA shadow',(cx,top+.011,zc),(cw-.06,.024,cd-.06),m['dark'],.004)
     box('AEC active FCBGA substrate',(cx,top+.024+sub/2,zc),(cw,sub,cd),m['substrate'],.01)
     y=top+.024+sub
@@ -649,21 +727,21 @@ def copper_active_package(kind, x, zc, m):
         box('AEC active laser etch',(cx-.15,y+lh+.0006,zc-.12+j*.09),(w,.001,.03),m['etch'],0)
     box('AEC active pin one mark',(cx-lw/2+.09,y+lh+.0006,zc+ld/2-.09),(.05,.001,.05),m['etch'],.025)
     # 0201-size decoupling capacitors on the substrate margin (0.6 x 0.3 mm).
-    for i in range(7):
-        t=(i-3)*.15
+    for i in range(9):
+        t=(i-4)*.17
         for s in [-1,1]:
             copper_cap('AEC active decoupling',cx+t,y,zc+s*(ld/2+.06),True,m)
     for i in range(3):
         t=(i-1)*.2
         for s in [-1,1]:
-            copper_cap('AEC active decoupling',cx+s*(lw/2+.08),y,zc+t,False,m)
+            copper_cap('AEC active decoupling',cx+s*(lw/2+.1),y,zc+t,False,m)
 
 def copper_card_detail(kind, x, zc, m):
     # Paddle-card finish (representative): the ID memory as a leaded SOT-23-
     # class package, the AEC's molded power inductors with end terminations,
     # ground stitching vias between the pairs and plain silkscreen outlines and
     # reference designators (no logos). Positions match the native layout.
-    top=.94
+    top=CARD_TOP
     ez=zc+1.95
     box(kind+' ID memory body',(x,top+.045,ez),(.15,.08,.26),m['package'],.012)
     for s in [-1,1]:
@@ -677,16 +755,15 @@ def copper_card_detail(kind, x, zc, m):
             box(kind+' power inductor body',(x,top+.079,iz),(.2,.16,.17),m['inductor'],.02)
             for s in [-1,1]:
                 box(kind+' power inductor termination',(x,top+.059,iz+s*.09),(.18,.12,.022),m['lead'],.006)
-    # ground stitching vias: rows midway between neighbouring pairs, clear of
-    # the breakout, the packages and the rear termination
-    # lanes as side-geometry.js copperLane: banks at 0.15 cm pitch either side of a 0.25 cm half-channel
-    lanes=[-(.25+(3-i)*.15) for i in range(4)]+[.25+i*.15 for i in range(4)]
-    rows=[(lanes[i]+lanes[i+1])/2 for i in range(7) if i!=3]
-    chip={'ACC':(x+.185,x+.765,zc-.35,zc+.35),'AEC':(x-.79,x+.79,zc-.52,zc+.52)}.get(kind)
+    # ground stitching vias: rows midway between neighbouring pairs (side-geometry.js COPPER_LANES: 1.8 mm apart from
+    # 2.4 mm off the centre line), clear of the breakout, the packages and the rear termination; none on a half whose
+    # bottom-face pairs jog out to its chip (they run on those rows)
+    rows=[s*(.24+.18*k+.09) for s in [-1,1] for k in range(3) if not (kind=='AEC' or (kind=='ACC' and s<0))]
+    chip={'ACC':(x-.925,x-.185,zc-.35,zc+.35),'AEC':(x-.92,x+.92,zc-.52,zc+.52)}.get(kind)
     k=0
     for rx in rows:
-        for j in range(15):
-            vz=2.05-j*.25
+        for j in range(12):
+            vz=1.5-j*.25
             vx=x+rx
             if chip and chip[0]-.04<vx<chip[1]+.04 and chip[2]<vz<chip[3]:continue
             # a via reads only as its ring on the card top: one flat hexagon at the old barrel's top face
@@ -700,8 +777,8 @@ def copper_card_detail(kind, x, zc, m):
 def silk_outline(name, x, z, w, d, m):
     t=.008
     for s in [-1,1]:
-        box(name+' outline',(x+s*w/2,.9415,z),(t,.004,d),m['silk'],0)
-        box(name+' outline',(x,.9415,z+s*d/2),(w,.004,t),m['silk'],0)
+        box(name+' outline',(x+s*w/2,CARD_TOP+.0015,z),(t,.004,d),m['silk'],0)
+        box(name+' outline',(x,CARD_TOP+.0015,z+s*d/2),(w,.004,t),m['silk'],0)
 
 def copper_cap(name, x, y, z, along_x, m):
     L,Wd,H=.06,.03,.03
@@ -740,66 +817,22 @@ def loft_u(name, cx, stations, y0, t, f, material, flip=False, bevel=.018):
     o.select_set(False)
     return o
 
-def copper_shell(kind, x, zc, W, m):
-    # Two-piece die-cast clamshell at QSFP112 width (about 18.4 mm) and height
-    # (8.5 mm), split at a parting line. Length is shortened for the diagram
-    # (Type 1 bodies run to 72.4 mm); nose, ledges, bosses, neck, latch and EMI
-    # details are representative, informed by exterior photographs.
-    zn,zb,zr=zc+3.0,zc-2.2,zc-3.0          # host nose, start of the rear neck, neck end
-    lower,upper=.42,.43                     # the two halves meet at 8.5 mm total
-    body=[(zn,W,lower),(zb,W,lower),(zb-.35,1.5,lower*.92),(zr,1.12,lower*.86)]
-    loft_u(kind+' lower half',x,body,0,.12,.1,m['shell'])
-    # closed host nose: a chamfered lip under the card slot and cheeks either side
-    box(kind+' nose lip',(x,.18,zn-.07),(W-.26,.18,.14),m['shell'],.05)
-    for s in [-1,1]:
-        box(kind+' nose cheek',(x+s*(W/2-.2),.295,zn-.06),(.18,.22,.12),m['shell'],.04)
-    # card support ledges on both walls and four bosses the card rests on
-    for s in [-1,1]:
-        box(kind+' card ledge',(x+s*(W/2-.15),.34,zc+.45),(.08,.05,4.4),m['edge'],.012)
-        for dz in [-1.75,2.05]:
-            bpy.ops.mesh.primitive_cylinder_add(vertices=20,radius=.075*.01,depth=.26*.01,location=xyz((x+s*.56,.225,zc+dz)))
-            o=bpy.context.object;o.name=kind+' card boss';o.data.materials.append(m['shell'])
-            box(kind+' boss insert',(x+s*.56,.356,zc+dz),(.06,.006,.06),m['dark'],0)
-    # floor ribs and fasteners
-    for dz in [-1.4,-.35,.7,1.5]:
-        box(kind+' tray rib',(x,.108,zc+dz),(W-.36,.02,.06),m['edge'],.006)
-    for s in [-1,1]:
-        for dz in [-1.95,2.45]:
-            screw(kind+' fastener',x+s*.42,.1+.0095,zc+dz,m,.06)
-    # parting-line groove and the stamped de-latch slider on each side wall
-    for s in [-1,1]:
-        box(kind+' parting groove',(x+s*(W/2-.004),lower-.05,zc+.4),(.014,.018,5.0),m['dark'],0)
-        box(kind+' delatch slider',(x+s*(W/2+.018),.2,zc+.65),(.03,.2,2.7),m['edge'],.01)
-        box(kind+' delatch ramp',(x+s*(W/2+.03),.2,zc+2.1),(.05,.12,.26),m['edge'],.018)
-        box(kind+' slider window',(x+s*(W/2+.034),.2,zc+.6),(.006,.08,.8),m['dark'],0)
-    # EMI grounding band behind the nose: spring fingers on walls and floor
-    for s in [-1,1]:
-        for i in range(4):
-            box(kind+' EMI finger',(x+s*(W/2+.012),.06+i*.09,zn-.45),(.02,.06,.16),m['edge'],0)
-    for i in range(9):
-        box(kind+' EMI finger',(x+(i-4)*.19,-.008,zn-.45),(.12,.02,.16),m['edge'],0)
-    # upper half, lifted straight up for inspection: same outline, recessed label field
-    top=2.0
-    up=loft_u(kind+' lifted cover upper half',x,body,top,.12,.1,m['lid'],True)
-    cut=box('Temporary label pocket',(x,top+lower+.01,zc+.3),(W-.5,.06,2.6),m['lid'],.02)
-    pocket=up.modifiers.new('Recessed label field','BOOLEAN');pocket.operation='DIFFERENCE';pocket.object=cut
-    bpy.context.view_layer.objects.active=up;bpy.ops.object.modifier_apply(modifier=pocket.name)
-    bpy.data.objects.remove(cut,do_unlink=True)
-    for s in [-1,1]:
-        box(kind+' lifted cover parting edge',(x+s*(W/2-.06),top+.008,zc+.4),(.1,.02,5.2),m['edge'],.006)
-
 def copper():
-    m=reset(); W=1.84; L=6; zc=-.2
+    m=reset(); zc=-.2
     m['shell']=mat('Satin die-cast zinc',(.5,.53,.56),.9,.36)
     m['cut']=mat('Sectioned overmold face',(.2,.21,.22),0,.7)
     m['endfill']=mat('Cable end filler',(.045,.05,.055),0,.8)
     m['endfoil']=mat('Cable end shield foil',(.62,.65,.69),.85,.34)
     m['endinsul']=mat('Cable end insulation',(.8,.78,.72),0,.5)
     m['endcu']=mat('Cable end copper',(.68,.31,.13),.8,.3)
-    m['pull']=mat('Molded copper pull tab',(.1,.12,.15),0,.72)
+    # OSFP MSA rev 5.22 Table 3-3: copper cables' color code is black
+    m['pull']=mat('Molded black pull tab (OSFP copper)',(.016,.018,.021),0,.62)
+    m['backshell']=mat('Molded black backshell',(.028,.031,.035),0,.55)
+    # Credo's CLOS AEC: "Recognizable, purple LSZH jacket" (credo-clos-aec-800g-brief)
+    m['purple']=mat('Purple LSZH jacket (Credo AEC)',(.2,.07,.34),0,.6)
     # Matte polymer: a low specular level keeps the broad studio softbox from
     # sheeting across these flat molded faces.
-    for k in ['pull','boot','cut']:
+    for k in ['pull','boot','cut','backshell','purple']:
         m[k].node_tree.nodes.get('Principled BSDF').inputs['Specular IOR Level'].default_value=.15
     m['lead']=mat('Tinned package leads',(.72,.73,.74),1,.28)
     m['etch']=mat('Laser etched package mark',(.2,.22,.24),.1,.62)
@@ -809,14 +842,18 @@ def copper():
     m['via']=mat('ENIG via ring',(.85,.66,.36),.7,.3)
     m['silk']=mat('White silkscreen',(.8,.82,.8),0,.7)
     for kind,x in [('DAC',-4.6),('ACC',0),('AEC',4.6)]:
-        copper_shell(kind,x,zc,W,m)
-        cable_cutaway(kind+' sectioned jacket',x,m,TWINAX[kind])
+        top=TOPS[kind];tw=TWINAX[kind]
+        osfp_lower_case(kind,x,top,m)
+        osfp_cover(kind,x,top,m)
+        osfp_backshell(kind,x,m)
+        for i,cx in enumerate(cable_xs(kind,x)):
+            cable_cutaway(f'{kind} sectioned jacket {i+1}',cx,m,tw,.42 if tw['cables']==2 else .52,m['purple'] if kind=='AEC' else None)
         if kind!='DAC':
             copper_active_package(kind,x,zc,m)
         copper_card_detail(kind,x,zc,m)
-        copper_pull(kind+' release pull',x,m)
+        copper_pull(kind+' release pull',x,m,.9+LIFT+BACKSHELL_R)
     internals('copper')
-    export('copper-hardware',m,[W,L])
+    export('copper-hardware',m,[OSFP_W,BACK-FRONT])
 
 # Optional target avoids unrelated asset churn.
 targets = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else ['coherent','copper']

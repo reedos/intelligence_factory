@@ -52,9 +52,13 @@ export function useShell(root, metadata, side) {
   const find = name => { let found; root.traverse(o => { if (!found && o.name === name) found = o; }); return found; };
   const finned = find(shell.switch.cover), flat = find(shell.nic.cover);
   if (!finned || !flat) throw new Error('Module asset is missing a shell cover');
-  if (side !== 'nic') { flat.removeFromParent(); return { side: 'switch', ...shell.switch }; }
+  if (side !== 'nic') { flat.removeFromParent(); return { side: 'switch', ...shell.switch, ...(shell.forwardStop ? { forwardStopMm: shell.forwardStop.switchMm } : {}) }; }
   finned.removeFromParent(); flat.name = shell.switch.cover;
   const { inverse } = lengthMap(shell.lengthMap);
+  // The flat top is an OSFP-RHS, whose forward stop (the base walls' rear faces) sits 5.7 mm nearer the back than the
+  // switch side's (OSFP MSA sec. 12.2; metadata.shell.forwardStop, written by reshape-module-shell.py, 10/31/2026).
+  const stop = shell.forwardStop, stopShift = stop ? (stop.nicMm - stop.switchMm) / 1000 : 0;
+  const inStop = x => stop && x >= stop.band[0] && x <= stop.band[1];
   root.updateMatrixWorld(true);
   const toRoot = root.matrixWorld.clone().invert(), seen = new Set(), v = new THREE.Vector3();
   for (const name of SHELL_GROUPS) find(name)?.traverse(o => {
@@ -63,7 +67,9 @@ export function useShell(root, metadata, side) {
     seen.add(o.geometry);
     const m = toRoot.clone().multiply(o.matrixWorld), back = m.clone().invert(), pos = o.geometry.attributes.position;
     for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(m); v.x = inverse(v.x); v.applyMatrix4(back);
+      v.fromBufferAttribute(pos, i).applyMatrix4(m); v.x = inverse(v.x);
+      if (name === '01_BASE' && inStop(v.x)) v.x += stopShift;
+      v.applyMatrix4(back);
       pos.setXYZ(i, v.x, v.y, v.z);
     }
     pos.needsUpdate = true; o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere();
@@ -71,5 +77,5 @@ export function useShell(root, metadata, side) {
   mapMetadataX(metadata, inverse);
   // the shell anchor (heat view, shell pin) sits on the flat top
   if (metadata.anchors?.shell?.position) metadata.anchors.shell.position[1] = shell.nic.heightMm / 1000;
-  return { side: 'nic', ...shell.nic };
+  return { side: 'nic', ...shell.nic, ...(stop ? { forwardStopMm: stop.nicMm } : {}) };
 }

@@ -403,28 +403,83 @@ describe('complete link housings',()=>{
 });
 
 describe('photo-grounded copper inspection',()=>{
- it('animates all four transmit and receive pairs per head in the correct directions',()=>{
-  const b=build(2);expect(b.dataFlows).toHaveLength(24);
+ // twin-port OSFP heads (10/31/2026): eight lanes each way per head, both faces of the card
+ it('animates all eight transmit and eight receive pairs per head in the correct directions',()=>{
+  const b=build(2);expect(b.dataFlows).toHaveLength(48);
   for(const hx of [-4.6,0,4.6]) {
-   const paths=b.dataFlows.filter((f:any)=>Math.abs(f.path.getPoint(.5).x-hx)<1.1);
-   expect(paths).toHaveLength(8);
-   expect(paths.filter((f:any)=>f.path.getPoint(0).z>f.path.getPoint(1).z)).toHaveLength(4);
-   expect(paths.filter((f:any)=>f.path.getPoint(0).z<f.path.getPoint(1).z)).toHaveLength(4);
+   const paths=b.dataFlows.filter((f:any)=>Math.abs(f.path.getPoint(0).x-hx)<1.2&&Math.abs(f.path.getPoint(1).x-hx)<1.2);
+   expect(paths).toHaveLength(16);
+   expect(paths.filter((f:any)=>f.path.getPoint(0).z>f.path.getPoint(1).z)).toHaveLength(8);
+   expect(paths.filter((f:any)=>f.path.getPoint(0).z<f.path.getPoint(1).z)).toHaveLength(8);
   }
   expect(b.flowRibbons).toBeDefined();
  });
- it('does not bury the cable continuation beneath opaque jacket material',()=>{
+ it('does not bury the cable continuation beneath opaque jacket material',async()=>{
+  const {COPPER_HEADS,copperCables}=await import('./side-geometry.js');
   const b=build(2),asset=b.scene.children.find((o:THREE.Object3D)=>o.name.startsWith('Blender'));
   b.scene.updateMatrixWorld(true);
   const jacket=meshes(asset).filter(m=>m.name.includes('_base_boot'));
   expect(jacket.length).toBeGreaterThan(0);
-  for(const hx of [-4.6,0,4.6]) for(const z of [-4.5,-5,-5.8]) {
-   const ray=new THREE.Raycaster(new THREE.Vector3(hx,3,z),new THREE.Vector3(0,-1,0));
+  for(const [kind,hx] of COPPER_HEADS as [string,number][]) for(const cable of copperCables(kind,hx)) for(const z of [-4.8,-5.3,-5.8]) {
+   const ray=new THREE.Raycaster(new THREE.Vector3(cable.x,3,z),new THREE.Vector3(0,-1,0));
    const hits=ray.intersectObjects(jacket);
-   expect(hits.length).toBeGreaterThan(0);
+   expect(hits.length,`${kind} cable ${cable.port} at z ${z}`).toBeGreaterThan(0);
    expect(hits[0].point.y).toBeLessThan(.90);
   }
-  expect(b.inspection.scope).toContain('upper half of the cable jacket');
+  expect(b.inspection.scope).toContain('upper halves of the backshell and boots');
+ });
+});
+
+describe('copper heads drawn as OSFP plugs (OSFP MSA, NVIDIA MCP4Y10 and MCA4J80, Credo 800G OSFP AEC)',()=>{
+ // scene cm: the head's back (card end) at z 2.6, the cover lifted 1.465 cm for inspection
+ const LIFT=1.465,BACK=2.6;
+ const verts=(list:THREE.Mesh[],keep:(p:THREE.Vector3)=>boolean)=>{const out:THREE.Vector3[]=[];for(const m of list){const pos=m.geometry.attributes.position;for(let i=0;i<pos.count;i++){const p=new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(m.matrixWorld);if(keep(p))out.push(p);}}return out;};
+ const asset=()=>{const b=build(2),a=b.scene.children.find((o:THREE.Object3D)=>o.name.startsWith('Blender'));b.scene.updateMatrixWorld(true);return {b,a};};
+ it('bottom cases are 22.58 mm wide and end at the forward stop: 9.62 mm from the back finned, 3.92 mm on the flat top (OSFP-RHS)',async()=>{
+  const {COPPER_HEADS,COPPER_HEAD_KIND,OSFP_HEAD}=await import('./side-geometry.js'),{a}=asset();
+  const shell=meshes(a).filter(m=>m.name==='copper-hardware_base_shell');
+  expect(shell.length).toBe(1);
+  for(const [kind,hx] of COPPER_HEADS as [string,number][]) {
+   const walls=verts(shell,p=>Math.abs(p.x-hx)<1.2&&p.y>.45&&p.y<.6);   // the walls' top edges
+   const xs=walls.map(p=>p.x),zs=walls.map(p=>p.z);
+   expect(Math.max(...xs)-Math.min(...xs),`${kind} width`).toBeCloseTo(OSFP_HEAD.W,2);
+   const stop=(COPPER_HEAD_KIND as any)[kind].top==='flat'?.392:.962;
+   expect(BACK-Math.max(...zs),`${kind} forward stop from the back, cm`).toBeCloseTo(stop,2);
+   // behind the stop only the sled: nothing of the case above 1.0 mm there
+   expect(verts(shell,p=>Math.abs(p.x-hx)<1.2&&p.z>BACK-stop+.02&&p.y>.105).length,`${kind}: behind the stop`).toBe(0);
+  }
+ });
+ it('covers are 13.0 mm tall finned and 9.5 mm flat, with the guard over the connector at 8.2 mm behind the stop',async()=>{
+  const {COPPER_HEADS,COPPER_HEAD_KIND}=await import('./side-geometry.js'),{a}=asset();
+  const lid=meshes(a).filter(m=>/_cover_lid$/.test(m.name));
+  expect(lid.length).toBeGreaterThan(0);
+  const down=(x:number,z:number)=>new THREE.Raycaster(new THREE.Vector3(x,10,z),new THREE.Vector3(0,-1,0)).intersectObjects(lid)[0]?.point.y;
+  const up=(x:number,z:number)=>new THREE.Raycaster(new THREE.Vector3(x,LIFT+.3,z),new THREE.Vector3(0,1,0)).intersectObjects(lid)[0]?.point.y;
+  for(const [kind,hx] of COPPER_HEADS as [string,number][]) {
+   const flat=(COPPER_HEAD_KIND as any)[kind].top==='flat';
+   // a fin's top (fins at 2.90 mm pitch, the inner pair 1.45 mm off the centre line) or the flat top, over the card
+   expect(down(hx+.145,0)!-LIFT,`${kind} top, cm`).toBeCloseTo(flat?.95:1.3,2);
+   if(!flat) expect(down(hx,0)!-LIFT,`${kind} slot floor (3.80 mm slots)`).toBeCloseTo(.92,2);
+   expect(up(hx,BACK-.2)!-LIFT,`${kind} guard underside behind the stop`).toBeCloseTo(.82,2);
+   expect(up(hx,0)!-LIFT,`${kind} cover underside ahead of the stop`).toBeCloseTo(.63,2);
+  }
+ });
+ it('twin-port heads leave in two cables, the AEC in one; every pull is black (OSFP MSA Table 3-3, copper)',async()=>{
+  const {COPPER_HEADS,copperCables,COPPER_TWINAX}=await import('./side-geometry.js'),{a}=asset();
+  const solid=meshes(a).filter(m=>/_base_(boot|purple)$/.test(m.name));
+  const top=(x:number)=>new THREE.Raycaster(new THREE.Vector3(x,5,-6.45),new THREE.Vector3(0,-1,0)).intersectObjects(solid)[0]?.point.y;
+  for(const [kind,hx] of COPPER_HEADS as [string,number][]) {
+   const cables=copperCables(kind,hx);
+   expect(cables.length,kind).toBe(kind==='aec'?1:2);
+   for(const c of cables) expect(top(c.x)!-.9,`${kind} cable ${c.port} jacket radius`).toBeCloseTo((COPPER_TWINAX as any)[kind].jacket,2);
+   if(cables.length===2) expect(top(hx),`${kind}: a gap between its two cables`).toBeUndefined();
+  }
+  const pulls=meshes(a).filter(m=>m.name.includes('_pull_'));
+  expect(pulls.length).toBeGreaterThan(0);
+  for(const m of pulls) for(const mat of (Array.isArray(m.material)?m.material:[m.material]) as THREE.MeshStandardMaterial[]) {
+   if(/chevron|seam|mechanical/i.test(mat.name)) continue;
+   expect(Math.max(mat.color.r,mat.color.g,mat.color.b),`${m.name} ${mat.name}`).toBeLessThan(.05);
+  }
  });
 });
 

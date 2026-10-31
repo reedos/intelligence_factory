@@ -221,32 +221,36 @@ describe('Coherent module (scene 8): place and route', () => {
 });
 
 describe('Copper plugs (scene 9): place and route', () => {
+  // twin-port OSFP heads (10/31/2026): eight lanes each way on the module's 0.60 mm contact layout, each lane's pair on
+  // one face; bottom-face pairs that reach a top-side chip jog half a lane pitch outward first
   it('pairs keep at least 1 mm from the AEC power inductors and the supply trace in the centre channel', async () => {
-    const { copperLane, PAIR_HALF, COPPER_HEADS } = await import('./side-geometry.js');
-    for (const [, h] of COPPER_HEADS) for (let i = 0; i < 4; i++) for (const rx of [false, true]) {
+    const { COPPER_LANES, copperLaneX, PAIR_HALF, COPPER_HEADS } = await import('./side-geometry.js');
+    for (const [, h] of COPPER_HEADS) for (const lane of COPPER_LANES) for (const jogged of [false, true]) {
       const hx = Number(h);
-      const inner = Math.abs(copperLane(hx, i, rx) - hx) - PAIR_HALF - 0.008;   // nearest trace edge to the centre line
-      expect(inner - 0.1).toBeGreaterThanOrEqual(0.1);                         // inductor half-width 0.1 cm
+      const inner = Math.abs(copperLaneX(hx, lane, jogged) - hx) - PAIR_HALF - 0.008;   // nearest trace edge to the centre line
+      expect(inner - 0.1).toBeGreaterThanOrEqual(0.1);                                 // inductor half-width 0.1 cm
     }
   });
-  it('transmit and receive banks are mirror images, evenly pitched, inside the card', async () => {
-    const { copperLane, PAIR_HALF, COPPER_HEADS } = await import('./side-geometry.js');
-    for (const [, h] of COPPER_HEADS) for (let i = 0; i < 4; i++) {
-      const hx = Number(h);
-      expect(copperLane(hx, i, false) - hx).toBeCloseTo(-(copperLane(hx, 3 - i, true) - hx), 9);
-      if (i) expect(copperLane(hx, i, true) - copperLane(hx, i - 1, true)).toBeCloseTo(0.15, 9);
-      expect(Math.abs(copperLane(hx, i, true) - hx) + PAIR_HALF + 0.008).toBeLessThan((1.84 - 0.3) / 2);
+  it('transmit and receive banks are mirror images on each face, at the module lane pitch, inside the card and its neck', async () => {
+    const { COPPER_LANES, COPPER_CARD, PAIR_HALF, LANE_JOG } = await import('./side-geometry.js');
+    for (const top of [true, false]) {
+      const tx = COPPER_LANES.filter(l => l.top === top && !l.rx).map(l => l.x).sort((a, b) => a - b);
+      const rx = COPPER_LANES.filter(l => l.top === top && l.rx).map(l => l.x).sort((a, b) => a - b);
+      expect(tx).toEqual(rx.map(x => -x).sort((a, b) => a - b));
+      tx.slice(1).forEach((x, i) => expect(x - tx[i]).toBeCloseTo(0.18, 9));            // 3 × 0.60 mm, the module's lane pitch
+      for (const x of [...tx, ...rx]) {
+        expect(Math.abs(x) + PAIR_HALF + 0.008, 'through the 16.25 mm neck').toBeLessThan(COPPER_CARD.neck / 2);
+        expect(Math.abs(x) + LANE_JOG + PAIR_HALF + 0.008, 'jogged, on the 20 mm card body').toBeLessThan(COPPER_CARD.body / 2);
+      }
     }
   });
   it('edge-pad breakouts on the same card face never cross', async () => {
-    const { copperLane, copperPad, COPPER_HEADS } = await import('./side-geometry.js');
+    const { COPPER_LANES, copperLaneX, COPPER_HEADS, PAIR_HALF } = await import('./side-geometry.js');
     for (const [, h] of COPPER_HEADS) for (const top of [true, false]) {
       const hx = Number(h);
       const legs: P3[][] = [];
-      for (let i = 0; i < 4; i++) for (const rx of [false, true]) {
-        const pad = copperPad(hx, i, rx); if (pad.top !== top) continue;
-        legs.push([[pad.x, 0, 2.6], [copperLane(hx, i, rx), 0, 2.25]]);
-      }
+      for (const lane of COPPER_LANES) if (lane.top === top) for (const [d, pad] of [[-PAIR_HALF, Math.min(lane.p, lane.n)], [PAIR_HALF, Math.max(lane.p, lane.n)]])
+        legs.push([[hx + pad, 0, 2.31], [copperLaneX(hx, lane) + d, 0, 2.19]]);
       expect(planCrossings(legs)).toBe(0);
     }
   });
