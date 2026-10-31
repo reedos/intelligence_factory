@@ -91,7 +91,30 @@ def cdu(g,body,full_louvre):
  box('Status lamp',(-.3,2.1,.597),(.014,.014,.004),uiGreen,g,0)
  box('Roof service plate',(0,2.2825,0),(.62,.021,.95),powderDark,g,.004)
 cdu('HALL_CDU',powder,False)
-cdu('HALL_INROW',powderDark,True)
+# ---- In-row cooler (the DGX H100 hall; hall-slice.js H100_SLICE, 10/31/2026): Delta RowCool CW-95, 600 x 1,090 x 2,000 mm
+# (references/hall-layout.json `inrow`). A perforated front door over its fans, a touchscreen near the top, a perforated rear
+# door onto the hot aisle, a plinth, and a filler panel from its 2.0 m top to the racks' 2.3 m that closes the contained aisle
+# and takes the chilled-water ports. Door, display, perforation and filler details are representative.
+import json
+HL=json.loads((HERE/'references'/'hall-layout.json').read_text())
+def inrow(g,body):
+ IR=HL['inrow'];W,D,Hh,T=IR['w'],IR['d'],IR['h'],IR['top']
+ box('Recessed plinth',(0,.044,0),(W-.04,.088,D-.06),graphite,g,.006)
+ box('Painted cabinet body',(0,(.088+Hh)/2,0),(W-.02,Hh-.088,D-.02),body,g,.014)
+ n=int((Hh-.5)/.05)
+ for sz in [1,-1]:
+  box('Door-frame shadow recess',(0,(.1+Hh)/2,sz*(D/2-.005)),(W-.06,Hh-.16,.01),powderDark,g,0)
+  box('Perforated door leaf',(0,(.1+Hh)/2,sz*(D/2+.002)),(W-.07,Hh-.18,.012),body,g,.004)
+  for i in range(n):box('Door perforation row',(0,.26+i*.05,sz*(D/2+.009)),(W-.14,.018,.004),powderDark,g,0)
+ box('HMI bezel',(0,Hh-.17,D/2+.012),(.2,.13,.01),powderDark,g,.004)
+ box('HMI screen',(0,Hh-.17,D/2+.0175),(.17,.1,.002),hmi,g,0)
+ box('HMI flow bar',(-.03,Hh-.15,D/2+.019),(.08,.01,.002),uiCyan,g,0)
+ box('HMI temperature bar',(-.04,Hh-.175,D/2+.019),(.06,.01,.002),uiGreen,g,0)
+ box('Door handle',(W/2-.07,1.0,D/2+.016),(.018,.2,.016),brushed,g,.004)
+ box('Nameplate',(0,Hh-.27,D/2+.0135),(.12,.035,.003),brushed,g,0)
+ box('Containment filler panel',(0,(Hh+T)/2,0),(W-.02,T-Hh,D-.02),powderDark,g,.006)
+ for sz in [-1,1]:box('Filler panel seam',(0,Hh+.005,sz*(D/2-.006)),(W-.03,.008,.006),graphite,g,0)
+inrow('HALL_INROW',powderDark)
 # One roof port at facility-pipe size (0.07 m pipe radius); secondary ports reuse it at half scale.
 g='CDU_PORT'
 valve=mat('Painted ductile-iron valve body',(.11,.13,.15),.35,.45)
@@ -322,9 +345,8 @@ cyl('Deflector',(0,-.056,0),.022,.003,brass,g,'y',16)
 # Face relief follows the rack level's elevation. Nothing here is typed: rows, pitch and the DGX H100 bezel record come from
 # references/hall-layout.json, which export-native-reference.mjs --hall writes from nvl72-layout.js and dgx-h100-layout.js
 # (the same records rack.js and hall.js build from; hall-rack-face.test.ts keeps the file and this GLB in step).
-# Cabinet envelope .58 wide x2.3 high, front z=.6, on which the face texture plane stands at z=.632.
-import json
-HL=json.loads((HERE/'references'/'hall-layout.json').read_text())
+# Cabinet envelope .58 wide (.78 for the DGX H100's 800 mm cabinet) x2.3 high, front z=.6, on which the face texture plane
+# stands at z=.632. HL is loaded with the in-row cooler above.
 FACE_Z=.632
 def drawer(g,y,pitch,pull=False):
  box('Recessed service drawer',(0,y,.615),(.468,pitch-.008,.022),graphite,g,.007)
@@ -340,19 +362,18 @@ counts={}
 for r in nvl_rows:counts[r['kind']]=counts.get(r['kind'],0)+1
 groups[g]['ifxDrawerCounts']=';'.join('%d %s'%(counts[k],k) for k in ['compute','switch','power','management'])+';%d total'%len(nvl_rows)
 g='H100_FACE'
-# The DGX H100 rack's four closed 8U chassis (dgx-h100-layout.js DGX_RACK): mounting ears, the foam bezel's rolled lips, two
-# carry handles on standoffs and the control panel. The foam itself, and the shadows of the handles, are the face texture.
+# The DGX H100 rack's four closed 8U chassis (dgx-h100-layout.js DGX_RACK, after NVIDIA's "With a Bezel" figure): the painted
+# mounting ears, the foam bezel's rolled lips and the smooth logo strip at its left. No handles on the face. The foam, the
+# blanking, the switch and the right ear's controls are the face texture (hall-rack-face.js paintH100Face); the screws and
+# buttons are too small to carry here (this relief repeats on every H100 rack in the hall).
 H=HL['h100']
+tan=mat('DGX bezel ears, painted tan',tuple((c/255)**2.2 for c in H['ears']['rgb']),.35,.46)
+strip=mat('DGX bezel logo strip',tuple((c/255)**2.2 for c in H['logo']['rgb']),.3,.4)
 for y in H['serverY']:
- for x in H['ears']['x']:box('DGX mounting ear',(x,y,FACE_Z+.0065),(H['ears']['w'],H['ears']['h'],.007),steel,g,.002)
- for sgn in [-1,1]:box('DGX bezel rolled lip',(0,y+sgn*(H['bezel']['h']/2+.0015),FACE_Z+.0035),(H['bezel']['w']+.012,.007,.005),steel,g,.002)
- hd=H['handle']
- for x in hd['x']:
-  box('DGX carry handle',(x,y+hd['dy'],FACE_Z+.0155),(hd['w'],hd['h'],.012),alloy,g,.004)
-  for dy in hd['standoffDy']:box('DGX handle standoff',(x,y+hd['dy']+dy,FACE_Z+.0045),(.01,.012,.008),steel,g,.001)
- pn=H['panel']
- box('DGX control panel',(pn['x'],y+pn['dy'],FACE_Z+.0035),(pn['w'],pn['h'],.005),graphite,g,.002)
-groups[g]['ifxFace']='%d servers;%d fans each;pitch %.5f'%(H['servers'],H['fans'],H['SU']+H['gap'])
+ for x in H['ears']['x']:box('DGX mounting ear',(x,y,FACE_Z+.0065),(H['ears']['w'],H['ears']['h'],.007),tan,g,.002)
+ for sgn in [-1,1]:box('DGX bezel rolled lip',(0,y+sgn*(H['bezel']['h']/2+.0015),FACE_Z+.0035),(H['bezel']['w'],.004,.005),tan,g,.002)
+ lg=H['logo'];box('DGX logo strip',(lg['x'],y,FACE_Z+.003),(lg['w'],lg['h'],.004),strip,g,.002)
+groups[g]['ifxFace']='%d servers;%d fans each;U%s'%(H['servers'],H['fans'],',U'.join(str(u) for u in H['units']))
 g='STORAGE_FACE'
 # Twelve 4U drive shelves, matching the storage face texture rows top-down (face spans y .05-2.25).
 # Representative JBOD-style bezels: a rolled top lip and two bezel ears per shelf, no bay count claimed.

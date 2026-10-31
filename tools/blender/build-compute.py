@@ -552,6 +552,16 @@ def rack_hardware(accel,m):
     # The cabinet's graphite (0.055-0.095 albedo) melted into the dark stage; about 0.15 keeps it graphite but legible.
     m['graphite'].node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(.13,.15,.17,1);m['graphite'].diffuse_color=(.13,.15,.17,1)
     # Contoured external stiles and repeating vent relief: no extra chassis or port.
+    if accel=='h100':
+        # The DGX H100 cabinet (references/rack-tray-layout.json rack.cabinet, dgx-h100-layout.js): NVIDIA's recommended
+        # 800 x 1,200 mm, the same stiles, base and cap as the NVL72 cabinet's below, sized to it.
+        CB=LAY['rack']['cabinet'][accel];W,D,H=CB['W'],CB['D'],CB['H']
+        for x in [-(W/2-.011),W/2-.011]:
+            box('Extruded cabinet stile',(x,1.15,D/2-.009),(.016,2.12,.04),m['graphite'],u,.005)
+            box('Stile polished inner edge',(x,1.15,D/2+.013),(.004,2.10,.008),m['bright'],u,.002)
+        box('Cast cabinet base',(0,.042,0),(W+.02,.055,D+.02),m['graphite'],u,.014)
+        box('Black powder-coat top cap',(0,H+.008,0),(W-.002,.022,D-.01),m['graphite'],u,.007)
+        return
     for x in [-.289,.289]:
         box('Extruded cabinet stile',(x,1.15,.526),(.016,2.12,.04),m['graphite'],u,.005)
         box('Stile polished inner edge',(x,1.15,.548),(.004,2.10,.008),m['bright'],u,.002)

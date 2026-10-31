@@ -198,13 +198,15 @@ describe('complete Blender compute hardware',()=>{
     expect(c.position.distanceTo(new THREE.Vector3(...preset.target))).toBeLessThan(b.camera.max);
   });
   it('the decorative adjacent rack no longer hides the inspected cabinet',()=>{
-    for(const name of ['compute-rack-gb200','compute-rack-h100']){
+    // the inspected cabinet's half width: the NVL72's 600 mm, the DGX H100's 800 mm (dgx-h100-layout.js DGX_RACK.cabinet), and
+    // the side cover's fasteners 55 mm outboard of it
+    for(const [name,X] of [['compute-rack-gb200',.3],['compute-rack-h100',.4]] as const){
       const root=assets.get(name).scene;root.updateMatrixWorld(true);let blocked=0;
       for(const mesh of meshes(root)){
         const position=mesh.geometry.attributes.position,index=mesh.geometry.index,count=index?index.count:position.count;
         for(let i=0;i<count;i+=3){
           const center=new THREE.Vector3();for(let j=0;j<3;j++)center.add(new THREE.Vector3().fromBufferAttribute(position,index?index.getX(i+j):i+j).applyMatrix4(mesh.matrixWorld));center.multiplyScalar(1/3);
-          if(center.x<-.4&&center.x>-.95&&center.y>.05&&center.y<2.2&&Math.abs(center.z)<.6)blocked++;
+          if(center.x<-(X+.1)&&center.x>-(X+.65)&&center.y>.05&&center.y<2.2&&Math.abs(center.z)<.6)blocked++;
         }
       }
       expect(blocked).toBe(0);
@@ -618,14 +620,14 @@ describe('baked rack contact shadow',()=>{
     }
   });
   it('is a soft grayscale shadow that fades to nothing before the quad edge',()=>{
-    for(const name of ['compute-rack-contact-gb200','compute-rack-contact-h100']){
+    for(const [name,X] of [['compute-rack-contact-gb200',.3],['compute-rack-contact-h100',.4]] as const){   // X: the cabinet's half width
       const t=gray(name),[,cz,side]=script.match(/^REGION = \(([^)]*)\)/m)![1].split(',').map(Number);
       expect([t.w,t.h,t.depth,t.type]).toEqual([512,512,8,0]);
       for(let i=0;i<512;i++)for(const [x,y] of [[i,0],[i,511],[0,i],[511,i]])expect(t.at(x,y)).toBe(0);
       const px=(x:number,z:number)=>t.at(Math.round((x/side+.5)*511),Math.round(((z-cz)/side+.5)*511));
       expect(px(0,0)).toBeGreaterThan(220);   // under the cabinet
       // beside it: darkest at the base, then falling off, never a solid pedestal
-      const side1=px(.36,0),side2=px(.6,0),side3=px(1,0);
+      const side1=px(X+.06,0),side2=px(X+.3,0),side3=px(X+.7,0);
       expect(side1).toBeGreaterThan(side2);expect(side2).toBeGreaterThan(side3);expect(side1).toBeLessThan(200);expect(side3).toBeLessThan(60);
     }
   });

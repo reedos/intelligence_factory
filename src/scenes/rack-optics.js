@@ -7,7 +7,7 @@ import { nicLabel, labelLines, modulePorts } from './lid-labels.js';
 import { OSFP, QSFP } from './osfp-size.js';
 import { NVL_FRONT } from './tray.js';
 import { RUBIN_FRONT } from './tray-rubin.js';
-import { DGX, DGX_RACK, dgxServerY } from './dgx-h100-layout.js';
+import { DGX, DGX_RACK, dgxServerY, dgxRackZ } from './dgx-h100-layout.js';
 import { etch } from './package-marks.js';
 
 // Representative optical population, not an exact customer cable schedule.
@@ -54,7 +54,10 @@ export function addRackOptics(built, accel) {
     const mine = leadList.filter(l => Math.sign(l.x) === side).sort((p, q) => side*q.x - side*p.x || p.yb - q.yb);
     mine.forEach((l, i) => slotOf.set(l, i));
   }
-  const RAIL0 = .2685, RAIL_PITCH = .003, COL0 = .5505, COL_PITCH = .003;
+  // ZOFF: the DGX H100 cabinet is 1.2 m deep (dgx-h100-layout.js DGX_RACK.cabinet), so its rear managers and lead columns stand
+  // that much further back than the NVL72's front ones (1.07 m), keeping them behind the cabinet's rear and clear of its roof
+  const ZOFF = h100 ? DGX_RACK.cabinet.D / 2 - .535 : 0;
+  const RAIL0 = .2685, RAIL_PITCH = .003, COL0 = .5505 + ZOFF, COL_PITCH = .003;
   const colMax = COL0 + (rows.length-1)*COL_PITCH;
   rows.forEach((row,index) => {
     const pulled = row === (h100 ? 2 : NVL_PULLED);
@@ -65,7 +68,7 @@ export function addRackOptics(built, accel) {
     // leads from the tray's MPO faces (tray.js faceZ, dgx-h100-layout.js cageFaceZ) and the prints on the tray's modules.
     // `z` is the plane the closed trays' cages sit in; on the pulled row it is set back from the face as theirs are (face 17 mm ahead).
     const T = built.scene.userData.pulledTray, TIN = pulled ? T.z + (h100 ? DGX.cageFaceZ : front.faceZ) * TU : 0;
-    const z = pulled ? TIN - direction * .017 : h100 ? .465-.84 : .486;
+    const z = pulled ? TIN - direction * .017 : h100 ? dgxRackZ().rear : .486;   // the closed DGX H100 chassis' rear (dgx-h100-layout.js)
     // Every cage the tray populates is populated here (tray.js seats a module in each of its four, tray-rubin.js in all eight).
     ports.forEach((q,port) => {
       const {x} = q, y = floor+q.yb;
@@ -106,10 +109,12 @@ export function addRackOptics(built, accel) {
         const exitZ = h100 ? z + direction*(.085 + slot*.008) : direction*tRun;
         // the run into the manager passes between its comb fingers (every .18 from .22), never through one
         const finger=.22+Math.round((y-.22)/.18)*.18,runY=Math.abs(y-finger)<.013?finger+(y>=finger?.014:-.014):y;
-        // DGX H100 (rear cages): the leads pass the rear rail posts (x +-.25) and corner posts (x +-.28, z +-.505) on
-        // their inboard side and only turn out to the manager behind them; the pulled server's leads come back into the
-        // rack inboard of the front posts the same way. Other generations keep their front-side corridor.
-        const behind=-(Math.max(.535, colMax + .004) + slot*.004), inX=side*(.236-slot*.003);
+        // DGX H100 (rear cages): the leads run straight back past the rear rails (DGX_RACK.rail, x +-.22-.26, 0.23 m behind
+        // the cabinet's center) to behind them and only then turn out to the manager; the pulled server's leads come back into
+        // the rack inboard of the front rails the same way. The power cords keep to the side channels outboard of x +-.3
+        // (rack.js). Other generations keep their front-side corridor.
+        // (the pulled server's leads come back through its empty slot, inboard of the DGX cabinet's 19-inch rails at x +-.22)
+        const behind=-(Math.max(.535 + ZOFF, colMax + .004) + slot*.004), inX=side*(.214-slot*.003);
         const via=h100 ? (pulled ? [[cx,runY,exitZ+direction*.004],[inX,runY,exitZ+direction*.004],[inX,runY,behind],[rail,runY,behind]]
           : [[cx,runY,behind],[rail,runY,behind]]) : [[cx,runY,exitZ+direction*.004],[rail,runY,exitZ+direction*.004]];
         const points=managedRoute([start,[cx,y,exitZ],...via,
@@ -167,11 +172,11 @@ export function addRackOptics(built, accel) {
   strap.name = 'Hook-and-loop cable strap';
   const leadTop = Math.min(...rows.map(row => floorOf(row) + lowestCage)) + .12;
   for (const side of [-1,1]) {
-    const managerZ=h100?-.575:.575, direction=h100?-1:1;
+    const managerZ=h100?-(.575+ZOFF):.575, direction=h100?-1:1;
     for(let y=.31;y<2.29;y+=.18) if(y>leadTop) hardware.box(.034,.012,.056,strap,side*.262,y,direction*(COL0+colMax)/2);
   }
   for (const side of [-1,1]) {
-    const center=side*.259,managerZ=h100?-.575:.575;
+    const center=side*.259,managerZ=h100?-(.575+ZOFF):.575;
     hardware.box(.042,.033,.008,manager,center,2.327,(h100?-1:1)*(COL0-.0065));   // behind (NVL72) / in front of (H100) the column of lead ends
     // Managers and fibers stay inside the 600 mm rack width; front/rear
     // service clearance remains outside the face, not outside the side posts.

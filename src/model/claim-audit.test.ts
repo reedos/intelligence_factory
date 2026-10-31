@@ -102,7 +102,12 @@ it('facility and rack counts satisfy independently reconstructed capacity budget
     covers(m.power.id === 'dc800' ? l.sstModules : l.upsModules, m.power.id === 'dc800' ? 2.5 : 1.25, inletIT);
     const liquid = m.cooling.id === 'air' ? 0 : m.IT_MW * a.liquidShare;
     covers(l.cdus, 1.25, liquid);
-    covers(l.airUnits, m.cooling.id === 'air' ? 0.1 : 0.4, m.IT_MW - liquid);
+    if (m.cooling.id === 'air') {
+      // in-row coolers: Delta RowCool CW-95 at 79.4 kW (engine.ts INROW, delta-rowcool-cw) at N, plus one spare per twelve
+      const n = Math.ceil((m.IT_MW - liquid) * 1000 / 79.4 - 1e-9);
+      covers(n, 0.0794, m.IT_MW - liquid);
+      expect(l.airUnits).toBe(n + Math.ceil(n / 12));
+    } else covers(l.airUnits, 0.4, m.IT_MW - liquid);
     covers(m.cooling.id === 'warm' ? l.dryCoolers : l.chillers, m.cooling.id === 'warm' ? 0.8 : 4, m.IT_MW * 1.1);
     covers(l.towers, m.cooling.id === 'warm' ? 16 : 6, m.IT_MW * (m.cooling.id === 'warm' ? 1 : 1.3));
     const f = FABRICS[a.nicPortGbps], endpoints = m.gpus * a.nicsPerGpu;

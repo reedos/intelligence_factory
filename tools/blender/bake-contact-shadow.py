@@ -29,7 +29,7 @@ args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 opt = lambda name, default: args[args.index(name) + 1] if name in args else default
 ACCEL, SIZE, SAMPLES = opt('--accel', 'gb200'), int(opt('--size', '512')), int(opt('--samples', '1024'))
 # rack.js scene.userData.pulledTray (x, floor, z) per accelerator, three.js metres; the tray GLB is seated there at scale 1
-PULLED = {'gb200': (0, 1.44795, 0.965), 'gb300': (0, 1.44795, 0.965), 'rubin': (0, 1.44795, 0.965), 'h100': (0, 0.8792, 1.015)}
+PULLED = {'gb200': (0, 1.44795, 0.965), 'gb300': (0, 1.44795, 0.965), 'rubin': (0, 1.44795, 0.965), 'h100': (0, 1.00345, 1.08)}
 # the baked square in three.js coordinates: centre x, centre z, side (m). Must match compute-blender.js CONTACT_REGION.
 REGION = (0.0, 0.0, 3.6)
 CUT = 2.4   # metres: geometry above this casts nothing in the bake (see below)

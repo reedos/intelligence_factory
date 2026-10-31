@@ -502,6 +502,10 @@ export const SOURCES = {
   'cisco-vera-rubin-nvl72-ds': { title: 'Cisco AI Rack for NVIDIA Vera Rubin NVL72 data sheet', publisher: 'Cisco', url: 'https://www.cisco.com/site/us/en/solutions/global-partners/supermicro/nvidia-vera-rubin-nvl72-ds.html', published: '09/15/2026', dated: 'page\'s own "Last Updated: September 15, 2026"', accessed: '10/11/2026', kind: 'primary', marketing: false },
   'gigabyte-vera-rubin-nvl72': { title: 'GIGABYTE AI DLC Rack, NVIDIA Vera Rubin NVL72', publisher: 'GIGABYTE', url: 'https://www.gigabyte.com/Enterprise/GIGAPOD-Rack-Scale/AI-DLC-Rack_NVIDIA-Vera-Rubin-NVL72', published: 'undated', dated: 'live product page', accessed: '10/11/2026', kind: 'primary', marketing: true, via: 'the page refuses automated fetches; its "4 x 3RU 110 kW power shelves" and "up to 240 kW" rack power were confirmed from search-result text of the rack and pod pages' },
   'wikipedia-roadm': { title: 'Reconfigurable optical add-drop multiplexer', publisher: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Reconfigurable_optical_add-drop_multiplexer', published: 'undated', dated: 'live article', accessed: '09/30/2026', kind: 'secondary' },
+  // ---- 10/31/2026, DGX H100 cabinet and in-row cooling (research/hardware-audit-fixes-2026-10-30-compute.md and -hall.md) ----
+  'nvidia-superpod-h100-whitespace': { title: 'NVIDIA DGX SuperPOD: Data Center Design Featuring NVIDIA DGX H100 Systems, White Space Infrastructure', publisher: 'NVIDIA', url: 'https://docs.nvidia.com/dgx-superpod/design-guides/dgx-superpod-data-center-design-h100/latest/infrastructure.html', published: '11/19/2025', dated: 'page footer: "Last updated on Nov 19, 2025."; Figures 12, 13 and 16 read 10/31/2026', accessed: '10/31/2026', kind: 'primary' },
+  'nvidia-superpod-h100-planning': { title: 'NVIDIA DGX SuperPOD: Data Center Design Featuring NVIDIA DGX H100 Systems, Planning', publisher: 'NVIDIA', url: 'https://docs.nvidia.com/dgx-superpod/design-guides/dgx-superpod-data-center-design-h100/latest/planning.html', published: 'undated', dated: 'part of the guide whose pages read "Last updated on Nov 19, 2025."', accessed: '10/31/2026', kind: 'primary' },
+  'delta-rowcool-cw': { title: 'In-Row Cooling, Chilled Water, RowCool 29/43/70/95 kW: specifications', publisher: 'Delta Electronics (Delta Power Solutions)', url: 'https://www.deltapowersolutions.com/en/mcis/data-center-rowcool-cw-cooling-specifications.php', published: 'undated', dated: 'live specifications page, footer "Copyright @ Delta Power Solutions 2026"', accessed: '10/31/2026', kind: 'primary', marketing: true },
   // ---- 10/30/2026, hardware audit fixes, hall and campus (research/hardware-audit-fixes-2026-10-30-hall.md) ----
   'vertiv-liebert-exl-s1-site-planning': { title: 'Liebert EXL S1 1000–1200 kVA site planning data (SL-26092)', publisher: 'Vertiv', url: 'https://www.vertiv.com/globalassets/products/critical-power/uninterruptible-power-supplies-ups/liebert-exl-s1-site-planning-data-1000-1200kva-sl-26092.pdf', published: 'undated', accessed: '10/30/2026', kind: 'primary' },
   'vertiv-hpl-p1': { title: 'Vertiv HPL P1 lithium-ion battery energy storage system data sheet', publisher: 'Vertiv', url: 'https://www.vertiv.com/49fbc2/globalassets/shared/vertiv-hpl-p1-lithium-ion-battery-energy-storage-system-data-sheet-en-mka4l0ukhplp1lib.pdf', published: 'undated', accessed: '10/30/2026', kind: 'primary', marketing: true },
@@ -571,7 +575,7 @@ export const PART_SOURCES = {
   'power:hall:busway': ['lv-distribution-busway', 'nvidia-800v-hvdc', 'squared-iline2-osp0094', 'bizlink-nvl72-whip'],
   'power:hall:racks': ['nvidia-gb200-nvl72', 'hpe-gb200-quickspecs', 'nvidia-dgx-h100', 'nvidia-nvl72-reference-arch', 'gigabyte-vera-rubin-nvl72'],
   'power:hall:containment': [],
-  'power:hall:inrow': [],
+  'power:hall:inrow': ['delta-rowcool-cw'],
   'power:hall:cdu': ['vertiv-coolchip-cdu', 'motivair-cdu-brochure', 'storagereview-coolit-chx1500', 'qct-qoolrack-gb200'],
   'power:hall:fwater': [],
   'power:hall:fanwall': [],
@@ -584,10 +588,10 @@ export const PART_SOURCES = {
   'power:rack:nvswitch': ['nvidia-nvl72-reference-arch'],
   'power:rack:spine': ['nvidia-gb200-ocp', 'servethehome-dgx-gb200', 'nvidia-dgx-gb200-user-guide', 'viksnewsletter-acc-power'],
   'power:rack:manifold': [],
-  'power:rack:pdu': [],
-  'power:rack:servers': ['nvidia-dgx-h100', 'nvidia-h100-datasheet'],
+  'power:rack:pdu': ['nvidia-superpod-h100-whitespace'],
+  'power:rack:servers': ['nvidia-dgx-h100', 'nvidia-h100-datasheet', 'nvidia-dgxh100-user-guide', 'nvidia-superpod-h100-whitespace'],
   'power:rack:psus': ['fs-com-dgx-h100', 'semianalysis-gb200-hw'],
-  'power:rack:cabling': [],
+  'power:rack:cabling': ['nvidia-superpod-h100-whitespace', 'nvidia-dgxh100-user-guide'],
   'power:rack:mgmt': [],
 
   'power:tray:clip': [],
@@ -748,7 +752,7 @@ export const PART_SOURCES = {
   'heat:campus:plume': [],
   'heat:campus:reuse': ['fortum-finland-heat', 'munters-odense', 'stockholm-data-parks'],
 
-  'heat:hall:inrow': [],
+  'heat:hall:inrow': ['delta-rowcool-cw'],
   'heat:hall:cdu': ['vertiv-coolchip-cdu', 'motivair-cdu-brochure'],
   'heat:hall:fwater': [],
   'heat:hall:hotaisle': [],

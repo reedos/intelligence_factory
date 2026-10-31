@@ -173,8 +173,9 @@ level and the across level's campus miniature read them.
   it moves the containment roof, rack drops and several pinned test heights, so it was left.
 - **Rack level feed.** `rack.js` (another area) draws one cord per side through the roof, splitting to the shelves
   inside. The hall now drops four whips a side. The rack level could match by bringing four whips through its roof.
-- **H100 in-row coolers (H23).** 24 units for 7.4 MW is ≈310 kW each, against the card's 60–100 kW. The fix (one unit
-  per one or two racks, or rear-door coils) changes the H100 hall layout and is left.
+- ~~**H100 in-row coolers (H23).** 24 units for 7.4 MW is ≈310 kW each, against the card's 60–100 kW. The fix (one unit
+  per one or two racks, or rear-door coils) changes the H100 hall layout and is left.~~ Done 10/31/2026; see "DGX H100
+  cabinet and in-row cooling (10/31/2026)" below.
 - **Cooling towers (C18), dry coolers (C17), chiller shed (C20), main transformers above 400 MW (C6), 10 MW on a
   345 kV yard (C32), one office per hall (C15).**
   - Each is a model rating or a layout change.
@@ -242,3 +243,74 @@ Heights:
 
 **Building height alone.** The brief allowed lowering the 22 m shell as a drawing fix. It was left for this decision,
 because the right height depends on the option: about 14 m single-story or 16–19 m two-story.
+
+## DGX H100 cabinet and in-row cooling (10/31/2026)
+
+Audit row H23 ("In-row coolers (H100 air variant)") and the hall's share of the DGX H100 cabinet fix (the rack level's side,
+with NVIDIA's cabinet, elevation, power strips and front, is in `hardware-audit-fixes-2026-10-30-compute.md` under the same
+heading). Branch `fix/hw-h100-cabinet`. Sources, read 10/31/2026:
+
+| Key | Source |
+|---|---|
+| DELTA | Delta Electronics, In-Row Cooling, Chilled Water, RowCool 29/43/70/95 kW, specifications, https://www.deltapowersolutions.com/en/mcis/data-center-rowcool-cw-cooling-specifications.php (`delta-rowcool-cw`, added) |
+| WS | NVIDIA, DGX SuperPOD: Data Center Design Featuring NVIDIA DGX H100 Systems, White Space Infrastructure, https://docs.nvidia.com/dgx-superpod/design-guides/dgx-superpod-data-center-design-h100/latest/infrastructure.html (`nvidia-superpod-h100-whitespace`, added) |
+| PL | Same guide, Planning, https://docs.nvidia.com/dgx-superpod/design-guides/dgx-superpod-data-center-design-h100/latest/planning.html (`nvidia-superpod-h100-planning`, added) |
+| CO | Same guide, Cooling, https://docs.nvidia.com/dgx-superpod/design-guides/dgx-superpod-data-center-design-h100/latest/cooling.html (already cited in `scenario-sources.md`): "the cold aisle be a minimum of 48 inches wide" |
+
+**Why in-row coolers and not rear-door coils.** Neither NVIDIA page names a cooling product (the guide covers aisle
+orientation, containment and oversubscription only). A manufacturer's sheet supports an in-row unit sized for two DGX H100
+racks: Delta's RowCool CW-95 gives 79.4 kW sensible "at 40.6°C dry bulb, 21.6°C wet bulb (17.8% RH), with 12°C inlet and
+21°C outlet water" (note 4), which is this design's own operating point (`engine.ts`: 12 °C chilled-water supply, 10 K rise,
+22 °C cold aisle plus 18 K through the servers = a 40 °C hot aisle), and 91.6 kW with 7 °C water (note 1); the unit is
+"600 x 1090 x 2000 mm". Two racks at the model's ≈38 kW are ≈77 kW. Rear-door coils would also have changed the rack
+level (a door over the rear the rack level opens to show the strips, cords and optics), the heat path (no hot aisle) and the
+hall's containment, so the in-row unit is the smaller and better-sourced change; it also keeps the hall's air-cooled rules.
+
+| Item (audit row) | Old | New | Source |
+|---|---|---|---|
+| In-row coolers (H23) | 24, one 0.8 m unit at each group's head, for 192 racks × 38 kW = 7.4 MW: ≈310 kW each against the card's "≈60–100 kW each" (assumed) | 78: a 0.6 m unit ahead of every pair of racks and one at each row's end, 13 a row; each is Delta's CW-95 at 79.4 kW. A row's 24 racks draw ≈919 kW at the model's 38.3 kW; twelve units give 952.8 kW, so the thirteenth is the row's spare (N+1). At NVIDIA's 40.8 kW maximum the two rows of a contained aisle draw ≈1,958 kW against 26 × 79.4 ≈ 2,064 kW | DELTA (capacity at 12 °C water, size); PL (40.8 kW for four systems); calc `hall-inrow-count`, assumption `inrow-redundancy` |
+| In-row cabinet (H5) | the CDU's 0.8 m cabinet in dark paint, 2.3 m tall | `HALL_INROW` at 600 x 1,090 x 2,000 mm: perforated front and rear doors, a touchscreen, a plinth, and a filler panel from its 2.0 m top to the racks' 2.3 m that closes the contained aisle and takes the chilled-water ports | DELTA (dimensions); door, display and filler representative (`hall-cdu-cabinet`) |
+| Capacity card | "≈60–100 kW each" (assumed, `inrow-capacity`) | "79.4 kW each, at 12 °C water in" (spec); "In the hall drawn: 13 a row: 12 carry its 24 racks, one spare (N+1)" (calc); the heat layer's card gains the same capacity row | DELTA |
+| Campus count | `ceil(IT MW / 0.1)` (100 kW units, no spare), ≈659 at 100 MW | `engine.ts inrowUnits`: N = ceil(air MW / 79.4 kW), plus one spare per twelve (N + ceil(N / 12)), ≈900 at 100 MW; `INROW` holds the unit; `claim-audit.test.ts` reconstructs it | DELTA; `inrow-redundancy` |
+| H100 racks in the hall | the NVL72 cabinet, 600 x 1,070 mm, four groups of eight a row: 192 | the rack level's DGX H100 cabinet, 800 x 1,200 mm, three groups of eight a row: 144 (`hall-slice.js H100_SLICE`, picked by `hallSliceFor`). Eight racks are one DGX SuperPOD H100 scalable unit (32 systems at four a rack) | WS (800 x 1,200 mm recommended); PL, Table 2 (8 racks per 32-system unit) |
+| Rack faces | painted and relieved for the 0.52 m face of the NVL72 cabinet, with face handles and a control panel | `paintH100Face` on the 0.72 m face of the 800 mm cabinet (`FACE_H100`): side channels and rails, the painted ears, foam bezels, logo strip and right-ear controls, blanking in every free unit; `H100_FACE` relief (ears, bezel lips, logo strip) at true size, no longer stretched with the cabinet | the rack level's record (`dgx-h100-layout.js`) |
+
+What moved in the H100 hall, following the hall's rules (same rows, pods, row pitch and power room; groups of eight with a
+cooling unit at the head; busway runs one per group a side; facility water drops one per cooling unit from a column main):
+
+- **Row length.** Three groups of eight 0.8 m racks with their coolers, plus the spare: 28.2 m, against the NVL72 rows'
+  24.2 m. Four groups would have been 37 m and run into the fan wall (rows end 1.65 m short of its face: `rowX1` 21.0 m,
+  the leaf rack to 21.75 m, the fan wall's face at 23.36 m). The H100 hall draws 144 racks, not 192.
+- **Aisles.** The row centers stay; the 1.2 m racks narrow the cold aisles from 2.53 to 2.40 m (NVIDIA asks at least 48 in,
+  1.22 m, CO) and the hot aisles from 1.93 to 1.80 m. The containment roof and doors follow the rack depth.
+- **Busway.** 36 runs (an A and a B over each of the 18 groups), each end-fed over its group's first cooler; the twelve power
+  blocks now take the groups in order, one or two each (`hall.js`, the NVL72 halls unchanged at two each).
+- **Chilled water.** Every cooler takes its own supply and return drop; the coolers stand at the same x in all six rows, so
+  13 columns of mains run from the back-wall headers (26 mains, against the NVL72 halls' 8). A row header with short drops
+  would read cleaner but is a new pipework rule; not done here.
+- **Text.** The level intro says the H100 hall shows 144 racks and why ("NVIDIA's DGX H100 cabinet is 800 mm wide, a third
+  wider than an NVL72's, so each row holds three groups of eight") and that chilled water runs to in-row coolers, one between
+  every two racks.
+
+Left representative, and why:
+
+- **Spares.** One per twelve (N+1 a row) is the model's choice (`inrow-redundancy`); no cited source sets the redundancy of a
+  DGX H100 hall's coolers.
+- **The cooler's details.** Doors, perforation, touchscreen, filler and port positions (`hall-cdu-cabinet`).
+- **The H100 slice size.** 144 racks is what fits the hall's fixed rows; the model's campus counts do not depend on it.
+- **Pipework.** Column mains to every cooler, as the hall's existing rule; the fittings stay representative
+  (`hall-pipework-detail`).
+
+Tests: `hall-slice.test.ts` (the slice per accelerator: 144 racks, 78 coolers, 36 runs for the H100 hall; a new block "the
+DGX H100 hall: 800 mm cabinets and in-row coolers that carry the load" checks the cabinet, 13 coolers a row, the row's clearance
+from the fan wall, the aisle widths, that twelve units carry a row and thirteen give the spare, that an aisle's 26 cover
+NVIDIA's 40.8 kW racks, the card's rows and the campus count); `hall-rack-face.test.ts` (the 0.72 m face, the new
+`ifxFace`, the `inrow` record); `design-rules-rack-hall-site.test.ts` and `campus-blender.test.ts` (144 H100 risers and
+fiber flows); `claim-audit.test.ts` (the in-row count).
+
+Assets regenerated: `tools/blender/references/hall-layout.json` (`export-native-reference.mjs --hall`: the NVL72 records
+unchanged; the H100 record gains the cabinet, units, power strips, rails, screws, controls, logo strip, face and blanks; `inrow`
+added); `public/models/hall-finish.glb` and `tools/blender/hall-finish.blend` (Blender `build-hall-finish.py`, then
+`node tools/compress-models.mjs public/models/hall-finish.glb`); the loader's key went to `?v=20`. Blender script changed:
+`build-hall-finish.py` (`HALL_INROW` authored by a new `inrow()` at Delta's size with its filler; `H100_FACE` without handles
+or panel, with painted ears, bezel lips and the logo strip; `HL` loaded once, before the cooler).

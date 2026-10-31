@@ -40,9 +40,9 @@ export function hallIds(scene, { rackMx, rowZs, rowX0, h = 2.3, d = 1.2, wall })
 
 /** Rack: U numbers on both front mounting posts, beside the trays, one per U counted from the bottom: unit n's number at the
  *  middle of unit n, n = 1 to 48 (48U rack, nvl72-layout.js UNITS and U_FLOOR). */
-export function rackUnits(scene, { X, ZF, U, H, floor = 0.07, units = 48 }) {
+export function rackUnits(scene, { X, ZF, U, H, floor = 0.07, units = 48, labelX = X - 0.05 }) {
   const placements = [];
-  for (let n = 1; n <= units; n++) for (const x of [-X + 0.05, X - 0.05]) {
+  for (let n = 1; n <= units; n++) for (const x of [-labelX, labelX]) {
     const y = floor + (n - 0.5) * U;
     if (y > H - .02) continue;
     placements.push({ p: [x, y, ZF - 0.054], n: [0, 0, 1], text: String(n) });

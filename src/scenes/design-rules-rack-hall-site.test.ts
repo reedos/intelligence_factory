@@ -238,7 +238,7 @@ describe('hall and campus follow-up', () => {
   it('H100 rear-port risers stay inside their rack until above the roof, never through the hot-aisle roof', () => {
     const b = hall.build(opts({ accel: 'h100', cooling: 'air' }));
     const links = b.scene.userData.hallFiber.routes.filter((r: any) => r.kind === 'rack-to-leaf');
-    expect(links.length).toBe(192);
+    expect(links.length).toBe(144);   // 24 a row in the H100 hall's 800 mm cabinets (hall-slice.js H100_SLICE)
     for (const r of links) for (const p of r.points) if (p[1] > 2.3 && p[1] < 2.45 && Math.abs(p[0] - r.rack.x) < .4) {
       expect(Math.abs(p[2] - r.rack.z), `riser at ${p.map((v: number) => v.toFixed(2))}`).toBeLessThan(.6);
     }

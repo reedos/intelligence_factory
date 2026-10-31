@@ -53,13 +53,15 @@ describe('hall NVL72 rack face is the rack level\'s elevation', () => {
     expect(rows.map((r: any) => r.kind)).toEqual(L.LAYOUT.map((k: string) => ({ ps: 'power', compute: 'compute', switch: 'switch', mgmt: 'management' } as any)[k]));
     expect(rows.map((r: any) => r.y)).toEqual(L.LAYOUT.map((_: string, i: number) => L.trayY(i)));
   });
-  it('references/hall-layout.json (read by build-hall-finish.py) is the exported record, not a stale copy', () => {
+  it('references/hall-layout.json (read by build-hall-finish.py) is the exported record, not a stale copy', async () => {
     const j = json('hall-layout.json'), plain = (v: unknown) => JSON.parse(JSON.stringify(v));
     expect(j.rack).toEqual(L.RACK);
     expect(j.face).toEqual(plain(F.FACE));
     expect(j.nvl.rows).toEqual(plain(F.nvlFaceRows()));
     expect(j.nvl.pitch).toBe(L.U);
-    expect(j.h100).toEqual(plain({ ...G.DGX_RACK, serverY: F.h100FaceServers().map((s: any) => s.y), mgmtY: F.h100FaceMgmtY() }));
+    expect(j.h100).toEqual(plain({ ...G.DGX_RACK, serverY: F.h100FaceServers().map((s: any) => s.y), mgmtY: F.h100FaceMgmtY(), face: F.FACE_H100, blanks: F.h100FaceBlanks() }));
+    const HS = await import('./hall-slice.js');
+    expect(j.inrow).toEqual({ w: HS.H100_SLICE.coolerW, d: HS.H100_SLICE.coolerD, h: HS.H100_SLICE.coolerH, top: 2.3 });
   });
   it('build-hall-finish.py reads that file and keeps no literal copy of either elevation', () => {
     const py = readFileSync(new URL('../../tools/blender/build-hall-finish.py', import.meta.url), 'utf8');
@@ -107,13 +109,61 @@ describe('hall H100 rack face is the rack level\'s DGX H100 front', () => {
     const faceH = L.RACK.H - 0.05;
     plates.forEach((f, k) => {
       expect(L.RACK.H - (f.a[1] + f.a[3] / 2) / 512 * faceH, `server ${k} height`).toBeCloseTo(G.dgxServerY(k), 2);
-      expect(f.a[2] / 256 * 0.52, 'bezel width').toBeCloseTo(G.DGX_RACK.bezel.w, 2);
+      expect(f.a[2] / 256 * F.FACE_H100.w, 'bezel width').toBeCloseTo(G.DGX_RACK.bezel.w, 2);
     });
+    expect(F.FACE_H100.w).toBeCloseTo(G.DGX_RACK.cabinet.W - 0.08, 9);   // the 800 mm cabinet's face plane in hall.js
     expect(arcs.filter(r => r > 8), 'no ten-fan face: the 12 fans sit behind the closed bezel').toHaveLength(0);
   });
   it('the shipped hall-finish.glb carries the same server count and chassis pitch', () => {
     const e = glbExtras('H100_FACE'), R = G.DGX_RACK;
-    expect(e?.ifxFace, 'rebuild: blender --background --python tools/blender/build-hall-finish.py').toBe(`${R.servers} servers;${R.fans} fans each;pitch ${(R.SU + R.gap).toFixed(5)}`);
+    expect(e?.ifxFace, 'rebuild: blender --background --python tools/blender/build-hall-finish.py').toBe(`${R.servers} servers;${R.fans} fans each;U${R.units.join(',U')}`);
+  });
+});
+
+describe('the DGX H100 rack follows NVIDIA\'s cabinet, elevation and front (10/31/2026)', () => {
+  it('the cabinet is the recommended 800 x 1,200 mm and the chassis 897 mm deep with ears to +-241 mm', () => {
+    const R = G.DGX_RACK;
+    expect([R.cabinet.W, R.cabinet.D]).toEqual([0.8, 1.2]);           // SuperPOD H100 white space: 600 x 1,200 minimum, 800 x 1,200 recommended
+    expect(R.cabinet.H).toBe(L.RACK.H);                                // 48U, as the NVL72 cabinet
+    expect(R.chassisD).toBeCloseTo(0.897, 3);                          // user guide: 897.1 mm max
+    expect(Math.max(...R.ears.x) + R.ears.w / 2).toBeCloseTo(0.241, 3); // 482.3 mm max width
+    expect(Math.min(...R.ears.x) - R.ears.w / 2).toBeCloseTo(-0.241, 3);
+    expect(R.screws.dy).toHaveLength(3);                               // "6 x Rack attachment screws"
+    expect(R.controls.x).toBeGreaterThan(Math.max(...R.ears.x) - R.ears.w / 2);   // the controls are on the right ear, not on the foam
+    expect(R.logo.x + R.logo.w / 2).toBeLessThan(0);                  // the logo strip is at the left
+    expect(R).not.toHaveProperty('handle'); expect(R).not.toHaveProperty('panel');
+  });
+  it('two servers at the bottom from U3, a 3U gap, two above, on the U grid; blanking in every free unit', () => {
+    const R = G.DGX_RACK, bottom = (k: number) => G.dgxServerY(k) - R.SU / 2;
+    expect(R.units).toEqual([3, 11, 22, 30]);
+    R.units.forEach((u: number, k: number) => expect(bottom(k)).toBeCloseTo(L.U_FLOOR + (u - 1) * L.U, 9));
+    expect(R.units[2] - (R.units[1] + 8)).toBe(3);                      // the 3 RU airflow gap (SuperPOD H100, Figure 16)
+    const used = new Set<number>();
+    R.units.forEach((u: number) => { for (let i = 0; i < 8; i++) used.add(u + i); });
+    used.add(R.mgmtUnit);
+    for (const [a, b] of F.h100FaceBlanks()) for (let u = a; u <= b; u++) { expect(used.has(u), `U${u} blanked and used`).toBe(false); used.add(u); }
+    expect(used.size).toBe(48);                                        // every unit is a server, the switch or a blank
+  });
+  it('rack.js draws two horizontal strips near the top of the rear and routes every cord in the side channels', () => {
+    const built = rack.build(opts({ accel: 'h100', cooling: 'air' })), R = G.DGX_RACK, Z = G.dgxRackZ();
+    const strips: any[] = [];
+    built.scene.traverse((o: any) => { if (o.isMesh && Array.isArray(o.material) && o.material.some((m: any) => m.name === 'PDU extrusion') && o.geometry.parameters?.width === 0.44) strips.push(o); });
+    expect(strips).toHaveLength(2);
+    for (const s of strips) {
+      expect(s.geometry.parameters.height).toBeLessThan(2 * L.U);     // 2U, horizontal
+      expect(s.position.y).toBeGreaterThan(G.dgxMgmtY());             // above the servers and the switch: near the top
+      expect(s.position.z).toBeLessThan(Z.rearRail + 0.2);            // on the rear rails
+    }
+    const cords = built.flows.filter((f: any) => /C19\/C20 cord/.test(f.audit?.why || ''));
+    expect(cords).toHaveLength(6);                                     // one sampled cord per closed server and side
+    for (const f of cords) {
+      const pts = f.path.curves.flatMap((c: any) => [c.v1, c.v2]);
+      // between the chassis and the outlet the cord runs outboard of the 19-inch rails, inside the 800 mm cabinet
+      const outboard = pts.filter((p: any) => Math.abs(p.x) > R.rail.x + R.rail.w / 2);
+      expect(outboard.length).toBeGreaterThan(0);
+      for (const p of pts) expect(Math.abs(p.x)).toBeLessThan(R.cabinet.W / 2 - 0.02);
+    }
+    expect(built.scene.userData.pulledTray.front).toBe(R.cabinet.D / 2);
   });
 });
 

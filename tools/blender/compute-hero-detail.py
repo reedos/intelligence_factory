@@ -25,13 +25,23 @@ def enhance(kind,accel,m,box,cylinder,p3,material):
     if kind=='rack':
         # Large visible planes need designed joinery, not only thin highlight lines.
         # Side cover remains a solid protective cover; grooves add no I/O.
-        box('Side cover perimeter reveal',(-.315,1.15,0),(.012,2.08,.976),dark,1,.004)
-        box('Formed titanium side access panel',(-.326,1.15,0),(.014,2.014,.91),titanium,1,.006)
-        for z in [-.42,.42]:box('Recessed longitudinal shoulder',(-.338,1.15,z),(.006,1.91,.020),ceramic,1,.002)
-        # Two interrupted channels stiffen one sheet; not extra rack enclosures.
-        for z in [-.26,.26]:box('Pressed side stiffener',(-.338,1.15,z),(.009,1.70,.035),titanium,1,.004)
-        for y in [.25,2.05]:
-            for z in [-.39,.39]:cylinder('Quarter turn panel fastener',(-.345,y,z),.010,.008,trim,1,'x')
+        if accel=='h100':
+            # the DGX H100 cabinet's side (rack-tray-layout.json rack.cabinet: 800 x 1,200 mm): the same cover, sized to it
+            CB=LAY['rack']['cabinet'][accel];X,D=CB['W']/2,CB['D']
+            box('Side cover perimeter reveal',(-X-.015,1.15,0),(.012,2.08,D-.094),dark,1,.004)
+            box('Formed titanium side access panel',(-X-.026,1.15,0),(.014,2.014,D-.16),titanium,1,.006)
+            for z in [-(D/2-.115),D/2-.115]:box('Recessed longitudinal shoulder',(-X-.038,1.15,z),(.006,1.91,.020),ceramic,1,.002)
+            for z in [-.3,.3]:box('Pressed side stiffener',(-X-.038,1.15,z),(.009,1.70,.035),titanium,1,.004)
+            for y in [.25,2.05]:
+                for z in [-(D/2-.145),D/2-.145]:cylinder('Quarter turn panel fastener',(-X-.045,y,z),.010,.008,trim,1,'x')
+        else:
+            box('Side cover perimeter reveal',(-.315,1.15,0),(.012,2.08,.976),dark,1,.004)
+            box('Formed titanium side access panel',(-.326,1.15,0),(.014,2.014,.91),titanium,1,.006)
+            for z in [-.42,.42]:box('Recessed longitudinal shoulder',(-.338,1.15,z),(.006,1.91,.020),ceramic,1,.002)
+            # Two interrupted channels stiffen one sheet; not extra rack enclosures.
+            for z in [-.26,.26]:box('Pressed side stiffener',(-.338,1.15,z),(.009,1.70,.035),titanium,1,.004)
+            for y in [.25,2.05]:
+                for z in [-.39,.39]:cylinder('Quarter turn panel fastener',(-.345,y,z),.010,.008,trim,1,'x')
         # No upper fascia slab: it covered the snap-in blanking panels and read as a black block over the upper front.
         if accel!='h100':
             layout=LAY['rack']['layout']   # src/scenes/nvl72-layout.js
@@ -63,10 +73,12 @@ def enhance(kind,accel,m,box,cylinder,p3,material):
                 for x in [-.24,.24]:
                     front_frame('Captive recessed latch',x,y,.490,.021,.029,.003,1,trim)
         else:
-            # Four real HGX servers; preserve their native fan walls.
+            # The three closed DGX H100 servers (rack-tray-layout.json h100; NVIDIA's "With a Bezel" figure): a thin painted rim
+            # along the top and bottom of each foam bezel, between the ears. No perimeter frame: the ears carry the controls.
+            H1=LAY['h100'];rim=material('DGX bezel rim painted tan',tuple((c/255)**2.2 for c in H1['ears']['rgb']),.35,.46)
             for i in [0,1,3]:
-                y=.16+(8*.04445)/2+i*(8*.04445+.004)
-                front_frame('HGX service perimeter',0,y,.49,.47,.345,.011,1)
+                y=H1['serverY'][i];z=H1['rackZ']['front']+.0105
+                for s in [-1,1]:box('DGX bezel rim',(0,y+s*(H1['bezel']['h']/2+.002),z),(H1['bezel']['w'],.004,.006),rim,1,.001)
     elif kind=='tray':
         if accel=='rubin':return  # purpose-built modular bay hardware is authored in build-compute.py
         u=.1

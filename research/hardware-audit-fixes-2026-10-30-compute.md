@@ -74,11 +74,12 @@ modules print 800G).
    baseboard's NVLink routes run in the gaps between the SXM modules (`tray-pcb.js h100Layout`, `dgxNvlRoute`); at an 84 mm
    pitch those gaps close, so the routing must move to inner layers under the modules, and the regulator columns, heat-sink
    fins and heat pipes, the midplane connectors (`connX`, `sigX`) and the dgx-h100-rules tests change with it.
-3. **DGX H100 cabinet and PDUs.** NVIDIA requires at least 600 x 1,200 mm (recommends 800 x 1,200 mm); the rack level
+3. ~~**DGX H100 cabinet and PDUs.** NVIDIA requires at least 600 x 1,200 mm (recommends 800 x 1,200 mm); the rack level
    draws the 1,070 mm NVL72 cabinet, which the hall also takes its rack depth from (`RACK`, `hall-rack-face.test.ts`). Plan:
    a per-generation cabinet (`DGX_RACK.cabinet` 0.8 x 1.2 m) in `rack.js buildHGX` and the hall's H100 rows, horizontal
    rPDUs near the top or 0U strips outboard of the chassis in the 800 mm width; with it the closed chassis depth 0.897 m,
-   ears at ±0.241 m and the bezel (no face handles, controls on the right ear, vertical logo strip).
+   ears at ±0.241 m and the bezel (no face handles, controls on the right ear, vertical logo strip).~~
+   Done 10/31/2026; see "DGX H100 cabinet and in-row cooling (10/31/2026)" below.
 4. ~~**Vera Rubin tray items** from the audit: 8 SOCAMM modules per Vera (2 drawn), the BlueField-4 one bay further back.~~
    Done 10/31/2026; see "Vera Rubin tray (10/31/2026)" below.
 5. **Hall rack faces.** The hall's NVL72 face rows follow `nvl72-layout.js`; `references/hall-layout.json` was re-exported,
@@ -239,3 +240,81 @@ Assets regenerated: `tools/blender/references/tray-rubin.glb` and `rack-tray-lay
 `public/models/compute-tray-rubin.glb` (Blender `build-compute.py -- tray rubin`, then `npm run models:compress`);
 `compute-tray-rubin.blend` re-saved. The rack references came out byte-identical, so the rack models were not rebuilt (the
 rack's pulled tray is the tray GLB). The compute models' cache key moved to `?v=r9rubin`.
+
+## DGX H100 cabinet and in-row cooling (10/31/2026)
+
+Open item 3 above, done on branch `fix/hw-h100-cabinet`. The audit rows are in `if_unreal/Docs/audit/rack.md` (DGX H100
+rack: cabinet, PDUs, chassis depth, width with ears, server stacking, bezel and controls, printed name). The hall's side of
+the change (H100 rows in 800 mm cabinets, in-row coolers, audit row H23) is in `hardware-audit-fixes-2026-10-30-hall.md`
+under the same heading. Sources, read 10/31/2026:
+
+| Key | Source |
+|---|---|
+| WS | NVIDIA, DGX SuperPOD: Data Center Design Featuring NVIDIA DGX H100 Systems, White Space Infrastructure, https://docs.nvidia.com/dgx-superpod/design-guides/dgx-superpod-data-center-design-h100/latest/infrastructure.html (`nvidia-superpod-h100-whitespace`, added; page footer "Last updated on Nov 19, 2025"): Rack Standards and Requirements, Racking Servers, Options When Ordering Cabinets, Figures 12, 13 and 16 |
+| PL | Same guide, Planning, https://docs.nvidia.com/dgx-superpod/design-guides/dgx-superpod-data-center-design-h100/latest/planning.html (`nvidia-superpod-h100-planning`, added): Table 2 |
+| H100UG | NVIDIA DGX H100/H200 User Guide, Introduction (`nvidia-dgxh100-user-guide`): Mechanical Specifications, Power Cord Specification, and the "With a Bezel" figure (`_images/dgx-h100-with-bezel.png`, 2700 x 1226 px), measured in its pixels at 3.34 px/mm (the chassis spans 1,609 px for 482.3 mm), about ±3 mm |
+
+What NVIDIA publishes, in the words used:
+
+- WS: "Cabinets must be at least 24” x 48” (600 mm x 1,200 mm) in size, and at least 48U tall." NVIDIA recommends 32” x 48”
+  (800 mm x 1,200 mm) racks "for proper cable management, rPDU placement, airflow management, and service clearance to the
+  rear of the systems". "Horizontal rPDUs are typically placed near the top of the rack." Servers go near the bottom, from
+  the lowest position the server lift can reach, usually RU 3; a typical high-density rack has two servers at the bottom, a
+  3 RU gap in the middle for airflow and two above (Figure 16, also Figure 12). Rail holes 465.1 mm apart (EIA-310); rail
+  kits with a 28-32 inch extension range; blanking panels "in each unused RU position". Figure 13: a row of 30 in cabinets
+  is a quarter longer than the same row of 24 in cabinets.
+- PL, Table 2: four DGX H100 systems per rack, 40.8 kW; a 32-system scalable unit takes 8 racks.
+- H100UG: 8U, 356 mm high, 482.3 mm wide max, 897.1 mm deep max; six C19/C20 locking cords, 1,200 mm long.
+
+| Item | Old | New | Source (where in it) |
+|---|---|---|---|
+| Cabinet | the NVL72 cabinet, 600 x 1,070 mm (`RACK`) | its own, `DGX_RACK.cabinet` 800 x 1,200 mm, 48U, built by `rack.js buildHGX` and drawn by the hall's H100 rows; the 19-inch mounting rails stay at the EIA spacing inside it (front rails 70 mm behind the cabinet front, rear rails 762 mm (30 in) behind them), so the extra width is a side channel either side of the chassis; the neighbor rack, feet, U-number labels and EIA holes follow the cabinet; Blender's stiles, base, cap and side cover read it from `references/rack-tray-layout.json` (`rack.cabinet`) | WS, Rack Standards and Requirements (600 x 1,200 minimum, 800 x 1,200 recommended), Server Mounting Requirements (465.1 mm), Racking Servers (28-32 in rail kits) |
+| Elevation | four chassis stacked from 0.16 m with 4 mm gaps (off the U grid by up to 12 mm) | on the U grid: U3-U10, U11-U18, a 3U gap (U19-U21), U22-U29, U30-U37; the management switch in U38; blanking panels in U1-U2, U19-U21 and U39-U48 (a brush-strip manager in U39) | WS, Racking Servers ("usually RU 3"; two at the bottom, a 3 RU gap, two above; Figure 16) and Options When Ordering Cabinets (blanking) |
+| Power strips | two 0U vertical strips at x ±0.22 m, 25 mm behind the server rears and inside the chassis width | two 2U horizontal strips on the rear rails near the top, A in U43-U44 and B in U45-U46, twelve C19 outlets each facing the rear; A takes the three supplies on each server's left half, B the right; the busway taps drop their feeds through the roof to each strip's input grip | WS, Racking Servers: "Horizontal rPDUs are typically placed near the top of the rack." Chosen over 0U strips outboard of the chassis because that is the placement NVIDIA's text names |
+| Cords | 24 sagging cords from the vertical strips straight to the supplies | each cord leaves its supply's inlet, turns out behind the chassis to the side channel on its strip's side, rises in a lane of its own (lower servers nearer the strips, so no cord crosses another) and runs in behind its strip to its outlet; the pulled server's six are unplugged and not drawn | H100UG (C19/C20); routing representative |
+| Chassis depth | 0.84 m (closed servers) | 0.897 m (`DGX_RACK.chassisD`); the closed servers' rear, the rear cages (`rack-optics.js`), the supply handles and the power glow follow it | H100UG: 897.1 mm max |
+| Width with ears | 0.44 m body, 30 mm galvanized ears to ±0.26 m (520 mm) | 28 mm ears painted the bezel's tan, out to ±0.241 m (482 mm); the foam bezel 424 mm between them | H100UG: 482.3 mm max; the figure (ears 28 mm, bezel between them) |
+| Bezel and controls | two carry handles on the face; a control panel on the foam at x 0.155 m; four ear screws | no handles on the face; three screws per ear on the EIA hole column at 139 mm above, at and 139 mm below center; the power button (status LED), UID button (blue LED) and fault LED on the right ear, 103, 83 and 62 mm above center; the server's LEDs moved there | H100UG figure: "Power button / Status LED", "Unit Identification (UID) button / LED", "Fault LED indicator", "6 x Rack attachment screws" |
+| Printed name | "DGX H100" printed horizontally at the upper left | a smooth tan strip 70 x 321 mm, centered 169 mm left of the chassis center, with the NVIDIA wordmark printed up it vertically (reading top to bottom) | H100UG figure: the NVIDIA mark and wordmark up a smooth strip at the left |
+| Pulled server | at 0.879 m, 1.015 m out | at U22 (floor 1.003 m), 1.08 m; the tray-level GLB seated there is unchanged (0.9 m deep, within 3 mm of 897.1 mm) | follows the elevation |
+
+Cards: the rack level's "Rack power strips" card gains "Where: horizontal, near the top of the rack" (WS); "DGX H100
+servers" gains "Width and depth", "In the rack", "Cabinet" (spec rows) and the front row now names the controls on the right
+ear and the logo strip (the "with handles" wording is gone); "Power cords" gains "Lengths as drawn"; the management switch's
+"Free units" row cites WS. The hall's "DGX H100 racks" card gains "Cabinet" and "Group of eight racks" rows. Evidence:
+`dgx-h100-bezel-rear` and `h100-pdu-cords` rewritten, `dgx-h100-rack-mounting` added.
+
+Left representative, and why:
+
+- **Strip models, unit positions and outlet count.** NVIDIA says horizontal and near the top, nothing more: the 2U size,
+  U43-U46, twelve outlets, banks, breakers and meter are representative.
+- **Cord lengths.** Routed this way the cords run about 1.3 m (the top server) to 2.5 m (the lowest), longer than the 1.2 m
+  cords NVIDIA ships, so a site that puts its strips at the top supplies longer cords; the card says so.
+- **Rails and side channels.** Where in the 1.2 m depth the front rails stand (70 mm behind the cabinet front), the rail
+  section, and the use of the side channels for the cords and the fiber risers are representative; the rail spacing (30 in)
+  sits inside NVIDIA's 28-32 in rail-kit range.
+- **Management switch** in U38, right above the servers (NVIDIA's figures show switches at the top of the rack; the site's
+  one 1U switch stays representative).
+- **The front's details.** Positions are measured from NVIDIA's figure (±3 mm); the foam cells, the wordmark's size and ink
+  (the eye mark above it is not drawn), button sizes and the tan are representative.
+- **The pulled server** is the server level's tray (0.9 m), 3 mm deeper than the closed chassis; the tray model was not
+  rebuilt.
+
+Tests: `hall-rack-face.test.ts` adds "the DGX H100 rack follows NVIDIA's cabinet, elevation and front" (cabinet 0.8 x 1.2 m,
+chassis 0.897 m, ears to ±0.241 m, three screws per ear, controls on the right ear, logo strip at the left, no handles; servers
+in U3/U11/U22/U30 with the 3U gap and every one of the 48 units a server, the switch or a blank; two 2U horizontal strips above
+the switch on the rear rails, each sampled cord outboard of the rails inside the cabinet) and reads the new H100 face record;
+`compute-blender.test.ts` (the adjacent-rack check and the contact shadow's samples take each cabinet's own half width);
+`compute-framing.js` frames the pulled server's part views from `scene.userData.pulledTray` instead of the old stacking.
+
+Assets regenerated (H100 only): `tools/blender/references/rack-h100.glb` and `rack-tray-layout.json` (`IFX_ONLY=rack-h100
+IFX_COMPUTE_SCENES=rack node tools/blender/export-native-reference.mjs --compute`: the JSON changed only in its H100 records
+and the new `rack.cabinet`); `public/models/compute-rack-h100.glb` (Blender `build-compute.py -- rack h100`, then
+`node tools/compress-models.mjs public/models/compute-rack-h100.glb`); `compute-rack-h100.blend` re-saved;
+`public/models/compute-rack-contact-h100.png` re-baked (`bake-contact-shadow.py -- --accel h100`, the new footprint and the
+pulled server's new frame). The H100 tray, chip and every GB200, GB300 and Rubin model were not rebuilt. Cache keys:
+compute models `?v=r10h100`, contact shadows `?v=cs2`. Blender scripts changed: `build-compute.py` (the H100 cabinet's stiles,
+base and cap), `compute-hero-detail.py` (the H100 side cover sized to the cabinet; the old "HGX service perimeter" frame,
+which would have covered the right ear's controls, replaced by a thin rim along each bezel's top and bottom),
+`bake-contact-shadow.py` (`PULLED['h100']`), `export-native-reference.mjs` (the records above). `rack-inspection-detail.py`
+is unchanged.
