@@ -47,7 +47,8 @@ describe('complete Blender compute hardware',()=>{
       new THREE.Vector3(f.x+f.w/2,.03+f.h,f.z+f.d/2)));
     for(const id of ['gb200','gb300'])for(const mobile of [false,true]){
       const opts=options(id);opts.quality.mobile=mobile;
-      const F=L.NVL_FRONT[id],sinks=F.dpuX.map((x:number)=>new THREE.Box3(new THREE.Vector3(x-.35,.24,L.NVL_ZF-1.33),new THREE.Vector3(x+.15,.41,L.NVL_ZF-.77)));
+      // each BlueField-3 sink sits on its card's rear half since the front half fill (10/31/2026): nvl-tray-layout.js dpuSink
+      const F=L.NVL_FRONT[id],K=F.dpuSink,sinks=F.dpuX.map((x:number)=>new THREE.Box3(new THREE.Vector3(x+K.dx-K.w/2,.24,K.z-K.d/2),new THREE.Vector3(x+K.dx+K.w/2,.41,K.z+K.d/2)));
       const b=wrappers[1].build(opts),routes=b.dataFlows.filter((f:any)=>f.cls==='eth'&&f.count===10);
       expect(routes.length).toBe(4);
       for(const [i,f]of routes.entries()){

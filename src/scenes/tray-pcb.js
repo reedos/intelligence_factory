@@ -13,7 +13,7 @@
 // clear; nothing runs through a hole, pad, package or a part tray.js models on the
 // board, nothing crosses on its own layer, and everything keeps a 3 px clearance.
 import { trayPackage } from './gpu-package.js';
-import { NVL_BOARD, NVL_BOARD_X, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_PDB, NVL_FRONT, NVL_ZF } from './nvl-tray-layout.js';
+import { NVL_BOARD, NVL_BOARD_X, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_ZF } from './nvl-tray-layout.js';
 import * as THREE from 'three';
 import { Clearance, segsOf, pointSeg } from './pcb-check.js';
 import { TEX } from '../app/render-quality.js';
@@ -52,7 +52,8 @@ const part = (L, id, x, z, w, d, more = {}) => L.parts.push({ id, kind: 'part', 
 function nvlLayout(accel) {
   // GB200/GB300 (nvl-tray-layout.js, after NVIDIA's DGX GB top view): two superchip boards across the rear half, each with its
   // two GPUs in a row at the rear edge, its Grace centered ahead of them with sixteen LPDDR5X packages, and its two NICs on
-  // mezzanines ahead of Grace; the front I/O bays' cage boards and the BMC board at the front.
+  // mezzanines ahead of Grace; in the front half the I/O modules' cage boards (and GB200's risers), the tray BMC board beside
+  // the PDB and the console board behind the front ports.
   const L = base(), PKG = trayPackage(accel), B = NVL_BOARD, ultra = accel === 'gb300';
   const c2cSide = gx => Math.sign((gx < 0 ? NVL_BOARD_X[0] : NVL_BOARD_X[1]) - gx);
   for (const bx of NVL_BOARD_X) L.boards.push({ x: bx, z: (B.z0 + B.z1) / 2, w: B.w, d: B.z1 - B.z0 });
@@ -113,11 +114,40 @@ function nvlLayout(accel) {
     for (const z of [-3.55, -2.2, -1.45]) L.holes.push([sx * 1.95, z, 0.02]);            // edge holes on the outboard edges
     for (const z of [-2.2, -1.9, -1.6, -1.3, -1.0]) L.tps.push([sx * 0.14, z, sx]);
   }
-  // the front: each bay's cage board, the BMC board
-  for (const bx of NVL_FRONT[accel].bays) {
-    L.boards.push({ x: bx, z: NVL_ZF - 0.36, w: 1.2, d: 0.62 });
-    for (const sx of [-1, 1]) for (const z of [NVL_ZF - 0.6, NVL_ZF - 0.12]) L.holes.push([bx + sx * 0.56, z, 0.014]);
+  // the cable connectors at each board's front edge, beside the 12 V lugs (tray.js): the E1.S drives' and the BMC's
+  for (const s of [-1, 1]) for (const x of [0.22, 0.34, 0.46]) part(L, x < 0.4 ? 'drive cable connector' : 'BMC cable connector', s * x, NVL_PDB.lugZ, 0.1, 0.05);
+  // the front half (nvl-tray-layout.js NVL_FRONT, NVL_BMC; NVIDIA's top views): each I/O module's cage board under its OSFP
+  // cages, GB200's riser boards with their cable connectors, the tray BMC board beside the PDB, the console board
+  const F = NVL_FRONT[accel], CB = F.cageBoard, R = F.riser;
+  for (const bx of F.bays) {
+    L.boards.push({ x: bx, z: (CB.z0 + CB.z1) / 2, w: CB.w, d: CB.z1 - CB.z0 });
+    for (const sx of [-1, 1]) for (const z of [CB.z0 + 0.05, CB.z1 - 0.05]) L.holes.push([bx + sx * (CB.w / 2 - 0.04), z, 0.014]);
   }
+  // each BlueField-3 card over its bay's cage board (painted over it: the card is the upper deck), its chip under the sink
+  // and its two standoffs
+  for (const x of F.dpuX) {
+    const DC = F.dpuCard, K = F.dpuSink;
+    L.boards.push({ x, z: (DC.z0 + DC.z1) / 2, w: DC.w, d: DC.z1 - DC.z0 });
+    L.pkgs.push({ x: x + K.dx, z: K.z, w: 0.36, d: 0.36, ref: 'U90', fan: 0, m: 0.01 });
+    for (const sx of [-1, 1]) L.holes.push([x + sx * 0.5, DC.z0 + 0.11, 0.012]);
+  }
+  if (R) {
+    R.x.forEach((rx, b) => {
+      L.boards.push({ x: rx, z: R.z, w: R.w, d: R.d });
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) L.holes.push([rx + sx * (R.w / 2 - 0.03), R.z + sz * (R.d / 2 - 0.04), 0.012]);
+      L.conns.push({ x: rx, z: R.flyZ, w: 0.46, d: 0.05, ref: `J${40 + b}` });
+      part(L, 'riser retimer', rx + 0.02, R.z + 0.02, 0.09, 0.09, { land: true });
+    });
+    F.cageX.forEach((cx, i) => L.conns.push({ x: cx, z: R.connZ, w: 0.16, d: 0.08, ref: `J${30 + i}` }));
+  }
+  const BM = NVL_BMC;
+  L.boards.push({ x: BM.x, z: BM.z, w: BM.w, d: BM.d });
+  part(L, 'BMC module slot', BM.x + 0.07, BM.z, 0.035, BM.d - 0.2);
+  part(L, 'BMC SoC', BM.x - 0.06, BM.z - 0.25, 0.1, 0.1, { land: true });
+  part(L, 'BMC memory', BM.x - 0.06, BM.z - 0.08, 0.06, 0.1, { land: true });
+  for (const z of [BM.z - BM.d / 2 + 0.06, BM.z + BM.d / 2 - 0.06]) part(L, 'BMC cable header', BM.x - 0.07, z, 0.09, 0.06);
+  L.boards.push({ x: F.auxBoard.x, z: F.auxBoard.z, w: F.auxBoard.w, d: F.auxBoard.d });
+  part(L, 'aux board connector', F.auxBoard.x - 0.04, F.auxBoard.z - 0.1, 0.08, 0.14);
   L.boards.push({ x: 0.65, z: NVL_ZF - 0.45, w: 0.3, d: 0.8 });
   return L;
 }

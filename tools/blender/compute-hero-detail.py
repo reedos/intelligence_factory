@@ -101,9 +101,18 @@ def enhance(kind,accel,m,box,cylinder,p3,material):
             for x in FR['cageX']:
                 front_frame('Folded OSFP cage mouth',x,FR['cageY'],ZF+.006,OS['cageW'],OS['cageH']+.016,.014,u,trim)
                 for sx in [-1,1]:box('OSFP insertion guide',(x+sx*(OS['cageW']/2+.007),FR['cageY'],FR['cageZ']),(.014,OS['cageH'],.47),titanium,u,.005)
-            # A machined edge either side of each BlueField-3's heat sink (tray.js: the sink at x - 0.1, z ZF - 1.05).
+            # A machined edge either side of each BlueField-3's heat sink (tray.js and nvl-tray-layout.js dpuSink: on the card's
+            # rear half, ahead of the front cover).
+            SK=FR['dpuSink']
             for center in FR['dpuX']:
-                for x in [center-.1-.275,center-.1+.275]:box('DPU thermal edge shoulder',(x,.31,ZF-1.05),(.025,.12,.58),titanium,u,.01)
+                for x in [center+SK['dx']-SK['w']/2-.025,center+SK['dx']+SK['w']/2+.025]:box('DPU thermal edge shoulder',(x,.31,SK['z']),(.025,.12,SK['d']+.03),titanium,u,.01)
+            # The front half (nvl-tray-layout.js NVL_FRONT io, cover; NVIDIA's top views): a pressed stiffening rib along the
+            # low rear section of each I/O module's inner wall, on its center side, and two formed beads across the front cover.
+            IO=FR['io'];CV=FR['cover']
+            for bx in FR['bays']:
+                sIn=-1 if bx>0 else 1;wx=bx+sIn*(IO['w']/2-.006)
+                box('I/O module pressed wall rib',(wx+sIn*.009,.03+IO['lowH']*.55,(IO['z0']+CV['z0'])/2),(.008,.022,CV['z0']-IO['z0']-.16),m['shell'],u,.004)
+            for z in [CV['z0']+.045,CV['z0']+.49]:box('Front cover formed bead',(0,CV['y']+CV['t']/2+.004,z),(CV['w']-.12,.008,.02),m['shell'],u,.004)
         else:
             # Twelve front fan modules, four by three, two fans each behind
             # a molded bezel (DGX H100 user guide front figure).

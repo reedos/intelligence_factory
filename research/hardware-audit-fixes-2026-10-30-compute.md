@@ -90,3 +90,64 @@ modules print 800G).
 `public/models/compute-{tray,rack}-{gb200,gb300,rubin,h100}.glb` (Blender `build-compute.py -- tray rack`, then
 `npm run models:compress`); `public/models/compute-rack-contact-gb200.png` (`bake-contact-shadow.py`, the pulled tray now
 sits 22 cm higher). The `.blend` sources were re-saved.
+
+## Front half fill (10/31/2026)
+
+Reed, looking at the tray level: "What is with all of the empty space in the tray?" He was right. NVIDIA's top views
+(DGXGB, figures "DGX GB200 Compute Tray - Top view" and "DGX GB300 Compute Tray - Top view", re-read 10/31/2026 at
+2729 x 1211 and 1583 x 808 px) show the front half packed wall to wall, where the drawing had bare tray floor from the fans
+to the I/O bays (about 17 cm deep on both sides; looking straight down, 48% of the front half was bare floor on GB200 and
+56% on GB300). Positions below were measured in the figures' pixels as fractions of the tray depth from the rear wall
+(about ±3%; the figures print no dimensions) and are given in the drawing's own units (z from the rear wall at -3.83 to the
+front at +3.83, 10 cm per unit). Every change is in `nvl-tray-layout.js` (`NVL_PDB`, `NVL_BMC`, `NVL_FRONT`), built by
+`tray.js`, painted by `tray-pcb.js` and handed to Blender through `references/rack-tray-layout.json`. Looking straight down
+on the front half, 4% is now bare floor in both generations (`tray-front-fill.test.ts`).
+
+| Item | Old | New | Source (where in it) |
+|---|---|---|---|
+| I/O modules | none: two shallow bays at the front (cage board 6 cm deep, the BlueField-3 card over it), bare floor behind | an open-top sheet-metal module at each side, centered ±15 cm, 12.6 cm wide, from 1.4 cm ahead of the fans (z 0.62) to the front: floor pan, inner wall full height under the cover (37.6 mm) and lower behind it (20 mm), outer wall (27 mm), a low rear wall the cables cross (12 mm), folded lips, pan screws | DGXGB top views: "BlueField 3 and OSFP Transceivers" in a sheet-metal box at each front corner, from just ahead of the "Fan modules" (about 0.61 of the depth) to the front, about 12 cm wide |
+| BlueField-3 | card at z 2.12 to 3.80, black, a graphite sink at its middle | the same 111 x 168 mm card position, now green with a bright aluminum sink on the card's rear half (z 2.16 to 2.71), ahead of the cover; GB200 in both modules, GB300 in the right one | DGXGB top views: a green card with a light finned sink ahead of the cover in each GB200 module and in GB300's right module |
+| OSFP cage board | 120 x 62 mm under the cages | 120 x 163 mm, from z 2.15 to the front | DGXGB GB300 top view (the board shows ahead of the cover in the left module); LEN ("Two PCIe Gen5 x16 Slot (OSFP Boards)") |
+| GB200 riser | none | in each GB200 module, an 80 x 46 mm board on a sheet-metal bracket (z 0.86 to 1.54) with two cable connectors on its rear edge and a flyover connector on its front edge; the bay's two NIC cables land on it and flat flyovers run on, under the BlueField-3, into the cages | DGXGB GB200 top view: the board, its bracket and the two rear connectors with cables plugged in; the function is not labeled (assumption `tray-front-fill`) |
+| Module floor | bare | a black insulator sheet behind the cage board; GB300's modules read mostly empty and black | DGXGB GB300 top view |
+| Power distribution board | 130 x 100 mm at z 1.25 to 2.25 (66 to 79% of the depth); two 50 x 45 mm converters; the DC cables ended at its rear edge | 128 x 114 mm at z 0.74 to 1.88, 2.6 cm ahead of the fan row's center channel and a little right of center; two 30 x 66 mm finned converters (fins along the depth) at x -3.0 and +5.2 cm, z 0.87 to 1.53; the two 48 V cables run on between them into a black input block at z 1.61 to 1.87; the 12 V cables leave from connectors on its rear edge; fan headers, bulk capacitors | DGXGB top views: "Power Distribution Board" right ahead of the fans' center channel; the finned converters (about 67 x 29 mm) at 0.61 to 0.69 of the depth either side of the orange cables, which end in a black block at 0.71 to 0.75 |
+| BMC | only the small board behind the front ports | the tray BMC board along the PDB's left side (x -8.2 to -5.4 cm, z 0.78 to 1.88), a module card standing in a slot along it, its SoC, cable headers at both ends; the small front board behind the BMC RJ45, USB and DisplayPort is now called the console board | DGXGB top views: "BMC", a long narrow board with a light slot strip along the PDB's left side |
+| E1.S cage rear | the backplane only, bare floor in front of it | a grey housing over the backplane's rear (z 2.43 to 2.63) with four drive cable connectors on its rear face, a light plug in each; a small board to its right (x 4.7 to 7.3 cm, z 1.93 to 2.41) | DGXGB top views: the grey housing behind the cage with four connectors and light plugs; the small board (unlabeled) |
+| Front cover | none | a 41.6 cm wide sheet-metal cover from the E1.S housing (z 2.64) to the front bezel, resting on the modules' inner walls and the cage; a sparse grid of holes and slots, captive screws, two formed beads (Blender) | DGXGB top views: a light cover across the whole width from about 0.84 of the depth to the front bezel, with small holes and slots |
+| Center floor | bare | a black insulator sheet under the PDB and BMC, up to the E1.S housing | DGXGB top views: dark around the PDB and BMC |
+| Cables | 2 DC, 4 x 12 V, 4 NIC cables | the same, plus 4 GB200 flyovers, 8 fan leads to the PDB, two 12 V feeds to the modules, 3 BMC cables (to the console board and to each superchip board) and 4 E1.S drive cables back through the fan row's center channel to connectors at the superchip boards' front edges (three per board with the BMC's, added to the board atlas); the NIC cables now turn out in the 1.4 cm gap ahead of the fans and cross the module's rear wall | DGXGB top views: dense black cabling through the front half (routes drawn after the figures; assumption `tray-front-fill`) |
+
+Flows and views moved with the parts: the 48 V power path ends at the PDB's input block and runs across the board to each
+converter (its `audit` boxes follow); the 12 V path starts at the converters' new positions; each NIC's Ethernet path rides
+its cable into the riser and along the flyover (GB200) or through the OSFP board's connector and inner layers (GB300), with
+`audit` boxes for the connector and board it passes through; the BlueField-3 path, its power-glow tile and the `dpu`
+hotspot follow the sink; the optical-modules pin sits above the cover's front edge. Text: the busbar-clip and
+bus-converter cards now place the PDB just ahead of the fans; the NICs card gains an "I/O modules" row (DGXGB top views)
+and a "Front half, as drawn" row (the new assumption `tray-front-fill` in `evidence.js`).
+
+Left representative, and why:
+
+- **Dimensions.** NVIDIA's top views print none. Every position above is measured from them (about ±3% of the depth); the
+  sizes of the modules, walls, boards and connectors are drawn to match the figures, not taken from a drawing.
+- **The cover is drawn in place**, as NVIDIA draws it, not lifted: the level points at no part under it (the drives were
+  already under the E1.S cage's top sheet), the OSFP modules and the BlueField-3 ports stay visible on the front face, and
+  the BlueField-3 sink sits ahead of it. From above it hides the cages' bodies and the cards' front halves.
+- **The GB200 riser's function.** NVIDIA's figure shows the board, its bracket and two cable connectors in each module but
+  does not label it; it is drawn as where the bay's two NIC cables land (consistent with `tray-nic-cage-cabling`).
+- **The small board beside the E1.S housing** and **the BMC module's slot** follow the figure's shapes; their parts are not
+  identified.
+- **Cable routes and counts** (fan leads, 12 V feeds, BMC and drive cables, and the connectors they end in at the superchip
+  boards) are typical server practice drawn after the figures, not a cabling plan.
+- **Wall heights, the insulator sheets, the cover's hole pattern and its screws** are representative sheet-metal practice.
+
+Tests: `tray-front-fill.test.ts` (new: the modules, PDB and BMC start within 3 cm of the fan row's front face and close the
+width; the cover runs from the E1.S housing to the front; seen from straight above, under 10% of the front half is bare
+floor and no bare 3 x 3 cm patch remains; GB200 two BlueField-3 and two risers, GB300 one BlueField-3 at the right and
+none); `compute-blender.test.ts` (the Ethernet-route clearance takes the BlueField-3 sink from `dpuSink`).
+
+Assets regenerated: `tools/blender/references/tray-gb200.glb`, `tray-gb300.glb`, `rack-tray-layout.json`;
+`public/models/compute-tray-gb200.glb`, `compute-tray-gb300.glb` (Blender `build-compute.py -- tray gb200 gb300`, then
+`npm run models:compress`); the `.blend` sources `compute-tray-gb200.blend` and `compute-tray-gb300.blend` were re-saved. The
+rack, H100 and Rubin references came out byte-identical, so those models were not rebuilt (the rack's pulled tray is the
+tray GLB, seated at runtime), and the chip level does not draw the tray. The compute models' cache key moved to
+`?v=r7front`.

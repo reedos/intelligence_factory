@@ -6,8 +6,10 @@
 // dimensions are printed), and Lenovo's GB300 tray dimensions (Lenovo Press LP2357: 438 x 43.6 x 766 mm, source
 // lenovo-gb300-nvl72-lp2357). Rear (-z) to front: the four GPUs in one row at the rear wall, each board's Grace CPU centered
 // ahead of its two GPUs, the four ConnectX NICs ahead of the Graces, the in-tray manifold, a row of eight dual-rotor fans at
-// mid-depth, the power distribution board at the front center, and the front I/O: a BlueField-3/OSFP bay at each end and the
-// E1.S cage with the BMC, USB, DisplayPort and console ports in the center. Vera Rubin's tray (tray-rubin.js) follows the
+// mid-depth, then the front half packed wall to wall: a sheet-metal I/O module at each side (BlueField-3 and OSFP hardware)
+// from just ahead of the fans to the front, and between them the power distribution board right ahead of the fans' center
+// channel with the BMC board beside it, then the E1.S cage with the BMC, USB, DisplayPort and console ports; a perforated
+// cover over the front bays. Vera Rubin's tray (tray-rubin.js) follows the
 // same family pattern. Shared with the rack's pulled tray (rack.js) and the Blender hand-off (export-native-reference.mjs ->
 // rack-tray-layout.json) so none of them can drift. Tray units (10 cm), tray-local frame, front +z, +x the viewer's right
 // facing the front, y above the tray floor.
@@ -43,10 +45,19 @@ export const NVL_FAN_ROTORS = NVL_FANS.flatMap(f => [-1, 1].map(s => ({ x: f.x, 
 // The in-tray manifold: a block at each side wall, fed from the rear quick disconnects by tubes along the walls and joined by
 // two cross tubes (NVIDIA's top view labels the "Manifold" mid-tray, ahead of the NICs, with tubes along the side walls).
 export const NVL_MANIFOLD = { x: 1.78, z: -0.45, w: 0.28, h: 0.24, d: 0.32, crossZ: [-0.38, -0.52] };
-// Power: the rack busbar's clip at the rear center, cabled forward to the power distribution board at the front center with
-// its two bus converters (NVIDIA's top view: "Power connector", "Power Distribution Board"; SemiAnalysis: the PDB "takes 48V
-// DC from the rack level busbar and steps it down to 12V"), and 12 V cables back to RapidLock lugs on each board.
-export const NVL_PDB = { x: 0, z: 1.75, w: 1.3, d: 1.0, ibcX: [-0.33, 0.33], ibcZ: 1.6, lugZ: -0.76 };
+// Power: the rack busbar's clip at the rear center, cabled forward to the power distribution board with its two bus
+// converters (NVIDIA's top view: "Power connector", "Power Distribution Board"; SemiAnalysis: the PDB "takes 48V DC from the
+// rack level busbar and steps it down to 12V"), and 12 V cables back to RapidLock lugs on each board. NVIDIA's GB200 and
+// GB300 top views (measured, about +-3% of the depth) put the board right ahead of the fan row's center channel: it starts
+// about 3 cm ahead of the fans, its two finned converters (about 67 x 29 mm each, fins along the depth) sit either side of
+// the two 48 V cables, which end in a black input block ahead of them (a little right of the centerline, as are the board
+// and the right converter), and the BMC board runs along its left side ("BMC").
+//   ibcX/ibcZ/ibc  the converters' centers and footprint; inX/inZ the 48 V input block; outZ the 12 V cable connectors along
+//   the board's rear edge; lugZ the RapidLock 12 V lugs at each superchip board's front edge
+export const NVL_PDB = { x: 0.12, z: 1.31, w: 1.28, d: 1.14, ibcX: [-0.3, 0.52], ibcZ: 1.2, ibc: { w: 0.3, d: 0.66 }, inX: 0.1, inZ: 1.74, outZ: 0.81, lugZ: -0.76 };
+// The tray BMC board beside the PDB, to its left (NVIDIA's top views: "BMC", a long narrow board with a module card standing
+// in a slot along it). Its front-panel ports stay on the console board in the center bay (NVL_FRONT.console).
+export const NVL_BMC = { x: -0.68, z: 1.33, w: 0.28, d: 1.1 };
 // The front: two identical I/O bays, centered 15 cm either side, and the center bay (NVIDIA's front views). In each bay:
 // two OSFP cages in the bottom row (the cluster network), and where a BlueField-3 sits, its BMC RJ45 and two QSFP112 cages
 // above them; the left bay's bottom row ends in the in-band 10GbE RJ45. GB200 carries a BlueField-3 in both bays ("2x NVIDIA
@@ -60,23 +71,52 @@ export const NVL_PDB = { x: 0, z: 1.75, w: 1.3, d: 1.0, ibcX: [-0.33, 0.33], ibc
 //              from the compute tray BMC module", "2x 1GbE x RJ45 from the BlueField-3 BMC interface"); GB300's one DPU: two
 //   inband     the in-band 10GbE RJ45
 //   bezelX     the front's bay separators (Blender)
+// Behind the face (NVIDIA's GB200 and GB300 top views, measured; front half fill 10/31/2026): the front half is packed wall to
+// wall. Each bay is an open-top sheet-metal I/O module from just ahead of the fan row to the front, about 13 cm wide; the
+// center column holds the PDB with the BMC beside it, then the E1.S cage; a perforated cover runs across the whole width over
+// the front bays.
+//   io         the I/O module enclosure: z0 its rear wall (1.4 cm ahead of the fans), w its width, wallH its inner wall's
+//              height under the cover (the cover rests on it), lowH behind the cover, outerH the outer wall's (under the
+//              chassis runner), rearH the rear wall's (the cables pass over it)
+//   cageBoard  the board under each bay's two OSFP cages, running back to about 2.15 (GB300's "OSFP Boards", Lenovo LP2357,
+//              show from above ahead of the BlueField-3 position; on GB200 it lies under the card)
+//   riser      GB200 only: the small board on a bracket at the rear of each module, with two cable connectors (connX, one
+//              per NIC, in line with its cage) and a flyover connector along its front edge (flyZ); NVIDIA does not label it
+//   dpuCard    the BlueField-3 FHHL card (111 x 168 mm), lying flat over the cages; dpuSink its heat sink, on the card's rear
+//              half, where the top views show it ahead of the cover
+//   cover      the perforated cover over the front bays, full width, resting on the modules' inner walls and the E1.S cage
+//   bpHousing  the sheet-metal housing over the E1.S backplane's rear, between the cage and the PDB
+//   driveConn  the four drive cable connectors (one per fitted drive) on the housing's rear face, a light plug in each
+//   auxBoard   a small board right of the housing's rear (NVIDIA does not label it)
 const BAY_X = 1.5, BAY = { osfp: [-0.39, 0.07], qsfp: [0.04, 0.25], dpuRj45: -0.33, inband: 0.43 };
-function nvlFront(dpuBays) {
-  const ZF = NVL_ZF, dpuX = dpuBays.map(s => s * BAY_X);
+function nvlFront(dpuBays, risers) {
+  const ZF = NVL_ZF, dpuX = dpuBays.map(s => s * BAY_X), bays = [-BAY_X, BAY_X];
   const drives = { x: Array.from({ length: 8 }, (_, i) => -0.71 + i * 0.155), fitted: [0, 2, 4, 6], w: 0.14, h: 0.315, d: 1.115, y: NVL_FLOOR_Y + 0.17, z: ZF - 0.03 - 0.5575, pitch: 0.155 };
   drives.x = drives.x.map(x => +x.toFixed(4));
+  const cageX = [-1, 1].flatMap(s => BAY.osfp.map(o => +(s * BAY_X + o).toFixed(4)));
+  const backplaneZ = +(drives.z - drives.d / 2 - 0.05).toFixed(4);
   return {
-    drives, dpuX, bays: [-BAY_X, BAY_X],
-    cageX: [-1, 1].flatMap(s => BAY.osfp.map(o => +(s * BAY_X + o).toFixed(4))), cageY: 0.12, cageZ: ZF - 0.28, mouthZ: ZF - 0.03,
+    drives, dpuX, bays,
+    cageX, cageY: 0.12, cageZ: ZF - 0.28, mouthZ: ZF - 0.03,
     faceZ: ZF + 0.126, lidZ: ZF + 0.075,                    // faceZ: the seated module's MPO face; lidZ: its printed lid label
     storageX: dpuX.flatMap(x => BAY.qsfp.map(o => +(x + o).toFixed(4))), storageY: 0.33, storageZ: ZF - 0.18,
     mgmt: [{ x: 0.58, y: 0.33, role: 'tray BMC' }, ...dpuX.map(x => ({ x: +(x + BAY.dpuRj45).toFixed(4), y: 0.33, role: 'BlueField-3 BMC' }))],
     inband: { x: -BAY_X + BAY.inband, y: 0.12 },
     console: { usbX: 0.58, usbY: 0.17, dpX: 0.72, pullX: 0.81 },
     bezelX: [-2.15, -0.855, 0.84, 2.15],
+    io: { z0: 0.62, z1: +(ZF - 0.03).toFixed(4), w: 1.26, wallH: 0.376, lowH: 0.2, outerH: 0.27, rearH: 0.12 },
+    cageBoard: { z0: 2.15, z1: +(ZF - 0.05).toFixed(4), w: 1.2 },
+    riser: risers ? { x: bays.map(bx => +(bx + (BAY.osfp[0] + BAY.osfp[1]) / 2).toFixed(4)), z: 1.21, w: 0.8, d: 0.46, y: 0.1, connZ: 1.02, flyZ: 1.4, bracket: { z0: 0.86, z1: 1.54, w: 0.9 } } : null,
+    dpuCard: { z0: +(ZF - 1.71).toFixed(4), z1: +(ZF - 0.03).toFixed(4), w: 1.11, y: 0.215 },
+    dpuSink: { dx: -0.1, z: +(ZF - 1.4).toFixed(4), w: 0.5, d: 0.55 },
+    cover: { z0: 2.64, z1: +(ZF - 0.045).toFixed(4), w: 4.16, y: 0.412, t: 0.012 },
+    bpHousing: { z0: 2.43, z1: +(backplaneZ - 0.01).toFixed(4) },
+    driveConn: { x: drives.fitted.map(b => drives.x[b]), z: 2.38, y: NVL_FLOOR_Y + 0.12 },
+    auxBoard: { x: 0.6, z: 2.17, w: 0.26, d: 0.48 },
+    backplaneZ,
   };
 }
-export const NVL_FRONT = { gb200: nvlFront([-1, 1]), gb300: nvlFront([1]) };
+export const NVL_FRONT = { gb200: nvlFront([-1, 1], true), gb300: nvlFront([1], false) };
 // Rear: one NVLink connector behind each GPU (SemiAnalysis: each GPU to its own Paladin HD connector), the busbar clip at the
 // center, and two quick disconnects at the rear corners: the cold inlet on the left, the hot outlet on the right (NVIDIA's top
 // view: "Cold water inlet", "Hot water outlet"). The rack's two corner manifolds mate with them.
