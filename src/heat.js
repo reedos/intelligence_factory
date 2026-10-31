@@ -141,9 +141,10 @@ export const PART_W = {
   // switch chip is drawn at the same 550 W.
   // A front-panel laser module: eight CW lasers at well under a watt each plus their control, taken as 5 W.
   cpo: { asic: 550, engine: 13, tile: 44, els: 5 },
-  // Copper cable ends: NVIDIA's DAC 0.1 W per end (no chip); "a couple of watts" for an ACC redriver; an AEC
-  // retimer between the cited 2.5–3.5 W and ≈20 W at 200G per lane, taken as 10 W.
-  copper: { dac: 0.1, acc: 2, aec: 10 },
+  // Copper cable ends, the parts the level draws (10/31/2026): NVIDIA's MCP4Y10 DAC 0.1 W max per end (no chip); its
+  // MCA4J80 linear active copper cable 1.5 W max per end (the redriver, taken at its maximum); Credo's 800G OSFP CLOS
+  // AEC typically 10 W each end. (Before: "a couple of watts" for an ACC and 10 W taken between 2.5–3.5 W and ≈20 W.)
+  copper: { dac: 0.1, acc: 1.5, aec: 10 },
   // DGX H100 server parts the model does not size: the Xeon 8480C's published 350 W TDP (Intel) and a ConnectX-7
   // single-port card's 24.9 W typical (NVIDIA) stand in for sourced values; an NVSwitch about 60 W, a DDR5 RDIMM
   // about 10 W and each supply's loss about 70 W (10.2 kW at about 96% over six supplies) are allocations, as is a

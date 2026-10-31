@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { engineLayout, asicTap, baillyAsicTap, edgeConnOf, elsOf, ELS_LANES, ASIC_HALF, ASIC_SUB_HALF, OSA, SUBS, osaRect, COPPER_HEADS, copperLane, copperChip, PAIR_HALF, cpoFiberRoutes, baillyLayout, baillyFiberRoutes, BAILLY, CPO_DIE, PLS, PLS_Z, CPO_MZM, CPO_EIC, FIBER_EXIT, engineTraceLandings, landingWorld, frameToLocal, eicBox, tileEntry, ringEntry, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
+import { engineLayout, asicTap, baillyAsicTap, edgeConnOf, elsOf, ELS_LANES, ASIC_HALF, ASIC_SUB_HALF, OSA, SUBS, osaRect, COPPER_HEADS, COPPER_LANES, copperLaneX, throughChip, copperChip, PAIR_HALF, cpoFiberRoutes, baillyLayout, baillyFiberRoutes, BAILLY, CPO_DIE, PLS, PLS_Z, CPO_MZM, CPO_EIC, FIBER_EXIT, engineTraceLandings, landingWorld, frameToLocal, eicBox, tileEntry, ringEntry, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
 
 // Codex's optics review, 09/28: floating-point side vectors sent 12 of 18 ASIC taps outside the chip and 15 of 18
 // connectors off the package edge; four laser modules fed more lanes than one can; an AEC pair missed its retimer.
@@ -301,14 +301,14 @@ describe('CPO routing rules (design rules 2, 5 and 6)', () => {
   });
 });
 describe('copper plugs', () => {
-  it('every pair that passes a chip enters and leaves its footprint', () => {
+  it('every pair that passes a chip enters and leaves its footprint (bottom-face pairs at their jogged x)', () => {
     for (const [kind, hx] of COPPER_HEADS) {
       const chip = copperChip(kind, hx); if (!chip) continue;
-      for (let i = 0; i < 4; i++) for (const rx of [false, true]) {
-        if (chip.rxOnly && !rx) continue;
-        const x = copperLane(hx, i, rx);
-        expect(x - PAIR_HALF, `${kind} ${rx ? 'RX' : 'TX'} ${i}`).toBeGreaterThan(chip.x - chip.w / 2);
-        expect(x + PAIR_HALF, `${kind} ${rx ? 'RX' : 'TX'} ${i}`).toBeLessThan(chip.x + chip.w / 2);
+      for (const lane of COPPER_LANES) {
+        if (!throughChip(kind, lane)) continue;
+        const x = copperLaneX(hx, lane, !lane.top), id = `${kind} ${lane.dir.toUpperCase()}${lane.lane}`;
+        expect(x - PAIR_HALF, id).toBeGreaterThan(chip.x - chip.w / 2);
+        expect(x + PAIR_HALF, id).toBeLessThan(chip.x + chip.w / 2);
       }
     }
   });

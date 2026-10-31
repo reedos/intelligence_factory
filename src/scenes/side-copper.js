@@ -1,10 +1,17 @@
 // Side level: inside three copper cable plugs, one end of each. World unit = 1 cm.
 // Electrical the whole way: copper traces on a paddle card, then twinax pairs in the cable. What differs is what sits
-// in the path: nothing (passive DAC), one analog redriver, typically on the receive side of the end that has it (ACC),
-// or a DSP retimer handling both directions, one in each end (AEC). Transmit pairs on the left half of each card,
-// receive pairs on the right. Plugs and cards are representative (no labeled teardown is public).
-import { THREE, MAT, Builder, flow, setup, materials, strand, trace, label, lidBox, FLOW, COL, note, unitCol } from './side-kit.js';
-import { COPPER_HEADS, copperLane, copperChip, copperPad, copperPadX, COPPER_PADS, PAIR_HALF, copperPairRoute, COPPER_TWINAX } from './side-geometry.js';
+// in the path: nothing (passive DAC), one analog redriver on the receive lanes (ACC), or a DSP retimer handling both
+// directions, one in each end (AEC). Each head is an OSFP plug of the part its card quotes (10/31/2026; research/
+// hardware-audit-fixes-2026-10-30-optics.md): the card edge carries the OSFP pin list on the pluggable module's own
+// contact layout, eight lanes each way, each lane's pair on one face of the card, transmit on the right half and
+// receive on the left as seen from the host; a twin-port head sends its two 400G ports into two cables. The shell,
+// card edge, lane pitch and gauge follow the cited parts; chips, card routing and the termination are representative
+// (no labeled teardown is public).
+import { THREE, MAT, Builder, flow, setup, materials, trace, label, lidBox, FLOW, COL, note } from './side-kit.js';
+import {
+  COPPER_HEADS, COPPER_HEAD_KIND, OSFP_HEAD, COPPER_CARD, COPPER_Z, COPPER_LANES, OSFP_PADS, PAD_SPAN, PAD_W, POWER_PAD_W, PAIR_HALF,
+  COPPER_CHIP_Z, copperChip, throughChip, copperLaneX, copperPairRoute, copperCables, COPPER_TWINAX,
+} from './side-geometry.js';
 import { componentView } from '../app/housing-frame.js';
 import { tagHeat, balanceHeat, heatWeight, PART_W } from '../heat.js';
 
@@ -50,15 +57,25 @@ function softTex() {
 }
 // curve parameter where the pair crosses depth z (the route only ever moves toward -z)
 const uAtZ = (curve, z) => { let lo = 0, hi = 1; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (curve.getPointAt(m).z > z) lo = m; else hi = m; } return (lo + hi) / 2; };
+// The paddle card's outline (OSFP MSA Figs. 3-11, 3-24): 18.77 mm at the contacts, a 16.25 mm neck behind them with
+// 45° shoulders, then the card body. Extruded down from the top face.
+function cardGeometry(C) {
+  const a = C.w / 2, n = C.neck / 2, b = C.body / 2, [n0, n1] = C.neckAt, s = new THREE.Shape();
+  const pts = [[a, C.front], [a, n0 + (a - n)], [n, n0], [n, n1], [b, n1 - (b - n)], [b, C.rear]];
+  s.moveTo(-a, C.front);
+  for (const [x, z] of pts) s.lineTo(x, z);
+  for (const [x, z] of [...pts].reverse().slice(0, -1)) s.lineTo(-x, z);
+  const g = new THREE.ExtrudeGeometry(s, { depth: C.t, bevelEnabled: false });
+  g.rotateX(Math.PI / 2);                                   // shape y -> world z; extrusion depth -> world -y
+  return g;
+}
 
 export function build({ quality, state, authoredHardware = false }) {
   const scene = setup(quality, 12), M = materials();
   const S = new Builder(), N = new Builder();
   const flows = [], dataFlows = [], heatFlows = [];
-  // HW: QSFP112 width, about 18.4 mm; HL is shortened for the diagram (Type 1 bodies run to 72.4 mm).
-  const HL = 6.0, HW = 1.84, z0 = 2.8, zc = z0 - HL / 2, cardY = 0.9, cardTop = 0.94, back = z0 - HL + 1.0;
-  // rear termination: traces end on solder pads just inside the card's back edge
-  const cardRear = zc + 0.5 - (HL - 1.4) / 2, term = cardRear + 0.14;
+  const C = COPPER_CARD, Z = COPPER_Z, H = OSFP_HEAD, W = H.W, cardY = C.y, cardTop = C.y + C.t / 2, cardBottom = C.y - C.t / 2;
+  const z0 = C.front + 0.2, zc = COPPER_CHIP_Z, cardRear = C.rear, term = Z.term;
   const housingEdge = new THREE.MeshStandardMaterial({ color: 0x8997a5, metalness: 0.78, roughness: 0.33 });
   const foil = new THREE.MeshStandardMaterial({ name: 'Twinax foil shield', color: 0xb4bcc6, metalness: 0.85, roughness: 0.36, side: THREE.DoubleSide });
   // Named so the Blender pass can give the plating its own finish.
@@ -70,99 +87,109 @@ export function build({ quality, state, authoredHardware = false }) {
   const conductor = new THREE.MeshStandardMaterial({ name: 'Twinax conductor copper', color: 0xe0a080, metalness: 0.75, roughness: 0.32 });
   const drain = new THREE.MeshStandardMaterial({ name: 'Tinned drain wire', color: 0xc9ccd0, metalness: 0.85, roughness: 0.3 });
   const solder = new THREE.MeshStandardMaterial({ name: 'Solder fillet', color: 0xd9dbde, metalness: 0.85, roughness: 0.22 });
+  const card = cardGeometry(C);
   const heads = [], powerGlows = [], heatGlows = [], powerDraw = [];
   COPPER_HEADS.forEach(([kind, hx]) => {
     const T = COPPER_TWINAX[kind], DIEL = T.diel, COND = T.cond, K = T.diel / 0.036, DRAIN = 0.0175 * K;
-    const pairRoute = (i, rx) => copperPairRoute(hx, i, rx, { cardTop, cardY, start: cardRear - 0.02, diel: DIEL, ring: T.ring });
+    const stopZ = H.back - H.stop[COPPER_HEAD_KIND[kind].top];
     if (!authoredHardware) {
-    S.box(HW, 0.12, HL, MAT.darkSteel, hx, 0, zc);
-    // Open lower housing and folded rim: mechanical detail only, with the paddle
-    // card still lifted clear so the signal chains remain legible.
-    for (const dx of [-HW / 2 + 0.055, HW / 2 - 0.055]) {
-      S.box(0.11, 0.35, HL - 0.15, MAT.darkSteel, hx + dx, 0.205, zc);
-      N.box(0.07, 0.025, HL - 0.2, housingEdge, hx + dx, 0.39, zc);
+      // Bottom case (walls from the forward stop forward, the sled behind it) and the lifted cover: mechanical detail
+      // only, with the paddle card still lifted clear so the signal chains remain legible. Blender authors the real shell.
+      S.box(W, 0.1, H.back - H.front, MAT.darkSteel, hx, 0.05, (H.back + H.front) / 2);
+      for (const dx of [-W / 2 + 0.05, W / 2 - 0.05]) {
+        S.box(0.1, 0.555, stopZ - H.front, MAT.darkSteel, hx + dx, 0.2775, (stopZ + H.front) / 2);
+        N.box(0.07, 0.025, stopZ - H.front - 0.05, housingEdge, hx + dx, 0.56, (stopZ + H.front) / 2);
+      }
+      lidBox(scene, M, W, H.back - H.front, [hx, 2.3, (H.back + H.front) / 2]);
     }
-    for (const dx of [-0.6, 0.6]) for (const dz of [-2.55, 2.55]) {
-      N.cyl(0.09, 0.04, housingEdge, hx + dx, 0.085, zc + dz, 10);
-      N.box(0.105, 0.012, 0.025, MAT.pcbBlack, hx + dx, 0.111, zc + dz);
+    S.add(card, MAT.pcb, hx, cardTop, 0);
+    // 30 contacts a face (OSFP_PADS: the module's layout); lengths stagger ground, power, then signal and control.
+    for (const p of OSFP_PADS) {
+      const [f0, f1] = PAD_SPAN[p.kind], y = p.face === 'top' ? cardTop + 0.00125 : cardBottom - 0.00125;
+      N.box(p.kind === 'p' ? POWER_PAD_W : PAD_W, 0.0045, f1 - f0, padGold, hx + p.x, y, C.front - (f0 + f1) / 2);
     }
-    }
-    S.box(HW - 0.3, 0.08, HL - 1.4, MAT.pcb, hx, cardY, zc + 0.5);
-    for (const dx of [-(HW - 0.3) / 2, (HW - 0.3) / 2]) N.box(0.009, 0.022, HL - 1.42, MAT.pcbBlack, hx + dx, cardY, zc + 0.5);
-    // 19 pads on each face, set back from the card edge; lengths stagger ground, power, then signal.
-    const cardFront = zc + 0.5 + (HL - 1.4) / 2, cardBottom = cardY - 0.04, padRear = cardFront - 0.23;
-    for (let j = 0; j < 19; j++) {
-      const kind = COPPER_PADS[j], front = cardFront - (kind === 'g' ? 0.03 : kind === 'p' ? 0.055 : 0.08);
-      for (const y of [cardTop + 0.00125, cardBottom - 0.00125]) N.box(0.045, 0.0045, front - padRear, padGold, copperPadX(hx, j), y, (front + padRear) / 2);
-    }
-    // the ID memory every plug carries, on the power line between the transmit and receive halves
-    // (Blender authors it as a leaded SOT-23-class package at the same place)
+    // the ID memory every plug carries, on the power line in the centre channel (Blender authors it as a leaded
+    // SOT-23-class package at the same place)
     if (!authoredHardware) S.box(0.18, 0.05, 0.16, MAT.pcbBlack, hx, cardTop + 0.025, zc + 1.95);
-    // four pairs each way: transmit on the left half, receive on the right
-    const lane = (i, rx) => copperLane(hx, i, rx);
-    const chipZ = zc, chip = copperChip(kind, hx);
-    for (let i = 0; i < 4; i++) for (const rx of [false, true]) {
-      const x = lane(i, rx), through = chip && (kind === 'aec' || rx), pad = copperPad(hx, i, rx);
-      for (const d of [-PAIR_HALF, PAIR_HALF]) {
-        // breakout: from the pad pair (0.8 mm apart) into the routed pair, on the top face or the bottom face and up a via
-        trace(N, [pad.x + 2 * d, padRear + 0.02], [x + d, z0 - 0.55], pad.top ? cardTop + 0.002 : cardBottom - 0.002, 0.016);
-        if (!pad.top) {
-          N.cyl(0.011, cardTop - cardBottom + 0.004, MAT.copper, x + d, cardY, z0 - 0.55, 10);
-          for (const y of [cardTop + 0.0025, cardBottom - 0.0025]) N.cyl(0.022, 0.005, MAT.copper, x + d, y, z0 - 0.55, 14);
+    const chip = copperChip(kind, hx), chipFront = zc + (chip ? chip.d / 2 : 0), chipBack = zc - (chip ? chip.d / 2 : 0);
+    // each lane's routed traces, on its own face; a bottom-face lane that reaches the top-side chip jogs half a pitch
+    // outward past the neck, climbs a via, crosses the chip, comes back down and jogs back before its termination
+    const faceY = top => top ? cardTop + 0.002 : cardBottom - 0.002;
+    const via = (x, z) => {
+      N.cyl(0.011, C.t + 0.004, MAT.copper, x, cardY, z, 10);
+      for (const y of [cardTop + 0.0025, cardBottom - 0.0025]) N.cyl(0.022, 0.005, MAT.copper, x, y, z, 14);
+    };
+    for (const lane of COPPER_LANES) {
+      const x = copperLaneX(hx, lane), xj = copperLaneX(hx, lane, true), through = chip && throughChip(kind, lane), yL = faceY(lane.top);
+      for (const [d, padX] of [[-PAIR_HALF, Math.min(lane.p, lane.n)], [PAIR_HALF, Math.max(lane.p, lane.n)]]) {
+        // breakout: from the pad (0.6 mm pitch) into the routed pair, on the lane's own face
+        trace(N, [hx + padX, Z.padRear + 0.02], [x + d, Z.padRear - 0.1], yL, 0.016);
+        if (!through) trace(N, [x + d, Z.padRear - 0.1], [x + d, term], yL, 0.016);
+        else if (lane.top) { trace(N, [x + d, Z.padRear - 0.1], [x + d, chipFront], yL, 0.016); trace(N, [x + d, chipBack], [x + d, term], yL, 0.016); }
+        else {
+          const yT = faceY(true);
+          trace(N, [x + d, Z.padRear - 0.1], [x + d, Z.jog[0]], yL, 0.016); trace(N, [x + d, Z.jog[0]], [xj + d, Z.jog[1]], yL, 0.016);
+          trace(N, [xj + d, Z.jog[1]], [xj + d, Z.viaUp], yL, 0.016); via(xj + d, Z.viaUp);
+          trace(N, [xj + d, Z.viaUp], [xj + d, chipFront], yT, 0.016); trace(N, [xj + d, chipBack], [xj + d, Z.viaDown], yT, 0.016);
+          via(xj + d, Z.viaDown);
+          trace(N, [xj + d, Z.viaDown], [xj + d, Z.jogBack[0]], yL, 0.016); trace(N, [xj + d, Z.jogBack[0]], [x + d, Z.jogBack[1]], yL, 0.016);
+          trace(N, [x + d, Z.jogBack[1]], [x + d, term], yL, 0.016);
         }
-        if (through) { trace(N, [x + d, z0 - 0.55], [x + d, chipZ + chip.d / 2], cardTop + 0.002, 0.016); trace(N, [x + d, chipZ - chip.d / 2], [x + d, term], cardTop + 0.002, 0.016); }
-        else trace(N, [x + d, z0 - 0.55], [x + d, term], cardTop + 0.002, 0.016);
-        // solder termination: the stripped conductor steps down from its insulation onto its pad, under a fillet
-        N.strut([x + Math.sign(d) * DIEL, cardTop + DIEL, cardRear - 0.02], [x + d, cardTop + 0.014, term - 0.02], COND, conductor, 6);
-        N.add(new THREE.SphereGeometry(1, 8, 5), solder, x + d, cardTop + 0.006, term - 0.01, 0, 0, 0, 0.022, 0.011, 0.07);
       }
-      // the twinax pair: two insulated conductors and a drain wire in an oval foil shield, into the round pack
-      const curve = new THREE.CatmullRomCurve3(pairRoute(i, rx).map(p => new THREE.Vector3(...p)), false, 'centripetal');
+    }
+    // the twinax pairs: two insulated conductors and a drain wire in an oval foil shield, from the rear termination on
+    // the lane's own face into its cable's round pack
+    for (const lane of COPPER_LANES) {
+      const x = copperLaneX(hx, lane), s = lane.top ? 1 : -1, face = lane.top ? cardTop : cardBottom;
+      for (const d of [-PAIR_HALF, PAIR_HALF]) {
+        // solder termination: the stripped conductor steps from its insulation onto its pad, under a fillet
+        N.strut([x + Math.sign(d) * DIEL, face + s * DIEL, cardRear - 0.02], [x + d, face + s * 0.014, term - 0.02], COND, conductor, 6);
+        N.add(new THREE.SphereGeometry(1, 8, 5), solder, x + d, face + s * 0.006, term - 0.01, 0, 0, 0, 0.022, 0.011, 0.07);
+      }
+      const curve = new THREE.CatmullRomCurve3(copperPairRoute(kind, hx, lane).map(p => new THREE.Vector3(...p)), false, 'centripetal');
       for (const sx of [-1, 1]) {
-        N.add(sweep(curve, 0, 1, { ox: sx * DIEL, rx: DIEL, seg: 8, steps: 12, cap: true }), dielectric);
-        N.add(sweep(curve, 0, 1, { ox: sx * DIEL, rx: COND, seg: 5, steps: 10 }), conductor);
+        N.add(sweep(curve, 0, 1, { ox: sx * DIEL, rx: DIEL, seg: 8, steps: 14, cap: true }), dielectric);
+        N.add(sweep(curve, 0, 1, { ox: sx * DIEL, rx: COND, seg: 5, steps: 12 }), conductor);
       }
-      const drainY = Math.sqrt((DIEL + DRAIN) ** 2 - DIEL ** 2);
-      N.add(sweep(curve, 0, 1, { oy: drainY, rx: DRAIN, seg: 5, steps: 10 }), drain);
-      // drain wire down to its ground pad beside the pair, on its centre-channel side (mirror-symmetric banks)
-      const gx = x + (rx ? -0.075 : 0.075);
-      N.strut([x, cardTop + DIEL + drainY, cardRear - 0.02], [gx, cardTop + 0.012, term - 0.03], DRAIN, drain, 6);
-      N.box(0.05, 0.005, 0.13, MAT.copper, gx, cardTop + 0.0025, term - 0.02);
-      N.add(new THREE.SphereGeometry(1, 8, 5), solder, gx, cardTop + 0.007, term - 0.03, 0, 0, 0, 0.026, 0.011, 0.06);
+      // the drain rides on the pair's card-facing side and drops to its ground pad beside the pair, toward the centre
+      const drainY = s * Math.sqrt((DIEL + DRAIN) ** 2 - DIEL ** 2);
+      N.add(sweep(curve, 0, 1, { oy: drainY, rx: DRAIN, seg: 5, steps: 12 }), drain);
+      const gx = x - Math.sign(lane.x) * 0.09;
+      N.strut([x, face + s * DIEL + drainY, cardRear - 0.02], [gx, face + s * 0.012, term - 0.03], DRAIN, drain, 6);
+      N.box(0.05, 0.005, 0.13, MAT.copper, gx, face + s * 0.0025, term - 0.02);
+      N.add(new THREE.SphereGeometry(1, 8, 5), solder, gx, face + s * 0.007, term - 0.03, 0, 0, 0, 0.026, 0.011, 0.06);
       // foil: stripped back 1 mm, then opened across the top for 6 mm (illustration), then closed into the jacket
-      const uFoil = uAtZ(curve, cardRear - 0.12), uOpen = uAtZ(curve, cardRear - 0.72), foilShape = { oy: 0.01 * K, rx: 0.078 * K, ry: 0.062 * K, seg: 12 };
+      const uFoil = uAtZ(curve, cardRear - 0.12), uOpen = uAtZ(curve, cardRear - 0.72), foilShape = { oy: s * 0.01 * K, rx: 0.078 * K, ry: 0.062 * K, seg: 12 };
       N.add(sweep(curve, uFoil, uOpen, { ...foilShape, steps: 6, arc: [Math.PI * 0.89, Math.PI * 1.22] }), foil);
-      N.add(sweep(curve, uOpen, 1, { ...foilShape, steps: 12 }), foil);
+      N.add(sweep(curve, uOpen, 1, { ...foilShape, steps: 14 }), foil);
     }
-    // The jacket cutaway begins only after all fanned pairs fit its bore.
-    // The widened entry clamp leaves the exposed pair shields unobstructed.
-    if (!authoredHardware) {
-      N.cyl(0.52, 2.05, MAT.polymer, hx, cardY, -5.275, 32, Math.PI / 2, 0, 0);
-      for (let i = 0; i < 6; i++) N.cyl(0.555 - i * 0.004, 0.07, MAT.polymer, hx, cardY, -4.35 - i * 0.2, 32, Math.PI / 2, 0, 0);
-    }
+    // Native stand-in jackets: one per cable (Blender authors the backshell, boots and sectioned jackets).
+    if (!authoredHardware) for (const cable of copperCables(kind, hx)) N.cyl(T.jacket, 2.05, MAT.polymer, cable.x, cardY, -6.0, 32, Math.PI / 2, 0, 0);
     if (chip) {
-      if (!authoredHardware) S.box(chip.w, chip.h, chip.d, MAT.silicon, chip.x, cardTop + chip.h / 2, chipZ);
+      if (!authoredHardware) S.box(chip.w, chip.h, chip.d, MAT.silicon, chip.x, cardTop + chip.h / 2, zc);
       // AEC: power inductors on the supply line ahead of the retimer (representative placement)
       if (kind === 'aec' && !authoredHardware) for (let i = 0; i < 3; i++) S.box(0.2, 0.16, 0.2, MAT.inductor, hx, cardTop + 0.08, zc + 0.78 + i * 0.26);
     }
-    if (!authoredHardware) lidBox(scene, M, HW, HL, [hx, 2.3, zc]);
     // flows: transmit from the host into the cable, receive from the cable to the host, through the chip if there is one
-    for (let i = 0; i < 4; i++) for (const rx of [false, true]) {
-      const x = lane(i, rx), yF = cardTop + 0.01, pad = copperPad(hx, i, rx), yP = pad.top ? yF : cardBottom - 0.01;
+    for (const lane of COPPER_LANES) {
+      const x = copperLaneX(hx, lane), xj = copperLaneX(hx, lane, true), yF = cardTop + 0.01, yB = cardBottom - 0.01, yL = lane.top ? yF : yB;
+      const through = chip && throughChip(kind, lane), inChip = cardTop + 0.035;
+      // host contact -> pad pair -> breakout -> routed pair, on its own face
+      const pts = [[hx + lane.x, yL, C.front + 1.0], [hx + lane.x, yL, Z.padRear + 0.02], [x, yL, Z.padRear - 0.1]];
       // Electrical transfer inside the opaque IC stays below its printed top.
-      const via = chip && (kind === 'aec' || rx) ? [[x, cardTop + 0.035, chipZ + chip.d / 2], [x, cardTop + 0.035, chipZ - chip.d / 2]] : [];
-      // host contact -> pad pair -> breakout (and up a via for bottom-face pairs) -> routed pair
-      const edge = [[pad.x, yP, z0 + 1.0], [pad.x, yP, padRear + 0.02], [x, yP, z0 - 0.55], ...(pad.top ? [] : [[x, yF, z0 - 0.55]])];
-      const route = new THREE.CatmullRomCurve3(pairRoute(i, rx).map(p => new THREE.Vector3(...p)), false, 'centripetal');
-      const pts = [...edge, ...via, [x, yF, term], ...route.getSpacedPoints(12).map(p => p.toArray())];
-      dataFlows.push(flow(rx ? pts.reverse() : pts, 'eth', { ...FLOW.elec, count: 5, size: .018, k: 3.6 }));
+      if (through && lane.top) pts.push([x, yF, chipFront], [x, inChip, chipFront], [x, inChip, chipBack], [x, yF, chipBack]);
+      else if (through) pts.push([x, yB, Z.jog[0]], [xj, yB, Z.jog[1]], [xj, yB, Z.viaUp], [xj, yF, Z.viaUp], [xj, yF, chipFront], [xj, inChip, chipFront],
+        [xj, inChip, chipBack], [xj, yF, chipBack], [xj, yF, Z.viaDown], [xj, yB, Z.viaDown], [xj, yB, Z.jogBack[0]], [x, yB, Z.jogBack[1]]);
+      const route = new THREE.CatmullRomCurve3(copperPairRoute(kind, hx, lane).map(p => new THREE.Vector3(...p)), false, 'centripetal');
+      pts.push([x, yL, term], ...route.getSpacedPoints(14).map(p => p.toArray()));
+      dataFlows.push(flow(lane.rx ? pts.reverse() : pts, 'eth', { ...FLOW.elec, count: 4, size: .016, k: 3.6 }));
     }
-    // Port power enters on the centre power pad and runs down the supply trace between the halves to the chip.
+    // Port power enters on the top face's joined power pad (pins 45-46) and runs down the centre channel to the chip.
     if (chip) {
-      const yS = cardTop + 0.02, end = kind === 'aec' ? [hx, yS, chipZ + chip.d / 2] : [chip.x - chip.w / 2, yS, chipZ];
-      const supply = [[hx, yS, z0 + 1.0], [hx, yS, padRear + 0.02], ...(kind === 'aec' ? [] : [[hx, yS, chipZ]]), end];
-      trace(N, [hx, padRear + 0.02], [hx, kind === 'aec' ? end[2] : chipZ], cardTop + 0.002, 0.04);
-      if (kind !== 'aec') trace(N, [hx - 0.02, chipZ], [end[0], chipZ], cardTop + 0.002, 0.04);
+      const yS = cardTop + 0.02, end = kind === 'aec' ? [hx, yS, chipFront] : [chip.x + chip.w / 2, yS, zc];
+      const supply = [[hx, yS, z0 + 0.8], [hx, yS, Z.padRear + 0.02], ...(kind === 'aec' ? [] : [[hx, yS, zc]]), end];
+      trace(N, [hx, Z.padRear + 0.02], [hx, kind === 'aec' ? end[2] : zc], cardTop + 0.002, 0.04);
+      if (kind !== 'aec') trace(N, [hx + 0.02, zc], [end[0], zc], cardTop + 0.002, 0.04);
       const f = flow(supply, 'v33', { ...FLOW.power, count: 8, size: 0.042 });
       flows.push(f);
       // Power layer only: the supply trace glows as energized copper, and the port's power pad pulses where it enters.
@@ -170,42 +197,42 @@ export function build({ quality, state, authoredHardware = false }) {
       const line = new THREE.Group();
       for (let k = 0; k < supply.length - 1; k++) {
         const a = new THREE.Vector3(...supply[k]).setY(cardTop + 0.0055), b = new THREE.Vector3(...supply[k + 1]).setY(cardTop + 0.0055);
-        if (k === 0) a.z = padRear + 0.02;
+        if (k === 0) a.z = Z.padRear + 0.02;
         const len = a.distanceTo(b); if (len < 1e-4) continue;
         const bar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.002, len), hot);
         bar.position.copy(a).add(b).multiplyScalar(0.5); bar.lookAt(b); line.add(bar);
       }
       const pad = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: softTex(), color: f.base.color.clone().multiplyScalar(2.2), transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
-      pad.rotation.x = -Math.PI / 2; pad.position.set(hx, cardTop + 0.006, padRear + 0.12);
+      pad.rotation.x = -Math.PI / 2; pad.position.set(hx, cardTop + 0.006, C.front - 0.21);
       line.add(pad); line.userData.pad = pad; line.visible = false;
       scene.add(line); powerGlows.push(line);
     }
     // Energy transfer, not coolant or a claimed thermal-interface construction. The display gap to the lifted cover
     // is deliberately schematic. Strands, glow and haze follow the site's one log rule (src/heat.js) on each chip's
-    // assumed watts (PART_W.copper); the passive DAC has no chip and draws none.
+    // watts (PART_W.copper); the passive DAC has no chip and draws none.
     const chipW = PART_W.copper[kind], chipK = heatWeight(chipW, PART_W.copper.aec);
     if (chip && chipK) {
-      const top = cardTop + chip.h;
+      const ctop = cardTop + chip.h;
       [-0.36, -0.18, 0, 0.18, 0.36].forEach((u, k) => {
         const dx = u * chip.w, dz = (k % 2 ? 0.2 : -0.12) * chip.d;
-        heatFlows.push(flow([[chip.x + dx, top, chipZ + dz], [chip.x + dx * 1.1, 2.44, chipZ + dz],
-          [chip.x + dx * 1.9, 3.3 + Math.abs(u) * 0.3, chipZ + dz - 0.3]], 'hot', { ...FLOW.heat, count: 4, size: 0.05 }));
+        heatFlows.push(flow([[chip.x + dx, ctop, zc + dz], [chip.x + dx * 1.1, 2.44, zc + dz],
+          [chip.x + dx * 1.9, 3.3 + Math.abs(u) * 0.3, zc + dz - 0.3]], 'hot', { ...FLOW.heat, count: 4, size: 0.05 }));
         tagHeat(heatFlows[heatFlows.length - 1], kind, chipW);
       });
       const hot = heatFlows[heatFlows.length - 1].base.color;
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: softTex(), color: hot.clone().multiplyScalar(1.8), transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
-      glow.rotation.x = -Math.PI / 2; glow.scale.set(chip.w * 1.5, chip.d * 1.6, 1); glow.position.set(chip.x, top + 0.004, chipZ);
+      glow.rotation.x = -Math.PI / 2; glow.scale.set(chip.w * 1.5, chip.d * 1.6, 1); glow.position.set(chip.x, ctop + 0.004, zc);
       const haze = [0, 1, 2, 3].map(i => {
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex(), color: hot.clone().multiplyScalar(1.2), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
         sp.userData.phase = i / 4; return sp;
       });
       const g = new THREE.Group(); g.add(glow, ...haze); g.visible = false;
-      g.userData = { glow, haze, x: chip.x, z: chipZ, top, w: chip.w, k: chipK };
+      g.userData = { glow, haze, x: chip.x, z: zc, top: ctop, w: chip.w, k: chipK };
       scene.add(g); heatGlows.push(g);
     }
     // where the power is spent: the shared power-draw glow on the card around the active package (src/power-glow.js);
     // the passive DAC end's 0.1 W is under the rule's threshold and draws none
-    powerDraw.push({ id: kind, part: kind, watts: PART_W.copper[kind], at: chip ? [chip.x, cardTop + 0.0065, chipZ] : [hx, cardTop + 0.0065, chipZ],
+    powerDraw.push({ id: kind, part: kind, watts: PART_W.copper[kind], at: chip ? [chip.x, cardTop + 0.0065, zc] : [hx, cardTop + 0.0065, zc],
       size: chip ? [chip.w, chip.d] : [0.4, 0.4] });
     heads.push({ kind, x: hx, chip });
   });
@@ -217,14 +244,14 @@ export function build({ quality, state, authoredHardware = false }) {
   [flows, dataFlows, heatFlows].forEach(a => a.forEach(f => scene.add(f.group)));
 
   label(scene, 'Copper cables · one end of each', [0, 0.9, z0 + 2.6], '#e8ecf2', 0.34);
-  label(scene, 'Plugs and cards representative', [0, 0.5, z0 + 2.6], note, 0.18);
+  label(scene, 'OSFP shells to scale across, drawn short; cards representative', [0, 0.5, z0 + 2.6], note, 0.18);
   // each head's caption carries its cable's wire gauge (COPPER_TWINAX): the AEC's thinner 32 AWG cable is its visible advantage
   const awg = kind => `${COPPER_TWINAX[kind].awg} AWG`;
-  label(scene, `DAC · passive · ${awg('dac')}`, [-4.6, 0.4, z0 + 0.6], '#e8ecf2', 0.2);
+  label(scene, `DAC · passive · flat top · ${awg('dac')}`, [-4.6, 0.4, z0 + 0.6], '#e8ecf2', 0.2);
   label(scene, `ACC · receive redriver · ${awg('acc')}`, [0, 0.4, z0 + 0.6], '#e8ecf2', 0.2);
-  label(scene, `AEC · bidirectional retimer · ${awg('aec')}`, [4.6, 0.4, z0 + 0.6], '#e8ecf2', 0.2);
-  for (const hx of [-4.6, 0, 4.6]) { label(scene, 'TX', [hx - 0.45, 1.35, z0 + 0.35], COL.tx, 0.14); label(scene, 'RX', [hx + 0.4, 1.35, z0 + 0.35], COL.rx, 0.14); }
-  label(scene, 'Electrical · traces, then twinax pairs', [0, 1.6, back - 3.2], COL.elec, 0.16);
+  label(scene, `AEC · retimer, both ways · ${awg('aec')}`, [4.6, 0.4, z0 + 0.6], '#e8ecf2', 0.2);
+  for (const hx of [-4.6, 0, 4.6]) { label(scene, 'RX', [hx - 0.5, 1.35, z0 + 0.35], COL.rx, 0.14); label(scene, 'TX', [hx + 0.5, 1.35, z0 + 0.35], COL.tx, 0.14); }
+  label(scene, 'Electrical · traces, then twinax pairs', [0, 1.6, -5.6], COL.elec, 0.16);
   label(scene, 'Pair shields opened for illustration', [0, 0.35, cardRear - 0.5], note, 0.13);
 
   const hs = {}, heatHotspots = {};
@@ -234,7 +261,7 @@ export function build({ quality, state, authoredHardware = false }) {
     // The middle pin sits on the card just ahead of its redriver, so in the overview its caption runs on its own
     // baseline instead of into the AEC pin beside it. Views still frame the chip itself.
     hs[h.kind] = { pos: h.kind === 'acc' ? [focus[0], cardTop + 0.02, zc + h.chip.d / 2 + 0.75] : focus };
-    hs[h.kind].view = componentView(focus, [1.3, 1.55, 3.0], h.kind === 'dac' ? [2.25, .45, 3.1] : h.kind === 'acc' ? [1.8, .45, 1.9] : [2.4, .5, 2.0]);
+    hs[h.kind].view = componentView(focus, [1.3, 1.55, 3.0], h.kind === 'dac' ? [2.45, .45, 3.1] : h.kind === 'acc' ? [1.9, .45, 1.9] : [2.5, .5, 2.0]);
     if (h.chip) heatHotspots[h.kind] = hs[h.kind];
   }
   return {
