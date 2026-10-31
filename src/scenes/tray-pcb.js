@@ -261,8 +261,9 @@ function rubinLayout() {
       part(L, `GPU ${i + 1} cap ring`, x + u, z + s * 0.54, 0.018, 0.012);
     }
     // NVLink: out of the rear edge on an inner layer, a via just outside the package, then straight back on the top
-    // layer through the channel in the rear row to the connector directly behind the GPU
-    L.buses.push({ id: `NVLink GPU${i + 1}`, pts: [[x, z - 0.3], [x, z - 0.56], [x, -3.84]], pairs: 8, layers: ['in', 'top'] });
+    // layer through the channel in the rear row to the connector directly behind the GPU. The via sits just outside the
+    // package's rear edge, which moved out with the photo-scaled Rubin package (gpu-package.js, 10/30/2026)
+    L.buses.push({ id: `NVLink GPU${i + 1}`, pts: [[x, z - 0.3], [x, z - PKG.substrate.d / 2 - 0.11], [x, -3.84]], pairs: 8, layers: ['in', 'top'] });
     L.conns.push({ x, z: -3.88, w: 0.16, d: 0.04, ref: '' });
   });
   const housings = [-1.325, -0.795, 0.795, 1.325];             // midplane connector columns (tray-rubin.js)

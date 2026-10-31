@@ -60,9 +60,10 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  // edge on the side facing its CPU; each CPU's C2C and PCIe leave through gaps 0.12 either side of its centerline.
  const c2cSide=x=>Math.sign((x<0?-1.1:1.1)-x);
  const gpuSkip=x=>({rear:[3],front:[c2cSide(x)>0?5:1]}),gpuCapOpen=x=>(u,s)=>(s<0&&Math.abs(u)<.1)||(s>0&&Math.abs(u-c2cSide(x)*.24)<.12);
- // Rubin GPU: two reticle-size compute dies side by side on the interposer, four HBM4 stacks along each long die edge:
- // the same package the chip level draws, built from the one descriptor (gpu-package.js; arrangement carried over from
- // Blackwell and stated as assumed, die size and spacing representative).
+ // Rubin GPU: two reticle-size compute dies between two I/O dies, four HBM4 stacks along each long side of the dies:
+ // the same package the chip level draws, built from the one descriptor (gpu-package.js), turned a quarter on the board
+ // as NVIDIA's superchip render and photo show it (dies along the board, HBM4 at its sides; die and I/O die sizes and
+ // spacing representative).
  const PKG=trayPackage('rubin'),pkgLog=packageLog(0.1);
  gp.forEach(([x,z],i)=>{
   N.box(PKG.substrate.w*.92,.024,PKG.substrate.d*.92,MAT.black,x,.1,z);                          // ball field under the substrate
@@ -71,6 +72,7 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
   pkgLog.note(i,'interposer',PKG.interposer.w,PKG.interposer.d,0,0);
   const ip=new THREE.Mesh(new THREE.BoxGeometry(PKG.interposer.w,.025,PKG.interposer.d),MAT.silicon);ip.name=`Rubin GPU ${i+1}`;ip.position.set(x,.185,z);scene.add(ip);
   for(const D of PKG.dies){pkgLog.note(i,'die',D.w,D.d,D.x,D.z);const die=new THREE.Mesh(new THREE.BoxGeometry(D.w,.02,D.d),[MAT.silicon,MAT.silicon,top,MAT.silicon,MAT.silicon,MAT.silicon]);die.name=`Rubin GPU ${i+1} compute die`;die.position.set(x+D.x,.2075,z+D.z);scene.add(die);}
+  for(const D of PKG.io){pkgLog.note(i,'iodie',D.w,D.d,D.x,D.z);const die=new THREE.Mesh(new THREE.BoxGeometry(D.w,.02,D.d),[MAT.silicon,MAT.silicon,top,MAT.silicon,MAT.silicon,MAT.silicon]);die.name=`Rubin GPU ${i+1} I/O die (as reported)`;die.position.set(x+D.x,.2075,z+D.z);scene.add(die);}
   for(const h of PKG.hbm)slab(N,'hbm',h.w,.05,h.d,MAT.hbm,x+h.x,.21,z+h.z);
   vrmRow(x-.36,z-.66,7,.12,1,gpuSkip(x).rear);vrmRow(x-.36,z+.66,7,.12,-1,gpuSkip(x).front);capRing(x,z,.9,1.08,gpuCapOpen(x));});
  cp.forEach(([x,z],i)=>{

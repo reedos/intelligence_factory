@@ -348,9 +348,12 @@ it('exported GPU packages have the expected live HBM sites and stack heights',()
   expect(m.gpuDies).toBe(id==='h100'?1:2);expect(m.liveHbmStacks).toBe(model.accel.hbm.stacks);expect(m.hbmDramLayers).toBe(model.accel.hbm.layers);
   expect(m.nvlinkLinks).toBe(model.accel.nvlink.linksPerGpu);
   expect(b.heatFlows.filter((f:any)=>f.thermalOrigin==='hbm').every((f:any)=>f.cls==='hot')).toBe(true);
-  const tops=meshes(b.scene).filter(o=>(Array.isArray(o.material)?o.material:[o.material]).some((mat:any)=>mat.name.startsWith('HBM printed top')));
+  // the stack tops are bare molded compound, as on the real parts (no printed memory type since the 10/30/2026 audit)
+  const tops=meshes(b.scene).filter(o=>(Array.isArray(o.material)?o.material:[o.material]).some((mat:any)=>mat.name.startsWith('HBM molded top')));
   expect(tops.length).toBeGreaterThan(0);b.scene.updateMatrixWorld(true);
-  const sites=id==='h100'?[-2.05,2.05].flatMap(x=>[-1.12,0,1.12].map(z=>[x,z])):[-2.02,-.7,.7,2.02].flatMap(x=>[-2.3,2.3].map(z=>[x,z]));
+  expect(meshes(b.scene).some(o=>(Array.isArray(o.material)?o.material:[o.material]).some((mat:any)=>/HBM printed top/.test(mat.name)))).toBe(false);
+  // each site's centre, nudged toward the package's outer corner (H100's spare is the last site, +x +z)
+  const sites=GPU_PACKAGE[id as 'h100'].hbm.sites.map(([x,z])=>[x+Math.sign(x)*.07,z]);
   const ray=new THREE.Raycaster();let hits=0;
   for(const [i,[x,z]]of sites.entries()){
    ray.set(new THREE.Vector3(x,5,z),new THREE.Vector3(0,-1,0));const hit=ray.intersectObjects(tops,true)[0];

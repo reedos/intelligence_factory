@@ -89,7 +89,7 @@ export const ACCELERATORS: Record<AccelId, Accel> = {
     gpuW: 1800, gpusPerRack: 72, cpusPerRack: 36, cpuW: 400, cpuName: 'Vera CPUs + LPDDR5X',
     scaleupKW: 14, nicKW: 7.5, otherKW: 2.6, busbarKW: 0.4,
     hbmShare: 0.16, vrmEff: 0.915, ibcEff: 0.983, psuEff: 0.975, liquidShare: 1,
-    hbm: { type: 'HBM4', gb: 288, tbs: 19.2, stacks: 8, layers: 12 }, dies: 2,   // stack count not yet published
+    hbm: { type: 'HBM4', gb: 288, tbs: 19.2, stacks: 8, layers: 12 }, dies: 2,   // eight 12-high stacks (Wccftech; NVIDIA's package render shows eight)
     nvlink: { gen: 'NVLink 6', tbs: 3, domain: 72, switchChipsPerRack: 36, linksPerGpu: 36 }, nicGbps: 1600, nicPortGbps: 800, nicsPerGpu: 2, dpusPerTray: 1, gpuPortsPerModule: 1, fp8PF: 17.5, fp4PF: 35,   // dense peaks, NVIDIA current specifications checked 10/07/2026
     publishedRackKW: [170, 240], coolingOptions: ['liquid', 'warm'], dc800: true, basis: 'est',   // OEMs size up to 227–240 kW
   },

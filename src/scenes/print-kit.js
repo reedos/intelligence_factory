@@ -247,7 +247,8 @@ export function realizeSpots(root, parent, groups = []) {
     const solid = o => !isPrinted(o) && !(Array.isArray(o.material) ? o.material : [o.material]).every(m => m?.transparent && m.opacity < 1);
     // a spot with a known surface point and normal skips the ray (large authored meshes are slow to ray-test)
     const placements = g.spots.map(s => s.p ? s : stick(root, s.from, s.dir, solid, { roll: s.roll, up: s.up })).filter(Boolean);
-    printDecals(parent, { texture: textTexture(g.lines, g.text), size: g.size, placements, lift: g.lift ?? .0005, name: g.name, material: g.material || { roughness: .55 } });
+    const mesh = printDecals(parent, { texture: textTexture(g.lines, g.text), size: g.size, placements, lift: g.lift ?? .0005, name: g.name, material: g.material || { roughness: .55 } });
+    if (mesh && g.userData) Object.assign(mesh.userData, g.userData);   // e.g. a lid's print shown with the lid (computeCoverOutline)
   }
 }
 
