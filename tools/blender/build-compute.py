@@ -326,7 +326,7 @@ def h100_chassis_detail(m,u):
     cylinder('Ambient temperature sensor window',(.02,.32,4.506),.02,.01,m['dark'],u,'z')
 
 def rubin_hardware(m):
-    # NVIDIA public Figure18: independent compute/rear and networking/front bays.
+    # NVIDIA public Figure 18: independent compute/rear, mid (BlueField-4) and networking/front bays.
     # Exact mechanical dimensions and channel routing remain representative.
     u=.1
     for x in [-2.16,2.16]:
@@ -341,9 +341,13 @@ def rubin_hardware(m):
     for x in [-1.6,-1.04,1.04,1.6]:
         # Contacts below the bridge, with empty passage above for schematic lanes.
         for i in range(6):box('Midplane gold land',(x-.11+i*.044,.36,1.235),(.022,.022,.012),m['copper'],u,.003)
-    for x,w in [(-1.35,1.35),(0,.85),(1.35,1.35)]:
-        for sx in [-1,1]:box('Independent IO cartridge rail',(x+sx*w*.5,.20,2.85),(.03,.12,2.12),m['shell'],u,.008)
-        box('IO cartridge latch',(x,.26,1.82),(.26,.08,.15),m['graphite'],u,.02)
+    # The module bays (tray-rubin.js RUBIN_NIC and RUBIN_CENTER_BAYS, NVIDIA Figure 18): a ConnectX-9 board at each side,
+    # and in the center the BlueField-4 module one bay behind the front row's plate-covered module.
+    RB=LAY['rubin']['bays']
+    bays=[(x,z,1.35,2.15) for x,z in LAY['rubin']['nic']]+[(RB[k]['x'],RB[k]['z'],RB[k]['w'],RB[k]['d']) for k in ['dpu','front']]
+    for x,z,w,d in bays:
+        for sx in [-1,1]:box('Independent IO cartridge rail',(x+sx*w*.5,.20,z),(.03,.12,d-.03),m['shell'],u,.008)
+        box('IO cartridge latch',(x,.26,z-d/2+.045),(.26,.08,.15),m['graphite'],u,.02)
     RF=LAY['rubin']['front']
     for x in RF['cageX']:
         for y in RF['cageY']:
@@ -366,7 +370,7 @@ def rubin_hardware(m):
             box('Rubin module bail',(x,y-.035,4.578),(2*arm+.012,.014,.012),m['graphite'],u,.005)
     # Machined bosses on the nine native cold-plate caps (cap top y=.729): a
     # raised inlet/outlet pair with an O-ring groove, plus a service etch.
-    plates=[(x,-2.7,.88,1.0) for x in [-1.6,-.62,.62,1.6]]+[(x,-.65,.80,.85) for x in [-1.1,1.1]]+[(x,2.85,1.08,1.65) for x in [-1.35,1.35]]+[(0,2.85,.76,1.65)]
+    plates=[(p['x'],p['z'],p['w'],p['d']) for p in LAY['rubin']['plates']]   # tray-rubin.js RUBIN_COLD_PLATES
     for x,z,w,d in plates:
         for sz in [-1,1]:
             cylinder('Rubin plate coolant boss',(x,.743,z+sz*d*.3),.042,.028,m['shell'],u)

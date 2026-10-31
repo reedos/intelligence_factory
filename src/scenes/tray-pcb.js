@@ -13,6 +13,7 @@
 // clear; nothing runs through a hole, pad, package or a part tray.js models on the
 // board, nothing crosses on its own layer, and everything keeps a 3 px clearance.
 import { trayPackage } from './gpu-package.js';
+import { RUBIN_GPU, RUBIN_CPU, RUBIN_NIC, RUBIN_CENTER_BAYS, RUBIN_SOCAMM, RUBIN_SOCAMM_AT } from './rubin-tray-layout.js';
 import { NVL_BOARD, NVL_BOARD_X, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_ZF } from './nvl-tray-layout.js';
 import * as THREE from 'three';
 import { Clearance, segsOf, pointSeg } from './pcb-check.js';
@@ -264,7 +265,7 @@ function h100Layout() {
 }
 function rubinLayout() {
   const L = base(), PKG = trayPackage('rubin');
-  const gp = [[-1.6, -2.7], [-0.62, -2.7], [0.62, -2.7], [1.6, -2.7]], cp = [[-1.1, -0.65], [1.1, -0.65]];
+  const gp = RUBIN_GPU, cp = RUBIN_CPU;
   for (const x of [-1.1, 1.1]) L.boards.push({ x, z: -1.52, w: 2.02, d: 4.9 });
   // regulator rows as tray-rubin.js builds them: inductors, power stages toward the package, a cap ring at its edge. Slots
   // are left open as routing channels (design rules: nothing under a regulator), mirrored left to right: each GPU's
@@ -290,7 +291,8 @@ function rubinLayout() {
   cp.forEach(([x, z], i) => {
     L.pkgs.push({ x, z, w: 0.75, d: 0.77, ref: `U${10 + i}`, fan: 1, m: 0.005 });
     vrmRow(x - 0.24, z - 0.52, 5, 1, `CPU ${i + 1}`, [1, 3]); vrmRow(x - 0.24, z + 0.52, 5, -1, `CPU ${i + 1}`, [1, 3]);
-    for (const s of [-1, 1]) L.boards.push({ x: x + s * 0.64, z, w: 0.3, d: 1.05, module: true });
+    // its eight SOCAMM modules, four either side (rubin-tray-layout.js RUBIN_SOCAMM): connectors, so nothing routes under them
+    for (const m of RUBIN_SOCAMM_AT.filter(m => m.cpu === i)) L.boards.push({ x: m.x, z, w: RUBIN_SOCAMM.w, d: RUBIN_SOCAMM.len, module: true });
     // C2C to its two GPUs: out of the rear edge 0.12 toward the GPU, one diagonal, in at the GPU's front-row gap
     for (const g of gp.filter(([gx]) => Math.sign(gx) === Math.sign(x))) {
       const a = Math.sign(g[0] - x) * 0.12, b = -Math.sign(g[0] - x) * 0.24;
@@ -304,13 +306,17 @@ function rubinLayout() {
     }
   });
   for (const x of [-1.1, 1.1]) part(L, '12 V bar', x, -1.7, 0.11, 4.5);
-  for (const [x, z] of [[-1.35, 2.85], [1.35, 2.85]]) {
+  for (const [x, z] of RUBIN_NIC) {
     L.boards.push({ x, z, w: 1.35, d: 2.15 });
     for (const dx of [-0.3, 0.3]) for (const dz of [-0.47, 0.47]) L.pkgs.push({ x: x + dx, z: z + dz, w: 0.4, d: 0.52, ref: '', fan: 2 });
   }
-  L.boards.push({ x: 0, z: 2.85, w: 0.85, d: 2.15 });
-  L.pkgs.push({ x: 0, z: 2.85, w: 0.66, d: 0.75, ref: 'U20', fan: 3 });
-  for (const sx of [-1, 1]) for (const z of [-3.8, -1.75, -0.2, 0.8]) L.holes.push([sx * 2.05, z, 0.02]);
+  // the center column: the BlueField-4 module one bay behind the front row, the plate-covered module in it
+  const D = RUBIN_CENTER_BAYS.dpu, F = RUBIN_CENTER_BAYS.front;
+  L.boards.push({ x: D.x, z: D.z, w: D.w, d: D.d });
+  L.pkgs.push({ x: D.x, z: D.z, w: D.pkg, d: D.pkg, ref: 'U20', fan: 3 });
+  L.boards.push({ x: F.x, z: F.z, w: F.w, d: F.d });
+  // edge holes; the one beside Vera sits ahead of the outer SOCAMM module's end
+  for (const sx of [-1, 1]) for (const z of [-3.8, -1.75, 0.1, 0.8]) L.holes.push([sx * 2.05, z, 0.02]);
   return L;
 }
 function base() { return { boards: [], pkgs: [], vrms: [], pours: [], buses: [], holes: [], tps: [], conns: [], parts: [] }; }

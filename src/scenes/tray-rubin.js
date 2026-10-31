@@ -1,5 +1,5 @@
-// Vera Rubin tray: representative dimensions and cold-plate separation, informed
-// by NVIDIA's public Figure18. Two service bays, four GPUs/two CPUs, no fans or hoses.
+// Vera Rubin tray: representative dimensions and cold-plate separation, informed by NVIDIA's public Figures 17 and 18.
+// Superchip bay at the rear, a mid bay (BlueField-4) and a front row of modules; four GPUs/two CPUs, no fans or hoses.
 import { THREE, MAT, Builder, flow, canvasTex, texMat } from '../kit.js';
 import { rbox } from '../fx.js';
 import { componentView } from '../app/housing-frame.js';
@@ -10,13 +10,14 @@ import { FABRICS } from '../model/engine.ts';
 import { OSFP_U } from './osfp-size.js';
 import { modulePorts } from './lid-labels.js';
 import { trayPackage, packageLog } from './gpu-package.js';
-// GPU, CPU, NIC-board and DPU centers (tray units, 10 cm, tray-local frame, front +z) and the cold-plate footprint
-// over each. Exported so the rack's pulled-tray LOD (rack.js) draws the same nine plates at the same spots instead
-// of a hand-picked stand-in, and the two views can never drift apart.
-export const RUBIN_GPU=[[-1.60,-2.7],[-.62,-2.7],[.62,-2.7],[1.60,-2.7]],RUBIN_CPU=[[-1.1,-.65],[1.1,-.65]];
-export const RUBIN_NIC=[[-1.35,2.85],[1.35,2.85]],RUBIN_DPU=[0,2.85];
+// GPU, CPU, NIC-board and DPU centers, the center bays and the SOCAMM modules (tray units, 10 cm, tray-local frame,
+// front +z): rubin-tray-layout.js, with NVIDIA's figures they follow. The cold-plate footprint over each device is exported
+// so the rack's pulled-tray LOD (rack.js) draws the same nine plates at the same spots instead of a hand-picked stand-in,
+// and the two views can never drift apart.
+import { RUBIN_GPU, RUBIN_CPU, RUBIN_NIC, RUBIN_DPU, RUBIN_CENTER_BAYS, RUBIN_SOCAMM, RUBIN_SOCAMM_AT } from './rubin-tray-layout.js';
+export { RUBIN_GPU, RUBIN_CPU, RUBIN_NIC, RUBIN_DPU, RUBIN_CENTER_BAYS, RUBIN_SOCAMM, RUBIN_SOCAMM_AT };
 export const RUBIN_COLD_PLATES=[...RUBIN_GPU.map(([x,z])=>({x,z,w:.88,d:1.0,kind:'gpu'})),...RUBIN_CPU.map(([x,z])=>({x,z,w:.80,d:.85,kind:'cpu'})),
- ...RUBIN_NIC.map(([x,z])=>({x,z,w:1.08,d:1.65,kind:'nic'})),{x:RUBIN_DPU[0],z:RUBIN_DPU[1],w:.76,d:1.65,kind:'dpu'}];
+ ...RUBIN_NIC.map(([x,z])=>({x,z,w:1.08,d:1.65,kind:'nic'})),{x:RUBIN_DPU[0],z:RUBIN_DPU[1],w:.76,d:.80,kind:'dpu'}];
 // The tray's FRONT and REAR interfaces, exported like the plates (the rack's seated trays and the Blender hand-off read
 // them): eight OSFP cages in two rows of four columns, a row of small service sockets between them, and NO drive bay
 // (the tray draws no E1.S, so the rack paints none). Rear: one NVLink connector behind each GPU, and the corner
@@ -78,17 +79,29 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  cp.forEach(([x,z],i)=>{
   packageAt(`Vera CPU ${i+1}`,x,z,.75,.77,'VERA',true);
   vrmRow(x-.24,z-.52,5,.12,1,[1,3]);vrmRow(x-.24,z+.52,5,.12,-1,[1,3]);
-  // SOCAMM LPDDR5X: flat compression-attached modules, each held by three
-  // captive screws (representative placement of packages and screws).
-  for(const side of [-1,1]){const mx=x+side*.64;
-   N.box(.24,.03,.98,MAT.black,mx,.103,z);S.box(.30,.02,1.05,MAT.pcb,mx,.129,z);
-   for(let k=0;k<4;k++){S.box(.22,.04,.17,MAT.black,mx,.16,z-.33+k*.22);N.box(.16,.004,.12,MAT.hbm,mx,.181,z-.33+k*.22);}
-   for(const [sx,sz] of [[-.09,-.49],[.09,-.49],[0,.49]]){N.cyl(.026,.02,MAT.nickel,mx+sx,.15,z+sz,14);N.box(.03,.003,.006,MAT.black,mx+sx,.1605,z+sz);}}
+  // SOCAMM LPDDR5X (RUBIN_SOCAMM): eight compression-attached modules, four on each side, each on its connector strip,
+  // four packages along it, a captive screw at each end on Vera's side and one at mid-length on the far side, a small
+  // part beside each screw.
+  const SC=RUBIN_SOCAMM;
+  for(const {side,x:mx} of RUBIN_SOCAMM_AT.filter(m=>m.cpu===i)){
+   N.box(SC.w-.03,.03,SC.len-.06,MAT.black,mx,.103,z);S.box(SC.w,.02,SC.len,MAT.pcb,mx,.129,z);
+   for(const pz of SC.pkg.z){S.box(SC.pkg.w,.035,SC.pkg.d,MAT.black,mx,.1565,z+pz);N.box(SC.pkg.w-.03,.004,SC.pkg.d-.04,MAT.hbm,mx,.176,z+pz);}
+   for(const sz of SC.screwZ){const sx=(sz===0?side:-side)*SC.screwDx;
+    N.cyl(.022,.02,MAT.nickel,mx+sx,.149,z+sz,14);N.box(.026,.003,.005,MAT.black,mx+sx,.1595,z+sz);
+    N.box(.03,.012,.025,MAT.black,mx-sx,.145,z+sz);}}
  });
  // Quad-SuperNIC boards are represented by two service assemblies, with the
  // published aggregate GPU connectivity. Fine pin/trace routing is illustrative.
  nic.forEach(([x,z],i)=>{S.box(1.35,.035,2.15,MAT.pcb,x,.105,z);boardFinish(N,finish,x,.124,z,1.35,2.15);for (const dx of [-.3,.3]) for (const dz of [-.47,.47]) packageAt(`ConnectX-9 ${i*4+(dx<0?0:2)+(dz<0?1:2)}`,x+dx,z+dz,.40,.52,'ConnectX-9',true);});
- S.box(.85,.035,2.15,MAT.pcb,0,.105,2.85);boardFinish(N,finish,0,.124,2.85,.85,2.15);packageAt('BlueField-4 DPU',0,2.85,.66,.75,'BlueField-4',true);
+ // Center column (RUBIN_CENTER_BAYS, NVIDIA Figure 18): the BlueField-4 module in the mid-tray bay, one bay behind the
+ // front row, and in the front row a plain module under a cover plate (its contents are not identified, so nothing is
+ // drawn under the cover and it carries no coolant, heat or data of its own).
+ {const B=RUBIN_CENTER_BAYS.dpu;S.box(B.w,.035,B.d,MAT.pcb,B.x,.105,B.z);boardFinish(N,finish,B.x,.124,B.z,B.w,B.d);packageAt('BlueField-4 DPU',B.x,B.z,B.pkg,B.pkg,'BlueField-4',true);}
+ {const F=RUBIN_CENTER_BAYS.front,C=F.cover;S.box(F.w,.035,F.d,MAT.pcb,F.x,.105,F.z);boardFinish(N,finish,F.x,.124,F.z,F.w,F.d);
+  const cover=new THREE.Mesh(new THREE.BoxGeometry(C.w,.014,C.d),MAT.alu);cover.name='Rubin front-center module cover plate';cover.position.set(F.x,C.y,C.z);scene.add(cover);
+  for(const sx of [-1,1])for(const sz of [-1,1]){const px=F.x+sx*(C.w/2-.05),pz=C.z+sz*(C.d/2-.05);
+   N.cyl(.014,C.y-.13,MAT.darkSteel,px,(C.y+.124)/2,pz,10);N.cyl(.022,.008,MAT.nickel,px,C.y+.011,pz,12);N.box(.026,.002,.005,MAT.black,px,C.y+.0155,pz);}
+  N.box(.46,.05,.08,MAT.black,F.x-.06,.149,F.z+F.d/2-.08);}                   // front-edge connector to the service I/O behind the bezel
  // Power board and exposed supply clip are representative, not a wiring drawing.
  S.box(4.1,.035,.58,MAT.pcbBlack,0,.095,-4.05);
  // Two bus converters, each between its board's two NVLink lanes and over the 12 V bar it feeds (no lane passes a
@@ -129,16 +142,18 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  // No flexible internal hoses. Flush rigid branches are grouped under the
  // plates and annotated as representative channels, not external tubing.
  const rigid=(a,b)=>{S.strut([a[0],.69,a[1]],[b[0],.69,b[1]],.028,MAT.nickel,12);for(const p of [a,b])S.box(.07,.07,.07,MAT.nickel,p[0],.69,p[1]);};
- for(const [z,zSupply,zReturn] of [[-2.7,-3.45,-1.95],[-.65,-1.32,.05],[2.85,1.75,3.95]]) {
-  const devices=cooled.filter(p=>p[1]===z),lo=Math.min(...devices.map(p=>p[0])),hi=Math.max(...devices.map(p=>p[0]));
+ // Three rows: the GPUs, the CPUs, and the front group (both NIC boards and the BlueField-4 a bay behind them), whose
+ // supply runs just ahead of the midplane, behind the BlueField-4, and whose return runs along the front.
+ for(const [zs,zSupply,zReturn] of [[[-2.7],-3.45,-1.95],[[-.65],-1.32,.05],[[RUBIN_NIC[0][1],RUBIN_DPU[1]],1.38,3.95]]) {
+  const z=zs[0],devices=cooled.filter(p=>zs.includes(p[1])),lo=Math.min(...devices.map(p=>p[0])),hi=Math.max(...devices.map(p=>p[0]));
   rigid([RUBIN_REAR.manifoldX[0],zSupply],[hi,zSupply]);rigid([lo,zReturn],[RUBIN_REAR.manifoldX[1],zReturn]);
   const rowW=devices.reduce((a,c)=>a+deviceW.get(c),0);
   heatFlows.push(tagHeat(flow([[RUBIN_REAR.manifoldX[0],.825,zSupply],[hi,.825,zSupply]],'cool',{count:8,speed:.65,size:.022,trail:false}),`row-${z}`,rowW,'carrier'));
   heatFlows.push(tagHeat(flow([[lo,.825,zReturn],[RUBIN_REAR.manifoldX[1],.825,zReturn]],'warm',{count:8,speed:.65,size:.022,trail:false}),`row-${z}`,rowW,'carrier'));
-  for(const c of devices){const [x,,w,d]=c;
-   rigid([x,zSupply],[x,z-d*.48]);rigid([x,z+d*.48],[x,zReturn]);
-   heatFlows.push(tagHeat(flow([[x,.825,zSupply],[x,.825,z-d*.48]],'cool',{count:3,speed:.5,size:.022,trail:false}),`branch-${x}-${z}`,deviceW.get(c),'carrier'));
-   heatFlows.push(tagHeat(flow([[x,.825,z+d*.48],[x,.825,zReturn]],'warm',{count:3,speed:.5,size:.022,trail:false}),`branch-${x}-${z}`,deviceW.get(c),'carrier'));
+  for(const c of devices){const [x,cz,,d]=c;
+   rigid([x,zSupply],[x,cz-d*.48]);rigid([x,cz+d*.48],[x,zReturn]);
+   heatFlows.push(tagHeat(flow([[x,.825,zSupply],[x,.825,cz-d*.48]],'cool',{count:3,speed:.5,size:.022,trail:false}),`branch-${x}-${cz}`,deviceW.get(c),'carrier'));
+   heatFlows.push(tagHeat(flow([[x,.825,cz+d*.48],[x,.825,zReturn]],'warm',{count:3,speed:.5,size:.022,trail:false}),`branch-${x}-${cz}`,deviceW.get(c),'carrier'));
   }
  }
  balanceHeat(heatFlows);
@@ -210,7 +225,11 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
   const a=Math.sign(gpu[0]-x)*.12,b=-Math.sign(gpu[0]-x)*.24,o=reverse?.02:-.02;
   const pts=[[x+a+o,.075,z-.3],[x+a+o,.075,z-.47],[x+a+o,.125,z-.47],[x+a+o,.125,-1.3],[gpu[0]+b+o,.125,-1.9],[gpu[0]+b+o,.125,-2.1],[gpu[0]+b+o,.075,-2.1],[gpu[0]+b+o,.075,gpu[1]+.25]];if(reverse)pts.reverse();
   dataFlows.push(flow(pts,'c2c',{count:5,speed:.6,size:.022,trailR:.008,audit:{within:[[-2.2,.06,-3.97,2.2,.088,.93]],why:'escape on an inner layer under each package edge'}}));}});
- dataFlows.push(flow([[0,.28,3.3],[0,.28,4.38]],'serdes',{count:5,speed:.6,size:.024,trail:false}));
+ // BlueField-4's network lanes: off its package's front edge onto its board, across the gap onto the front-center module
+ // and along that board beside its cover, then out to a service socket on the front (route representative).
+ {const B=RUBIN_CENTER_BAYS.dpu,F=RUBIN_CENTER_BAYS.front,sx=io.x[2],lane=F.cover.w/2+.035,front=F.z+F.d/2-.07;
+  const lanes=flow([[B.x,.15,B.z+B.pkg*.3],[B.x,.137,B.z+B.d/2-.02],[lane,.137,F.z-F.d/2+.08],[lane,.137,front],[sx,io.y,io.z-.1],[sx,io.y,io.z+.02]],'serdes',
+   {count:5,speed:.6,size:.024,trail:false,audit:{within:[[sx-io.w/2,io.y-io.h/2,io.z-io.d/2,sx+io.w/2,io.y+io.h/2,io.z+io.d/2]],why:'into the front service socket it ends in'}});lanes.rubinDpuOutput=true;dataFlows.push(lanes);}
  // dc from the supply clip: between its copper plates, then sideways into the nearest converter's flank
  for(const s of [-1,1])flows.push(flow([[0,.2,-4.75],[0,.2,-4.3],[0,.125,-4.05],[s*.76,.125,-4.05],[s*.8,.2,-3.98]],'dc',{count:12,speed:.9,size:.03,trail:false,audit:{external:'start',why:'from the rack busbar behind the tray'}}));
  // 12 V trunks: out of the outer converters onto the copper bars, inside the bars forward to each CPU's rear regulator row
@@ -219,29 +238,30 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  for(const [x,z] of [...nic,dpu])flows.push(flow([[x,.18,1.45],[x,.18,z]],'bus12',{count:8,speed:.8,size:.022,trail:false}));
  scene.add(S.build(),N.build({cast:false}));trayLidLabels(scene,model.accel,lidAt);for(const list of [flows,dataFlows,heatFlows])for(const f of list)scene.add(f.group);
  const hs=(p,off=[2.2,2.8,3.5])=>({pos:p,view:{pos:p.map((v,i)=>v+off[i]),target:p}});
- const hotspots={osfp:hs([-1.35,.5,4.25]),clip:hs([0,.45,-4.5],[2.4,2,-3]),ibc:hs([-1.11,.45,-3.98]),vrm:hs([1.6,.2,-2.04],[-.5,1.9,2.4]),gpu:{pos:[1.6,.3,-2.7],view:componentView([1.6,.16,-2.7],[-.25,.4,1.3],[.6,.2,.6])},grace:hs([-1.1,.32,-.65]),lpddr:hs([1.74,.3,-.65],[0,2.1,.5]),coldplates:hs([-1.1,.82,-.65]),nic:hs([1.35,.8,2.85]),nvconn:hs([1.6,.4,-4.35],[2,2,-3])};
+ const hotspots={osfp:hs([-1.35,.5,4.25]),clip:hs([0,.45,-4.5],[2.4,2,-3]),ibc:hs([-1.11,.45,-3.98]),vrm:hs([1.6,.2,-2.04],[-.5,1.9,2.4]),gpu:{pos:[1.6,.3,-2.7],view:componentView([1.6,.16,-2.7],[-.25,.4,1.3],[.6,.2,.6])},grace:hs([-1.1,.32,-.65]),lpddr:hs([RUBIN_SOCAMM_AT.find(m=>m.cpu===1&&m.side===1&&m.k===1).x,.3,-.65],[0,2.1,.5]),coldplates:hs([-1.1,.82,-.65]),nic:hs([1.35,.8,2.85]),nvconn:hs([1.6,.4,-4.35],[2,2,-3])};
  // The power layer's glow (src/power-glow.js), on the heat layer's watts: GPUs and their regulator rows, Vera with its
  // rows and LPDDR5X, the ConnectX-9s and the DPU (the tray's NIC power as the cold plates split it), the bus
  // converters' loss and each module's fabric allowance.
- const PD=[],lp=PART_W.superchip.lpddr,loss=w=>w*(1/A.vrmEff-1);
+ const PD=[],lp=PART_W.superchip.lpddr,nLp=RUBIN_SOCAMM_AT.length/RUBIN_CPU.length*RUBIN_SOCAMM.pkg.z.length,loss=w=>w*(1/A.vrmEff-1);
  gp.forEach(([x,z],i)=>{PD.push({id:`gpu-${i}`,part:'gpu',watts:A.gpuW,volt:'core',at:[x,.09,z],size:[PKG.substrate.w,PKG.substrate.d]});
   for(const s of [-1,1])PD.push({id:`vrm-${i}-${s}`,part:'vrm',watts:loss(A.gpuW)/2,at:[x,.09,z+s*.66],size:[.82,.18]});});
- cp.forEach(([x,z],i)=>{PD.push({id:`cpu-${i}`,part:'grace',watts:A.cpuW-8*lp,volt:'core',at:[x,.09,z],size:[.75,.77]});
+ cp.forEach(([x,z],i)=>{PD.push({id:`cpu-${i}`,part:'grace',watts:A.cpuW-nLp*lp,volt:'core',at:[x,.09,z],size:[.75,.77]});
   for(const s of [-1,1])PD.push({id:`cpu-vrm-${i}-${s}`,part:'vrm',watts:loss(A.cpuW)/2,at:[x,.09,z+s*.52],size:[.58,.18]});
-  for(const side of [-1,1])for(let k=0;k<4;k++)PD.push({id:`lpddr-${i}-${side}-${k}`,part:'lpddr',watts:lp,at:[x+side*.64,.141,z-.33+k*.22],size:[.22,.17]});});
+  for(const m of RUBIN_SOCAMM_AT.filter(m=>m.cpu===i))RUBIN_SOCAMM.pkg.z.forEach((pz,k)=>PD.push({id:`lpddr-${i}-${m.side}-${m.k}-${k}`,part:'lpddr',watts:lp,at:[m.x,.141,z+pz],size:[RUBIN_SOCAMM.pkg.w,RUBIN_SOCAMM.pkg.d]}));});
  nic.forEach(([x,z],i)=>{for(const dx of [-.3,.3])for(const dz of [-.47,.47])PD.push({id:`cx9-${i}-${dx}-${dz}`,part:'nic',watts:nicW/4,at:[x+dx,.124,z+dz],size:[.4,.52]});});
- PD.push({id:'dpu',part:'nic',watts:dpuW,at:[0,.124,2.85],size:[.66,.75]});
+ PD.push({id:'dpu',part:'nic',watts:dpuW,at:[RUBIN_DPU[0],.124,RUBIN_DPU[1]],size:[RUBIN_CENTER_BAYS.dpu.pkg,RUBIN_CENTER_BAYS.dpu.pkg]});
  ibcX.forEach((x,i)=>PD.push({id:`ibc-${i}`,part:'ibc',watts:model.rack.ibcLossKW*1000/18/ibcX.length,at:[x,.114,-3.98],size:[.65,.42]}));
  for(const x of ports)for(const y of RUBIN_FRONT.cageY)PD.push({id:`osfp-${x}-${y}`,part:'osfp',watts:FABRICS[A.nicPortGbps].gpuModuleW,volt:'v33',at:[x,y-.063,4.21],size:[.29,.46]});
  finishCompute(scene,finish);
  scene.userData.gpuPackageDrawn=pkgLog;
- scene.userData.computeGeneration={id:'rubin',gpus:4,cpus:2,fans:0,internalHoses:0,midplane:true,nicAssemblies:2,nicCount:8,dpuCount:1,opticalPorts:8,representative:true};
+ scene.userData.computeGeneration={id:'rubin',gpus:4,cpus:2,fans:0,internalHoses:0,midplane:true,nicAssemblies:2,nicCount:8,dpuCount:1,opticalPorts:8,
+  memoryModules:'SOCAMM LPDDR5X',socammPerCpu:RUBIN_SOCAMM_AT.length/RUBIN_CPU.length,lpddrPerCpu:nLp,representative:true};
  // the GPU name etched on each package's front substrate margin, ahead of the interposer (package-marks.js)
  return {printSpots:[etch('GPU package marking','Rubin',[.3,.065],gp.map(([x,z])=>({from:[x,.4,z+(PKG.interposer.d+PKG.substrate.d)/4],dir:[0,-1,0]})))],scene,flows,dataFlows,heatFlows,hotspots,powerDraw:PD,
   heatHotspots:{osfp:hotspots.osfp,coldplates:hotspots.coldplates,gpuheat:hotspots.gpu,manifold:hs([-2.02,.8,0]),qd:hs([2.02,.8,-4.48],[2,2,-3])},
   // tools/flows.mjs: NVLink and C2C stay over a board (the two compute boards and the power board)
   flowAudit:{floatR:.25,boardCls:['nvl','c2c'],boards:[[-2.11,-.09,-3.97,.93],[.09,2.11,-3.97,.93],[-2.05,2.05,-4.34,-3.76]]},
-  dataHotspots:{nvconn:hotspots.nvconn,c2c:hs([-1.1,.4,-1.5]),cx:hotspots.nic,osfp:hotspots.osfp,dpu:hs([0,.8,2.85]),gpu:hotspots.gpu},
+  dataHotspots:{nvconn:hotspots.nvconn,c2c:hs([-1.1,.4,-1.5]),cx:hotspots.nic,osfp:hotspots.osfp,dpu:hs([RUBIN_DPU[0],.8,RUBIN_DPU[1]]),gpu:hotspots.gpu},
   camera:{pos:[5.9,6.4,8.3],target:[0,.2,-.5],near:.02,far:400,min:1,max:30},
   look:{env:'studio',envIntensity:.5,exposure:.98,bloom:.36,threshold:2,ao:.12,dof:true},update(){}};
 }

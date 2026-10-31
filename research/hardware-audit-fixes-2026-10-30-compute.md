@@ -79,7 +79,8 @@ modules print 800G).
    a per-generation cabinet (`DGX_RACK.cabinet` 0.8 x 1.2 m) in `rack.js buildHGX` and the hall's H100 rows, horizontal
    rPDUs near the top or 0U strips outboard of the chassis in the 800 mm width; with it the closed chassis depth 0.897 m,
    ears at ±0.241 m and the bezel (no face handles, controls on the right ear, vertical logo strip).
-4. **Vera Rubin tray items** from the audit: 8 SOCAMM modules per Vera (2 drawn), the BlueField-4 one bay further back.
+4. ~~**Vera Rubin tray items** from the audit: 8 SOCAMM modules per Vera (2 drawn), the BlueField-4 one bay further back.~~
+   Done 10/31/2026; see "Vera Rubin tray (10/31/2026)" below.
 5. **Hall rack faces.** The hall's NVL72 face rows follow `nvl72-layout.js`; `references/hall-layout.json` was re-exported,
    but `public/models/hall-finish.glb` (the hall's relief) was not rebuilt here (the hall area owns it): after merging,
    rerun `export-native-reference.mjs --hall` and `build-hall-finish.py`.
@@ -181,3 +182,60 @@ per card) or a ConnectX-8 (GB300, one each), that every board-edge connector is 
 each BlueField-3 host link and each NIC's PCIe start at a Grace on its side. Assets: the tray references and
 `rack-tray-layout.json`, `compute-tray-gb200/gb300.blend` and `public/models/compute-tray-gb200/gb300.glb` regenerated as
 above.
+
+## Vera Rubin tray (10/31/2026)
+
+The two Vera Rubin rows the audit left open (`Docs/audit/tray.md` section 3, "CPU memory (SOCAMM)" and "BlueField-4
+position"; item 4 in the open list above). Sources, read 10/31/2026 with the figures enlarged at their native size:
+
+| Key | Source |
+|---|---|
+| VR | NVIDIA, "Inside the NVIDIA Vera Rubin Platform: Six New Chips, One AI Supercomputer" (01/05/2026), https://developer.nvidia.com/blog/inside-the-nvidia-rubin-platform-six-new-chips-one-ai-supercomputer/ (`nvidia-vera-rubin-system-blog`): Figure 17 "Vera Rubin superchip" (`image9.png`, 1232 x 726 px), Figure 18 "Vera Rubin NVL72 compute tray" (`Figure-18.png`, 1630 x 780 px), Figure 19 "ConnectX-9 and BlueField-4 modules" |
+| THW | Tom's Hardware, "Nvidia reveals Vera Rubin Superchip for the first time ... and 8 SOCAMM modules" (10/29/2025) (`tomshardware-vera-rubin-superchip`) |
+| CAMM | Wikipedia, "CAMM (memory module)": SOCAMM2 "approximately 90mm long, 14mm wide" (`wikipedia-camm-socamm2`), a scale bar only |
+
+Positions are in the drawing's own units (10 cm per unit; z from the rear at -4.5 to the front at +4.5, x across).
+
+| Item | Old | New | Source (where in it) |
+|---|---|---|---|
+| SOCAMM modules | 2 per Vera: one wide module each side, 30 x 105 mm, 4 packages, 3 screws | 8 per Vera: 4 narrow modules side by side on each side, each 13 x 90 mm running along the board at a 14 mm pitch, 2.5 mm from Vera's package; 4 packages along each module | VR Fig. 17, label "LPDDR5X SOCAMM": four strips on each side of Vera, each four packages long; THW headline "8 SOCAMM modules"; CAMM for the size |
+| SOCAMM fasteners | 2 screws at one end, 1 at the other | a captive screw at each end on Vera's side and one at mid-length (between the second and third package) on the far side, a small part beside each | VR Fig. 17 enlarged: screw rings at both ends and at mid-length on alternating sides of each strip |
+| LPDDR5X power glow | 8 tiles per Vera | 32 tiles per Vera, one per package at 2 W (`PART_W.superchip.lpddr`); Vera's own tile is the CPU figure less those 64 W | follows the drawing |
+| BlueField-4 | front-row center at z 2.85, on an 85 x 215 mm board between the ConnectX-9 boards; 66 x 75 mm package, 76 x 165 mm plate | mid-tray center, one bay behind the front row: its own 85 x 93 mm module at z 1.40-2.33, just ahead of the midplane's connector housings (z 1.31); 64 x 64 mm package, 76 x 80 mm plate; the `dpu` data pin, its power-glow tile and its heat streams moved with it | VR Fig. 18, "BlueField-4 DPU" at mid-tray center, behind the front row |
+| Front-row center | the BlueField-4 module | a plain module, 85 x 150 mm at z 2.42-3.92, under an aluminum cover plate (66 x 100 mm) on four standoffs, with a connector on its front edge; nothing drawn under the cover, and no coolant, heat or data of its own | VR Fig. 18: a plate-covered module between the two ConnectX-9 modules, not labeled |
+| Front-group coolant | NIC row supply at z 1.75, crossing where the BlueField-4 now sits | the two NIC plates and the BlueField-4 share a supply just ahead of the midplane (z 1.38) and the return along the front (z 3.95); the BlueField-4's return branch runs forward over the front module | drawing fix |
+| BlueField-4 flows | 12 V from the midplane to z 2.85; a SerDes path in the air at 28 mm from z 3.3 to the front | 12 V from the midplane to its new place; its SerDes path leaves the package's front edge, runs on its board and on the front module's board beside the cover, and ends in a front service socket (an `audit` box for the socket) | route representative |
+| Cards | LPDDR5X: "SOCAMM memory modules", no count; BlueField DPU: count, speed and role | LPDDR5X body "eight per CPU, four on each side"; rows "Modules per CPU: 8 SOCAMM, 4 on each side of Vera" (spec, VR Fig. 17 and THW) and "Module size, as drawn" (assumption `tray-mechanical-detail`, CAMM). BlueField DPU (data layer): "Where, as drawn: mid-tray center, one bay behind the front row" (VR Fig. 18). NICs card (tray): "Front row", "BlueField-4" (VR Fig. 18) and "Front-center module, as drawn" (assumption) | as listed |
+| Evidence | `rubin-c2c-lpddr`: "exact module placement" representative | module count and placement follow VR Fig. 17; capacity per module, package and screw layout and exact size representative | VR Fig. 17 |
+
+Left representative, and why:
+
+- **Module width.** SOCAMM2 is about 14 mm wide, and NVIDIA's photo puts the strips at about 15 mm pitch. They are drawn
+  13 mm wide at a 14 mm pitch because the drawn superchip board is 202 mm wide around a 75 mm Vera package; at full size
+  the outer strips would reach the board's edge rails. The figure's own proportions suggest a board about 215 mm wide.
+- **Package size, screw positions and the small parts** follow the figure's appearance, not a drawing.
+- **The ConnectX-9 boards** keep their audited place and size (x ±1.35, z 1.78 to 3.93), so they reach back alongside
+  the BlueField-4's bay. Figure 18 shows the ConnectX-9 chips in the front row and the mid bay's two side halves holding
+  unlabeled boards; Figure 19 shows the SuperNIC as one long board, which is how the drawing reads it. Moving the
+  ConnectX-9 packages forward would move their audited data paths; not done here.
+- **What is under the front-center module's cover** is not named by NVIDIA; it is drawn as a plain cover.
+- **The front-center I/O** stays the four service sockets (audit row "Front center I/O", representative).
+
+Board atlas (`tray-pcb.js rubinLayout`): the sixteen SOCAMM footprints are module keep-outs, the BlueField-4 package and
+board moved, the front module's board added, and the edge mounting hole beside Vera moved from z -0.2 to 0.1 to clear the
+outer strip's end. The layout's plain numbers now live in `src/scenes/rubin-tray-layout.js` (like `nvl-tray-layout.js`),
+read by `tray-rubin.js`, `tray-pcb.js` and, through `rack-tray-layout.json` (`rubin.bays` added), by `build-compute.py`,
+whose Rubin bay rails, latches and plate bosses now come from that file instead of typed positions.
+
+Tests: `compute-blender.test.ts` adds "Vera carries eight SOCAMM modules, four on each side, four packages each, in the
+shipped tray" (8 per CPU, 4 a side at the pitch, inside the board and clear of Vera, a package top in the shipped GLB under
+each of the 64 packages, 64 power tiles) and "the BlueField-4 sits at mid-tray center, one bay behind the front row" (bay
+order against the front module and the midplane, its package and the front module's cover in the shipped GLB, nothing left
+at the old spot, the power tile, data pin, coolant branches, 12 V feed and its lanes into a service socket);
+`rack-tray-match.test.ts` checks the `rubin.bays` hand-off and that `build-compute.py` reads it and the plates. The flow
+gate (`tools/flows.mjs`, tray, Rubin) finds 0 defects in 224 flows.
+
+Assets regenerated: `tools/blender/references/tray-rubin.glb` and `rack-tray-layout.json`;
+`public/models/compute-tray-rubin.glb` (Blender `build-compute.py -- tray rubin`, then `npm run models:compress`);
+`compute-tray-rubin.blend` re-saved. The rack references came out byte-identical, so the rack models were not rebuilt (the
+rack's pulled tray is the tray GLB). The compute models' cache key moved to `?v=r9rubin`.

@@ -396,6 +396,72 @@ it('Rubin NIC PCIe starts at Vera; electrical SerDes reaches the optical cages',
  expect(b.dataFlows.filter((f:any)=>f.rubinNicOutput).every((f:any)=>f.cls==='serdes')).toBe(true);
 });
 
+// NVIDIA, "Inside the NVIDIA Vera Rubin Platform" (01/05/2026), Figure 17 "LPDDR5X SOCAMM": four modules on each side of Vera,
+// eight per CPU (Tom's Hardware 10/29/2025: "8 SOCAMM modules"), each a narrow strip of four packages. The site drew two
+// wide modules per CPU until 10/31/2026.
+it('Vera carries eight SOCAMM modules, four on each side, four packages each, in the shipped tray',async()=>{
+ const R:any=await import('./tray-rubin.js'),S=R.RUBIN_SOCAMM,b=wrappers[1].build(options('rubin'));
+ expect(b.scene.userData.computeGeneration).toMatchObject({memoryModules:'SOCAMM LPDDR5X',socammPerCpu:8,lpddrPerCpu:32});
+ // a SOCAMM2-size strip (about 14 x 90 mm) along the board, side by side at about 15 mm pitch
+ expect(S.len).toBeCloseTo(.9,9);expect(S.w).toBeGreaterThanOrEqual(.12);expect(S.w).toBeLessThanOrEqual(.14);expect(S.pitch).toBeLessThanOrEqual(.15);
+ expect(S.pkg.z).toHaveLength(4);expect(S.screwZ[0]).toBeCloseTo(-S.screwZ[2],9);
+ const hardware=b.scene.getObjectByName('Blender complete tray hardware');hardware.updateMatrixWorld(true);
+ const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
+ R.RUBIN_CPU.forEach(([cx,cz]:number[],cpu:number)=>{
+  const mods=R.RUBIN_SOCAMM_AT.filter((m:any)=>m.cpu===cpu);
+  expect(mods).toHaveLength(8);
+  for(const side of [-1,1]){
+   const xs=mods.filter((m:any)=>m.side===side).map((m:any)=>m.x).sort((a:number,c:number)=>a-c);
+   expect(xs).toHaveLength(4);
+   for(let k=1;k<4;k++)expect(xs[k]-xs[k-1]).toBeCloseTo(S.pitch,9);
+   // beside Vera's package, inside its 2.02-wide board and 2 cm clear of its edges (the Blender service rails)
+   for(const x of xs){expect(Math.abs(x-cx)-S.w/2).toBeGreaterThan(S.cpuW/2);expect(Math.abs(x-cx)+S.w/2).toBeLessThan(1.01-.02);}
+  }
+  // every package is in the shipped Blender tray: a top face at the package height under each one
+  for(const m of mods)for(const pz of S.pkg.z){
+   ray.set(new THREE.Vector3(m.x,2,cz+pz),down);
+   expect(ray.intersectObject(hardware,true).some((h:any)=>Math.abs(h.point.y-.174)<.004),`SOCAMM package at x ${m.x.toFixed(3)} z ${(cz+pz).toFixed(3)}`).toBe(true);
+  }
+ });
+ // the power layer draws each of the 2 x 8 x 4 packages on its module
+ const lp=b.powerDraw.filter((p:any)=>p.part==='lpddr');
+ expect(lp).toHaveLength(64);
+ for(const p of lp)expect(R.RUBIN_SOCAMM_AT.some((m:any)=>Math.abs(p.at[0]-m.x)<1e-9&&Math.abs(p.at[2]-m.z)<S.len/2)).toBe(true);
+}, 60000);
+
+// The same blog, Figure 18: the one "BlueField-4 DPU" at mid-tray center, one bay behind the front row (two ConnectX-9
+// modules and a plate-covered center module). The site drew it in the front row's center until 10/31/2026.
+it('the BlueField-4 sits at mid-tray center, one bay behind the front row, and its flows, glow and pin follow it',async()=>{
+ const R:any=await import('./tray-rubin.js'),{dpu:D,front:F}=R.RUBIN_CENTER_BAYS,b=wrappers[1].build(options('rubin'));
+ const plate=R.RUBIN_COLD_PLATES.find((p:any)=>p.kind==='dpu');
+ expect([plate.x,plate.z]).toEqual(R.RUBIN_DPU);expect([D.x,D.z]).toEqual(R.RUBIN_DPU);expect(F.x).toBe(0);
+ // the front row: the NIC boards (2.15 deep) and the plate-covered center module end together at the front
+ for(const [,z] of R.RUBIN_NIC)expect(z+2.15/2).toBeCloseTo(F.z+F.d/2,2);
+ // one bay back: the BlueField-4's bay ends before the front-center module's begins and starts ahead of the midplane's
+ // front connector housings (z 1.31); its package and plate are wholly behind the front-center module
+ expect(D.z+D.d/2).toBeLessThan(F.z-F.d/2);expect(D.z-D.d/2).toBeGreaterThan(1.31);
+ expect(plate.z+plate.d/2).toBeLessThan(F.z-F.d/2);expect(D.z+D.pkg/2).toBeLessThan(F.z-F.d/2);
+ // and behind the front row's centre line, the NIC packages' midpoint
+ for(const [,z] of R.RUBIN_NIC)expect(D.z).toBeLessThan(z-.5);
+ // the shipped tray: the BlueField-4 package top under its plate, and the front module's cover in the front row
+ const hardware=b.scene.getObjectByName('Blender complete tray hardware');hardware.updateMatrixWorld(true);
+ const ray=new THREE.Raycaster(),hitsAt=(x:number,z:number)=>{ray.set(new THREE.Vector3(x,2,z),new THREE.Vector3(0,-1,0));return ray.intersectObject(hardware,true).map((h:any)=>h.point.y);};
+ expect(hitsAt(D.x+.1,D.z+.1).some(y=>Math.abs(y-.1975)<.004),'BlueField-4 package top').toBe(true);
+ expect(hitsAt(F.x+.2,F.cover.z).some(y=>Math.abs(y-(F.cover.y+.007))<.004),'front-center module cover').toBe(true);
+ expect(hitsAt(0,2.85).some(y=>Math.abs(y-.1975)<.004),'nothing left at the old front-row position').toBe(false);
+ // power glow, data pin and heat streams at the new position
+ const pd=b.powerDraw.find((p:any)=>p.id==='dpu');expect(pd.at[0]).toBeCloseTo(D.x,9);expect(pd.at[2]).toBeCloseTo(D.z,9);
+ expect(b.dataHotspots.dpu.pos[0]).toBeCloseTo(D.x,9);expect(b.dataHotspots.dpu.pos[2]).toBeCloseTo(D.z,9);
+ const heat=b.heatFlows.filter((f:any)=>f.heat?.source===`branch-${D.x}-${D.z}`);expect(heat).toHaveLength(2);
+ expect(heat.map((f:any)=>f.path.getPoint(0).x)).toEqual([D.x,D.x]);
+ // its 12 V feed ends on it, and its network lanes run from its package to a front service socket
+ expect(b.flows.some((f:any)=>f.cls==='bus12'&&Math.abs(f.path.getPoint(1).x-D.x)<1e-9&&Math.abs(f.path.getPoint(1).z-D.z)<1e-9)).toBe(true);
+ const lanes=b.dataFlows.filter((f:any)=>f.rubinDpuOutput);expect(lanes).toHaveLength(1);
+ const [s,e]=[lanes[0].path.getPoint(0),lanes[0].path.getPoint(1)],io=R.RUBIN_FRONT.serviceIo;
+ expect(Math.abs(s.x-D.x)).toBeLessThan(D.pkg/2);expect(Math.abs(s.z-D.z)).toBeLessThan(D.pkg/2);
+ expect(io.x.some((x:number)=>Math.abs(e.x-x)<io.w/2)).toBe(true);expect(Math.abs(e.z-io.z)).toBeLessThan(io.d/2);
+}, 60000);
+
 it('rack optics seat on compute units, retain generation port counts and terminate their patch leads',()=>{
  for(const id of ids){
   const b=wrappers[0].build(options(id)),info=b.scene.userData.rackOptics;

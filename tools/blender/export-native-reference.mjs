@@ -142,7 +142,7 @@ if (process.argv.includes('--compute')) {
         rowY: Object.fromEntries(['gb200', 'gb300', 'rubin'].map(a => [a, L.LAYOUT.map((_, i) => L.trayY(i, a))])), usedTop: Object.fromEntries(['gb200', 'gb300', 'rubin'].map(a => [a, L.usedTop(a)])) },
       nvl: { tray: T.NVL_TRAY, boardX: T.NVL_BOARD_X, board: T.NVL_BOARD, gpus: T.NVL_GPU, cpus: T.NVL_CPU, nics: T.NVL_NIC, lpddr: T.NVL_LPDDR, plates: K.NVL_COLD_PLATES,
         fans: T.NVL_FANS, rotors: T.NVL_FAN_ROTORS, manifold: T.NVL_MANIFOLD, pdb: T.NVL_PDB, front: T.NVL_FRONT, rear: T.NVL_REAR },
-      rubin: { plates: R.RUBIN_COLD_PLATES, front: R.RUBIN_FRONT, rear: R.RUBIN_REAR, nic: R.RUBIN_NIC, dpu: R.RUBIN_DPU },
+      rubin: { plates: R.RUBIN_COLD_PLATES, front: R.RUBIN_FRONT, rear: R.RUBIN_REAR, nic: R.RUBIN_NIC, dpu: R.RUBIN_DPU, bays: R.RUBIN_CENTER_BAYS },
       h100: { cageX: G.DGX.cageX, cageY: G.DGX.cageY, storageX: G.DGX.storageX, storageDY: G.DGX.storageDY, cardY: G.DGX.cardY, driveX: G.DGX.driveX, driveY: G.DGX.driveY } }, null, 1));
     // The GPU package, once: the same descriptor chip.js, tray.js and tray-rubin.js build from, for build-compute.py
     // (stiffener ring and fiducials). gpu-package.test.ts keeps this file in step with the module.

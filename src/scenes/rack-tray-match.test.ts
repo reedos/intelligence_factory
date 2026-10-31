@@ -240,6 +240,8 @@ describe('the Blender hand-off carries the tray front, rear and OSFP envelope', 
     expect(j.nvl.rear).toEqual(plain(tray.NVL_REAR));
     expect(j.rubin.front).toEqual(plain(trayRubin.RUBIN_FRONT));
     expect(j.rubin.rear).toEqual(plain(trayRubin.RUBIN_REAR));
+    // Rubin's center bays (the BlueField-4 one bay behind the front row, the plate-covered front module) and plates, for build-compute.py
+    expect(j.rubin.bays).toEqual(plain(trayRubin.RUBIN_CENTER_BAYS)); expect(j.rubin.dpu).toEqual(trayRubin.RUBIN_DPU);
     expect(j.osfp).toEqual(plain(osfp.OSFP_U));
     expect(j.qsfp).toEqual(plain(osfp.QSFP_U));
     expect(j.modulePorts).toEqual({ h100: 2, gb200: 1, gb300: 1, rubin: 1 });
@@ -253,7 +255,7 @@ describe('the Blender hand-off carries the tray front, rear and OSFP envelope', 
   it('the Blender scripts read those keys instead of re-typing the front', async () => {
     // @ts-ignore vite ?raw imports
     const [build, hero, insp] = await Promise.all([import('../../tools/blender/build-compute.py?raw'), import('../../tools/blender/compute-hero-detail.py?raw'), import('../../tools/blender/rack-inspection-detail.py?raw')]);
-    expect(build.default).toMatch(/\['bezelX'\]/); expect(build.default).toMatch(/\['rubin'\]\['front'\]/); expect(build.default).toMatch(/\['h100'\]\['cageX'\]/);
+    expect(build.default).toMatch(/\['bezelX'\]/); expect(build.default).toMatch(/\['rubin'\]\['front'\]/); expect(build.default).toMatch(/\['rubin'\]\['bays'\]/); expect(build.default).toMatch(/\['rubin'\]\['plates'\]/); expect(build.default).toMatch(/\['h100'\]\['cageX'\]/);
     expect(hero.default).toMatch(/\['drives'\]/); expect(hero.default).toMatch(/\['cageX'\]/); expect(hero.default).toMatch(/\['dpuX'\]/);
     // the pulled tray is no longer authored here at all (compute-blender.js seats the tray level's own GLB): the rack script keeps only
     // the slide rails, at the frame rack.js reports, with no retyped tray position or tray part left
