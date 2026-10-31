@@ -187,7 +187,7 @@ function legends(M) {
       M.halls > 1 ? [['dci', 'Long-haul fiber'], ['eth', 'Hall to hall']] : [['dci', 'Long-haul fiber']],
       [['eth', `Scale-out, ${speed} optical`]],
       nvl ? [['nvl', 'Scale-up, NVLink copper'], ['eth', 'Scale-out, optical']] : [['nvl', 'NVLink, inside one server'], ['eth', 'Scale-out, optical']],
-      nvl ? [['nvl', 'NVLink'], ['c2c', 'NVLink-C2C'], ['eth', 'To the NIC and optics']] : [['nvl', 'NVLink'], ['pcie', 'PCIe'], ['eth', 'To the optics']],
+      nvl ? [['nvl', 'NVLink'], ['c2c', 'NVLink-C2C'], ['pcie', M.accel.id === 'rubin' ? 'PCIe' : 'PCIe: NICs, DPUs, drives'], ['eth', 'To the NIC and optics']] : [['nvl', 'NVLink'], ['pcie', 'PCIe'], ['eth', 'To the optics']],
       M.accel.dies > 1 ? [['hbm', 'HBM'], ['hbi', 'Die to die'], ['nvl', 'NVLink out']] : [['hbm', 'HBM'], ['nvl', 'NVLink out']],
       [['eth', 'Electrical, copper'], ['tx', 'Light out, transmit'], ['rx', 'Light in, receive'], ['cw', 'Laser light, no data']],
       [['eth', 'Electrical, copper'], ['tx', 'Light out, transmit'], ['rx', 'Light in, receive'], ['cw', 'Laser light, no data']],

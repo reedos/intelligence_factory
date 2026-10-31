@@ -151,3 +151,33 @@ Assets regenerated: `tools/blender/references/tray-gb200.glb`, `tray-gb300.glb`,
 rack, H100 and Rubin references came out byte-identical, so those models were not rebuilt (the rack's pulled tray is the
 tray GLB, seated at runtime), and the chip level does not draw the tray. The compute models' cache key moved to
 `?v=r7front`.
+
+### Drive and host links, after the block diagrams (10/31/2026)
+
+Reed asked whether cables should carry data inside the tray. They should, and NVIDIA says what they join: the hardware
+page's figures "DGX GB200 Compute Tray - Block diagram" and "DGX GB300 Compute Tray - Block diagram" (DGXGB,
+`_images/hardware-compute-tray-block-diagram.png`, `-gb300.png`, read 10/31/2026 at 1579 x 1117 and 1185 x 912 px). GB200:
+each Grace has two ConnectX-7 on PCIe, a BlueField-3 on PCIe and, beside the BlueField-3, E1.S drives (two drawn) on PCIe to
+it; the M.2 hangs off CPU 1; the GPUs reach the CPUs over C2C. GB300: each Grace has two ConnectX-8 on PCIe and an E1.S drive
+on PCIe to each ConnectX-8 (the CX-8 carries a PCIe switch); the one BlueField-3 and the M.2 hang off CPU 1. The front half
+fill above had run the four drive cables to connectors at the superchip boards' front edges, which no block diagram shows.
+
+| Item | Was (0c10394) | Now | Source |
+|---|---|---|---|
+| E1.S drive cables | from the backplane housing back through the fan row's center channel to connectors at the superchip boards' front edges | GB200: from the housing out over each I/O module's low inner wall to two connectors on the rear edge of that side's BlueField-3 card (drives 0 and 1 on the left card, 2 and 3 on the right). GB300: back over the PDB and through the center channel, as before, to a connector on the CX8 IO board beside each ConnectX-8 (drive k on CX-8 k) | DGXGB block diagrams (endpoints); routes drawn (`tray-front-fill`) |
+| BlueField-3 host link | not drawn: the cards had no host connection | a cable from a connector on each card's outer rear corner, back along the module's outer side, over its rear wall and through the fan row's side channel above the NIC cables, to a connector at its superchip board's front edge (GB300: the right card, on CPU 1) | DGXGB block diagrams (BlueField-3 on PCIe to its CPU); route drawn |
+| Board-edge connectors | three per board (two drives, the BMC) | the BMC's on each board and one per BlueField-3 host (`NVL_FRONT.edgeConn`); the board atlas follows | as above |
+| Data layer | no storage path; the BlueField-3 path only from its chip to its QSFP112 cages | a PCIe path per drive out of the drive, through the backplane and housing connector, along its cable to the BlueField-3 (GB200) or ConnectX-8 (GB300) chip, and a PCIe path per BlueField-3 from Grace's front edge (inner layer) through the board-edge connector and the host cable to the card's chip, each with `audit` boxes for the connectors and boards it passes through; the NVL tray's data legend now lists PCIe | DGXGB block diagrams |
+| Card standoffs | under the card's rear edge (z 2.23); cage-board holes at z 2.20 | z 2.62 and 2.42, clear of the new connectors on the card's rear edge | drawing fix |
+| ConnectX card (data layer) | "allowing communication with other racks without passing through the CPU" | each NIC's PCIe link lands on a Grace, two per CPU, and the GPUs reach that CPU over NVLink-C2C; GPUDirect RDMA moves data between GPU memory and the network without staging it in CPU memory. New rows: "Host link" (PCIe to Grace, two NICs per CPU) and on GB300 "Behind each ConnectX-8" (one E1.S drive) | DGXGB block diagrams |
+| BlueField DPU card (data layer), NICs card (tray) | no attachment rows | "Links in the tray" (GB200: PCIe to its Grace, two drives behind each; GB300: PCIe to CPU 1, the drives behind the ConnectX-8s) and "E1.S drives attach to" | DGXGB block diagrams |
+
+Checked, unchanged: the drawing's NIC host links (`NVL_NIC_LINK`, out of each Grace's front edge to a board-to-board
+connector behind the NIC's mezzanine or IO board) and their data flows (Grace to NIC) already match the block diagrams, two
+NICs per CPU, on both generations. Left representative: the cable routes, the connectors' positions on the cards and IO
+boards (NVIDIA's diagrams give the links, not where the connectors sit), and which of a side's two drives takes which
+connector. Tests: `tray-front-fill.test.ts` adds that each drive's cable and storage flow end at a BlueField-3 (GB200, two
+per card) or a ConnectX-8 (GB300, one each), that every board-edge connector is the BMC's or a BlueField-3 host's, and that
+each BlueField-3 host link and each NIC's PCIe start at a Grace on its side. Assets: the tray references and
+`rack-tray-layout.json`, `compute-tray-gb200/gb300.blend` and `public/models/compute-tray-gb200/gb300.glb` regenerated as
+above.

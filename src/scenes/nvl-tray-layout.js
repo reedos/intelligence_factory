@@ -88,13 +88,32 @@ export const NVL_BMC = { x: -0.68, z: 1.33, w: 0.28, d: 1.1 };
 //   bpHousing  the sheet-metal housing over the E1.S backplane's rear, between the cage and the PDB
 //   driveConn  the four drive cable connectors (one per fitted drive) on the housing's rear face, a light plug in each
 //   auxBoard   a small board right of the housing's rear (NVIDIA does not label it)
+// The links the cables carry (NVIDIA's block diagrams, "DGX GB200 Compute Tray - Block diagram" and "DGX GB300 Compute Tray -
+// Block diagram", 10/31/2026): the E1.S drives on PCIe to the BlueField-3s on GB200 (two drives drawn beside each), to the
+// ConnectX-8s on GB300 (one each; the CX-8 carries a PCIe switch); each BlueField-3 and each ConnectX on PCIe to a Grace.
+//   storage    per fitted drive: where its PCIe goes (to 'dpu' or 'nic', index) and where its cable lands (land: [x, z]): GB200 a
+//              connector on its BlueField-3 card's rear edge, toward the center (lane 0 or 1 keeps a card's two cables apart),
+//              GB300 a connector on its CX8 IO board beside the chip, toward the board's center
+//   dpuHost    per BlueField-3, its host cable: from a connector on the card's rear edge, outer side (card: [x, z]), to a
+//              connector at its superchip board's front edge (edge: x)
+//   edgeConn   the cable connectors at the superchip boards' front edges, beside the 12 V lugs (z): the BMC's two and the
+//              BlueField-3 hosts'
 const BAY_X = 1.5, BAY = { osfp: [-0.39, 0.07], qsfp: [0.04, 0.25], dpuRj45: -0.33, inband: 0.43 };
-function nvlFront(dpuBays, risers) {
+function nvlFront(dpuBays, risers, drivesTo) {
   const ZF = NVL_ZF, dpuX = dpuBays.map(s => s * BAY_X), bays = [-BAY_X, BAY_X];
   const drives = { x: Array.from({ length: 8 }, (_, i) => -0.71 + i * 0.155), fitted: [0, 2, 4, 6], w: 0.14, h: 0.315, d: 1.115, y: NVL_FLOOR_Y + 0.17, z: ZF - 0.03 - 0.5575, pitch: 0.155 };
   drives.x = drives.x.map(x => +x.toFixed(4));
   const cageX = [-1, 1].flatMap(s => BAY.osfp.map(o => +(s * BAY_X + o).toFixed(4)));
   const backplaneZ = +(drives.z - drives.d / 2 - 0.05).toFixed(4);
+  const dpuCard = { z0: +(ZF - 1.71).toFixed(4), z1: +(ZF - 0.03).toFixed(4), w: 1.11, y: 0.215 }, landZ = +(dpuCard.z0 + 0.06).toFixed(4);
+  // GB200: drives 0, 1 (left of the cage) on the left BlueField-3, 2, 3 on the right; the drive nearer its card takes the
+  // inner connector and the front lane. GB300: drive k on ConnectX-8 k, left to right.
+  const storage = drives.fitted.map((_, k) => {
+    if (drivesTo === 'dpu') { const d = k < 2 ? 0 : 1, x = dpuX[d], s = Math.sign(x), far = k === 1 || k === 2; return { to: 'dpu', index: d, land: [+(x - s * (far ? 0.425 : 0.51)).toFixed(4), landZ], lane: far ? 1 : 0 }; }
+    const [nx, nz] = NVL_NIC[k], bx = NVL_BOARD_X[nx < 0 ? 0 : 1];
+    return { to: 'nic', index: k, land: [+(nx + Math.sign(bx - nx) * 0.21).toFixed(4), +(nz - 0.02).toFixed(4)], lane: 0 };
+  });
+  const dpuHost = dpuX.map(x => ({ card: [+(x + Math.sign(x) * 0.45).toFixed(4), +(landZ - 0.01).toFixed(4)], edge: Math.sign(x) * 0.3 }));
   return {
     drives, dpuX, bays,
     cageX, cageY: 0.12, cageZ: ZF - 0.28, mouthZ: ZF - 0.03,
@@ -107,16 +126,17 @@ function nvlFront(dpuBays, risers) {
     io: { z0: 0.62, z1: +(ZF - 0.03).toFixed(4), w: 1.26, wallH: 0.376, lowH: 0.2, outerH: 0.27, rearH: 0.12 },
     cageBoard: { z0: 2.15, z1: +(ZF - 0.05).toFixed(4), w: 1.2 },
     riser: risers ? { x: bays.map(bx => +(bx + (BAY.osfp[0] + BAY.osfp[1]) / 2).toFixed(4)), z: 1.21, w: 0.8, d: 0.46, y: 0.1, connZ: 1.02, flyZ: 1.4, bracket: { z0: 0.86, z1: 1.54, w: 0.9 } } : null,
-    dpuCard: { z0: +(ZF - 1.71).toFixed(4), z1: +(ZF - 0.03).toFixed(4), w: 1.11, y: 0.215 },
+    dpuCard,
     dpuSink: { dx: -0.1, z: +(ZF - 1.4).toFixed(4), w: 0.5, d: 0.55 },
     cover: { z0: 2.64, z1: +(ZF - 0.045).toFixed(4), w: 4.16, y: 0.412, t: 0.012 },
     bpHousing: { z0: 2.43, z1: +(backplaneZ - 0.01).toFixed(4) },
     driveConn: { x: drives.fitted.map(b => drives.x[b]), z: 2.38, y: NVL_FLOOR_Y + 0.12 },
     auxBoard: { x: 0.6, z: 2.17, w: 0.26, d: 0.48 },
-    backplaneZ,
+    backplaneZ, storage, dpuHost,
+    edgeConn: { z: NVL_PDB.lugZ, x: [-0.46, 0.46, ...dpuHost.map(h => h.edge)], role: ['BMC', 'BMC', ...dpuHost.map(() => 'BlueField-3 host')] },
   };
 }
-export const NVL_FRONT = { gb200: nvlFront([-1, 1], true), gb300: nvlFront([1], false) };
+export const NVL_FRONT = { gb200: nvlFront([-1, 1], true, 'dpu'), gb300: nvlFront([1], false, 'nic') };
 // Rear: one NVLink connector behind each GPU (SemiAnalysis: each GPU to its own Paladin HD connector), the busbar clip at the
 // center, and two quick disconnects at the rear corners: the cold inlet on the left, the hot outlet on the right (NVIDIA's top
 // view: "Cold water inlet", "Hot water outlet"). The rack's two corner manifolds mate with them.

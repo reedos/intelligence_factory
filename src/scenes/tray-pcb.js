@@ -114,14 +114,16 @@ function nvlLayout(accel) {
     for (const z of [-3.55, -2.2, -1.45]) L.holes.push([sx * 1.95, z, 0.02]);            // edge holes on the outboard edges
     for (const z of [-2.2, -1.9, -1.6, -1.3, -1.0]) L.tps.push([sx * 0.14, z, sx]);
   }
-  // the cable connectors at each board's front edge, beside the 12 V lugs (tray.js): the E1.S drives' and the BMC's
-  for (const s of [-1, 1]) for (const x of [0.22, 0.34, 0.46]) part(L, x < 0.4 ? 'drive cable connector' : 'BMC cable connector', s * x, NVL_PDB.lugZ, 0.1, 0.05);
+  // the cable connectors at each board's front edge, beside the 12 V lugs (nvl-tray-layout.js edgeConn): the BMC's and the
+  // BlueField-3 hosts'
+  const EC = NVL_FRONT[accel].edgeConn;
+  EC.x.forEach((x, i) => part(L, `${EC.role[i]} cable connector`, x, EC.z, 0.1, 0.05));
   // the front half (nvl-tray-layout.js NVL_FRONT, NVL_BMC; NVIDIA's top views): each I/O module's cage board under its OSFP
   // cages, GB200's riser boards with their cable connectors, the tray BMC board beside the PDB, the console board
   const F = NVL_FRONT[accel], CB = F.cageBoard, R = F.riser;
   for (const bx of F.bays) {
     L.boards.push({ x: bx, z: (CB.z0 + CB.z1) / 2, w: CB.w, d: CB.z1 - CB.z0 });
-    for (const sx of [-1, 1]) for (const z of [CB.z0 + 0.05, CB.z1 - 0.05]) L.holes.push([bx + sx * (CB.w / 2 - 0.04), z, 0.014]);
+    for (const sx of [-1, 1]) for (const z of [CB.z0 + 0.27, CB.z1 - 0.05]) L.holes.push([bx + sx * (CB.w / 2 - 0.04), z, 0.014]);
   }
   // each BlueField-3 card over its bay's cage board (painted over it: the card is the upper deck), its chip under the sink
   // and its two standoffs
@@ -129,7 +131,10 @@ function nvlLayout(accel) {
     const DC = F.dpuCard, K = F.dpuSink;
     L.boards.push({ x, z: (DC.z0 + DC.z1) / 2, w: DC.w, d: DC.z1 - DC.z0 });
     L.pkgs.push({ x: x + K.dx, z: K.z, w: 0.36, d: 0.36, ref: 'U90', fan: 0, m: 0.01 });
-    for (const sx of [-1, 1]) L.holes.push([x + sx * 0.5, DC.z0 + 0.11, 0.012]);
+    // its drive cable connectors (GB200: two drives on each BlueField-3) and its host cable connector
+    for (const st of F.storage.filter(st => st.to === 'dpu' && F.dpuX[st.index] === x)) part(L, 'drive cable connector', st.land[0], st.land[1], 0.06, 0.06);
+    for (const h of F.dpuHost.filter(h => Math.sign(h.card[0]) === Math.sign(x))) part(L, 'host cable connector', h.card[0], h.card[1], 0.1, 0.06);
+    for (const sx of [-1, 1]) L.holes.push([x + sx * 0.5, DC.z0 + 0.5, 0.012]);
   }
   if (R) {
     R.x.forEach((rx, b) => {

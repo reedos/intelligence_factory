@@ -86,3 +86,57 @@ describe('the GB200/GB300 front half is packed, as NVIDIA\'s top views show it',
     }
   });
 });
+
+// Reed asked whether cables should carry data inside the tray (they do: DensiLink/MCIO-class twinax), and NVIDIA's block
+// diagrams ("DGX GB200 / GB300 Compute Tray - Block diagram") fix what they join: on GB200 the E1.S drives hang off the two
+// BlueField-3s, two each; on GB300 off the four ConnectX-8s, one each; each BlueField-3 and each ConnectX on PCIe to a Grace.
+// The drawing's drive cables and storage flows end there, not at the superchip boards.
+describe('the tray\'s PCIe links follow NVIDIA\'s block diagrams', () => {
+  const near = (a: number[], b: number[], eps = 1e-6) => a.every((v, i) => Math.abs(v - b[i]) < eps);
+  for (const accel of ['gb200', 'gb300']) it(`${accel}: each E1.S drive's cable and storage flow end at ${accel === 'gb200' ? 'a BlueField-3, two drives each' : 'a ConnectX-8, one drive each'}`, () => {
+    const F = L.NVL_FRONT[accel], b = tray.build(opts(accel));
+    const flows = b.dataFlows.filter((f: any) => f.storageDrive !== undefined).sort((p: any, q: any) => p.storageDrive - q.storageDrive);
+    expect(flows).toHaveLength(F.drives.fitted.length);
+    expect(F.storage.map((s: any) => s.to)).toEqual(Array(4).fill(accel === 'gb200' ? 'dpu' : 'nic'));
+    if (accel === 'gb200') expect(F.storage.map((s: any) => s.index)).toEqual([0, 0, 1, 1]);
+    else expect(F.storage.map((s: any) => s.index)).toEqual([0, 1, 2, 3]);
+    flows.forEach((f: any, k: number) => {
+      const st = F.storage[k], start = f.path.getPoint(0).toArray(), end = f.path.getPoint(1).toArray();
+      expect(f.cls).toBe('pcie');
+      expect(start[0]).toBeCloseTo(F.drives.x[F.drives.fitted[k]], 6);                               // out of its own drive
+      if (st.to === 'dpu') {
+        const x = F.dpuX[st.index];
+        expect(near(end, [x + F.dpuSink.dx, F.dpuCard.y + 0.02, F.dpuSink.z])).toBe(true);           // into the BlueField-3 chip
+        expect(Math.abs(st.land[0] - x)).toBeLessThan(F.dpuCard.w / 2);                               // the cable lands on that card
+        expect(st.land[1]).toBeGreaterThan(F.dpuCard.z0); expect(st.land[1]).toBeLessThan(F.cover.z0);
+      } else {
+        const [nx, nz] = L.NVL_NIC[st.index], bx = L.NVL_BOARD_X[nx < 0 ? 0 : 1];
+        expect(end[0]).toBeCloseTo(nx, 6); expect(end[2]).toBeCloseTo(nz, 6);                         // into the ConnectX-8
+        expect(Math.abs(st.land[0] - bx)).toBeLessThan(0.65); expect(Math.abs(st.land[1] - nz)).toBeLessThan(0.2);   // on its CX8 IO board
+      }
+    });
+    // no drive cable ends at a superchip board's edge any more: the edge connectors are the BMC's and the BlueField-3 hosts'
+    expect(F.edgeConn.role.every((r: string) => r === 'BMC' || r === 'BlueField-3 host')).toBe(true);
+  }, 30000);
+  for (const accel of ['gb200', 'gb300']) it(`${accel}: each BlueField-3's host link runs from its Grace, and each NIC's PCIe from a Grace (none bypasses the CPU)`, () => {
+    const F = L.NVL_FRONT[accel], b = tray.build(opts(accel)), cz = L.NVL_CPU[0][1];
+    const host = b.dataFlows.filter((f: any) => f.dpuHost !== undefined);
+    expect(host).toHaveLength(F.dpuX.length);
+    for (const f of host) {
+      const x = F.dpuX[f.dpuHost], start = f.path.getPoint(0).toArray(), end = f.path.getPoint(1).toArray();
+      expect(start[0]).toBeCloseTo(L.NVL_BOARD_X[x < 0 ? 0 : 1], 6); expect(start[2]).toBeCloseTo(cz + 0.25, 6);   // Grace on its side
+      expect(near(end, [x + F.dpuSink.dx, F.dpuCard.y + 0.02, F.dpuSink.z])).toBe(true);
+    }
+    if (accel === 'gb300') expect(host[0].path.getPoint(0).x).toBeGreaterThan(0);                   // the one BlueField-3 is on CPU 1
+    // the NICs' host links (NVL_NIC_LINK): out of Grace's front edge to each NIC, two per CPU
+    const nic = b.dataFlows.filter((f: any) => f.cls === 'pcie' && f.storageDrive === undefined && f.dpuHost === undefined);
+    expect(nic).toHaveLength(4);
+    L.NVL_NIC.forEach(([nx]: number[], i: number) => {
+      const f = nic.find((f: any) => Math.abs(f.path.getPoint(1).x - nx) < 1e-6);
+      expect(f, `NIC ${i}`).toBeDefined();
+      const s = f.path.getPoint(0);
+      expect(s.x).toBeCloseTo(L.NVL_NIC_LINK[i].escapeX, 6); expect(s.z).toBeCloseTo(cz + 0.25, 6);
+      expect(Math.sign(s.x)).toBe(Math.sign(nx));
+    });
+  }, 30000);
+});

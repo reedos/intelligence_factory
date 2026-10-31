@@ -910,7 +910,7 @@ function buildNVL({ quality, model }) {
     N.box(IO.w - 0.024, 0.006, 0.03, MAT.galv, bx, floorY + IO.rearH - 0.003, IO.z0 + 0.027);
     if (heavy) for (const z of [IO.z0 + 0.12, CB.z0 - 0.12, IO.z1 - 0.25]) for (const s of [-1, 1]) N.cyl(0.016, 0.01, MAT.nickel, bx + s * (IO.w / 2 - 0.06), floorY + 0.011, z, 10);   // pan screws
     S.box(CB.w, 0.012, CB.z1 - CB.z0, MAT.pcb, bx, floorY + 0.012, (CB.z0 + CB.z1) / 2);                   // the cage board
-    for (const sx of [-1, 1]) for (const z of [CB.z0 + 0.05, CB.z1 - 0.05]) N.cyl(0.014, 0.008, MAT.nickel, bx + sx * (CB.w / 2 - 0.04), floorY + 0.022, z, 8);
+    for (const sx of [-1, 1]) for (const z of [CB.z0 + 0.27, CB.z1 - 0.05]) N.cyl(0.014, 0.008, MAT.nickel, bx + sx * (CB.w / 2 - 0.04), floorY + 0.022, z, 8);
   }
   for (const x of dpuX) {
     // a green card under a bright aluminum sink, as NVIDIA's top views render it
@@ -918,7 +918,7 @@ function buildNVL({ quality, model }) {
     S.box(0.36, 0.02, 0.36, MAT.silicon, x + DSINK.dx, DCARD.y + 0.02, DSINK.z);
     S.box(DSINK.w, 0.03, DSINK.d, MAT.alu, x + DSINK.dx, DCARD.y + 0.045, DSINK.z);
     for (let f = 0; f < 9; f++) S.box(0.014, 0.13, DSINK.d - 0.02, MAT.alu, x + DSINK.dx - 0.23 + f * 0.0575, DCARD.y + 0.125, DSINK.z);
-    for (const sx of [-1, 1]) N.cyl(0.012, 0.17, MAT.nickel, x + sx * 0.5, 0.12, DCARD.z0 + 0.11, 8);   // card standoffs
+    for (const sx of [-1, 1]) N.cyl(0.012, 0.17, MAT.nickel, x + sx * 0.5, 0.12, DCARD.z0 + 0.5, 8);    // card standoffs (clear of the cable connectors on its rear edge)
     N.box(0.18, 0.012, 0.1, MAT.black, x + 0.3, DCARD.y + 0.016, DSINK.z - 0.1);                        // the card's DDR5 and BMC parts
     N.box(0.1, 0.012, 0.18, MAT.black, x + 0.3, DCARD.y + 0.016, DSINK.z + 0.16);
     statusLeds.push({ p: [x + 0.3, DCARD.y + 0.02, ZF - 0.3], color: '#e8b23d', rate: 2.4 });
@@ -1084,19 +1084,37 @@ function buildNVL({ quality, model }) {
   const bmcRear = [BM.x - 0.07, floorY + 0.06, BM.z - BM.d / 2 + 0.06], bmcFront = [BM.x - 0.07, floorY + 0.06, BM.z + BM.d / 2 - 0.06];
   tube(N, [bmcFront, [BM.x - 0.02, 0.12, BM.z + BM.d / 2 + 0.1], [0, 0.12, 2.1], [0.6, 0.11, 2.22], [0.62, 0.09, 2.85], [0.62, floorY + 0.07, 3.0]], 0.013, harness, { seg: 6 });
   S.box(0.08, 0.03, 0.05, MAT.black, 0.62, floorY + 0.073, 3.02);
-  const edgeConn = [];   // connectors on each superchip board's front edge: [x, cable]
-  for (const s of [-1, 1]) {
-    tube(N, [bmcRear, [BM.x + 0.05, 0.26, 0.68], [s * 0.05, 0.38, 0.5], [s * 0.05, 0.38, -0.14], [s * 0.46, 0.2, -0.46], [s * 0.46, floorY + 0.07, P.lugZ + 0.02]], 0.012, harness, { seg: 6 });
-    edgeConn.push(s * 0.46);
-  }
-  // The E1.S drives' cables: from the backplane connectors back over the PDB (between its converters, over the 48 V input
-  // block), through the fan row's center channel above the power cables, to connectors at each superchip board's front edge.
-  const driveXc = [-0.11, -0.07, 0.26, 0.31], driveXch = [-0.14, -0.09, 0.09, 0.14], driveXe = [-0.34, -0.22, 0.22, 0.34];
-  DCN.x.forEach((x, k) => {
-    tube(N, [[x, DCN.y + 0.005, DCN.z - 0.1], [x, 0.22, DCN.z - 0.3], [driveXc[k], 0.3, P.inZ + 0.15], [driveXc[k], 0.31, pdbRear + 0.1], [driveXch[k], 0.32, 0.4], [driveXch[k], 0.32, -0.12], [driveXe[k], 0.2, -0.45], [driveXe[k], floorY + 0.07, P.lugZ + 0.02]], 0.016, densi, { seg: 6 });
-    edgeConn.push(driveXe[k]);
+  for (const s of [-1, 1]) tube(N, [bmcRear, [BM.x + 0.05, 0.26, 0.68], [s * 0.05, 0.38, 0.5], [s * 0.05, 0.38, -0.14], [s * 0.46, 0.2, -0.46], [s * 0.46, floorY + 0.07, P.lugZ + 0.02]], 0.012, harness, { seg: 6 });
+  // The E1.S drives' cables, to where NVIDIA's block diagrams put the drives' PCIe (nvl-tray-layout.js storage): GB200, two on
+  // each BlueField-3: back from the backplane connectors behind the housing, out over the I/O module's low inner wall to two
+  // connectors on the card's rear edge. GB300, one on each ConnectX-8: back over the PDB (between its converters, over the
+  // 48 V input block), through the fan row's center channel above the power cables, to a connector on the CX8 IO board beside
+  // the chip. The routes are drawn after the top views, not a cabling plan (assumption tray-front-fill).
+  const driveXc = [-0.11, -0.07, 0.26, 0.31], driveXch = [-0.14, -0.09, 0.09, 0.14];
+  const driveLand = st => st.to === 'dpu' ? [st.land[0], DCARD.y + 0.0275, st.land[1]] : [st.land[0], mezzY + 0.0275, st.land[1]];
+  const drivePath = k => {
+    const x = DCN.x[k], st = FRONT.storage[k], [lx, ly, lz] = driveLand(st), start = [x, DCN.y + 0.005, DCN.z - 0.1];
+    if (st.to === 'dpu') {
+      const s = Math.sign(lx), zr = lz - 0.06 - 0.05 * st.lane;
+      return [start, [x, 0.25, DCN.z - 0.2 - 0.04 * st.lane], [s * 0.8, 0.3, zr], [lx, 0.28, zr - 0.01], [lx, ly + 0.01, lz - 0.045]];
+    }
+    return [start, [x, 0.22, DCN.z - 0.3], [driveXc[k], 0.3, P.inZ + 0.15], [driveXc[k], 0.31, pdbRear + 0.1], [driveXch[k], 0.32, 0.4], [driveXch[k], 0.32, -0.12], [lx, 0.27, -0.5], [lx, 0.2, -0.8], [lx, ly + 0.01, lz + 0.04]];
+  };
+  FRONT.storage.forEach((st, k) => {
+    tube(N, drivePath(k), 0.016, densi, { seg: 6 });
+    const [lx, ly, lz] = driveLand(st);
+    S.box(st.to === 'dpu' ? 0.06 : 0.1, 0.035, 0.06, MAT.black, lx, ly, lz);                                // its connector
   });
-  for (const x of edgeConn) S.box(0.1, 0.04, 0.05, MAT.black, x, floorY + 0.04, P.lugZ);
+  // Each BlueField-3's host link (the block diagrams: PCIe to its Grace): from a connector on the card's rear edge, outer side,
+  // back along the module's outer side over the riser and the rear wall, along the gap and through the fan row's side channel
+  // above the NIC cables, to a connector at its superchip board's front edge.
+  const hostPath = h => {
+    const [hx, hz] = h.card, s = Math.sign(hx), y0 = DCARD.y + 0.0275;
+    return [[hx, y0 + 0.01, hz - 0.045], [hx, 0.27, hz - 0.15], [hx, 0.28, IO.z0 + 0.25], [hx - s * 0.1, 0.32, 0.57], [s * 0.8, 0.33, 0.56], [s * 0.72, 0.33, 0.45], [s * 0.72, 0.33, -0.15], [h.edge, 0.3, -0.5], [h.edge, floorY + 0.07, P.lugZ + 0.02]];
+  };
+  FRONT.dpuHost.forEach(h => { tube(N, hostPath(h), 0.018, densi, { seg: 6 }); S.box(0.1, 0.035, 0.06, MAT.black, h.card[0], DCARD.y + 0.0275, h.card[1]); });
+  // the connectors at each superchip board's front edge: the BMC's and the BlueField-3 hosts'
+  for (const x of FRONT.edgeConn.x) S.box(0.1, 0.04, 0.05, MAT.black, x, floorY + 0.04, FRONT.edgeConn.z);
 
   // ---------- the front cover ----------
   // NVIDIA's top views: a full-width sheet-metal cover over the front bays, from the E1.S cage's rear to the front bezel,
@@ -1175,6 +1193,9 @@ function buildNVL({ quality, model }) {
   // and along the flyover into the cage; GB300 through the OSFP board's connector and along the board's inner layers to the
   // cage; then the module seated there
   const ride = pts => pts.map(([px, py, pz]) => [px, py + 0.03, pz]);
+  // along a drawn cable's own curve (the Catmull-Rom tube() sweeps), just over it: a long cable bends well away from the
+  // straight runs between its control points
+  const alongCable = (pts, n = 40) => new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))).getPoints(n).map(v => [v.x, v.y + 0.03, v.z]);
   nicCardX.forEach((x, i) => {
     const cx = nicX[i], head = [[x, mezzY + 0.03, nicZ], ...ride(cablePath(i))];
     const pts = RS ? [...head, [cx, RS.y + 0.03, RS.connZ], [cx, RS.y + 0.03, RS.flyZ], ...ride(flyPath(i)), [cx, cageY, ZF - 0.3], [cx, cageY, ZF + 0.1]]
@@ -1182,6 +1203,27 @@ function buildNVL({ quality, model }) {
     const within = RS ? [[cx - 0.1, RS.y - 0.01, RS.connZ - 0.06, cx + 0.1, RS.y + 0.08, RS.flyZ + 0.04]] : [[cx - 0.1, floorY, CB.z0 - 0.01, cx + 0.1, floorY + 0.08, FRONT.cageZ]];
     dataFlows.push(flow(pts, 'eth', { count: 10, speed: 0.9, size: 0.03, k: 2.3, trailR: 0.01,
       audit: { within, why: RS ? 'through the riser cable connector and across the riser board to its flyover connector' : 'through the OSFP board cable connector, then on its inner layers to the cage' } }));
+  });
+  // Storage (NVIDIA's block diagrams): each fitted E1.S drive's lanes out of the drive through its backplane and housing
+  // connector, along its cable (riding just over it) to its BlueField-3 (GB200) or ConnectX-8 (GB300), and across the card or
+  // IO board to the chip. Each BlueField-3's host link: from Grace's front edge on an inner layer to the board-edge connector,
+  // along the host cable to the card and its chip. (Each ConnectX's own host link to Grace is the PCIe route above.)
+  FRONT.storage.forEach((st, k) => {
+    const x = DCN.x[k], [lx, ly, lz] = driveLand(st);
+    const chip = st.to === 'dpu' ? [dpuX[st.index] + DSINK.dx, DCARD.y + 0.02, DSINK.z] : [NVL_NIC[st.index][0], mezzY + 0.02, nicZ];
+    const end = st.to === 'dpu' ? [Math.min(lx, chip[0]) - 0.06, DCARD.y - 0.02, DCARD.z0, Math.max(lx, chip[0]) + 0.06, DCARD.y + 0.07, DSINK.z + 0.05]
+      : [Math.min(lx, chip[0]) - 0.08, mezzY - 0.02, nicZ - 0.1, Math.max(lx, chip[0]) + 0.08, mezzY + 0.07, lz + 0.05];
+    const f = flow([[x, dv.y, dv.z], [x, DCN.y, dv.z - dv.d / 2 - 0.03], ...alongCable(drivePath(k)), [lx, ly + 0.03, lz], chip], 'pcie', { count: 5, speed: 0.6, size: 0.024, k: 2.0, trailR: 0.008,
+      audit: { within: [[x - 0.08, floorY, DCN.z - 0.16, x + 0.08, floorY + 0.36, dv.z + 0.6], end], why: 'out of the drive through its backplane, housing and cable connector; at the far end through its connector and across the card or IO board to the chip' } });
+    f.storageDrive = k; dataFlows.push(f);
+  });
+  FRONT.dpuHost.forEach((h, d) => {
+    const s = Math.sign(h.edge), gx = NVL_BOARD_X[s < 0 ? 0 : 1], cz = NVL_CPU[0][1], chip = [dpuX[d] + DSINK.dx, DCARD.y + 0.02, DSINK.z];
+    const ez = FRONT.edgeConn.z, [hx, hz] = h.card;
+    const f = flow([[gx, yIn, cz + 0.25], [gx, yIn, ez - 0.12], [h.edge, yIn, ez - 0.06], [h.edge, floorY + 0.06, ez], ...alongCable(hostPath(h)).reverse(), [hx, DCARD.y + 0.03, hz], chip], 'pcie', { count: 6, speed: 0.6, size: 0.024, k: 2.0, trailR: 0.008,
+      audit: { within: [...inBoard.within, [h.edge - 0.06, floorY, ez - 0.04, h.edge + 0.06, floorY + 0.1, ez + 0.04], [Math.min(hx, chip[0]) - 0.06, DCARD.y - 0.02, DCARD.z0, Math.max(hx, chip[0]) + 0.06, DCARD.y + 0.07, DSINK.z + 0.05]],
+        why: inBoard.why + '; up through the board-edge connector; at the card through its host connector and across the card to the chip' } });
+    f.dpuHost = d; dataFlows.push(f);
   });
   // the DPU's ports: out of the chip under its sink, forward over its card to its QSFP112 cages
   for (const x of dpuX) dataFlows.push(flow([[x + DSINK.dx, 0.25, DSINK.z], [x + DSINK.dx, 0.25, ZF - 0.7], [x + 0.14, 0.33, ZF - 0.4], [x + 0.14, 0.33, ZF]], 'eth', { count: 5, speed: 0.6, size: 0.028, k: 1.6, trailR: 0.01 }));

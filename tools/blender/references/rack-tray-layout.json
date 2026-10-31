@@ -783,7 +783,76 @@
      "w": 0.26,
      "d": 0.48
     },
-    "backplaneZ": 2.635
+    "backplaneZ": 2.635,
+    "storage": [
+     {
+      "to": "dpu",
+      "index": 0,
+      "land": [
+       -0.99,
+       2.18
+      ],
+      "lane": 0
+     },
+     {
+      "to": "dpu",
+      "index": 0,
+      "land": [
+       -1.075,
+       2.18
+      ],
+      "lane": 1
+     },
+     {
+      "to": "dpu",
+      "index": 1,
+      "land": [
+       1.075,
+       2.18
+      ],
+      "lane": 1
+     },
+     {
+      "to": "dpu",
+      "index": 1,
+      "land": [
+       0.99,
+       2.18
+      ],
+      "lane": 0
+     }
+    ],
+    "dpuHost": [
+     {
+      "card": [
+       -1.95,
+       2.17
+      ],
+      "edge": -0.3
+     },
+     {
+      "card": [
+       1.95,
+       2.17
+      ],
+      "edge": 0.3
+     }
+    ],
+    "edgeConn": {
+     "z": -0.76,
+     "x": [
+      -0.46,
+      0.46,
+      -0.3,
+      0.3
+     ],
+     "role": [
+      "BMC",
+      "BMC",
+      "BlueField-3 host",
+      "BlueField-3 host"
+     ]
+    }
    },
    "gb300": {
     "drives": {
@@ -916,7 +985,67 @@
      "w": 0.26,
      "d": 0.48
     },
-    "backplaneZ": 2.635
+    "backplaneZ": 2.635,
+    "storage": [
+     {
+      "to": "nic",
+      "index": 0,
+      "land": [
+       -1.25,
+       -1.05
+      ],
+      "lane": 0
+     },
+     {
+      "to": "nic",
+      "index": 1,
+      "land": [
+       -0.79,
+       -1.05
+      ],
+      "lane": 0
+     },
+     {
+      "to": "nic",
+      "index": 2,
+      "land": [
+       0.79,
+       -1.05
+      ],
+      "lane": 0
+     },
+     {
+      "to": "nic",
+      "index": 3,
+      "land": [
+       1.25,
+       -1.05
+      ],
+      "lane": 0
+     }
+    ],
+    "dpuHost": [
+     {
+      "card": [
+       1.95,
+       2.17
+      ],
+      "edge": 0.3
+     }
+    ],
+    "edgeConn": {
+     "z": -0.76,
+     "x": [
+      -0.46,
+      0.46,
+      0.3
+     ],
+     "role": [
+      "BMC",
+      "BMC",
+      "BlueField-3 host"
+     ]
+    }
    }
   },
   "rear": {
