@@ -233,7 +233,22 @@ export function build({ quality, model }) {
     }
     if(!hasCampusTransformer()) S.slab(1.2, 2, 0.9, MAT.ansi61, mptX + 3.5, 0.8, z + 3.8);    // control cabinet
   });
-  [-172.5, -127.5].forEach(z => S.slab(16, 11, 0.6, MAT.concrete, mptX, 0, z));  // fire walls
+  // Fire walls between the transformers: precast barriers of the usual kind (12/04/2026, after the Unreal build's; each
+  // was one plain 16 x 11 x 0.6 m slab, a third of the frame in the transformer close-up). Galvanized H-columns at the
+  // ends and the thirds on base plates, seven 1.5 m precast panels a bay with open joints, a plinth and a coping.
+  // Representative: no vendor drawing.
+  [-172.5, -127.5].forEach(z => {
+    S.slab(16.5, 0.4, 0.9, MAT.concreteDark, mptX, 0, z);
+    const cols = [-8, -8 / 3, 8 / 3, 8];
+    for (const dx of cols) {
+      for (const s of [-1, 1]) S.slab(0.3, 10.7, 0.03, MAT.galv, mptX + dx, 0.4, z + s * 0.165);     // flanges
+      S.slab(0.02, 10.7, 0.3, MAT.galv, mptX + dx, 0.4, z);                                        // web
+      N.box(0.5, 0.03, 0.55, MAT.galv, mptX + dx, 0.415, z);                                        // base plate
+    }
+    for (let b = 0; b < 3; b++) for (let k = 0; k < 7; k++) S.slab(16 / 3 - 0.06, 1.46, 0.2, MAT.concrete, mptX + (cols[b] + cols[b + 1]) / 2, 0.42 + k * 1.5, z);
+    S.slab(15.7, 10.5, 0.1, MAT.concreteDark, mptX, 0.4, z);                                        // the panels' tongue: the joints are recesses, not gaps
+    S.slab(16.4, 0.12, 0.5, MAT.concrete, mptX, 10.92, z);
+  });
   // 34.5 kV switchgear e-houses
   if (authoredCampus) scene.add(campusCatalogInstances('EHOUSE', [[-378, -178], [-378, -122]].map(([x, z]) => mtx(x, 0.4, z)), { cast: true }));
   else [[-378, -178], [-378, -122]].forEach(([x, z]) => {

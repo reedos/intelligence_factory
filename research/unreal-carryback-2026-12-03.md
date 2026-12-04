@@ -473,3 +473,10 @@ every 2.4 m and the deck; the retained roof bay at the back wall keeps its own c
 
 No part is a named device. `check-cooling-seat.py` 0 clashes on all three trays; 1,834 tests; tray flow gate 0.
 Models rebuilt: `compute-tray-gb200`, `-gb300`, `-h100` (7.22 MB together), loader `?v=r19`.
+
+## 24. Campus: the transformers' fire walls (12/04/2026)
+
+After the Unreal build's `firewall_hd.py` (11/01). Each wall between the main power transformers was one plain
+16 x 11 x 0.6 m slab. Now, in `campus.js`: four galvanized H-columns on base plates (ends and thirds), seven 1.5 m
+precast panels a bay with recessed joints, a plinth and a coping. Boxes in the level's merged builders, no new
+material. 1,834 tests, campus flow gate 0 findings.
