@@ -538,3 +538,11 @@ are removed and their dev servers stopped.
 The full suite at the tip (d26a1c3 plus notes), same quiet window, 1:30 AM, `tools/perf.mjs desktop`: no case over the
 limit on any level; slowest p95 9.1 ms (GB300 5 GW hall, data). Medians: campus 1.5 to 4.5 ms, hall 4.6 to 6.4, rack
 1.8 to 3.4 (the audit base read 5.4), tray 1.0 to 1.4, GPU package 0.8 to 1.1. Hall GB200 power 971 draw calls.
+
+## 28. Hall: the cooling unit's hinges and panel fasteners (12/04/2026)
+
+After the Unreal build's `cdu_hd_detail.py` (11/19: the cabinet's sides were "flat white panels with ruled seams").
+`build-hall-finish.py` cdu(): three hinges on each front leaf's outer edge and on the rear door's, and quarter-turn
+fasteners at the corners of the three side panels a side. `hall-finish.glb` rebuilt (1.00 MB, `?v=22`). 1,834 tests.
+The unit substation was looked at and left: it already carries radiators, headers, gauges, a nameplate, lifting lugs,
+a drain valve and its curb.

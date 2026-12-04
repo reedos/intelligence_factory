@@ -92,6 +92,15 @@ def cdu(g,body,full_louvre):
  box('Nameplate',(-.181,1.82,.5965),(.15,.045,.003),brushed,g,0)
  box('Status lamp',(-.3,2.1,.597),(.014,.014,.004),uiGreen,g,0)
  box('Roof service plate',(0,2.2825,0),(.62,.021,.95),powderDark,g,.004)
+ # Hinges on the front leaves' outer edges and the rear door's, and quarter-turn fasteners at the corners of the three
+ # side panels a side (12/04/2026, after the Unreal build's cdu_hd_detail.py: the sides were flat panels with ruled seams).
+ for sx in [-1,1]:
+  for y in [.42,1.18,1.94]:
+   cyl('Door hinge',(sx*.365,y,.584),.008,.09,brushed,g,'y',8)
+   cyl('Rear door hinge',(sx*.365,y,-.577),.008,.09,brushed,g,'y',8)
+  for z0,z1 in [(-.56,-.215),(-.185,.165),(.195,.56)]:
+   for z in [z0+.03,z1-.03]:
+    for y in [.2,2.16]:cyl('Side panel fastener',(sx*.3815,y,z),.008,.004,brushed,g,'x',8)
 cdu('HALL_CDU',powder,False)
 # ---- In-row cooler (the DGX H100 hall; hall-slice.js H100_SLICE, 10/31/2026): Delta RowCool CW-95, 600 x 1,090 x 2,000 mm
 # (references/hall-layout.json `inrow`). A perforated front door over its fans, a touchscreen near the top, a perforated rear
