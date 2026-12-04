@@ -443,3 +443,21 @@ the 16.7 ms gate should be read from quiet moments only. A job is waiting for on
   phones): in front of the rail into the right-hand side channel, back along it at the switch's height, down behind
   the chassis rears and into that server's BMC jack (the first jack of the printed management row), with a plug
   there. `rack.js` mgmtHardware `land`; H100 rack model rebuilt (`?v=r18`).
+
+## 22. The building above the hall's cutaway (12/04/2026)
+
+After the Unreal build's hall shell (`ue_if_hall_shell.py`, 11/14). The hall is a section drawing: three walls cut
+low, no roof. From inside, looking up or along an aisle, the hanger rods and risers ended in a black void. `hall.js`
+now draws the rest of the building for that view only: the walls from their cut to the eaves, the partition's upper
+part and the head over its opening, ten roof girders (I-sections, bottom flange at the hanger rods' height), purlins
+every 2.4 m and the deck; the retained roof bay at the back wall keeps its own curb.
+
+- Shown while the view's camera is inside the footprint and under 5.9 m (`scene.onBeforeRender`); hidden otherwise,
+  so the overview and every outside view are the section as before (overview stills old and new differ by 0.9 % of
+  pixels, the moving pulses). The Unreal build hides its shell above 7.65 m; here the part views that stand at 6 to
+  7 m (busway, facility water, fan wall, control racks) would have had girders round the camera, and facility
+  water's pin behind one, so the limit is lower.
+- Fifteen of the hall's part views have it on; none has a shell piece between the camera and its pin (checked for all
+  33 views by ray).
+- Casts and receives no shadow; two materials, drawn only when shown. 1,834 tests, hall flow gate 0 findings.
+- Not done: a fade as it appears (it switches on between frames as the camera comes in under 5.9 m).

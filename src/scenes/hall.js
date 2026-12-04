@@ -1302,6 +1302,41 @@ export function build({ quality, model }) {
   if (hasCampusCatalog()) scene.add(campusCatalogBuilder('WALKER').instance(standing.map(([x, z, ry]) => mtx(x, 0, z, ry))));
   else { const vest = new THREE.MeshStandardMaterial({ color: 0x6f7a4a, roughness: .85 }); standing.forEach(([x, z, ry]) => person(N, x, z, ry, 0, vest)); }
 
+  // ---------- the building above the cutaway (12/04/2026, after the Unreal build's hall shell) ----------
+  // The hall is drawn as a section: three walls cut low and no roof, so from outside and above everything is in view. From
+  // inside, looking up, the hanger rods and risers ended in a black void. The rest of the building is drawn for that view
+  // only: the walls from their cut up to the eaves, the partition's upper part, roof girders, purlins and the deck. It
+  // shows while the camera is inside the footprint and under 5.9 m and is hidden otherwise (scene.onBeforeRender
+  // below), so the section reads as before from every outside view. It casts no shadow: the key light would be shut out.
+  // Member sizes are representative.
+  {
+    const SH = new Builder(), eave = WALL_H, gB = eave - 0.9, pB = eave - 0.25, xc = (X0 + X1) / 2;
+    const up = (w, d, x, z, y0 = CUT_H + 0.02) => SH.box(w, eave - y0, d, MAT.wall, x, (eave + y0) / 2, z);
+    up(0.3, Z1 - Z0, X0 - 0.15, 0); up(0.3, Z1 - Z0, X1 + 0.15, 0);                    // west and east walls
+    up(0.3, 14, PART, Z0 + 7); up(0.3, 12, PART, Z1 - 6);                             // the partition either side of its opening
+    up(0.3, Z1 - Z0 - 26, PART, (Z0 + 14 + Z1 - 12) / 2, CUT_H + 1.4);                // and its head over the opening
+    up(X1 - X0 + 0.6, 0.3, xc, Z1 + 0.15, 1.02);                                      // front wall (cut at 1 m)
+    // roof: girders across the span every 6 m (I-sections, the hanger rods' height at their bottom flange), purlins
+    // along the building every 2.4 m, the deck on them. The retained roof bay at the back wall keeps its own curb.
+    for (let x = X0 + 3; x < X1; x += 6) {
+      SH.box(0.02, pB - gB - 0.04, Z1 - Z0, MAT.galv, x, (gB + pB) / 2, 0);
+      for (const y of [gB + 0.012, pB - 0.012]) SH.box(0.22, 0.024, Z1 - Z0, MAT.galv, x, y, 0);
+    }
+    for (let z = Z0 + 1.2; z < Z1; z += 2.4) { const x0 = z < -14.1 ? X0 + 4.5 : X0; SH.box(X1 - x0, 0.25, 0.1, MAT.galv, (x0 + X1) / 2, pB + 0.125, z); }
+    SH.box(X1 - X0 + 0.6, 0.1, Z1 + 0.3 + 14.1, MAT.wall, xc, eave + 0.05, (Z1 + 0.3 - 14.1) / 2);
+    SH.box(X1 + 0.3 - (X0 + 4.02), 0.1, -14.1 - (Z0 - 0.3), MAT.wall, (X1 + 0.3 + X0 + 4.02) / 2, eave + 0.05, (-14.1 + Z0 - 0.3) / 2);
+    const shell = SH.build({ cast: false, receive: false }); shell.name = 'Hall building above the cutaway'; shell.visible = false;
+    shell.traverse(o => { o.userData.sectionShell = true; });
+    scene.add(shell);
+    // the view's camera decides (the floor mirror's camera is under the floor and is not asked)
+    scene.onBeforeRender = (renderer, _scene, camera) => {
+      const p = camera.position; if (p.y < 0.2) return;
+      // under the roof steel with room to spare: the part views that stand at 6 to 7 m (busway, facility water, fan wall,
+      // control racks) keep the open section, since the girders would stand round the camera and across their subjects
+      shell.visible = p.y < gB - 0.7 && p.x > X0 && p.x < X1 && p.z > Z0 && p.z < Z1;
+    };
+    scene.userData.sectionShell = { eave, shownInside: [X0, Z0, X1, Z1], representative: true };
+  }
   scene.add(S.build({ cast: true, receive: true }));
   scene.add(N.build({ cast: false, receive: true }));
   // Lid print on every switch-side module: the class the scenario's fabric uses (lid-labels.js), etched dark on
