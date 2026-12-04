@@ -652,7 +652,7 @@ function resize() {
   }
   composers.forEach(c => c && sizeComposer(c));
   // resizing clears the canvas; draw straight away so a strip opening below the view never flashes it black
-  if (ui.scene >= 0 && built[ui.scene] && composers[ui.scene]) { controls.update(); drawMirrors(); composers[ui.scene].render(); updatePins(); }
+  if (ui.scene >= 0 && built[ui.scene] && composers[ui.scene]) { controls.update(); drawFrame(); updatePins(); }
 }
 new ResizeObserver(resize).observe(view);
 // the key hints are for first contact: gone after the first drag or scroll in the view
@@ -785,6 +785,19 @@ function cameraPreset(c) {
 const overviewCamera = b => ({ ...b.camera, ...(b.cameraByMode?.[ui.mode] || {}) });
 // The floor reflections of the level on screen, rendered before the view and outside its render call (fx.js floorMirror says why).
 function drawMirrors() { const b = built[ui.scene]; if (b?._mirrors) for (const m of b._mirrors) if (m.visible && m.userData.renderMirror) m.userData.renderMirror(renderer, b.scene, camera); }
+// One frame of the level on screen. The renderer walks the whole scene to refresh world matrices at the start of every
+// render call, and a frame has up to four (reflection, shadow-casting view, ambient-occlusion depth, the view): 9 % of the
+// hall's main-thread time (tools/cpu-profile.mjs, 12/03/2026). Nothing moves between those calls, so the matrices are
+// refreshed once here and the calls told not to.
+function drawFrame() {
+  const scene = built[ui.scene].scene;
+  scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false;
+  // Live shadows the same way: with autoUpdate on, every one of those render calls drew the shadow map again (three
+  // times a frame in the hall). The first call of the frame draws it; the rest reuse it.
+  const shadows = renderer.shadowMap, live = shadows.autoUpdate;
+  if (live) { shadows.needsUpdate = true; shadows.autoUpdate = false; }
+  try { drawMirrors(); composers[ui.scene].render(); } finally { scene.matrixWorldAutoUpdate = true; shadows.autoUpdate = live; }
+}
 // A level that opens closed (presentation.startClosed: the pluggable module) is closed here and opens on its assembled view;
 // select() opens it for a picked part, and the Assembly control opens it by hand.
 // Test browsers keep the open teaching view the gates under tools/ measure (flows, overview framing, pins, part cameras),
@@ -1834,7 +1847,7 @@ function loop(ts) {
   if (finishes[ui.scene]) finishes[ui.scene].uniforms.uTime.value = t;
   focusDof();
   if (compareProbe || frameListeners.size) renderer.info.reset();
-  gpuBegin(); const d0 = performance.now(); drawMirrors(); composers[ui.scene].render(); gov.drawMs = performance.now() - d0; gpuEnd();
+  gpuBegin(); const d0 = performance.now(); drawFrame(); gov.drawMs = performance.now() - d0; gpuEnd();
   gov.workMs = performance.now() - frameStarted;
   if (!tween) govern(raw);                                // judge speed on steady frames, never mid-move
   updatePins();

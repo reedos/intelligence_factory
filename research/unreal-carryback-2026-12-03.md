@@ -265,11 +265,11 @@ Left from the Unreal build's added parts, not drawn here: the building above the
 management racks' relief fronts, rear doors and tops, the door dampers, floor guides and notice plates, and the
 finer detail of section 3's list.
 
-Hall frame time with sections 8 and 11 in (12/03, 11 PM, `HALL_ONLY=1 tools/perf.mjs desktop`, the machine outside a
+Hall frame time with sections 8 and 11 in (12/03, 10:18 PM, `HALL_ONLY=1 tools/perf.mjs desktop`, the machine outside a
 slow spell): all nine cases pass the 16.7 ms p95 limit; medians 8.5 to 11.7 ms, p95 10.4 to 15.4 ms; GB200 power
 1,082 draw calls (1,071 before the support racks' feed, the pod headers and the chassis).
 
-## 12. The GPU package opens assembled (12/04/2026, early)
+## 12. The GPU package opens assembled (12/03/2026, 10:36 PM)
 
 Reed's choice for the Unreal build (11/04/2026: "Yes, assembled"). The level and its four models draw the package
 only apart; no model is rebuilt for this.
@@ -292,7 +292,7 @@ Checks: 1,834 tests (one new in `compute-blender.test.ts`: on all four generatio
 tall and exactly the dies' drop lower, and opening puts every node back); typecheck; package flow gate 869 flows,
 0 findings. Stills: `open_after_chip_*`.
 
-## 13. Containment door hardware (12/04/2026, early)
+## 13. Containment door hardware (12/03/2026, 10:43 PM)
 
 From the Unreal build's `containment_kit_hd.py` and `door_sign.py` (11/19), at this drawing's weight, in `hall.js`:
 on each of the twelve door leaves a floor guide (base plate and two cheeks at the bottom rail), a soft-close damper on
@@ -305,7 +305,7 @@ tops already read as racks at the site's distances; the Unreal reliefs were made
 building above the hall's cutaway (the site's hall is a cutaway by design; a roof that hides by camera height would
 be a new stage feature in the level with the least frame time to spare).
 
-## 14. Rack ears, screws and front rails at the 19-inch positions (12/04/2026, early)
+## 14. Rack ears, screws and front rails at the 19-inch positions (12/03/2026, 10:48 PM)
 
 The Unreal rack review's row R12 ("tray ears 4 mm wide"; `rack-site-source.md` 3.2). EIA-310: panels 482.6 mm wide,
 mounting holes 465.1 mm apart. NVL72 racks drew the ears at 245 mm (a 520 mm panel), their screws there too, the
@@ -315,19 +315,19 @@ ears land; the authored tray latches sit on the ears (`compute-hero-detail.py`).
 shares the ear and screw positions (its cabinet's rails were already right). All four rack models rebuilt.
 1,834 tests, rack flow gate 0 findings.
 
-## 15. Whip ends in the hall, and the hall's frame time again (12/04/2026, early)
+## 15. Whip ends in the hall, and the hall's frame time again (12/03/2026, 10:59 PM)
 
 Each power whip in the hall lands in a cord grip on its rack's roof (`hall.js`; they ended on the bare roof: the
 Unreal session's cable-routes note of 11/14). 1,536 six-sided grips on the GB200 hall, in the merged builder: no draw
 call, 68k triangles.
 
-Frame time, measured back to back at 12:30 AM with the grips out and in (`HALL_ONLY=1 tools/perf.mjs desktop`, one
+Frame time, measured back to back at about 10:55 PM with the grips out and in (`HALL_ONLY=1 tools/perf.mjs desktop`, one
 attempt each): medians 11.7 to 16.1 ms without, 10.0 to 17.4 ms with; most cases over the 16.7 ms p95 limit either
-way. The same branch read 8.5 to 11.7 ms and passed all nine cases at 11 PM (section 11), before the grips and the
+way. The same branch read 8.5 to 11.7 ms and passed all nine cases at 10:18 PM (section 11), before the grips and the
 door hardware; so this is the machine's slow spell again, not the additions (draw calls 1,082 to 1,088, triangles a
 frame 14.03M to 14.23M). The hall's standing on the gate is unchanged: it holds outside slow spells, as main's does.
 
-## 16. The floor reflection is rendered at the top level (12/04/2026, 1 AM)
+## 16. The floor reflection is rendered at the top level (12/03/2026, 11:12 PM)
 
 Section 1's open lever. three.js's Reflector renders its reflection from its own `onBeforeRender`, inside the view's
 render call. The renderer keeps one light state per nesting depth of render calls, each with its own version number,
@@ -338,7 +338,7 @@ drawMirrors); the hook does nothing once the stage drives it, and still renders 
 the scene without the stage. Same picture (stills of the hall and rack floors, old and new), same draw calls and
 triangles.
 
-Measured back to back at 1 AM, `HALL_ONLY=1 tools/perf.mjs desktop`, one attempt each, median frame:
+Measured back to back at about 11:05 PM, `HALL_ONLY=1 tools/perf.mjs desktop`, one attempt each, median frame:
 
 | Case | Old (nested) | New (top level) |
 |---|---|---|
@@ -351,7 +351,7 @@ settle the gate: in the full nine-level run that followed, in the same slow spel
 and its p95 about 33 ms (dropped frames), and it failed as before. The rack, which has the other mirror, read 6.0 ms.
 1,834 tests pass. This change is to the site's own renderer path and applies to main as well.
 
-## 17. The new controls tried by hand (12/04/2026, 1:30 AM)
+## 17. The new controls tried by hand (12/03/2026, 11:19 PM)
 
 In the desktop app's own browser (not a test browser: `navigator.webdriver` false, so levels open closed), with real
 clicks and keys, 1440 x 900 and a 375 x 812 phone size:
@@ -363,3 +363,27 @@ clicks and keys, 1440 x 900 and a 375 x 812 phone size:
 - Pluggable optics: arrived closed with NO control to open it: its Assembly card exists only under `?module=blender`.
   Fixed: the level now shows the Open module button (`side-module-blender.js` presentation.toggle).
 - No console errors.
+
+## 18. One matrix refresh and one shadow map a frame (12/03/2026, 11:35 PM)
+
+`tools/cpu-profile.mjs 2 data desktop` after section 16: the program lookups are gone (`getParameters` 1.6 % of
+samples). What is left is spread out; two parts of it were repeated work, and `stage.js` drawFrame now does each once
+a frame:
+- World matrices. The renderer walks the whole scene to refresh them at the start of every render call, and a hall
+  frame has up to four (reflection, shadow-casting view, ambient-occlusion depth, the view): `updateMatrixWorld` was
+  9 % of samples. Refreshed once, with `scene.matrixWorldAutoUpdate` off for the frame's calls.
+- Live shadows. With `shadowMap.autoUpdate` on, each of those render calls drew the shadow map again. The first call
+  of the frame draws it, the rest reuse it: the hall's GB200 power view goes from 1,088 to 968 draw calls and from
+  14.23M to 12.39M triangles a frame (exact, every run).
+
+Same picture: stills of the rack and hall, old and new, differ only in the moving pulses (0.3 % and 2.5 % of pixels).
+1,834 tests; the part-camera gate passes.
+
+Timing, one back-to-back pair at about 11:28 PM with other work running on this PC, so weak evidence: the committed
+code read medians 11.9 to 25.7 ms across the nine hall cases, this change 7.1 to 22.0 ms. Not measured cleanly: a
+Worth Knowing video render started on this PC at 11:31 PM and was using the GPU and several cores after that.
+
+About this PC's "slow spells" (sections 1, 6, 15): I had no cause for them. Two things found tonight that load this
+machine: other projects' video renders (Remotion with headless Chrome, GPU and four to seven cores while they run),
+and a probe script of my own from 11/30 (`ship_probe.sh`, `web_probe.py`) that had been stuck using one core for four
+days, which I stopped. Neither is shown to explain the earlier spells.
