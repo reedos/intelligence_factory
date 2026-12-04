@@ -652,7 +652,7 @@ function resize() {
   }
   composers.forEach(c => c && sizeComposer(c));
   // resizing clears the canvas; draw straight away so a strip opening below the view never flashes it black
-  if (ui.scene >= 0 && built[ui.scene] && composers[ui.scene]) { controls.update(); composers[ui.scene].render(); updatePins(); }
+  if (ui.scene >= 0 && built[ui.scene] && composers[ui.scene]) { controls.update(); drawMirrors(); composers[ui.scene].render(); updatePins(); }
 }
 new ResizeObserver(resize).observe(view);
 // the key hints are for first contact: gone after the first drag or scroll in the view
@@ -783,6 +783,8 @@ function cameraPreset(c) {
   return housingFrame(cameraPresetFor(c, view.clientWidth, view.clientHeight, PORTRAIT_PULL[ui.scene]));
 }
 const overviewCamera = b => ({ ...b.camera, ...(b.cameraByMode?.[ui.mode] || {}) });
+// The floor reflections of the level on screen, rendered before the view and outside its render call (fx.js floorMirror says why).
+function drawMirrors() { const b = built[ui.scene]; if (b?._mirrors) for (const m of b._mirrors) if (m.visible && m.userData.renderMirror) m.userData.renderMirror(renderer, b.scene, camera); }
 // A level that opens closed (presentation.startClosed: the pluggable module) is closed here and opens on its assembled view;
 // select() opens it for a picked part, and the Assembly control opens it by hand.
 // Test browsers keep the open teaching view the gates under tools/ measure (flows, overview framing, pins, part cameras),
@@ -1832,7 +1834,7 @@ function loop(ts) {
   if (finishes[ui.scene]) finishes[ui.scene].uniforms.uTime.value = t;
   focusDof();
   if (compareProbe || frameListeners.size) renderer.info.reset();
-  gpuBegin(); const d0 = performance.now(); composers[ui.scene].render(); gov.drawMs = performance.now() - d0; gpuEnd();
+  gpuBegin(); const d0 = performance.now(); drawMirrors(); composers[ui.scene].render(); gov.drawMs = performance.now() - d0; gpuEnd();
   gov.workMs = performance.now() - frameStarted;
   if (!tween) govern(raw);                                // judge speed on steady frames, never mid-move
   updatePins();

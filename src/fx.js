@@ -196,5 +196,15 @@ export function floorMirror(w, d, { x = 0, y = 0, z = 0, res = 0.5, strength = 0
   m.material.polygonOffset = true; m.material.polygonOffsetFactor = -1; m.material.polygonOffsetUnits = -4;
   m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 1;
   m.userData.mirror = true;
+  // Who renders the reflection. three.js's Reflector renders it from its own onBeforeRender, that is from inside the
+  // view's render call. The renderer keeps one light state per nesting depth of render calls, each with its own version
+  // number, and every material compares that number before it draws: so each material's shader program was looked up
+  // again twice a frame, once entering the mirror's pass and once back in the view's (about a quarter of the hall's
+  // main-thread time, measured 12/03/2026). The stage therefore renders the reflection first, at the top level
+  // (userData.renderMirror, stage.js drawMirrors), where it shares the view's light state; once it has, the hook leaves
+  // it alone. Anything that draws the scene without the stage still gets the reflection the old way.
+  const reflect = m.onBeforeRender; let driven = false;
+  m.userData.renderMirror = (renderer, scene, camera) => { driven = true; reflect.call(m, renderer, scene, camera); };
+  m.onBeforeRender = function (renderer, scene, camera) { if (!driven) reflect.call(m, renderer, scene, camera); };
   return m;
 }

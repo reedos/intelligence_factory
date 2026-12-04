@@ -326,3 +326,27 @@ attempt each): medians 11.7 to 16.1 ms without, 10.0 to 17.4 ms with; most cases
 way. The same branch read 8.5 to 11.7 ms and passed all nine cases at 11 PM (section 11), before the grips and the
 door hardware; so this is the machine's slow spell again, not the additions (draw calls 1,082 to 1,088, triangles a
 frame 14.03M to 14.23M). The hall's standing on the gate is unchanged: it holds outside slow spells, as main's does.
+
+## 16. The floor reflection is rendered at the top level (12/04/2026, 1 AM)
+
+Section 1's open lever. three.js's Reflector renders its reflection from its own `onBeforeRender`, inside the view's
+render call. The renderer keeps one light state per nesting depth of render calls, each with its own version number,
+and a material compares that number before it draws; so every material's program was looked up again twice a frame
+(`getParameters` and the cache key, once entering the mirror's pass and once back in the view's). Now the stage
+renders the reflection first, outside the view's render call (`fx.js` floorMirror `userData.renderMirror`, `stage.js`
+drawMirrors); the hook does nothing once the stage drives it, and still renders the old way for anything that draws
+the scene without the stage. Same picture (stills of the hall and rack floors, old and new), same draw calls and
+triangles.
+
+Measured back to back at 1 AM, `HALL_ONLY=1 tools/perf.mjs desktop`, one attempt each, median frame:
+
+| Case | Old (nested) | New (top level) |
+|---|---|---|
+| GB200 power, data, heat | 10.5, 12.1, 10.2 ms | 9.9, 10.8, 7.7 ms |
+| GB300 5 GW power, data, heat | 13.5, 12.3, 9.6 ms | 9.3, 11.4, 7.1 ms |
+| H100 power, data, heat | 9.4, 11.2, 12.7 ms | 8.1, 10.4, 7.4 ms |
+
+Every case is faster, by 0.6 to 5.6 ms (about a fifth on average); a run just before read 5.5 to 11.8 ms. It does not
+settle the gate: in the full nine-level run that followed, in the same slow spell, the hall's medians were 10 to 14 ms
+and its p95 about 33 ms (dropped frames), and it failed as before. The rack, which has the other mirror, read 6.0 ms.
+1,834 tests pass. This change is to the site's own renderer path and applies to main as well.
