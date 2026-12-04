@@ -557,3 +557,7 @@ a drain valve and its curb.
   the laser modules' power flows, which rise from the substrate under each module's inner end and end at the power
   connector inside it: 0.2 to 0.6 cm of each lies inside the module's body, which the route's declaration did not
   name. `side-cpo-routes.js` intoEls now names the body with the connector. After: 0 findings on all ten levels.
+
+- The on-view hint line names a level's own keys after the standing ones: "L lift cooling" on the tray levels,
+  "V open or close" on the package and module levels (`visualizer.html` #hint-keys, `stage.js` syncAssembly). Pin and
+  label gate after it: desktop and phone, 216 states each, 0 failures; overview gate passes.

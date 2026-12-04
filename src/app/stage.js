@@ -119,6 +119,8 @@ function syncAssembly(i = ui.scene) {
   const p = built[i]?.presentation, box = $('assembly-toggle');
   if (box) box.hidden = !p?.toggle;
   const open = !!p && p.explode === 1;
+  // the level's own keys, after the standing ones in the hint line
+  const keys = $('hint-keys'); if (keys) keys.textContent = (built[i]?.cooling ? ' · L lift cooling' : '') + (p?.setExplode ? ' · V open or close' : '');
   document.querySelectorAll('[data-assembly]').forEach(b => { b.setAttribute('aria-pressed', String(open)); b.querySelector('.vlong').textContent = `${open ? 'Close' : 'Open'} ${p?.label || 'module'}`; b.querySelector('.vshort').textContent = open ? 'Close' : 'Open'; });
 }
 document.querySelectorAll('[data-assembly]').forEach(b => b.addEventListener('click', () => { const p = built[ui.scene]?.presentation; if (p?.toggle) setModuleExplode(p.explode === 1 ? 0 : 1); }));
