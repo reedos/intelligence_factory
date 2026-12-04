@@ -487,3 +487,19 @@ After the Unreal build's `hall_racks_hd.py` (11/19), at this drawing's weight (`
 each of the six racks a rear double door (leaves, pressed vent-slot rows on desktop, three hinges a leaf, a swing
 handle), a cord grip on the roof where its feed lands, and two brush cable entries. The fronts stay the printed
 shelf faces (the Unreal reliefs of drive carriers and 1U fronts were for film close-ups). 1,834 tests, hall flow gate 0.
+
+## 26. Tray detail from the Unreal build's list (12/04/2026)
+
+- GB200 and GB300, round coolant parts (the Unreal build's `tray_round.py`; Worth Knowing's film QA of 11/19 called
+  the plate fitting "a visible decagon"): the fitting over each cold plate and the manifold block's ports 10 or 12
+  sides to 20, the rear quick disconnects 12 to 24, the DC cables' sweep 10 to 14. (The hoses went to 16 sides with
+  the seated cooling.)
+- DGX H100, the two Xeon coolers (`h100_board_detail.py`): thirteen plain fins become a dense stack of 27 along the
+  airflow, cut back at the corners round each captive nut, with a wire bail over the top.
+- Vera Rubin, the two bus converters (`tray_power_detail.py`): a nickel slab with four inductor blocks becomes a
+  module: nickel baseplate, its own board, a planar transformer with copper windings at the core's ends, primary and
+  secondary switch rows under copper clips, two output inductors, capacitor columns. Same footprint and height.
+
+All four tray models rebuilt (8.66 MB together, `?v=r20`); `check-cooling-seat.py` 0 clashes on each; 1,834 tests;
+tray flow gate 0. Considered and left: the board atlas at twice the size (the painter takes 0.12 s, but the two
+4096 x 8192 textures would hold about 350 MB of video memory against 90 MB now).

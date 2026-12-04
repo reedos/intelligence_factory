@@ -409,8 +409,11 @@ function buildHGX({ quality, model }) {
     S.box(0.74, 0.03, 0.7, MAT.nickel, x, my + 0.015, cpuZ);
     const cp = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.04, 0.56), [MAT.hbm, MAT.hbm, cpuTexM, MAT.hbm, MAT.hbm, MAT.hbm]); cp.position.set(x, my + 0.05, cpuZ); scene.add(cp);
     S.box(0.7, 0.05, 0.92, MAT.copper, x, my + 0.095, cpuZ);
-    for (let f = 0; f < 13; f++) N.box(0.014, 0.5, 0.9, MAT.alu, x - 0.312 + f * 0.052, my + 0.37, cpuZ);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) S.cyl(0.022, 0.06, MAT.nickel, x + sx * 0.31, my + 0.15, cpuZ + sz * 0.41, 10);
+    // a dense fin stack along the airflow, a pocket at each corner for its captive nut, and a wire bail over the top
+    // (NVIDIA's service manual, DIMM Replacement figure; 12/04/2026: it was thirteen plain fins, a white box up close)
+    for (let f = 0; f < 27; f++) { const fx = x - 0.325 + f * 0.025, corner = Math.abs(fx - x) > 0.27; N.box(0.008, 0.5, corner ? 0.72 : 0.9, MAT.alu, fx, my + 0.37, cpuZ); }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { S.cyl(0.022, 0.06, MAT.nickel, x + sx * 0.31, my + 0.15, cpuZ + sz * 0.41, 12); N.cyl(0.03, 0.02, MAT.darkSteel, x + sx * 0.31, my + 0.19, cpuZ + sz * 0.41, 6); }
+    for (const sz of [-1, 1]) { N.box(0.66, 0.008, 0.008, MAT.nickel, x, my + 0.626, cpuZ + sz * 0.2); for (const sx of [-1, 1]) N.box(0.008, 0.06, 0.008, MAT.nickel, x + sx * 0.33, my + 0.6, cpuZ + sz * 0.2); }
     // point-of-load regulators in a row along the CPU's front edge, fed straight back from the power connector
     const s = Math.sign(x);
     for (let k = 0; k < 5; k++) { const vx = x + s * (DGX.cpuVrmX[0] + k * 0.09); S.box(0.07, 0.06, 0.07, MAT.inductor, vx, my + 0.03, cpuZ + 0.53); inductorTop(N, vx, my + 0.061, cpuZ + 0.53, 0.07); }
@@ -839,7 +842,7 @@ function buildNVL({ quality, model }) {
   // top views: thick cables down the center ending in a black block between the finned converters)
   const P = NVL_PDB, pdbRear = P.z - P.d / 2, dcY = 0.17;
   const dcPath = s => [[s * 0.04, 0.17, ZB + 0.25], [s * 0.04, dcY, ZB + 0.6], [s * 0.04, dcY, P.inZ - 0.34], [P.inX + s * 0.05, floorY + 0.1, P.inZ - 0.08]];
-  for (const s of [-1, 1]) tube(N, dcPath(s), 0.03, dcCable, { seg: 10 });
+  for (const s of [-1, 1]) tube(N, dcPath(s), 0.03, dcCable, { seg: 14 });
   const dcBox = [[-0.25, 0.03, ZB - 0.3, 0.25, 0.33, ZB + 0.3], [-0.08, 0.1, ZB + 0.2, P.inX + 0.1, 0.22, P.inZ]];
 
   // ---------- two superchip boards ----------
@@ -937,9 +940,9 @@ function buildNVL({ quality, model }) {
   const M = NVL_MANIFOLD;
   for (const s of [-1, 1]) {
     rbox(S, M.w, M.h, M.d, MAT.nickel, s * M.x, floorY + M.h / 2, M.z, { r: 0.12 });
-    for (const dz of [-0.06, 0.06]) N.cyl(0.035, 0.06, MAT.galv, s * M.x - s * 0.04, floorY + M.h + 0.03, M.z + dz, 12);   // supply and return ports
+    for (const dz of [-0.06, 0.06]) N.cyl(0.035, 0.06, MAT.galv, s * M.x - s * 0.04, floorY + M.h + 0.03, M.z + dz, 20);   // supply and return ports
     tube(N, nvlWallTube(s), 0.034, wallTube, { seg: 16 });
-    S.cylZ(0.07, 0.2, MAT.nickel, s < 0 ? NVL_REAR.qd.inlet : NVL_REAR.qd.outlet, NVL_REAR.qd.y, ZB - 0.1, 12);   // rear quick disconnect
+    S.cylZ(0.07, 0.2, MAT.nickel, s < 0 ? NVL_REAR.qd.inlet : NVL_REAR.qd.outlet, NVL_REAR.qd.y, ZB - 0.1, 24);   // rear quick disconnect
   }
   for (const z of M.crossZ) S.strut([-M.x + M.w / 2, floorY + 0.04, z], [M.x - M.w / 2, floorY + 0.04, z], 0.028, MAT.nickel, 10);
 
@@ -957,7 +960,7 @@ function buildNVL({ quality, model }) {
   const plateWatts = p => p.kind === 'gpu' ? gpuW : p.kind === 'cpu' ? cpuW : nicEach;
   NVL_COLD_PLATES.forEach((p, k) => {
     coldPlateDetail(S, finish, p.x, p.y, p.z, p.w, heavy && p.kind !== 'nic', p.d);
-    CL.cyl(0.035, 0.08, cool.fitting, p.x, p.y + 0.13, p.z, 10);                                   // fitting up to the hose
+    CL.cyl(0.035, 0.08, cool.fitting, p.x, p.y + 0.13, p.z, 20);                                   // fitting up to the hose (20 sides: at 10 it read as a decagon in close views)
     const part = `${p.kind}-${k}`;
     // heat out of the package top into the plate's copper face
     for (const [dx, dz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) heatFlows.push(tagHeat(flow([[p.x + dx * p.w, floorY + 0.09, p.z + dz * p.d], [p.x + dx * p.w, p.y - 0.04, p.z + dz * p.d]], 'hot', { count: 3, speed: 0.5, size: 0.028, k: 2.6, trail: false }), part, plateWatts(p)));

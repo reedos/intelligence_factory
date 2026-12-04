@@ -117,7 +117,16 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  // Two bus converters, each between its board's two NVLink lanes and over the 12 V bar it feeds (no lane passes a
  // converter closer than 16 mm); the connectors sit straight behind the GPUs.
  const ibcX=[-1.11,1.11];
- for(const x of ibcX){S.box(.65,.12,.42,MAT.nickel,x,.2,-3.98);for(let i=0;i<4;i++)N.box(.08,.08,.16,MAT.inductor,x-.19+i*.125,.29,-3.98);}
+ // Each drawn as a bus converter module (12/04/2026, after the Unreal build's tray_power_detail.py; it was a nickel slab
+ // with four inductor blocks): a nickel baseplate, its own board, a planar transformer with its copper windings showing
+ // at the core's ends, a row of primary and of secondary switches under copper clips, two output inductors and ceramic
+ // capacitor columns. Same footprint and height. Representative: no part is a named device.
+ for(const x of ibcX){const z=-3.98;
+  S.box(.65,.03,.42,MAT.nickel,x,.155,z);S.box(.61,.012,.38,MAT.pcbBlack,x,.176,z);
+  S.box(.2,.08,.24,MAT.inductor,x,.222,z);for(const s of [-1,1])N.box(.16,.05,.014,MAT.copper,x,.212,z+s*.127);
+  for(const s of [-1,1])for(let k=0;k<4;k++){const fx=x+s*.2,fz=z-.12+k*.08;S.box(.05,.02,.05,MAT.black,fx,.192,fz);N.box(.034,.006,.04,MAT.copper,fx,.205,fz);}
+  for(const s of [-1,1])N.box(.08,.08,.12,MAT.inductor,x+.27,.222,z+s*.09);
+  for(let k=0;k<6;k++)for(const dx of [-.285,-.255])N.box(.016,.012,.03,MAT.beige,x+dx,.188,z-.14+k*.056);}
  for(const x of [-.09,-.03,.03,.09])S.box(.045,.23,.26,MAT.copper,x,.18,-4.53);
  for(const x of [-1.1,1.1])S.box(.11,.028,4.5,MAT.copper,x,.102,-1.7);
  // The cooling loop, seated on the chips (12/03/2026; until then it was drawn lifted, with the plates 0.42 above their
