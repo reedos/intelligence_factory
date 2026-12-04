@@ -113,6 +113,16 @@ function syncCoolingLift(i = ui.scene) {
 export function setCoolingLift(on, opts) { const c = built[ui.scene]?.cooling; if (!c) return; c.set(on, opts); syncCoolingLift(); emit('cooling-lift', { scene: ui.scene, lifted: c.lifted }); }
 export const coolingLifted = () => !!built[ui.scene]?.cooling?.lifted;
 document.querySelectorAll('[data-cooling-lift]').forEach(b => b.addEventListener('click', () => setCoolingLift(!coolingLifted())));
+// A level whose module opens and closes without a card of its own (the coherent pluggable: presentation.toggle): one
+// button, and the V key. The level opens closed (closeForOpening); picking a part opens it (select).
+function syncAssembly(i = ui.scene) {
+  const p = built[i]?.presentation, box = $('assembly-toggle');
+  if (box) box.hidden = !p?.toggle;
+  const open = !!p && p.explode === 1;
+  document.querySelectorAll('[data-assembly]').forEach(b => { b.setAttribute('aria-pressed', String(open)); b.querySelector('.vlong').textContent = open ? 'Close module' : 'Open module'; b.querySelector('.vshort').textContent = open ? 'Close' : 'Open'; });
+}
+document.querySelectorAll('[data-assembly]').forEach(b => b.addEventListener('click', () => { const p = built[ui.scene]?.presentation; if (p?.toggle) setModuleExplode(p.explode === 1 ? 0 : 1); }));
+on('module-presentation', () => syncAssembly());
 export const cpoVariantNow = () => cpoVariant;
 document.querySelectorAll('[data-cpo-variant]').forEach(b => b.addEventListener('click', () => setCpoVariant(b.dataset.cpoVariant)));
 function applyVariant() {
@@ -677,7 +687,7 @@ function safeBox() {
   const bottom = built[ui.scene]?.presentation?.clearBottomHud ? ['.hud.bl .hint', '.hud.bl .scalebar', '#legend'] : [];
   // on a phone the side levels' variant toggles stack under the title, over the model: keep the overview below them
   // (round-5 review: the module sat under its toggles with empty view beneath)
-  const toggles = vr.width < 640 ? ['#optics-variant', '#module-side', '#cpo-variant', '#cooling-lift'] : [];
+  const toggles = vr.width < 640 ? ['#optics-variant', '#module-side', '#cpo-variant', '#cooling-lift', '#assembly-toggle'] : [];
   for (const sel of ['.hud.tl', '.hud.tr', '.present-launch', '#hud-btns', ...toggles, ...bottom]) {        // the clock and the phone buttons sit below the view
     const el = document.querySelector(sel); if (!el || el.hidden || getComputedStyle(el).display === 'none') continue;
     const r = el.getBoundingClientRect(); if (!r.width) continue;
@@ -775,12 +785,15 @@ function cameraPreset(c) {
 const overviewCamera = b => ({ ...b.camera, ...(b.cameraByMode?.[ui.mode] || {}) });
 // A level that opens closed (presentation.startClosed: the pluggable module) is closed here and opens on its assembled view;
 // select() opens it for a picked part, and the Assembly control opens it by hand.
+// Test browsers keep the open teaching view the gates under tools/ measure (flows, overview framing, pins, part cameras),
+// as they do for the frame governor; ?closed opts one in.
+const opensClosed = !navigator.webdriver || params.has('closed');
 function closeForOpening(b) {
-  const p = b?.presentation; if (!p?.startClosed) return false;
+  const p = b?.presentation; if (!opensClosed || !p?.startClosed) return false;
   if (p.explode !== 0 || p.amount !== 0) { p.setExplode(0, { immediate: true }); renderer.shadowMap.needsUpdate = true; }
   return true;
 }
-const openingCamera = b => b?.presentation?.startClosed && b.presentation.explode === 0 ? { ...overviewCamera(b), ...b.presentation.assembledCamera } : overviewCamera(b);
+const openingCamera = b => opensClosed && b?.presentation?.startClosed && b.presentation.explode === 0 ? { ...overviewCamera(b), ...b.presentation.assembledCamera } : overviewCamera(b);
 export function setCampusView(name) {
   const c = built[ui.scene]?.cinematography?.views[name]; if (!c) return;
   emit('user-camera');
@@ -1221,7 +1234,7 @@ function buildPanel(i) {
   $('optics-variant').hidden = i !== MODULE_LEVEL;
   const sideToggle = $('module-side'); if (sideToggle) sideToggle.hidden = i !== MODULE_LEVEL;
   const cpoToggle = $('cpo-variant'); if (cpoToggle) cpoToggle.hidden = i !== CPO_LEVEL;
-  syncCoolingLift(i);
+  syncCoolingLift(i); syncAssembly(i);
   // Back outside on every level below the top: a side level goes back the way the reader came in, a main level to
   // the one above it
   const back = $('back-out'); back.hidden = i <= 0;
@@ -1837,6 +1850,7 @@ addEventListener('keydown', e => {
   if (e.key >= '1' && e.key <= '6') go(+e.key - 1);
   else if ('pdhPDH'.includes(e.key) && e.key.length === 1) setMode({ p: 'power', d: 'data', h: 'heat' }[e.key.toLowerCase()]);
   else if ((e.key === 'l' || e.key === 'L') && built[ui.scene]?.cooling) setCoolingLift(!coolingLifted());
+  else if ((e.key === 'v' || e.key === 'V') && built[ui.scene]?.presentation?.setExplode) setModuleExplode(built[ui.scene].presentation.explode === 1 ? 0 : 1);
   else if (e.key === 'ArrowRight') { cycle(1); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { cycle(-1); e.preventDefault(); }
   else if (e.key === 'Escape') deselect();

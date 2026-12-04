@@ -228,3 +228,23 @@ here). Its tray NIC and DPU items were settled in section 5 (pins on the chips, 
 cooling). The mezzanine boards are still plain black (they sit under the NIC plates until the cooling lifts).
 
 Checks: `check-cooling-seat.py` 0 clashes on both trays; 1,833 tests; tray flow gate 0.
+
+## 10. How the two module levels open (12/03/2026, night)
+
+Reed's choice for the Unreal build (11/05/2026, "Yes, both"): the pluggable and the coherent module open closed, and
+picking a part opens them.
+
+| Level | Before | Now | File |
+|---|---|---|---|
+| Pluggable optics | opens exploded; the Assembly card could close it | opens on the closed module at its assembled camera; a picked part opens it (that was already so); the Assembly card and the V key open and close it | `side-module-blender.js` presentation.startClosed, `stage.js` closeForOpening, openingCamera |
+| Coherent optics | always drawn apart, the top housing an x-ray sheet over the board | has a closed view: the board seats on the case's ledges (11.9 mm down), the housing with its gap pad and pull tab onto the case walls (31.7 mm down), solid metal while closed; the level opens closed, with an Open module button (and V); a picked part opens it; flows, pins and the "layers pulled apart" caption show open only | `side-links-blender.js` presentation, `visualizer.html` #assembly-toggle, `stage.js` syncAssembly |
+
+The close distances are the Unreal build's (`ue_if_close.py`: measured in this same `coherent-hardware.glb`; closed
+height 13.1 mm against the OSFP's 13.0). Layers are told apart at run time as there: the pad by name, the housing and
+tab by standing 30 mm up, the case by ending under 7 mm.
+
+Test browsers keep the open view (`navigator.webdriver`, as for the frame governor; `?closed` opts in), so the gates
+under `tools/` measure what they did: flows (module 153, coherent 279, 0 findings), overview framing, pins, part cameras.
+
+Not carried yet: the GPU package opening assembled (Reed, 11/04/2026). The site draws the package only apart, its
+flows through the open gaps; a closed package needs a second layout of the level.

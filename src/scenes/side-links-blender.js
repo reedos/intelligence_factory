@@ -265,6 +265,59 @@ function build(name, nativeBuilder, options) {
       coherentLabel.material.opacity = .72 * (options.state.mode === 'heat' ? .6 + .4 * near : .12 + .88 * near);
     };
   }
+  // The closed view (coherent; 12/03/2026, after the Unreal build, where Reed chose on 11/05/2026 that the modules open
+  // closed and open when a part is picked). The model draws the module apart: the top housing with its pull tab lifted
+  // over the case, the DSP's gap pad under it, the board floating between. Closing seats the board on the case's ledges
+  // (11.9 mm down) and the housing with its pad onto the case walls (31.7 mm down): measured in this model by the Unreal
+  // build's ue_if_close.py, and the closed module is then 13.1 mm tall (OSFP: 13.0). The layers are told apart as
+  // there: the pad by name, the housing and tab by standing 30 mm up, the case by ending under 7 mm, the board the rest.
+  // Closed, the housing is solid metal (its x-ray treatment belongs to the open view), and the flows and pins wait.
+  let presentation = null, presentationStep = () => false;
+  if (name === 'coherent') {
+    const CLOSE = { cover: -3.17, pad: -3.17, board: -1.19 }, moving = [], box = new THREE.Box3();
+    model.updateMatrixWorld(true);
+    for (const node of model.children) {
+      box.setFromObject(node); if (box.isEmpty()) continue;
+      const kind = /cover_gap/.test(node.name) || node.userData.sourceMesh === 'Coherent DSP thermal pad' ? 'pad' : box.min.y >= 3 ? 'cover' : box.max.y <= .7 ? null : 'board';
+      if (kind) moving.push({ node, kind, rest: coverPositions.get(node) || node.position, y: node.position.y });
+    }
+    const flowHolder = new THREE.Group(); flowHolder.name = 'Coherent flows (shown open)'; built.scene.add(flowHolder);
+    for (const key of ['flows', 'dataFlows', 'heatFlows']) for (const f of built[key] || []) flowHolder.add(f.group);
+    // the caption that says the layers are pulled apart shows with the open view only
+    { const notes = []; built.scene.traverse(o => { if (/pulled apart/.test(o.userData.caption?.text || '')) notes.push(o); }); for (const o of notes) flowHolder.add(o); }
+    const labelY = coherentLabel ? coherentLabel.position.y : 0;
+    let amount = 1, target = 1, from = 1, time = 1;
+    const apply = () => {
+      const shut = 1 - amount;
+      for (const m of moving) m.rest.y = m.y + CLOSE[m.kind] * shut / 100;       // the model is in metres under a x100 node
+      for (const m of moving) if (m.rest !== m.node.position) m.node.position.y = m.rest.y;
+      if (coherentLabel) coherentLabel.position.y = labelY + CLOSE.cover * shut;
+      flowHolder.visible = amount === 1 && target === 1;
+    };
+    const xray = coverOpacity;
+    coverOpacity = material => amount >= 1 ? xray(material) : 1 + (xray(material) - 1) * amount * amount;
+    presentation = {
+      startClosed: true, toggle: true, compactPins: true,
+      get explode() { return target; }, get amount() { return amount; },
+      get hidePins() { return amount !== 1 || target !== 1; },
+      setExplode(value, { immediate = false } = {}) {
+        if (!Number.isFinite(value)) return;
+        target = Math.max(0, Math.min(1, value)); from = amount; time = 0;
+        if (immediate) { amount = target; time = 1; }
+        apply();
+      },
+      assembledCamera: { pos: options.quality.mobile ? [4.5, 10, 16] : [6.4, 7.5, 11.5], target: [0.93, 0.6, 0] },
+    };
+    presentationStep = dt => {
+      if (amount === target) return false;
+      time = Math.min(1, time + Math.max(0, dt || 1 / 60) / 1.2);
+      const ease = time * time * (3 - 2 * time);
+      amount = time === 1 ? target : from + (target - from) * ease;
+      apply();
+      return true;
+    };
+    built.presentation = presentation;
+  }
   let coversDirty = false;
   built.inspection.setCovers = () => {
     const visible = true;
@@ -273,7 +326,7 @@ function build(name, nativeBuilder, options) {
   built.inspection.setView = () => built.inspection.setCovers();
   const update = built.update;
   built.update = (t, dt) => {
-    const changed = update(t, dt), visible = true;
+    const changed = update(t, dt) || presentationStep(dt), visible = true;
     for (const [target, source] of diagramTargets) target.emissiveIntensity = source.emissiveIntensity;
     let moved = coversDirty; coversDirty = false;
     for (const cover of covers) {
