@@ -379,9 +379,18 @@ a frame:
 Same picture: stills of the rack and hall, old and new, differ only in the moving pulses (0.3 % and 2.5 % of pixels).
 1,834 tests; the part-camera gate passes.
 
-Timing, one back-to-back pair at about 11:28 PM with other work running on this PC, so weak evidence: the committed
-code read medians 11.9 to 25.7 ms across the nine hall cases, this change 7.1 to 22.0 ms. Not measured cleanly: a
-Worth Knowing video render started on this PC at 11:31 PM and was using the GPU and several cores after that.
+Timing. A first pair at about 11:28 PM read 11.9 to 25.7 ms (before) and 7.1 to 22.0 ms (after) across the nine hall
+cases. Then, 11:42 to 11:55 PM, before and after alternately, twice (`HALL_ONLY=1 tools/perf.mjs desktop`, one attempt
+each), with a Worth Knowing video render running on this PC throughout (it started at 11:31 PM; seven to ten headless
+Chrome processes):
+
+| Round | Before, mean of the nine medians | After |
+|---|---|---|
+| 1 | 12.8 ms | 11.9 ms |
+| 2 | 13.2 ms | 10.2 ms |
+
+Case by case over both rounds: 12 faster, 1 equal, 5 slower. So about 15 % on average, under load, and not on every
+case; the draw-call and triangle reductions above are exact.
 
 About this PC's "slow spells" (sections 1, 6, 15): I had no cause for them. Two things found tonight that load this
 machine: other projects' video renders (Remotion with headless Chrome, GPU and four to seven cores while they run),
