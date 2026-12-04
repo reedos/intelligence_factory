@@ -546,3 +546,14 @@ After the Unreal build's `cdu_hd_detail.py` (11/19: the cabinet's sides were "fl
 fasteners at the corners of the three side panels a side. `hall-finish.glb` rebuilt (1.00 MB, `?v=22`). 1,834 tests.
 The unit substation was looked at and left: it already carries radiators, headers, gauges, a nameplate, lifting lugs,
 a drain valve and its curb.
+
+## 29. Whole-site checks at the tip (12/04/2026, 1:40 to 2:00 AM)
+
+- `tools/housings.mjs` (106 views), `tools/overview.mjs`, `tools/component-cameras.mjs`, `tools/pin-collisions.mjs`
+  (216 states, 0 failures): all pass.
+- `npm run build`: the production build succeeds. `npx tsx tools/claims.mjs`: 0 problems. 1,834 tests, typecheck.
+- `tools/flows.mjs` on every level (QUICK): 0 findings on nine levels, and 117 findings on 13 routes on the
+  co-packaged-optics level, which this branch had not touched; the audit base (ebc500d) reads the same 117. They are
+  the laser modules' power flows, which rise from the substrate under each module's inner end and end at the power
+  connector inside it: 0.2 to 0.6 cm of each lies inside the module's body, which the route's declaration did not
+  name. `side-cpo-routes.js` intoEls now names the body with the connector. After: 0 findings on all ten levels.

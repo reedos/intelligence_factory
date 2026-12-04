@@ -29,8 +29,10 @@ export const CPO_AUDIT = {
   intoEngine: { through: /RETAINERS/, why: 'up into the engine through its socket retainer' },
   // fiber leaves (and the laser feed arrives) through the engine's own fiber connector
   throughConnector: { through: /CPO_INTERFACES__Connector|Connector molding|strain relief/i, why: 'through the engine fiber connector it is plugged into' },
-  // laser power arrives through the laser module's own connector
-  intoEls: { through: /CPO_ELS__Connector|Connector molding/i, why: 'into the laser module through its power connector' },
+  // laser power arrives through the laser module's own connector: it rises from the substrate under the module's inner end,
+  // enters the module's body from below and ends at the connector inside it. The body is declared with the connector
+  // (12/04/2026): the flow gate had read the 0.2 to 0.6 cm inside the body as 117 findings on 13 routes, on the audit base too.
+  intoEls: { through: /CPO_ELS__Connector|Connector molding|Laser[ _]module[ _]anodized[ _]body/i, why: 'into the laser module from below, to the power connector inside its inner end' },
   // detail: electrical lanes cross the bond pads and the EIC-to-PIC hybrid bond, inside the electronic die they belong to
   throughBond: { through: /Gold[ _]bond[ _]pads|electronic[ _]die[ _]face|hybrid-bond[ _]face/i, why: 'down through the EIC and its hybrid bond to the photonic die' },
   // detail: light enters and leaves the photonic die through its glass fiber-attach blocks
