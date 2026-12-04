@@ -432,7 +432,7 @@ wrote media files on 12/03 (file timestamps, ten-minute bins) against the hall r
 
 Five readings out of five agree; it is a correlation from file times, not a controlled test. So the hall's standing on
 the 16.7 ms gate should be read from quiet moments only. A job is waiting for one to measure the untouched base
-(ebc500d) against this branch alternately; its result goes in section 21.
+(ebc500d) against this branch alternately; its result is in section 27.
 
 ## 21. Night of 12/04: faults left over (Reed, 12/04 12:40 AM: "correct all of the faults ... just keep working")
 
@@ -503,3 +503,34 @@ shelf faces (the Unreal reliefs of drive carriers and 1U fronts were for film cl
 All four tray models rebuilt (8.66 MB together, `?v=r20`); `check-cooling-seat.py` 0 clashes on each; 1,834 tests;
 tray flow gate 0. Considered and left: the board atlas at twice the size (the painter takes 0.12 s, but the two
 4096 x 8192 textures would hold about 350 MB of video memory against 90 MB now).
+
+## 27. The hall on a quiet PC: the untouched base against this branch (12/04/2026, 1:26 to 1:29 AM)
+
+The measurement section 20 waited for. A script watched until no Remotion, headless Chrome or ffmpeg process had run
+for a minute (it waited 40 minutes), then ran `HALL_ONLY=1 tools/perf.mjs desktop` (one attempt a case, 1440 x 900,
+RTX 5090) alternately on the audit base (ebc500d) and on a frozen copy of this branch at 2f9997b, twice. Nothing else
+of mine was running; GPU use read 0 % before each run.
+
+| Case | Base, round 1 and 2 (median, p95) | Branch, round 1 and 2 (median, p95) |
+|---|---|---|
+| GB200 power | 16.0, 33.7 and 12.5, 18.4 ms | 4.6, 6.9 and 5.1, 7.6 ms |
+| GB200 data | 11.3, 15.9 and 11.1, 15.9 | 6.1, 9.4 and 7.6, 10.2 |
+| GB200 heat | 9.4, 12.6 and 10.2, 13.6 | 4.6, 6.1 and 4.6, 6.4 |
+| GB300 5 GW power | 11.6, 17.3 and 11.7, 19.2 | 5.0, 6.5 and 4.7, 6.5 |
+| GB300 5 GW data | 10.9, 16.8 and 10.4, 13.3 | 6.0, 8.3 and 6.2, 9.9 |
+| GB300 5 GW heat | 9.2, 13.1 and 9.3, 12.6 | 4.4, 5.5 and 4.5, 5.9 |
+| H100 power | 11.4, 16.6 and 10.6, 16.7 | 4.2, 6.1 and 4.1, 5.1 |
+| H100 data | 9.7, 14.7 and 10.0, 13.6 | 5.3, 8.0 and 5.5, 7.7 |
+| H100 heat | 9.3, 11.8 and 9.3, 13.6 | 5.4, 7.2 and 4.9, 6.3 |
+
+Draw calls, GB200 power: 2,092 on the base, 968 on the branch; triangles a frame 14.0M and 12.4M.
+
+So: on a quiet machine the branch's hall holds the 16.7 ms p95 limit on all nine cases in both rounds, with its worst
+p95 at 10.2 ms, and its median frame is about half the base's (4.1 to 7.6 ms against 9.2 to 16.0). The base passed
+eight of nine in round 1 and seven in round 2. This replaces the hedged statements in sections 1, 6, 11 and 15: the
+earlier failures were measured while another project's renders were running (section 20). The copy measured does not
+include sections 21 to 26 (parts added since: all in merged builders or shown only from inside, so they add no draw
+call to these views).
+
+The two temporary worktrees used for this (`intelligence_factory-main-perf`, `intelligence_factory-carryback-snap`)
+are removed and their dev servers stopped.
