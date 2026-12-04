@@ -422,6 +422,13 @@ function buildHGX({ quality, model }) {
     S.box(0.028, 0.04, DGX.dimmLen + 0.08, MAT.black, x, my + 0.02, cpuZ);
     S.box(0.022, 0.3, DGX.dimmLen, MAT.darkSteel, x, my + 0.19, cpuZ);
     for (const s of [-1, 1]) N.box(0.03, 0.06, 0.03, MAT.white, x, my + 0.07, cpuZ + s * (DGX.dimmLen / 2 + 0.03));
+    // each module's memory packages on both faces, the register between them and a label along the top of one face
+    // (12/04/2026: the modules were plain boards; the Unreal build's h100_board_detail.py draws them so)
+    for (const s of [-1, 1]) {
+      for (const half of [-1, 1]) dimmChips(N, x, my + 0.2, cpuZ + half * 0.34, DGX.dimmLen / 11, 5, s);
+      N.box(0.012, 0.05, 0.06, MAT.hbm, x + s * 0.017, my + 0.2, cpuZ);
+    }
+    N.box(0.002, 0.05, 0.3, MAT.white, x + 0.0125, my + 0.3, cpuZ - 0.3);
   } });
   // PCIe switches between the CPUs and the network modules (drives and storage NICs), small finned sinks
   pcieX.forEach(x => { S.box(0.3, 0.03, 0.3, MAT.pcbBlack, x, my + 0.015, pcieZ); S.box(0.32, 0.03, 0.32, MAT.alu, x, my + 0.045, pcieZ); for (let f = 0; f < 7; f++) N.box(0.014, 0.16, 0.3, MAT.alu, x - 0.135 + f * 0.045, my + 0.14, pcieZ); });
@@ -891,6 +898,25 @@ function buildNVL({ quality, model }) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) N.cyl(0.014, MZ.stack, MAT.nickel, bx + sx * (MZ.w / 2 - 0.04), boardTop + MZ.stack / 2, mezzZ + sz * (mezzD / 2 - 0.04), 10);   // standoffs
   }
   for (const l of NVL_NIC_LINK) S.box(l.mmW, MZ.stack, l.mmD, CABLE_MATS.mirror, l.connX, boardTop + MZ.stack / 2, l.connZ);   // Mirror Mezz pair
+  // What a mezzanine carries besides its two chips (12/04/2026: it was a bare black slab). Decoupling rows round each
+  // chip, under its plate's rim and along its front; each chip's point-of-load stage on the side toward the other chip
+  // (two inductors and a controller, with their own parts); an oscillator, a small part and a blank label mid-board.
+  // Representative: no part is a named device ('tray-mechanical-detail').
+  if (heavy) for (const bx of NVL_BOARD_X) {
+    const top = MZ.top;
+    nicCardX.filter(x => Math.abs(x - bx) < MZ.w / 2).forEach((x, n) => {
+      const inn = Math.sign(bx - x);
+      smdRow(N, top, [x - 0.12, nicZ + 0.165], [x + 0.12, nicZ + 0.165], 9, true, 31 + n);
+      for (const s of [-1, 1]) smdRow(N, top, [x + s * 0.165, nicZ - 0.1], [x + s * 0.165, nicZ + 0.1], 7, false, 37 + n + s);
+      for (const k of [0, 1]) { const ix = x + inn * (0.27 + k * 0.08); S.box(0.06, 0.045, 0.06, MAT.inductor, ix, top + 0.0225, nicZ - 0.06); inductorTop(N, ix, top + 0.046, nicZ - 0.06, 0.06); }
+      S.box(0.05, 0.012, 0.05, MAT.black, x + inn * 0.31, top + 0.006, nicZ + 0.05);
+      smdRow(N, top, [x + inn * 0.24, nicZ + 0.11], [x + inn * 0.4, nicZ + 0.11], 6, true, 43 + n);
+    });
+    S.box(0.045, 0.012, 0.06, MAT.black, bx, top + 0.006, mezzZ + 0.12);
+    N.box(0.03, 0.012, 0.02, MAT.nickel, bx + 0.07, top + 0.006, mezzZ + 0.12);
+    N.box(0.14, 0.001, 0.05, MAT.white, bx, top + 0.0006, mezzZ - 0.12);
+    smdRow(N, top, [bx - 0.05, mezzZ + 0.05], [bx + 0.05, mezzZ + 0.05], 5, true, 53);
+  }
   for (const x of nicCardX) {
     S.box(0.26, 0.02, 0.26, MAT.silicon, x, mezzY + 0.02, nicZ);
     statusLeds.push({ p: [x + 0.06, mezzY + 0.02, nicZ - 0.165], color: '#5cf29a', rate: 0.5 }, { p: [x + 0.1, mezzY + 0.02, nicZ - 0.165], color: '#3fa8ff', rate: 1.8 });

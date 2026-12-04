@@ -461,3 +461,15 @@ every 2.4 m and the deck; the retained roof bay at the back wall keeps its own c
   33 views by ray).
 - Casts and receives no shadow; two materials, drawn only when shown. 1,834 tests, hall flow gate 0 findings.
 - Not done: a fade as it appears (it switches on between frames as the camera comes in under 5.9 m).
+
+## 23. Tray boards: the NIC mezzanines and the H100's memory (12/04/2026)
+
+- GB200 and GB300, the two NIC mezzanine boards: each was a bare black slab 130 x 46 mm with its two ConnectX chips
+  (the Unreal session's note of 11/11, `WEBSITE-tray-black-parts.md`). Now decoupling rows round each chip (under
+  its cold plate's rim and along its front), each chip's point-of-load stage toward the board's middle (two inductors,
+  a controller, their parts), an oscillator can, a small part and a blank label. Desktop detail only.
+- DGX H100, the 32 RDIMMs: each was a plain board with two latches. Now ten memory packages and the register on each
+  face and a label along the top of one face (the Unreal build's `h100_board_detail.py`).
+
+No part is a named device. `check-cooling-seat.py` 0 clashes on all three trays; 1,834 tests; tray flow gate 0.
+Models rebuilt: `compute-tray-gb200`, `-gb300`, `-h100` (7.22 MB together), loader `?v=r19`.
