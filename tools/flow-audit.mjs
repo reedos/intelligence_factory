@@ -191,7 +191,11 @@ export function auditFlows(built, THREE, opts = {}) {
   // ---- walk every flow ----
   const report = [];
   let flowCount = 0, sampleCount = 0;
-  for (const layer of o.layers) for (const [fi, f] of (built[layer] || []).entries()) {
+  // a lane flow whose lanes are separate routes (kit.js laneFlow, auditLanes) is walked route by route, each with its
+  // own source and sink, as the separate flows it stands for would be
+  const routesOf = list => list.flatMap((f, fi) => f.auditLanes && f.lanePaths
+    ? f.lanePaths.map((path, L) => [fi, { cls: f.cls, group: f.group, audit: f.audit, path, len: f.laneLens[L] }]) : [[fi, f]]);
+  for (const layer of o.layers) for (const [fi, f] of routesOf(built[layer] || [])) {
     if (o.skipCls.includes(f.cls) || !f.path?.curves?.length || !(f.len > 0)) continue;
     let hidden = false; for (let q = f.group; q; q = q.parent) if (!q.visible) hidden = true;
     if (hidden) continue;                                   // a variant's route not drawn now (e.g. the LPO lanes while a DSP module shows)

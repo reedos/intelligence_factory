@@ -71,8 +71,9 @@ describe('data hall: pathways, power and cooling follow the overhead plan', () =
       // rack power drops come straight down from their own busway: A drops from A, B from B
       const drops = b.flows.filter((f: any) => f.group.userData.rackPowerDrop);
       expect(new Set(drops.map((f: any) => f.group.userData.rackPowerDrop))).toEqual(new Set(['A', 'B']));
-      for (const f of drops) {
-        const z = f.path.getPoint(0).z, key = f.group.userData.rackPowerDrop === 'A' ? 'busZ' : 'busZB';
+      // one lane flow per side (12/03/2026: one mesh for a side's drops); every lane is one rack's drop
+      for (const f of drops) for (const lane of f.lanePaths) {
+        const z = lane.getPoint(0).z, key = f.group.userData.rackPowerDrop === 'A' ? 'busZ' : 'busZB';
         expect(P.rows.some((r: any) => Math.abs(r[key] - z) < 1e-6)).toBe(true);
       }
     });

@@ -369,8 +369,11 @@ export const flow = (points, volt, opts) => {
 // still kept on `this.path` for the flow audit and the route ribbons: both only ever sample or draw one curve at a
 // time, never interpolate across a lane boundary, so the disjoint concatenation is safe there.
 export class LaneFlow {
-  constructor(lanes, css, { count = 3, speed = 1, size = 1, k = 2.2, opacity = 1, role } = {}) {
+  constructor(lanes, css, { count = 3, speed = 1, size = 1, k = 2.2, opacity = 1, role, trail = false, trailK = 0.35, trailR, spread = false } = {}) {
     this.role = role; this.gain = 1; this.bright = 1; this.lastT = undefined; this.perLane = count;
+    // spread: separate routes that share one mesh (a hall's twelve feeders) start out of step, as separate Flows do;
+    // lanes of one bus keep the near-common phase
+    this.lanePhase = L => spread ? (L * 0.6180339887) % 1 : 0;
     this.lanePaths = lanes.map(points => {
       const path = new THREE.CurvePath();
       const pts = points.map(p => new THREE.Vector3(...p));
@@ -380,7 +383,7 @@ export class LaneFlow {
     this.laneSamplers = this.lanePaths.map(p => new PathSampler(p));
     this.laneLens = this.lanePaths.map(p => p.getLength());
     this.laneOf = []; this.phaseOf = [];
-    lanes.forEach((_, L) => { for (let p = 0; p < count; p++) { this.laneOf.push(L); this.phaseOf.push((p + 0.08 * ((L * 7 + p * 3) % 5)) / count); } });
+    lanes.forEach((_, L) => { for (let p = 0; p < count; p++) { this.laneOf.push(L); this.phaseOf.push((p + 0.08 * ((L * 7 + p * 3) % 5)) / count + this.lanePhase(L)); } });
     this.count = this.laneOf.length; this.speed = speed; this.size = size;
     this.phase = Math.random();   // unused by this class's own update; kept so flow-ribbons' phase math has a number
     this.color = new THREE.Color(css).multiplyScalar(k);
@@ -388,8 +391,14 @@ export class LaneFlow {
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.group = new THREE.Group(); this.group.add(this.mesh);
+    if (trail) {   // every lane's dim tube in one mesh: one draw call, as Flow's trail is for one route
+      const tubes = this.lanePaths.map((path, L) => new THREE.TubeGeometry(path, Math.max(8, lanes[L].length * 6), trailR ?? size * 0.28, 6, false));
+      this.trail = new THREE.Mesh(mergeGeometries(tubes, false), new THREE.MeshBasicMaterial({ color: new THREE.Color(css).multiplyScalar(trailK), transparent: true, opacity: 0.55, depthWrite: false }));
+      for (const t of tubes) t.dispose();
+      this.group.add(this.trail);
+    }
     this.v = new THREE.Vector3(); this.tangent = new THREE.Vector3(); this.pulseAxis = new THREE.Vector3(0, 0, 1);
-    this.base = { color: this.color.clone(), opacity };
+    this.base = { color: this.color.clone(), opacity, trail: this.trail?.material.color.clone() };
     this.path = new THREE.CurvePath();
     for (const lp of this.lanePaths) for (const c of lp.curves) this.path.add(c);
     this.len = this.laneLens.reduce((a, b) => a + b, 0);
@@ -403,7 +412,7 @@ export class LaneFlow {
     const perLane = Math.min(Math.ceil(this.perLane * density), perLaneLimit);
     if (perLane > this.perLane) {
       const laneOf = [], phaseOf = [];
-      this.laneLens.forEach((_, L) => { for (let p = 0; p < perLane; p++) { laneOf.push(L); phaseOf.push((p + 0.08 * ((L * 7 + p * 3) % 5)) / perLane); } });
+      this.laneLens.forEach((_, L) => { for (let p = 0; p < perLane; p++) { laneOf.push(L); phaseOf.push((p + 0.08 * ((L * 7 + p * 3) % 5)) / perLane + this.lanePhase(L)); } });
       this.perLane = perLane; this.laneOf = laneOf; this.phaseOf = phaseOf; this.count = laneOf.length;
       this.mesh.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(this.count * 16), 16);
       this.mesh.count = this.count;
@@ -450,6 +459,7 @@ LaneFlow.prototype.setLevel = Flow.prototype.setLevel;
 export const laneFlow = (lanes, volt, opts) => {
   const f = Object.assign(new LaneFlow(lanes, VOLT[volt]?.css ?? volt, opts), { cls: volt });
   if (opts?.audit) f.audit = opts.audit;
+  if (opts?.auditLanes) f.auditLanes = true;   // the lanes are separate routes: the flow audit walks each on its own
   return f;
 };
 

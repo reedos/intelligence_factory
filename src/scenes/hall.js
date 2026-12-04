@@ -3,7 +3,7 @@ import { attachFlowRibbons } from '../flow-ribbons.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { SiteBuilder as Builder, preloadSiteConstruction, finalizeSiteGeometry, hasSiteConstruction } from './site-blender-construction.js';
 // Scene 2: power room & data hall, drawn as a section cut. Units are meters.
-import { THREE, MAT, mtx, flow, insulator, canvasTex, sky, person, glowMat, textSprite, spinners } from '../kit.js';
+import { THREE, MAT, mtx, flow, laneFlow, insulator, canvasTex, sky, person, glowMat, textSprite, spinners } from '../kit.js';
 import { preloadCampusCatalog, hasCampusCatalog, campusCatalogBuilder, campusCatalogRotor, campusCatalogInstances } from './campus-blender-catalog.js';
 import { preloadHallFinish, hasHallFinish, hallFinishInstances } from './hall-blender-finish.js';
 import { buildBreakout, multimodeTabKeys } from './hall-breakout.js';
@@ -362,10 +362,15 @@ export function build({ quality, model }) {
   const busDuct = MAT.alu.clone(); busDuct.name = 'Low-voltage bus duct';   // the 480 V flows ride inside it
   const feederCable = MAT.black.clone(); feederCable.name = 'Feeder cable bundle';   // the 415 V feeders ride inside it
   const DUCT_Y = 2.2, DUCT_IN_Y = 2.9, DUCT_RISE_X = X0 - 1.0;   // the duct rises outside the wall, so it crosses the room's west aisle at 2.65 m
+  // Draw calls: every block repeats the same substation and the same routes, so the substations are one instanced
+  // group and each kind of route is one lane flow (one pulse mesh and one trail mesh for all twelve blocks), audited
+  // lane by lane (tools/flow-audit.mjs, auditLanes). 12/03/2026: the hall drew 2,092 calls a frame against 1,246
+  // before the power blocks, because each block added its own copies.
+  const unitSubMx = [], mvFeedLanes = [], mvFeedBoxes = [], ductLanes = [];
   for (const { us, z } of blocks) {
     const throatX = us.x + 1.74;
     S.slab(5.8, 0.3, 5.8, MAT.concrete, us.x, 0, us.z);
-    if (hasHallFinish()) scene.add(hallFinishInstances('HALL_UNITSUB', [mtx(us.x, 0, us.z)]));
+    if (hasHallFinish()) unitSubMx.push(mtx(us.x, 0, us.z));
     else {
       S.slab(2.6, 2.3, 2.4, MAT.ansi61, us.x, 0.3, us.z);
       for (let f = 0; f < 9; f++) { N.slab(0.05, 1.6, 0.7, MAT.ansi61, us.x - 1.1 + f * 0.27, 0.6, us.z - 1.55); N.slab(0.05, 1.6, 0.7, MAT.ansi61, us.x - 1.1 + f * 0.27, 0.6, us.z + 1.55); }
@@ -386,10 +391,15 @@ export function build({ quality, model }) {
     }
     for (const dz of [-.35, .35]) N.box(.05, DUCT_IN_Y - .25, .05, MAT.galv, DUCT_RISE_X - .45, (DUCT_IN_Y - .25) / 2, z + dz);
     // the 34.5 kV feeder arrives buried in the site slab and rises into the primary cabinet
-    flows.push(flow([[us.x - 4.2, -0.2, us.z + .4], [us.x - 2.35, -0.2, us.z + .4], [us.x - 2.35, 1.1, us.z + .4], [us.x - 1.7, 1.1, us.z + .4]], 'mv', { count: 4, speed: 1.5, size: 0.11, trailR: 0.03, audit: { within: [[us.x - 4.5, -0.35, us.z - 1, us.x - 2, 0.01, us.z + 1]], why: 'the 34.5 kV feeder arrives buried in the site slab' } }));
+    mvFeedLanes.push([[us.x - 4.2, -0.2, us.z + .4], [us.x - 2.35, -0.2, us.z + .4], [us.x - 2.35, 1.1, us.z + .4], [us.x - 1.7, 1.1, us.z + .4]]);
+    mvFeedBoxes.push([us.x - 4.5, -0.35, us.z - 1, us.x - 2, 0.01, us.z + 1]);
     // 480 V (DC: medium voltage) out of the throat, along the duct into the main section
-    flows.push(flow([[throatX, DUCT_Y, z], [DUCT_RISE_X, DUCT_Y, z], [DUCT_RISE_X, DUCT_IN_Y, z], [mainX, DUCT_IN_Y, z], [mainX, 2.3, z]], dc ? 'mv' : 'lv', { count: 8, speed: 2.4, size: 0.1, trailR: 0.03 }));
+    ductLanes.push([[throatX, DUCT_Y, z], [DUCT_RISE_X, DUCT_Y, z], [DUCT_RISE_X, DUCT_IN_Y, z], [mainX, DUCT_IN_Y, z], [mainX, 2.3, z]]);
   }
+  if (unitSubMx.length) scene.add(hallFinishInstances('HALL_UNITSUB', unitSubMx));
+  const routes = { trail: true, spread: true, auditLanes: true };   // separate routes sharing one mesh
+  flows.push(laneFlow(mvFeedLanes, 'mv', { ...routes, count: 4, speed: 1.5, size: 0.11, trailR: 0.03, audit: { within: mvFeedBoxes, why: 'the 34.5 kV feeder arrives buried in the site slab' } }));
+  flows.push(laneFlow(ductLanes, dc ? 'mv' : 'lv', { ...routes, count: 8, speed: 2.4, size: 0.1, trailR: 0.03 }));
 
   // ---------- electrical room ----------
   // rounded cabinet: a smooth painted body (merged into S, one draw call per material) plus a flat
@@ -443,20 +453,25 @@ export function build({ quality, model }) {
   };
   const TEX = { swgr: frontTex('swgr'), ups: frontTex(dc ? 'sst' : 'ups'), batt: frontTex('batt'), cdu: frontTex(air ? 'inrow' : 'cdu'), rack: frontTex(nvl ? 'rack' : 'rackH100'), net: frontTex('net'), storage: frontTex('storage'), cpu: frontTex('cpu') };
   const texOf = { swgr: TEX.swgr, panel: TEX.swgr, xfmr: TEX.swgr, ups: TEX.ups, batt: TEX.batt };
-  const LINEUP_TRAY_Y = 2.42;
+  const LINEUP_TRAY_Y = 2.42, lineupLanes = { in: [], out: [], through: [] };
   for (const { z, front } of blocks) {
     for (const [kind, n, w, h, d] of LINEUP) cabinetRow(kind, n, w, h, d, texOf[kind], slotX[kind].x0, front - d / 2);
     // interconnect tray along the lineup roof: switchboard to UPS, UPS to transformer and panel (flows ride in its cables)
     const x0 = slotX.swgr.x0 + slotX.swgr.w * 1.5, x1 = panelX;
     for (const dz of [-.2, .2]) N.box(x1 - x0, .08, .03, MAT.galv, (x0 + x1) / 2, LINEUP_TRAY_Y, z + dz);
-    for (let x = x0 + .3; x < x1; x += .6) N.box(.04, .03, .4, MAT.galv, x, LINEUP_TRAY_Y - .04, z);
+    // no rung where a section's cables rise into the tray (800 V DC: the two risers at the solid-state transformers)
+    for (let x = x0 + .3; x < x1; x += .6) if (!(dc && [upsX(0), upsX(1)].some(u => Math.abs(u - x) < .08))) N.box(.04, .03, .4, MAT.galv, x, LINEUP_TRAY_Y - .04, z);
     N.box(x1 - x0, .06, .26, feederCable, (x0 + x1) / 2, LINEUP_TRAY_Y, z);
     for (const x of [x0, x1]) N.box(.2, LINEUP_TRAY_Y - 2.3, .2, feederCable, x, (2.3 + LINEUP_TRAY_Y) / 2, z);
     if (dc) {
-      flows.push(flow([[x0, 2.3, z], [x0, LINEUP_TRAY_Y, z], [upsX(0), LINEUP_TRAY_Y, z], [upsX(0), 2.3, z]], 'mv', { count: 6, speed: 2.4, size: 0.08, trailR: 0.025 }));
-      flows.push(flow([[upsX(1), 2.3, z], [upsX(1), LINEUP_TRAY_Y, z], [x1, LINEUP_TRAY_Y, z], [x1, 2.3, z]], itV, { count: 6, speed: 2.4, size: 0.08, trailR: 0.025 }));
-    } else flows.push(flow([[x0, 2.3, z], [x0, LINEUP_TRAY_Y, z], [x1, LINEUP_TRAY_Y, z], [x1, 2.3, z]], 'lv', { count: 10, speed: 2.4, size: 0.08, trailR: 0.025 }));
+      lineupLanes.in.push([[x0, 2.3, z], [x0, LINEUP_TRAY_Y, z], [upsX(0), LINEUP_TRAY_Y, z], [upsX(0), 2.3, z]]);
+      lineupLanes.out.push([[upsX(1), 2.3, z], [upsX(1), LINEUP_TRAY_Y, z], [x1, LINEUP_TRAY_Y, z], [x1, 2.3, z]]);
+    } else lineupLanes.through.push([[x0, 2.3, z], [x0, LINEUP_TRAY_Y, z], [x1, LINEUP_TRAY_Y, z], [x1, 2.3, z]]);
   }
+  if (dc) {
+    flows.push(laneFlow(lineupLanes.in, 'mv', { ...routes, count: 6, speed: 2.4, size: 0.08, trailR: 0.025 }));
+    flows.push(laneFlow(lineupLanes.out, itV, { ...routes, count: 6, speed: 2.4, size: 0.08, trailR: 0.025 }));
+  } else flows.push(laneFlow(lineupLanes.through, 'lv', { ...routes, count: 10, speed: 2.4, size: 0.08, trailR: 0.025 }));
   for (const [name, list] of trueSize) { const g = campusCatalogInstances(name, list); g.userData.trueSizeSection = name; scene.add(g); }
 
   // ---------- data hall: three contained pods, six rows ----------
@@ -614,6 +629,7 @@ export function build({ quality, model }) {
     if (cable) alongX ? N.box(len, .05, width * .6, feederCable, cx, ay, cz) : N.box(width * .6, .05, len, feederCable, cx, ay, cz);
   };
   const runs = [];                                     // every busway run: what the marks and the plan record read
+  const feedLanes = { A: [], B: [] }, runLanes = [], dropLanes = { A: [], B: [] };   // one lane flow per kind and side, as for the blocks
   rowZs.forEach((z, r) => {
     for (const [side, bz] of [['A', busZOf(r)], ['B', busZBOf(r)]]) {
       const dropX = side === 'A' ? A_DROP_X : B_DROP_X;
@@ -640,10 +656,8 @@ export function build({ quality, model }) {
           ? (() => { const b = blocks[Math.floor((r * groups + gI) * blocks.length / (rowZs.length * groups))], tx = panelX;
             return [[tx, 2.3, b.z], [tx, TRUNK_Y, b.z], [A_TRUNK_X, TRUNK_Y, b.z], [A_TRUNK_X, TRUNK_Y, bz], [dropX, TRUNK_Y, bz], [dropX, TRAY_Y, bz], [gx + .25, TRAY_Y, bz], [gx + .25, BUS.y + .12, bz]]; })()
           : [[B_TRUNK_X, B_TRUNK_Y, Z0 - .3], [B_TRUNK_X, B_TRUNK_Y, bz], [dropX, B_TRUNK_Y, bz], [dropX, TRAY_Y, bz], [gx + .25, TRAY_Y, bz], [gx + .25, BUS.y + .12, bz]];
-        const feed = flow(feedPath, itV, { count: 8, speed: 2.4, size: 0.07, trailR: 0.02, trailK: 0.25,
-          ...(side === 'B' ? { audit: { within: [[B_TRUNK_X - .5, B_TRUNK_Y - .4, Z0 - .5, B_TRUNK_X + .5, B_TRUNK_Y + .4, Z0 + .6]], why: 'enters through the back-wall sleeve from the B power room, which is not drawn' } } : {}) });
-        feed.group.userData.busFeeder = side; flows.push(feed);
-        flows.push(flow([[gx + .25, BUS.y + .12, bz], [gx + .25, BUS.y, bz], [xe, BUS.y, bz]], itV, { count: 6, speed: 2.2, size: 0.07, trailR: 0.02, trailK: 0.25 }));
+        feedLanes[side].push(feedPath);
+        runLanes.push([[gx + .25, BUS.y + .12, bz], [gx + .25, BUS.y, bz], [xe, BUS.y, bz]]);
       }
       // each rack's A tap sits on its left (looking at its front), its B tap on its right, as in rack.js; its whips drop
       // side by side onto the rack roof, one per power shelf
@@ -657,11 +671,19 @@ export function build({ quality, model }) {
       // capacities do not change.
       rackMx.filter(k=>k.z===z).forEach((k,i)=>{
         if(i%(quality.mobile?8:4))return;
-        const wx=whipX(k)[0],f=flow([[wx,BUS.y,bz],[wx,whipTop,bz],[wx,2.3,bz]],itV,{count:3,speed:1.4,size:.05,k:2.1,trail:false});
-        f.group.userData.rackPowerDrop=side;flows.push(f);
+        const wx=whipX(k)[0];dropLanes[side].push([[wx,BUS.y,bz],[wx,whipTop,bz],[wx,2.3,bz]]);
       });
     }
   });
+  for (const side of ['A', 'B']) {
+    if (!feedLanes[side].length || !dropLanes[side].length) continue;
+    const feed = laneFlow(feedLanes[side], itV, { ...routes, count: 8, speed: 2.4, size: 0.07, trailR: 0.02, trailK: 0.25,
+      ...(side === 'B' ? { audit: { within: [[B_TRUNK_X - .5, B_TRUNK_Y - .4, Z0 - .5, B_TRUNK_X + .5, B_TRUNK_Y + .4, Z0 + .6]], why: 'enters through the back-wall sleeve from the B power room, which is not drawn' } } : {}) });
+    feed.group.userData.busFeeder = side; flows.push(feed);
+    const drops = laneFlow(dropLanes[side], itV, { spread: true, auditLanes: true, count: 3, speed: 1.4, size: .05, k: 2.1 });
+    drops.group.userData.rackPowerDrop = side; flows.push(drops);
+  }
+  flows.push(laneFlow(runLanes, itV, { ...routes, count: 6, speed: 2.2, size: 0.07, trailR: 0.02, trailK: 0.25 }));
   // the A trunk in the power room's east aisle, gathering every block's feeders (and the spine racks' feeder), and the
   // B trunk entering through the back wall from the B room, not drawn
   for (const b of blocks) {

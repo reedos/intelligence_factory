@@ -301,7 +301,7 @@ describe('readable connected site activity',()=>{
   }
  }, 60000);   // builds the hall six times: slow on CI runners
  it('animates sampled existing hall power drops and fiber uplinks at their real elevations',()=>{
-  const power=builtHall.flows.filter((f:any)=>f.group.userData.rackPowerDrop),data=builtHall.dataFlows.filter((f:any)=>f.group.userData.rackFiberUplink);
+  const power=builtHall.flows.filter((f:any)=>f.group.userData.rackPowerDrop).flatMap((f:any)=>f.lanePaths.map((path:any)=>({path}))),data=builtHall.dataFlows.filter((f:any)=>f.group.userData.rackFiberUplink);
   expect(power.length).toBeGreaterThanOrEqual(24);expect(data.length).toBeGreaterThanOrEqual(24);
   for(const f of power){expect(f.path.getPoint(0).y).toBe(3.5);expect(f.path.getPoint(1).y).toBe(2.3);expect(f.path.getPoint(0).x).toBe(f.path.getPoint(1).x);}
   for(const f of data){
