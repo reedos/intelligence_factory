@@ -213,3 +213,18 @@ racks' whips are plumb with nothing at the rack roof; one switch a group stands 
 the racks, cooling units and door stiles still start at y 0 inside the slab.
 
 Stills: `hall_before_*`, `hall_after_*`.
+
+## 9. Tray hose ends, the insulator sheets, one hall pin (12/03/2026, night)
+
+| Part | Before | Now | Source |
+|---|---|---|---|
+| GB200 and GB300 tray, where the hoses end | at the inner GPU plate the supply hose stopped at the fitting and the return hose began one diameter above it, joined by nothing; both ended bare at the manifold block | a capped tee on that plate, from its lid to above the return hose, which both hoses enter; a ferrule round each hose at its manifold port (in the cooling layer, so they lift with it; the rack's pulled tray wears the same model) | Unreal `tray_hose_fittings.py` (11/19) |
+| GB200 and GB300 tray, I/O modules' insulator sheets | 0x0f1012, roughness 0.82: read as openings in the chassis floor | 0x303133, roughness 0.6 (black film, about 3 % reflective) | `Docs\handoff\WEBSITE-tray-black-parts.md` (11/11) |
+| Hall, "Rack uplinks" pin | over the row's centerline, on a busway tap-off beside the voltage lettering | on that rack's own fiber riser between roof and runway | `WEBSITE-part-pins-and-boxes.md` (11/12) |
+
+From the same pins note, looked at on the site and left: the CPO "today" and "next" views (the site frames its whole
+landscape; the fault was in the Unreal fit), Vera Rubin's "Optical modules" view (the cage mouths face the camera
+here). Its tray NIC and DPU items were settled in section 5 (pins on the chips, views from the front under the lifted
+cooling). The mezzanine boards are still plain black (they sit under the NIC plates until the cooling lifts).
+
+Checks: `check-cooling-seat.py` 0 clashes on both trays; 1,833 tests; tray flow gate 0.

@@ -1381,7 +1381,9 @@ export function build({ quality, model }) {
       crosshall: { pos: [rowX0 + 9.4, 1.2, 14.2], view: { pos: [rowX0 + 12, 3.2, 18.5], target: [rowX0 + 9.4, 1.2, 14.2] }, drill: 1 },
       pp: { pos: [front[0].x - 0.3, 2.6, rowZs[5]], view: { pos: [front[4].x, 7.5, rowZs[5] + 7.5], target: [front[4].x, 2.3, rowZs[5] - 1.5] } },
       dp: { pos: [front[6].x, 2.6, rowZs[5]], view: { pos: [front[10].x, 9, rowZs[5] + 10], target: [front[12].x, 2, rowZs[3]] } },
-      uplinks: { pos: [rackMx.filter(k => k.z === -4.6)[10].x, 3.4, -4.6], view: { pos: [-1.2, 2.9, -7.0], target: [4.5, 3.2, -4.9] } },
+      // on that rack's own fiber riser, between its roof and the runway (rackDrop). Until 12/03/2026 the pin stood over the
+      // row's centerline, on a busway tap-off box beside the voltage lettering.
+      uplinks: { pos: (() => { const k = rackMx.filter(k => k.z === -4.6)[10], h = model.accel.id === 'h100', fs = h ? -k.f : k.f; return [k.x + .255, 3.4, k.z + fs * ((h ? .55 : .70) + RDZ)]; })(), view: { pos: [-1.2, 2.9, -7.0], target: [4.5, 3.2, -4.9] } },
       leaf: leafSpot,
       spine: { pos: [rowX0 + 4, 2.7, 10.5], view: { pos: [rowX0 + 5, 5, 18], target: [rowX0 + 5, 1.2, 10.5] } },
       runways: { pos: [rowX1 + 0.45, 4.7, 4], view: { pos: [rowX1 - 6, 8, 12], target: [rowX1, 4, 2] } },

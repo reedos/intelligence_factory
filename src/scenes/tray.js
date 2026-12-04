@@ -802,7 +802,9 @@ function buildNVL({ quality, model }) {
   const cable12 = Object.assign(new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.55, metalness: 0.05 }), { name: '12 V power cable' });
   // the front half's signal cables (fan leads, BMC, drive cables) and the I/O modules' black insulator sheets
   const harness = Object.assign(new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: 0.6, metalness: 0.04 }), { name: 'Signal cable jacket' });
-  const insulator = Object.assign(new THREE.MeshStandardMaterial({ color: 0x0f1012, roughness: 0.82, metalness: 0 }), { name: 'I/O module insulator sheet' });
+  // (a black plastic film is about 3 % reflective, with a soft sheen; at 0x0f1012 and roughness 0.82 the sheets read as
+  // openings in the chassis floor: the Unreal build's review, 11/11/2026)
+  const insulator = Object.assign(new THREE.MeshStandardMaterial({ color: 0x303133, roughness: 0.6, metalness: 0 }), { name: 'I/O module insulator sheet' });
   const heavy = !quality.mobile;
   const statusLeds = [], warmTops = [];
 
@@ -946,6 +948,19 @@ function buildNVL({ quality, model }) {
         const t = i / (pts.length - 1), p = curve.getPoint(t), d = curve.getTangent(t).multiplyScalar(0.05);
         CL.strut(p.clone().sub(d).toArray(), p.clone().add(d).toArray(), 0.048, cool.fitting, 6);
         for (const s of [-1, 1]) CL.strut(p.clone().addScaledVector(d, s * 2.2).toArray(), p.clone().addScaledVector(d, s * 3.0).toArray(), 0.037, band, 16);
+      }
+    }
+    // Where the two hoses end (12/03/2026, as the Unreal build has them since 11/19): at the inner GPU plate the supply hose
+    // stopped at the fitting and the return hose began one hose diameter above it, joined by nothing; at the manifold block
+    // both ended bare. A capped tee stands on that plate, from its lid to above the return hose, and both hoses enter it; a
+    // ferrule sits round each hose where it meets its manifold port. Representative: the tee follows no one product.
+    {
+      const tee = sup.at(-1), top = ret[0][1] + 0.05, foot = tee[1] - 0.12;
+      CL.cyl(0.064, top - foot, cool.fitting, tee[0], (top + foot) / 2, tee[2], 20);
+      CL.cyl(0.05, 0.022, cool.fitting, tee[0], top + 0.011, tee[2], 20);
+      for (const [pts, end] of [[sup, 0], [ret, 1]]) {
+        const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), p = curve.getPoint(end), d = curve.getTangent(end).multiplyScalar(end ? -0.11 : 0.11);
+        CL.strut(p.toArray(), p.clone().add(d).toArray(), 0.047, cool.fitting, 16);
       }
     }
     // power-mode coolant beads stay small and below clipping: the heat layer carries the coolant story
