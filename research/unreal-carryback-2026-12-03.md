@@ -480,3 +480,10 @@ After the Unreal build's `firewall_hd.py` (11/01). Each wall between the main po
 16 x 11 x 0.6 m slab. Now, in `campus.js`: four galvanized H-columns on base plates (ends and thirds), seven 1.5 m
 precast panels a bay with recessed joints, a plinth and a coping. Boxes in the level's merged builders, no new
 material. 1,834 tests, campus flow gate 0 findings.
+
+## 25. Hall: the storage and management racks' backs and tops (12/04/2026)
+
+After the Unreal build's `hall_racks_hd.py` (11/19), at this drawing's weight (`hall.js`, in the merged builder): on
+each of the six racks a rear double door (leaves, pressed vent-slot rows on desktop, three hinges a leaf, a swing
+handle), a cord grip on the roof where its feed lands, and two brush cable entries. The fronts stay the printed
+shelf faces (the Unreal reliefs of drive carriers and 1U fronts were for film close-ups). 1,834 tests, hall flow gate 0.

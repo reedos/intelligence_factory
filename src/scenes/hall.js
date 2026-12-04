@@ -887,6 +887,22 @@ export function build({ quality, model }) {
   { const drops = laneFlow(svcRacks.map(it => [[it.x, 3.5, svcBusZ], [it.x, 2.3, svcBusZ]]), itV, { spread: true, auditLanes: true, count: 4, speed: 1.5, size: .045, k: 2.1 });
     drops.group.userData.networkPower = 'service-drop'; flows.push(drops); }
   scene.userData.supportRackPower = { busZ: svcBusZ, racks: svcRacks.length, from: 'the spine racks’ busway' };
+  // The six racks' backs and tops (12/04/2026, after the Unreal build's support-rack kit, at this drawing's weight): a
+  // rear double door with pressed vent slots, three hinges a leaf and a swing handle; on the roof a cord grip where the
+  // feed lands and two brush cable entries. Representative.
+  for (const it of svcRacks) {
+    const zr = it.z - it.f * 0.6, out = -it.f;                                          // the rear face and its outward direction
+    for (const side of [-1, 1]) {
+      const lx = it.x + side * 0.139;
+      N.box(0.27, 2.08, 0.012, MAT.rackFace, lx, 1.18, zr + out * 0.007);                // door leaf
+      if (!quality.mobile) for (let k = 0; k < 14; k++) N.box(0.2, 0.05, 0.003, MAT.black, lx, 0.32 + k * 0.13, zr + out * 0.0135);   // vent slot rows
+      for (const y of [0.35, 1.18, 2.0]) N.box(0.016, 0.07, 0.016, MAT.galv, it.x + side * 0.279, y, zr + out * 0.012);              // hinges
+    }
+    N.box(0.006, 2.08, 0.004, MAT.black, it.x, 1.18, zr + out * 0.014);                  // the meeting stile's shadow gap
+    N.box(0.022, 0.17, 0.02, MAT.galv, it.x + 0.03, 1.15, zr + out * 0.022);             // swing handle
+    N.cyl(.02, .03, MAT.darkSteel, it.x, 2.315, svcBusZ, 6);                             // cord grip under the feed
+    for (const side of [-1, 1]) { N.box(0.17, 0.006, 0.06, MAT.galv, it.x + side * 0.16, 2.302, it.z - it.f * 0.42); N.box(0.15, 0.008, 0.035, MAT.black, it.x + side * 0.16, 2.304, it.z - it.f * 0.42); }
+  }
   // scale-out: a leaf-switch rack at the end of every row, a cross runway to the spine row
   const leafX = rowX1 + 0.45;
   rowZs.forEach((z, r) => {
