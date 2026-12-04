@@ -291,3 +291,16 @@ only apart; no model is rebuilt for this.
 Checks: 1,834 tests (one new in `compute-blender.test.ts`: on all four generations the closed hardware is under 1 cm
 tall and exactly the dies' drop lower, and opening puts every node back); typecheck; package flow gate 869 flows,
 0 findings. Stills: `open_after_chip_*`.
+
+## 13. Containment door hardware (12/04/2026, early)
+
+From the Unreal build's `containment_kit_hd.py` and `door_sign.py` (11/19), at this drawing's weight, in `hall.js`:
+on each of the twelve door leaves a floor guide (base plate and two cheeks at the bottom rail), a soft-close damper on
+the track's face (body, rod, end stop), and a notice plate on the glass ("NOTICE / HOT AISLE CONTAINMENT / KEEP DOOR
+CLOSED", the Unreal plate's wording; one instanced mesh, one new material). The kit's roller-hanger carriages, edge
+seals and kick-plate screws are not drawn.
+
+Looked at and left as the site has them: the storage and management racks (their printed shelf fronts, frames and
+tops already read as racks at the site's distances; the Unreal reliefs were made for film close-ups), and the
+building above the hall's cutaway (the site's hall is a cutaway by design; a roof that hides by camera height would
+be a new stage feature in the level with the least frame time to spare).

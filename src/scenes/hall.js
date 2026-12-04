@@ -601,6 +601,7 @@ export function build({ quality, model }) {
   const containmentTrim = new THREE.MeshStandardMaterial({ color: 0x8799a6, roughness: .3, metalness: .72 });
   const glass = new THREE.MeshPhysicalMaterial({ color: 0xa8c4dd, roughness: 0.22, metalness: 0, ior: 1.5, specularIntensity: 1, envMapIntensity: 1.3, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
   const FLOOR_TOP = 0.15;                                // the polished slab's top (S.slab above: -0.2 to 0.15)
+  const noticeMx = [];                                   // a notice plate on each door leaf (instanced below)
   for (let p = 0; p < 3; p++) {
     const za = rowZs[p * 2], zb = rowZs[p * 2 + 1], zc = (za + zb) / 2, aisle = Math.abs(zb - za) - rackD;
     const roofM = new THREE.Mesh(new THREE.BoxGeometry(rowX1 - rowX0, 0.04, aisle), glass); roofM.position.set((rowX0 + rowX1) / 2, 2.35, zc); scene.add(roofM);
@@ -618,6 +619,18 @@ export function build({ quality, model }) {
         for (const e of [-1, 1]) N.box(.045, 2.1, .04, MAT.alu, x + out * .004, 1.16, lz + e * (aisle / 4 - .055));
       }
       N.box(.07, .05, aisle + .1, MAT.darkSteel, x + out * .07, 2.285, zc);                       // top track
+      // Door hardware the Unreal build added (11/19/2026), at this drawing's weight: on each leaf a floor guide (a base
+      // plate with two cheeks either side of the bottom rail), a soft-close damper on the track's face (body, rod, end
+      // stop) and a notice plate on the glass. Representative.
+      for (const lz of [zc - aisle / 4, zc + aisle / 4]) {
+        const away = Math.sign(lz - zc);
+        N.box(.11, .005, .07, MAT.galv, x + out * .004, FLOOR_TOP + .0025, lz + away * (aisle / 4 - .14));
+        for (const e of [-1, 1]) N.box(.008, .03, .05, MAT.galv, x + out * .004 + e * .031, FLOOR_TOP + .02, lz + away * (aisle / 4 - .14));
+        N.cylZ(.011, .26, MAT.galv, x + out * .117, 2.285, lz + away * .1, 10);
+        N.cylZ(.004, .12, MAT.nickel, x + out * .117, 2.285, lz - away * .09, 8);
+        N.box(.022, .03, .02, MAT.darkSteel, x + out * .114, 2.285, lz - away * .16);
+        noticeMx.push(mtx(x + out * .0212, 1.62, lz, out * Math.PI / 2));
+      }
       for (const lz of [zc - aisle / 4, zc + aisle / 4]) for (const e of [-1, 1]) N.box(.03, .07, .03, MAT.darkSteel, x + out * .045, 2.25, lz + e * aisle / 8); // hangers
     }
     for (let x = rowX0; x <= rowX1; x += 1.2) N.box(0.04, 0.05, aisle, containmentTrim, x, 2.37, zc);
@@ -633,6 +646,16 @@ export function build({ quality, model }) {
     // end). Until 12/03/2026 the sign hung at 2.12, 0.05 out: through the door hangers and over the leaves' top rails.
     N.box(.012, .33, 1.27, MAT.darkSteel, rowX1 + .02 + .099, 2.475, zc);
     sign.rotation.y = Math.PI / 2; sign.position.set(rowX1 + .02 + .1055, 2.475, zc); scene.add(sign);
+  }
+  {
+    const noticeTex = canvasTex(600, 210, (g, w, h) => {
+      g.fillStyle = '#eceeee'; g.fillRect(0, 0, w, h); g.strokeStyle = '#121416'; g.lineWidth = 3; g.strokeRect(5, 5, w - 10, h - 10);
+      g.fillStyle = '#003e7e'; g.fillRect(13, 13, w - 26, 58);
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.font = '700 46px sans-serif'; g.fillText('NOTICE', w / 2, 44);
+      g.fillStyle = '#121416'; g.font = '700 38px sans-serif'; g.fillText('HOT AISLE CONTAINMENT', w / 2, 111); g.font = '700 44px sans-serif'; g.fillText('KEEP DOOR CLOSED', w / 2, 165);
+    });
+    const notices = new THREE.InstancedMesh(new THREE.PlaneGeometry(.3, .105), new THREE.MeshStandardMaterial({ map: noticeTex, roughness: .6, name: 'Containment door notice plate' }), noticeMx.length);
+    noticeMx.forEach((m, i) => notices.setMatrixAt(i, m)); notices.name = 'Containment door notices'; scene.add(notices);
   }
   // ---------- overhead busway: one run a side over every group of eight racks (10/30/2026 hardware audit) ----------
   // A run carries one group, 8 × 131 kW ≈ 1,540 A at 415 V (pf 0.95), inside a 1,600 A copper plug-in busway, drawn at
