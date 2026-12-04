@@ -73,3 +73,49 @@ looked at in a close view.
 Left as they were, as in Unreal: a hall drawn under half length (the 10 MW campus), the two-story building (another
 facade), and every hall's east-end sign. Stills: `research/unreal-carryback-review/before3_sign.png`, `after3_sign.png`
 (GB200 100 MW, where the hall is drawn at 0.876 of its length and the sign comes out 5.4 m wide).
+
+## 4. Compute tray, GB200 and GB300: the cooling layer seated on the chips, with a lift
+
+Reed, 12/03/2026: "Seat and add lift". For the Unreal build he had written on 11/02/2026: "the GPU cold plates are
+floating off the actual GPUs ... both the rack view and the tray view, we should correct this. We can separate them
+when we explode the hardware". The site drew the plates lifted 0.55 tray units all the time (assumption
+`tray-coldplate-lift`: "The gap is explanatory, not a real clearance") and had no control to move them.
+
+| What | Old | New | From |
+|---|---|---|---|
+| Cold plates (GPU, Grace, ConnectX) | copper centre at 0.68 for every plate, 0.51 to 0.52 above the packages | seated: copper face 0.126 (GPU), 0.124 (Grace), 0.144 (ConnectX), each 0.004 (0.4 mm of thermal interface) above its package | Unreal `seat_plates.py` (11/02/2026): the same drops, 0.514 / 0.516 / 0.496 |
+| HBM stacks on the GPU package | 0.03 tall, top at 0.132, 0.010 above the dies | 0.02 tall, top at 0.122 with the dies | same script (`hbm_to_die`): a CoWoS package is ground co-planar, so one flat plate meets dies and stacks |
+| ConnectX chips and their plates (`NVL_NIC`) | z -1.07 | z -1.13 | same script (`NIC_DZ` -0.06): a plate centred at -1.07 reached z -0.90, over the DensiLink header whose rear edge is at -0.935; that only worked while the plate floated |
+| The two hose loops per board (`nvlHose`) | at the lifted fitting height 0.86 / 0.92, straight over everything | at the seated fitting heights (0.346 to 0.424): up and forward along the board's outer edge, over the outer NIC and GPUs, forward over Grace and the inner NIC, out between the two NICs' cable boots, along the fans and into the block from behind | same script (`new_hoses`), the same control points |
+| Hoses and the two side-wall tubes | EPDM jackets tinted navy and maroon | stainless (`MAT.pipeSteel`); the ID bands either side of each fitting keep blue and red | Reed, 11/14/2026 (neutral steel on every level; "Keep bands") |
+| Hose section | 10 sides | 16 sides | Unreal `tray_round.py` rounded them to 32; 16 is this model's budget |
+| GB300: the four drive cables to the NIC mezzanine | across the NIC row at y 0.385 | across the inner NIC's seated plate at y 0.336 in two lanes (z -1.034 and -0.962), under its hose and between its fitting and the DensiLink boots; the outer pair leaves the centre channel at 0.146 (was 0.14) | Unreal `seat_plates.py` `gb300_cable` (lanes -1.03 / -0.97, y 0.33), adjusted until this model's own checks pass |
+| Viewer | none | **Lift cooling** button and the L key raise the plates, fittings and hoses 0.55 as one piece and seat them again (0.6 s); picking Blackwell GPUs, Grace CPUs, NICs (power and data) or GPU heat lifts them; picking Cold plates seats them. The coolant beads and the plates' pin ride along | Unreal: the L lift and "picking the GPU lifts the cooling first" |
+| Wording | card row "Plate height, as drawn: lifted off the chips" | "Cold plates, as drawn: seated on the chips; Lift cooling raises them" (new assumption `tray-coldplate-seated`) | |
+
+How it is built: `tray.js` makes the layer with its own builder and its own named materials (`Cooling layer: ...`);
+`build-compute.py` tags those meshes and its own plate parts `ifxLayer = cooling`, batches them among themselves and
+parents them to one node, `IFX_COOLING_LAYER`; `compute-blender.js` hands that node to `cooling-lift.js`, which the stage
+drives. The rack's pulled tray is the same file, seated, with no control. Cooling layer: 10 meshes, 15,316 polygons.
+
+Checks:
+- `tools/blender/check-cooling-seat.py` (new) on both `.blend` files: every triangle of the layer against the rest of
+  the tray. 0 clashes; the only contacts are the hose ends in the manifold block's ports. Under every plate the gap to
+  the tallest part is 0.004. First GB300 run: 434 intersecting pairs between the hoses and fittings and the drive
+  cables, which is what the cable re-route removes.
+- The same script with `-- "MCIO twinax"`: the re-routed GB300 cables touch what they touched before (their own plugs,
+  one signal-cable crossing, the drive backplane) and nothing new.
+- `tray-cables.test.ts` (existing: no cable through hardware or another cable) passes; `cooling-lift.test.ts` (new, 7
+  tests) pins the seat heights, the hoses, the layer's group and the lift.
+- 1,824 tests, typecheck, claims audit 0 problems. Flow gate: tray 0 findings. Rack: 8 findings on 2 routes (the pulled
+  tray's NVLink flows through a small graphite part at tray-rear height), the same 8 on the untouched audit base.
+
+Size: `compute-tray-gb200.glb` 2.30 to 2.38 MB, `compute-tray-gb300.glb` 2.32 to 2.35 MB. Loader key `r13seat`.
+
+Stills (`research/unreal-carryback-review/`): `before_tray_overview`, `before_tray_close`, `after_tray_overview`,
+`after_tray_seated`, `after_tray_lifted`, `after_tray_gpu` (the pick lifted the cooling), `after_tray_heat`,
+`after_rack_tray` (the pulled tray), `after_gb300_seated`, `after_gb300_lifted`.
+
+Not done yet: the Vera Rubin tray (rigid loop: rows of plates drop together, rails and risers) and the DGX H100 server
+(the one heat sink the site lifts on guide posts) are still drawn lifted; their cards still say so. Frame time not
+re-measured for the tray and rack. The Unreal tube tees and ferrules (`tray_hose_fittings.py`) are not carried.

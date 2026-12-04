@@ -19,7 +19,7 @@ const assetKey = (kind, model) => `compute-${kind}-${variant(kind, model)}`;
 
 async function load(key) {
   if (cache.has(key)) return;
-  if (!pending.has(key)) pending.set(key, gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${key}.glb?v=r12h100`)
+  if (!pending.has(key)) pending.set(key, gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${key}.glb?v=r13seat`)
     .then(gltf => { cache.set(key, gltf.scene); pending.delete(key); })
     .catch(error => { pending.delete(key); throw error; }));
   await pending.get(key);
@@ -209,6 +209,10 @@ function build(kind, native, options) {
   dress(hardware);
   finishDies(hardware); finishSubstrates(hardware);
   for (const o of obsolete) { o.removeFromParent(); o.geometry.dispose(); }
+  // The tray's cooling layer is authored as one node of its own (build-compute.py IFX_COOLING_LAYER): the level's lift
+  // control (cooling-lift.js) moves that node in place of the native group it stood in for. The file is in metres.
+  const coolingLayer = hardware.getObjectByName('IFX_COOLING_LAYER'), cooling = built.scene.userData.cooling;
+  if (kind === 'tray' && cooling && coolingLayer) Object.assign(cooling, { layer: coolingLayer, unit: 1 / hardware.scale.y, authored: true });
   if (rotors.length) {
     // compute-solder carries a reflowed BGA ball and a lighter C4 bump mesh.
     const shapes = [];

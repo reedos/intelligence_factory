@@ -103,6 +103,16 @@ function applyCpoVariant() {
   }
 }
 export function setCpoVariant(kind) { cpoVariant = kind; applyCpoVariant(); }
+// The compute tray's cooling layer (scenes/cooling-lift.js): seated on the chips to start; the Lift cooling button and the
+// L key lift it off them and seat it again, and picking a part that lies under a plate lifts it (select, below).
+function syncCoolingLift(i = ui.scene) {
+  const c = built[i]?.cooling, box = $('cooling-lift');
+  if (box) box.hidden = !c;
+  document.querySelectorAll('[data-cooling-lift]').forEach(b => { b.setAttribute('aria-pressed', String(!!c?.lifted)); const l = c?.lifted ? 'Seat cooling' : 'Lift cooling'; b.querySelectorAll('span').forEach(s => { s.textContent = l; }); });
+}
+export function setCoolingLift(on, opts) { const c = built[ui.scene]?.cooling; if (!c) return; c.set(on, opts); syncCoolingLift(); emit('cooling-lift', { scene: ui.scene, lifted: c.lifted }); }
+export const coolingLifted = () => !!built[ui.scene]?.cooling?.lifted;
+document.querySelectorAll('[data-cooling-lift]').forEach(b => b.addEventListener('click', () => setCoolingLift(!coolingLifted())));
 export const cpoVariantNow = () => cpoVariant;
 document.querySelectorAll('[data-cpo-variant]').forEach(b => b.addEventListener('click', () => setCpoVariant(b.dataset.cpoVariant)));
 function applyVariant() {
@@ -667,7 +677,7 @@ function safeBox() {
   const bottom = built[ui.scene]?.presentation?.clearBottomHud ? ['.hud.bl .hint', '.hud.bl .scalebar', '#legend'] : [];
   // on a phone the side levels' variant toggles stack under the title, over the model: keep the overview below them
   // (round-5 review: the module sat under its toggles with empty view beneath)
-  const toggles = vr.width < 640 ? ['#optics-variant', '#module-side', '#cpo-variant'] : [];
+  const toggles = vr.width < 640 ? ['#optics-variant', '#module-side', '#cpo-variant', '#cooling-lift'] : [];
   for (const sel of ['.hud.tl', '.hud.tr', '.present-launch', '#hud-btns', ...toggles, ...bottom]) {        // the clock and the phone buttons sit below the view
     const el = document.querySelector(sel); if (!el || el.hidden || getComputedStyle(el).display === 'none') continue;
     const r = el.getBoundingClientRect(); if (!r.width) continue;
@@ -1203,6 +1213,7 @@ function buildPanel(i) {
   $('optics-variant').hidden = i !== MODULE_LEVEL;
   const sideToggle = $('module-side'); if (sideToggle) sideToggle.hidden = i !== MODULE_LEVEL;
   const cpoToggle = $('cpo-variant'); if (cpoToggle) cpoToggle.hidden = i !== CPO_LEVEL;
+  syncCoolingLift(i);
   // Back outside on every level below the top: a side level goes back the way the reader came in, a main level to
   // the one above it
   const back = $('back-out'); back.hidden = i <= 0;
@@ -1241,7 +1252,7 @@ function buildPanel(i) {
     el.setAttribute('aria-label', p.title);
     el.addEventListener('click', () => select(p.id, true));
     pinsEl.appendChild(el);
-    return { el, id: p.id, pos: V(hs[p.id].pos), mapNamed: !!hs[p.id].mapNamed };
+    return { el, id: p.id, pos: V(hs[p.id].pos), mapNamed: !!hs[p.id].mapNamed, rides: hs[p.id].rides, y0: hs[p.id].pos[1] };
   });
   // Heat motion is drawn on one log rule (src/heat.js): the legend says so, so the compression is not hidden.
   // data-k lets a swatch carry a pattern as well as a hue (styles.css: water dashed, medium and high voltage thicker);
@@ -1273,6 +1284,7 @@ export function select(id, fly) {
     emit('module-presentation');
   }
   ui.selected = id;
+  if (built[ui.scene]?.cooling) { built[ui.scene].cooling.pick(id); syncCoolingLift(); }   // a part under a cold plate lifts the cooling layer
   document.querySelectorAll('#parts button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
   pins.forEach(pn => pn.el.classList.toggle('on', pn.id === id));
   $('card').hidden = false;
@@ -1790,6 +1802,7 @@ function loop(ts) {
     worldPerPixelAtUnit: 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.max(1, view.clientHeight) };
   for (const f of flowsFor(b)) f.update(t, projection);
   if (b.update(t, dt) === true) renderer.shadowMap.needsUpdate = true;
+  if (b.cooling) for (const pn of pins) if (pn.rides === 'cooling') pn.pos.y = pn.y0 + b.cooling.height;   // the plates' pin rides the layer
   b.powerGlow?.update(t, ui.mode);
   stepTween(dt);
   controls.update();
@@ -1814,6 +1827,7 @@ addEventListener('keydown', e => {
   if (!stageActive()) return;                              // scoped to the stage: see stageActive above
   if (e.key >= '1' && e.key <= '6') go(+e.key - 1);
   else if ('pdhPDH'.includes(e.key) && e.key.length === 1) setMode({ p: 'power', d: 'data', h: 'heat' }[e.key.toLowerCase()]);
+  else if ((e.key === 'l' || e.key === 'L') && built[ui.scene]?.cooling) setCoolingLift(!coolingLifted());
   else if (e.key === 'ArrowRight') { cycle(1); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { cycle(-1); e.preventDefault(); }
   else if (e.key === 'Escape') deselect();

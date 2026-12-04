@@ -23,6 +23,10 @@ def material(name,color,metal=.7,rough=.38):
     return m
 
 def p3(p,u):return (p[0]*u,-p[2]*u,p[1]*u)
+# Parts made while LAYER is set carry it as the custom property ifxLayer. 'cooling': the tray's cold plates, fittings and
+# hoses, which the export keeps as their own meshes under the node IFX_COOLING_LAYER so the viewer can lift them together
+# (tray.js, the cooling layer; 12/03/2026).
+LAYER=None
 
 def edge_segments(width):
     # Round-edge segments by the radius in metres: a sub-2 mm radius is a pixel or two at every camera that sees it (rack
@@ -35,6 +39,7 @@ def box(name,p,d,m,u,bevel=.012):
     faces=[(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)]
     mesh=bpy.data.meshes.new(name);mesh.from_pydata(verts,[],faces);mesh.update()
     o=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(o);o.location=p3(p,u)
+    if LAYER:o['ifxLayer']=LAYER
     o.data.materials.append(m)
     if bevel:
         w=min(bevel,min(d)*.38)*u;mod=o.modifiers.new('Precision edge radius','BEVEL');mod.width=w;mod.segments=edge_segments(w)
@@ -47,6 +52,7 @@ def cylinder(name,p,r,h,m,u,axis='y'):
     faces=[tuple(range(n-1,-1,-1)),tuple(range(n,n*2))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
     mesh=bpy.data.meshes.new(name);mesh.from_pydata(verts,[],faces);mesh.update()
     o=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(o);o.location=p3(p,u);o.data.materials.append(m)
+    if LAYER:o['ifxLayer']=LAYER
     if axis=='z':o.rotation_euler.x=math.pi/2
     if axis=='x':o.rotation_euler.y=math.pi/2
     w=min(r*.12,h*.2)*u;mod=o.modifiers.new('Turned edge','BEVEL');mod.width=w;mod.segments=1 if w<.001 else 2
@@ -82,10 +88,11 @@ def remove_tray_mechanics(o):
         D=LAY['nvl']['tray']['D']
         shell=(w>4.3 and d>D-.1 and ymax<.05) or (w<.07 and d>D-.15 and abs((xmin+xmax)/2)>2.16) or (w>4.3 and d<.08 and abs((zmin+zmax)/2)>D/2-.05)
         plate=False
-        # the lifted cold plates (references/rack-tray-layout.json nvl.plates, tray.js NVL_COLD_PLATES): Blender authors its own
+        # the native cold plates (references/rack-tray-layout.json nvl.plates, tray.js NVL_COLD_PLATES; y is each seated
+        # plate's copper centre): Blender authors its own
         for p in LAY['nvl']['plates']:
             x,z,pw,pd=p['x'],p['z'],p['w'],p['d']
-            if xmin>=x-pw*.52 and xmax<=x+pw*.52 and zmin>=z-pd*.52 and zmax<=z+pd*.52 and ymin>.635 and ymax<.80:plate=True
+            if xmin>=x-pw*.52 and xmax<=x+pw*.52 and zmin>=z-pd*.52 and zmax<=z+pd*.52 and ymin>p['y']-.045 and ymax<p['y']+.12:plate=True
         if shell or plate:remove.extend(group)
     if remove:bmesh.ops.delete(bm,geom=remove,context='VERTS')
     bm.to_mesh(o.data);bm.free()
@@ -257,17 +264,20 @@ def tray_hardware(accel,m):
         for x in [-2.27,2.27]:
             box('Machined mounting ear',(x,H/2,ZF+.03),(.18,H*.86,.10),m['shell'],u,.025)
             cylinder('Captive front fastener',(x,H/2,ZF+.09),.048,.017,m['bright'],u,'z')
+        # Cold plates, seated on their packages: y is the copper's centre (nvl-tray-layout.js NVL_COLD_PLATES)
+        global LAYER;LAYER='cooling'
         for p in LAY['nvl']['plates']:
-            bx,z,sw,sd=p['x'],p['z'],p['w'],p['d'];s=min(sw,sd)
-            box('Copper contact plate',(bx,.68,z),(sw,.08,sd),m['copper'],u,.026)
-            box('Cold plate pressure seal',(bx,.727,z),(sw-s*.1,.016,sd-s*.1),m['dark'],u,.025)
-            box('Milled nickel cold plate lid',(bx,.75,z),(sw-s*.18,.06,sd-s*.18),m['shell'],u,.027)
+            bx,z,sw,sd,y=p['x'],p['z'],p['w'],p['d'],p['y'];s=min(sw,sd)
+            box('Copper contact plate',(bx,y,z),(sw,.08,sd),m['copper'],u,.026)
+            box('Cold plate pressure seal',(bx,y+.047,z),(sw-s*.1,.016,sd-s*.1),m['dark'],u,.025)
+            box('Milled nickel cold plate lid',(bx,y+.07,z),(sw-s*.18,.06,sd-s*.18),m['shell'],u,.027)
             for sx in [-1,1]:
-                for sz in [-1,1]:screw((bx+sx*(sw/2-s*.19),.786,z+sz*(sd/2-s*.19)),.029 if s>.5 else .02,m,u)
+                for sz in [-1,1]:screw((bx+sx*(sw/2-s*.19),y+.106,z+sz*(sd/2-s*.19)),.029 if s>.5 else .02,m,u)
             if p['kind']=='nic':continue
-            for k in range(5):box('Milled lid identification',(bx-.11+k*.047,.7808,z+.18*s),(.018,.0012,.07),m['etch'],u,.0003)
+            for k in range(5):box('Milled lid identification',(bx-.11+k*.047,y+.1008,z+.18*s),(.018,.0012,.07),m['etch'],u,.0003)
             # Fine lid ribs reinforce a manufactured surface, not coolant paths.
-            for sz in [-1,1]:box('Lid milled shoulder',(bx,.776,z+sz*s*.24),(sw*.43,.015,.018),m['bright'],u,.005)
+            for sz in [-1,1]:box('Lid milled shoulder',(bx,y+.096,z+sz*s*.24),(sw*.43,.015,.018),m['bright'],u,.005)
+        LAYER=None
     else:
         for x in [-2.2,2.2]:
             for z in [-4.2,-2.1,0,2.1,4.2]:
@@ -861,6 +871,9 @@ def export_variant(kind,accel):
         bpy.ops.object.select_all(action='DESELECT')
         for o in objects:o.select_set(True)
         bpy.context.view_layer.objects.active=objects[0];bpy.ops.object.join()
+    # the tray's cooling layer arrives as meshes of its own, named by their materials (tray.js 'Cooling layer: ...')
+    for o in bpy.context.scene.objects:
+        if o.type=='MESH' and any(mt and mt.name.startswith('Cooling layer') for mt in o.data.materials):o['ifxLayer']='cooling'
     refine_reference(kind,accel)
     m={
       'shell':material('Authored satin nickel',(.48,.56,.62),.76,.4),
@@ -895,7 +908,7 @@ def export_variant(kind,accel):
     batches={}
     for o in list(bpy.context.scene.objects):
         if o.type!='MESH':continue
-        key=tuple(m.name for m in o.data.materials)
+        key=(o.get('ifxLayer',''),)+tuple(m.name for m in o.data.materials)   # a layer's parts batch among themselves
         batches.setdefault(key,[]).append(o)
     for key,objects in batches.items():
         if len(objects)<2:continue
@@ -906,7 +919,13 @@ def export_variant(kind,accel):
     # Mesh_N; nothing reads these names (src and tools/tray-parts.mjs go by material), they are for debugging and picking.
     for o in bpy.context.scene.objects:
         if o.type=='MESH' and o.data.materials and o.data.polygons:
-            o.name='Blender hardware '+o.data.materials[o.data.polygons[0].material_index].name;o.data.name=o.name
+            o.name=('Blender cooling ' if o.get('ifxLayer')=='cooling' else 'Blender hardware ')+o.data.materials[o.data.polygons[0].material_index].name;o.data.name=o.name
+    # The cooling layer under one node of its own: the viewer moves this node to lift the plates, fittings and hoses
+    cooling=[o for o in bpy.context.scene.objects if o.type=='MESH' and o.get('ifxLayer')=='cooling']
+    if cooling:
+        layer=bpy.data.objects.new('IFX_COOLING_LAYER',None);bpy.context.collection.objects.link(layer)
+        for o in cooling:o.parent=layer
+        print('COOLING_LAYER',kind,accel,len(cooling),sum(len(o.data.polygons) for o in cooling))
     bpy.ops.export_scene.gltf(filepath=str(OUT/f'compute-{kind}-{accel}.glb'),export_format='GLB',export_yup=True,export_extras=True,export_apply=True,export_cameras=False,export_lights=False)
     print('COMPUTE_EXPORTED',kind,accel,(OUT/f'compute-{kind}-{accel}.glb').stat().st_size)
 

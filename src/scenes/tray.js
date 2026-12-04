@@ -16,6 +16,7 @@ import { DGX } from './dgx-h100-layout.js';
 import { tagHeat, balanceHeat, heatIntensity, PART_W } from '../heat.js';
 import { FABRICS } from '../model/engine.ts';
 import { trayPackage, packageLog } from './gpu-package.js';
+import { coolingLift } from './cooling-lift.js';
 
 // Printed lid labels on the modules seated in the NIC cages: the scenario's NIC-side class (lid-labels.js).
 export function trayLidLabels(scene, accel, placements, size = [OSFP.label[0] * 10, OSFP.label[1] * 10]) {
@@ -776,9 +777,9 @@ function buildNVL({ quality, model }) {
   const finish = computeMaterials();
   const { W, D, H } = NVL_TRAY, ZF = NVL_ZF, ZB = NVL_ZB;
   const floorY = NVL_FLOOR_Y, boardTop = floorY + 0.02;
-  // EPDM hose jackets tinted by circuit (deep blue supply, deep red return), so
-  // the coding still reads where the ID bands are too small, e.g. on a phone.
-  const hoseMat = { sup: new THREE.MeshStandardMaterial({ color: 0x1b2c4e, roughness: 0.6, metalness: 0 }), ret: new THREE.MeshStandardMaterial({ color: 0x4a1d22, roughness: 0.6, metalness: 0 }) };
+  // The two side-wall tubes from the rear quick disconnects to the manifold block: stainless, like every coolant hose
+  // (Reed, 11/14/2026). They stay with the tray when the cooling layer lifts.
+  const wallTube = Object.assign(MAT.pipeSteel.clone(), { name: 'Stainless coolant tube' });
   // NVIDIA's champagne front (DGX GB figures: a champagne perforated face and curved end handles)
   const champagne = Object.assign(new THREE.MeshStandardMaterial({ color: 0x9c8c66, roughness: 0.42, metalness: 0.62 }), { name: 'Tray front champagne' });
   const dcCable = Object.assign(new THREE.MeshStandardMaterial({ color: 0xb8432a, roughness: 0.5, metalness: 0.05 }), { name: 'Busbar-to-PDB power cable' });
@@ -846,7 +847,9 @@ function buildNVL({ quality, model }) {
     slab('substrate', PKG.substrate.w, 0.04, PKG.substrate.d, MAT.pcbBlack, gx, floorY + 0.04, gz);
     slab('interposer', PKG.interposer.w, 0.012, PKG.interposer.d, MAT.silicon, gx, floorY + 0.066, gz);
     for (const D_ of PKG.dies) { pkgLog.note(gi, 'die', D_.w, D_.d, D_.x, D_.z); const d = new THREE.Mesh(new THREE.BoxGeometry(D_.w, 0.02, D_.d), [MAT.silicon, MAT.silicon, dieM, MAT.silicon, MAT.silicon, MAT.silicon]); d.position.set(gx + D_.x, floorY + 0.082, gz + D_.z); scene.add(d); }
-    for (const h of PKG.hbm) slab('hbm', h.w, 0.03, h.d, MAT.hbm, gx + h.x, floorY + 0.087, gz + h.z);
+    // the HBM stacks end at the dies' height (0.122): a CoWoS package is ground co-planar, so one cold plate meets both
+    // (they stood 0.010 higher until 12/03/2026, which no flat plate could sit on)
+    for (const h of PKG.hbm) slab('hbm', h.w, 0.02, h.d, MAT.hbm, gx + h.x, floorY + 0.082, gz + h.z);
     if (heavy) capField(N, gx, gz, floorY + 0.03, PKG.substrate.w / 2 - 0.04, 8, 0.016);
     const skip = c2cSide(gx) > 0 ? 5 : 1;
     for (let k = 0; k < 7; k++) {
@@ -891,39 +894,49 @@ function buildNVL({ quality, model }) {
   for (const s of [-1, 1]) {
     rbox(S, M.w, M.h, M.d, MAT.nickel, s * M.x, floorY + M.h / 2, M.z, { r: 0.12 });
     for (const dz of [-0.06, 0.06]) N.cyl(0.035, 0.06, MAT.galv, s * M.x - s * 0.04, floorY + M.h + 0.03, M.z + dz, 12);   // supply and return ports
-    tube(N, nvlWallTube(s), 0.034, s < 0 ? hoseMat.sup : hoseMat.ret, { seg: 10 });
+    tube(N, nvlWallTube(s), 0.034, wallTube, { seg: 16 });
     S.cylZ(0.07, 0.2, MAT.nickel, s < 0 ? NVL_REAR.qd.inlet : NVL_REAR.qd.outlet, NVL_REAR.qd.y, ZB - 0.1, 12);   // rear quick disconnect
   }
   for (const z of M.crossZ) S.strut([-M.x + M.w / 2, floorY + 0.04, z], [M.x - M.w / 2, floorY + 0.04, z], 0.028, MAT.nickel, 10);
 
-  // ---------- cold plates, lifted to show the chips ----------
-  const lift = NVL_PLATE_LIFT, { gpuW, cpuW } = model.accel;
+  // ---------- the cooling layer: cold plates seated on their chips, their fittings and the two hose loops ----------
+  // Its own builder and its own named materials, so it stays one separate set of meshes through the reference export and
+  // the Blender build (build-compute.py gathers them under the node IFX_COOLING_LAYER) and the viewer can lift it as one
+  // piece to show the chips (NVL_PLATE_LIFT; compute-blender.js). The plate bodies themselves are authored in Blender.
+  const CL = new Builder(), { gpuW, cpuW } = model.accel;
+  const coolMat = (base, name) => Object.assign(base.clone(), { name: `Cooling layer: ${name}` });
+  // Hoses are braided stainless (Reed, 11/14/2026: coolant pipes, tubes and hoses are neutral steel on every level); the ID
+  // bands either side of each fitting keep the supply and return colours.
+  const cool = { fitting: coolMat(MAT.nickel, 'fitting nickel'), hose: coolMat(MAT.pipeSteel, 'stainless hose'),
+    sup: coolMat(MAT.pipeBlue, 'supply band'), ret: coolMat(MAT.pipeRed, 'return band') };
   const nicEach = model.accel.nicKW * 1000 / 18 / (NVL_NIC.length + NVL_FRONT[model.accel.id].dpuX.length);
   const plateWatts = p => p.kind === 'gpu' ? gpuW : p.kind === 'cpu' ? cpuW : nicEach;
   NVL_COLD_PLATES.forEach((p, k) => {
-    coldPlateDetail(S, finish, p.x, floorY + 0.1 + lift, p.z, p.w, heavy && p.kind !== 'nic', p.d);
-    N.cyl(0.035, 0.08, MAT.nickel, p.x, floorY + 0.23 + lift, p.z, 10);                          // fitting up to the hose
+    coldPlateDetail(S, finish, p.x, p.y, p.z, p.w, heavy && p.kind !== 'nic', p.d);
+    CL.cyl(0.035, 0.08, cool.fitting, p.x, p.y + 0.13, p.z, 10);                                   // fitting up to the hose
     const part = `${p.kind}-${k}`;
-    for (const [dx, dz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) heatFlows.push(tagHeat(flow([[p.x + dx * p.w, floorY + 0.09, p.z + dz * p.d], [p.x + dx * p.w, floorY + 0.1 + lift, p.z + dz * p.d]], 'hot', { count: 3, speed: 0.5, size: 0.028, k: 2.6, trail: false }), part, plateWatts(p)));
+    // heat out of the package top into the plate's copper face
+    for (const [dx, dz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) heatFlows.push(tagHeat(flow([[p.x + dx * p.w, floorY + 0.09, p.z + dz * p.d], [p.x + dx * p.w, p.y - 0.04, p.z + dz * p.d]], 'hot', { count: 3, speed: 0.5, size: 0.028, k: 2.6, trail: false }), part, plateWatts(p)));
   });
+  const coolingFlows = [];                                 // the beads that ride in the hoses lift with the layer
   for (const bx of NVL_BOARD_X) {
     const boardW = 2 * gpuW + cpuW + 2 * nicEach;
-    const { sup, ret } = nvlHose(bx);
-    // EPDM hose (circuit-tinted jacket) with a colored ID band either side of each turned fitting
-    for (const [pts, band, jacket] of [[sup, MAT.pipeBlue, hoseMat.sup], [ret, MAT.pipeRed, hoseMat.ret]]) {
-      tube(N, pts, 0.034, jacket, { seg: 10 });
+    const { sup, ret, supFit, retFit } = nvlHose(bx);
+    // braided hose with a turned fitting over each plate and a colored ID band either side of it
+    for (const [pts, band, fit] of [[sup, cool.sup, supFit], [ret, cool.ret, retFit]]) {
+      tube(CL, pts, 0.034, cool.hose, { seg: 16 });
       const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
-      for (let i = 1; i < pts.length - 1; i++) {
+      for (const i of fit) {
         const t = i / (pts.length - 1), p = curve.getPoint(t), d = curve.getTangent(t).multiplyScalar(0.05);
-        N.strut(p.clone().sub(d).toArray(), p.clone().add(d).toArray(), 0.048, MAT.nickel, 6);
-        for (const s of [-1, 1]) N.strut(p.clone().addScaledVector(d, s * 2.2).toArray(), p.clone().addScaledVector(d, s * 3.0).toArray(), 0.037, band, 16);
+        CL.strut(p.clone().sub(d).toArray(), p.clone().add(d).toArray(), 0.048, cool.fitting, 6);
+        for (const s of [-1, 1]) CL.strut(p.clone().addScaledVector(d, s * 2.2).toArray(), p.clone().addScaledVector(d, s * 3.0).toArray(), 0.037, band, 16);
       }
     }
     // power-mode coolant beads stay small and below clipping: the heat layer carries the coolant story
-    flows.push(flow(sup, 'cool', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false }));
-    flows.push(flow(ret, 'warm', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false }));
-    heatFlows.push(tagHeat(flow(sup, 'cool', { count: 20, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), `water-${bx}`, boardW, 'carrier'));
-    heatFlows.push(tagHeat(flow(ret, 'warm', { count: 20, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), `water-${bx}`, boardW, 'carrier'));
+    const beads = [flow(sup, 'cool', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false }), flow(ret, 'warm', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false })];
+    const carriers = [tagHeat(flow(sup, 'cool', { count: 20, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), `water-${bx}`, boardW, 'carrier'),
+      tagHeat(flow(ret, 'warm', { count: 20, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), `water-${bx}`, boardW, 'carrier')];
+    flows.push(...beads); heatFlows.push(...carriers); coolingFlows.push(...beads, ...carriers);
   }
   const trayWaterW = 4 * gpuW + 2 * cpuW + 4 * nicEach;
   for (const s of [-1, 1]) {
@@ -1258,6 +1271,11 @@ function buildNVL({ quality, model }) {
   });
 
   scene.add(S.build()); scene.add(N.build({ cast: false }));
+  const coolingLayer = CL.build(); coolingLayer.name = 'Cooling layer';
+  for (const m of coolingLayer.children) m.name = m.material.name;
+  scene.add(coolingLayer);
+  // what lifts together (compute-blender.js swaps the layer for the authored one; stage.js drives the lift)
+  scene.userData.cooling = { layer: coolingLayer, flows: coolingFlows, lift: NVL_PLATE_LIFT };
   trayLidLabels(scene, model.accel, lidAt);
 
   // ---------- power: busbar clip -> DC cables -> PDB converters -> 12 V cables -> each board's regulators ----------
@@ -1392,8 +1410,12 @@ function buildNVL({ quality, model }) {
   nicX.forEach((x, i) => PD.push({ id: `osfp-${i}`, part: 'osfp', watts: FABRICS[A_.nicPortGbps].gpuModuleW, volt: 'v33', at: [x, cageY + OSFP_U.cageH / 2 + 0.002, FRONT.cageZ], size: [0.2, 0.5] }));
 
   const [g0x, g0z] = gpus[1];
+  // The cooling layer's control: seated to start; picking a part that lies under a plate lifts it, picking the plates
+  // seats it. The plates' pin rides with the layer.
+  const cooling = coolingLift(scene, { liftOnPick: ['gpu', 'grace', 'nic', 'gpuheat', 'cx'], seatOnPick: ['coldplates'] });
+  const coldplatesHot = { pos: [NVL_GPU[1][0], 0.42, NVL_GPU[1][1]], rides: 'cooling', view: { pos: [-3.2, 2.3, -0.4], target: [-0.9, 0.22, -2.4] } };
   // GPU close-up: from the front, in the gap between the board and the lifted plates, looking down on the package (dies and
-  // HBM), as on H100 and Rubin.
+  // HBM), as on H100 and Rubin. Picking the part lifts the cooling layer first (cooling-lift.js).
   const gpuClose = { pos: [gpus[3][0], 0.2, gpus[3][1]], exposure: 0.7, view: componentView([gpus[3][0], 0.07, gpus[3][1]], [-0.25, 0.55, 1.3], [0.6, 0.2, 0.6]) };
   finishCompute(scene, finish);
   scene.userData.gpuPackageDrawn = pkgLog;
@@ -1424,7 +1446,7 @@ function buildNVL({ quality, model }) {
       grace: { pos: [cpus[0][0], 0.18, cpus[0][1]], view: { pos: [cpus[0][0] - 1.6, 1.9, cpus[0][1] - 0.9], target: [cpus[0][0], 0.05, cpus[0][1]] } },
       // Close on the outboard LPDDR5X columns beside Grace; the pin sits on a package, not bare board.
       lpddr: { pos: [cpus[1][0] + NVL_LPDDR.dx[1], 0.12, cpus[1][1] + NVL_LPDDR.dz[1]], view: { pos: [cpus[1][0] + 1.6, 1.4, cpus[1][1] + 1.4], target: [cpus[1][0] + 0.5, 0.05, cpus[1][1]] } },
-      coldplates: { pos: [NVL_GPU[1][0], 0.95, NVL_GPU[1][1]], view: { pos: [-3.2, 2.6, -0.4], target: [-0.9, 0.6, -2.4] } },
+      coldplates: coldplatesHot,
       nic: hs([nicCardX[2], 0.3, nicZ], [1.2, 1.6, 1.8]),
       nvconn: nvconnHot,
     },
@@ -1433,7 +1455,7 @@ function buildNVL({ quality, model }) {
     flowAudit: { floatR: 0.25, boardCls: ['nvl', 'c2c'], boards: NVL_BOARD_X.map(bx => [bx - B.w / 2, bx + B.w / 2, B.z0, B.z1]) },
     heatHotspots: {
       osfp: osfpHot,
-      coldplates: { pos: [NVL_GPU[1][0], 0.95, NVL_GPU[1][1]], view: { pos: [-3.2, 2.6, -0.4], target: [-0.9, 0.6, -2.4] } },
+      coldplates: coldplatesHot,
       gpuheat: { pos: [gpus[3][0], 0.2, gpus[3][1]], view: { pos: [gpus[3][0] + 1.5, 2.0, gpus[3][1] + 1.8], target: [gpus[3][0], 0.05, gpus[3][1]] } },
       fans: fansHot,
       qd: qdHot,
@@ -1446,6 +1468,7 @@ function buildNVL({ quality, model }) {
       dpu: hs([dpuX.at(-1) + DSINK.dx, 0.42, DSINK.z], [-1.2, 1.6, 2.6]),
       gpu: gpuClose,
     },
-    update(t) { nvlFans.update(t); leds.update(t); if (shimmer) shimmer.update(t); },
+    cooling,
+    update(t, dt) { nvlFans.update(t); leds.update(t); if (shimmer) shimmer.update(t); return cooling.step(dt); },
   };
 }

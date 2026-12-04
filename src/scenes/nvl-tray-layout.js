@@ -14,7 +14,14 @@
 // rack-tray-layout.json) so none of them can drift. Tray units (10 cm), tray-local frame, front +z, +x the viewer's right
 // facing the front, y above the tray floor.
 export const NVL_TRAY = { W: 4.4, D: 7.66, H: 0.436 };          // Lenovo LP2357: 438 mm wide, 43.6 mm high, 766 mm deep
-export const NVL_ZF = NVL_TRAY.D / 2, NVL_ZB = -NVL_ZF, NVL_FLOOR_Y = 0.03, NVL_PLATE_LIFT = 0.55;
+export const NVL_ZF = NVL_TRAY.D / 2, NVL_ZB = -NVL_ZF, NVL_FLOOR_Y = 0.03;
+// The cooling layer (cold plates, their fittings and the two hose loops) is drawn seated: each plate's copper face rests on
+// its package through a thermal interface layer (NVL_PLATE_TIM, 0.4 mm). NVL_PLATE_SEAT is how high each kind's plate then
+// stands above its drawing datum (floor + 0.1): the package tops are 0.122 (GPU dies and HBM), 0.12 (Grace's lid) and 0.14
+// (ConnectX on its mezzanine). The viewer lifts the whole layer NVL_PLATE_LIFT to show the chips (stage: the Lift cooling
+// control; picking a part under a plate lifts it). Until 12/03/2026 the layer was drawn lifted all the time; seated with a
+// lift is Reed's choice of 11/02/2026 for the Unreal build, carried here on 12/03/2026.
+export const NVL_PLATE_LIFT = 0.55, NVL_PLATE_TIM = 0.004, NVL_PLATE_SEAT = { gpu: 0.036, cpu: 0.034, nic: 0.054 };
 // Two superchip boards ("2 Bianca boards", SemiAnalysis), each one Grace and two GPUs, side by side across the rear half.
 export const NVL_BOARD_X = [-1.04, 1.04];
 export const NVL_BOARD = { w: 1.9, z0: NVL_ZB + 0.12, z1: -0.7 };
@@ -27,7 +34,9 @@ export const NVL_CPU = NVL_BOARD_X.map(x => [x, -1.8]);
 export const NVL_LPDDR = { dx: [0.47, 0.65], dz: [-0.3, -0.1, 0.1, 0.3], w: 0.14, d: 0.16 };
 // The four ConnectX NICs ahead of the Graces, one in line with each GPU, under cold plates (SemiAnalysis: "the same cold
 // plate to cool both the CPUs, GPUs, and ConnectX-7/8"; Lenovo LP2357: "cold plates for the CPUs, GPUs, CX-8 NICs").
-export const NVL_NIC = NVL_GPU.map(([x]) => [x, -1.07]);
+// 12/03/2026: 6 mm further back (z -1.13, was -1.07). The DensiLink header's rear edge is at z -0.935 and a 34 mm plate
+// centred at -1.07 reached -0.90: that only worked while the plate floated above the header. Chip and plate move together.
+export const NVL_NIC = NVL_GPU.map(([x]) => [x, -1.13]);
 // The NIC mezzanine (cables redrawn 10/31/2026, research/tray-internal-cables-2026-10-31.md): one black board per Grace with its
 // two ConnectX chips (SemiAnalysis' "GB200 Bianca Board" and "GB300 Reference Board" diagrams; the HighYield GB200 photo; NVIDIA
 // NVL72 reference architecture: "2 Mezzanine Network Boards with 2 ConnectX-8"), standing on Molex Mirror Mezz connectors
@@ -40,11 +49,13 @@ NVL_MEZZ.top = +(NVL_FLOOR_Y + 0.02 + NVL_MEZZ.stack + NVL_MEZZ.t).toFixed(4);
 // each NIC's host PCIe: out of its Grace's front edge 0.25 toward the NIC on an inner layer, up a via behind the mezzanine, to
 // the Mirror Mezz connector under the mezzanine beside the chip (connX, connZ; footprint mmW x mmD), and up through it to the chip
 export const NVL_NIC_LINK = NVL_NIC.map(([nx]) => { const cx = NVL_BOARD_X[nx < 0 ? 0 : 1], s = Math.sign(nx - cx); return { escapeX: +(cx + s * 0.25).toFixed(4), connX: +(nx - s * 0.06).toFixed(4), viaZ: -1.4, endZ: -1.29, connZ: -1.19, mmW: 0.24, mmD: 0.08 }; });
-// Cold plates, one per GPU, Grace and NIC: lifted to show the chips (assumption tray-coldplate-lift).
+// Cold plates, one per GPU, Grace and NIC, seated on their packages (y: the plate's drawing datum, the centre of its
+// copper; assumption tray-coldplate-lift says how the viewer lifts them).
+const plate = (x, z, w, d, kind) => ({ x, z, w, d, kind, y: +(NVL_FLOOR_Y + 0.1 + NVL_PLATE_SEAT[kind]).toFixed(4) });
 export const NVL_COLD_PLATES = [
-  ...NVL_GPU.map(([x, z]) => ({ x, z, w: 0.84, d: 0.9, kind: 'gpu' })),
-  ...NVL_CPU.map(([x, z]) => ({ x, z, w: 0.66, d: 0.66, kind: 'cpu' })),
-  ...NVL_NIC.map(([x, z]) => ({ x, z, w: 0.34, d: 0.34, kind: 'nic' })),
+  ...NVL_GPU.map(([x, z]) => plate(x, z, 0.84, 0.9, 'gpu')),
+  ...NVL_CPU.map(([x, z]) => plate(x, z, 0.66, 0.66, 'cpu')),
+  ...NVL_NIC.map(([x, z]) => plate(x, z, 0.34, 0.34, 'nic')),
 ];
 // Eight dual-rotor 40 x 40 x 56 mm fans at mid-depth (Lenovo LP2357: "Eight 1U Dual Rotor 40x56 Fans"; SemiAnalysis: "8 fans in
 // each tray"; NVIDIA's top view: one row across the width at about half the depth, with channels between the groups for the
@@ -303,11 +314,18 @@ function nvlCables(F) {
       const far = st.lane === 1, zt = far ? 1.3 : 1.45, yt = far ? 0.34 : 0.305;
       pts = [start, [x, far ? 0.25 : 0.23, 2.08], [s * (far ? 0.6 : 0.8), yt, far ? 1.74 : 1.84], [s * 0.95, yt, zt], [lx, yt - 0.015, zt + 0.02], [lx, 0.275, 1.84], [lx, plugY, plugZ]];
     } else {
-      const outer = Math.abs(NVL_NIC[st.index][0]) > 1, xc = s < 0 ? (outer ? -0.5 : -0.08) : (outer ? 0.3 : 0.07), xch = s * (outer ? 0.14 : 0.06);
-      // the outer NIC's passes in front of the inner NIC's landing, behind the DensiLink heads
-      const top = +(NVL_MEZZ.top + MCIO.plug.top).toFixed(4), yr = 0.385;
+      const outer = Math.abs(NVL_NIC[st.index][0]) > 1, xc = s < 0 ? (outer ? -0.5 : -0.08) : (outer ? 0.3 : 0.07), xch = s * (outer ? 0.146 : 0.06);   // 0.146 (was 0.14): the left pair came within 0.057 of each other ahead of the fans, under two cable radii
+      // Across the NIC row the two cables of a board lie side by side over the inner NIC's seated cold plate (its lid and screws end at
+      // 0.297), under that plate's hose (from 0.39) and between its fitting (to z -1.095) and the DensiLink boots (from
+      // z -0.93): at y 0.336, the inner NIC's cable in the lane at z -1.034, the outer NIC's beside it at -0.962, which then
+      // passes in front of the inner NIC's landing. They come down to that height only past the centre's host cable.
+      // (Until 12/03/2026 they crossed at 0.385, where the hose and fitting of the seated plate now are; the lanes are the
+      // Unreal build's, seat_plates.py gb300_cable.)
+      const top = +(NVL_MEZZ.top + MCIO.plug.top).toFixed(4), yc = 0.336, lane = outer ? -0.962 : -1.034;
       pts = [start, [x, 0.22, 2.08], [xc, 0.34, 1.8], [xc, 0.34, 0.9], [xch, 0.365, 0.42], [xch, 0.36, FAN_Z0 - 0.04], [xch, 0.365, -0.42], [xch + s * 0.02, 0.375, -0.7],
-        ...(outer ? [[lx - s * 0.68, yr, lz + 0.09], [lx - s * 0.12, yr, lz + 0.09], [lx - s * 0.02, yr - 0.02, lz + 0.03]] : [[lx - s * 0.3, yr, lz], [lx - s * 0.08, yr, lz], [lx - s * 0.01, yr - 0.025, lz]]), [lx, top, lz]];
+        // (the inner one stays up over the host cable's split boot, which stands to 0.34 at |x| 0.21)
+        [s * (outer ? 0.34 : 0.25), yc + (outer ? 0.03 : 0.05), lane + (outer ? 0.13 : 0.07)], [s * (outer ? 0.46 : 0.4), yc, lane], [s * 0.72, yc, lane],
+        ...(outer ? [[lx - s * 0.14, yc, lane - 0.02], [lx - s * 0.02, yc + 0.012, lz + 0.05]] : [[lx - s * 0.01, yc + 0.005, lz + 0.05]]), [lx, top, lz]];
     }
     pts = pts.map(r4);
     return { kind: 'mcio4', drive: k, to: st.to, index: st.index, from: [x, start[2]], land: st.land, r: BU.x4, pts, poly: curve(pts) };
@@ -333,15 +351,25 @@ export const nvlFrontForBlender = () => Object.fromEntries(Object.entries(NVL_FR
 export const NVL_REAR = { connectorX: NVL_GPU.map(([x]) => x), connectorZ: NVL_ZB + 0.18, qd: { inlet: -1.96, outlet: 1.96, y: 0.22 } };
 NVL_REAR.manifoldX = [NVL_REAR.qd.inlet, NVL_REAR.qd.outlet];
 // The coolant path, tray frame. walls: from each rear quick disconnect along its side wall into the manifold block.
-// sup/ret (per board): out of the block's supply port up to the lifted plates' fitting height, over the outer NIC's plate,
-// back to the outer GPU, across to the inner GPU (sup), then forward over Grace and the inner NIC and back into the block
-// (ret). The rack's pulled tray runs its coolant beads along the same paths.
+// sup/ret (per board), at the seated plates' fitting heights: out of the block's supply port, up and forward along the
+// board's outer edge clear of the NIC cable boots, in over the outer NIC's plate, back to the outer GPU, across to the inner
+// GPU (sup); then forward over Grace and the inner NIC, out between the two NICs' cable boots, over the NIC cables where they
+// lie lowest, along the fans and into the block's return port from behind (ret). supFit/retFit: the control points that
+// carry a turned fitting with its two ID bands (one over each plate, one on the rise out of the block); the other points
+// only shape the hose. The route is the Unreal build's seated one (seat_plates.py new_hoses, 11/02/2026), which was
+// checked there against every board part; here cooling-lift.test.ts pins it and tools/blender/check-cooling-seat.py tests
+// the built model's cooling layer, triangle by triangle, against the rest of the tray. The rack's pulled tray runs its
+// coolant beads along the same paths.
 export function nvlHose(bx) {
-  const s = Math.sign(bx), y = NVL_FLOOR_Y + 0.28 + NVL_PLATE_LIFT, M = NVL_MANIFOLD, mx = s * M.x, gz = NVL_GPU[0][1], nz = NVL_NIC[0][1], cz = NVL_CPU[0][1];
-  const outer = bx + s * 0.44, inner = bx - s * 0.44;
+  const s = Math.sign(bx), M = NVL_MANIFOLD, mx = s * M.x, gz = NVL_GPU[0][1], nz = NVL_NIC[0][1], cz = NVL_CPU[0][1];
+  const at = kind => +(NVL_FLOOR_Y + 0.28 + NVL_PLATE_SEAT[kind]).toFixed(4);   // the fitting height over a plate of this kind
+  const outer = bx + s * 0.44, inner = bx - s * 0.44, ys = at('nic'), yr = +(at('nic') + 0.06).toFixed(4), port = NVL_FLOOR_Y + M.h;
   return {
-    sup: [[mx, NVL_FLOOR_Y + M.h, M.z - 0.06], [mx - s * 0.06, y, M.z - 0.2], [outer, y, nz + 0.05], [outer, y, nz], [outer, y, gz], [inner, y, gz]],
-    ret: [[inner, y + 0.06, gz], [bx, y + 0.06, cz], [inner, y + 0.06, nz], [inner + s * 0.16, y + 0.06, M.z - 0.25], [mx - s * 0.08, NVL_FLOOR_Y + M.h, M.z + 0.06]],
+    sup: [[mx, port, M.z - 0.06], [mx, ys, -0.80], [outer + s * 0.14, ys, nz + 0.13], [outer + s * 0.01, ys, nz + 0.05], [outer, ys, nz],
+      [outer, at('gpu'), gz], [inner, at('gpu'), gz]],
+    ret: [[inner, +(at('gpu') + 0.06).toFixed(4), gz], [bx, +(at('cpu') + 0.06).toFixed(4), cz], [inner, yr, nz], [inner + s * 0.20, yr, -0.95],
+      [inner + s * 0.28, yr, -0.50], [bx + s * 0.06, yr, -0.30], [mx - s * 0.28, yr, -0.30], [mx - s * 0.08, port, M.z + 0.06]],
+    supFit: [1, 3, 4, 5], retFit: [1, 2, 4],
   };
 }
 export function nvlWallTube(side) {

@@ -92,7 +92,8 @@ def enhance(kind,accel,m,box,cylinder,p3,material):
                 if p['kind']=='nic':continue
                 s=min(p['w'],p['d'])
                 # Broad sculpted shoulders create large reflections at the overview distance without hiding the coolant fittings.
-                for side in [-1,1]:box('Cold plate forged shoulder',(p['x']+side*p['w']*.32,.751,p['z']),(p['w']*.13,.075,p['d']*.72),titanium,u,.030)
+                # (on the seated plate: y is its copper's centre; the shoulders lift with the cooling layer)
+                for side in [-1,1]:box('Cold plate forged shoulder',(p['x']+side*p['w']*.32,p['y']+.071,p['z']),(p['w']*.13,.075,p['d']*.72),titanium,u,.030)['ifxLayer']='cooling'
             # The eight dual-rotor fan modules (tray.js NVL_FANS): a molded lip round each rotor face and the cartridge bezel.
             molded=material('Hero molded fan bezel',(.022,.025,.029),0,.55)
             for f in LAY['nvl']['fans']:

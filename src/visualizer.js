@@ -28,6 +28,7 @@ window.ifx = {
   camera: stage.camera, controls: stage.controls, composers: stage.composers, built: stage.built, settle: stage.settle,
   renderer: stage.getRenderer, renderScale: stage.renderScale, quality: stage.qualityInfo, forceTier: stage.forceTier, setTransitions: stage.setTransitions,
   show: stage.show, THREE, clearance: stage.clearanceStats, setCpoVariant: stage.setCpoVariant, cpoVariant: stage.cpoVariantNow,
+  setCoolingLift: stage.setCoolingLift, coolingLifted: stage.coolingLifted,
 };
 if (new URLSearchParams(location.search).get('module') !== 'native') import('./app/module-presentation.js');
 if (new URLSearchParams(location.search).get('devicecheck') === '1') import('./app/device-check.js');
