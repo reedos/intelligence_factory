@@ -724,6 +724,8 @@ export function build({ quality, model }) {
       rackMx.filter(k => k.z === z).forEach(k => {
         tapOff(tx(k), bz);
         for (const wx of whipX(k)) N.strut([wx, hasHallFinish() ? whipTop : tapUnder - .2, bz], [wx, 2.3, bz], hasHallFinish() ? 0.011 : 0.016, dropCable, 6);
+        // each whip lands in a cord grip on the rack roof (12/03/2026: the whips ended on the bare roof)
+        if (!quality.mobile) for (const wx of whipX(k)) N.cyl(.02, .03, MAT.darkSteel, wx, 2.315, bz, 6);
       });
       // Sampled activity down the modeled whips. Particle count is presentation density; rack count and electrical
       // capacities do not change.

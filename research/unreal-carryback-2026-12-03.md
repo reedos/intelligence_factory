@@ -314,3 +314,15 @@ at 241.3 mm, screws and the hole pattern at 232.55 mm on the front rails, the ra
 ears land; the authored tray latches sit on the ears (`compute-hero-detail.py`). The DGX H100 rack's management switch
 shares the ear and screw positions (its cabinet's rails were already right). All four rack models rebuilt.
 1,834 tests, rack flow gate 0 findings.
+
+## 15. Whip ends in the hall, and the hall's frame time again (12/04/2026, early)
+
+Each power whip in the hall lands in a cord grip on its rack's roof (`hall.js`; they ended on the bare roof: the
+Unreal session's cable-routes note of 11/14). 1,536 six-sided grips on the GB200 hall, in the merged builder: no draw
+call, 68k triangles.
+
+Frame time, measured back to back at 12:30 AM with the grips out and in (`HALL_ONLY=1 tools/perf.mjs desktop`, one
+attempt each): medians 11.7 to 16.1 ms without, 10.0 to 17.4 ms with; most cases over the 16.7 ms p95 limit either
+way. The same branch read 8.5 to 11.7 ms and passed all nine cases at 11 PM (section 11), before the grips and the
+door hardware; so this is the machine's slow spell again, not the additions (draw calls 1,082 to 1,088, triangles a
+frame 14.03M to 14.23M). The hall's standing on the gate is unchanged: it holds outside slow spells, as main's does.
