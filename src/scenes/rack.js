@@ -297,7 +297,7 @@ function busway(scene, S, N, xs, stripeColor, H, { bz = -0.25, labels = ['A', 'B
 // Rack ears, captive screws and a few patched copper leads that dress down to
 // the side cable manager, so the out-of-band network reads as cabled hardware.
 const CAT6 = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.6, metalness: 0.05 }); CAT6.name = 'Management patch lead';
-function mgmtHardware(N, y, z, heavy, seed = 3, { leads: dressed = true } = {}) {
+function mgmtHardware(N, y, z, heavy, seed = 3, { leads: dressed = true, land = null } = {}) {
   for (const x of [-EIA.earX, EIA.earX]) N.box(0.03, U * 0.9, 0.01, MAT.galv, x, y, z + 0.005);
   if (heavy) earFasteners(N, y, z + 0.0115);
   // port x positions follow mgmtFace(): 0.44 m face, 1024 px texture
@@ -306,12 +306,15 @@ function mgmtHardware(N, y, z, heavy, seed = 3, { leads: dressed = true } = {}) 
   // Every lead has its own depth so no two runs share a surface.
   // (NVL72 racks pass leads: false: their switches are cabled tray by tray in rack-mgmt.js, and these five leads ended
   // in the air beside the front rail)
-  const leads = !dressed ? [] : heavy ? [2, 5, 9, 16, 21] : [5, 16];
+  // `land` gives each lead its far end (one entry a lead: the points after the side manager, and where its plug goes);
+  // without it the lead stops at the manager, as it did on every rack until 12/04/2026.
+  const leads = !dressed ? [] : land ? [2, 9, 16].slice(0, Math.min(land.length, heavy ? 3 : 2)) : heavy ? [2, 5, 9, 16, 21] : [5, 16];
   leads.forEach((c, i) => {
     const b = Math.floor(c / 6), x = -0.22 + (140 + b * 170 + (c % 6) * 26 + 11) / 1024 * 0.44, yy = y - 0.0085;
     const zr = z + 0.026 + i * 0.006, yh = y - U * 0.36;
     N.box(0.0095, 0.0085, 0.02, CAT6, x, yy, z + 0.01);                                                      // plug boot
-    const path = [[x, yy, z + 0.02], [x, yy - 0.003, zr - 0.002], [x + 0.004, yh, zr], [0.228, yh, zr], [0.25, yh + 0.004, zr + 0.004], [0.262, yh + 0.012, z + 0.032]];
+    const path = [[x, yy, z + 0.02], [x, yy - 0.003, zr - 0.002], [x + 0.004, yh, zr], [0.228, yh, zr], [0.25, yh + 0.004, zr + 0.004], [0.262, yh + 0.012, z + 0.032], ...(land ? land[i].tail(yh + 0.012) : [])];
+    if (land) N.box(0.0095, 0.0085, 0.02, CAT6, ...land[i].plug);                                            // the plug at the far end
     for (let k = 1; k < path.length; k++) N.strut(path[k - 1], path[k], 0.0026, CAT6, 6);
   });
 }
@@ -569,7 +572,15 @@ function buildHGX({ quality, model, state }) {
   mgm.position.set(0, mgY, front - 0.25); scene.add(mgm);
   blanking(scene, N, topY + U, H - 0.05, front + 0.001, sw);
   for (const [u0, u1] of [[1, DGX_RACK.units[0]], [DGX_RACK.units[1] + 8, DGX_RACK.units[2]]]) blanking(scene, N, dgxUnitY(u0), dgxUnitY(u1), front + 0.001, sw, { brush: false });
-  mgmtHardware(N, mgY, front, !quality.mobile);
+  // The switch's leads go somewhere (12/04/2026: all five ended beside the front rail). One a closed server: it crosses
+  // in front of the rail into the right-hand side channel, runs back along it at the switch's height, drops behind the
+  // chassis rears and plugs into that server's BMC jack, the first jack of the management row serverRearTex() prints
+  // (37 px in and 327 px down of its 512 x 406). Lanes are representative ('h100-pdu-cords'); the pulled server is unplugged.
+  const mgmtLand = [3, 1, 0].map((k, i) => {
+    const bx = sw * (0.5 - 37 / 512), by = sy(k) + SU * 0.98 * (0.5 - 327 / 406), cx = X - 0.09 - i * 0.006, zb = RZ.rear - 0.062 - i * 0.006;
+    return { tail: yl => [[cx, yl, front + 0.032], [cx, yl, zb], [cx, by, zb], [bx, by, zb], [bx, by, RZ.rear - 0.012]], plug: [bx, by, RZ.rear - 0.01] };
+  });
+  mgmtHardware(N, mgY, front, !quality.mobile, 3, { land: mgmtLand });
 
   // The pulled server, lid off and its near wall cut low, laid out like the server level (tray.js DGX, 10 cm units): twelve fan
   // modules over eight drives at the front, the GPU tray on top with eight heat sinks and four NVSwitch sinks, the motherboard

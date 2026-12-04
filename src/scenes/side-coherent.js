@@ -321,7 +321,9 @@ export function build({ quality, state, authoredHardware = false }) {
     lc: [[1.8, 1.6, -2.2], [1.8, .8, 1.9]],
     // The fiber end from above the transmit side: the pull tab below, the
     // lifted top housing and its label above.
-    pluggable: [[2.6, 3.4, 4.6], [3.6, 4.2, 2.8], [-1.3, 1.6, 0]],
+    // (box 2.45 x 3.0 x 2.0 since 12/04/2026: at 3.6 x 4.2 x 2.8 the fitted camera stood 14.5 cm off, past the 65 % of the
+    // overview distance tools/housings.mjs allows a part view)
+    pluggable: [[2.6, 3.4, 4.6], [2.45, 3.0, 2.0], [-1.3, 1.6, 0]],
   };
   for (const [id, [offset, size, shift = [0, 0, 0]]] of Object.entries(detail))
     hs[id].view = componentView(hs[id].pos.map((v, i) => v + shift[i]), offset, size);

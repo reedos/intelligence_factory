@@ -433,3 +433,13 @@ wrote media files on 12/03 (file timestamps, ten-minute bins) against the hall r
 Five readings out of five agree; it is a correlation from file times, not a controlled test. So the hall's standing on
 the 16.7 ms gate should be read from quiet moments only. A job is waiting for one to measure the untouched base
 (ebc500d) against this branch alternately; its result goes in section 21.
+
+## 21. Night of 12/04: faults left over (Reed, 12/04 12:40 AM: "correct all of the faults ... just keep working")
+
+- Coherent optics, "Pull tab and label" view: its fit box 3.6 x 4.2 x 2.8 cm put the camera 14.5 cm off, past the
+  65 % of the overview distance `tools/housings.mjs` allows; that gate failed there on the audit base too. Box now
+  2.45 x 3.0 x 2.0 (camera 10.3 cm). The gate passes: 106 overview and detail views.
+- DGX H100 rack, management leads: five leads ended beside the front rail. Now one a closed server (three; two on
+  phones): in front of the rail into the right-hand side channel, back along it at the switch's height, down behind
+  the chassis rears and into that server's BMC jack (the first jack of the printed management row), with a plug
+  there. `rack.js` mgmtHardware `land`; H100 rack model rebuilt (`?v=r18`).
