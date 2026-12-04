@@ -21,6 +21,9 @@ export const MAT = {
   pcb: std(0x10362a, 0.6, 0.05), pcbBlack: std(0x15171a, 0.6, 0.1), silicon: std(0x5f6878, 0.34, 0.5, { envMapIntensity: 0.5 }), hbm: std(0x25282e, 0.35, 0.4),
   nickel: std(0xa9aeb5, 0.38, 1, { envMapIntensity: 0.6 }), inductor: std(0x2a2c30, 0.6, 0.2), gold: std(0xc9a14a, 0.3, 1), black: std(0x0d0e10, 0.75),
   pipeBlue: std(0x2f63c9, 0.45, 0.2), pipeRed: std(0xc3414f, 0.45, 0.2), pipeInsul: std(0xc9ccce, 0.8), yellowTray: std(0xd9b11c, 0.6),
+  // bare steel coolant pipe (Reed, 11/14/2026: coolant pipes, tubes and hoses are neutral steel on every level; supply and
+  // return read from the flows and the markers). The Unreal build's values: linear 0.60, 0.61, 0.62, metal, roughness 0.40.
+  pipeSteel: std(0xcbcdce, 0.40, 1, { envMapIntensity: 0.8 }),
   tree: std(0x1f2d22, 0.95), trunk: std(0x3a2d22, 1), fan: std(0x16181b, 0.6, 0.3), orange: std(0xd9772a, 0.6),
   skin: std(0x9c7a62, 0.8), hiVis: std(0xc8e04a, 0.7),
 };

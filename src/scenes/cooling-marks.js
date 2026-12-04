@@ -1,7 +1,7 @@
 // Pipe markers on the cooling water: facility headers, their risers and the drops to every CDU in the hall, and the
 // rack loop's manifolds in the rack. ASME A13.1 style: cooling water is marked green with white letters, with an
-// arrow for the flow direction (ASSUMPTIONS 'pipe-markers'; summary in projectmaterials-asme-a13-1). The pipe colours
-// themselves stay the legend's blue (supply) and red (return).
+// arrow for the flow direction (ASSUMPTIONS 'pipe-markers'; summary in projectmaterials-asme-a13-1). The pipes
+// themselves are bare steel (Reed, 11/14/2026); the legend's blue (supply) and red (return) are the flows.
 import { pipeMarkers, pipeMarkerTexture, printDecals } from './print-kit.js';
 
 /** What the facility loop is called in this cooling design. */

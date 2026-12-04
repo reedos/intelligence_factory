@@ -43,3 +43,23 @@ before and after, differ only in where the moving pulses are.
 Not done: three.js spends about a third of the hall's main-thread time re-looking-up shader programs as the renderer
 alternates between the view and the floor mirror (`getProgram` and `getParameters` under `setProgram`, 27 % of samples,
 on main as well). That is the next lever if the hall needs to be faster on laptops.
+
+## 2. Hall: carried from the Unreal build
+
+| What | Old | New | From |
+|---|---|---|---|
+| Coolant pipes (facility headers, risers, CDU branches and drops, the rack loop's headers and drops) | painted blue `0x2f63c9` (supply) and red `0xc3414f` (return) | bare steel, `MAT.pipeSteel` `0xcbcdce`, roughness 0.40, metal | Reed, 11/14/2026: coolant pipes, tubes and hoses are neutral steel on every level. Unreal `ue_if_hall_finish.py` (linear 0.60, 0.61, 0.62; metal 1; roughness 0.40) |
+| Pipe wording: the facility-water card, the evidence rows `hall-pipework-detail` and `pipe-markers` | blue and red named as the pipes' colours | blue and red named as the flows' colours | Unreal `text_fixes.json` (11/14/2026), same words |
+| Connector shells on single-mode cord ends, patch ports and the CPO chassis keys (`mpoBody`) | aqua `0x2fb6c9` | green `0x3fae4a`, the green `hall-breakout.js` already uses for its MPO-12/APC shells | Unreal `ue_if_hall_optics.py` (11/14/2026): aqua is the multimode marking; these are single-mode APC connectors |
+| Sprinkler branch lines | three separate lines, each starting in the air | one cross main past the row ends feeding the three lines through tees | Unreal `ue_if_hall_shell.py` (11/14/2026). Sizes and the main's place are representative |
+
+Kept as they were: the smoke-sampling pipe (red, as in Unreal), the four capped coolant couplings on the CPO comparison
+chassis (blue and red caps are identification), the green pipe markers, and the blue and red of the heat layer's flows
+and legend. The campus's water mains are not changed here; Unreal has not changed them either.
+
+Not carried from the Unreal sprinkler work: its red pipe colour (the site's galvanised pipe is kept, and red stays the
+smoke-sampling pipe's alone) and its hanger rods (they hang from a roof deck the site's cutaway does not draw).
+
+Checks: 1,816 tests, typecheck, `tools/claims.mjs` 0 problems, hall flow gate 0 findings. Stills before and after:
+facility water loop, coolant distribution unit, leaf switches, hall overview (heat layer). The cross main was not
+looked at in a close view.
