@@ -231,26 +231,50 @@ export function build({ quality, model }) {
   // the co-packaged optics switch, drawn with the Quantum-X Photonics Q3450's published front-panel counts (cpo-switch.js):
   // CPO_SWITCH.mpo MPO connectors, CPO_SWITCH.els removable external light-source (ELS) modules, CPO_SWITCH.udq4 UDQ4 liquid
   // connections (lambda-q3450-unboxing). Adapter size is to scale (~13 x 8 mm); the arrangement is representative.
+  // The comparison switch as a chassis (12/03/2026, after the Unreal build's): it was one flat plate with the adapters,
+  // laser modules and couplings standing on it. A front-mounted 8U stack in the 19-inch width, bottom up: a 1U brush-strip
+  // cable pass-through, the 4U switch face (the 144 MPO adapters under the 18 laser modules, a management cluster at the
+  // left, a blank label strip), a 2U coolant panel with the four capped couplings, a 1U blanking panel; ears with captive
+  // screws either side. Counts are cpo-switch.js's; the arrangement follows no one product's drawing.
   function cpoFace(cx, cz, fs) {
-    const faceZ = cz + fs * 0.6, plateZ = faceZ + fs * .018, frontZ = faceZ + fs * .033;
-    N.box(.47, .34, .03, elsMetal, cx, 1.71, plateZ);                                     // chassis faceplate
+    const faceZ = cz + fs * 0.6, plateZ = faceZ + fs * .018, frontZ = faceZ + fs * .033, U = .04445;
+    const y0 = 1.71 - 4 * U, unit = (a, b) => [y0 + (a + b) / 2 * U, (b - a) * U];           // a panel's center and height, in units from the stack's foot
+    N.box(.4826, 8 * U, .03, MAT.darkSteel, cx, 1.71, plateZ);                              // chassis body, 8U
+    const panel = (a, b, mat, proud = .002) => { const [y, h] = unit(a, b); N.box(.44, h - .0016, proud, mat, cx, y, frontZ + fs * proud / 2); return y; };
+    for (const s of [-1, 1]) {                                                              // rack ears, a captive screw at each unit's holes
+      N.box(.019, 8 * U - .002, .003, MAT.galv, cx + s * .2318, 1.71, frontZ + fs * .0015);
+      for (let u = 0; u < 8; u += 1) N.cylZ(.0035, .003, MAT.darkSteel, cx + s * .2318, y0 + (u + .5) * U, frontZ + fs * .0045, 8);
+    }
+    // 1U brush-strip pass-through
+    const yb = panel(0, 1, MAT.darkSteel);
+    N.box(.4, .016, .006, MAT.black, cx, yb, frontZ + fs * .005);
+    for (let k = 0; k < 40; k++) N.box(.0016, .015, .002, MAT.rack, cx - .195 + k * .01, yb, frontZ + fs * .009);
+    // 4U switch face
+    const yf = panel(1, 5, elsMetal, .003), fz = frontZ + fs * .003;
     for (let r = 0; r < CPO_SWITCH.mpoRows; r++) for (let c = 0; c < CPO_SWITCH.mpoCols; c++) {   // the MPO adapters, 8 x 18
-      const x = cx + (c - (CPO_SWITCH.mpoCols - 1) / 2) * .0225, y = 1.61 + r * .0135;
-      N.box(.0135, .0085, .012, MAT.black, x, y, frontZ + fs * .006);
-      N.box(.005, .0022, .003, mpoBody, x, y + .0032, frontZ + fs * .0135);                // coloured key
+      const x = cx + (c - (CPO_SWITCH.mpoCols - 1) / 2) * .0225 + fs * .012, y = yf - .068 + r * .0135;
+      N.box(.0135, .0085, .012, MAT.black, x, y, fz + fs * .006);
+      N.box(.005, .0022, .003, mpoBody, x, y + .0032, fz + fs * .0135);                    // coloured key
     }
     for (let i = 0; i < CPO_SWITCH.els; i++) {                                              // the hot-swap ELS modules
-      const x = cx + (i - (CPO_SWITCH.els - 1) / 2) * .0225;
-      N.box(.019, .05, .02, elsMetal, x, 1.8, frontZ + fs * .01);
-      N.box(.012, .006, .012, pullTabMat, x, 1.772, frontZ + fs * .026);                   // pull handle
-      N.box(.004, .004, .004, glowMat('#ffb347', 1.3), x + .005, 1.818, frontZ + fs * .0215);
+      const x = cx + (i - (CPO_SWITCH.els - 1) / 2) * .0225 + fs * .012, y = yf + .056;
+      N.box(.019, .05, .02, elsMetal, x, y, fz + fs * .01);
+      N.box(.012, .006, .012, pullTabMat, x, y - .028, fz + fs * .026);                    // pull handle
+      N.box(.004, .004, .004, glowMat('#ffb347', 1.3), x + .005, y + .018, fz + fs * .0215);
     }
-    // The comparison chassis is not deployed: four capped UDQ4-style couplings (two supply, two return),
-    // with no floor hoses or fiber drop into the live fabric.
-    for (const [dx, mat] of [[-.165,MAT.pipeBlue],[-.115,MAT.pipeBlue],[.115,MAT.pipeRed],[.165,MAT.pipeRed]]) {
-      N.cylZ(.019,.03,mat,cx+dx,1.575,frontZ+fs*.015,12);
-      N.cylZ(.015,.012,MAT.darkSteel,cx+dx,1.575,frontZ+fs*.036,12);
+    // management cluster at the face's left (two RJ45, a USB, a status LED) and a blank label strip over it
+    for (const [dy, w] of [[-.03, .016], [-.008, .016], [.012, .012]]) N.box(w, .012, .004, MAT.black, cx - fs * .2, yf + dy, fz + fs * .002);
+    N.box(.004, .004, .003, glowMat('#5cf29a', 1.1), cx - fs * .2, yf + .03, fz + fs * .0015);
+    N.box(.03, .012, .001, MAT.white, cx - fs * .2, yf + .07, fz + fs * .0005);
+    // 2U coolant panel. The comparison chassis is not deployed: four capped UDQ4-style couplings (two supply, two
+    // return), with no floor hoses or fiber drop into the live fabric.
+    const yc = panel(5, 7, MAT.darkSteel);
+    for (const [dx, mat] of [[-.165, MAT.pipeBlue], [-.115, MAT.pipeBlue], [.115, MAT.pipeRed], [.165, MAT.pipeRed]]) {
+      N.cylZ(.024, .004, MAT.galv, cx + dx, yc, frontZ + fs * .004, 16);                   // bulkhead flange
+      N.cylZ(.019, .03, mat, cx + dx, yc, frontZ + fs * .017, 12);
+      N.cylZ(.015, .012, MAT.darkSteel, cx + dx, yc, frontZ + fs * .038, 12);              // dust cap
     }
+    panel(7, 8, MAT.darkSteel);                                                             // 1U blanking panel
   }
   // Physical jackets and particles use one route definition. Network and rack
   // drops rise beside the face, then pass over the raceway rim before landing.

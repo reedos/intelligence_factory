@@ -248,3 +248,20 @@ under `tools/` measure what they did: flows (module 153, coherent 279, 0 finding
 
 Not carried yet: the GPU package opening assembled (Reed, 11/04/2026). The site draws the package only apart, its
 flows through the open gaps; a closed package needs a second layout of the level.
+
+## 11. The hall's co-packaged-optics comparison switch as a chassis (12/03/2026, night)
+
+Source: the Unreal build's `cpo_chassis_hd.py` (11/19; a 99k-triangle cover over the site's piece). Here the piece
+itself is redrawn in `hall.js` cpoFace, in boxes: it was one flat plate with the adapters, laser modules and
+couplings standing on it. Now a front-mounted 8U stack in the 19-inch width, bottom up: a 1U brush-strip pass-through,
+the 4U switch face (144 MPO adapters under the 18 laser modules, a management cluster at the left, a label strip),
+a 2U coolant panel with the four capped couplings on bulkhead flanges, a 1U blanking panel, and ears with captive
+screws. Counts are `cpo-switch.js`'s, unchanged; no new material or draw call. 1,833 tests, hall flow gate 0, claims 0.
+
+Site gates run on this branch (12/03, night): `tools/overview.mjs` and `tools/component-cameras.mjs` pass on every
+level; `tools/housings.mjs` stops at the coherent level's "Pull tab and label" view ("camera is too distant"), and
+stops at the same place on the untouched audit base (ebc500d).
+
+Left from the Unreal build's added parts, not drawn here: the building above the hall's cutaway, the storage and
+management racks' relief fronts, rear doors and tops, the door dampers, floor guides and notice plates, and the
+finer detail of section 3's list. The GPU package still opens apart.
