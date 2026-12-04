@@ -10,14 +10,22 @@ import { FABRICS } from '../model/engine.ts';
 import { OSFP_U } from './osfp-size.js';
 import { modulePorts } from './lid-labels.js';
 import { trayPackage, packageLog } from './gpu-package.js';
+import { coolingLift } from './cooling-lift.js';
 // GPU, CPU, NIC-board and DPU centers, the center bays and the SOCAMM modules (tray units, 10 cm, tray-local frame,
 // front +z): rubin-tray-layout.js, with NVIDIA's figures they follow. The cold-plate footprint over each device is exported
 // so the rack's pulled-tray LOD (rack.js) draws the same nine plates at the same spots instead of a hand-picked stand-in,
 // and the two views can never drift apart.
 import { RUBIN_GPU, RUBIN_CPU, RUBIN_NIC, RUBIN_DPU, RUBIN_CENTER_BAYS, RUBIN_SOCAMM, RUBIN_SOCAMM_AT } from './rubin-tray-layout.js';
 export { RUBIN_GPU, RUBIN_CPU, RUBIN_NIC, RUBIN_DPU, RUBIN_CENTER_BAYS, RUBIN_SOCAMM, RUBIN_SOCAMM_AT };
-export const RUBIN_COLD_PLATES=[...RUBIN_GPU.map(([x,z])=>({x,z,w:.88,d:1.0,kind:'gpu'})),...RUBIN_CPU.map(([x,z])=>({x,z,w:.80,d:.85,kind:'cpu'})),
- ...RUBIN_NIC.map(([x,z])=>({x,z,w:1.08,d:1.65,kind:'nic'})),{x:RUBIN_DPU[0],z:RUBIN_DPU[1],w:.76,d:.80,kind:'dpu'}];
+// The cooling loop is drawn seated (12/03/2026, as on the GB200/GB300 tray: nvl-tray-layout.js NVL_PLATE_SEAT). RUBIN_SEAT:
+// how far each row of plates sits below the old lifted drawing (copper face 0.6425): the gap to its lowest package (GPU
+// dies and HBM 0.2175; Vera, ConnectX-9 and BlueField-4 0.212) less a 0.4 mm thermal interface; how far the two side
+// rails come down (they clear the midplane service bridge); and the viewer's lift. The Unreal build's seat pass found
+// the same drops (seat_plates.py seat_rubin, 11/02/2026).
+export const RUBIN_SEAT={gpu:.421,cpu:.4265,front:.4265,rail:.1144,tim:.004,lift:.45};
+const rubinPlate=(x,z,w,d,kind)=>({x,z,w,d,kind,row:kind==='gpu'||kind==='cpu'?kind:'front',y:+(.665-RUBIN_SEAT[kind==='gpu'||kind==='cpu'?kind:'front']).toFixed(4)});
+export const RUBIN_COLD_PLATES=[...RUBIN_GPU.map(([x,z])=>rubinPlate(x,z,.88,1.0,'gpu')),...RUBIN_CPU.map(([x,z])=>rubinPlate(x,z,.80,.85,'cpu')),
+ ...RUBIN_NIC.map(([x,z])=>rubinPlate(x,z,1.08,1.65,'nic')),rubinPlate(RUBIN_DPU[0],RUBIN_DPU[1],.76,.80,'dpu')];
 // The tray's FRONT and REAR interfaces, exported like the plates (the rack's seated trays and the Blender hand-off read
 // them): eight OSFP cages in two rows of four columns, a row of small service sockets between them, and NO drive bay
 // (the tray draws no E1.S, so the rack paints none). Rear: one NVLink connector behind each GPU, and the corner
@@ -74,7 +82,9 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
   const ip=new THREE.Mesh(new THREE.BoxGeometry(PKG.interposer.w,.025,PKG.interposer.d),MAT.silicon);ip.name=`Rubin GPU ${i+1}`;ip.position.set(x,.185,z);scene.add(ip);
   for(const D of PKG.dies){pkgLog.note(i,'die',D.w,D.d,D.x,D.z);const die=new THREE.Mesh(new THREE.BoxGeometry(D.w,.02,D.d),[MAT.silicon,MAT.silicon,top,MAT.silicon,MAT.silicon,MAT.silicon]);die.name=`Rubin GPU ${i+1} compute die`;die.position.set(x+D.x,.2075,z+D.z);scene.add(die);}
   for(const D of PKG.io){pkgLog.note(i,'iodie',D.w,D.d,D.x,D.z);const die=new THREE.Mesh(new THREE.BoxGeometry(D.w,.02,D.d),[MAT.silicon,MAT.silicon,top,MAT.silicon,MAT.silicon,MAT.silicon]);die.name=`Rubin GPU ${i+1} I/O die (as reported)`;die.position.set(x+D.x,.2075,z+D.z);scene.add(die);}
-  for(const h of PKG.hbm)slab(N,'hbm',h.w,.05,h.d,MAT.hbm,x+h.x,.21,z+h.z);
+  // the HBM stacks end at the dies' height (0.2175): a CoWoS package is ground co-planar, so one cold plate meets both
+  // (they stood to 0.235 until 12/03/2026)
+  for(const h of PKG.hbm)slab(N,'hbm',h.w,.0325,h.d,MAT.hbm,x+h.x,.20125,z+h.z);
   vrmRow(x-.36,z-.66,7,.12,1,gpuSkip(x).rear);vrmRow(x-.36,z+.66,7,.12,-1,gpuSkip(x).front);capRing(x,z,.9,1.08,gpuCapOpen(x));});
  cp.forEach(([x,z],i)=>{
   packageAt(`Vera CPU ${i+1}`,x,z,.75,.77,'VERA',true);
@@ -110,8 +120,19 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  for(const x of ibcX){S.box(.65,.12,.42,MAT.nickel,x,.2,-3.98);for(let i=0;i<4;i++)N.box(.08,.08,.16,MAT.inductor,x-.19+i*.125,.29,-3.98);}
  for(const x of [-.09,-.03,.03,.09])S.box(.045,.23,.26,MAT.copper,x,.18,-4.53);
  for(const x of [-1.1,1.1])S.box(.11,.028,4.5,MAT.copper,x,.102,-1.7);
- // Lifted cold plates reveal packages. Internal rigid liquid manifold is shown
- // at its top surface; colored motion is a schematic view of enclosed channels.
+ // The cooling loop, seated on the chips (12/03/2026; until then it was drawn lifted, with the plates 0.42 above their
+ // packages). It is rigid: nine plates in three rows (the GPUs, the Veras, the front group), each row with a supply and a
+ // return branch off the two side rails. Each row sits as one piece on its packages (RUBIN_SEAT), so every branch stays
+ // straight. The rails cannot come down as far (the midplane service bridge crosses under them, to 0.4375): they stand
+ // 0.114 lower than they were drawn, without the bar and blocks that held them up, and each branch end at a rail is a
+ // short riser up into it. Built with its own builders and named materials ('Cooling layer: ...'), so the authored model
+ // keeps the loop as one node and the viewer lifts it as one piece (cooling-lift.js). The colored motion is a schematic
+ // view of enclosed channels, shown just above the parts it runs in.
+ const CS=new Builder(),CN=new Builder(),coolMats=new Map(),coolingFlows=[];
+ const cm=(m,name)=>{if(!coolMats.has(m))coolMats.set(m,Object.assign(m.clone(),{name:`Cooling layer: ${name}`}));return coolMats.get(m);};
+ const copper=cm(MAT.copper,'plate copper'),seal=cm(finish.recess,'plate seal'),nickel=cm(MAT.nickel,'nickel'),dark=cm(MAT.darkSteel,'dark steel'),
+  spring=cm(MAT.galv,'screw spring'),drive=cm(MAT.black,'screw drive');
+ const riding=f=>{coolingFlows.push(f);return f;};
  const cooled=RUBIN_COLD_PLATES.map(p=>[p.x,p.z,p.w,p.d]);
  // Heat per plate: GPU and CPU from the accelerator table; the tray's share of the rack's NIC/DPU power split
  // over four SuperNICs per NIC board and one DPU, counted as two NICs (an assumption: heat-visual-scale).
@@ -121,41 +142,49 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  // Each plate: a chamfered copper base, a dark seal line, a nickel-plated cap,
  // brazed inlet/outlet blocks on the manifold side and four sprung captive
  // screws. Plate shape and fastening are representative, not a drawing.
- for(const [ci,[x,z,w,d]] of cooled.entries()){
-  rbox(S,w,.045,d,MAT.copper,x,.665,z,{r:.14});
-  N.box(w*.93,.008,d*.93,finish.recess,x,.692,z);
-  rbox(S,w*.86,.034,d*.86,MAT.nickel,x,.712,z,{r:.22});
-  for(const sz of [-1,1])S.box(.13,.07,.07,MAT.nickel,x,.69,z+sz*(d*.5+.03));
+ for(const [ci,p] of RUBIN_COLD_PLATES.entries()){
+  const {x,z,w,d,y}=p;                                   // y: the seated copper's centre
+  rbox(CS,w,.045,d,copper,x,y,z,{r:.14});
+  CN.box(w*.93,.008,d*.93,seal,x,y+.027,z);
+  rbox(CS,w*.86,.034,d*.86,nickel,x,y+.047,z,{r:.22});
+  for(const sz of [-1,1])CS.box(.13,.07,.07,nickel,x,y+.025,z+sz*(d*.5+.03));
   for(const sx of [-1,1])for(const sz of [-1,1]){const px=x+sx*w*.38,pz=z+sz*d*.38;
-   N.cyl(.02,.05,MAT.darkSteel,px,.745,pz,10);for(const dy of [.732,.752])N.cyl(.027,.005,MAT.galv,px,dy,pz,10);
-   N.cyl(.031,.014,MAT.nickel,px,.772,pz,12);N.box(.036,.002,.006,MAT.black,px,.7805,pz);}
-  heatFlows.push(tagHeat(flow([[x,.22,z],[x,.77,z]],'hot',{count:4,speed:.4,size:.028,trail:false}),...plateW[ci]));
+   CN.cyl(.02,.05,dark,px,y+.08,pz,10);for(const dy of [.067,.087])CN.cyl(.027,.005,spring,px,y+dy,pz,10);
+   CN.cyl(.031,.014,nickel,px,y+.107,pz,12);CN.box(.036,.002,.006,drive,px,y+.1155,pz);}
+  // heat out of the package top into the plate
+  heatFlows.push(tagHeat(flow([[x,.22,z],[x,y+.047,z]],'hot',{count:4,speed:.4,size:.028,trail:false}),...plateW[ci]));
  }
+ const railY=+(.662-RUBIN_SEAT.rail).toFixed(4),over=.135;           // over: the schematic motion's height above a branch
  for(const [side,x] of [[-1,RUBIN_REAR.manifoldX[0]],[1,RUBIN_REAR.manifoldX[1]]]){
-  S.cylZ(.062,8.55,MAT.nickel,x,.662,-.05,24);S.box(.05,.09,8.4,MAT.nickel,x,.585,-.05);
-  for(const z of [-3.9,-2.3,-.3,1.6,3.3])S.box(.16,.05,.1,MAT.darkSteel,x+side*.08,.56,z);
-  const path=[[x,.825,-4.55],[x,.825,4.20]];if(side===1)path.reverse();
-  flows.push(flow(path,side===-1?'cool':'warm',{count:20,speed:.8,size:.022,k:1.5,trail:false}));
-  heatFlows.push(tagHeat(flow(path,side===-1?'cool':'warm',{count:26,speed:.8,size:.040,trailR:.015}),'manifold',plateW.reduce((a,p)=>a+p[1],0),'carrier'));
-  S.cylZ(.075,.1,MAT.nickel,x,.662,-4.34,24);S.cylZ(.05,.14,MAT.darkSteel,x,.662,-4.45,16);
+  CS.cylZ(.062,8.55,nickel,x,railY,-.05,24);
+  const path=[[x,railY+.135,-4.55],[x,railY+.135,4.20]];if(side===1)path.reverse();
+  flows.push(riding(flow(path,side===-1?'cool':'warm',{count:20,speed:.8,size:.022,k:1.5,trail:false})));
+  heatFlows.push(riding(tagHeat(flow(path,side===-1?'cool':'warm',{count:26,speed:.8,size:.040,trailR:.015}),'manifold',plateW.reduce((a,p)=>a+p[1],0),'carrier')));
+  // the rear blind-mate coupling the rack's manifold nozzle meets: fixed to the tray, it stays when the loop lifts
+  S.cylZ(.075,.1,MAT.nickel,x,railY,-4.34,24);S.cylZ(.05,.14,MAT.darkSteel,x,railY,-4.45,16);
  }
  // No flexible internal hoses. Flush rigid branches are grouped under the
  // plates and annotated as representative channels, not external tubing.
- const rigid=(a,b)=>{S.strut([a[0],.69,a[1]],[b[0],.69,b[1]],.028,MAT.nickel,12);for(const p of [a,b])S.box(.07,.07,.07,MAT.nickel,p[0],.69,p[1]);};
+ const rigid=(a,b,y)=>{CS.strut([a[0],y,a[1]],[b[0],y,b[1]],.028,nickel,12);for(const p of [a,b])CS.box(.07,.07,.07,nickel,p[0],y,p[1]);};
+ const riser=(x,z,y)=>CS.strut([x,y,z],[x,railY,z],.028,nickel,12);   // from a branch's end block up into its rail
  // Three rows: the GPUs, the CPUs, and the front group (both NIC boards and the BlueField-4 a bay behind them), whose
  // supply runs just ahead of the midplane, behind the BlueField-4, and whose return runs along the front.
- for(const [zs,zSupply,zReturn] of [[[-2.7],-3.45,-1.95],[[-.65],-1.32,.05],[[RUBIN_NIC[0][1],RUBIN_DPU[1]],1.38,3.95]]) {
+ for(const [row,zs,zSupply,zReturn] of [['gpu',[-2.7],-3.45,-1.95],['cpu',[-.65],-1.32,.05],['front',[RUBIN_NIC[0][1],RUBIN_DPU[1]],1.38,3.95]]) {
   const z=zs[0],devices=cooled.filter(p=>zs.includes(p[1])),lo=Math.min(...devices.map(p=>p[0])),hi=Math.max(...devices.map(p=>p[0]));
-  rigid([RUBIN_REAR.manifoldX[0],zSupply],[hi,zSupply]);rigid([lo,zReturn],[RUBIN_REAR.manifoldX[1],zReturn]);
+  const by=+(.69-RUBIN_SEAT[row]).toFixed(4),fy=+(by+over).toFixed(4),[mS,mR]=RUBIN_REAR.manifoldX;
+  rigid([mS,zSupply],[hi,zSupply],by);riser(mS,zSupply,by);rigid([lo,zReturn],[mR,zReturn],by);riser(mR,zReturn,by);
   const rowW=devices.reduce((a,c)=>a+deviceW.get(c),0);
-  heatFlows.push(tagHeat(flow([[RUBIN_REAR.manifoldX[0],.825,zSupply],[hi,.825,zSupply]],'cool',{count:8,speed:.65,size:.022,trail:false}),`row-${z}`,rowW,'carrier'));
-  heatFlows.push(tagHeat(flow([[lo,.825,zReturn],[RUBIN_REAR.manifoldX[1],.825,zReturn]],'warm',{count:8,speed:.65,size:.022,trail:false}),`row-${z}`,rowW,'carrier'));
+  heatFlows.push(riding(tagHeat(flow([[mS,fy,zSupply],[hi,fy,zSupply]],'cool',{count:8,speed:.65,size:.022,trail:false}),`row-${z}`,rowW,'carrier')));
+  heatFlows.push(riding(tagHeat(flow([[lo,fy,zReturn],[mR,fy,zReturn]],'warm',{count:8,speed:.65,size:.022,trail:false}),`row-${z}`,rowW,'carrier')));
   for(const c of devices){const [x,cz,,d]=c;
-   rigid([x,zSupply],[x,cz-d*.48]);rigid([x,cz+d*.48],[x,zReturn]);
-   heatFlows.push(tagHeat(flow([[x,.825,zSupply],[x,.825,cz-d*.48]],'cool',{count:3,speed:.5,size:.022,trail:false}),`branch-${x}-${cz}`,deviceW.get(c),'carrier'));
-   heatFlows.push(tagHeat(flow([[x,.825,cz+d*.48],[x,.825,zReturn]],'warm',{count:3,speed:.5,size:.022,trail:false}),`branch-${x}-${cz}`,deviceW.get(c),'carrier'));
+   rigid([x,zSupply],[x,cz-d*.48],by);rigid([x,cz+d*.48],[x,zReturn],by);
+   heatFlows.push(riding(tagHeat(flow([[x,fy,zSupply],[x,fy,cz-d*.48]],'cool',{count:3,speed:.5,size:.022,trail:false}),`branch-${x}-${cz}`,deviceW.get(c),'carrier')));
+   heatFlows.push(riding(tagHeat(flow([[x,fy,cz+d*.48],[x,fy,zReturn]],'warm',{count:3,speed:.5,size:.022,trail:false}),`branch-${x}-${cz}`,deviceW.get(c),'carrier')));
   }
  }
+ {const layer=new THREE.Group();layer.name='Cooling layer';
+  for(const g of [CS.build(),CN.build({cast:false})])for(const m of [...g.children]){m.name=m.material.name;layer.add(m);}
+  scene.add(layer);scene.userData.cooling={layer,flows:coolingFlows,lift:RUBIN_SEAT.lift};}
  balanceHeat(heatFlows);
  // Spine connectors remain at the back; eight front 800G port positions are
  // represented as four pairs so each GPU has 1.6T of scale-out capacity.
@@ -238,7 +267,7 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  for(const [x,z] of [...nic,dpu])flows.push(flow([[x,.18,1.45],[x,.18,z]],'bus12',{count:8,speed:.8,size:.022,trail:false}));
  scene.add(S.build(),N.build({cast:false}));trayLidLabels(scene,model.accel,lidAt);for(const list of [flows,dataFlows,heatFlows])for(const f of list)scene.add(f.group);
  const hs=(p,off=[2.2,2.8,3.5])=>({pos:p,view:{pos:p.map((v,i)=>v+off[i]),target:p}});
- const hotspots={osfp:hs([-1.35,.5,4.25]),clip:hs([0,.45,-4.5],[2.4,2,-3]),ibc:hs([-1.11,.45,-3.98]),vrm:hs([1.6,.2,-2.04],[-.5,1.9,2.4]),gpu:{pos:[1.6,.3,-2.7],view:componentView([1.6,.16,-2.7],[-.25,.4,1.3],[.6,.2,.6])},grace:hs([-1.1,.32,-.65]),lpddr:hs([RUBIN_SOCAMM_AT.find(m=>m.cpu===1&&m.side===1&&m.k===1).x,.3,-.65],[0,2.1,.5]),coldplates:hs([-1.1,.82,-.65]),nic:hs([1.35,.8,2.85]),nvconn:hs([1.6,.4,-4.35],[2,2,-3])};
+ const hotspots={osfp:hs([-1.35,.5,4.25]),clip:hs([0,.45,-4.5],[2.4,2,-3]),ibc:hs([-1.11,.45,-3.98]),vrm:hs([1.6,.2,-2.04],[-.5,1.9,2.4]),gpu:{pos:[1.6,.3,-2.7],view:componentView([1.6,.16,-2.7],[-.25,.4,1.3],[.6,.2,.6])},grace:hs([-1.1,.32,-.65]),lpddr:hs([RUBIN_SOCAMM_AT.find(m=>m.cpu===1&&m.side===1&&m.k===1).x,.3,-.65],[0,2.1,.5]),coldplates:{...hs([-1.1,.4,-.65]),rides:'cooling'},nic:hs([1.35,.42,2.85],[0,.35,2.4]),nvconn:hs([1.6,.4,-4.35],[2,2,-3])};
  // The power layer's glow (src/power-glow.js), on the heat layer's watts: GPUs and their regulator rows, Vera with its
  // rows and LPDDR5X, the ConnectX-9s and the DPU (the tray's NIC power as the cold plates split it), the bus
  // converters' loss and each module's fabric allowance.
@@ -256,12 +285,15 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  scene.userData.gpuPackageDrawn=pkgLog;
  scene.userData.computeGeneration={id:'rubin',gpus:4,cpus:2,fans:0,internalHoses:0,midplane:true,nicAssemblies:2,nicCount:8,dpuCount:1,opticalPorts:8,
   memoryModules:'SOCAMM LPDDR5X',socammPerCpu:RUBIN_SOCAMM_AT.length/RUBIN_CPU.length,lpddrPerCpu:nLp,representative:true};
+ // The cooling loop's control: seated to start; picking a part that lies under a plate lifts it, picking the loop's own
+ // parts seats it (cooling-lift.js).
+ const cooling=coolingLift(scene,{liftOnPick:['gpu','grace','nic','gpuheat','cx','dpu'],seatOnPick:['coldplates','manifold','qd']});
  // the GPU name etched on each package's front substrate margin, ahead of the interposer (package-marks.js)
- return {printSpots:[etch('GPU package marking','Rubin',[.3,.065],gp.map(([x,z])=>({from:[x,.4,z+(PKG.interposer.d+PKG.substrate.d)/4],dir:[0,-1,0]})))],scene,flows,dataFlows,heatFlows,hotspots,powerDraw:PD,
-  heatHotspots:{osfp:hotspots.osfp,coldplates:hotspots.coldplates,gpuheat:hotspots.gpu,manifold:hs([-2.02,.8,0]),qd:hs([2.02,.8,-4.48],[2,2,-3])},
+ return {cooling,printSpots:[etch('GPU package marking','Rubin',[.3,.065],gp.map(([x,z])=>({from:[x,.4,z+(PKG.interposer.d+PKG.substrate.d)/4],dir:[0,-1,0]})))],scene,flows,dataFlows,heatFlows,hotspots,powerDraw:PD,
+  heatHotspots:{osfp:hotspots.osfp,coldplates:hotspots.coldplates,gpuheat:hotspots.gpu,manifold:{...hs([-2.02,.69,0]),rides:'cooling'},qd:{...hs([2.02,.69,-4.48],[2,2,-3]),rides:'cooling'}},
   // tools/flows.mjs: NVLink and C2C stay over a board (the two compute boards and the power board)
   flowAudit:{floatR:.25,boardCls:['nvl','c2c'],boards:[[-2.11,-.09,-3.97,.93],[.09,2.11,-3.97,.93],[-2.05,2.05,-4.34,-3.76]]},
-  dataHotspots:{nvconn:hotspots.nvconn,c2c:hs([-1.1,.4,-1.5]),cx:hotspots.nic,osfp:hotspots.osfp,dpu:hs([RUBIN_DPU[0],.8,RUBIN_DPU[1]]),gpu:hotspots.gpu},
+  dataHotspots:{nvconn:hotspots.nvconn,c2c:hs([-1.1,.4,-1.5]),cx:hotspots.nic,osfp:hotspots.osfp,dpu:hs([RUBIN_DPU[0],.42,RUBIN_DPU[1]],[0,.35,2.4]),gpu:hotspots.gpu},
   camera:{pos:[5.9,6.4,8.3],target:[0,.2,-.5],near:.02,far:400,min:1,max:30},
-  look:{env:'studio',envIntensity:.5,exposure:.98,bloom:.36,threshold:2,ao:.12,dof:true},update(){}};
+  look:{env:'studio',envIntensity:.5,exposure:.98,bloom:.36,threshold:2,ao:.12,dof:true},update(t,dt){return cooling.step(dt);}};
 }

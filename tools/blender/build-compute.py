@@ -457,9 +457,14 @@ def rubin_hardware(m):
     # and in the center the BlueField-4 module one bay behind the front row's plate-covered module.
     RB=LAY['rubin']['bays']
     bays=[(x,z,1.35,2.15) for x,z in LAY['rubin']['nic']]+[(RB[k]['x'],RB[k]['z'],RB[k]['w'],RB[k]['d']) for k in ['dpu','front']]
-    for x,z,w,d in bays:
+    for k,(x,z,w,d) in enumerate(bays):
         for sx in [-1,1]:box('Independent IO cartridge rail',(x+sx*w*.5,.20,z),(.03,.12,d-.03),m['shell'],u,.008)
-        box('IO cartridge latch',(x,.26,z-d/2+.045),(.26,.08,.15),m['graphite'],u,.02)
+        # The latch at each bay's rear edge, clear of the seated cooling loop's front row (12/03/2026; the Unreal build's
+        # seat pass found the same three): a ConnectX-9 bay's stood across its plate's supply branch and sits 0.2 inboard;
+        # the front bay's, on the BlueField-4 plate's return branch, 0.2 aside; the BlueField-4 bay's own sat on the supply
+        # branch, the plate's inlet and the plate's edge at once, with no room in its bay, and is not drawn.
+        if k==2:continue
+        box('IO cartridge latch',(x-math.copysign(.2,x) if k<2 else x+.2,.26,z-d/2+.045),(.26,.08,.15),m['graphite'],u,.02)
     RF=LAY['rubin']['front']
     for x in RF['cageX']:
         for y in RF['cageY']:
@@ -482,12 +487,15 @@ def rubin_hardware(m):
             box('Rubin module bail',(x,y-.035,4.578),(2*arm+.012,.014,.012),m['graphite'],u,.005)
     # Machined bosses on the nine native cold-plate caps (cap top y=.729): a
     # raised inlet/outlet pair with an O-ring groove, plus a service etch.
-    plates=[(p['x'],p['z'],p['w'],p['d']) for p in LAY['rubin']['plates']]   # tray-rubin.js RUBIN_COLD_PLATES
-    for x,z,w,d in plates:
+    # (y: each seated plate's copper centre; its cap top is y+.064. The bosses are part of the cooling layer.)
+    global LAYER;LAYER='cooling'
+    for p in LAY['rubin']['plates']:   # tray-rubin.js RUBIN_COLD_PLATES
+        x,z,w,d,y=p['x'],p['z'],p['w'],p['d'],p['y']
         for sz in [-1,1]:
-            cylinder('Rubin plate coolant boss',(x,.743,z+sz*d*.3),.042,.028,m['shell'],u)
-            cylinder('Rubin boss O-ring groove',(x,.7305,z+sz*d*.3),.05,.003,m['dark'],u)
-        for i in range(5):box('Rubin plate service etch',(x-.12+i*.055,.7305,z+.12),(.018,.003,.075),m['etch'],u,.0002)   # stands 0.3 mm off the cap (.729), clear of the depth buffer at the rack's distance
+            cylinder('Rubin plate coolant boss',(x,y+.078,z+sz*d*.3),.042,.028,m['shell'],u)
+            cylinder('Rubin boss O-ring groove',(x,y+.0655,z+sz*d*.3),.05,.003,m['dark'],u)
+        for i in range(5):box('Rubin plate service etch',(x-.12+i*.055,y+.0655,z+.12),(.018,.003,.075),m['etch'],u,.0002)   # stands 0.3 mm off the cap, clear of the depth buffer at the rack's distance
+    LAYER=None
 
 def tray_specular_finish():
     # Tray cameras sit 10-30 cm from broad flat metal (chassis walls, runners,

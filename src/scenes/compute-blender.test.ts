@@ -337,6 +337,8 @@ it('every part view avoids distant opaque obstructions in all generations',()=>{
   const ray=new THREE.Raycaster(),seen=new Set();
   for(const hs of [b.hotspots,b.dataHotspots,b.heatHotspots])for(const [part,h]of Object.entries(hs) as [string,any][]){
    const key=part+JSON.stringify(h.view);if(seen.has(key))continue;seen.add(key);
+   // a part that lies under the tray's cooling is viewed with the cooling lifted, as picking it does (cooling-lift.js)
+   if(b.cooling){b.cooling.set(b.cooling.liftOnPick.includes(part),{immediate:true});hardware.updateMatrixWorld(true);}
    const p=new THREE.Vector3(...h.pos),camera=new THREE.Vector3(...h.view.pos),d=p.clone().sub(camera),length=d.length();ray.set(camera,d.normalize());
    const blocked=ray.intersectObject(hardware,true).find((hit:any)=>hit.distance<length-(kind==='rack'?.16:.4)&&hit.object.visible&&!(Array.isArray(hit.object.material)?hit.object.material.every((m:any)=>m.transparent):hit.object.material.transparent));
    if(blocked)issues.push({id,kind,part,remaining:Math.round((length-blocked.distance)*100)/100,point:blocked.point.toArray().map(v=>+v.toFixed(2))});

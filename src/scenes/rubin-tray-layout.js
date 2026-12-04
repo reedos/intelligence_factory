@@ -12,7 +12,8 @@ export const RUBIN_GPU = [[-1.60, -2.7], [-0.62, -2.7], [0.62, -2.7], [1.60, -2.
 export const RUBIN_NIC = [[-1.35, 2.85], [1.35, 2.85]];
 export const RUBIN_CENTER_BAYS = {
   dpu: { x: 0, z: 1.865, w: 0.85, d: 0.93, pkg: 0.64 },                                      // z 1.40..2.33, ahead of the midplane (1.31)
-  front: { x: 0, z: 3.17, w: 0.85, d: 1.5, cover: { w: 0.66, d: 1.0, z: 2.98, y: 0.255 } },  // z 2.42..3.92, the front row
+  // (the cover stands at 0.2, was 0.255: the BlueField-4 plate's return branch, seated, runs over it at 0.236 to 0.292)
+  front: { x: 0, z: 3.17, w: 0.85, d: 1.5, cover: { w: 0.66, d: 1.0, z: 2.98, y: 0.2 } },  // z 2.42..3.92, the front row
 };
 export const RUBIN_DPU = [RUBIN_CENTER_BAYS.dpu.x, RUBIN_CENTER_BAYS.dpu.z];
 // Vera's LPDDR5X SOCAMM (Figure 17 "LPDDR5X SOCAMM"; Tom's Hardware 10/29/2025, "8 SOCAMM modules",

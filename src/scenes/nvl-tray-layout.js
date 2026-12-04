@@ -50,7 +50,7 @@ NVL_MEZZ.top = +(NVL_FLOOR_Y + 0.02 + NVL_MEZZ.stack + NVL_MEZZ.t).toFixed(4);
 // the Mirror Mezz connector under the mezzanine beside the chip (connX, connZ; footprint mmW x mmD), and up through it to the chip
 export const NVL_NIC_LINK = NVL_NIC.map(([nx]) => { const cx = NVL_BOARD_X[nx < 0 ? 0 : 1], s = Math.sign(nx - cx); return { escapeX: +(cx + s * 0.25).toFixed(4), connX: +(nx - s * 0.06).toFixed(4), viaZ: -1.4, endZ: -1.29, connZ: -1.19, mmW: 0.24, mmD: 0.08 }; });
 // Cold plates, one per GPU, Grace and NIC, seated on their packages (y: the plate's drawing datum, the centre of its
-// copper; assumption tray-coldplate-lift says how the viewer lifts them).
+// copper; assumption tray-coldplate-seated says how the viewer lifts them).
 const plate = (x, z, w, d, kind) => ({ x, z, w, d, kind, y: +(NVL_FLOOR_Y + 0.1 + NVL_PLATE_SEAT[kind]).toFixed(4) });
 export const NVL_COLD_PLATES = [
   ...NVL_GPU.map(([x, z]) => plate(x, z, 0.84, 0.9, 'gpu')),

@@ -117,3 +117,40 @@ describe('the cooling layer lifts as one piece', () => {
     expect(CL.coolingLift({ userData: {} } as any)).toBeNull();
   });
 });
+
+describe('Vera Rubin and the DGX H100 are seated too', () => {
+  it('Vera Rubin: each row of plates sits one interface layer above its packages, and the rigid loop is one layer', async () => {
+    const R = await import('./tray-rubin.js');
+    const top = { gpu: 0.2175, cpu: 0.212, nic: 0.212, dpu: 0.212 }, COPPER = 0.0225;
+    for (const p of R.RUBIN_COLD_PLATES) expect(p.y - COPPER, p.kind).toBeCloseTo(top[p.kind as keyof typeof top] + R.RUBIN_SEAT.tim, 4);
+    // a row drops as one piece (its branches stay straight): one height per row
+    for (const row of ['gpu', 'cpu', 'front']) expect(new Set(R.RUBIN_COLD_PLATES.filter((p: any) => p.row === row).map((p: any) => p.y)).size, row).toBe(1);
+    const b = tray.build(opts('rubin')), c = b.scene.userData.cooling;
+    expect(c.layer.name).toBe('Cooling layer'); expect(c.lift).toBe(R.RUBIN_SEAT.lift);
+    expect(c.layer.children.length).toBeGreaterThanOrEqual(5);
+    for (const m of c.layer.children) expect(m.material.name).toMatch(/^Cooling layer: /);
+    expect(c.flows.length).toBeGreaterThan(20);                      // the rails', rows' and branches' schematic motion rides along
+    b.cooling.pick('gpu'); expect(b.cooling.lifted).toBe(true);
+    b.cooling.pick('manifold'); expect(b.cooling.lifted).toBe(false);
+    const ids = new Set([...Object.keys(b.hotspots), ...Object.keys(b.dataHotspots), ...Object.keys(b.heatHotspots)]);
+    for (const id of [...b.cooling.liftOnPick, ...b.cooling.seatOnPick]) expect(ids.has(id), id).toBe(true);
+    for (const id of ['coldplates', 'manifold', 'qd']) expect((b.heatHotspots[id] ?? b.hotspots[id]).rides, id).toBe('cooling');
+  });
+  it('DGX H100: the front-right GPU heat sink is the layer, seated, and lifts on a pick of the GPU', () => {
+    const b = tray.build(opts('h100')), c = b.scene.userData.cooling, box = new THREE.Box3().setFromObject(c.layer);
+    expect(c.layer.children.map((m: any) => m.material.name).sort()).toEqual(['Cooling layer: sink copper', 'Cooling layer: sink fins', 'Cooling layer: sink screw', 'Cooling layer: sink shroud']);
+    expect(c.lift).toBe(1);
+    // one sink: about 0.96 wide and 1.7 deep, its copper base one interface layer (0.004) above the package plane
+    expect(box.max.x - box.min.x).toBeLessThan(1.2); expect(box.max.z - box.min.z).toBeLessThan(1.9);
+    const v = new THREE.Vector3(); let pkgTop = -Infinity;
+    b.scene.updateMatrixWorld(true);
+    b.scene.traverse((o: any) => {
+      if (!o.isMesh || o.parent === c.layer || o.material !== MAT.hbm) return;
+      const pos = o.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); if (v.x > box.min.x && v.x < box.max.x && v.z > box.min.z && v.z < box.max.z) pkgTop = Math.max(pkgTop, v.y); }
+    });
+    expect(box.min.y - pkgTop).toBeCloseTo(0.004, 4);
+    b.cooling.pick('gpu'); expect(b.cooling.lifted).toBe(true);
+    b.cooling.pick('heatsinks'); expect(b.cooling.lifted).toBe(false);
+  });
+});

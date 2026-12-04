@@ -521,7 +521,15 @@ function buildHGX({ quality, model }) {
   { const [hx, hz] = DGX.hgxPcie; S.box(0.3, 0.03, 0.3, MAT.pcbBlack, hx, gy + 0.015, hz); S.box(0.36, 0.04, 0.36, MAT.alu, hx, gy + 0.05, hz); for (let f = 0; f < 7; f++) N.box(0.014, 0.16, 0.34, MAT.alu, hx - 0.15 + f * 0.05, gy + 0.15, hz); }
   const gpus = [], PKG = trayPackage('h100'), pkgLog = packageLog(0.1);
   gpuZ.forEach(z => gpuX.forEach(x => gpus.push([x, z])));
-  const LIFT = 1.0;                                     // the front-right heat sink is lifted on its guide posts to show the package
+  // Every GPU heat sink sits on its package (12/03/2026). The front-right one is the server's cooling layer: its own
+  // meshes, which the viewer lifts LIFT straight up to show the package under it (cooling-lift.js). Until then the site
+  // drew that sink lifted on four guide posts all the time; the posts are gone, as in the Unreal build (seat_plates.py
+  // seat_h100, 11/02/2026). Under every sink the package is one plane, SINK_TIM below the copper base: the dies, the HBM
+  // stacks, the stiffener ring and the regulator inductors at the base's edges all end there (the stacks, the ring and
+  // the inductors stood 0.005 to 0.011 into the base, and the dies 0.005 under it).
+  const LIFT = 1.0, SINK_TIM = 0.004, CL = new Builder(), CLN = new Builder(), coolingFlows = [];
+  const coolMat = (base, name) => Object.assign(base.clone(), { name: `Cooling layer: ${name}` });
+  const sinkMat = { copper: coolMat(MAT.copper, 'sink copper'), fins: coolMat(MAT.alu, 'sink fins'), shroud: coolMat(MAT.galv, 'sink shroud'), screw: coolMat(MAT.nickel, 'sink screw') };
   const dieM = texMat(dieTex(), { rough: 0.22, metal: 0.3 });
   gpus.forEach(([x, z], i) => {
     const fy = gy - 0.03;                               // the former baseboard top; the module stack is unchanged above it
@@ -531,24 +539,24 @@ function buildHGX({ quality, model }) {
     const slab = (kind, w, h, d, mat, px, py, pz) => { pkgLog.note(i, kind, w, d, px - x, pz - z); S.box(w, h, d, mat, px, py, pz); };
     slab('substrate', PKG.substrate.w, 0.024, PKG.substrate.d, MAT.pcbBlack, x, fy + 0.077, z);
     slab('interposer', PKG.interposer.w, 0.006, PKG.interposer.d, MAT.silicon, x, fy + 0.092, z);   // CoWoS-S silicon under the die and stacks
-    for (const D of PKG.dies) { pkgLog.note(i, 'die', D.w, D.d, D.x, D.z); const d = new THREE.Mesh(new THREE.BoxGeometry(D.w, 0.02, D.d), [MAT.silicon, MAT.silicon, dieM, MAT.silicon, MAT.silicon, MAT.silicon]); d.position.set(x + D.x, fy + 0.105, z + D.z); scene.add(d); }
-    for (const h of PKG.hbm) slab(h.spare ? 'spacer' : 'hbm', h.w, 0.03, h.d, h.spare ? MAT.silicon : MAT.hbm, x + h.x, fy + 0.11, z + h.z);
-    ihsLid(S, N, x, fy + 0.116, z, PKG.frame.w - 0.01, PKG.frame.d - 0.01, heavy, 0.012);
+    const top = fy + 0.12 - SINK_TIM;                    // the package's top plane, one interface layer under the sink base
+    for (const D of PKG.dies) { pkgLog.note(i, 'die', D.w, D.d, D.x, D.z); const d = new THREE.Mesh(new THREE.BoxGeometry(D.w, 0.02, D.d), [MAT.silicon, MAT.silicon, dieM, MAT.silicon, MAT.silicon, MAT.silicon]); d.position.set(x + D.x, top - 0.01, z + D.z); scene.add(d); }
+    for (const h of PKG.hbm) slab(h.spare ? 'spacer' : 'hbm', h.w, 0.021, h.d, h.spare ? MAT.silicon : MAT.hbm, x + h.x, top - 0.0105, z + h.z);
+    ihsLid(S, N, x, top - 0.011, z, PKG.frame.w - 0.01, PKG.frame.d - 0.01, false, 0.012);   // the stiffener ring, flush (no screw heads under a sink)
     if (heavy) { capField(N, x, z, fy + 0.04, 0.32, 10); connectorPins(N, x - 0.42, x + 0.42, fy + 0.065, z - 0.68, 14); }
-    for (const s of [-1, 1]) for (let k = 0; k < 9; k++) { const vx = x + s * 0.4, vz = z - 0.56 + k * 0.14; S.box(0.07, 0.06, 0.07, MAT.inductor, vx, fy + 0.1, vz); inductorTop(N, vx, fy + 0.131, vz, 0.07); }
+    for (const s of [-1, 1]) for (let k = 0; k < 9; k++) { const vx = x + s * 0.4, vz = z - 0.56 + k * 0.14; S.box(0.07, 0.04, 0.07, MAT.inductor, vx, fy + 0.09, vz); inductorTop(N, vx, fy + 0.11, vz, 0.07); }
     // heat sink: copper base, 20 fins front to back, heat pipes up through the stack
-    const lifted = i === DGX.lifted, y0 = fy + 0.12 + (lifted ? LIFT : 0);
-    S.box(0.96, 0.08, 1.7, MAT.copper, x, y0 + 0.04, z);
-    for (let f = 0; f < 20; f++) N.box(0.016, 1.55, 1.66, MAT.alu, x - 0.456 + f * 0.048, y0 + 0.855, z);
+    // (the cooling layer's sink goes to its own builders and materials; the other seven stay with the server)
+    const mine = i === DGX.lifted, y0 = fy + 0.12, B = mine ? CL : S, BN = mine ? CLN : N;
+    const M = mine ? sinkMat : { copper: MAT.copper, fins: MAT.alu, shroud: MAT.galv, screw: MAT.nickel };
+    B.box(0.96, 0.08, 1.7, M.copper, x, y0 + 0.04, z);
+    for (let f = 0; f < 20; f++) BN.box(0.016, 1.55, 1.66, M.fins, x - 0.456 + f * 0.048, y0 + 0.855, z);
     for (const [k, zz] of [-0.6, -0.2, 0.2, 0.6].entries()) {
       const sx = k % 2 ? 1 : -1, top = y0 + 0.9 + (k % 2) * 0.4;
-      tube(S, [[x + sx * 0.2, y0 + 0.06, z + zz], [x + sx * 0.49, y0 + 0.18, z + zz], [x + sx * 0.5, top - 0.15, z + zz], [x + sx * 0.36, top, z + zz], [x - sx * 0.4, top, z + zz]], 0.028, MAT.copper, { seg: 10, steps: 18 });
+      tube(B, [[x + sx * 0.2, y0 + 0.06, z + zz], [x + sx * 0.49, y0 + 0.18, z + zz], [x + sx * 0.5, top - 0.15, z + zz], [x + sx * 0.36, top, z + zz], [x - sx * 0.4, top, z + zz]], 0.028, M.copper, { seg: 10, steps: 18 });
     }
-    for (const sz of [-1, 1]) { S.box(0.96, 0.014, 0.1, MAT.galv, x, y0 + 1.635, z + sz * 0.6); S.box(0.96, 0.14, 0.014, MAT.galv, x, y0 + 1.56, z + sz * 0.843); }
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      S.cyl(0.022, 0.05, MAT.nickel, x + sx * 0.38, y0 + 0.105, z + sz * 0.58, 12);
-      if (lifted) S.cyl(0.012, LIFT, MAT.nickel, x + sx * 0.38, fy + 0.12 + LIFT / 2, z + sz * 0.58, 10);
-    }
+    for (const sz of [-1, 1]) { B.box(0.96, 0.014, 0.1, M.shroud, x, y0 + 1.635, z + sz * 0.6); B.box(0.96, 0.14, 0.014, M.shroud, x, y0 + 1.56, z + sz * 0.843); }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.cyl(0.022, 0.05, M.screw, x + sx * 0.38, y0 + 0.105, z + sz * 0.58, 12);
     hotTops.push([x, y0 + 1.65, z]);
   });
   // NVSwitch chips behind the GPUs, under wide finned sinks
@@ -560,6 +568,9 @@ function buildHGX({ quality, model }) {
   pcieX.forEach((x, k) => smdFrame(N, my, x, pcieZ, 0.3, 0.3, 0.03, 0.03, k + 70));
 
   scene.add(S.build()); scene.add(N.build({ cast: false }));
+  { const layer = new THREE.Group(); layer.name = 'Cooling layer';
+    for (const g of [CL.build(), CLN.build({ cast: false })]) for (const m of [...g.children]) { m.name = m.material.name; layer.add(m); }
+    scene.add(layer); scene.userData.cooling = { layer, flows: coolingFlows, lift: LIFT }; }
   trayLidLabels(scene, 'h100', lidAt);
 
   // ---------- power: AC in, 54 V along the floor copper, up the midplane into both trays, 12 V to the GPU modules ----------
@@ -625,9 +636,12 @@ function buildHGX({ quality, model }) {
   // ---------- heat: every source tagged with its part and watts, drawn on the site's log rule (src/heat.js) ----------
   const PW = PART_W.dgxH100, cpuW = PW.cpu, srcHot = (f, part, watts) => heatFlows.push(tagHeat(f, part, watts));
   gpus.forEach(([x, z], i) => {
-    const y0 = gy + 0.09 + (i === DGX.lifted ? LIFT : 0);
+    const y0 = gy + 0.09;
     srcHot(flow([[x, gy + 0.09, z], [x, y0 + 0.1, z]], 'hot', { count: 3, speed: 0.4, size: 0.035, k: 2.6, trail: false }), `gpu-${i}`, model.accel.gpuW);
-    for (const dx of [-0.25, 0.25]) heatFlows.push(tagHeat(flow([[x + dx, y0 + 0.9, z + 1.0], [x + dx, y0 + 0.9, z - 0.8], [x + dx * 1.1, y0 + 0.95, z - 2.2]], 'air', { count: 4, speed: 1.0, size: 0.045, k: 2.2, opacity: 0.85, trail: false }), `gpu-${i}-sink-air`, model.accel.gpuW, 'carrier'));
+    for (const dx of [-0.25, 0.25]) {
+      const air = tagHeat(flow([[x + dx, y0 + 0.9, z + 1.0], [x + dx, y0 + 0.9, z - 0.8], [x + dx * 1.1, y0 + 0.95, z - 2.2]], 'air', { count: 4, speed: 1.0, size: 0.045, k: 2.2, opacity: 0.85, trail: false }), `gpu-${i}-sink-air`, model.accel.gpuW, 'carrier');
+      heatFlows.push(air); if (i === DGX.lifted) coolingFlows.push(air);   // the air through the lifting sink's fins rides with it
+    }
   });
   swX.forEach((x, k) => srcHot(flow([[x, gy + 0.05, swZ], [x, gy + 0.7, swZ]], 'hot', { count: 2, speed: 0.35, size: 0.03, k: 2.4, trail: false }), `nvswitch-${k}`, PW.nvswitch));
   cpuX.forEach((x, k) => srcHot(flow([[x, my + 0.07, cpuZ], [x, my + 0.62, cpuZ]], 'hot', { count: 3, speed: 0.4, size: 0.032, k: 2.4, trail: false }), `cpu-${k}`, cpuW));
@@ -646,7 +660,8 @@ function buildHGX({ quality, model }) {
 
   const [g0x, g0z] = gpus[DGX.lifted], [g5x, g5z] = gpus[5];
   const fy = gy - 0.03;
-  // Under the lifted sink from the open near side (section cut): the package is the subject.
+  // Under the lifted sink from the open near side (section cut): the package is the subject. Picking the part lifts the sink.
+  const cooling = coolingLift(scene, { liftOnPick: ['gpu', 'gpuheat'], seatOnPick: ['heatsinks'] });
   const hsGpu = { pos: [g0x, fy + 0.4, g0z], view: componentView([g0x, fy + 0.13, g0z - 0.05], [0.95, 0.55, 0.45], [0.8, 0.3, 0.75]) };
   // From the cut-away side above the fin tops: both rows of sinks, the lifted one included.
   const hsSink = { pos: [g5x, gy + 1.85, g5z], view: { pos: [g5x + 4.2, 4.8, g5z + 1.4], target: [g5x - 0.2, gy + 1.2, g5z + 0.6] } };
@@ -721,7 +736,8 @@ function buildHGX({ quality, model }) {
       midplane: midV,
       nvme: nvmeV,
     },
-    update(t) { fanSpin.update(t); leds.update(t); if (shimmer) shimmer.update(t); },
+    cooling,
+    update(t, dt) { fanSpin.update(t); leds.update(t); if (shimmer) shimmer.update(t); return cooling.step(dt); },
   };
 }
 
@@ -1422,6 +1438,8 @@ function buildNVL({ quality, model }) {
   scene.userData.computeGeneration = { id: model.accel.id, gpus: 4, cpus: 2, fans: NVL_FANS.length, fanRotors: NVL_FAN_ROTORS.length, dpuCount: dpuX.length, nicCount: 4, nic: ultra ? 'ConnectX-8' : 'ConnectX-7',
     memoryModules: 'soldered LPDDR5X', lpddrPerCpu: nLp, nicBoards: 2, densiLinkCables: FRONT.cables.densilink.length, mcioCables: 2 * FRONT.cables.host.length + FRONT.cables.drive.length, cableTies: FRONT.cables.ties.length, quickDisconnects: 2, mgmtJacks: FRONT.mgmt.length, driveBays: dv.x.length, drivesFitted: dv.fitted.length, depthMm: D * 100, representative: true };
   const hs = (p, off) => ({ pos: p, view: { pos: p.map((v, i) => v + off[i]), target: p } });
+  // the NICs are seen with the cooling lifted, from the front and low: under the lifted plates and hoses
+  const nicHot = hs([nicCardX[2], 0.3, nicZ], [0.9, 0.5, 1.5]);
   const osfpHot = { pos: [nicX[2], 0.46, ZF - 0.2], view: { pos: [nicX[2] + 0.6, 1.4, ZF + 3.0], target: [nicX[2], 0.2, ZF - 0.3] } };
   const fansHot = hs([0.42, 0.5, NVL_FANS[0].z], [1.9, 1.9, 3.2]);
   const qdHot = { pos: [NVL_REAR.qd.outlet, 0.4, ZB - 0.1], view: { pos: [3.4, 2.2, ZB - 2.6], target: [1.6, 0.2, ZB] } };
@@ -1447,7 +1465,7 @@ function buildNVL({ quality, model }) {
       // Close on the outboard LPDDR5X columns beside Grace; the pin sits on a package, not bare board.
       lpddr: { pos: [cpus[1][0] + NVL_LPDDR.dx[1], 0.12, cpus[1][1] + NVL_LPDDR.dz[1]], view: { pos: [cpus[1][0] + 1.6, 1.4, cpus[1][1] + 1.4], target: [cpus[1][0] + 0.5, 0.05, cpus[1][1]] } },
       coldplates: coldplatesHot,
-      nic: hs([nicCardX[2], 0.3, nicZ], [1.2, 1.6, 1.8]),
+      nic: nicHot,
       nvconn: nvconnHot,
     },
     dataFlows, heatFlows,
@@ -1463,7 +1481,7 @@ function buildNVL({ quality, model }) {
     dataHotspots: {
       nvconn: nvconnHot,
       c2c: { pos: [cpus[0][0], 0.3, -2.3], view: { pos: [cpus[0][0] + 1.2, 2.2, -2.3], target: [cpus[0][0], 0.05, -2.3] } },
-      cx: hs([nicCardX[2], 0.3, nicZ], [1.2, 1.6, 1.8]),
+      cx: nicHot,
       osfp: osfpHot,
       dpu: hs([dpuX.at(-1) + DSINK.dx, 0.42, DSINK.z], [-1.2, 1.6, 2.6]),
       gpu: gpuClose,

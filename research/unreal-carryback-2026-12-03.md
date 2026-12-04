@@ -116,6 +116,45 @@ Stills (`research/unreal-carryback-review/`): `before_tray_overview`, `before_tr
 `after_tray_seated`, `after_tray_lifted`, `after_tray_gpu` (the pick lifted the cooling), `after_tray_heat`,
 `after_rack_tray` (the pulled tray), `after_gb300_seated`, `after_gb300_lifted`.
 
-Not done yet: the Vera Rubin tray (rigid loop: rows of plates drop together, rails and risers) and the DGX H100 server
-(the one heat sink the site lifts on guide posts) are still drawn lifted; their cards still say so. Frame time not
-re-measured for the tray and rack. The Unreal tube tees and ferrules (`tray_hose_fittings.py`) are not carried.
+Not carried: the Unreal tube tees and ferrules (`tray_hose_fittings.py`).
+
+## 5. Vera Rubin tray and DGX H100 server: seated, with the same lift
+
+| What | Old | New | From |
+|---|---|---|---|
+| Vera Rubin: the nine plates, in three rows (GPUs; Veras; both ConnectX-9 boards and the BlueField-4) | copper face 0.6425 for every plate, 0.42 above the packages | each row sits as one piece, copper face 0.004 above its packages: 0.2215 (GPUs), 0.216 (the others), so the rigid branches stay straight | Unreal `seat_plates.py` `seat_rubin` (11/02/2026): row drops 0.421 / 0.4265 / 0.4265 |
+| Vera Rubin: HBM stacks | top at 0.235 | top at 0.2175, with the dies | same script (`hbm_to_die`) |
+| Vera Rubin: the two side rails | axis at 0.662 on an under-bar and five support blocks | axis at 0.5476 (0.114 lower), no bar or blocks; every branch end at a rail is a riser up into it. The rails still stand above the midplane service bridge (0.4375) | same script (`rail_drop` 0.1144, `risers`) |
+| Vera Rubin: the rear blind-mate couplings | part of the rail | fixed to the tray at the rail's height; they stay when the loop lifts | this site's own: the rack's manifold nozzles meet them (`rack-tray-match.test.ts`) |
+| Vera Rubin: bay latches (`build-compute.py rubin_hardware`) | one at the middle of each bay's rear edge | ConnectX-9 bays: 0.2 inboard; front bay: 0.2 aside; BlueField-4 bay: none | same script: they stood in the seated front row's branches and the BlueField-4 plate's inlet |
+| Vera Rubin: the front-centre module's cover plate | at 0.255 | at 0.2 | this site's own: the BlueField-4 plate's return branch, seated, runs over it at 0.236 to 0.292 (first check: 42 intersecting pairs) |
+| DGX H100: the front-right GPU heat sink | lifted 1.0 on four guide posts, always | seated like the other seven; no posts | Unreal `seat_h100` |
+| DGX H100: under every GPU sink | HBM stacks 0.005 and the stiffener ring 0.007 into the sink's copper base, the inductors at its edges 0.011, the dies 0.005 under it | one plane 0.004 under the base: dies, stacks, ring (no screw heads) and inductors all end there | same script ("everything under a base is brought to one plane") |
+| Viewer | | Vera Rubin: Lift cooling raises the whole rigid loop 0.45; picking GPUs, Veras, NICs, the DPU or GPU heat lifts; Cold plates, Manifold and Quick disconnect seat. DGX H100: it raises the front-right sink 1.0; picking the GPU lifts, Heat sinks seats | |
+| Part views | NIC (and Rubin's DPU) from high on the right | from the front and low, under the lifted cooling: the high views ran through the lifted hoses or branches | `compute-blender.test.ts` "every part view avoids distant opaque obstructions", which now views a lift-on-pick part with the cooling lifted |
+| Wording | | one card row and one assumption (`tray-coldplate-seated`) for all four; `tray-coldplate-lift` is gone | |
+
+Checks, all four trays: `check-cooling-seat.py` 0 clashes (expected contacts only: hose ends in the manifold ports,
+Rubin's rail ends in its couplings); under every plate the gap is 0.004. 1,826 tests (`cooling-lift.test.ts` 9),
+typecheck, claims audit 0 problems, tray flow gate 0 findings on 9 scenarios. Sizes: `compute-tray-rubin.glb` 1.05 to
+1.33 MB (the loop's parts are no longer merged with look-alike metal), `compute-tray-h100.glb` 2.07 to 2.14 MB.
+
+Stills: `before_rubin_close`, `after_rubin_seated`, `after_rubin_lifted`, `after_rubin_gpu`, `after_rubin_nic`,
+`before_h100`, `after_h100_seated`, `after_h100_lifted`, `after_h100_gpu`, `after_tray_nic`.
+
+Known and left: Vera Rubin's rails and riser tops stand above the tray's own top edge (0.49), as the lifted loop did;
+lowering them further needs the midplane bridge redrawn. The rack's flow gate reads 8 findings on 2 routes, as on the
+audit base.
+
+## 6. Frame time after sections 2 to 5 (12/03/2026, evening; `tools/perf.mjs desktop`, RTX 5090)
+
+Tray and rack are where the audit base had them: tray 1.4 to 2.3 ms median (base 1.5 to 2.2), rack 4.4 to 12.4 ms
+(base 5.0 to 10.3); the cooling layer adds 28 draw calls to each (tray GB200 power 336 to 364).
+
+The hall, a correction to section 1: its two runs right after the batching passed the 16.7 ms p95 limit on all nine
+cases, but three later runs the same evening did not (medians 11 to 22 ms, p95 about 33 ms on five to eight of nine
+cases), with the machine in one of the slow spells the tool's header describes. Measured back to back in that spell,
+this branch stayed ahead of the untouched audit base on every case but one (GB200 power 13 to 18 ms against 24.5 to
+29.4; H100 power 12 to 16 against 17 to 20), and its draw calls are exact (1,064 against 2,092). So: the hall is back
+at main's cost, and main's hall itself does not hold the limit in a slow spell (it read 13 to 21 ms in one of its
+three runs). The `getProgram` lever in section 1 is what would move both.
