@@ -1266,11 +1266,8 @@ export function build({ quality, model }) {
   N.strut([asdX, asdPipeY, asdPipeZ], [-2, asdPipeY, asdPipeZ], 0.022, MAT.pipeRed, 8);
   [-9, -5.5, -2].forEach(x => { N.cyl(0.016, 0.05, MAT.darkSteel, x, asdPipeY - 0.04, asdPipeZ, 6); N.cyl(0.04, 0.014, glowMat('#ff5a5a', 1.1), x, asdPipeY - 0.09, asdPipeZ, 8); });
 
-  // cool LED strips along every rack top (a thin glowing line, distinct from the canvas texture's static dots)
-  const ledStrip = glowMat('#8fe4ff', 1.6, 1);
-  rowZs.forEach(z => N.box(rowX1 - rowX0, 0.012, 0.05, ledStrip, (rowX0 + rowX1) / 2, 2.312, z));
-  N.box(4 * SW, 0.012, 0.05, ledStrip, storageX0 + 2 * SW, 2.312, svcZ);
-  N.box(2 * SW, 0.012, 0.05, ledStrip, controlX0 + SW, 2.312, svcZ);
+  // No light strip along the rack tops (Reed, 11/19/2026, carried from the Unreal build 12/04/2026): the cyan line read as a
+  // band floating over each row; the roofs are plain, and the rack fronts' own status lights below stay.
 
   // rack-front status LEDs, blinking at their own rate; modest count, fewer on phones
   const perRackLed = quality.mobile ? 1 : 3;

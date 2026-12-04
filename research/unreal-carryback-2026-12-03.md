@@ -561,3 +561,53 @@ a drain valve and its curb.
 - The on-view hint line names a level's own keys after the standing ones: "L lift cooling" on the tray levels,
   "V open or close" on the package and module levels (`visualizer.html` #hint-keys, `stage.js` syncAssembly). Pin and
   label gate after it: desktop and phone, 216 states each, 0 failures; overview gate passes.
+
+## 30. The Unreal build's default look on the hardware levels (12/04/2026, morning)
+
+Reed, 12/04/2026: "we want to make sure the finishes and lighting, rack top light strips, part views, smaller details
+are all matched to the Unreal". The Unreal app's default look is its Cinematic day look (`bp_scenario/10_look.py`), so
+that is the reference, not its site-matched look.
+
+| What | Before | Now | Source in the Unreal build |
+|---|---|---|---|
+| Hall: light strip along every rack top | a cyan glowing box 1.2 cm tall on each row and on the storage and management racks | not drawn; the racks' own status lights stay | `ue_if_hall_racks.py` (strips are Site-look only since 11/19/2026) |
+| Part views | every part's view is the stage's fitted one | 21 entries change a fitted view or name a place (`src/app/part-views.js`): hall 11, campus 2, rack 1, tray 2, module 1, co-packaged optics 4 | `Tools/if_build/part_views.json`, `ue_if_common.view_ops` |
+| Hardware levels (rack and smaller): the room | a dark void: a screen-fixed gradient, the rack on a plain grey floor with a 1.2 m line grid, the tray on a plain bench, the rest on nothing | the studio stage (`src/scenes/studio-stage.js`): 60 cm satin tiles at real size under every level, and a lit ring wall 2.2 view distances out and 1.15 high, deep teal with cyan streaks | `ue_if_cine.py` studio_floor, `ue_if_cyc_lib.py`, `ue_if_common.py` SATIN_FLOOR / FLOOR_LOOK / CYC |
+| Hardware levels: bare and plated metal | set level by level by each builder | one table of 13 families (`src/scenes/metal-library.js`): base colour, fully metallic, one roughness; placed by material name, or by the kit's colour where unnamed | `ue_if_metals.py` FAMILIES, NAMES, SITE_COLOURS |
+
+How the part views apply (`stage.js` `frame()`): the fitted view is computed as before; an entry's `ops` (turn, tilt,
+orbit, dolly, advance, aim at the pin, elevation) change it, or `pos`/`target` replace it. `viewOps` gives the same
+camera as the Unreal function for the same input (`part-views.test.ts`, eight cases from its output). The page's title
+and buttons cover more of the view than the Unreal app's, so an own view slides its aim toward the pin until the pin
+is in the clear area, as the fitted view does; it is dropped for the fitted view if the pin still is not in the clear
+area or the line of sight is blocked. Upright phones keep the fitted views (the review was of a wide frame). One
+entry (`sight: 'accepted'`, the DGX H100 hall's fan wall) keeps a view whose line to the pin passes between two risers.
+Checked in stills, fitted against own, for all 21 on GB200 and the two H100 ones: all apply.
+
+Where the site's values differ from the Unreal ones, and why:
+- Floor albedo 0.013 (Unreal 0.030): under this page's hemisphere and key light 0.030 read as mid grey.
+- Floor roughness 0.5 on the rack, 0.36 on the rest (Unreal 0.17 and 0.36), with the mirror share of the lights and of
+  the environment cut (`specularIntensity` 0.22 / 0.15, `envMapIntensity` 0.22 / 0.45): Unreal lights its stage with
+  area lights; a directional key's mirror image on a glossy dark floor is glare (a pale sheet from the rack's low
+  camera, the tiles lost). The rack keeps its floor mirror for polish.
+- The rack's floor takes no cast shadow, as before (`compute-art-direction.js`, round-2 review); its baked contact
+  shadow stays.
+- Metals are 0.18 rougher than the Unreal table (`SITE_ROUGH`): at the table's 0.38 the tray's cold-plate lids, now
+  fully metallic, took the key light as a point that bloomed white.
+- The ring's streaks do not move (Unreal's drift slowly).
+- The rack's own floor arrives inside its Blender model: the stage hides any flat sheet 15 m square or more on the rack
+  level and lies at its height. The floor's 1.2 m grid lines are removed from `rack.js`; the four rack models are
+  rebuilt (`?v=r21`). `compute-blender.test.ts` leaves a flat sheet 15 m square or more out of the size comparison.
+- The replaced floor is moved to a layer no camera draws instead of being hidden: the flow audit sizes its tolerances
+  from the extent of everything shown, and with the rack's 20 m floor gone it read the first 8 mm of five routes,
+  inside the part they start from, as passing through it (32 findings; 0 with the floor kept in the count).
+- `?stage=0` and `?metals=0` on the page turn the two off, for comparing.
+
+Not done in this pass (the same request): storage racks' drive-carrier fronts, power-room door detail, switch port
+lights, rounded module edges; the hall and campus lighting were not changed (Unreal's campus is daylight with grass and
+trees, listed as Unreal-only in the carry-back list).
+
+Checks after this section (12/04/2026, 7:56 to 9:15 AM): typecheck; 1,846 tests; claims audit 0; production build; flow
+gate 0 on all ten levels (15 scenarios on the rack); housings 106 views; overview; part cameras; pins at desktop and
+phone size, 216 states each, 0 failures. Frame times were not measured again. Stills:
+`research/unreal-carryback-review/1204-look/` (untracked).

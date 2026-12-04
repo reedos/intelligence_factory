@@ -820,6 +820,7 @@ function buildNVL({ quality, model }) {
 
   // bench surface
   const bench = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.85 }));
+  bench.name = 'Studio floor';   // the stage lays its tiled floor at this height (studio-stage.js)
   bench.rotation.x = -Math.PI / 2; bench.position.y = -0.01; bench.receiveShadow = true; scene.add(bench);
 
   // chassis: floor, side walls, rear wall (lid off)

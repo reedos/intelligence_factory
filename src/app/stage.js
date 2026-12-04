@@ -27,6 +27,8 @@ import * as sideCpo from '../scenes/side-cpo.js';
 import * as sideCoherent from '../scenes/side-coherent.js';
 import * as sideCopper from '../scenes/side-copper.js';
 import { applyVisualDirection } from '../scenes/visual-direction.js';
+import { addStudioStage } from '../scenes/studio-stage.js';
+import { applyMetalLibrary } from '../scenes/metal-library.js';
 import { applyComputeArtDirection } from '../scenes/compute-art-direction.js';
 import { balanceHeat } from '../heat.js';
 import { attachPowerGlow } from '../power-glow.js';
@@ -35,6 +37,7 @@ import { poseAt, planPath } from './camera-path.js';
 import { occupancyBuilder } from './occupancy.js';
 import { buildTriGrid } from './tri-grid.js';
 import { fitHousing, fitComponent } from './housing-frame.js';
+import { ownView, viewOps } from './part-views.js';
 import { overlapsRect, pinLabelBox, declutterPins, keepInside } from './pin-layout.js';
 import { renderIntro } from './intro-hook.js';
 import { createSceneCaptions } from './scene-captions.js';
@@ -416,6 +419,10 @@ function getScene(i) {
       b.scene.children.forEach(o => { if (o.isLight) o.intensity *= lift; });
       b.look = { ...b.look, envIntensity: lookOf(i).envIntensity * lift };
     }
+    // the hardware levels stand on the studio stage: a tiled floor and a lit ring wall (studio-stage.js)
+    if (i >= 3 && params.get('stage') !== '0') { b.stage = addStudioStage(b.scene, { unit: SCENES()[i].unit, camera: b.camera, rack: i === 3 }); b.scene.fog = null; }
+    // and every bare or plated metal on them takes its family's one set of values (metal-library.js)
+    if (i >= 3 && params.get('metals') !== '0') b.metals = applyMetalLibrary(b.scene);
     const L = lookOf(i);
     b.scene.environment = envFor(L.env); b.scene.environmentIntensity = L.envIntensity; b.model = store.M;
     if (i >= 3 && b.scene.background?.isColor) {
@@ -738,7 +745,25 @@ function buildTriGrids(b) {
 }
 // a part's view for the view's shape: a part may carry its own `portrait` view for tall (phone) frames
 const viewFor = h => (h.view.portrait && view.clientWidth / Math.max(1, view.clientHeight) < 0.9 ? h.view.portrait : h.view);
+// A part's view: the fitted one below, or this project's own where part-views.js names the part (carried from the
+// Unreal build's review). An own view is used only on wide pages, and only if it keeps the pin in the clear area with
+// a clear line of sight to it; otherwise the fitted view stands.
 export function frame(b, h) {
+  const fit = fitFrame(b, h), hs = hotspotsFor(ui.scene);
+  if (b !== built[ui.scene] || view.clientWidth / Math.max(1, view.clientHeight) < 0.9) return fit;
+  const id = Object.keys(hs).find(k => hs[k] === h), own = id && ownView(SCENES()[ui.scene].id, id, store.M.accel.id, ui.mode);
+  if (!own) return fit;
+  const hv = viewFor(h), box = safeBox(), part = V(h.pos);
+  const preset = hv.detailSize ? fitComponent(hv, view.clientWidth, view.clientHeight, box) : hv;
+  const v = own.pos ? { pos: own.pos, target: own.target } : viewOps({ fit, preset, pin: h.pos }, own.ops);
+  const pos = V(v.pos); let target = V(v.target);
+  // as the fitted view does: slide the aim toward the part until its pin lands in the clear area (the page's title and
+  // buttons cover more of the view here than the Unreal app's did)
+  for (let k = 0.25; k <= 1.001 && !onScreen(pos, target, part, box); k += 0.25) target = V(v.target).lerp(part, k);
+  if (!onScreen(pos, target, part, box) || !(own.sight === 'accepted' || clearLine(b, pos, part))) return { ...fit, own: 'kept the fitted view' };
+  return { pos: pos.toArray(), target: target.toArray(), own: 'own view', fit };
+}
+function fitFrame(b, h) {
   const part = V(h.pos), box = safeBox(), hv = viewFor(h);
   const preset = hv.detailSize ? fitComponent(hv, view.clientWidth, view.clientHeight, box) : hv;
   let pos = V(preset.pos), target = V(preset.target);

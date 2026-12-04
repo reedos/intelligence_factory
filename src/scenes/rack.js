@@ -202,9 +202,9 @@ function room(scene, quality, S, N, W, H, D, { rearRail = null, rails = null } =
   const rim = new THREE.DirectionalLight(0x8fc2ff, 1.2); rim.position.set(-3.4, 3.2, -4.2); scene.add(rim);
   const faceFill = new THREE.DirectionalLight(0xdce6ef, 0.8); faceFill.position.set(-1, 2, 6); scene.add(faceFill);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ color: 0x24262c, roughness: 0.5, metalness: 0.2 }));
+  floor.name = 'Studio floor';                                                      // the stage lays its tiled floor at this height (studio-stage.js)
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
   if (quality.reflections) scene.add(floorMirror(9, 9, { y: 0.0016, strength: 0.16, tint: '#9fb2cc', blur: 1.8 }));
-  for (let i = -8; i <= 8; i++) { N.box(0.005, 0.004, 16, MAT.darkSteel, i * 1.2, 0.004, 0); N.box(16, 0.004, 0.005, MAT.darkSteel, 0, 0.004, i * 1.2); }
   S.slab(W, H, D, MAT.rack, rails ? -(W + 0.02) : -0.62, 0, 0);                    // the neighbor rack, the same cabinet
   const X = W / 2, ZF = D / 2, ZB = -D / 2;
   for (const x of [-X + 0.02, X - 0.02]) for (const z of [ZF - 0.03, ZB + 0.03]) S.box(0.035, H, 0.035, MAT.rack, x, H / 2, z);

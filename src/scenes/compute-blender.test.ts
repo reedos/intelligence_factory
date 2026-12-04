@@ -252,7 +252,9 @@ describe('complete Blender compute hardware',()=>{
       // The studio ground is a rendering surface, not a hardware envelope.
       if(mesh.geometry.type==='PlaneGeometry'||mesh.isReflector||mesh.isSprite)continue;
       const candidate=new THREE.Box3().setFromObject(mesh),size=candidate.getSize(new THREE.Vector3());
-      if(size.x>30&&size.z>30&&size.y<.1)continue;
+      // (the rack's floor arrives in its model as a 20 m sheet; the floor's old grid lines, 16 m long, used to stand in
+      // both scenes and hide that. The stage replaces any flat sheet 15 m square or more: studio-stage.js.)
+      if(size.x>=15&&size.z>=15&&size.y<.1)continue;
       box.union(candidate);
     }
     // Catch metre/cm conversion failures without treating representative new
