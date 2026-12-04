@@ -350,3 +350,16 @@ Every case is faster, by 0.6 to 5.6 ms (about a fifth on average); a run just be
 settle the gate: in the full nine-level run that followed, in the same slow spell, the hall's medians were 10 to 14 ms
 and its p95 about 33 ms (dropped frames), and it failed as before. The rack, which has the other mirror, read 6.0 ms.
 1,834 tests pass. This change is to the site's own renderer path and applies to main as well.
+
+## 17. The new controls tried by hand (12/04/2026, 1:30 AM)
+
+In the desktop app's own browser (not a test browser: `navigator.webdriver` false, so levels open closed), with real
+clicks and keys, 1440 x 900 and a 375 x 812 phone size:
+- Tray: the Lift cooling button lifts and relabels to Seat cooling.
+- GPU package: arrives closed with pins hidden; Open package opens it; Overview closes it again; picking "Two GPU dies"
+  while closed opens it and selects the part; V closes it. At phone width the button reads "Open" and the settled
+  view holds the whole package.
+- Coherent optics: arrives closed; the button opens it; changing layer keeps it open.
+- Pluggable optics: arrived closed with NO control to open it: its Assembly card exists only under `?module=blender`.
+  Fixed: the level now shows the Open module button (`side-module-blender.js` presentation.toggle).
+- No console errors.
