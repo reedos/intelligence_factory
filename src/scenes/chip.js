@@ -542,6 +542,16 @@ function buildPackage({ quality, state, model }) {
     ...live.map(([x, z], i) => ({ id: `hbm-${i}`, part: 'hbm', watts: stackW, at: [x, hb + 0.005, z], size: [HW, HD] })),
   ];
   scene.userData.gpuPackageDrawn = pkgLog;
+  // The stack as it is drawn apart, for the closed view (compute-blender.js packageStack; Reed chose the assembled opening
+  // for the Unreal build on 11/04/2026). Bottom up, each layer above the board and its balls: `cut` is a height in the
+  // open gap under it (what lies above belongs to it or to a higher layer), `drop` how far it comes down to sit on the
+  // layer below: the substrate's underside on the ball tops, the C4 bumps on the substrate's solder mask, the interposer
+  // on the bumps, the dies and stacks on the underfill, the spreader's underside on the stacks' interface sheet.
+  { const C4H = 0.031, lidUnder = Y.lid - PT / 2, seats = [
+      ['substrate', Y.sub - 0.125, Y.balls + bga.r], ['bumps', Y.bumps - C4H, Y.sub + 0.135], ['interposer', Y.inter - 0.05, Y.bumps + C4H],
+      ['dies', Y.dies - 0.04, Y.inter + 0.078], ['lid', lidUnder, hb + stackH + 0.02]];
+    let drop = 0;
+    scene.userData.packageStack = seats.map(([id, under, seat], k) => { drop += under - seat; return { id, cut: k === 4 ? (seat + lidUnder - (skirt || 0)) / 2 : (seat + under) / 2, drop }; }); }
   scene.userData.computePackage = { gpuDies: dieX.length, liveHbmStacks: live.length, hbmDramLayers: layers, spacerSites: spare < 0 ? 0 : 1, nvlinkLinks: A.nvlink.linksPerGpu, explodedRepresentative: true };
   heatFlows.forEach(f => scene.add(f.group));
 

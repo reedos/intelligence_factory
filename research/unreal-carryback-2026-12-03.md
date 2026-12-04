@@ -246,8 +246,7 @@ tab by standing 30 mm up, the case by ending under 7 mm.
 Test browsers keep the open view (`navigator.webdriver`, as for the frame governor; `?closed` opts in), so the gates
 under `tools/` measure what they did: flows (module 153, coherent 279, 0 findings), overview framing, pins, part cameras.
 
-Not carried yet: the GPU package opening assembled (Reed, 11/04/2026). The site draws the package only apart, its
-flows through the open gaps; a closed package needs a second layout of the level.
+The GPU package's assembled opening (Reed, 11/04/2026) followed in section 12.
 
 ## 11. The hall's co-packaged-optics comparison switch as a chassis (12/03/2026, night)
 
@@ -264,8 +263,31 @@ stops at the same place on the untouched audit base (ebc500d).
 
 Left from the Unreal build's added parts, not drawn here: the building above the hall's cutaway, the storage and
 management racks' relief fronts, rear doors and tops, the door dampers, floor guides and notice plates, and the
-finer detail of section 3's list. The GPU package still opens apart.
+finer detail of section 3's list.
 
 Hall frame time with sections 8 and 11 in (12/03, 11 PM, `HALL_ONLY=1 tools/perf.mjs desktop`, the machine outside a
 slow spell): all nine cases pass the 16.7 ms p95 limit; medians 8.5 to 11.7 ms, p95 10.4 to 15.4 ms; GB200 power
 1,082 draw calls (1,071 before the support racks' feed, the pod headers and the chassis).
+
+## 12. The GPU package opens assembled (12/04/2026, early)
+
+Reed's choice for the Unreal build (11/04/2026: "Yes, assembled"). The level and its four models draw the package
+only apart; no model is rebuilt for this.
+
+- `chip.js` records the stack as drawn (`scene.userData.packageStack`): for the substrate, the C4 bumps, the
+  interposer, the dies and stacks, and the spreader, a cut height in the open gap under it and how far it drops to sit
+  on the layer below (substrate underside on the ball tops, bumps on the solder mask, interposer on the bumps, dies on
+  the underfill, the spreader's underside on the stacks' interface sheet). GB200: 0.84, 1.62, 1.79, 2.57 and 3.78 cm.
+- `compute-blender.js` packageStack puts every piece of hardware with its layer by height, divides a mesh that holds
+  parts of two layers (merged by material; the pieces share the vertex data), and gives the level a `presentation`:
+  closing lowers each layer by its drop over 1.2 s; the instanced balls and bumps and the printed marks ride; flows,
+  schematic overlays, captions, token effects and pins belong to the open view and wait while closed.
+- The level opens closed at an assembled camera, with an Open package button and the V key; picking any part opens
+  it (the stage's rule for a closed presentation), so Tokens and every part view are as before. In Heat the
+  translucent spreader sits on the stack. Unlike the Unreal build, a pick opens the package here: the site's pins and
+  flows are laid out for the open view only.
+- Test browsers keep the open view, as for the modules (`?closed` opts in).
+
+Checks: 1,834 tests (one new in `compute-blender.test.ts`: on all four generations the closed hardware is under 1 cm
+tall and exactly the dies' drop lower, and opening puts every node back); typecheck; package flow gate 869 flows,
+0 findings. Stills: `open_after_chip_*`.

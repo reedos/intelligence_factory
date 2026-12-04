@@ -290,6 +290,31 @@ describe('complete Blender compute hardware',()=>{
 
 
 describe('generation-specific compute hardware',()=>{
+ it('closes each GPU package: every layer seats on the one below, and opening puts the model back',()=>{
+  // chip.js packageStack and compute-blender.js packageStack (12/03/2026: the Unreal build's assembled opening)
+  const chipI=kinds.indexOf('chip');
+  for(const id of ids){
+   const b=wrappers[chipI].build(options(id)),S=b.scene.userData.packageStack,P=b.presentation;
+   expect(S.map((l:any)=>l.id)).toEqual(['substrate','bumps','interposer','dies','lid']);
+   for(let i=1;i<S.length;i++){expect(S[i].cut).toBeGreaterThan(S[i-1].cut);expect(S[i].drop).toBeGreaterThan(S[i-1].drop);}
+   expect(P.startClosed).toBe(true);expect(P.explode).toBe(1);expect(P.hidePins).toBe(false);
+   let hardware:any;b.scene.traverse((o:any)=>{if(/complete .*hardware/i.test(o.name||'')&&!hardware)hardware=o;});
+   const box=new THREE.Box3(),v=new THREE.Vector3();
+   const tops=()=>{b.scene.updateMatrixWorld(true);const hi=S.map(()=>-Infinity),lo=S.map(()=>Infinity);let all=-Infinity;
+    b.scene.traverse((o:any)=>{if(!o.isMesh||o.isSprite)return;let shown=true,hw=false;for(let q=o;q;q=q.parent){if(!q.visible)shown=false;if(q===hardware||q.userData?.computeDynamic)hw=true;}
+     if(!shown||!hw)return;box.setFromObject(o);const mats=Array.isArray(o.material)?o.material:[o.material];if(mats.some((m:any)=>m.userData?.ifxCoverSurface==='ihs'))return;all=Math.max(all,box.max.y);});
+    return all;};
+   const open=tops();const rest=new Map<any,number>();b.scene.traverse((o:any)=>rest.set(o,o.position.y));
+   P.setExplode(0,{immediate:true});
+   expect(P.hidePins).toBe(true);
+   const dies=S[3],closed=tops();
+   // apart, the dies and stacks end about 3.4 cm up; closed, the package (board, balls, substrate, bumps, interposer, dies) is under 1 cm
+   expect(open).toBeGreaterThan(3);expect(closed).toBeCloseTo(open-dies.drop,2);expect(closed).toBeLessThan(1);
+   P.setExplode(1,{immediate:true});
+   b.scene.traverse((o:any)=>{if(rest.has(o))expect(o.position.y).toBeCloseTo(rest.get(o)!,9);});
+   expect(b.scene.userData.packageStackBuilt.movers).toBeGreaterThan(10);
+  }
+ });
  it('loads each requested generation rather than silently aliasing another asset',()=>{
   for(const id of ids)for(const [i,kind]of kinds.entries()){
    const b=wrappers[i].build(options(id));expect(b.scene.userData.blenderCompute.asset).toBe(`compute-${kind}-${id}.glb`);

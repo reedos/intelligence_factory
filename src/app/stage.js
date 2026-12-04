@@ -119,7 +119,7 @@ function syncAssembly(i = ui.scene) {
   const p = built[i]?.presentation, box = $('assembly-toggle');
   if (box) box.hidden = !p?.toggle;
   const open = !!p && p.explode === 1;
-  document.querySelectorAll('[data-assembly]').forEach(b => { b.setAttribute('aria-pressed', String(open)); b.querySelector('.vlong').textContent = open ? 'Close module' : 'Open module'; b.querySelector('.vshort').textContent = open ? 'Close' : 'Open'; });
+  document.querySelectorAll('[data-assembly]').forEach(b => { b.setAttribute('aria-pressed', String(open)); b.querySelector('.vlong').textContent = `${open ? 'Close' : 'Open'} ${p?.label || 'module'}`; b.querySelector('.vshort').textContent = open ? 'Close' : 'Open'; });
 }
 document.querySelectorAll('[data-assembly]').forEach(b => b.addEventListener('click', () => { const p = built[ui.scene]?.presentation; if (p?.toggle) setModuleExplode(p.explode === 1 ? 0 : 1); }));
 on('module-presentation', () => syncAssembly());
@@ -1203,7 +1203,7 @@ export function setMode(m) {
   if (ui.scene >= 0 && built[ui.scene]) buildPanel(ui.scene);
   if (was && ui.scene >= 0 && hasPart(ui.scene, was, m)) select(was, false);   // the same part, told in the new layer
   else if (built[ui.scene]?.cameraByMode) {
-    const opening = cameraPreset(overviewCamera(built[ui.scene]));
+    const opening = cameraPreset(openingCamera(built[ui.scene]));
     flyTo(opening.pos, opening.target, 1.1);
   }
   // say the layer, not the level again (the reader stayed on this level); a kept part is named after it

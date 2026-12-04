@@ -274,9 +274,92 @@ function build(kind, native, options) {
     }
     return result;
   };
+  if (kind === 'chip' && built.scene.userData.packageStack) packageStack(built, hardware, covers);
   built.scene.userData.blenderCompute = { asset: `${key}.glb`, completeStaticHardware: true, replacedNativeMeshes: obsolete.length,
     representative: true, runtimeExceptions: ['flow and heat overlays', 'token sprites and cache effects', 'status light effects', 'lights', 'camera', 'hotspots', 'Blender rotor and solder instancing', 'native overlays (rack management leads)', 'printed labels'] };
   return built;
+}
+// The GPU package's closed view. The level and its model draw the package apart: board and balls, substrate, C4 bumps,
+// interposer, dies and stacks, and (in Heat) the spreader, each a clear gap above the last. Here every piece of hardware
+// is put with its layer by its height (chip.js packageStack: a cut in each gap), a mesh that holds parts of two layers
+// is divided between them, and closing lowers each layer by its own drop until the stack sits as built. What is not
+// hardware (flows, schematic overlays, captions, token effects) belongs to the open view and waits while closed, as do
+// the pins. Returns nothing: it gives the level a `presentation` (stage.js: opens closed, opens on a pick, V and the
+// Open package button).
+function packageStack(built, hardware, covers) {
+  const stack = built.scene.userData.packageStack, scene = built.scene;
+  const layerAt = y => { let k = -1; for (let i = 0; i < stack.length; i++) if (y >= stack[i].cut) k = i; return k; };
+  const movers = [], v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  scene.updateMatrixWorld(true);
+  const ride = (object, layer) => { if (layer >= 0) movers.push({ object, layer, y: object.position.y, k: 1 / (object.parent.getWorldScale(v).y || 1) }); };
+  const meshes = [];
+  hardware.traverse(o => { if (o.isMesh && o.geometry?.attributes.position) meshes.push(o); });
+  let divided = 0;
+  for (const mesh of meshes) {
+    const g = mesh.geometry, pos = g.attributes.position;
+    if (mesh.isInstancedMesh || Array.isArray(mesh.material)) { ride(mesh, layerAt(new THREE.Box3().setFromObject(mesh).getCenter(v).y)); continue; }
+    const index = g.index ? g.index.array : null, n = (index ? index.length : pos.count) / 3, of = new Int8Array(n), by = new Map();
+    for (let t = 0; t < n; t++) {
+      const i0 = index ? index[t * 3] : t * 3, i1 = index ? index[t * 3 + 1] : t * 3 + 1, i2 = index ? index[t * 3 + 2] : t * 3 + 2;
+      a.fromBufferAttribute(pos, i0).applyMatrix4(mesh.matrixWorld); b.fromBufferAttribute(pos, i1).applyMatrix4(mesh.matrixWorld); c.fromBufferAttribute(pos, i2).applyMatrix4(mesh.matrixWorld);
+      of[t] = layerAt((a.y + b.y + c.y) / 3); by.set(of[t], (by.get(of[t]) || 0) + 1);
+    }
+    if (by.size === 1) { ride(mesh, of[0]); continue; }
+    // parts of more than one layer in one mesh (merged by material): one mesh a layer, sharing the vertex data
+    divided++;
+    for (const [layer, count] of by) {
+      const part = new THREE.BufferGeometry(), ix = new (pos.count > 65535 ? Uint32Array : Uint16Array)(count * 3);
+      for (const [name, attribute] of Object.entries(g.attributes)) part.setAttribute(name, attribute);
+      part.userData = { ...g.userData };
+      let w = 0;
+      for (let t = 0; t < n; t++) if (of[t] === layer) for (let e = 0; e < 3; e++) ix[w++] = index ? index[t * 3 + e] : t * 3 + e;
+      part.setIndex(new THREE.BufferAttribute(ix, 1));
+      // bounds of the vertices this part uses (the shared attribute holds the other layers' too)
+      part.boundingBox = new THREE.Box3(); for (let e = 0; e < ix.length; e++) part.boundingBox.expandByPoint(v.fromBufferAttribute(pos, ix[e]));
+      part.boundingSphere = part.boundingBox.getBoundingSphere(new THREE.Sphere());
+      const piece = mesh.clone(); piece.geometry = part; piece.name = `${mesh.name} (${layer < 0 ? 'board' : stack[layer].id})`;
+      mesh.parent.add(piece); if (covers.includes(mesh)) covers.push(piece);
+      ride(piece, layer);
+    }
+    mesh.removeFromParent();
+  }
+  // outside the model: the instanced balls and bumps and the printed marks are hardware and ride; the rest waits
+  const open = new THREE.Group(); open.name = 'Package open view (flows, overlays, captions)';
+  for (const child of [...scene.children]) {
+    if (child === hardware || child.isLight || child.isCamera) continue;
+    if (child.userData.computeDynamic === 'bga' || child.userData.computeDynamic === 'c4' || child.userData.printed) ride(child, layerAt(new THREE.Box3().setFromObject(child).getCenter(v).y));
+    else if (child.isLight === undefined || !child.isLight) open.add(child);
+  }
+  scene.add(open);
+  let amount = 1, target = 1, from = 1, time = 1;
+  const apply = () => {
+    const shut = 1 - amount;
+    for (const m of movers) m.object.position.y = m.y - stack[m.layer].drop * shut * m.k;
+    open.visible = amount === 1 && target === 1;
+  };
+  built.presentation = {
+    startClosed: true, toggle: true, label: 'package',
+    get explode() { return target; }, get amount() { return amount; },
+    get hidePins() { return amount !== 1 || target !== 1; },
+    setExplode(value, { immediate = false } = {}) {
+      if (!Number.isFinite(value)) return;
+      target = Math.max(0, Math.min(1, value)); from = amount; time = 0;
+      if (immediate) { amount = target; time = 1; }
+      apply();
+    },
+    assembledCamera: { pos: [8.6, 5.4, 10.4], target: [0, 0.5, 0] },
+  };
+  built.powerDrawWhen = () => amount === 1 && target === 1;
+  const update = built.update;
+  built.update = (t, dt) => {
+    const result = update?.(t, dt);
+    if (amount === target) return result;
+    time = Math.min(1, time + Math.max(0, dt || 1 / 60) / 1.2);
+    amount = time === 1 ? target : from + (target - from) * time * time * (3 - 2 * time);
+    apply();
+    return true;
+  };
+  scene.userData.packageStackBuilt = { layers: stack.map(s => s.id), movers: movers.length, divided };
 }
 export const rackBuilder = { preload: ({ model }) => preloadCompute('rack', model), build: options => build('rack', rack, options) };
 export const trayBuilder = { preload: ({ model }) => preloadCompute('tray', model), build: options => build('tray', tray, options) };
