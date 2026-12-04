@@ -109,7 +109,7 @@ img { max-width: 100%; }
   /* its own line under the swatches; contain keeps it from widening the legend (it wraps to the swatches' width) */
   .legend-note { flex-basis: 100%; contain: inline-size; text-align: right; font: 400 12px/1.25 var(--mono); color: var(--muted); text-shadow: 0 1px 4px #000; }
   .hud.br:has(.legend-note) { min-width: min(300px, calc(100% - 150px)); }
-  .hud.vl { left: var(--gutter); top: 100px; pointer-events: auto; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; max-width: calc(100% - 2 * var(--gutter)); }   /* the module's side toggle sits beside its DSP / LPO one, and wraps under it when the view is narrow */   /* the module's DSP / LPO toggle, outside the title block phones hide */
+  .hud.vl { left: var(--gutter); top: 100px; pointer-events: auto; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; max-width: calc(100% - 2 * var(--gutter) - 176px); }   /* 176px: the Zoom out button stands at the right of this same row (the CPO level's four toggles ran under it at 1440) */   /* the module's side toggle sits beside its DSP / LPO one, and wraps under it when the view is narrow */   /* the module's DSP / LPO toggle, outside the title block phones hide */
   .mode.variant { pointer-events: auto; }
   /* Zoom out: an outline button like the rest, not a filled block that outranks the title */
   #back-out { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; min-height: 48px; max-width: 280px; padding: 8px 14px; border-color: rgba(240,240,250,.65); white-space: normal; text-align: left; }

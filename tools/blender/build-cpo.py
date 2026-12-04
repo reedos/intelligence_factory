@@ -131,7 +131,7 @@ def group(name):
 # Two packages share the board, the substrate, the switch chip and the front-panel laser modules; each has its own
 # groups, which the runtime shows one at a time (NVIDIA-style rings; Broadcom-style Mach-Zehnder, Bailly-class).
 VARIANTS=['ring','mzm']
-VIEW_GROUPS={'ring':['CPO_RING_PACKAGE','CPO_RETAINERS','CPO_INTERFACES','CPO_CONDUCTORS','CPO_FIBERS','CPO_RING_ENGINES','CPO_RING_DETAIL','CPO_ELS'],
+VIEW_GROUPS={'ring':['CPO_RING_PACKAGE','CPO_RETAINERS','CPO_OSA_LIDS','CPO_INTERFACES','CPO_CONDUCTORS','CPO_FIBERS','CPO_RING_ENGINES','CPO_RING_DETAIL','CPO_ELS'],
     'mzm':['CPO_MZM_PACKAGE','CPO_MZM_ENGINES','CPO_MZM_CONDUCTORS','CPO_MZM_FIBERS','CPO_MZM_DETAIL','CPO_MZM_LASERS']}
 groups = {name: group(name) for name in ['CPO_BOARD','CPO_PACKAGE','CPO_COLDPLATE','CPO_MZM_HEATSINK','CPO_DIES']
     +VIEW_GROUPS['ring']+VIEW_GROUPS['mzm']}
@@ -236,6 +236,36 @@ for side,t0,rc in LAYOUT['subassemblies']:
         box('Retainer end bridge',pos(0,t,1.37),(D+.1,.14,.14),nickel,'CPO_RETAINERS',.035,angle)
         for r in [-(D/2-.12),D/2-.12]:
             p=pos(r,t,1.35 if r>0 else 1.48); screw(*p,'CPO_RETAINERS',r=.075)
+
+# The lid over each subassembly (12/04/2026; Reed: "Nvidia cpo has an outer package that we don't have/see"). NVIDIA's
+# photo and its Hot Chips 2025 render (slide 13) show every subassembly closed under a pale plated-metal lid with
+# mounting ears and screws, a window over its three engines, the lids nesting round the switch chip; the open
+# retainers above were this drawing's cutaway. Each lid is its own group, so the page shows the package closed, as
+# NVIDIA's, and lifts the lids off to show the engines. Representative: NVIDIA publishes no drawing of the lid; the
+# outline is the subassembly's footprint, the window clears the three engines, and the plate stands over the fibers
+# (1.775 cm), which leave under its open outer side. An ear that would stand on a neighbouring subassembly is left out.
+lidMat = material('Optical subassembly lid nickel', (.62,.60,.56), .9,.42)
+LID_PLATE, LID_T, LID_WR, LID_WT, LID_EAR = 1.72, .06, .33, .88, .22          # plate centre (pos adds .15), thickness, window half sizes, ear depth
+def _overlaps(a,b,eps=.01): return a[0]<b[2]-eps and b[0]<a[2]-eps and a[1]<b[3]-eps and b[1]<a[3]-eps
+lid_ears=0
+for i,(side,t0,rc) in enumerate(LAYOUT['subassemblies']):
+    out=[(1,0),(0,1),(-1,0),(0,-1)][side]; tan=(-out[1],out[0])
+    cx,cz=out[0]*rc+tan[0]*t0,out[1]*rc+tan[1]*t0
+    angle=side*math.pi/2
+    def pos(radial,tangent,y): return (cx+out[0]*radial+tan[0]*tangent,y+.15,cz+out[1]*radial+tan[1]*tangent)
+    D,L=OSA['D'],OSA['L']
+    for sgn in (-1,1):
+        box('Subassembly lid plate',pos(sgn*(D/2+LID_WR)/2,0,LID_PLATE),(D/2-LID_WR,LID_T,L),lidMat,'CPO_OSA_LIDS',.02,angle)
+        box('Subassembly lid plate',pos(0,sgn*(L/2+LID_WT)/2,LID_PLATE),(2*LID_WR,LID_T,L/2-LID_WT),lidMat,'CPO_OSA_LIDS',.02,angle)
+        box('Subassembly lid wall',pos(0,sgn*(L/2-.03),1.58),(D,.22,.06),lidMat,'CPO_OSA_LIDS',.015,angle)
+    box('Subassembly lid wall',pos(-(D/2-.03),0,1.58),(.06,.22,L),lidMat,'CPO_OSA_LIDS',.015,angle)
+    for sgn in (-1,1):
+        ex,_,ez=pos(D/2+LID_EAR/2,sgn*.98,0); hx=abs(out[0])*LID_EAR/2+abs(tan[0])*.15; hz=abs(out[1])*LID_EAR/2+abs(tan[1])*.15
+        ear=(ex-hx,ez-hz,ex+hx,ez+hz)
+        if any(_overlaps(ear,r) for j,r in enumerate(RP['osaRects']) if j!=i): continue
+        box('Subassembly lid ear',pos(D/2+LID_EAR/2,sgn*.98,LID_PLATE),(LID_EAR,LID_T,.3),lidMat,'CPO_OSA_LIDS',.02,angle)
+        screw(*pos(D/2+LID_EAR/2,sgn*.98,LID_PLATE+LID_T/2+.012),'CPO_OSA_LIDS',r=.06); lid_ears+=1
+print('IFX_CPO_LIDS',len(LAYOUT['subassemblies']),'lids',lid_ears,'ears')
 
 # External laser sources as front-panel pluggables, one OSFP-size module each (NVIDIA's Hot Chips 2025 slide 14
 # shows its ELS module as a long pluggable with a pull tab; 22.58 mm wide and about 100 mm long, as in the OIF ELSFP

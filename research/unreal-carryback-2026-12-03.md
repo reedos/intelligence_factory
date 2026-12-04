@@ -611,3 +611,39 @@ Checks after this section (12/04/2026, 7:56 to 9:15 AM): typecheck; 1,846 tests;
 gate 0 on all ten levels (15 scenarios on the rack); housings 106 views; overview; part cameras; pins at desktop and
 phone size, 216 states each, 0 failures. Frame times were not measured again. Stills:
 `research/unreal-carryback-review/1204-look/` (untracked).
+
+## 31. Co-packaged optics: the lids over the subassemblies (12/04/2026)
+
+Reed, 12/04/2026, on the light engines' staggered arrangement: "We should use whatever arrangement is accurate
+according to the actual specification of the product", then "Nvidia cpo has an outer package that we don't have/see".
+
+The arrangement was checked again against NVIDIA's photo (developer blog, 08/26/2025, figure 1, "Quantum-X Photonics
+Package / Quantum-X800 ASIC / 6 Optical Sub-Assemblies / 18 Silicon Photonic Engines") and its render (Hot Chips 2025,
+slide 13): two subassemblies on two opposite sides, one on each of the others, each offset toward a corner, as drawn
+since the 10/30 audit. It stays. NVIDIA publishes no mechanical drawing of the package.
+
+What the drawing lacked is the outside of the package. In both images every subassembly is closed under a pale
+plated-metal lid with mounting ears and screws and a window over its three engines; the six lids nest round the switch
+chip. The model drew open retainers instead (`build-cpo.py`: "a cutaway: NVIDIA's subassemblies are closed under a
+metal lid"), so the engines lay bare and the pinwheel read as scattered parts.
+
+| What | Before | Now | Source |
+|---|---|---|---|
+| Subassembly lids | none (open retainers, a cutaway) | a lid on each of the six: a plate over the fibers' height with a window over the three engines, walls on the chip side and the ends, the outer side open for the fibers, two ears with screws on the outer edge; group `CPO_OSA_LIDS` in the ring design | NVIDIA's photo and render, as above; representative (outline = the subassembly's footprint) |
+| How the level opens | the cutaway | lids on, as the package is; Open package, the V key or picking a part lifts and fades them, which shows the cutaway as before; the Broadcom-style view has no lids and no button | the same closed-then-open rule as the GPU package and the two module levels (sections 10 and 12) |
+| Toggle row | ran 27 px under the Zoom out button at a 1440 px page once the level had four toggles | the row keeps 176 px clear at its right and wraps (`styles.css` `.hud.vl`) | measured at 1280, 1440 and 1920 px |
+
+`cpo-hardware.glb` rebuilt (`blender --background --python tools/blender/build-cpo.py`; 6 lids, 12 ears; loader
+`?v=28`). Test browsers keep the open view, as on the other closed-opening levels (`?closed=1` shows it closed).
+Tried in a browser by script with real clicks: the button, V, picking a part, switching to the Broadcom-style view and
+back; no page errors.
+
+The Unreal build draws the same cutaway (its maps were exported from this drawing) and has no lids yet.
+
+Still different from NVIDIA's lids: theirs are deeper than the footprint drawn here (about 1.9 cm against 1.3), so they
+meet edge to edge and lap the chip substrate's corners, and each has four ears; here the lids keep the footprint the
+engines and fibers were laid out to, with gaps between them and two ears each.
+
+Checks (12/04/2026, 10:13 to 11:01 AM): typecheck; 1,846 tests; flow gate 0 on the level (15 scenarios); housings 106
+views; overview; part cameras; pins at desktop and phone size, 216 states each, 0 failures. Stills:
+`research/unreal-carryback-review/1204-look/` 12 to 14 (untracked).

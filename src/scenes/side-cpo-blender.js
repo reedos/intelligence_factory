@@ -12,7 +12,7 @@ import { attachFlowRibbons } from '../flow-ribbons.js';
 let source, pending;
 export function preload() {
   if (source) return Promise.resolve(source);
-  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/cpo-hardware.glb?v=27`)
+  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/cpo-hardware.glb?v=28`)
     .then(gltf => { source = gltf.scene; return source; })
     .catch(error => { pending = undefined; throw error; });
 }
@@ -284,10 +284,50 @@ export function build(args) {
     if (!group) throw new Error(`CPO asset is missing engine view group ${name}`);
     return group;
   })]));
+  // NVIDIA closes every optical subassembly under a plated-metal lid with mounting ears; the lids nest round the switch
+  // chip and are the package's outside (its developer blog's photo; Hot Chips 2025, slide 13). They are their own group
+  // in the model (CPO_OSA_LIDS, build-cpo.py). The level opens with the lids on, as the package is; Open package, the
+  // V key or picking a part lifts them off and fades them out, which is the cutaway this level always drew. The
+  // Broadcom-style view has no such lids. The lids' materials are copies: screws and recesses share theirs with the
+  // rest of the model, and a fading lid must not fade those.
+  let applyLids = () => {}, presentationStep = () => false;
+  const lids = asset.getObjectByName('CPO_OSA_LIDS');
+  if (lids) {
+    const LIFT = 0.016, restY = lids.position.y, lidMaterials = [], lidMeshes = [];       // 1.6 cm; the model is in metres under a x100 node
+    lids.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); lidMaterials.push(o.material); lidMeshes.push(o); } });
+    let amount = 1, target = 1, from = 1, time = 1;
+    applyLids = () => {
+      for (const o of lidMeshes) o.visible = amount < 1;                  // the group itself follows the design shown, as every group does
+      lids.position.y = restY + LIFT * amount;
+      const fading = amount > 0 && amount < 1;
+      for (const m of lidMaterials) { if (m.transparent !== fading) { m.transparent = fading; m.needsUpdate = true; } m.opacity = fading ? 1 - amount * amount : 1; }
+    };
+    built.presentation = {
+      startClosed: true, label: 'package', hidePins: false,
+      get toggle() { return built.variant.kind === 'ring'; },
+      get explode() { return target; }, get amount() { return amount; },
+      get assembledCamera() { return built.camera; },                     // closed or open, the level's own overview
+      setExplode(value, { immediate = false } = {}) {
+        if (!Number.isFinite(value)) return;
+        target = Math.max(0, Math.min(1, value)); from = amount; time = 0;
+        if (immediate) { amount = target; time = 1; }
+        applyLids();
+      },
+    };
+    presentationStep = dt => {
+      if (amount === target) return false;
+      time = Math.min(1, time + Math.max(0, dt || 1 / 60) / 1.0);
+      const ease = time * time * (3 - 2 * time);
+      amount = time === 1 ? target : from + (target - from) * ease;
+      applyLids();
+      return true;
+    };
+  }
   const setNative = built.variant.set;
   built.variant.set = next => {
     setNative(next);
     for (const k of CPO_VARIANTS) for (const group of viewGroups[k]) group.visible = k === built.variant.kind;
+    applyLids();
     dirty = true; syncPlate();
   };
   built.variant.groups = viewGroups;
@@ -314,7 +354,7 @@ export function build(args) {
   const viewSprites = built.scene.children.filter(o => o.isSprite && o.userData.cpoVariant);
   const update = built.update;
   built.update = (t, dt) => {
-    const changed = update(t, dt); syncPlate();
+    const stepped = presentationStep(dt), changed = update(t, dt) || stepped; syncPlate();
     // captions that name another engine view's chips stay hidden whatever the annotation setting
     for (const sprite of viewSprites) if (!built.variant.spriteVisible(sprite)) sprite.visible = false;
     const moved = dirty; dirty = false; return moved || changed;

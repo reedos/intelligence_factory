@@ -97,6 +97,7 @@ function applyCpoVariant() {
     history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}${location.hash}`);
   } catch { /* sandboxed viewers refuse */ }
   document.querySelectorAll('[data-cpo-variant]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cpoVariant === cpoVariant)));
+  if (ui.scene === CPO_LEVEL) syncAssembly();                // the lids, and their Open package button, belong to one of the two designs
   if (ui.scene === CPO_LEVEL && built[CPO_LEVEL]) {
     buildPanel(CPO_LEVEL);
     // a part of the other package has no pin here: let it go rather than keep its card
