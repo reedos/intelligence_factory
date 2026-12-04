@@ -188,6 +188,31 @@ describe('scale across: diverse long-haul routes', () => {
 });
 
 describe('rack follow-up: shelves, feeds, NVLink stubs, corner clearances, runway', () => {
+  // 12/03/2026, faults the Unreal build's rack review found in this drawing (research/unreal-carryback-2026-12-03.md)
+  for (const accel of ['gb200', 'gb300', 'rubin']) {
+    it(`${accel}: every power shelf sits in its own units, under the management switches, which sit under the cable manager`, () => {
+      const b = rack.build({ ...opts({ accel }), state: { mode: 'power' } }), R = b.scene.userData.rackPlan, U = .04445;
+      const spans = R.shelfSpans as Array<{ row: number; y0: number; y1: number }>;
+      expect(spans.map(s => s.row)).toEqual(accel === 'rubin' ? [0, 2, 31, 33] : [0, 1, 2, 3, 31, 32, 33, 34]);
+      for (let i = 1; i < spans.length; i++) expect(spans[i].y0).toBeGreaterThanOrEqual(spans[i - 1].y1 - 1e-9);          // no shelf over another
+      expect(spans.at(-1)!.y1).toBeLessThanOrEqual(R.mgmtY[0] - U / 2 + 1e-9);                                             // Vera Rubin's upper pair stood 1.5U into the switches
+      expect(R.mgmtY[1] - R.mgmtY[0]).toBeCloseTo(U, 9);
+      expect(R.cableManagerY - R.mgmtY[1]).toBeCloseTo(U, 9);                                                              // it was drawn over the upper switch
+    });
+    it(`${accel}: the feed cords run straight to their gland in cleats, and the NVLink housings reach their cartridge`, () => {
+      const b = rack.build({ ...opts({ accel }), state: { mode: 'power' } }), R = b.scene.userData.rackPlan;
+      for (const f of b.scene.userData.rackFeeds) {
+        expect(f.path).toHaveLength(4);                                    // tap, roof, gland, lowest shelf: no 18 mm jog at the gland
+        const roof = Math.hypot(f.path[2][0] - f.path[1][0], f.path[2][2] - f.path[1][2]);
+        expect(roof).toBeGreaterThan(4 * f.bend); expect(f.cleats).toBeGreaterThanOrEqual(2);
+        expect(f.path[1][1]).toBeCloseTo(f.path[2][1], 9); expect(f.path[1][1]).toBeGreaterThan(R.roofY + .019 + .012);     // lies on the top cap, not in it
+        for (const [a, c] of f.whips) { expect(a[2]).toBeLessThan(c[2]); expect(c[2]).toBeLessThanOrEqual(f.shelfRearZ); }
+      }
+      expect(R.housingZ[0]).toBeLessThanOrEqual(R.cartridgeFrontZ);
+      expect(R.housingZ[1]).toBeLessThanOrEqual(R.trayRearZ);
+      expect(R.sidePanelX[0]).toBeGreaterThanOrEqual(-R.width / 2);         // the cabinet keeps its own width
+    });
+  }
   const overlap = (a: number[], b: number[]) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   for (const accel of ['gb200', 'gb300', 'rubin']) {
     it(`${accel}: ${accel === 'rubin' ? 'four 3RU' : 'eight'} power shelves; feed cords never cross a tray and stay in the rear cable space`, () => {

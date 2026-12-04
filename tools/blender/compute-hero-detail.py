@@ -25,23 +25,23 @@ def enhance(kind,accel,m,box,cylinder,p3,material):
     if kind=='rack':
         # Large visible planes need designed joinery, not only thin highlight lines.
         # Side cover remains a solid protective cover; grooves add no I/O.
+        # It is sheet metal inside the cabinet's own width (12/03/2026): the panel's face 2 mm inside the cabinet's side
+        # plane, its pressed stiffeners, shoulders and fastener heads up to that plane. Until then the cover was a 14 mm
+        # slab on a 12 mm reveal outside the cabinet, so a 600 mm rack measured 678 mm and stood in its neighbor.
+        def side_cover(X,D,zs,zst,zf):
+            box('Side cover perimeter reveal',(-X+.0045,1.15,0),(.003,2.08,D-.094),dark,1,.001)
+            box('Formed titanium side access panel',(-X+.0035,1.15,0),(.003,2.014,D-.16),titanium,1,.001)
+            for z in [-zs,zs]:box('Recessed longitudinal shoulder',(-X+.0015,1.15,z),(.002,1.91,.020),ceramic,1,.0007)
+            # Two interrupted channels stiffen one sheet; not extra rack enclosures.
+            for z in [-zst,zst]:box('Pressed side stiffener',(-X+.0015,1.15,z),(.003,1.70,.035),titanium,1,.001)
+            for y in [.25,2.05]:
+                for z in [-zf,zf]:cylinder('Quarter turn panel fastener',(-X+.0022,y,z),.010,.0035,trim,1,'x')
         if accel=='h100':
             # the DGX H100 cabinet's side (rack-tray-layout.json rack.cabinet: 800 x 1,200 mm): the same cover, sized to it
             CB=LAY['rack']['cabinet'][accel];X,D=CB['W']/2,CB['D']
-            box('Side cover perimeter reveal',(-X-.015,1.15,0),(.012,2.08,D-.094),dark,1,.004)
-            box('Formed titanium side access panel',(-X-.026,1.15,0),(.014,2.014,D-.16),titanium,1,.006)
-            for z in [-(D/2-.115),D/2-.115]:box('Recessed longitudinal shoulder',(-X-.038,1.15,z),(.006,1.91,.020),ceramic,1,.002)
-            for z in [-.3,.3]:box('Pressed side stiffener',(-X-.038,1.15,z),(.009,1.70,.035),titanium,1,.004)
-            for y in [.25,2.05]:
-                for z in [-(D/2-.145),D/2-.145]:cylinder('Quarter turn panel fastener',(-X-.045,y,z),.010,.008,trim,1,'x')
+            side_cover(X,D,D/2-.115,.3,D/2-.145)
         else:
-            box('Side cover perimeter reveal',(-.315,1.15,0),(.012,2.08,.976),dark,1,.004)
-            box('Formed titanium side access panel',(-.326,1.15,0),(.014,2.014,.91),titanium,1,.006)
-            for z in [-.42,.42]:box('Recessed longitudinal shoulder',(-.338,1.15,z),(.006,1.91,.020),ceramic,1,.002)
-            # Two interrupted channels stiffen one sheet; not extra rack enclosures.
-            for z in [-.26,.26]:box('Pressed side stiffener',(-.338,1.15,z),(.009,1.70,.035),titanium,1,.004)
-            for y in [.25,2.05]:
-                for z in [-.39,.39]:cylinder('Quarter turn panel fastener',(-.345,y,z),.010,.008,trim,1,'x')
+            side_cover(.3,1.07,.42,.26,.39)
         # No upper fascia slab: it covered the snap-in blanking panels and read as a black block over the upper front.
         if accel!='h100':
             layout=LAY['rack']['layout']   # src/scenes/nvl72-layout.js
@@ -49,8 +49,9 @@ def enhance(kind,accel,m,box,cylinder,p3,material):
             # top bay read as an empty dark cavity. Close it with the same titanium side panel as the far side, over the
             # tray depth only: the A/B feed whips behind the trays (z < -0.435, rack.js FEED) stay in view.
             RK=LAY['rack'];y0=RK['usedTop'][accel];y1=2.236
-            box('Top bay side cover reveal',(.315,(y0+y1)/2,.015),(.012,y1-y0,.9),dark,1,.004)
-            box('Top bay titanium side panel',(.324,(y0+y1)/2,.015),(.010,y1-y0-.012,.884),titanium,1,.004)
+            # (inside the cabinet's width, like the side cover)
+            box('Top bay side cover reveal',(.2955,(y0+y1)/2,.015),(.003,y1-y0,.9),dark,1,.001)
+            box('Top bay titanium side panel',(.2965,(y0+y1)/2,.015),(.003,y1-y0-.012,.884),titanium,1,.001)
             # One bezel finish per tray kind, as NVIDIA's DGX GB200 and GB300 rack figures show them: champagne compute and NVLink
             # switch trays, black power shelves (and management switches). Vera Rubin's faces are not published: satin.
             champagne=material('Compute tray bezel champagne',(.30,.255,.17),.62,.42)
@@ -58,11 +59,14 @@ def enhance(kind,accel,m,box,cylinder,p3,material):
                    'compute':champagne if accel!='rubin' else material('Compute tray bezel satin aluminum',(.44,.49,.54),.6,.42),
                    'switch':champagne if accel!='rubin' else titanium}
             ys=LAY['rack']['rowY'][accel]
+            # a Vera Rubin 3RU shelf is drawn from its lower row: counted from its group's first row (0, or the row over the
+            # last compute tray: 31), not by the row number's parity, which put the upper pair 1.5U too high
+            top_first=max(j for j,k in enumerate(layout) if k=='compute')+1
             for i in range(36):
                 if i in [LAY['rack']['switchPulled'],LAY['rack']['pulled']]:continue
                 if accel=='rubin' and layout[i]=='ps':
                     # a 3RU 110 kW shelf spans two rows
-                    if i%2:continue
+                    if (i-(top_first if i>=top_first else 0))%2:continue
                     front_frame('Service tray machined bezel',0,ys[i]+LAY['rack']['pitch']*.75,.479,.444,3*.039+2*.0054,.0045,1,bezel['ps'])
                     for x in [-.24,.24]:front_frame('Captive recessed latch',x,ys[i]+LAY['rack']['pitch']*.75,.490,.021,.029,.003,1,trim)
                     continue

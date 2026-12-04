@@ -679,13 +679,14 @@ def rack_hardware(accel,m):
         for x in [-(W/2-.011),W/2-.011]:
             box('Extruded cabinet stile',(x,1.15,D/2-.009),(.016,2.12,.04),m['graphite'],u,.005)
             box('Stile polished inner edge',(x,1.15,D/2+.013),(.004,2.10,.008),m['bright'],u,.002)
-        box('Cast cabinet base',(0,.042,0),(W+.02,.055,D+.02),m['graphite'],u,.014)
+        box('Cast cabinet base',(0,.042,0),(W+.0006,.055,D+.02),m['graphite'],u,.014)   # the cabinet's own width (see below)
         box('Black powder-coat top cap',(0,H+.008,0),(W-.002,.022,D-.01),m['graphite'],u,.007)
         return
     for x in [-.289,.289]:
         box('Extruded cabinet stile',(x,1.15,.526),(.016,2.12,.04),m['graphite'],u,.005)
         box('Stile polished inner edge',(x,1.15,.548),(.004,2.10,.008),m['bright'],u,.002)
-    box('Cast cabinet base',(0,.042,0),(.62,.055,1.09),m['graphite'],u,.014)
+    # the base keeps the cabinet's 600 mm width (0.3 mm proud a side, clear of the native floor slab's faces); it was 620 mm
+    box('Cast cabinet base',(0,.042,0),(.6006,.055,1.09),m['graphite'],u,.014)
     box('Black powder-coat top cap',(0,2.258,0),(.598,.022,1.06),m['graphite'],u,.007)
     if accel!='h100':
         # rows follow src/scenes/nvl72-layout.js (references/rack-tray-layout.json): ps 0-3, compute 4-11, switch 12-20, compute 21-30, ps 31-34, mgmt 35-36

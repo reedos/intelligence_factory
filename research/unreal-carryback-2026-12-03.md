@@ -108,7 +108,7 @@ Checks:
 - `tray-cables.test.ts` (existing: no cable through hardware or another cable) passes; `cooling-lift.test.ts` (new, 7
   tests) pins the seat heights, the hoses, the layer's group and the lift.
 - 1,824 tests, typecheck, claims audit 0 problems. Flow gate: tray 0 findings. Rack: 8 findings on 2 routes (the pulled
-  tray's NVLink flows through a small graphite part at tray-rear height), the same 8 on the untouched audit base.
+  tray's NVLink flows through a small graphite part at tray-rear height), the same 8 on the untouched audit base (fixed in section 7).
 
 Size: `compute-tray-gb200.glb` 2.30 to 2.38 MB, `compute-tray-gb300.glb` 2.32 to 2.35 MB. Loader key `r13seat`.
 
@@ -144,7 +144,7 @@ Stills: `before_rubin_close`, `after_rubin_seated`, `after_rubin_lifted`, `after
 
 Known and left: Vera Rubin's rails and riser tops stand above the tray's own top edge (0.49), as the lifted loop did;
 lowering them further needs the midplane bridge redrawn. The rack's flow gate reads 8 findings on 2 routes, as on the
-audit base.
+audit base (fixed in section 7).
 
 ## 6. Frame time after sections 2 to 5 (12/03/2026, evening; `tools/perf.mjs desktop`, RTX 5090)
 
@@ -158,3 +158,38 @@ this branch stayed ahead of the untouched audit base on every case but one (GB20
 29.4; H100 power 12 to 16 against 17 to 20), and its draw calls are exact (1,064 against 2,092). So: the hall is back
 at main's cost, and main's hall itself does not hold the limit in a slow spell (it read 13 to 21 ms in one of its
 three runs). The `getProgram` lever in section 1 is what would move both.
+
+## 7. The rack: cord ends, the opened switch tray, and six faults in the drawing (12/03/2026, night)
+
+Reed, 12/03: "please go forward and continue building all this out". Sources: the Unreal build's rack review
+(`if_unreal_59\Saved\step4\understand\rack-site-source.md`, its kits `rack_feed_kit_hd.py` and
+`switch_tray_kit_hd.py`, `Docs\STEP4-PROGRESS.md` rows R1 to R12). The Unreal kits are added pieces over a model
+that could not be rebuilt; here the drawing itself is corrected, at the site's weight.
+
+| Part | Before | Now | File |
+|---|---|---|---|
+| Feed cords A and B | eight-sided struts with square corners, an 18 mm jog at the roof entry, 12 mm in the top cap | one round tube with 30 mm bends, straight from the tap's drop to its gland, on the cap | `rack.js` feedPath, feedRoute, cordTube |
+| Cord on the roof | loose | saddle cleats (strap, pad, two screws) every 0.2 m; a gland plate with four screws round the brush grommet | `rack.js` |
+| Whip ends | a dark box 2 mm inside the shelf | a moulded tee on the cord, a round plug (boot, gland nut, body, coupling ring) on a flanged inlet with four screws on the shelf's rear; Vera Rubin's shelves end 33 mm from the cord, so its plug is the short form | `rack.js` |
+| Vera Rubin's upper power shelves | drawn from rows 32 and 34: 1.5U too high, over the lower management switch, a hole under them | from rows 31 and 33 (U39 to U44) | `rack.js` shelfUpper, `compute-hero-detail.py` |
+| Cable manager | in the upper management switch's unit, over its face | in the unit above both switches (U46; Rubin U47) | `rack.js` blanking |
+| Management leads | rose through the champagne frame's top bar | rise in front of it and turn back over it into the manager | `rack-mgmt-plan.js` |
+| Ten black patch leads on the two switches | ended in the air beside the front rail | not drawn on NVL72 racks (the 25 blue leads cable the trays); the DGX H100 rack keeps its five | `rack.js` mgmtHardware |
+| NVLink connector housings (108) | stopped 12 mm short of their cartridge | reach it | `rack.js` |
+| Cabinet width | 678 mm against a 600 mm frame: the side cover was a 14 mm slab on a 12 mm reveal outside the cabinet, in the neighbor rack; base 620 mm | 600.6 mm: the cover is sheet metal inside the side plane, the base the cabinet's width (H100: 800.6 mm) | `compute-hero-detail.py` side_cover, `build-compute.py`, `rack.js` room |
+| Opened NVLink switch tray: coolant | tubes 4 to 14 mm above the tray's wall top (it could not slide in), two crossing through each other, couplings hanging 22 mm over the pan at x 0.185 | under the wall top; one series loop a chip row (supply coupling, left plate, jumper, right plate, return coupling), no crossing; couplings on the pan at the rack's manifold stubs (x 0.196, Rubin 0.202) | `rack-inspection-detail.py` |
+| Opened switch tray: NVLink | six connector banks 108 mm in from the rear, nothing from the chips to them | four rear blind-mate modules at the rear edge in line with the rack's four cartridges; flyover twinax in four lanes of three ribbons from board connectors by the chips to the modules | same |
+| Opened switch tray: DC harness | above the wall top, ending in the air over a converter | level along the board to a plug on a header on the power board | same |
+
+Checks: typecheck; 1,833 tests (7 new: shelves in their own units under the switches under the manager; cords
+straight to their gland in cleats; housings reach the cartridge; the side panel inside the cabinet; no lead through
+the frame bar); claims audit 0; rack flow gate 0 findings on 15 scenarios (the audit base: 8 on 2 routes, the
+switch tray's links, which ran inside the old connector banks; they now end in the rear modules). Cabinet width
+measured in the rebuilt `.blend` files. Rack frame time GB200 power 5.4 ms, 859 calls, 1.72M triangles a frame
+(base 5.4 ms, 830, 1.65M). Models: `compute-rack-*.glb` rebuilt (7.84 MB together).
+
+Left: the tray ears and front rails are still 4 mm wider than EIA (H100's are right); the manifold stubs still run
+diagonally to the tray nozzles; the DGX H100 rack's five patch leads still end beside the rail; the H100 feed has no
+plug detail; no rear bezel or hood.
+
+Stills (`research/unreal-carryback-review/`): `rack_before_*`, `rack_after_*`.

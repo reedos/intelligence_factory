@@ -61,7 +61,11 @@ export function planMgmtLeads(accel) {
     const p = port(k, accel), j = jackOf(row, accel);
     // switch end: plug, rise to the brush strip, run inside it (hidden), out of its right end
     const yb = y35 + p.dy, lean = p.rise - 0.5;   // the lower-row lead runs a few millimetres proud of the upper-row plugs
-    const up = [[p.x, p.y, plugEnd], [p.x, p.y + 0.004, p.rise], [p.x, yb - 0.013, 0.488 + lean], [p.x, yb - 0.005, 0.475], [p.x, yb, 0.466], [xe, ye, 0.466]];
+    // It rises in front of the champagne bezel frame's top bar (rack.js frame(): z 0.485-0.505, from 29 mm to 11 mm under
+    // the cable manager's center) and turns back over it into the manager. Until 12/03/2026 the leads rose at z 0.5 to
+    // 0.488, through that bar.
+    const zf = 0.5115 + lean;
+    const up = [[p.x, p.y, plugEnd], [p.x, p.y + 0.006, zf], [p.x, yb - 0.007, zf], [p.x, yb, 0.497 + lean], [p.x, yb, 0.466], [xe, ye, 0.466]];
     // harness: forward to its slot depth, across to its column, down to its tray, across to the jack, into it
     const down = [[xe, ye, 0.466], [xe, ye, zs], [xs, ye, zs], [xs, j.y, zs], [j.x, j.y, zs], [j.x, j.y, plugEnd]];
     return { row, kind: kindOf(row), port: p, jack: j, slot: { col, d, x: xs, z: zs }, up, down };

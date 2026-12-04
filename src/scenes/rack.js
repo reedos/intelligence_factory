@@ -206,7 +206,8 @@ function room(scene, quality, S, N, W, H, D, { rearRail = null, rails = null } =
   for (const x of [-X + 0.02, X - 0.02]) for (const z of [ZF - 0.03, ZB + 0.03]) S.box(0.035, H, 0.035, MAT.rack, x, H / 2, z);
   S.slab(W, 0.04, D, MAT.rack, 0, H - 0.04, 0);
   S.slab(W, 0.1, D, MAT.rack, 0, 0, 0);
-  rbox(S, 0.014, H - 0.006, D - 0.006, MAT.rackFace, -X - 0.008, H / 2, 0, { r: 0.03 });   // side panel, rounded edge
+  // side panel: a sheet inside the cabinet's own width (it stood 15 mm outside it, and the authored cover 49 mm, into the neighbor rack)
+  rbox(S, 0.004, H - 0.006, D - 0.006, MAT.rackFace, -X + 0.006, H / 2, 0, { r: 0.03 });
   const feetX = rails ? X - 0.05 : 0.25, feetZ = rails ? ZF - 0.085 : 0.45;
   for (const x of [-feetX, feetX]) for (const z of [-feetZ, feetZ]) N.cyl(0.025, 0.04, MAT.darkSteel, x, 0.02, z, 12);
   if (rails) {
@@ -291,14 +292,16 @@ function busway(scene, S, N, xs, stripeColor, H, { bz = -0.25, labels = ['A', 'B
 // Rack ears, captive screws and a few patched copper leads that dress down to
 // the side cable manager, so the out-of-band network reads as cabled hardware.
 const CAT6 = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.6, metalness: 0.05 }); CAT6.name = 'Management patch lead';
-function mgmtHardware(N, y, z, heavy, seed = 3) {
+function mgmtHardware(N, y, z, heavy, seed = 3, { leads: dressed = true } = {}) {
   for (const x of [-0.245, 0.245]) N.box(0.03, U * 0.9, 0.01, MAT.galv, x, y, z + 0.005);
   if (heavy) earFasteners(N, y, z + 0.0115);
   // port x positions follow mgmtFace(): 0.44 m face, 1024 px texture
   // Dressed, not draped: each lead leaves its lower-row port, turns down to a
   // harness line under the port field and runs level to the side manager.
   // Every lead has its own depth so no two runs share a surface.
-  const leads = heavy ? [2, 5, 9, 16, 21] : [5, 16];
+  // (NVL72 racks pass leads: false: their switches are cabled tray by tray in rack-mgmt.js, and these five leads ended
+  // in the air beside the front rail)
+  const leads = !dressed ? [] : heavy ? [2, 5, 9, 16, 21] : [5, 16];
   leads.forEach((c, i) => {
     const b = Math.floor(c / 6), x = -0.22 + (140 + b * 170 + (c % 6) * 26 + 11) / 1024 * 0.44, yy = y - 0.0085;
     const zr = z + 0.026 + i * 0.006, yh = y - U * 0.36;
@@ -742,6 +745,10 @@ function buildNVL({ quality, model, state }) {
   // ---------- trays ----------
   // eight power shelves (four under, four over the compute block), 18 compute and 9 switch trays (nvl72-layout.js)
   const layout = NVL_LAYOUT;
+  // A Vera Rubin 3RU shelf spans two LAYOUT rows; it is drawn once, from its lower row. The upper group starts on an odd
+  // row (31), so the lower row of a shelf is counted from its own group's first row, not from the row number's parity
+  // (until 12/03/2026 the upper shelves were drawn from rows 32 and 34: 1.5U too high, over the management switches).
+  const shelfUpper = i => rubin && layout[i] === 'ps' && (i - (i < NVL_ROWS.lowerCompute ? 0 : NVL_ROWS.topShelfFirst)) % 2 === 1;
   const TEX = { compute: trayTex('compute', model.accel.id), switch: trayTex('switch', model.accel.id), ps: trayTex('ps'), mgmt: trayTex('mgmt'), blank: trayTex('blank') };
   const PULLED = NVL_PULLED, SWITCH_PULLED = NVL_SWITCH_PULLED, TOP_SHELF = NVL_ROWS.topShelf;   // trays pulled out for view
   const trayY = i => nvlTrayY(i, model.accel.id), rowH = i => nvlRowH(i, model.accel.id);
@@ -758,14 +765,19 @@ function buildNVL({ quality, model, state }) {
   const FEED = { z: ZB + 0.055, inletZ: ZF - 0.07 - DEPTH.ps - 0.006,
     A: { bz: -0.25, tapX: -0.12, x: -feedX, shelves: [0, 1, NVL_ROWS.topShelfFirst, NVL_ROWS.topShelfFirst + 1] },
     B: { bz: 0.25, tapX: 0.12, x: feedX, shelves: [2, 3, NVL_ROWS.topShelf - 1, NVL_ROWS.topShelf] } };
-  const feedPath = f => [[f.tapX, TAP.glandY, f.bz], [f.tapX, H + 0.03, f.bz], [f.tapX, H + 0.03, FEED.z], [f.x, H + 0.03, FEED.z], [f.x, trayY(Math.min(...f.shelves)), FEED.z]];
+  // The cord's corner points: down from the tap's grip to the roof, along the roof (on its cleats' pads, 3 mm over the top
+  // cap) straight to the gland over the rear cable space, and down that space to its lowest shelf. The corners are
+  // rounded at FEED_BEND when drawn and when the current's motion is laid on them (feedRoute).
+  const ROOF_RUN = H + 0.034, FEED_BEND = 0.03;
+  const feedPath = f => [[f.tapX, TAP.glandY, f.bz], [f.tapX, ROOF_RUN, f.bz], [f.x, ROOF_RUN, FEED.z], [f.x, trayY(Math.min(...f.shelves)), FEED.z]];
+  const feedRoute = f => managedRoute(feedPath(f), FEED_BEND);
   scene.userData.rackFeeds = [FEED.A, FEED.B].map(f => ({ path: feedPath(f), whips: f.shelves.map(r => [[f.x, trayY(r), FEED.z], [f.x, trayY(r), FEED.inletZ]]) }));
   const kinds = {};
   layout.forEach((k, i) => (kinds[k] = kinds[k] || []).push(i));
   const trayW = 0.44, trayD = DEPTH.compute;
   // 1U trays at 43.6 mm (Lenovo LP2357) in the 44.45 mm pitch; Vera Rubin's 110 kW shelves are 3RU, two LAYOUT rows each
   for (const [k, idxs] of Object.entries(kinds)) {
-    const shelf3 = rubin && k === 'ps', items = idxs.filter(i => i !== PULLED && i !== SWITCH_PULLED && !(shelf3 && i % 2));
+    const shelf3 = rubin && k === 'ps', items = idxs.filter(i => i !== PULLED && i !== SWITCH_PULLED && !shelfUpper(i));
     const front = new THREE.MeshStandardMaterial({ map: shelf3 ? trayTex('ps3', model.accel.id) : TEX[k], roughness: 0.5, metalness: 0.35 });
     const side = new THREE.MeshStandardMaterial({ color: k === 'ps' ? 0x24272b : 0x434a53, roughness: 0.5, metalness: 0.5 });
     const h = shelf3 ? 3 * U * 0.98 : U * 0.98, d = DEPTH[k];
@@ -775,7 +787,8 @@ function buildNVL({ quality, model, state }) {
   }
   // The free units (NVIDIA's rack figure): a 1U brush-strip cable manager over the management switches and blanking above it,
   // and one blanking panel in each single free unit under and over the compute block and under the management switches
-  blanking(scene, N, trayY(NVL_ROWS.mgmt + 1) - U / 2, U_FLOOR + UNITS * U, ZF - 0.07 + 0.001, trayW);
+  // (from the unit above the upper switch: until 12/03/2026 the manager was drawn one unit low, over that switch's face)
+  blanking(scene, N, trayY(NVL_ROWS.mgmt + 2) - U / 2, U_FLOOR + UNITS * U, ZF - 0.07 + 0.001, trayW);
   const gapRows = rubin ? [trayY(NVL_ROWS.lowerCompute) - U, trayY(NVL_ROWS.lastCompute) + U]
     : [trayY(NVL_ROWS.lowerCompute) - U, trayY(NVL_ROWS.lastCompute) + U, trayY(NVL_ROWS.mgmt) - U];
   const BLANK = new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.7, metalness: 0.2 }); BLANK.name = 'Snap-in blanking panel steel';
@@ -806,8 +819,8 @@ function buildNVL({ quality, model, state }) {
   // tray ears, and a proud handle nub on every real tray so the front reads as serviceable hardware, not a picture
   layout.forEach((k, i) => {
     if (i === PULLED || i === SWITCH_PULLED) return;
-    if (k === 'mgmt') { mgmtHardware(N, trayY(i), ZF - 0.07, !quality.mobile, i); return; }
-    if (rubin && k === 'ps' && i % 2) return;                                     // the upper half of a 3RU shelf
+    if (k === 'mgmt') { mgmtHardware(N, trayY(i), ZF - 0.07, !quality.mobile, i, { leads: false }); return; }
+    if (shelfUpper(i)) return;                                                    // the upper half of a 3RU shelf
     const y = rubin && k === 'ps' ? trayY(i) + rowH(i) / 2 : trayY(i), h = rubin && k === 'ps' ? 3 : 1;
     serviceFace(N, y, ZF - 0.07, !quality.mobile, k, rubin);
     N.box(0.03, U * 0.9 * h, 0.01, MAT.galv, -0.245, y, ZF - 0.065); N.box(0.03, U * 0.9 * h, 0.01, MAT.galv, 0.245, y, ZF - 0.065);
@@ -858,9 +871,10 @@ function buildNVL({ quality, model, state }) {
     // ...out through the tray's rear connector, back through its own empty slot (the tray is pulled for inspection)
     // and into the cable cartridge behind it: GB ASICs to the inner cartridges, Rubin's front pair to the outer ones
     const cart=Math.sign(x)*(rubin&&z>0?outerCart:innerCart),face=ZB+.08-.067;
-    const r0 = swRear + .05;
-    dataFlows.push(flow([[x,sy+.002,sz+z],[x,yb,sz+z-.05],[x,yb,r0],[cart,yb,r0-.07],[cart,yb,face]],'nvl',
-      {count:8,speed:.55,size:.006,trailR:.002,audit:{within:[[x-.04,yb-.02,r0-.04,x+.04,yb+.02,r0+.04],[cart-.04,sy-.03,face-.013,cart+.04,sy+.03,RZ+.025]],why:'through the tray rear NVLink connector, then its own slot connector and cartridge'}}));
+    // (the tray's rear blind-mate module, rack-inspection-detail.py: 46 mm wide at the cartridge's x, 42 mm deep at the rear edge)
+    const r0 = swRear + .1;
+    dataFlows.push(flow([[x,sy+.002,sz+z],[x,yb,sz+z-.05],[x,yb,r0],[cart,yb,swRear+.05],[cart,yb,face]],'nvl',
+      {count:8,speed:.55,size:.006,trailR:.002,audit:{within:[[cart-.03,yb-.02,swRear-.01,cart+.03,yb+.03,swRear+.05],[cart-.04,sy-.03,face-.013,cart+.04,sy+.03,RZ+.025]],why:'through the tray rear NVLink connector, then its own slot connector and cartridge'}}));
   });
   // Gold removal handles as bent rod (ServeTheHome: the gold features on the
   // NVLink switch shelves are handles), not full-width trim slabs.
@@ -891,7 +905,7 @@ function buildNVL({ quality, model, state }) {
     for (let y = bbBot + 0.1; y < bbTop - 0.05; y += 0.25) N.box(0.08, 0.012, 0.016, MAT.darkSteel, 0, y, bbRear + 0.012);   // clamp straps
   }
   layout.forEach((k, i) => {
-    if (rubin && k === 'ps' && i % 2) return;
+    if (shelfUpper(i)) return;
     const y = rubin && k === 'ps' ? trayY(i) + rowH(i) / 2 : trayY(i);
     // the management switch is shallower: its DC lead runs back from its rear to the clip on the bar
     if (k === 'mgmt') N.box(0.03, 0.02, DEPTH.compute - DEPTH.mgmt, MAT.copper, 0, y - U * 0.2, bbZ + 0.06 + (DEPTH.compute - DEPTH.mgmt) / 2);
@@ -932,12 +946,13 @@ function buildNVL({ quality, model, state }) {
       N.cyl(0.0065, 0.012, MAT.galv, x, y + dir * 0.013, cartC, 12);
     }
   });
-  // Blind-mate connector housings bridge the tray rear and the cartridge face.
+  // Blind-mate connector housings bridge the tray rear and the cartridge face (its front is at RZ - 0.03; the housings
+  // stopped 12 mm short of it until 12/03/2026).
   layout.forEach((k, i) => {
     if (k !== 'compute' && k !== 'switch') return;
     const y = trayY(i);
     cartX.forEach(cx => {
-      N.box(0.044, U * 0.5, 0.016, MAT.darkSteel, cx, y, RZ - 0.01);
+      N.box(0.044, U * 0.5, 0.029, MAT.darkSteel, cx, y, RZ - 0.0165);
       N.box(0.036, 0.002, 0.012, CONTACT, cx, y + U * 0.25 + 0.001, RZ - 0.01);
     });
   });
@@ -947,7 +962,7 @@ function buildNVL({ quality, model, state }) {
   // Busbar: a tin-plated contact land on each bar where every tray's clip grabs it.
   const TIN = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.42, metalness: 0.9 }); TIN.name = 'Busbar tin-plated contact';
   layout.forEach((k, i) => {
-    if (rubin && k === 'ps' && i % 2) return;
+    if (shelfUpper(i)) return;
     for (const dx of [-0.018, 0.018]) N.box(0.0236, U * 0.45, 0.012, TIN, dx, rubin && k === 'ps' ? trayY(i) + rowH(i) / 2 : trayY(i), bbRear + 0.004);
   });
   // Coolant manifolds on either side of the rear (ServeTheHome/LITEON OCP 2024),
@@ -1006,6 +1021,12 @@ function buildNVL({ quality, model, state }) {
   scene.userData.rackPlan = { frontZ: ZF, rearZ: ZB, depth: D, cartridgeX: cartX, cartridgeZ: cartC, busbarZ: bbZ, manifoldX: mX, manifoldZ: mZ, nozzleX,
     coolantFeed: 'top', hoses: mX.map(x => ({ x: hoseX(x), top: H + 0.03 })), roofY: H, trayRearZ: RZ, shelfRearZ: ZF - 0.07 - DEPTH.ps, depths: DEPTH, representative: true,
     shelves: layout.filter(k => k === 'ps').length / (rubin ? 2 : 1), shelfRU: rubin ? 3 : 1, trayHalfWidth: trayW / 2,
+    // the elevation as drawn: each shelf's lowest row and its span, the management switches and the cable manager over them, the
+    // champagne frame's top bar the management leads pass (GB), the connector housings, the side panel
+    width: W, shelfSpans: layout.map((k, i) => i).filter(i => layout[i] === 'ps' && !shelfUpper(i)).map(i => ({ row: i, y0: trayY(i) - rowH(i) / 2, y1: trayY(i) - rowH(i) / 2 + (rubin ? 3 : 1) * U })),
+    mgmtY: [trayY(NVL_ROWS.mgmt), trayY(NVL_ROWS.mgmt + 1)], cableManagerY: trayY(NVL_ROWS.mgmt + 2),
+    frameBar: rubin ? null : { z0: ZF - 0.07 + 0.02, z1: ZF - 0.07 + 0.04, y0: trayY(NVL_ROWS.mgmt + 1) + U * 0.75 - 0.018, y1: trayY(NVL_ROWS.mgmt + 1) + U * 0.75, halfWidth: 0.235 },
+    housingZ: [RZ - 0.031, RZ - 0.002], cartridgeFrontZ: cartC + cartD / 2, sidePanelX: [-X + 0.004, -X + 0.008],
     // boxes as [x0, z0, x1, z1] in plan, for the collision rule: the right-hand rear corner post, rear rail and manifold
     rearCorner: { post: [X - 0.02 - 0.0175, ZB + 0.03 - 0.0175, X - 0.02 + 0.0175, ZB + 0.03 + 0.0175], rail: [0.227 - 0.004, RZ - 0.006, 0.227 + 0.004, RZ + 0.006],
       manifold: [mX[1] - 0.0225, mZ - 0.024, mX[1] + 0.0225, mZ + 0.024], cartridge: [outerCart - CART_HALF, cartC - cartD / 2, outerCart + CART_HALF, cartC + cartD / 2] } };
@@ -1017,20 +1038,60 @@ function buildNVL({ quality, model, state }) {
   const stripe = glowMat(feedV === 'hvdc' ? '#d8f04a' : '#ff8a3d', 0.9);
   busway(scene, S, N, [FEED.A.tapX], stripe, H, { bz: FEED.A.bz, labels: ['A'], grommets: false });
   busway(scene, S, N, [FEED.B.tapX], stripe, H, { bz: FEED.B.bz, labels: ['B'], grommets: false });
-  // Each cord drops from its tap to the roof, is dressed along the roof to a brush grommet over the rear cable
-  // space, and runs down that space (between the bus bar and the cable cartridges, behind the trays) with a short
-  // whip into the rear inlet of each of its four shelves: A feeds shelves 0-1 and 31-32, B shelves 2-3 and 33-34
+  // Each cord drops from its tap to the roof, is dressed along the roof in saddle cleats to a gland plate and brush
+  // grommet over the rear cable space, and runs down that space (between the cable cartridges, behind the trays) with a
+  // short whip into the rear inlet of each of its four shelves: A feeds shelves 0-1 and 31-32, B shelves 2-3 and 33-34
   // (N+N, as drawn). Nothing crosses a tray.
+  // The cord is one round tube with bent corners (it was eight-sided struts that met at square corners), and it has ends
+  // (12/03/2026, after the Unreal build's feed kit): each whip leaves the cord through a moulded tee and ends in a round
+  // plug with a coupling ring, on a flanged inlet with four screws on the shelf's rear. Where the shelves end close to
+  // the cord (Vera Rubin: 33 mm) the plug is the short form, without tee branch, gland nut and boot. Cleats, gland plate,
+  // tees, plugs and inlets are representative, not a named product (ASSUMPTIONS 'busway-tapoff-hardware').
   const CORD = MAT.black.clone(); CORD.name = 'Rack feed cable';
+  const CORD_R = 0.012, WHIP_R = 0.009, shelfRear = ZF - 0.07 - DEPTH.ps;
+  // a tube through the route's own points (one ring at each: straight runs cost two rings, a corner nine)
+  const cordTube = (route, r, sides) => {
+    const v = route.map(p => new THREE.Vector3(...p)), n = v.length - 1, c = new THREE.Curve();
+    c.getPoint = (t, target = new THREE.Vector3()) => { const u = t * n, k = Math.min(n - 1, Math.floor(u)); return target.lerpVectors(v[k], v[k + 1], u - k); };
+    c.getPointAt = c.getPoint;
+    c.getTangentAt = (t, target = new THREE.Vector3()) => { const k = Math.round(t * n); return target.subVectors(v[Math.min(n, k + 1)], v[Math.max(0, k - 1)]).normalize(); };
+    N.addM(new THREE.TubeGeometry(c, n, r, sides, false), CORD, new THREE.Matrix4());
+  };
   for (const f of [FEED.A, FEED.B]) {
     const path = feedPath(f);
-    for (let k = 1; k < path.length; k++) N.strut(path[k - 1], path[k], 0.012, CORD, 8);
+    f.cleats = [];
+    cordTube(feedRoute(f), CORD_R, quality.mobile ? 8 : 12);
+    // roof entry: a gland plate with four screws round the brush grommet
+    N.box(0.076, 0.002, 0.076, MAT.galv, f.x, H + 0.02, FEED.z);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) N.cyl(0.0035, 0.0025, MAT.darkSteel, f.x + sx * 0.03, H + 0.0222, FEED.z + sz * 0.03, 8);
     N.cyl(0.03, 0.01, GLAND, f.x, H + 0.018, FEED.z, 16); N.cyl(0.022, 0.012, MAT.black, f.x, H + 0.02, FEED.z, 16);   // brush grommet
+    // saddle cleats along the roof run: a strap round the cord on a pad with two screws
+    const a = new THREE.Vector3(...path[1]), run = new THREE.Vector3(...path[2]).sub(a), len = run.length(), nc = Math.max(1, Math.round((len - 0.1) / 0.2) + 1);
+    run.normalize();
+    for (let k = 0; k < nc; k++) {
+      const c = a.clone().addScaledVector(run, nc > 1 ? 0.06 + k * (len - 0.12) / (nc - 1) : len / 2);
+      N.strut(c.clone().addScaledVector(run, -0.006).toArray(), c.clone().addScaledVector(run, 0.006).toArray(), 0.0148, MAT.galv, 12);
+      N.box(0.058, 0.003, 0.014, MAT.galv, c.x, H + 0.0205, c.z);
+      f.cleats.push([c.x - 0.02, H, c.z - 0.02, c.x + 0.02, H + 0.06, c.z + 0.02]);
+      for (const sx of [-1, 1]) N.cyl(0.0032, 0.002, MAT.darkSteel, c.x + sx * 0.023, H + 0.023, c.z, 8);
+    }
+    const long = shelfRear - (FEED.z + CORD_R) > 0.08;
     for (const r of f.shelves) {
-      N.strut([f.x, trayY(r), FEED.z], [f.x, trayY(r), FEED.inletZ - 0.008], 0.009, CORD, 8);
-      N.box(0.03, U * 0.55, 0.016, MAT.darkSteel, f.x, trayY(r), FEED.inletZ);                               // shelf AC inlet
+      const y = trayY(r);
+      N.cyl(0.0155, 0.04, CORD, f.x, y, FEED.z, 12);                                                          // moulded tee on the cord (the cord's own compound)
+      if (long) N.cylZ(0.0115, 0.022, CORD, f.x, y, FEED.z + 0.02, 12);
+      N.strut([f.x, y, FEED.z], [f.x, y, shelfRear - 0.022], WHIP_R, CORD, 10);                                // whip
+      // the shelf's inlet: a flange with four screws and a shroud on its rear face
+      N.box(0.036, 0.036, 0.003, MAT.galv, f.x, y, shelfRear - 0.0015);
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) N.cylZ(0.0022, 0.0016, MAT.darkSteel, f.x + sx * 0.0145, y + sy * 0.0145, shelfRear - 0.0036, 8);
+      N.cylZ(0.015, 0.011, MAT.darkSteel, f.x, y, shelfRear - 0.0085, 16);
+      // the whip's plug, seated on it: coupling ring, moulded body, and on the long form a gland nut and a boot
+      N.cylZ(0.0165, 0.01, MAT.nickel, f.x, y, shelfRear - 0.016, 16);
+      N.cylZ(0.014, long ? 0.018 : 0.01, CORD, f.x, y, shelfRear - 0.021 - (long ? 0.009 : 0.005), 16);
+      if (long) { N.cylZ(0.0128, 0.007, MAT.darkSteel, f.x, y, shelfRear - 0.0425, 6); N.cylZ(0.011, 0.022, CORD, f.x, y, shelfRear - 0.057, 12); }
     }
   }
+  scene.userData.rackFeeds.forEach((r, i) => Object.assign(r, { bend: FEED_BEND, cleats: [FEED.A, FEED.B][i].cleats.length, shelfRearZ: shelfRear }));
 
   // ---------- data: scale-out fiber up the front, runway overhead along the row (as in the hall) ----------
   const fx = 0.27, fz = ZF - 0.03, RW = ROW_RUNWAY;
@@ -1053,9 +1114,10 @@ function buildNVL({ quality, model, state }) {
   // ---------- flows ----------
   // the feeds ride inside their drawn cables: down from the tap, along the roof, down the rear cable space, into a shelf
   for (const f of [FEED.A, FEED.B]) {
-    flows.push(flow(feedPath(f), feedV, { count: 14, speed: 0.35, size: 0.012, trailR: 0.004,
-      audit: { within: [[f.x - 0.03, H - 0.06, FEED.z - 0.03, f.x + 0.03, H + 0.045, FEED.z + 0.03]], why: 'through the roof at its brush grommet' } }));
-    for (const r of [f.shelves[1], f.shelves.at(-1)]) flows.push(flow([[f.x, trayY(r), FEED.z], [f.x, trayY(r), FEED.inletZ]], feedV, { count: 2, speed: 0.15, size: 0.008, trail: false }));
+    flows.push(flow(feedRoute(f), feedV, { count: 14, speed: 0.35, size: 0.012, trailR: 0.004,
+      audit: { within: [[f.x - 0.04, H - 0.06, FEED.z - 0.04, f.x + 0.04, H + 0.05, FEED.z + 0.04], ...f.cleats], why: 'through its roof cleats’ straps and the roof at its gland plate and brush grommet' } }));
+    for (const r of [f.shelves[1], f.shelves.at(-1)]) flows.push(flow([[f.x, trayY(r), FEED.z], [f.x, trayY(r), FEED.inletZ]], feedV, { count: 2, speed: 0.15, size: 0.008, trail: false,
+      audit: { within: [[f.x - 0.02, trayY(r) - 0.02, FEED.inletZ - 0.07, f.x + 0.02, trayY(r) + 0.02, FEED.inletZ + 0.01]], why: 'inside the whip’s plug, seated on the shelf’s inlet' } }));
   }
   // DC: from shelves onto the busbar, up and down the bar
   // Close rear views sit at the pulse screen-size ceiling, so these rails are
@@ -1138,7 +1200,7 @@ function buildNVL({ quality, model, state }) {
   const trayW_ = { compute: (R_.dcBusKW - A_.scaleupKW - A_.busbarKW) * 1000 / 18, switch: A_.scaleupKW * 1000 / 9, ps: R_.convKW * 1000 / 8 };
   const PART = { compute: 'compute', switch: 'nvswitch', ps: 'shelves' };
   layout.forEach((k, i) => {
-    if (!trayW_[k] || i === PULLED || i === SWITCH_PULLED || (rubin && k === 'ps' && i % 2)) return;
+    if (!trayW_[k] || i === PULLED || i === SWITCH_PULLED || shelfUpper(i)) return;
     const shelf3 = rubin && k === 'ps';
     PD.push({ id: `${k}-${i}`, part: PART[k], watts: shelf3 ? 2 * trayW_[k] : trayW_[k], at: [0, shelf3 ? trayY(i) + rowH(i) / 2 : trayY(i), ZF - 0.07 + 0.004], size: [trayW, (shelf3 ? 3 : 1) * U * 0.9], normal: [0, 0, 1], margin: 0.008, fill: 0.04 });
   });
