@@ -265,3 +265,7 @@ stops at the same place on the untouched audit base (ebc500d).
 Left from the Unreal build's added parts, not drawn here: the building above the hall's cutaway, the storage and
 management racks' relief fronts, rear doors and tops, the door dampers, floor guides and notice plates, and the
 finer detail of section 3's list. The GPU package still opens apart.
+
+Hall frame time with sections 8 and 11 in (12/03, 11 PM, `HALL_ONLY=1 tools/perf.mjs desktop`, the machine outside a
+slow spell): all nine cases pass the 16.7 ms p95 limit; medians 8.5 to 11.7 ms, p95 10.4 to 15.4 ms; GB200 power
+1,082 draw calls (1,071 before the support racks' feed, the pod headers and the chassis).
