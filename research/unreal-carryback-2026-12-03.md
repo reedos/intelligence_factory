@@ -387,3 +387,16 @@ About this PC's "slow spells" (sections 1, 6, 15): I had no cause for them. Two 
 machine: other projects' video renders (Remotion with headless Chrome, GPU and four to seven cores while they run),
 and a probe script of my own from 11/30 (`ship_probe.sh`, `web_probe.py`) that had been stuck using one core for four
 days, which I stopped. Neither is shown to explain the earlier spells.
+
+## 19. Rack coolant stubs a tray can meet nose-on (12/03/2026, 11:50 PM)
+
+The Unreal rack review's row R6 (`rack-site-source.md` 3.7), and a Vera Rubin fault found here.
+
+| Rack | Before | Now |
+|---|---|---|
+| GB200, GB300 | one rigid stub from each coupler diagonally (31 degrees) to the tray's nozzle | across to the nozzle's line, then straight into the nozzle: the last 38 mm is square to the tray's rear |
+| Vera Rubin | its 0.9 m trays end behind the couplers' mouths, so each stub ran sideways at z -0.403 into the tray's side, 32 mm ahead of the tray's rear, and stopped 21 mm short of the nozzle block | the couplers face inward from the manifold's side, 20 mm behind the tray's rear plane, and the stub turns forward into the nozzle (2 mm clear of the rear rail, 12 mm of the outer cartridge) |
+
+`rack.js` stubPath; the twelve coolant flows that ride the stubs follow the same points. Three rack models rebuilt
+(`?v=r17`). 1,834 tests (the stub test in `rack-tray-match.test.ts` unchanged), rack flow gate 0 findings.
+Looked at in stills from inside the rear only; the forward turn is hidden behind the manifold from most views.

@@ -991,18 +991,33 @@ function buildNVL({ quality, model, state }) {
     for (const y of [mBot + 0.06, mTop - 0.14]) N.box(0.0475, 0.018, 0.0505, band, x, y, mZ);                  // colored identification bands
     for (let y = mBot + 0.12; y < mTop - 0.05; y += 0.5) N.box(0.016, 0.022, 0.026, MAT.darkSteel, x + out * 0.0225, y, mZ - 0.026);  // mounting bracket to the corner post behind
   });
+  // a manifold stub's corner points: from the manifold, across to the nozzle's line, into the tray's nozzle
+  const stubInward = RZ - 0.005 < mZ + 0.057;
+  const stubPath = (side, y) => stubInward
+    ? [[mX[side], y, RZ - 0.02], [nozzleX[side], y, RZ - 0.02], [nozzleX[side], y, RZ + 0.003]]
+    : [[mX[side], y, mZ + 0.057], [nozzleX[side], y, RZ - 0.035], [nozzleX[side], y, RZ + 0.003]];
   layout.forEach((k, i) => {
     if (k !== 'compute' && k !== 'switch') return;
     const y = trayY(i);
     mX.forEach((x, side) => {
       const band = side ? MAT.pipeRed : MAT.pipeBlue;
-      N.cylZ(0.008, 0.03, STAINLESS, x, y, mZ + 0.04, 12);            // coupler body
-      N.cylZ(0.0105, 0.012, KNURL, x, y, mZ + 0.046, 12);              // knurled sleeve
-      N.cylZ(0.0112, 0.003, COLLAR, x, y, mZ + 0.054, 12);             // latch ring
-      N.cylZ(0.0118, 0.009, band, x, y, mZ + 0.033, 12);               // anodized color band
-      // rigid stub to the tray's blind-mate nozzle: the tray's own rear coupling (tray.js NVL_REAR.manifoldX, tray-rubin.js RUBIN_REAR)
-      // a rigid stub forward to the tray's rear quick disconnect (the 766 mm trays end 134 mm ahead of the manifold on GB200/GB300)
-      N.strut([x, y, mZ + 0.057], [nozzleX[side], y, Math.max(mZ + 0.057, RZ - 0.005)], 0.0045, STAINLESS, 8);
+      // The coupler, and a rigid stub to the tray's blind-mate nozzle: the tray's own rear coupling (tray.js NVL_REAR.manifoldX,
+      // tray-rubin.js RUBIN_REAR). The stub ends square to the tray's rear, so a tray pushed home meets it nose-on
+      // (12/03/2026; stubPath). Where the trays end ahead of the manifold (GB200/GB300: 134 mm) the coupler faces forward and
+      // the stub runs across to the nozzle's line, then straight in; it was one diagonal. Where they end behind the coupler's
+      // mouth (Vera Rubin's 0.9 m trays) the coupler faces inward, behind the tray's rear plane, and the stub turns forward:
+      // there it ran sideways into the tray's side, 32 mm ahead of its rear.
+      const [a, knee, nose] = stubPath(side, y), s = Math.sign(x);
+      if (stubInward) {
+        N.cylX(0.008, 0.03, STAINLESS, x - s * 0.0375, y, a[2], 12); N.cylX(0.0105, 0.012, KNURL, x - s * 0.0435, y, a[2], 12);
+        N.cylX(0.0112, 0.003, COLLAR, x - s * 0.0515, y, a[2], 12); N.cylX(0.0118, 0.009, band, x - s * 0.0305, y, a[2], 12);
+      } else {
+        N.cylZ(0.008, 0.03, STAINLESS, x, y, mZ + 0.04, 12);            // coupler body
+        N.cylZ(0.0105, 0.012, KNURL, x, y, mZ + 0.046, 12);              // knurled sleeve
+        N.cylZ(0.0112, 0.003, COLLAR, x, y, mZ + 0.054, 12);             // latch ring
+        N.cylZ(0.0118, 0.009, band, x, y, mZ + 0.033, 12);               // anodized color band
+      }
+      N.strut(a, knee, 0.0045, STAINLESS, 8); N.strut(knee, nose, 0.0045, STAINLESS, 8);
       N.box(0.012, 0.012, 0.016, MAT.darkSteel, nozzleX[side], y, RZ + 0.003);
     });
   });
@@ -1147,8 +1162,8 @@ function buildNVL({ quality, model, state }) {
   heatFlows.push(water(flow([[hoseX(mX[0]), H + 0.1, mZ], [hoseX(mX[0]), mTop + 0.16, mZ], [mIn[0], bbTop + 0.05, mFz], [mIn[0], bbBot - 0.1, mFz]], 'cool', { count: 34, speed: 0.3, size: 0.011, k: 2.4, trailR: 0.005, trailK: 0.45 })));
   heatFlows.push(water(flow([[mIn[1], bbBot - 0.1, mFz], [mIn[1], bbTop + 0.05, mFz], [hoseX(mX[1]), mTop + 0.16, mZ], [hoseX(mX[1]), H + 0.1, mZ]], 'warm', { count: 34, speed: 0.3, size: 0.011, k: 2.4, trailR: 0.005, trailK: 0.45 })));
   [5, 10, 15, 19, 23, 28].forEach(i => {
-    heatFlows.push(water(flow([[mX[0], trayY(i), mZ + 0.06], [nozzleX[0], trayY(i), RZ + 0.08], [-0.1, trayY(i), 0]], 'cool', { count: 3, speed: 0.25, size: 0.016, k: 2.6, trail: false })));
-    heatFlows.push(water(flow([[0.1, trayY(i), 0], [nozzleX[1], trayY(i), RZ + 0.08], [mX[1], trayY(i), mZ + 0.06]], 'warm', { count: 3, speed: 0.25, size: 0.016, k: 2.6, trail: false })));
+    heatFlows.push(water(flow([...stubPath(0, trayY(i)), [nozzleX[0], trayY(i), RZ + 0.08], [-0.1, trayY(i), 0]], 'cool', { count: 3, speed: 0.25, size: 0.016, k: 2.6, trail: false })));
+    heatFlows.push(water(flow([[0.1, trayY(i), 0], [nozzleX[1], trayY(i), RZ + 0.08], ...stubPath(1, trayY(i)).reverse()], 'warm', { count: 3, speed: 0.25, size: 0.016, k: 2.6, trail: false })));
   });
   // the air share: power shelves, switches, optics exhaust out the back
   const airRow = [1, 7, 13, 17, 21, 26, 33];
