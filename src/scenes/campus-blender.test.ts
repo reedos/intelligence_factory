@@ -143,6 +143,10 @@ describe('authored Blender campus replaces geometry without changing the enginee
 describe('hall support equipment synchronization',()=>{
  it('keeps four storage and two control racks distinct from GPU racks and exposes fire inspection',()=>{
   expect(builtHall.scene.userData.supportRacks).toEqual({storage:4,control:2,representative:true});
+  // every storage and management rack has a feed (12/03/2026: they had none): one cord from the busway over its rear quarter to its roof
+  {const P=builtHall.scene.userData.supportRackPower,drops=builtHall.scene.userData.networkPowerFeeds.filter((f:any)=>f.kind==='service-drop');
+   expect(P.racks).toBe(6);expect(drops).toHaveLength(6);
+   for(const d of drops){expect(d.points[0][1]).toBe(3.5);expect(d.points[1][1]).toBe(2.3);expect(d.points[0][2]).toBeCloseTo(P.busZ,9);expect(d.points[1][0]).toBe(d.points[0][0]);}}
   expect(builtHall.scene.getObjectByName('Storage rack faces').count).toBe(4);
   expect(builtHall.scene.getObjectByName('Control rack faces').count).toBe(2);
   expect(builtHall.dataHotspots.storage).toBeDefined();expect(builtHall.dataHotspots.control).toBeDefined();

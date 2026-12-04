@@ -193,3 +193,23 @@ diagonally to the tray nozzles; the DGX H100 rack's five patch leads still end b
 plug detail; no rear bezel or hood.
 
 Stills (`research/unreal-carryback-review/`): `rack_before_*`, `rack_after_*`.
+
+## 8. The hall: four more faults from the Unreal build's notes (12/03/2026, night)
+
+Sources: `if_unreal_59\Docs\handoff\WEBSITE-hall-optics-colours.md` and `WEBSITE-hall-support-racks.md` (requests the
+Unreal session wrote for this branch on 11/14 and 11/19; none had been acted on).
+
+| Part | Before | Now | File |
+|---|---|---|---|
+| Single-mode modules' pull tabs | black | yellow (`Single-mode pull tab (yellow)`, NVIDIA's marking for 2xDR4, DR4 and 2xFR4), a material apart from the co-packaged-optics chassis' black pull handles; the multimode pair keeps its tan tabs | `hall.js` smTabMat |
+| Storage and management racks (six) | no power feed | the spine racks' busway carries on east and turns over their rear quarter; a tap-off and a cord to each roof, with its current drawn as one lane flow | `hall.js` svcBusZ, `supportRackPower` |
+| Containment doors' bottom rail | drawn from y 0.02 under a floor whose top is at 0.15: 3 cm showed | stands on the floor (0.15 to 0.31) | `hall.js` FLOOR_TOP |
+| "POD 0x" sign | at 2.12, 5 cm out: through the door hangers and over the leaves' top rails | on a header panel standing on the door track (2.31 to 2.64) | `hall.js` |
+| Cooling unit cabinet | front and rear louvres 2 to 3 mm off their recess plates, the plates 2 to 3 mm off the door and the body, side seams 2 mm off the body | each on its surface | `build-hall-finish.py` cdu(), `hall-finish.glb` |
+
+Checks: 1,833 tests (the support racks' feed added to `campus-blender.test.ts`), typecheck, hall flow gate 0 findings
+on 9 scenarios. Left from those notes: the rack fiber drops still climb the outside of the door face; the compute
+racks' whips are plumb with nothing at the rack roof; one switch a group stands for all four storage racks' network;
+the racks, cooling units and door stiles still start at y 0 inside the slab.
+
+Stills: `hall_before_*`, `hall_after_*`.

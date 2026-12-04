@@ -68,14 +68,16 @@ def cdu(g,body,full_louvre):
   x=sx*.181
   box('Front door leaf',(x,1.18,.587),(.352,2.06,.012),body,g,.004)
   y0,y1=(.24,2.02) if full_louvre else (.24,1.08)
-  box('Louvre recess',(x,(y0+y1)/2,.5975),(.3,y1-y0,.003),powderDark,g,0)
+  # (recess plates on the leaf and the body, louvres on the recess, seams on the side: each stood 2 to 3 mm off its
+  # surface until 12/03/2026)
+  box('Louvre recess',(x,(y0+y1)/2,.5945),(.3,y1-y0,.003),powderDark,g,0)
   n=int((y1-y0)/.056)
-  for i in range(n):box('Formed door louvre',(x,y0+.03+i*.056,.606),(.29,.02,.008),body,g,0)
+  for i in range(n):box('Formed door louvre',(x,y0+.03+i*.056,.600),(.29,.02,.008),body,g,0)
   # rear service door: full-height louvres onto the hot aisle
-  box('Rear louvre recess',(x,1.13,-.5785),(.3,1.8,.003),powderDark,g,0)
-  for i in range(30):box('Rear door louvre',(x,.26+i*.06,-.586),(.29,.022,.008),body,g,0)
-  box('Side panel seam',(sx*.3835,1.18,.18),(.003,2.08,.006),powderDark,g,0)
-  box('Side panel seam',(sx*.3835,1.18,-.2),(.003,2.08,.006),powderDark,g,0)
+  box('Rear louvre recess',(x,1.13,-.5765),(.3,1.8,.003),powderDark,g,0)
+  for i in range(30):box('Rear door louvre',(x,.26+i*.06,-.582),(.29,.022,.008),body,g,0)
+  box('Side panel seam',(sx*.3812,1.18,.18),(.003,2.08,.006),powderDark,g,0)
+  box('Side panel seam',(sx*.3812,1.18,-.2),(.003,2.08,.006),powderDark,g,0)
  box('Centre astragal',(0,1.18,.595),(.018,2.02,.01),powderDark,g,0)
  # HMI at ~1.5 m on the right leaf
  box('HMI bezel',(.181,1.53,.603),(.25,.17,.012),powderDark,g,.004)

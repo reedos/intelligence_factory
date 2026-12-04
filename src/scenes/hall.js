@@ -153,7 +153,11 @@ export function build({ quality, model }) {
   // sources and, as of its August 2026 update, 5x power efficiency (up from an initial 3.5x); Broadcom Davisson
   // (Tomahawk 6 CPO) is 3.5 W per 800G port of optics.
   const moduleMetal = new THREE.MeshStandardMaterial({ color: 0xcfd3d8, roughness: 0.28, metalness: 0.85 });
-  const pullTabMat = new THREE.MeshStandardMaterial({ color: 0x101215, roughness: 0.55, metalness: 0.1 });
+  const pullTabMat = new THREE.MeshStandardMaterial({ color: 0x101215, roughness: 0.55, metalness: 0.1 }); pullTabMat.name = 'Laser module pull handle';
+  // NVIDIA marks its single-mode modules (2xDR4, DR4, 2xFR4) with a yellow pull tab, multimode with a tan one (the
+  // breakout's, hall-breakout.js); the tabs here were black until 12/03/2026. A material of its own, apart from the
+  // co-packaged-optics chassis' black pull handles.
+  const smTabMat = new THREE.MeshStandardMaterial({ color: 0xe0b020, roughness: 0.55, metalness: 0.05 }); smTabMat.name = 'Single-mode pull tab (yellow)';
   // Single-mode MPO-12/APC connector shells are green, the colour that marks the angled-polish connector; aqua is the
   // multimode jacket marking (hall-breakout.js, header: the published NVIDIA parts). Was aqua 0x2fb6c9, which read as
   // multimode on single-mode cords. The green is the one hall-breakout.js already uses for its APC shells.
@@ -188,7 +192,7 @@ export function build({ quality, model }) {
       N.box(OSFP.w, OSFP.h, .02, moduleMetal, x, y, faceZ + fs * .02);                           // OSFP module, ~18 mm proud
       const mm = tanTabs.has(`${cx}:${cz}:${ports.length}`);
       (mm ? mmLidLabels : lidLabels).push({ p: [x, y + OSFP.h / 2, faceZ + fs * .02], face: 'top', yaw: fs > 0 ? 0 : Math.PI });
-      if (!mm) N.box(.004, .0035, .03, pullTabMat, x, y - .0045, faceZ + fs * .027);   // pull tab (multimode modules carry a tan one)
+      if (!mm) N.box(.004, .0035, .03, smTabMat, x, y - .0045, faceZ + fs * .027);     // pull tab (multimode modules carry a tan one)
       ports.push({ point: [x, y, faceZ + fs * .03], f: fs, cx, i: ports.length, under: yb - .012 });
       portLedItems.push({ p: [x + .008, y + .0047, faceZ + fs * .0305], color: (r + c) % 3 ? '#5cf29a' : '#ffb347', rate: 0.35 + ((r * cols + c) * 0.37) % 1.2 });
     }
@@ -572,6 +576,7 @@ export function build({ quality, model }) {
   // hot aisle containment: glass roof and end doors per pod
   const containmentTrim = new THREE.MeshStandardMaterial({ color: 0x8799a6, roughness: .3, metalness: .72 });
   const glass = new THREE.MeshPhysicalMaterial({ color: 0xa8c4dd, roughness: 0.22, metalness: 0, ior: 1.5, specularIntensity: 1, envMapIntensity: 1.3, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
+  const FLOOR_TOP = 0.15;                                // the polished slab's top (S.slab above: -0.2 to 0.15)
   for (let p = 0; p < 3; p++) {
     const za = rowZs[p * 2], zb = rowZs[p * 2 + 1], zc = (za + zb) / 2, aisle = Math.abs(zb - za) - rackD;
     const roofM = new THREE.Mesh(new THREE.BoxGeometry(rowX1 - rowX0, 0.04, aisle), glass); roofM.position.set((rowX0 + rowX1) / 2, 2.35, zc); scene.add(roofM);
@@ -585,7 +590,7 @@ export function build({ quality, model }) {
       const out = x < rowX0 ? -1 : 1;
       for (const lz of [zc - aisle / 4, zc + aisle / 4]) {
         N.box(.045, .04, aisle / 2 - .07, MAT.alu, x + out * .004, 2.23, lz);
-        N.box(.045, .16, aisle / 2 - .07, MAT.alu, x + out * .004, .1, lz);
+        N.box(.045, .16, aisle / 2 - .07, MAT.alu, x + out * .004, FLOOR_TOP + .08, lz);   // bottom rail and kick plate, on the floor (it was drawn from 0.02: 3 cm of it showed)
         for (const e of [-1, 1]) N.box(.045, 2.1, .04, MAT.alu, x + out * .004, 1.16, lz + e * (aisle / 4 - .055));
       }
       N.box(.07, .05, aisle + .1, MAT.darkSteel, x + out * .07, 2.285, zc);                       // top track
@@ -600,7 +605,10 @@ export function build({ quality, model }) {
       g.fillText(`POD ${String(p + 1).padStart(2, '0')}`, w / 2, 42);
     });
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.25, .31), new THREE.MeshStandardMaterial({ map: signMap, roughness: .5 }));
-    sign.rotation.y = Math.PI / 2; sign.position.set(rowX1 + .05, 2.12, zc); scene.add(sign);
+    // on a header panel standing on the door track (the track's top is at 2.31, its front face 0.125 out from the row
+    // end). Until 12/03/2026 the sign hung at 2.12, 0.05 out: through the door hangers and over the leaves' top rails.
+    N.box(.012, .33, 1.27, MAT.darkSteel, rowX1 + .02 + .099, 2.475, zc);
+    sign.rotation.y = Math.PI / 2; sign.position.set(rowX1 + .02 + .1055, 2.475, zc); scene.add(sign);
   }
   // ---------- overhead busway: one run a side over every group of eight racks (10/30/2026 hardware audit) ----------
   // A run carries one group, 8 × 131 kW ≈ 1,540 A at 415 V (pf 0.95), inside a 1,600 A copper plug-in busway, drawn at
@@ -816,6 +824,20 @@ export function build({ quality, model }) {
     N.box(.6,.04,.3,runwayMat,it.x,4.3,svcZ);
   }
   pluggableFace(ctrlFirst.x, ctrlFirst.z, ctrlFirst.f, { forms: ['tor'], y0: 2.06 }); // small ToR management switch, representative
+  // Power to the storage and management racks (12/03/2026: they had none). The spine racks' busway carries on east past
+  // the comparison switch and turns to run over these six racks' rear quarter (as a compute row's A busway does); each
+  // rack takes one tap-off and one cord to its roof, as a spine rack does. Representative, like the other network feeds.
+  const svcBusZ = svcZ - HALL_PLAN.busRear, svcTurnX = storageX0 - .6, svcRacks = [...storageMx, ...controlMx];
+  networkPowerRoute([[lastSpineX, 3.5, spineBusZ], [svcTurnX, 3.5, spineBusZ], [svcTurnX, 3.5, svcBusZ], [svcRacks.at(-1).x, 3.5, svcBusZ]], .07, 'busway');
+  for (const x of [lastSpineX + 1.6, svcTurnX - .4, storageMx[1].x + SW / 2, controlMx[0].x - SW / 2 - svcGap / 2]) {   // trapeze hangers, as the rows' runs have
+    const hz = x > svcTurnX ? svcBusZ : spineBusZ;
+    for (const dz of [-.14, .14]) N.strut([x, 3.5 - .1, hz + dz], [x, WALL_H - .9, hz + dz], .008, MAT.galv, 6);
+    N.box(.04, .035, .34, MAT.galv, x, 3.5 - .1, hz);
+  }
+  svcRacks.forEach(it => { tapOff(it.x, svcBusZ, 'TAPOFF'); N.strut([it.x, 3.5, svcBusZ], [it.x, 2.3, svcBusZ], .018, busway, 6); networkFeeds.push({ kind: 'service-drop', points: [[it.x, 3.5, svcBusZ], [it.x, 2.3, svcBusZ]] }); });
+  { const drops = laneFlow(svcRacks.map(it => [[it.x, 3.5, svcBusZ], [it.x, 2.3, svcBusZ]]), itV, { spread: true, auditLanes: true, count: 4, speed: 1.5, size: .045, k: 2.1 });
+    drops.group.userData.networkPower = 'service-drop'; flows.push(drops); }
+  scene.userData.supportRackPower = { busZ: svcBusZ, racks: svcRacks.length, from: 'the spine racks’ busway' };
   // scale-out: a leaf-switch rack at the end of every row, a cross runway to the spine row
   const leafX = rowX1 + 0.45;
   rowZs.forEach((z, r) => {
