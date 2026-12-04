@@ -534,3 +534,7 @@ call to these views).
 
 The two temporary worktrees used for this (`intelligence_factory-main-perf`, `intelligence_factory-carryback-snap`)
 are removed and their dev servers stopped.
+
+The full suite at the tip (d26a1c3 plus notes), same quiet window, 1:30 AM, `tools/perf.mjs desktop`: no case over the
+limit on any level; slowest p95 9.1 ms (GB300 5 GW hall, data). Medians: campus 1.5 to 4.5 ms, hall 4.6 to 6.4, rack
+1.8 to 3.4 (the audit base read 5.4), tray 1.0 to 1.4, GPU package 0.8 to 1.1. Hall GB200 power 971 draw calls.
