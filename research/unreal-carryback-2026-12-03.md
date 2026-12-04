@@ -380,7 +380,7 @@ Same picture: stills of the rack and hall, old and new, differ only in the movin
 1,834 tests; the part-camera gate passes.
 
 Timing. A first pair at about 11:28 PM read 11.9 to 25.7 ms (before) and 7.1 to 22.0 ms (after) across the nine hall
-cases. Then, 11:42 to 11:55 PM, before and after alternately, twice (`HALL_ONLY=1 tools/perf.mjs desktop`, one attempt
+cases. Then, 11:41 to 11:45 PM, before and after alternately, twice (`HALL_ONLY=1 tools/perf.mjs desktop`, one attempt
 each), with a Worth Knowing video render running on this PC throughout (it started at 11:31 PM; seven to ten headless
 Chrome processes):
 
@@ -397,7 +397,7 @@ machine: other projects' video renders (Remotion with headless Chrome, GPU and f
 and a probe script of my own from 11/30 (`ship_probe.sh`, `web_probe.py`) that had been stuck using one core for four
 days, which I stopped. Neither is shown to explain the earlier spells.
 
-## 19. Rack coolant stubs a tray can meet nose-on (12/03/2026, 11:50 PM)
+## 19. Rack coolant stubs a tray can meet nose-on (12/03/2026, 11:40 PM)
 
 The Unreal rack review's row R6 (`rack-site-source.md` 3.7), and a Vera Rubin fault found here.
 
@@ -409,3 +409,7 @@ The Unreal rack review's row R6 (`rack-site-source.md` 3.7), and a Vera Rubin fa
 `rack.js` stubPath; the twelve coolant flows that ride the stubs follow the same points. Three rack models rebuilt
 (`?v=r17`). 1,834 tests (the stub test in `rack-tray-match.test.ts` unchanged), rack flow gate 0 findings.
 Looked at in stills from inside the rear only; the forward turn is hidden behind the manifold from most views.
+
+Times in this note: sections 12 to 19 first carried clock times I had guessed (as late as "12/04, 1:30 AM"); they were
+corrected on 12/03 and 12/04 from the commits' own timestamps and the measurement logs' file times. Sections 7 to 11
+say only "night" (their commits: 9:37 to 10:18 PM on 12/03).
