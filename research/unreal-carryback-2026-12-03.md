@@ -413,3 +413,23 @@ Looked at in stills from inside the rear only; the forward turn is hidden behind
 Times in this note: sections 12 to 19 first carried clock times I had guessed (as late as "12/04, 1:30 AM"); they were
 corrected on 12/03 and 12/04 from the commits' own timestamps and the measurement logs' file times. Sections 7 to 11
 say only "night" (their commits: 9:37 to 10:18 PM on 12/03).
+
+## 20. What the "slow spells" were (12/04/2026, 12:35 AM)
+
+Sections 1, 6, 15 and 18 speak of slow spells on this PC without a cause. The cause is, with fair confidence, another
+project's video renders on the same machine (Worth Knowing: Remotion with headless Chrome and ffmpeg; 30 to 39 such
+processes, about seven cores and 27 % of the GPU when sampled at 12:22 AM on 12/04). Evidence: the times that project
+wrote media files on 12/03 (file timestamps, ten-minute bins) against the hall readings here.
+
+| Hall reading here | When | That project's files written around then |
+|---|---|---|
+| fast (9.7 ms median, gate passed) | 5:54 PM | none between 4:40 and 6:20 PM |
+| slow (11 to 22 ms, gate failed) | about 6:20 to 7:00 PM | 52 files, 6:20 to 6:59 PM |
+| fast (8.5 to 11.7 ms, gate passed) | 10:18 PM | 19 files in 20 minutes, between bursts of 138 (9:10 PM) and 88 (10:40 PM) |
+| slow | about 10:55 PM | 88 at 10:40, 103 at 11:00 PM |
+| slow | 11:05 and 11:28 PM | 105 at 11:10, 50 at 11:20 PM |
+| slow | 11:41 to 11:45 PM | render seen running (started 11:31 PM); 93 files at 11:40 PM |
+
+Five readings out of five agree; it is a correlation from file times, not a controlled test. So the hall's standing on
+the 16.7 ms gate should be read from quiet moments only. A job is waiting for one to measure the untouched base
+(ebc500d) against this branch alternately; its result goes in section 21.
