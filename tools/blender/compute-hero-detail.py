@@ -68,13 +68,13 @@ def enhance(kind,accel,m,box,cylinder,p3,material):
                     # a 3RU 110 kW shelf spans two rows
                     if (i-(top_first if i>=top_first else 0))%2:continue
                     front_frame('Service tray machined bezel',0,ys[i]+LAY['rack']['pitch']*.75,.479,.444,3*.039+2*.0054,.0045,1,bezel['ps'])
-                    for x in [-.24,.24]:front_frame('Captive recessed latch',x,ys[i]+LAY['rack']['pitch']*.75,.490,.021,.029,.003,1,trim)
+                    for x in [-.2263,.2263]:front_frame('Captive recessed latch',x,ys[i]+LAY['rack']['pitch']*.75,.490,.021,.029,.003,1,trim)
                     continue
                 y=ys[i]
                 # NVLink switch trays keep a plain face with their gold pull handles (rack.js serviceFace): no pressed louvers,
                 # so up close they no longer read as the same grille as the compute trays.
                 front_frame('Service tray machined bezel',0,y,.479,.444,.039,.0045,1,bezel.get(layout[i],titanium))
-                for x in [-.24,.24]:
+                for x in [-.2263,.2263]:   # on the ears (EIA-310: their outer edge at 241.3 mm; rack.js EIA)
                     front_frame('Captive recessed latch',x,y,.490,.021,.029,.003,1,trim)
         else:
             # The three closed DGX H100 servers (rack-tray-layout.json h100; NVIDIA's "With a Bezel" figure): a thin painted rim

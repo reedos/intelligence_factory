@@ -188,6 +188,10 @@ export function build(opts) {
 // reflections with), our own key + rim to match, a little bloom and AO, and desktop depth of field on tour close-ups.
 const LOOK = { exposure: 1.0, bloom: 0.48, threshold: 1.3, ao: 0.14, env: 'studio', envIntensity: 0.4, dof: true };
 
+// EIA-310 (19-inch) front mounting: panels 482.6 mm wide, so an ear's outer edge is 241.3 mm from the center; the
+// mounting holes 465.1 mm apart. Until 12/03/2026 the NVL72 ears, their screws and the front rails stood at 245 to
+// 250 mm: a 520 mm panel, 4 mm a side too wide, with the hole pattern 51 mm outboard on the cabinet's folded edge.
+const EIA = { earX: 0.2413 - 0.015, holeX: 0.23255, railX: 0.2386, railW: 0.03 };
 function room(scene, quality, S, N, W, H, D, { rearRail = null, rails = null } = {}) {
   scene.background = new THREE.Color(0x0a0d13);
   scene.fog = new THREE.Fog(0x0a0d13, 3.4, 11.5);                                   // soft floor falloff into the dark stage
@@ -218,7 +222,7 @@ function room(scene, quality, S, N, W, H, D, { rearRail = null, rails = null } =
       N.box(rails.w, H - 0.2, 0.012, MAT.galv, x, H / 2, rails.rear + 0.0075);
     }
   } else {
-    for (const x of [-X + 0.05, X - 0.05]) N.box(0.012, H - 0.2, 0.012, MAT.galv, x, H / 2, ZF - 0.06);
+    for (const x of [-EIA.railX, EIA.railX]) N.box(EIA.railW, H - 0.2, 0.012, MAT.galv, x, H / 2, ZF - 0.06);   // front rails, where the ears land
     if (rearRail) for (const x of [-rearRail.x, rearRail.x]) N.box(0.008, H - 0.2, 0.012, MAT.galv, x, H / 2, rearRail.z);
     else for (const x of [-X + 0.05, X - 0.05]) N.box(0.012, H - 0.2, 0.012, MAT.galv, x, H / 2, ZB + 0.06);
   }
@@ -229,7 +233,8 @@ function room(scene, quality, S, N, W, H, D, { rearRail = null, rails = null } =
     rbox(N, 0.009, H - 0.18, 0.012, COLLAR, x, H / 2, ZF - 0.02, { r: 0.18 });
     // EIA-310 hole pattern: three holes per unit (6.35, 22.2 and 38.1 mm up from its bottom), 48 units from U_FLOOR; on the NVL72
     // cabinet's folded front edges, on a DGX H100 cabinet's front mounting rails
-    const hx = rails ? Math.sign(x) * rails.holeX : x, hz = rails ? rails.front - 0.0005 : ZF - 0.0135;
+    // (on the NVL72 cabinet's front rails too, since 12/03/2026: they were on its folded front edges)
+    const hx = Math.sign(x) * (rails ? rails.holeX : EIA.holeX), hz = rails ? rails.front - 0.0005 : ZF - 0.0535;
     if (!quality.mobile) for (let u = 0; u < UNITS; u++) for (const dy of [0.00635, 0.0222, 0.0381]) {
       N.box(0.004, 0.004, 0.001, MAT.black, hx, U_FLOOR + u * U + dy, hz);
     }
@@ -293,7 +298,7 @@ function busway(scene, S, N, xs, stripeColor, H, { bz = -0.25, labels = ['A', 'B
 // the side cable manager, so the out-of-band network reads as cabled hardware.
 const CAT6 = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.6, metalness: 0.05 }); CAT6.name = 'Management patch lead';
 function mgmtHardware(N, y, z, heavy, seed = 3, { leads: dressed = true } = {}) {
-  for (const x of [-0.245, 0.245]) N.box(0.03, U * 0.9, 0.01, MAT.galv, x, y, z + 0.005);
+  for (const x of [-EIA.earX, EIA.earX]) N.box(0.03, U * 0.9, 0.01, MAT.galv, x, y, z + 0.005);
   if (heavy) earFasteners(N, y, z + 0.0115);
   // port x positions follow mgmtFace(): 0.44 m face, 1024 px texture
   // Dressed, not draped: each lead leaves its lower-row port, turns down to a
@@ -461,7 +466,7 @@ function bezel(B, cx, cy, halfW, halfH, facez, mat = TRIM) {
 // Representative captive heads on the mounting ears already drawn below.
 // A dark slot sits on each head; no new connector or functional port is implied.
 function earFasteners(B, y, z, offsets = [0]) {
-  for (const x of [-0.245, 0.245]) for (const dy of offsets) {
+  for (const x of [-EIA.holeX, EIA.holeX]) for (const dy of offsets) {
     B.cylZ(0.004, 0.003, COLLAR, x, y + dy, z, 10);
     B.box(0.0045, 0.0008, 0.0004, MAT.black, x, y + dy, z + 0.0017);
   }
@@ -823,7 +828,7 @@ function buildNVL({ quality, model, state }) {
     if (shelfUpper(i)) return;                                                    // the upper half of a 3RU shelf
     const y = rubin && k === 'ps' ? trayY(i) + rowH(i) / 2 : trayY(i), h = rubin && k === 'ps' ? 3 : 1;
     serviceFace(N, y, ZF - 0.07, !quality.mobile, k, rubin);
-    N.box(0.03, U * 0.9 * h, 0.01, MAT.galv, -0.245, y, ZF - 0.065); N.box(0.03, U * 0.9 * h, 0.01, MAT.galv, 0.245, y, ZF - 0.065);
+    N.box(0.03, U * 0.9 * h, 0.01, MAT.galv, -EIA.earX, y, ZF - 0.065); N.box(0.03, U * 0.9 * h, 0.01, MAT.galv, EIA.earX, y, ZF - 0.065);
     if (!quality.mobile) earFasteners(N, y, ZF - 0.0585);
     if (k === 'compute' && rubin) rbox(N, 0.05, U * 0.5, 0.01, TRIM, X - 0.09, y, ZF - 0.07 + 0.006, { r: 0.3 });
     if (k === 'ps' && !rubin) for (let s = 0; s < 6; s++) rbox(N, 0.006, U * 0.52, 0.008, MAT.black, -0.22 + (70 + s * 158 + 150) / 1024 * 0.44, y, ZF - 0.07 + 0.004, { r: 0.4 });

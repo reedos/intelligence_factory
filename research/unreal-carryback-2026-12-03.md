@@ -304,3 +304,13 @@ Looked at and left as the site has them: the storage and management racks (their
 tops already read as racks at the site's distances; the Unreal reliefs were made for film close-ups), and the
 building above the hall's cutaway (the site's hall is a cutaway by design; a roof that hides by camera height would
 be a new stage feature in the level with the least frame time to spare).
+
+## 14. Rack ears, screws and front rails at the 19-inch positions (12/04/2026, early)
+
+The Unreal rack review's row R12 ("tray ears 4 mm wide"; `rack-site-source.md` 3.2). EIA-310: panels 482.6 mm wide,
+mounting holes 465.1 mm apart. NVL72 racks drew the ears at 245 mm (a 520 mm panel), their screws there too, the
+front rails at 250 mm and the hole pattern 51 mm outboard on the cabinet's folded edge. Now (`rack.js` EIA): ears end
+at 241.3 mm, screws and the hole pattern at 232.55 mm on the front rails, the rails 30 mm wide at 238.6 mm, where the
+ears land; the authored tray latches sit on the ears (`compute-hero-detail.py`). The DGX H100 rack's management switch
+shares the ear and screw positions (its cabinet's rails were already right). All four rack models rebuilt.
+1,834 tests, rack flow gate 0 findings.
