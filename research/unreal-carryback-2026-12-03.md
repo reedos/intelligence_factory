@@ -63,3 +63,13 @@ smoke-sampling pipe's alone) and its hanger rods (they hang from a roof deck the
 Checks: 1,816 tests, typecheck, `tools/claims.mjs` 0 problems, hall flow gate 0 findings. Stills before and after:
 facility water loop, coolant distribution unit, leaf switches, hall overview (heat layer). The cross main was not
 looked at in a close view.
+
+## 3. Campus: the halls' south-facade sign (carried from the Unreal build)
+
+| What | Old | New | From |
+|---|---|---|---|
+| "HALL A/B/…" on the long south facade of the single-story hall | 12 × 3.5 m, centred 26 m from the west end: its first 4 m on the louvre slats and its second half behind the leaning portal column | 6.2 × 1.8 m, centred 27.5 m from the west end, on the plain panel between the slats and the column; position and width scale with a hall drawn shorter | Unreal `ue_if_hall_sign.py` (11/18/2026), from a film-QA finding. Facade measures from `campus-architecture` HALL: slats from 7.05 to 24.15 m of each 26.15 m bay, column from about 32 m |
+
+Left as they were, as in Unreal: a hall drawn under half length (the 10 MW campus), the two-story building (another
+facade), and every hall's east-end sign. Stills: `research/unreal-carryback-review/before3_sign.png`, `after3_sign.png`
+(GB200 100 MW, where the hall is drawn at 0.876 of its length and the sign comes out 5.4 m wide).

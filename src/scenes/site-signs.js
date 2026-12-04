@@ -12,8 +12,17 @@ export function campusSigns(scene, { halls, hallX0, hallX1, fibers, height = 22 
     const cz = (h.z0 + h.z1) / 2, hall = scene.getObjectByName(`Blender campus hall ${i + 1}`), office = scene.getObjectByName(`Blender campus office ${i + 1}`);
     const name = `HALL ${String.fromCharCode(65 + i)}`;
     // on the east end wall and high on the long south facade, near the office end
+    // South facade of the single-story hall (campus-architecture HALL): at this height every bay carries a louvre run
+    // from 7.05 to 24.15 m of its 26.15 m, and a portal column leans in from about 32 m, so a 12 m sign at 26 m lay
+    // with its first 4 m on the slats. It sits on the plain panel between them: centred 27.5 m from the west end and
+    // 6.2 m wide, both scaled with a hall drawn shorter (the bays stretch with it). A hall under half length has no
+    // panel wide enough, and the two-story building has another facade: both keep the 12 m sign at 26 m.
+    // (Carried from the Unreal build, 11/18/2026, a film-QA finding.)
+    const stretch = hall?.scale.x ?? 1, onPanel = scene.userData.blenderCampusArchitecture?.kind === 'HALL' && stretch >= .5;
+    const southW = onPanel ? 6.2 * Math.min(1, stretch) : 12;
+    const south = hall && stick(hall, [hallX0 + (onPanel ? 27.5 * stretch : 26), height * 0.84, h.z1 + 60], [0, 0, -1]);
     if (hall) sign(scene, stencilTexture([{ text: name, size: .82, weight: 700 }], { aspect: 3.4, ink: '#dfe3e6' }), [12, 3.5],
-      [stick(hall, [hallX1 + 60, height * 0.7, cz], [-1, 0, 0]), stick(hall, [hallX0 + 26, height * 0.84, h.z1 + 60], [0, 0, -1])], `${name} lettering`);
+      [stick(hall, [hallX1 + 60, height * 0.7, cz], [-1, 0, 0]), south && { ...south, size: [southW, southW * 3.5 / 12] }], `${name} lettering`);
     if (office) sign(scene, stencilTexture([{ text: 'OPERATIONS', size: .8, weight: 600 }], { aspect: 6, ink: '#e6e8ea' }), [11, 1.8],
       [stick(office, [office.position.x, 12.5, h.z1 + 60], [0, 0, -1])], `${name} office lettering`);
   });
