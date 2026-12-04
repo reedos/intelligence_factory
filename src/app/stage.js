@@ -773,6 +773,14 @@ function cameraPreset(c) {
   return housingFrame(cameraPresetFor(c, view.clientWidth, view.clientHeight, PORTRAIT_PULL[ui.scene]));
 }
 const overviewCamera = b => ({ ...b.camera, ...(b.cameraByMode?.[ui.mode] || {}) });
+// A level that opens closed (presentation.startClosed: the pluggable module) is closed here and opens on its assembled view;
+// select() opens it for a picked part, and the Assembly control opens it by hand.
+function closeForOpening(b) {
+  const p = b?.presentation; if (!p?.startClosed) return false;
+  if (p.explode !== 0 || p.amount !== 0) { p.setExplode(0, { immediate: true }); renderer.shadowMap.needsUpdate = true; }
+  return true;
+}
+const openingCamera = b => b?.presentation?.startClosed && b.presentation.explode === 0 ? { ...overviewCamera(b), ...b.presentation.assembledCamera } : overviewCamera(b);
 export function setCampusView(name) {
   const c = built[ui.scene]?.cinematography?.views[name]; if (!c) return;
   emit('user-camera');
@@ -1478,7 +1486,8 @@ export async function go(i, fromId, { force = false, keepCamera = false, fromSho
   if (b.inspection) b.inspection.currentView = 'diagram';
   DETAIL.unit.value = SCENES()[i].unit;                   // surface detail at this scale's real size
   if (mobile) built.forEach((bb, j) => { if (bb && Math.abs(j - i) > 1) { disposeScene(bb); disposeComposer(composers[j]); built[j] = undefined; composers[j] = undefined; } });
-  const c = (isSide(i) && b.cameraFrom?.[sideVia]) || overviewCamera(b);   // the side level opens on the half you came in for
+  closeForOpening(b);
+  const c = (isSide(i) && b.cameraFrom?.[sideVia]) || openingCamera(b);   // the side level opens on the half you came in for
   camera.near = c.near; camera.far = c.far; camera.updateProjectionMatrix();
   levelMin = c.min; controls.minDistance = c.min; controls.maxDistance = c.max;
   renderer.toneMappingExposure = lookOf(i).exposure;
@@ -1597,11 +1606,11 @@ export async function show({ scene, mode, part }, { scroll = true, still = () =>
     deselect();
     built[scene].inspection?.setView?.('diagram');
     if (built[scene].inspection) built[scene].inspection.currentView = 'diagram';
-    built[scene].presentation?.setExplode(1, { immediate: true });
+    if (!closeForOpening(built[scene])) built[scene].presentation?.setExplode(1, { immediate: true });
     renderer.shadowMap.needsUpdate = true;
     emit('module-presentation');
     emit('campus-presentation');
-    const opening = cameraPreset(overviewCamera(built[scene]));
+    const opening = cameraPreset(openingCamera(built[scene]));
     flyTo(opening.pos, opening.target, 1.6);
     emit('select', { scene: ui.scene, mode: ui.mode, id: null });
   }

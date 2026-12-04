@@ -542,6 +542,10 @@ float ifxBrush(vec3 w) {
     },
     presentation: {
       compactPins: true, clearBottomHud: true,
+      // The level opens on the closed module, and picking a part opens it (Reed's choice for the Unreal build, 11/05/2026:
+      // "Yes, both"; carried here 12/03/2026). The stage closes it as the level opens (stage.js openingCamera); a build
+      // on its own is still the exploded teaching view.
+      startClosed: true,
       get explode() { return targetAmount; }, get amount() { return amount; },
       get hidePins() { return amount !== 1 || targetAmount !== 1; }, setExplode,
       assembledCamera: { pos: quality.mobile ? [3.5, 10, 18] : [7.5, 8, 13], target: [0.6, 0.5, 0] },
