@@ -42,13 +42,14 @@ describe('CPO package geometry', () => {
     for (const [x0, z0, x1, z1] of rects) expect(set.has(key([-x1, -z1, -x0, -z0]))).toBe(true);
     const mirrored = rects.filter(([x0, z0, x1, z1]) => set.has(key([-x1, z0, -x0, z1])));
     expect(mirrored).toHaveLength(0);
-    // four of them touch the chip's substrate border; the other two stand out past a neighbour's end
-    const inner = SUBS.filter(([, , r]) => Math.abs(r - OSA.D / 2 - ASIC_SUB_HALF) < 1e-9);
-    expect(inner).toHaveLength(4);
-    // NVIDIA's photo, read 12/04/2026: each about 0.85 of the substrate's width long and about 0.8 as deep as long,
-    // its engine row in the outer half
-    expect(OSA.L / (2 * ASIC_SUB_HALF)).toBeGreaterThan(.78); expect(OSA.L / (2 * ASIC_SUB_HALF)).toBeLessThan(.92);
-    expect(OSA.D / OSA.L).toBeGreaterThan(.72); expect(OSA.D / OSA.L).toBeLessThan(.9);
+    // the two of a pair stand in one line against the substrate; the singles stand a little off it (NVIDIA's photo,
+    // read 12/04/2026: every one stands off a chip that is shorter across than this drawing's square one)
+    const gap = ([, , r]: number[]) => r - OSA.D / 2 - ASIC_SUB_HALF;
+    for (const side of [1, 3]) { const pair = SUBS.filter(s => s[0] === side); expect(pair).toHaveLength(2); expect(pair[0][2]).toBe(pair[1][2]); expect(gap(pair[0])).toBeGreaterThanOrEqual(0); expect(gap(pair[0])).toBeLessThan(.06); }
+    for (const side of [0, 2]) { const one = SUBS.filter(s => s[0] === side); expect(one).toHaveLength(1); expect(gap(one[0])).toBeGreaterThan(.2); expect(gap(one[0])).toBeLessThan(.35); }
+    // each about 0.9 of the substrate's width long and two-thirds as deep as long, its engine row in the outer half
+    expect(OSA.L / (2 * ASIC_SUB_HALF)).toBeGreaterThan(.85); expect(OSA.L / (2 * ASIC_SUB_HALF)).toBeLessThan(.95);
+    expect(OSA.D / OSA.L).toBeGreaterThan(.6); expect(OSA.D / OSA.L).toBeLessThan(.72);
     for (const e of engines) expect(e.r - e.sub[2]).toBeCloseTo(OSA.engR, 9);
     expect(OSA.engR).toBeGreaterThan(0);
     expect(CPO_DIE.ring.W / die).toBeGreaterThan(.15); expect(CPO_DIE.ring.W / die).toBeLessThan(.25);

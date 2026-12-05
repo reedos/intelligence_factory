@@ -237,18 +237,23 @@ for side,t0,rc in LAYOUT['subassemblies']:
         for r in [-(D/2-.12),D/2-.12]:
             p=pos(r,t,1.35 if r>0 else 1.48); screw(*p,'CPO_RETAINERS',r=.075)
 
-# The lid over each subassembly (12/04/2026; Reed: "Nvidia cpo has an outer package that we don't have/see", then "the
-# placement of the light engines does not match with the picture"). NVIDIA's photo (turned square to the chip) and its
-# Hot Chips 2025 render (slide 13) show six identical pale plated lids hugging the switch chip: a broad bar on the chip
-# side, two arms outward (one narrow, one wide), and between them, in the lid's outer half, a window over the three
-# engines; one screw in the wide arm's outer end, one in the bar's far end, which runs a little past the narrow arm.
-# In the photo a black fiber connector sits over each window; here the window stays open, as in the render, so the
-# engines show. Each lid is its own group, so the page shows the package closed and lifts the lids off.
+# The lid over each subassembly (12/04/2026; Reed: "Nvidia cpo has an outer package that we don't have/see", "the
+# placement of the light engines does not match with the picture", then "the two ... side by side are flush" and "the
+# little notch ... facing the switch, seems to wedge in with the light engine on the side of it"). NVIDIA's photo
+# (turned square to the lids) and its Hot Chips 2025 render (slide 13) show six identical pale plated lids: a broad
+# bar on the chip side with a small tab toward the chip, two arms outward (one narrow, set in from the bar's end; one
+# wide, with an ear past the bar's other end), and between the arms, in the lid's outer half, a window over the three
+# engines; a screw in the wide arm's outer end and one in the bar's far end. Side by side, one lid's ear lies over the
+# next one's bar end; at a corner the next side's lid ends beside the tab. In the photo a black fiber connector sits
+# over each window; here the window stays open, as in the render, so the engines show. The lids are their own group,
+# so the page shows the package closed and lifts them off.
 # Representative: NVIDIA publishes no drawing of the lid; the proportions are read from the photo (side-geometry.js).
 lidMat = material('Optical subassembly lid nickel', (.62,.60,.56), .9,.42)
 LID_PLATE, LID_T = 1.72, .06                                  # plate center (pos adds .15), thickness
-LID_BAR, LID_OUTER = .74, .35                                 # the chip-side bar's depth, the outer bar's
-LID_STEP, LID_NARROW, LID_WIDE = .20, .16, .38                # along the side: the bar's run past the narrow arm, the arms
+LID_BAR, LID_OUTER = .72, .12                                 # the chip-side bar's depth, the thin outer bar's
+LID_STEP, LID_NARROW, LID_WIDE = .25, .21, .33                # along the side: the bar's run past the narrow arm, the arms
+LID_EAR, LID_EAR_FROM = .16, .92                              # the wide arm's ear past the bar's end, from this depth outward
+LID_TAB_T, LID_TAB_W, LID_TAB_D = .14, .62, .14               # the tab toward the chip: its place along the side, width, depth
 lid_screws=0
 for i,(side,t0,rc) in enumerate(LAYOUT['subassemblies']):
     out=[(1,0),(0,1),(-1,0),(0,-1)][side]; tan=(-out[1],out[0])
@@ -258,12 +263,14 @@ for i,(side,t0,rc) in enumerate(LAYOUT['subassemblies']):
     D,L=OSA['D'],OSA['L']
     def q(a,b): return ((a+b)/2-D/2, b-a)                     # a run a..b from the chip-side edge: its center radius, its depth
     tA,tB=-L/2+LID_STEP+LID_NARROW, L/2-LID_WIDE               # the window, along the side
-    for (qa,qb),(ta,tb) in [((0,LID_BAR),(-L/2,L/2)), ((LID_BAR,D),(tA-LID_NARROW,tA)), ((LID_BAR,D),(tB,L/2)), ((D-LID_OUTER,D),(tA,tB))]:
+    for (qa,qb),(ta,tb) in [((0,LID_BAR),(-L/2,L/2)), ((-LID_TAB_D,0),(LID_TAB_T-LID_TAB_W/2,LID_TAB_T+LID_TAB_W/2)),
+                            ((LID_BAR,D),(tA-LID_NARROW,tA)), ((LID_BAR,D),(tB,L/2)), ((LID_EAR_FROM,D),(L/2,L/2+LID_EAR)),
+                            ((D-LID_OUTER,D),(tA,tB))]:
         c,d=q(qa,qb); box('Subassembly lid plate',pos(c,(ta+tb)/2,LID_PLATE),(d,LID_T,tb-ta),lidMat,'CPO_OSA_LIDS',.02,angle)
     # walls down to the retainer on the chip side and the two ends; the outer side stays open for the fibers
     for (qa,qb),(ta,tb) in [((0,.06),(-L/2,L/2)), ((0,D),(L/2-.06,L/2)), ((0,LID_BAR),(-L/2,-L/2+.06)), ((LID_BAR,D),(tA-LID_NARROW,tA-LID_NARROW+.06))]:
         c,d=q(qa,qb); box('Subassembly lid wall',pos(c,(ta+tb)/2,1.58),(d,.22,tb-ta),lidMat,'CPO_OSA_LIDS',.015,angle)
-    for qq,tt in [(D-.23,L/2-LID_WIDE/2), (LID_BAR/2,-L/2+LID_STEP/2+.02)]:
+    for qq,tt in [(D-.27,L/2-.09), (LID_BAR/2,-L/2+LID_STEP/2)]:
         screw(*pos(qq-D/2,tt,LID_PLATE+LID_T/2+.012),'CPO_OSA_LIDS',r=.06); lid_screws+=1
 print('IFX_CPO_LIDS',len(LAYOUT['subassemblies']),'lids',lid_screws,'screws')
 

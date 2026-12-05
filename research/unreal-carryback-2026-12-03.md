@@ -688,3 +688,38 @@ Pins gate on d885ba6: desktop and phone, 216 states each, 0 failures. fa44edc: t
 `stage.js` read it). The Unreal build carries this layout since the same evening (`if_unreal_59` 4a7bde5): its level 7
 is re-exported from this branch's dev server with those three switches off, its flows re-baked, its high-detail
 package rebuilt from this `build-cpo.py`, and its lids redrawn in the same shape.
+
+## 33. Co-packaged optics: flush pairs and the lid's tab (12/04/2026, later that evening)
+
+Reed, on section 32's result: "The shape is a little bit off too. Do you see how in NVIDIA's CPO, the two light engine
+frames that are side by side are flush with respect to one another? and the little notch at the ... front side, facing
+the switch ... seems to wedge in with the light engine on the side of it." Both right. Section 32's reading was made
+on a copy of the photo still about 6 degrees short of square, which is what made a pair look staggered and its
+offsets along the side too large. Read again with the photo turned 22.3 degrees in all (the lids' edges level and
+plumb), 695 px for the substrate's 2.7 cm:
+
+| What | Section 32 | NVIDIA's photo, square | Now |
+|---|---|---|---|
+| A subassembly | 2.26 x 1.85 cm | 2.43 x 1.60 cm (bar 0.72 deep, window 1.6 long) | 2.43 x 1.60 cm |
+| A pair, across the side | one on the substrate, the other 0.25 cm off it | in one line | in one line |
+| A pair, along the side | centered 1.43 and 0.84 cm from the chip's middle | 1.42 and 1.04 cm | 1.42 and 1.04 cm |
+| The singles, along the side | 0.35 cm off the middle | about 0.12 cm | 0.12 cm |
+| Off the substrate | 0 and 0.25 cm | about 0.27 cm, all six | singles 0.27 cm; pairs 0.035 cm (see below) |
+| The lid's chip-facing edge | straight | a tab 0.62 cm wide and 0.14 cm deep toward the chip; the next side's lid ends beside it | the tab |
+| The lid's ends | the bar past the narrow arm by 0.2 cm | by 0.25 cm, and the wide arm's outer part past the bar's other end by 0.16 cm (it lies over the next lid's bar end) | both |
+| The engines' row | 1.1 cm from the chip-side edge | about 1.05 cm, in the window between the arms | 1.05 cm, 0.065 cm along from the lid's middle |
+
+The pairs stand against the substrate here because the drawing's chip is square and NVIDIA's is about 2.7 x 2.25 cm:
+with the photo's 0.27 cm on a square chip a single's end would stop 0.29 cm short of the pair's chip-side edge and the
+ring would be 6.9 cm tall; drawn this way the single's end reaches that edge beside the tab (0.05 cm), as in the
+photo, and the ring is 6.4 x 6.0 cm (photo: 6.6 x 6.0). Making the chip itself 1.2 times as wide as deep would change
+the switch chip's drawing in both package designs; not done.
+
+Also: a panel-side engine whose laser module stands well to one side of it (more than 0.6 cm) takes its two laser
+fibers in level and along the edge, as the other sides do; run straight, the second crossed the first one's drop at
+the module (0.0147 cm apart against 0.016 needed; the fiber clearance test caught it).
+
+Files: `side-geometry.js` (OSA, OSA_GAP, SUBS, engineLayout, cpoFiberRoutes), its test, `link-layout.json`,
+`build-cpo.py` (the lid), `cpo-hardware.glb` (loader `?v=30`), captions and evidence text. Checks: typecheck, 1,846
+tests, the level's flow gate 0 (15 scenarios), housings (106 views), overview, part cameras, pins desktop and phone
+(216 states each, 0 failures). Stills: `research/unreal-carryback-review/1204-look/19` to `21`.

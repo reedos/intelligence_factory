@@ -12,26 +12,31 @@ export const ASIC_HALF = 1.2, TAP_MAX = 1.0, ELS_LANES = 32;
 // photo (nvidia-cpo-industry-collaboration-blog, figure 1) and the Hot Chips 2025 render (nvidia-cpo-hotchips-2025,
 // slide 13). Both show a pinwheel with 180° rotational symmetry, not a mirror-symmetric ring: two opposite sides
 // hold two subassemblies, the other two one each, every one shifted toward the same corner going round.
-// Read again 12/04/2026 (Reed: "the placement of the light engines does not match with the picture"; research/
-// unreal-carryback-2026-12-03.md section 32) from the photo turned square to the chip and scaled on the chip's
-// substrate (470 px for this drawing's 2.7 cm; a blurred photo, about ±0.1 cm). The 10/30 audit had the counts and
-// the corners right but drew each subassembly 2.5 x 1.3 cm with its engines in the middle; in the photo all six are
-// one part, about 2.3-2.4 cm long and 1.85 cm deep, hugging the chip:
-//   along its side   the two of a pair are centered 1.43 cm one way and 0.84 cm the other way from the chip's middle
-//                    (pitch 2.27: they touch), a single one 0.35 cm off the middle
-//   across it        the corner one of a pair and the singles meet the substrate's edge; the pair's other one stands
-//                    about 0.25 cm off it (the lids nest there with the neighbouring side's)
-//   the engines      three in a row in a window in the lid's outer half (the render), their centers about 1.1 cm
+// Read 12/04/2026 (Reed: "the placement of the light engines does not match with the picture", then "the two light
+// engine frames that are side by side are flush with respect to one another" and "the little notch ... facing the
+// switch, seems to wedge in with the light engine on the side of it"; research/unreal-carryback-2026-12-03.md
+// sections 32 and 33) from the photo turned truly square to the lids (22.3° in all; an earlier reading 6° short of
+// that made a pair look staggered) and scaled on the chip's substrate (695 px for this drawing's 2.7 cm; a blurred
+// photo, about ±0.08 cm). All six subassemblies are one part, 2.43 cm long and 1.60 cm deep:
+//   along its side   a pair's two are centered 1.42 cm one way and 1.04 cm the other way from the chip's middle (they
+//                    touch, in one line), a single one 0.12 cm off the middle: a slight pinwheel
+//   across it        every one stands about 0.27 cm off the substrate in the photo, where the substrate is about
+//                    2.7 x 2.25 cm. This drawing's chip is square, so the pairs (on the sides the photo's chip is
+//                    shorter across) are drawn against the substrate instead: the ring then has the photo's size
+//                    (6.4 x 6.0 cm) and a single's end reaches the pair's chip-side edge, as in the photo
+//   the engines      three in a row in a window in the lid's outer half (the render), their centers about 1.05 cm
 //                    from the lid's chip-side edge; in the photo a black fiber connector sits over each window
-// NVIDIA's substrate is about 2.7 x 2.3 cm in the same reading; this drawing keeps its square chip (representative).
 // The chip's own substrate border, about 1.1 die widths in the photo (representative; not dimensioned by NVIDIA).
 export const ASIC_SUB_HALF = 1.35;
-// A subassembly: L along the side, D across it; its three engines sit `pitch` apart along the side, centered on it,
-// their centers `engR` outward of the subassembly's own center (1.1 cm from its chip-side edge).
-export const OSA = { L: 2.26, D: 1.85, pitch: 0.5, engR: 0.175 };
-const OSA_IN = ASIC_SUB_HALF + OSA.D / 2, OSA_OUT = OSA_IN + 0.25, OSA_T = -0.35;  // meeting the substrate; standing off it; a single's offset
+// A subassembly: L along the side, D across it; its three engines sit `pitch` apart along the side, their row's
+// middle `engT` along from the subassembly's (the window lies between a narrow and a wide arm) and `engR` outward of
+// its center (1.05 cm from its chip-side edge).
+export const OSA = { L: 2.43, D: 1.6, pitch: 0.5, engR: 0.25, engT: 0.065 };
+// How far a subassembly's chip-side edge stands off the substrate: a pair's (see above), a single's.
+export const OSA_GAP = { pair: 0.035, single: 0.27 };
+const OSA_PAIR = ASIC_SUB_HALF + OSA_GAP.pair + OSA.D / 2, OSA_SINGLE = ASIC_SUB_HALF + OSA_GAP.single + OSA.D / 2, OSA_T = -0.12;
 // [side, offset along it, center radius]: six subassemblies of three engines, in a 180° pinwheel
-export const SUBS = [[3, -1.43, OSA_IN], [3, 0.84, OSA_OUT], [1, -1.43, OSA_IN], [1, 0.84, OSA_OUT], [0, OSA_T, OSA_IN], [2, OSA_T, OSA_IN]];
+export const SUBS = [[3, -1.42, OSA_PAIR], [3, 1.04, OSA_PAIR], [1, -1.42, OSA_PAIR], [1, 1.04, OSA_PAIR], [0, OSA_T, OSA_SINGLE], [2, OSA_T, OSA_SINGLE]];
 // A subassembly's footprint in package [x, z]: [x0, z0, x1, z1].
 /** @param {number[]} sub [side, offset along it, center radius] @returns {number[]} */
 export const osaRect = sub => {
@@ -66,7 +71,7 @@ export const edgeConnOf = (e, SUB) => [OUT[e.side][0] * (SUB / 2 + 0.2) + TAN[e.
 export function engineLayout() {
   const list = [];
   for (const [side, t0, rSub] of SUBS) for (let k = 0; k < 3; k++) {
-    const t = t0 + (k - 1) * OSA.pitch, r = rSub + OSA.engR, out = OUT[side], tan = TAN[side];
+    const t = t0 + OSA.engT + (k - 1) * OSA.pitch, r = rSub + OSA.engR, out = OUT[side], tan = TAN[side];
     list.push({ side, t, out, tan, rot: side * Math.PI / 2, r, x: out[0] * r + tan[0] * t, z: out[1] * r + tan[1] * t, sub: [side, t0, rSub], tMax: 0, els: 0, elsSlot: 0, elsZ: 0 });
   }
   for (const e of list) e.tMax = Math.max(...list.filter(o => o.side === e.side).map(o => Math.abs(o.t)));
@@ -102,7 +107,9 @@ export function cpoFiberRoutes(e, i) {
     // An engine on the panel side (side 0) takes its fiber straight across from its module at its own height, no
     // short jog along the package edge (that tightened the bends); the others run round the outside.
     const end = point(r, y, t), pts = [[7.24, ELS.y, lz], [7.0, y, lz]];
-    if (side !== 0) pts.push([r, y, lz]);
+    // (unless its module stands well to one side of it, 12/04/2026: the straight run is then a long diagonal and the
+    // engine's second fiber crosses the first one's drop at the module; it comes in level and turns along the edge)
+    if (side !== 0 || Math.abs(lz - t) > 0.6) pts.push([r, y, lz]);
     if (side === 1 || side === 3) pts.push([r, y, side === 3 ? -r : r]);
     if (side === 2) pts.push([r, y, r], [-r, y, r]);
     pts.push(end, point(5.4, 1.2, t), point(over, FIBER_Y - .03, t), point(exit, FIBER_Y, t));
