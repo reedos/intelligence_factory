@@ -682,3 +682,9 @@ Files: `side-geometry.js` (OSA, SUBS, engineLayout: an engine's radius is its su
 part views only (for the Unreal build's export). Checks: typecheck, 1,846 tests, claims 0, the level's flow gate 0
 (15 scenarios), housings (106 views), overview, part cameras. Stills: `research/unreal-carryback-review/1204-look/15`
 to `18`.
+
+Pins gate on d885ba6: desktop and phone, 216 states each, 0 failures. fa44edc: the page's switches (`?stage=0`,
+`?metals=0`, `?ownviews=0`, `?closed`) now survive a scenario in the address (`scenario.js` rewrote the query before
+`stage.js` read it). The Unreal build carries this layout since the same evening (`if_unreal_59` 4a7bde5): its level 7
+is re-exported from this branch's dev server with those three switches off, its flows re-baked, its high-detail
+package rebuilt from this `build-cpo.py`, and its lids redrawn in the same shape.
