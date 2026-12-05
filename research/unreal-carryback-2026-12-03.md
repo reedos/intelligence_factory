@@ -723,3 +723,6 @@ Files: `side-geometry.js` (OSA, OSA_GAP, SUBS, engineLayout, cpoFiberRoutes), it
 `build-cpo.py` (the lid), `cpo-hardware.glb` (loader `?v=30`), captions and evidence text. Checks: typecheck, 1,846
 tests, the level's flow gate 0 (15 scenarios), housings (106 views), overview, part cameras, pins desktop and phone
 (216 states each, 0 failures). Stills: `research/unreal-carryback-review/1204-look/19` to `21`.
+
+The Unreal build carries section 33's shape since the same evening (`if_unreal_59` e76d927: level 7 re-exported from
+this branch, flows re-baked, high-detail package and lids rebuilt; its capture passes, 0 of 48 part views failing).
