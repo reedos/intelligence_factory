@@ -14,7 +14,7 @@
 // detail, drawn at RING_DETAIL.s. Shared by both: the board, the substrate, the switch chip, the switch chip's power and
 // heat. Everything else, the laser modules included, sits in its design's own groups, shown one at a time.
 import { THREE, MAT, Builder, flow, laneFlow, setup, materials, die, strand, trace, label, outline, FLOW, COL, note, unitCol, asicTex, ringPicTex, RING, glowMat } from './side-kit.js';
-import { SUBS, OUT, TAN, ASIC_HALF, ASIC_SUB_HALF, OSA, asicTap, edgeConnOf, engineLayout, elsOf, cpoFiberRoutes, CPO_VARIANTS, CPO_RING, CPO_DIE, RING_DETAIL, ELS, ELS_Z, FIBER_EXIT, eicBox, frameToLocal, engineTraceLandings, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
+import { SUBS, OUT, TAN, ASIC_HALF, ASIC_SUB, ASIC_DIE, OSA, asicTap, edgeConnOf, engineLayout, elsOf, cpoFiberRoutes, CPO_VARIANTS, CPO_RING, CPO_DIE, RING_DETAIL, ELS, ELS_Z, FIBER_EXIT, eicBox, frameToLocal, engineTraceLandings, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
 import { ringEicTex, cpoIntro, cpoPartCopy } from './cpo-variants.js';
 import { roundCorners, keepCwCorner, CW_BEND, CPO_AUDIT as AU } from './side-cpo-routes.js';
 import { buildBailly, BAILLY_DETAIL, MY } from './cpo-bailly.js';
@@ -61,14 +61,20 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // Chips 2025 slide 14 labels "Interposer" on a pad-array board under one subassembly; NVIDIA's blog: a "socket-based
   // design"). Until 10/30/2026 one 9 cm shared silicon interposer was drawn under everything, which NVIDIA does not show.
   if (!authoredHardware) {
-    R.B.box(ASIC_SUB_HALF * 2, 0.1, ASIC_SUB_HALF * 2, MAT.pcbBlack, 0, Y.inter, 0);
+    R.B.box(ASIC_SUB[0] * 2, 0.1, ASIC_SUB[1] * 2, MAT.pcbBlack, 0, Y.inter, 0);
     for (const sub of SUBS) {
       const [side, t0, r] = sub, out = OUT[side], tan = TAN[side], c = [out[0] * r + tan[0] * t0, out[1] * r + tan[1] * t0];
       R.B.box(OSA.D, 0.1, OSA.L, MAT.pcbBlack, c[0], Y.inter, c[1], -side * Math.PI / 2);
     }
   }
-  const asicTop = authoredHardware ? authoredAsicMaterial
-    : die(scene, M, ASIC_HALF * 2, 0.1, ASIC_HALF * 2, asicTex(), 0, Y.die, 0);
+  // Each design has its own switch die (side-geometry ASIC_DIE): NVIDIA's is wider than deep in its photo, the
+  // Broadcom-style one stays the representative square. One face material, so the heat view's glow follows both.
+  let asicTop = authoredAsicMaterial;
+  if (!authoredHardware) {
+    asicTop = die(R.group, M, ASIC_DIE.ring[0] * 2, 0.1, ASIC_DIE.ring[1] * 2, asicTex(), 0, Y.die, 0);
+    const square = new THREE.Mesh(new THREE.BoxGeometry(ASIC_HALF * 2, 0.1, ASIC_HALF * 2), [M.dieSide, M.dieSide, asicTop, M.dieSide, M.dieSide, M.dieSide]);
+    square.position.set(0, Y.die, 0); square.castShadow = true; views.mzm.group.add(square);
+  }
 
   // ======================= NVIDIA-style package =======================
   const engines = engineLayout();
@@ -254,10 +260,12 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   els.forEach(([, z]) => R.addFlow('power', flow([[ELS.x0 + 1.6, Y.sub, z], [ELS.x0 + 1.6, ELS.y - 0.2, z], [ELS.x0 + 0.5, ELS.y - 0.2, z]], 'v33', { ...FLOW.power, audit: AU.intoEls })));
   // ---- shared flows: the switch chip's power and heat ----
   const shared = (mode, f) => { lists[mode].push(f); scene.add(f.group); };
-  const activeDieSpan = (ASIC_HALF - .2) * 2;
-  for (let i = 0; i < 24; i++) { const x = (rnd() - 0.5) * activeDieSpan, z = (rnd() - 0.5) * activeDieSpan; shared('power', flow([[x, -1.2, z], [x, Y.sub, z], [x, Y.die, z]], 'core', { ...FLOW.power, audit: AU.upStack })); }
+  // One set serves both designs, so it stays inside both dies: the square one's active width (0.2 cm off its edge),
+  // and across the NVIDIA-style die's shorter way 0.1 cm off its edge.
+  const activeDieSpan = (ASIC_HALF - .2) * 2, activeDieDepth = Math.min(activeDieSpan, (ASIC_DIE.ring[1] - .1) * 2);
+  for (let i = 0; i < 24; i++) { const x = (rnd() - 0.5) * activeDieSpan, z = (rnd() - 0.5) * activeDieDepth; shared('power', flow([[x, -1.2, z], [x, Y.sub, z], [x, Y.die, z]], 'core', { ...FLOW.power, audit: AU.upStack })); }
   // A few sampled columns read as rising heat; a dense sheet hid the die and the plate behind it.
-  for (let i = 0; i < 14; i++) { const x = (rnd() - 0.5) * activeDieSpan, z = (rnd() - 0.5) * activeDieSpan; shared('heat', tagHeat(flow([[x, Y.die + 0.06, z], [x, Y.plate - 0.2, z]], 'hot', FLOW.heat), 'asic', PART_W.cpo.asic)); }
+  for (let i = 0; i < 14; i++) { const x = (rnd() - 0.5) * activeDieSpan, z = (rnd() - 0.5) * activeDieDepth; shared('heat', tagHeat(flow([[x, Y.die + 0.06, z], [x, Y.plate - 0.2, z]], 'hot', FLOW.heat), 'asic', PART_W.cpo.asic)); }
 
   // ======================= labels =======================
   const FZ = SUB / 2 + 4.6;                              // the labels stand in front of the package, clear of the view's buttons
@@ -334,7 +342,7 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // toggle switches the other package's parts off.
   const pw = PART_W.cpo, onSlab = Y.inter + 0.056, lit = list => new Set(list.map(e => e.els));
   const powerDraw = [
-    ...CPO_VARIANTS.map(k => ({ id: k === 'ring' ? 'asic' : 'mzm-asic', part: k === 'ring' ? 'asic' : 'mzm-asic', variants: [k], watts: pw.asic, at: [0, onSlab, 0], size: [ASIC_HALF * 2, ASIC_HALF * 2] })),
+    ...CPO_VARIANTS.map(k => ({ id: k === 'ring' ? 'asic' : 'mzm-asic', part: k === 'ring' ? 'asic' : 'mzm-asic', variants: [k], watts: pw.asic, at: [0, onSlab, 0], size: ASIC_DIE[k].map(h => h * 2) })),
     ...engines.map((e, i) => ({ id: `engine-${i}`, part: 'engine', variants: ['ring'], watts: pw.engine, volt: 'v33', at: [e.x, Y.eng - 0.035, e.z], size: [DIE_L, DIE_W], yaw: -e.rot })),
     ...bailly.tiles.map((t, i) => ({ id: `tile-${i}`, part: 'mzm-engine', variants: ['mzm'], watts: pw.tile, volt: 'v33', at: [t.x, MY - 0.035, t.z], size: [t.L, t.W], yaw: -t.rot })),
     ...els.map(([x, z], i) => ({ id: `ring-els-${i}`, part: 'els', variants: ['ring'], watts: lit(engines).has(i) ? pw.els : 0,

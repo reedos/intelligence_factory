@@ -5,9 +5,22 @@
 // exact unit vectors per side (never cos/sin of multiples of pi/2, whose tiny remainders once sent 15 of 18
 // connectors off the package edge): out points away from the ASIC, tan runs along the side
 export const OUT = [[1, 0], [0, 1], [-1, 0], [0, -1]], TAN = OUT.map(([x, z]) => [-z, x]);
-// Representative 24 mm square face, not a measured vendor die. Keep the drawn
-// monolithic die within a conventional lithography field; taps follow its edge.
-export const ASIC_HALF = 1.2, TAP_MAX = 1.0, ELS_LANES = 32;
+// The switch die of each design, as half extents [x, z]; taps follow its edge, kept TAP_EDGE off its corners.
+//   mzm   Representative 24 mm square face, not a measured vendor die (ASIC_HALF). Keep the drawn monolithic die
+//         within a conventional lithography field.
+//   ring  NVIDIA's package photo (below) shows a die wider than deep on a substrate wider than deep: read 12/04/2026
+//         from the photo turned square, about 2.2 x 1.65 cm on about 2.7 x 2.28 cm at this drawing's scale (a
+//         blurred photo, about ±0.08 cm; the scale, a 2.7 cm wide substrate, is representative: NVIDIA publishes
+//         neither size). Its long edges face the two sides that hold a pair of subassemblies.
+//         Until 12/04/2026 both designs shared the square die, on a 2.7 cm square substrate in this one (Reed, asked
+//         whether to make the chip rectangular like NVIDIA's: "Yes").
+export const ASIC_HALF = 1.2, TAP_EDGE = 0.2, TAP_MAX = ASIC_HALF - TAP_EDGE, ELS_LANES = 32;
+export const ASIC_DIE = { ring: [1.1, 0.825], mzm: [ASIC_HALF, ASIC_HALF] };
+// A die's or substrate's half extent across a side (toward its engines) and along it.
+/** @param {number[]} h [x, z] half extents @param {number} side */
+export const halfOut = (h, side) => h[side % 2];
+/** @param {number[]} h [x, z] half extents @param {number} side */
+export const halfAlong = (h, side) => h[1 - side % 2];
 // The six optical subassemblies (OSAs), placed as NVIDIA's own pictures show them: the Quantum-X Photonics package
 // photo (nvidia-cpo-industry-collaboration-blog, figure 1) and the Hot Chips 2025 render (nvidia-cpo-hotchips-2025,
 // slide 13). Both show a pinwheel with 180° rotational symmetry, not a mirror-symmetric ring: two opposite sides
@@ -20,21 +33,24 @@ export const ASIC_HALF = 1.2, TAP_MAX = 1.0, ELS_LANES = 32;
 // photo, about ±0.08 cm). All six subassemblies are one part, 2.43 cm long and 1.60 cm deep:
 //   along its side   a pair's two are centered 1.42 cm one way and 1.04 cm the other way from the chip's middle (they
 //                    touch, in one line), a single one 0.12 cm off the middle: a slight pinwheel
-//   across it        every one stands about 0.27 cm off the substrate in the photo, where the substrate is about
-//                    2.7 x 2.25 cm. This drawing's chip is square, so the pairs (on the sides the photo's chip is
-//                    shorter across) are drawn against the substrate instead: the ring then has the photo's size
-//                    (6.4 x 6.0 cm) and a single's end reaches the pair's chip-side edge, as in the photo
+//   across it        every one stands about a quarter centimeter off the substrate, which is about 2.7 x 2.28 cm
+//                    (the photo reads 0.21 to 0.27 cm; drawn 0.245 for a pair and 0.27 for a single): the ring is
+//                    6.4 x 6.0 cm (the photo's, 6.6 x 6.0) and a single's end reaches the pair's chip-side edge,
+//                    beside that lid's tab. (For a few hours on 12/04/2026 the chip was still square, and the pairs
+//                    were drawn against it to stand where they do now.)
 //   the engines      three in a row in a window in the lid's outer half (the render), their centers about 1.05 cm
 //                    from the lid's chip-side edge; in the photo a black fiber connector sits over each window
-// The chip's own substrate border, about 1.1 die widths in the photo (representative; not dimensioned by NVIDIA).
-export const ASIC_SUB_HALF = 1.35;
+// The chip's own substrate, half extents [x, z] (the photo; not dimensioned by NVIDIA): a border of about 0.25 cm at
+// the die's short edges and 0.3 cm at its long ones, where the photo shows a row of bright pads this drawing omits.
+export const ASIC_SUB = [1.35, 1.14];
 // A subassembly: L along the side, D across it; its three engines sit `pitch` apart along the side, their row's
 // middle `engT` along from the subassembly's (the window lies between a narrow and a wide arm) and `engR` outward of
 // its center (1.05 cm from its chip-side edge).
 export const OSA = { L: 2.43, D: 1.6, pitch: 0.5, engR: 0.25, engT: 0.065 };
-// How far a subassembly's chip-side edge stands off the substrate: a pair's (see above), a single's.
-export const OSA_GAP = { pair: 0.035, single: 0.27 };
-const OSA_PAIR = ASIC_SUB_HALF + OSA_GAP.pair + OSA.D / 2, OSA_SINGLE = ASIC_SUB_HALF + OSA_GAP.single + OSA.D / 2, OSA_T = -0.12;
+// How far a subassembly's chip-side edge stands off the substrate: a pair's, a single's.
+export const OSA_GAP = { pair: 0.245, single: 0.27 };
+const cm4 = v => Math.round(v * 1e4) / 1e4;   // sums of decimals, kept exact to the micron
+const OSA_PAIR = cm4(halfOut(ASIC_SUB, 1) + OSA_GAP.pair + OSA.D / 2), OSA_SINGLE = cm4(halfOut(ASIC_SUB, 0) + OSA_GAP.single + OSA.D / 2), OSA_T = -0.12;
 // [side, offset along it, center radius]: six subassemblies of three engines, in a 180° pinwheel
 export const SUBS = [[3, -1.42, OSA_PAIR], [3, 1.04, OSA_PAIR], [1, -1.42, OSA_PAIR], [1, 1.04, OSA_PAIR], [0, OSA_T, OSA_SINGLE], [2, OSA_T, OSA_SINGLE]];
 // A subassembly's footprint in package [x, z]: [x0, z0, x1, z1].
@@ -48,7 +64,13 @@ export const osaRect = sub => {
 // one side spread over the edge in the same order as their engines (scaled by the side's widest engine offset,
 // tMax), so the buses fan out without crossing and no two engines share a tap (design rules 2 and 6; before
 // 10/01/2026 two engines per long side clamped onto one corner tap).
-export const asicTap = e => { const t = TAP_MAX * e.t / (e.tMax || Math.max(Math.abs(e.t), TAP_MAX)); return [OUT[e.side][0] * ASIC_HALF + TAN[e.side][0] * t, OUT[e.side][1] * ASIC_HALF + TAN[e.side][1] * t]; };
+// On a die that is not square the spread is the facing edge's own (its half length less TAP_EDGE).
+/** @param {number[]} h the die's [x, z] half extents */
+const tapOn = h => e => {
+  const max = halfAlong(h, e.side) - TAP_EDGE, r = halfOut(h, e.side), t = max * e.t / (e.tMax || Math.max(Math.abs(e.t), max));
+  return [OUT[e.side][0] * r + TAN[e.side][0] * t, OUT[e.side][1] * r + TAN[e.side][1] * t];
+};
+export const asicTap = tapOn(ASIC_DIE.ring);
 // The external laser sources (ELS) at the front panel (+x): five per package (18 serve the switch's four, NVIDIA via
 // Lambda), each a long pluggable about the size of an OSFP transceiver, as NVIDIA's Hot Chips 2025 slide 14 shows its
 // ELS module (a long module with a pull tab). Body width 22.58 mm and about 100 mm long, as in the OIF ELSFP class
@@ -242,7 +264,7 @@ export function engineBusWidth(kind, list, e, tapFn = asicTap) {
   const gaps = [];
   if (idx > 0) gaps.push((sameSide[idx] - sameSide[idx - 1]) / 2);
   if (idx < sameSide.length - 1) gaps.push((sameSide[idx + 1] - sameSide[idx]) / 2);
-  const margin = 0.05, cornerRoom = ASIC_HALF - Math.abs(mine) - margin;
+  const margin = 0.05, cornerRoom = halfAlong(ASIC_DIE[kind], e.side) - Math.abs(mine) - margin;
   const avail = Math.max(0.03, Math.min(cornerRoom, ...(gaps.length ? gaps.map(g => g - margin) : [Infinity])));
   return { desired, scale: Math.min(1, avail / desired) };
 }
@@ -292,7 +314,7 @@ export const BAILLY = { n: 8, rIn: BAILLY_IN, conn: [BAILLY_IN + CPO_DIE.mzm.L, 
 // vias) on the organic build-up layers (top 1.50), the photonic die flip-chipped on it.
 export const BAILLY_STACK = { fo: [1.50, 1.555], pic: [1.56, 1.62] };
 // Taps compress toward the facing edge's corner as the ring engines' do: a pod's tiles sit past the die's corner.
-export const baillyAsicTap = asicTap;
+export const baillyAsicTap = tapOn(ASIC_DIE.mzm);
 // Sixteen pluggable laser sources at the front panel (Broadcom: "Pluggable Laser Modules x 16 (field serviceable)",
 // Hot Chips 2024 slide 7, which shows a finned pluggable with a pull loop): two rows of eight, one column per tile,
 // one module per laser fiber. Their size is not published; drawn smaller than the NVIDIA-style ELS, representative.
@@ -349,7 +371,7 @@ export function cpoVariantLayout() {
     ringTaps: engineLayout().map(asicTap),
     // the NVIDIA-style package's own numbers: the switch chip's substrate, the subassemblies, the engines' fiber exit,
     // the exploded detail and the laser modules
-    ringPackage: { asicSubHalf: ASIC_SUB_HALF, osa: OSA, osaRects: SUBS.map(osaRect), gcX: R.gcX, fiberExit: FIBER_EXIT, fiberY: FIBER_Y, fiberPitch: FIBER_PITCH, cwT0: CW_T0, detail: RING_DETAIL, els: ELS, elsZ: ELS_Z },
+    ringPackage: { asicSub: ASIC_SUB, asicDie: ASIC_DIE, osa: OSA, osaRects: SUBS.map(osaRect), gcX: R.gcX, fiberExit: FIBER_EXIT, fiberY: FIBER_Y, fiberPitch: FIBER_PITCH, cwT0: CW_T0, detail: RING_DETAIL, els: ELS, elsZ: ELS_Z },
     // The wide package-trace bus (Reed, 10/02/2026, revised after review): each engine/tile's own three route
     // points per lane (asic tap, entry at the die's own inner edge, landing cell), already fully computed in
     // world [x, z] (engineBusWidth, engineBusPoint). Pre-computed here so the Blender build draws the exact same

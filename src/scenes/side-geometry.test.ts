@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { engineLayout, asicTap, baillyAsicTap, edgeConnOf, elsOf, ELS_LANES, ASIC_HALF, ASIC_SUB_HALF, OSA, SUBS, osaRect, COPPER_HEADS, COPPER_LANES, copperLaneX, throughChip, copperChip, PAIR_HALF, cpoFiberRoutes, baillyLayout, baillyFiberRoutes, BAILLY, CPO_DIE, PLS, PLS_Z, CPO_MZM, CPO_EIC, FIBER_EXIT, engineTraceLandings, landingWorld, frameToLocal, eicBox, tileEntry, ringEntry, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
+import { engineLayout, asicTap, baillyAsicTap, edgeConnOf, elsOf, ELS_LANES, ASIC_HALF, ASIC_SUB, ASIC_DIE, OSA_GAP, halfOut, halfAlong, OSA, SUBS, osaRect, COPPER_HEADS, COPPER_LANES, copperLaneX, throughChip, copperChip, PAIR_HALF, cpoFiberRoutes, baillyLayout, baillyFiberRoutes, BAILLY, CPO_DIE, PLS, PLS_Z, CPO_MZM, CPO_EIC, FIBER_EXIT, engineTraceLandings, landingWorld, frameToLocal, eicBox, tileEntry, ringEntry, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
 
 // Codex's optics review, 09/28: floating-point side vectors sent 12 of 18 ASIC taps outside the chip and 15 of 18
 // connectors off the package edge; four laser modules fed more lanes than one can; an AEC pair missed its retimer.
@@ -30,8 +30,8 @@ describe('CPO package geometry', () => {
   // Hardware audit, 10/30/2026: NVIDIA's package photo and Hot Chips 2025 render show the six subassemblies in a
   // pinwheel with 180° rotational symmetry against the switch chip's substrate, each about one die width long, with
   // engines about a fifth of the die's width. Before, they were mirror-symmetric, 1 cm away and 1.46 die widths long.
-  it('places the six subassemblies in a 180° pinwheel against the chip substrate, none overlapping, in the photo’s proportions', () => {
-    const rects = SUBS.map(osaRect), die = 2 * ASIC_HALF;
+  it('places the six subassemblies in a 180° pinwheel round the chip substrate, none overlapping, in the photo’s proportions', () => {
+    const rects = SUBS.map(osaRect), die = 2 * ASIC_DIE.ring[0];
     for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
       const [a, b] = [rects[i], rects[j]];
       expect(a[2] <= b[0] + 1e-9 || b[2] <= a[0] + 1e-9 || a[3] <= b[1] + 1e-9 || b[3] <= a[1] + 1e-9, `subassemblies ${i} and ${j}`).toBe(true);
@@ -42,13 +42,22 @@ describe('CPO package geometry', () => {
     for (const [x0, z0, x1, z1] of rects) expect(set.has(key([-x1, -z1, -x0, -z0]))).toBe(true);
     const mirrored = rects.filter(([x0, z0, x1, z1]) => set.has(key([-x1, z0, -x0, z1])));
     expect(mirrored).toHaveLength(0);
-    // the two of a pair stand in one line against the substrate; the singles stand a little off it (NVIDIA's photo,
-    // read 12/04/2026: every one stands off a chip that is shorter across than this drawing's square one)
-    const gap = ([, , r]: number[]) => r - OSA.D / 2 - ASIC_SUB_HALF;
-    for (const side of [1, 3]) { const pair = SUBS.filter(s => s[0] === side); expect(pair).toHaveLength(2); expect(pair[0][2]).toBe(pair[1][2]); expect(gap(pair[0])).toBeGreaterThanOrEqual(0); expect(gap(pair[0])).toBeLessThan(.06); }
-    for (const side of [0, 2]) { const one = SUBS.filter(s => s[0] === side); expect(one).toHaveLength(1); expect(gap(one[0])).toBeGreaterThan(.2); expect(gap(one[0])).toBeLessThan(.35); }
+    // the two of a pair stand in one line; every subassembly stands the same small way off the substrate, which is
+    // wider than deep, its long edges toward the pairs (NVIDIA's photo, read 12/04/2026)
+    const gap = ([side, , r]: number[]) => r - OSA.D / 2 - halfOut(ASIC_SUB, side);
+    for (const side of [1, 3]) { const pair = SUBS.filter(s => s[0] === side); expect(pair).toHaveLength(2); expect(pair[0][2]).toBe(pair[1][2]); }
+    for (const side of [0, 2]) expect(SUBS.filter(s => s[0] === side)).toHaveLength(1);
+    for (const sub of SUBS) { expect(gap(sub)).toBeCloseTo(sub[0] % 2 ? OSA_GAP.pair : OSA_GAP.single, 9); expect(gap(sub)).toBeGreaterThan(.2); expect(gap(sub)).toBeLessThan(.3); }
+    expect(halfAlong(ASIC_SUB, 1)).toBeGreaterThan(halfOut(ASIC_SUB, 1));
+    expect(ASIC_SUB[0] / ASIC_SUB[1]).toBeGreaterThan(1.1); expect(ASIC_SUB[0] / ASIC_SUB[1]).toBeLessThan(1.3);
+    // the die is wider than deep too, inside its substrate with a border all round
+    expect(ASIC_DIE.ring[0] / ASIC_DIE.ring[1]).toBeGreaterThan(1.2); expect(ASIC_DIE.ring[0] / ASIC_DIE.ring[1]).toBeLessThan(1.45);
+    for (const k of [0, 1]) { expect(ASIC_SUB[k] - ASIC_DIE.ring[k]).toBeGreaterThan(.15); expect(ASIC_SUB[k] - ASIC_DIE.ring[k]).toBeLessThan(.4); }
+    // a single's end reaches the pair's chip-side edge (the corner is closed, as in the photo)
+    const [pairRect, oneRect] = [osaRect(SUBS[1]), osaRect(SUBS[4])];     // side 3's pair (at -z), side 0's single
+    expect(Math.abs(oneRect[1] - pairRect[3])).toBeLessThan(.12);
     // each about 0.9 of the substrate's width long and two-thirds as deep as long, its engine row in the outer half
-    expect(OSA.L / (2 * ASIC_SUB_HALF)).toBeGreaterThan(.85); expect(OSA.L / (2 * ASIC_SUB_HALF)).toBeLessThan(.95);
+    expect(OSA.L / (2 * ASIC_SUB[0])).toBeGreaterThan(.85); expect(OSA.L / (2 * ASIC_SUB[0])).toBeLessThan(.95);
     expect(OSA.D / OSA.L).toBeGreaterThan(.6); expect(OSA.D / OSA.L).toBeLessThan(.72);
     for (const e of engines) expect(e.r - e.sub[2]).toBeCloseTo(OSA.engR, 9);
     expect(OSA.engR).toBeGreaterThan(0);
@@ -62,8 +71,8 @@ describe('CPO package geometry', () => {
   it('every engine taps the ASIC on the edge it faces, inside the chip', () => {
     for (const e of engines) {
       const [x, z] = asicTap(e), along = e.out[0] !== 0 ? z : x, across = e.out[0] !== 0 ? x : z;
-      expect(Math.abs(across), `engine ${e.side}/${e.t}`).toBeCloseTo(ASIC_HALF, 9);
-      expect(Math.abs(along), `engine ${e.side}/${e.t}`).toBeLessThan(ASIC_HALF);
+      expect(Math.abs(across), `engine ${e.side}/${e.t}`).toBeCloseTo(halfOut(ASIC_DIE.ring, e.side), 9);
+      expect(Math.abs(along), `engine ${e.side}/${e.t}`).toBeLessThan(halfAlong(ASIC_DIE.ring, e.side));
       expect(Math.sign(across)).toBe(Math.sign(e.out[0] + e.out[1]));
     }
   });

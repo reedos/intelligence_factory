@@ -726,3 +726,43 @@ tests, the level's flow gate 0 (15 scenarios), housings (106 views), overview, p
 
 The Unreal build carries section 33's shape since the same evening (`if_unreal_59` e76d927: level 7 re-exported from
 this branch, flows re-baked, high-detail package and lids rebuilt; its capture passes, 0 of 48 part views failing).
+
+## 34. Co-packaged optics: the switch chip wider than deep (12/04/2026, night)
+
+Reed, asked whether to make the switch chip rectangular like NVIDIA's (section 33 left it square): "Yes".
+
+Measured on the photo turned square (22.3 degrees), scaled as before on the substrate's width (695 px for this
+drawing's 2.7 cm; the absolute scale is the drawing's, not NVIDIA's; about +-0.08 cm):
+
+| | Photo | Drawn before | Drawn now |
+|---|---|---|---|
+| Substrate | 2.7 x 2.28 cm | 2.7 x 2.7 | 2.7 x 2.28 |
+| Die | about 2.2 x 1.65 cm | 2.4 x 2.4 | 2.2 x 1.65 |
+| Lids off the substrate | 0.21 to 0.27 cm | pairs 0.035, singles 0.27 | pairs 0.245, singles 0.27 |
+
+The long edges face the two sides that hold a pair. With the pairs' 0.245 cm the lids, the engines, the fibers and
+the flows stand exactly where section 33 put them (the layout's subassemblies, engines and fiber routes compare
+equal with 58ededb's); what changed is the chip, its substrate, the underfill round the die, the taps on the die's
+edges and the package traces from them (a tap stays 0.2 cm off the die's corners, so a short edge spreads its taps
+over 1.25 cm and a long edge over 1.8 cm).
+
+The Broadcom-style package keeps its square 24 mm die: the photo is of NVIDIA's package and says nothing about
+Broadcom's chip. Each design therefore has its own die mesh (`CPO_DIES` for the NVIDIA-style one, now in that
+design's view groups; `CPO_MZM_DIES`) and its own underfill fillets; both dies share one face material, so the heat
+view's glow and the power view's x-ray treat them alike. I had told Reed the change would reach both designs; it
+does not need to.
+
+One thing the Broadcom-style view did take: the power and heat marks on the die are one set for both designs
+(their heat is balanced as one source), so the set now stays inside both dies: unchanged across (2.0 cm), 1.45 cm
+deep where it was 2.0. On the square die the marks stand in a band across its middle.
+
+Not drawn: the row of bright pads or small parts the photo shows along each long edge of the substrate (what they
+are is not published). The die's face print is the same square picture on a face 1.33 times as wide as deep, so its
+seal ring is a quarter thinner along the long edges; not visible at the level's views.
+
+Files: `side-geometry.js` (ASIC_DIE, ASIC_SUB, halfOut, halfAlong, asicTap, engineBusWidth, OSA_GAP), its test,
+`side-cpo.js`, `side-cpo-blender.js` (loader `?v=31`, the second die in the power layers), `build-cpo.py`,
+`link-layout.json`, `cpo-hardware.glb`, `side-hardware-blender.test.ts`, captions and evidence text. Checks:
+typecheck, 1,846 tests, claims (0 problems), the level's flow gate 0 (15 scenarios), housings (106 views), overview,
+part cameras, pins desktop and phone (216 states each, 0 failures). Stills:
+`research/unreal-carryback-review/1204-look/22` and `23`.

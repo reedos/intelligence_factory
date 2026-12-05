@@ -319,17 +319,20 @@ describe('Blender mechanical layers preserve native technical diagrams',()=>{
     expect(b.inspection.scope).toContain('sized by each chip’s assumed watts on the site’s log heat scale');
   });
   it('CPO schematic ASIC remains plausible in size and its power/heat anchors stay on silicon',async()=>{
-    const {ASIC_HALF}=await import('./side-geometry.js'),b=build(0);
-    // A representative monolithic square must fit within the conventional
+    const {ASIC_HALF,ASIC_DIE}=await import('./side-geometry.js'),b=build(0);
+    // A representative monolithic die must fit within the conventional
     // 26 x 33 mm exposure field; this does not claim NVIDIA die dimensions.
     expect(ASIC_HALF*20).toBeLessThanOrEqual(26);
+    for(const [hx,hz] of Object.values(ASIC_DIE) as number[][]){expect(Math.max(hx,hz)*20).toBeLessThanOrEqual(33);expect(Math.min(hx,hz)*20).toBeLessThanOrEqual(26);}
+    // one set of power and heat marks serves both designs, so it stays on both dies
+    const [HX,HZ]=[0,1].map(k=>Math.min(ASIC_DIE.ring[k],ASIC_DIE.mzm[k]));
     for(const f of b.flows.filter((f:any)=>f.cls==='core')) {
-      const end=f.path.getPoint(1);expect(Math.abs(end.x)).toBeLessThan(ASIC_HALF);expect(Math.abs(end.z)).toBeLessThan(ASIC_HALF);
+      const end=f.path.getPoint(1);expect(Math.abs(end.x)).toBeLessThan(HX);expect(Math.abs(end.z)).toBeLessThan(HZ);
     }
     const dieHeat=b.heatFlows.filter((f:any)=>Math.abs(f.path.getPoint(0).y-1.68)<1e-5);
     expect(dieHeat.length).toBe(14);
     for(const f of dieHeat) {
-      const start=f.path.getPoint(0);expect(Math.abs(start.x)).toBeLessThan(ASIC_HALF);expect(Math.abs(start.z)).toBeLessThan(ASIC_HALF);
+      const start=f.path.getPoint(0);expect(Math.abs(start.x)).toBeLessThan(HX);expect(Math.abs(start.z)).toBeLessThan(HZ);
     }
   });
 });
@@ -344,6 +347,15 @@ describe('NVIDIA-style package substrate and socket interposers',()=>{
   const sub=new THREE.Box3().setFromObject(asset.getObjectByName('CPO_RING_PACKAGE__Switch_ASIC_substrate')!);
   const size=sub.getSize(new THREE.Vector3());
   expect(size.x*100).toBeCloseTo(meta.asicSubstrateCm[0],3);expect(size.x*100).toBeLessThan(3.2);
+  // the chip is wider than deep, as NVIDIA's photo shows it, its long edges toward the two pairs (12/04/2026); the
+  // Broadcom-style design keeps its own square die
+  expect(size.z*100).toBeCloseTo(meta.asicSubstrateCm[2],3);expect(size.x/size.z).toBeGreaterThan(1.1);
+  for(const [name,kind] of [['CPO_DIES__Switch_ASIC_silicon','ring'],['CPO_MZM_DIES__Switch_ASIC_silicon','mzm']]){
+    const d=new THREE.Box3().setFromObject(asset.getObjectByName(name)!).getSize(new THREE.Vector3());
+    expect(d.x*100).toBeCloseTo(meta.asicDieCm[kind][0],3);expect(d.z*100).toBeCloseTo(meta.asicDieCm[kind][2],3);
+  }
+  expect(meta.asicDieCm.ring[0]/meta.asicDieCm.ring[2]).toBeGreaterThan(1.2);expect(meta.asicDieCm.mzm[0]).toBe(meta.asicDieCm.mzm[2]);
+  expect(meta.asicDieCm.ring[0]).toBeLessThan(meta.asicSubstrateCm[0]);expect(meta.asicDieCm.ring[2]).toBeLessThan(meta.asicSubstrateCm[2]);
   expect(sub.max.y*100).toBeCloseTo(1.5,3);
   const sockets=new THREE.Box3().setFromObject(asset.getObjectByName('CPO_RING_PACKAGE__Socket_interposer')!);
   expect(sockets.max.y*100).toBeCloseTo(1.5,3);

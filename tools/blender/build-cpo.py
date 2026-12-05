@@ -131,9 +131,9 @@ def group(name):
 # Two packages share the board, the substrate, the switch chip and the front-panel laser modules; each has its own
 # groups, which the runtime shows one at a time (NVIDIA-style rings; Broadcom-style Mach-Zehnder, Bailly-class).
 VARIANTS=['ring','mzm']
-VIEW_GROUPS={'ring':['CPO_RING_PACKAGE','CPO_RETAINERS','CPO_OSA_LIDS','CPO_INTERFACES','CPO_CONDUCTORS','CPO_FIBERS','CPO_RING_ENGINES','CPO_RING_DETAIL','CPO_ELS'],
-    'mzm':['CPO_MZM_PACKAGE','CPO_MZM_ENGINES','CPO_MZM_CONDUCTORS','CPO_MZM_FIBERS','CPO_MZM_DETAIL','CPO_MZM_LASERS']}
-groups = {name: group(name) for name in ['CPO_BOARD','CPO_PACKAGE','CPO_COLDPLATE','CPO_MZM_HEATSINK','CPO_DIES']
+VIEW_GROUPS={'ring':['CPO_RING_PACKAGE','CPO_DIES','CPO_RETAINERS','CPO_OSA_LIDS','CPO_INTERFACES','CPO_CONDUCTORS','CPO_FIBERS','CPO_RING_ENGINES','CPO_RING_DETAIL','CPO_ELS'],
+    'mzm':['CPO_MZM_PACKAGE','CPO_MZM_DIES','CPO_MZM_ENGINES','CPO_MZM_CONDUCTORS','CPO_MZM_FIBERS','CPO_MZM_DETAIL','CPO_MZM_LASERS']}
+groups = {name: group(name) for name in ['CPO_BOARD','CPO_PACKAGE','CPO_COLDPLATE','CPO_MZM_HEATSINK']
     +VIEW_GROUPS['ring']+VIEW_GROUPS['mzm']}
 
 def world(p): return (p[0]*CM, -p[2]*CM, p[1]*CM)
@@ -198,8 +198,10 @@ for x in [-4.72,4.72]:
     for z in [-4.72,4.72]:
         box('Socket clamp',(x,1.105,z),(.52,.11,.52),nickel,'CPO_PACKAGE',.065)
         screw(x,1.177,z,'CPO_PACKAGE',.10)
-RP=LAYOUT['variants']['ringPackage']; OSA=RP['osa']; SUBH=RP['asicSubHalf']
-box('Switch ASIC substrate',(0,1.45,0),(2*SUBH,.1,2*SUBH),asicSubMat,'CPO_RING_PACKAGE',.02)
+# The switch chip: NVIDIA's photo shows a die wider than deep on a substrate wider than deep, long edges toward the
+# pairs (side-geometry ASIC_DIE, ASIC_SUB: half extents [x, z]); the Broadcom-style die stays the representative square.
+RP=LAYOUT['variants']['ringPackage']; OSA=RP['osa']; SUBX,SUBZ=RP['asicSub']; DIES=RP['asicDie']
+box('Switch ASIC substrate',(0,1.45,0),(2*SUBX,.1,2*SUBZ),asicSubMat,'CPO_RING_PACKAGE',.02)
 # One socket interposer per subassembly: its footprint plus a margin outward that shows its pad array.
 SOCKET_MARGIN=.14
 for (side,t0,r),(x0,z0,x1,z1) in zip(LAYOUT['subassemblies'],RP['osaRects']):
@@ -215,8 +217,10 @@ box('Organic build-up layers',(0,1.45,0),(9.0,.1,9.0),buildup,'CPO_MZM_PACKAGE',
 # Underfill (representative) skirts the bare die on its substrate; there is
 # no published lid or stiffener around it, so none is drawn.
 underfill = material('Underfill epoxy', (.14,.08,.03), 0,.5)
-for z in [-1.235,1.235]: box('Underfill fillet',(0,1.54,z),(2.53,.07,.06),underfill,'CPO_PACKAGE',.02)
-for x in [-1.235,1.235]: box('Underfill fillet',(x,1.539,0),(.06,.068,2.4),underfill,'CPO_PACKAGE',.02)
+for kind,role in [('ring','CPO_RING_PACKAGE'),('mzm','CPO_MZM_PACKAGE')]:
+    hx,hz=DIES[kind]
+    for z in [-(hz+.035),hz+.035]: box('Underfill fillet',(0,1.54,z),(2*hx+.13,.07,.06),underfill,role,.02)
+    for x in [-(hx+.035),hx+.035]: box('Underfill fillet',(x,1.539,0),(.06,.068,2*hz),underfill,role,.02)
 
 # Six open retainers, three engines each, in NVIDIA's pinwheel (side-geometry SUBS: [side, offset, radius]), each
 # the lid's footprint (side-geometry OSA). Their central apertures expose the reviewed EIC/PIC surfaces (a cutaway: NVIDIA's
@@ -444,7 +448,8 @@ def flat_trace(a,b,y,width,role):
     box('Copper substrate trace',((a[0]+b[0])/2,y,(a[1]+b[1])/2),
         (math.hypot(dx,dz),.004,width),traceCu,role,0,math.atan2(dz,dx))
 
-box('Bare switch ASIC',(0,1.62,0),(2.4,.1,2.4),asic,'CPO_DIES',.02,uv_top=True)
+for kind,role in [('ring','CPO_DIES'),('mzm','CPO_MZM_DIES')]:
+    box('Bare switch ASIC',(0,1.62,0),(2*DIES[kind][0],.1,2*DIES[kind][1]),asic,role,.02,uv_top=True)
 for z in [-5.2,5.2]:
     for y in [.82,.94]:box('Substrate laminate',(0,y,z),(10.4,.012,.012),laminate,'CPO_PACKAGE',.002)
 for x in [-5.2,5.2]:
@@ -676,7 +681,7 @@ root=group('IFX_CPO_HARDWARE')
 for o in groups.values():o.parent=root
 root['ifx']=json.dumps({'version':7,'units':'m','coordinates':'gltf-root-rest','representative':True,
     'engineCount':len(LAYOUT['engines']),'subassemblyCount':len(LAYOUT['subassemblies']),
-    'asicSubstrateCm':[2*SUBH,.1,2*SUBH], 'socketInterposers':len(LAYOUT['subassemblies']), 'osaRectsCm':RP['osaRects'],
+    'asicSubstrateCm':[2*SUBX,.1,2*SUBZ], 'asicDieCm':{k:[2*v[0],.1,2*v[1]] for k,v in DIES.items()}, 'socketInterposers':len(LAYOUT['subassemblies']), 'osaRectsCm':RP['osaRects'],
     'elsCount':len(RP['elsZ']), 'baillyLaserModules':len(BL['plsZ'])*len(BL['pls']['rows']), 'ringDetailScale':RD['s'],
     'enginesCm':[[e['x'],1.65,e['z']] for e in LAYOUT['engines']],
     'scope':'all static physical geometry; runtime owns animated overlays, labels and selection guides',
