@@ -638,7 +638,11 @@ metal lid"), so the engines lay bare and the pinwheel read as scattered parts.
 Tried in a browser by script with real clicks: the button, V, picking a part, switching to the Broadcom-style view and
 back; no page errors.
 
-The Unreal build draws the same cutaway (its maps were exported from this drawing) and has no lids yet.
+The Unreal build drew the same cutaway (its maps were exported from this drawing). Since the afternoon of
+12/04/2026 (Reed: "Yes do unreal") its four co-packaged-optics maps carry the same lids, at that build's detail
+(`if_unreal_59` f9e74f7: `Tools/blender_hd/cpo_lids_hd.py`, `Tools/if_build/ue_if_cpo_lids.py`). The controls differ:
+there the level rests with the lids on and they lift and stay in view, as its tray's cold plates do (LIFT LIDS, the L
+key, or picking the engines or the lanes); here they lift and fade (Open package, the V key, or picking a part).
 
 Still different from NVIDIA's lids: theirs are deeper than the footprint drawn here (about 1.9 cm against 1.3), so they
 meet edge to edge and lap the chip substrate's corners, and each has four ears; here the lids keep the footprint the
