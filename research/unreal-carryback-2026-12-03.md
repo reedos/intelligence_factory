@@ -766,3 +766,7 @@ Files: `side-geometry.js` (ASIC_DIE, ASIC_SUB, halfOut, halfAlong, asicTap, engi
 typecheck, 1,846 tests, claims (0 problems), the level's flow gate 0 (15 scenarios), housings (106 views), overview,
 part cameras, pins desktop and phone (216 states each, 0 failures). Stills:
 `research/unreal-carryback-review/1204-look/22` and `23`.
+
+The Unreal build carries section 34's chip since the same night (`if_unreal_59` cb93c13: level 7 re-exported from this
+branch, flows re-baked, the high-detail package rebuilt without the square die; its capture passes, 0 of 48 part views
+failing, no part pin hidden).
