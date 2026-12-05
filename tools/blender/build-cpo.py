@@ -219,7 +219,7 @@ for z in [-1.235,1.235]: box('Underfill fillet',(0,1.54,z),(2.53,.07,.06),underf
 for x in [-1.235,1.235]: box('Underfill fillet',(x,1.539,0),(.06,.068,2.4),underfill,'CPO_PACKAGE',.02)
 
 # Six open retainers, three engines each, in NVIDIA's pinwheel (side-geometry SUBS: [side, offset, radius]), each
-# about one switch-die width long. Their central apertures expose the reviewed EIC/PIC surfaces (a cutaway: NVIDIA's
+# the lid's footprint (side-geometry OSA). Their central apertures expose the reviewed EIC/PIC surfaces (a cutaway: NVIDIA's
 # subassemblies are closed under a metal lid). Front/back walls stay below the fibers' height.
 for side,t0,rc in LAYOUT['subassemblies']:
     out=[(1,0),(0,1),(-1,0),(0,-1)][side]; tan=(-out[1],out[0])
@@ -237,35 +237,35 @@ for side,t0,rc in LAYOUT['subassemblies']:
         for r in [-(D/2-.12),D/2-.12]:
             p=pos(r,t,1.35 if r>0 else 1.48); screw(*p,'CPO_RETAINERS',r=.075)
 
-# The lid over each subassembly (12/04/2026; Reed: "Nvidia cpo has an outer package that we don't have/see"). NVIDIA's
-# photo and its Hot Chips 2025 render (slide 13) show every subassembly closed under a pale plated-metal lid with
-# mounting ears and screws, a window over its three engines, the lids nesting round the switch chip; the open
-# retainers above were this drawing's cutaway. Each lid is its own group, so the page shows the package closed, as
-# NVIDIA's, and lifts the lids off to show the engines. Representative: NVIDIA publishes no drawing of the lid; the
-# outline is the subassembly's footprint, the window clears the three engines, and the plate stands over the fibers
-# (1.775 cm), which leave under its open outer side. An ear that would stand on a neighbouring subassembly is left out.
+# The lid over each subassembly (12/04/2026; Reed: "Nvidia cpo has an outer package that we don't have/see", then "the
+# placement of the light engines does not match with the picture"). NVIDIA's photo (turned square to the chip) and its
+# Hot Chips 2025 render (slide 13) show six identical pale plated lids hugging the switch chip: a broad bar on the chip
+# side, two arms outward (one narrow, one wide), and between them, in the lid's outer half, a window over the three
+# engines; one screw in the wide arm's outer end, one in the bar's far end, which runs a little past the narrow arm.
+# In the photo a black fiber connector sits over each window; here the window stays open, as in the render, so the
+# engines show. Each lid is its own group, so the page shows the package closed and lifts the lids off.
+# Representative: NVIDIA publishes no drawing of the lid; the proportions are read from the photo (side-geometry.js).
 lidMat = material('Optical subassembly lid nickel', (.62,.60,.56), .9,.42)
-LID_PLATE, LID_T, LID_WR, LID_WT, LID_EAR = 1.72, .06, .33, .88, .22          # plate centre (pos adds .15), thickness, window half sizes, ear depth
-def _overlaps(a,b,eps=.01): return a[0]<b[2]-eps and b[0]<a[2]-eps and a[1]<b[3]-eps and b[1]<a[3]-eps
-lid_ears=0
+LID_PLATE, LID_T = 1.72, .06                                  # plate center (pos adds .15), thickness
+LID_BAR, LID_OUTER = .74, .35                                 # the chip-side bar's depth, the outer bar's
+LID_STEP, LID_NARROW, LID_WIDE = .20, .16, .38                # along the side: the bar's run past the narrow arm, the arms
+lid_screws=0
 for i,(side,t0,rc) in enumerate(LAYOUT['subassemblies']):
     out=[(1,0),(0,1),(-1,0),(0,-1)][side]; tan=(-out[1],out[0])
     cx,cz=out[0]*rc+tan[0]*t0,out[1]*rc+tan[1]*t0
     angle=side*math.pi/2
     def pos(radial,tangent,y): return (cx+out[0]*radial+tan[0]*tangent,y+.15,cz+out[1]*radial+tan[1]*tangent)
     D,L=OSA['D'],OSA['L']
-    for sgn in (-1,1):
-        box('Subassembly lid plate',pos(sgn*(D/2+LID_WR)/2,0,LID_PLATE),(D/2-LID_WR,LID_T,L),lidMat,'CPO_OSA_LIDS',.02,angle)
-        box('Subassembly lid plate',pos(0,sgn*(L/2+LID_WT)/2,LID_PLATE),(2*LID_WR,LID_T,L/2-LID_WT),lidMat,'CPO_OSA_LIDS',.02,angle)
-        box('Subassembly lid wall',pos(0,sgn*(L/2-.03),1.58),(D,.22,.06),lidMat,'CPO_OSA_LIDS',.015,angle)
-    box('Subassembly lid wall',pos(-(D/2-.03),0,1.58),(.06,.22,L),lidMat,'CPO_OSA_LIDS',.015,angle)
-    for sgn in (-1,1):
-        ex,_,ez=pos(D/2+LID_EAR/2,sgn*.98,0); hx=abs(out[0])*LID_EAR/2+abs(tan[0])*.15; hz=abs(out[1])*LID_EAR/2+abs(tan[1])*.15
-        ear=(ex-hx,ez-hz,ex+hx,ez+hz)
-        if any(_overlaps(ear,r) for j,r in enumerate(RP['osaRects']) if j!=i): continue
-        box('Subassembly lid ear',pos(D/2+LID_EAR/2,sgn*.98,LID_PLATE),(LID_EAR,LID_T,.3),lidMat,'CPO_OSA_LIDS',.02,angle)
-        screw(*pos(D/2+LID_EAR/2,sgn*.98,LID_PLATE+LID_T/2+.012),'CPO_OSA_LIDS',r=.06); lid_ears+=1
-print('IFX_CPO_LIDS',len(LAYOUT['subassemblies']),'lids',lid_ears,'ears')
+    def q(a,b): return ((a+b)/2-D/2, b-a)                     # a run a..b from the chip-side edge: its center radius, its depth
+    tA,tB=-L/2+LID_STEP+LID_NARROW, L/2-LID_WIDE               # the window, along the side
+    for (qa,qb),(ta,tb) in [((0,LID_BAR),(-L/2,L/2)), ((LID_BAR,D),(tA-LID_NARROW,tA)), ((LID_BAR,D),(tB,L/2)), ((D-LID_OUTER,D),(tA,tB))]:
+        c,d=q(qa,qb); box('Subassembly lid plate',pos(c,(ta+tb)/2,LID_PLATE),(d,LID_T,tb-ta),lidMat,'CPO_OSA_LIDS',.02,angle)
+    # walls down to the retainer on the chip side and the two ends; the outer side stays open for the fibers
+    for (qa,qb),(ta,tb) in [((0,.06),(-L/2,L/2)), ((0,D),(L/2-.06,L/2)), ((0,LID_BAR),(-L/2,-L/2+.06)), ((LID_BAR,D),(tA-LID_NARROW,tA-LID_NARROW+.06))]:
+        c,d=q(qa,qb); box('Subassembly lid wall',pos(c,(ta+tb)/2,1.58),(d,.22,tb-ta),lidMat,'CPO_OSA_LIDS',.015,angle)
+    for qq,tt in [(D-.23,L/2-LID_WIDE/2), (LID_BAR/2,-L/2+LID_STEP/2+.02)]:
+        screw(*pos(qq-D/2,tt,LID_PLATE+LID_T/2+.012),'CPO_OSA_LIDS',r=.06); lid_screws+=1
+print('IFX_CPO_LIDS',len(LAYOUT['subassemblies']),'lids',lid_screws,'screws')
 
 # External laser sources as front-panel pluggables, one OSFP-size module each (NVIDIA's Hot Chips 2025 slide 14
 # shows its ELS module as a long pluggable with a pull tab; 22.58 mm wide and about 100 mm long, as in the OIF ELSFP

@@ -751,7 +751,8 @@ const viewFor = h => (h.view.portrait && view.clientWidth / Math.max(1, view.cli
 // a clear line of sight to it; otherwise the fitted view stands.
 export function frame(b, h) {
   const fit = fitFrame(b, h), hs = hotspotsFor(ui.scene);
-  if (b !== built[ui.scene] || view.clientWidth / Math.max(1, view.clientHeight) < 0.9) return fit;
+  // ?ownviews=0: the fitted views only (the Unreal build's level export reads them and applies its own part views itself)
+  if (b !== built[ui.scene] || view.clientWidth / Math.max(1, view.clientHeight) < 0.9 || params.get('ownviews') === '0') return fit;
   const id = Object.keys(hs).find(k => hs[k] === h), own = id && ownView(SCENES()[ui.scene].id, id, store.M.accel.id, ui.mode);
   if (!own) return fit;
   const hv = viewFor(h), box = safeBox(), part = V(h.pos);

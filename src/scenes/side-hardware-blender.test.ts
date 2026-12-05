@@ -347,8 +347,8 @@ describe('NVIDIA-style package substrate and socket interposers',()=>{
   expect(sub.max.y*100).toBeCloseTo(1.5,3);
   const sockets=new THREE.Box3().setFromObject(asset.getObjectByName('CPO_RING_PACKAGE__Socket_interposer')!);
   expect(sockets.max.y*100).toBeCloseTo(1.5,3);
-  // every engine sits inside its subassembly's footprint; the subassemblies stay within about 3.3 cm of the center
-  for(const [x0,z0,x1,z1] of meta.osaRectsCm){expect(Math.max(Math.abs(x0),Math.abs(x1))).toBeLessThan(3.3);expect(Math.max(Math.abs(z0),Math.abs(z1))).toBeLessThan(3.3);}
+  // every engine sits inside its subassembly's footprint; the subassemblies stay within about 3.5 cm of the center (3.45: the pair's outer one, 12/04/2026)
+  for(const [x0,z0,x1,z1] of meta.osaRectsCm){expect(Math.max(Math.abs(x0),Math.abs(x1))).toBeLessThan(3.5);expect(Math.max(Math.abs(z0),Math.abs(z1))).toBeLessThan(3.5);}
   for(const [x,y,z] of meta.enginesCm){expect(meta.osaRectsCm.some(([x0,z0,x1,z1]:number[])=>x>x0&&x<x1&&z>z0&&z<z1)).toBe(true);expect(y).toBe(1.65);}
  });
 });

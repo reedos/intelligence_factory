@@ -651,3 +651,34 @@ engines and fibers were laid out to, with gaps between them and two ears each.
 Checks (12/04/2026, 10:13 to 11:01 AM): typecheck; 1,846 tests; flow gate 0 on the level (15 scenarios); housings 106
 views; overview; part cameras; pins at desktop and phone size, 216 states each, 0 failures. Stills:
 `research/unreal-carryback-review/1204-look/` 12 to 14 (untracked).
+
+## 32. Co-packaged optics: the subassemblies placed as in NVIDIA's photo (12/04/2026, evening)
+
+Reed, 12/04/2026, after the lids: "I still feel like the placement of the light engines does not match with the picture
+of the NVIDIA CPO". He was right, and section 31's "the arrangement ... stays" was wrong in part. The counts (two
+subassemblies on two opposite sides, one on each of the others) and the corner each is shifted toward did match. The
+proportions and the engines' place did not.
+
+Read again from the photo (developer blog, figure 1) turned square to the chip and scaled on the chip's substrate
+(470 px for the drawing's 2.7 cm; a blurred photo, about ±0.1 cm), with the Hot Chips 2025 render (slide 13) for what
+is under the lids:
+
+| What | Drawn since 10/30 | NVIDIA's images | Now |
+|---|---|---|---|
+| A subassembly's size | 2.5 x 1.3 cm | six identical parts, about 2.3-2.4 x 1.85 cm | 2.26 x 1.85 cm |
+| The pair's two, along their side | centered 1.94 cm one way, 0.63 cm the other | 1.43 and 0.84 cm (they touch) | 1.43 and 0.84 cm |
+| The singles, along their side | 0.59 cm off the middle | about 0.35 cm | 0.35 cm |
+| Across the side | corner one and singles on the substrate's edge; the pair's other one 0.53 cm off it | the same, but only about 0.25 cm off | 0.25 cm |
+| The engines | three in a row in the middle of the subassembly, 0.56 cm apart | three in a row in a window in the lid's outer half, about 1.1 cm from its chip-side edge | 1.1 cm from the chip-side edge, 0.5 cm apart |
+| The lid | a plate with a centered window, two ears outside | a broad bar on the chip side, a narrow and a wide arm outward, the window between them in the outer half; one screw in the wide arm's outer end, one in the bar's far end | that shape (`build-cpo.py`) |
+
+Not carried: NVIDIA's substrate is about 2.7 x 2.3 cm in the same reading and this drawing's chip stays square, so the
+ring is 6.4 x 6.9 cm here against about 6.4 x 6.2; in the photo a black fiber connector sits over each window, and here
+the window stays open (as in the render) so the engines show; the lids' small notches and steps where they nest.
+
+Files: `side-geometry.js` (OSA, SUBS, engineLayout: an engine's radius is its subassembly's center plus `engR`),
+`link-layout.json` regenerated (`export-cpo-layout.mjs`), `build-cpo.py` (the lid), `cpo-hardware.glb` rebuilt (loader
+`?v=29`), the layout's caption and evidence text, two tests' proportions. `?ownviews=0` on the page gives the fitted
+part views only (for the Unreal build's export). Checks: typecheck, 1,846 tests, claims 0, the level's flow gate 0
+(15 scenarios), housings (106 views), overview, part cameras. Stills: `research/unreal-carryback-review/1204-look/15`
+to `18`.

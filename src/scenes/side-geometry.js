@@ -8,25 +8,30 @@ export const OUT = [[1, 0], [0, 1], [-1, 0], [0, -1]], TAN = OUT.map(([x, z]) =>
 // Representative 24 mm square face, not a measured vendor die. Keep the drawn
 // monolithic die within a conventional lithography field; taps follow its edge.
 export const ASIC_HALF = 1.2, TAP_MAX = 1.0, ELS_LANES = 32;
-// The six optical subassemblies (OSAs), placed as NVIDIA's own pictures show them (hardware audit, 10/30/2026;
-// research/hardware-audit-fixes-2026-10-30-cpo.md): the Quantum-X Photonics package photo (nvidia-cpo-industry-
-// collaboration-blog, figure 1) and the Hot Chips 2025 render (nvidia-cpo-hotchips-2025, slide 13). Both show a
-// pinwheel with 180° rotational symmetry, not a mirror-symmetric ring: on two opposite sides a subassembly abuts the
-// switch chip's substrate, offset toward one corner, with a second one beside it standing out past the end of the
-// neighbouring side's subassembly; the other two sides hold one each, abutting the substrate and offset the other
-// way. Read from the photo (de-rotated about 11°, scaled on the 24 mm die, ±15% from perspective): subassembly
-// centers at about (-1.9, -2.2), (0.6, -2.9) and (2.9, -0.6) cm and their half-turn images; each bracket about
-// 1.05 die widths long. Positions below are that reading, snapped so the brackets touch without overlapping.
+// The six optical subassemblies (OSAs), placed as NVIDIA's own pictures show them: the Quantum-X Photonics package
+// photo (nvidia-cpo-industry-collaboration-blog, figure 1) and the Hot Chips 2025 render (nvidia-cpo-hotchips-2025,
+// slide 13). Both show a pinwheel with 180° rotational symmetry, not a mirror-symmetric ring: two opposite sides
+// hold two subassemblies, the other two one each, every one shifted toward the same corner going round.
+// Read again 12/04/2026 (Reed: "the placement of the light engines does not match with the picture"; research/
+// unreal-carryback-2026-12-03.md section 32) from the photo turned square to the chip and scaled on the chip's
+// substrate (470 px for this drawing's 2.7 cm; a blurred photo, about ±0.1 cm). The 10/30 audit had the counts and
+// the corners right but drew each subassembly 2.5 x 1.3 cm with its engines in the middle; in the photo all six are
+// one part, about 2.3-2.4 cm long and 1.85 cm deep, hugging the chip:
+//   along its side   the two of a pair are centered 1.43 cm one way and 0.84 cm the other way from the chip's middle
+//                    (pitch 2.27: they touch), a single one 0.35 cm off the middle
+//   across it        the corner one of a pair and the singles meet the substrate's edge; the pair's other one stands
+//                    about 0.25 cm off it (the lids nest there with the neighbouring side's)
+//   the engines      three in a row in a window in the lid's outer half (the render), their centers about 1.1 cm
+//                    from the lid's chip-side edge; in the photo a black fiber connector sits over each window
+// NVIDIA's substrate is about 2.7 x 2.3 cm in the same reading; this drawing keeps its square chip (representative).
 // The chip's own substrate border, about 1.1 die widths in the photo (representative; not dimensioned by NVIDIA).
 export const ASIC_SUB_HALF = 1.35;
-// A subassembly's bracket: L along the side (about one die width, photo and render), D across it (representative);
-// its three engines sit `pitch` apart along the side (the render: three near-square engines spanning about 0.65 of
-// the die's width).
-export const OSA = { L: 2.5, D: 1.3, pitch: 0.56 };
-const OSA_IN = ASIC_SUB_HALF + OSA.D / 2, OSA_T = -0.59;                         // abutting; the single-OSA sides' offset
-const OSA_OUT = Math.abs(OSA_T) + OSA.L / 2 + 0.04 + OSA.D / 2;                   // standing out past that end
+// A subassembly: L along the side, D across it; its three engines sit `pitch` apart along the side, centered on it,
+// their centers `engR` outward of the subassembly's own center (1.1 cm from its chip-side edge).
+export const OSA = { L: 2.26, D: 1.85, pitch: 0.5, engR: 0.175 };
+const OSA_IN = ASIC_SUB_HALF + OSA.D / 2, OSA_OUT = OSA_IN + 0.25, OSA_T = -0.35;  // meeting the substrate; standing off it; a single's offset
 // [side, offset along it, center radius]: six subassemblies of three engines, in a 180° pinwheel
-export const SUBS = [[3, -1.94, OSA_IN], [3, 0.63, OSA_OUT], [1, -1.94, OSA_IN], [1, 0.63, OSA_OUT], [0, OSA_T, OSA_IN], [2, OSA_T, OSA_IN]];
+export const SUBS = [[3, -1.43, OSA_IN], [3, 0.84, OSA_OUT], [1, -1.43, OSA_IN], [1, 0.84, OSA_OUT], [0, OSA_T, OSA_IN], [2, OSA_T, OSA_IN]];
 // A subassembly's footprint in package [x, z]: [x0, z0, x1, z1].
 /** @param {number[]} sub [side, offset along it, center radius] @returns {number[]} */
 export const osaRect = sub => {
@@ -60,9 +65,9 @@ export const edgeConnOf = (e, SUB) => [OUT[e.side][0] * (SUB / 2 + 0.2) + TAN[e.
 // engines, in a fixed order, each with its side, its offset along the side, its radius and its position
 export function engineLayout() {
   const list = [];
-  for (const [side, t0, r] of SUBS) for (let k = 0; k < 3; k++) {
-    const t = t0 + (k - 1) * OSA.pitch, out = OUT[side], tan = TAN[side];
-    list.push({ side, t, out, tan, rot: side * Math.PI / 2, r, x: out[0] * r + tan[0] * t, z: out[1] * r + tan[1] * t, sub: [side, t0, r], tMax: 0, els: 0, elsSlot: 0, elsZ: 0 });
+  for (const [side, t0, rSub] of SUBS) for (let k = 0; k < 3; k++) {
+    const t = t0 + (k - 1) * OSA.pitch, r = rSub + OSA.engR, out = OUT[side], tan = TAN[side];
+    list.push({ side, t, out, tan, rot: side * Math.PI / 2, r, x: out[0] * r + tan[0] * t, z: out[1] * r + tan[1] * t, sub: [side, t0, rSub], tMax: 0, els: 0, elsSlot: 0, elsZ: 0 });
   }
   for (const e of list) e.tMax = Math.max(...list.filter(o => o.side === e.side).map(o => Math.abs(o.t)));
   return dealLasers(list, ELS_LANES / 8);

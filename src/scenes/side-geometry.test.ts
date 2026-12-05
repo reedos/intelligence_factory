@@ -30,7 +30,7 @@ describe('CPO package geometry', () => {
   // Hardware audit, 10/30/2026: NVIDIA's package photo and Hot Chips 2025 render show the six subassemblies in a
   // pinwheel with 180° rotational symmetry against the switch chip's substrate, each about one die width long, with
   // engines about a fifth of the die's width. Before, they were mirror-symmetric, 1 cm away and 1.46 die widths long.
-  it('places the six subassemblies in a 180° pinwheel against the chip substrate, none overlapping, about one die width long', () => {
+  it('places the six subassemblies in a 180° pinwheel against the chip substrate, none overlapping, in the photo’s proportions', () => {
     const rects = SUBS.map(osaRect), die = 2 * ASIC_HALF;
     for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
       const [a, b] = [rects[i], rects[j]];
@@ -45,7 +45,12 @@ describe('CPO package geometry', () => {
     // four of them touch the chip's substrate border; the other two stand out past a neighbour's end
     const inner = SUBS.filter(([, , r]) => Math.abs(r - OSA.D / 2 - ASIC_SUB_HALF) < 1e-9);
     expect(inner).toHaveLength(4);
-    expect(OSA.L / die).toBeGreaterThan(.95); expect(OSA.L / die).toBeLessThan(1.15);
+    // NVIDIA's photo, read 12/04/2026: each about 0.85 of the substrate's width long and about 0.8 as deep as long,
+    // its engine row in the outer half
+    expect(OSA.L / (2 * ASIC_SUB_HALF)).toBeGreaterThan(.78); expect(OSA.L / (2 * ASIC_SUB_HALF)).toBeLessThan(.92);
+    expect(OSA.D / OSA.L).toBeGreaterThan(.72); expect(OSA.D / OSA.L).toBeLessThan(.9);
+    for (const e of engines) expect(e.r - e.sub[2]).toBeCloseTo(OSA.engR, 9);
+    expect(OSA.engR).toBeGreaterThan(0);
     expect(CPO_DIE.ring.W / die).toBeGreaterThan(.15); expect(CPO_DIE.ring.W / die).toBeLessThan(.25);
     // each side's engines lie inside their subassembly
     for (const e of engines) {
