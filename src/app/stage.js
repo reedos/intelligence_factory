@@ -291,7 +291,9 @@ setTextureAnisotropy(mobile ? 4 : renderer.capabilities.getMaxAnisotropy());
 // slower than about 50 fps because of drawing, and a tier that failed stays out of reach for a while. Frames tell
 // nothing about headroom under vsync, so it steps back up only where the browser has GPU timers and they say the
 // better tier fits. Phones start without those effects at tier 3 and can shed bloom, particle density and resolution.
-const params = new URLSearchParams(location.search);
+// The switches of the address the page was opened with: scenario.js rewrites the query to its own keys before this
+// module loads, so with a scenario in the address (accel=...) location.search no longer has ?stage=0 and the rest.
+const params = new URLSearchParams((() => { try { return new URL(performance.getEntriesByType('navigation')[0].name).search; } catch { return location.search; } })());
 const compareProbe = params.has('module');
 if (compareProbe) renderer.info.autoReset = false;
 const frameListeners = new Set();
