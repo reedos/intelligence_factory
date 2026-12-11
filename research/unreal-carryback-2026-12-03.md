@@ -833,3 +833,30 @@ and the receptacle 11.9 mm); claims 0 problems; flow gate on the level (15 scena
 106 views; component cameras; pins desktop and phone, 216 states each, 0 failures. Stills in
 `research/unreal-carryback-review/1210-kits/`. Not looked at: each part's close view one by one; the Unreal kit's own
 note that the laser snout's flange enters the top housing by 0.45 mm when closed (hidden inside the closed housing).
+
+## 37. Copper cables: real terminations, whole cables and shell fittings (12/10/2026)
+
+The third kit, level 9 (the Unreal build's 12/09 entry "Copper cable").
+
+| What | Old | New |
+|---|---|---|
+| Pair ends at the card | round pairs ending at a solder blob each | the shield tape stripped back, two insulated conductors, the bare conductors laid flat on their pads under solder fillets, the drain wire out to a ground pad; a stamped ground bar across each face of each card |
+| Pairs | smooth foil tubes | spiral-wrapped shield tape with its laps |
+| Cables | the lower half of a boot, cut along its length; flat cut faces | whole: an overall wrap, a braid, a jacket, a crimp ferrule and a ribbed strain boot; the cut end shows each pair's tape, insulation, conductors and drain |
+| Backshell and case | plain channels; slotted discs for screws | inserts with a rear wall, ribs and bosses; threaded inserts and screws; latch release arms on the case walls |
+
+The cables being whole changes one rule of the level. The pairs used to stay in view on every layer because the boots
+were drawn as lower halves. Now they run inside the wrap, braid, jacket and boot, so on the Data layer those parts are
+drawn see-through, as the pair shields already were (`side-links-blender.js`, the `sheath` set); on Power and Heat
+they are solid. The scope note says so. The test that guarded the old rule ("does not bury the cable continuation
+beneath opaque jacket material") now checks the new one: the cable parts are there over every cable, see-through on
+Data, solid on Power.
+
+How: `tools/merge-link-kit.mjs copper` merges the kit's three files (`tools/blender/kits/copper/`, 384,116 triangles)
+into `public/models/copper-hardware.glb` and removes the twelve stand-ins (99,220 triangles). The level goes from
+about 141,000 triangles to about 426,000 and the file from 1.55 to 5.04 MB (meshopt). Nothing was decimated.
+
+Checked: typecheck; 1,850 tests; claims 0 problems; flow gate on the level (15 scenarios, 750 flows, 0 defects);
+housings 106 views; component cameras; pins desktop and phone, 216 states each, 0 failures; overview. Frame time on
+this PC (`tools/perf.mjs desktop`, RTX 5090): copper p95 1.2 to 1.5 ms, coherent 1.5 to 1.6 ms, module 1.3 to 1.4 ms,
+all far inside the 16.7 ms budget. Stills in `research/unreal-carryback-review/1210-kits/`.

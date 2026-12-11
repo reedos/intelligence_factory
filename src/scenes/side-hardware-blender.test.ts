@@ -449,18 +449,23 @@ describe('photo-grounded copper inspection',()=>{
   expect(b.flowRibbons).toBeDefined();
  });
  it('does not bury the cable continuation beneath opaque jacket material',async()=>{
+  // Whole cables since the parts kit (12/10/2026): the pairs run inside the wrap, braid, jacket and boot. On the Data
+  // layer those go x-ray with the pair shields, so the pulses stay in view; on Power and Heat they are solid.
   const {COPPER_HEADS,copperCables}=await import('./side-geometry.js');
-  const b=build(2),asset=b.scene.children.find((o:THREE.Object3D)=>o.name.startsWith('Blender'));
-  b.scene.updateMatrixWorld(true);
-  const jacket=meshes(asset).filter(m=>m.name.includes('_base_boot'));
-  expect(jacket.length).toBeGreaterThan(0);
+  const opts=options(),b=wrappers[2].build(opts),asset=b.scene.children.find((o:THREE.Object3D)=>o.name.startsWith('Blender'));
+  builds.push(b);b.scene.updateMatrixWorld(true);
+  const jacket=meshes(asset).filter(m=>/_kit_plug-(strain-boot|cable-jacket|cable-braid|cable-wrap|crimp-ferrule)$/.test(m.name));
+  expect(jacket.length).toBe(5);
   for(const [kind,hx] of COPPER_HEADS as [string,number][]) for(const cable of copperCables(kind,hx)) for(const z of [-4.8,-5.3,-5.8]) {
    const ray=new THREE.Raycaster(new THREE.Vector3(cable.x,3,z),new THREE.Vector3(0,-1,0));
-   const hits=ray.intersectObjects(jacket);
-   expect(hits.length,`${kind} cable ${cable.port} at z ${z}`).toBeGreaterThan(0);
-   expect(hits[0].point.y).toBeLessThan(.90);
+   expect(ray.intersectObjects(jacket).length,`${kind} cable ${cable.port} at z ${z}`).toBeGreaterThan(0);
   }
-  expect(b.inspection.scope).toContain('upper halves of the backshell and boots');
+  const materials=jacket.flatMap(m=>(Array.isArray(m.material)?m.material:[m.material]) as THREE.MeshStandardMaterial[]);
+  b.update(1,1/60);
+  for(const m of materials){expect(m.transparent,m.name).toBe(true);expect(m.opacity,m.name).toBeLessThanOrEqual(.3);expect(m.depthWrite,m.name).toBe(false);}
+  opts.state.mode='power';b.update(2,1/60);
+  for(const m of materials){expect(m.transparent,m.name).toBe(false);expect(m.opacity,m.name).toBe(1);expect(m.depthWrite,m.name).toBe(true);}
+  expect(b.inspection.scope).toContain('upper halves of the backshell are opened');
  });
 });
 
@@ -500,7 +505,7 @@ describe('copper heads drawn as OSFP plugs (OSFP MSA, NVIDIA MCP4Y10 and MCA4J80
  });
  it('twin-port heads leave in two cables, the AEC in one; every pull is black (OSFP MSA Table 3-3, copper)',async()=>{
   const {COPPER_HEADS,copperCables,COPPER_TWINAX}=await import('./side-geometry.js'),{a}=asset();
-  const solid=meshes(a).filter(m=>/_base_(boot|purple)$/.test(m.name));
+  const solid=meshes(a).filter(m=>/_kit_plug-cable-jacket(-purple)?$/.test(m.name));   // the parts kit's jackets (12/10/2026)
   const top=(x:number)=>new THREE.Raycaster(new THREE.Vector3(x,5,-6.45),new THREE.Vector3(0,-1,0)).intersectObjects(solid)[0]?.point.y;
   for(const [kind,hx] of COPPER_HEADS as [string,number][]) {
    const cables=copperCables(kind,hx);

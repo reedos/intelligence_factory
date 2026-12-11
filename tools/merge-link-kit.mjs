@@ -1,9 +1,10 @@
-// A link level's parts kit, merged into its GLB: node tools/merge-link-kit.mjs coherent
-// The kits (tools/blender/kits/<name>, carried from the Unreal build, 12/09/2026) are GLBs of added parts in the frame
-// and pose of public/models/<name>-hardware.glb. Each kit file's meshes go under one node of that model (or its root),
+// A level's parts kit, merged into its GLB: node tools/merge-link-kit.mjs coherent|copper|tray-rubin|tray-gb200|...
+// The kits (tools/blender/kits/<dir>, carried from the Unreal build, 12/09/2026) are GLBs of added parts in the frame
+// and pose of the level's model (public/models/<name>-hardware.glb, or compute-<name>.glb for the trays). Each kit file's meshes go under one node of that model (or its root),
 // so they ride with that layer when the module closes, and the plain stand-ins they replace are removed. Kit nodes take
 // the model's own naming, <name>-hardware_<group>_kit_<material> (scene code and tests pick parts by group: _base_,
-// _itla_, _pull_); running it again replaces them. The file is written meshopt-compressed, as
+// _itla_, _pull_); the trays' are "Blender hardware kit <material>", and "Blender cooling kit <material>" under the
+// cooling layer's node, which the level's lift moves. Running it again replaces them. The file is written meshopt-compressed, as
 // tools/compress-models.mjs leaves it.
 import { NodeIO, PropertyType } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
@@ -26,14 +27,22 @@ const KITS = {
       'Purple LSZH jacket (Credo AEC)', 'Cable end copper', 'Cable end filler', 'Cable end insulation', 'Cable end shield foil', 'Sectioned overmold face'],
   },
 };
+// The trays: nothing is removed (every piece encloses its stand-in or stands over it: kit-<accel>.json "hide_note").
+// The front and rear pieces sit at the model's root; Vera Rubin's cold-plate fittings go under the cooling layer.
+const tray = (accel, files) => ({ dir: 'tray', target: `compute-tray-${accel}`, replaced: [],
+  pieces: files.map(f => [`tray-parts-${f}-${accel}.glb`, f === 'cold' ? 'IFX_COOLING_LAYER' : null, f === 'cold' ? 'cooling' : 'hardware']),
+  nodeName: (group, mesh) => `Blender ${group} kit ${mesh}`, extras: group => group === 'cooling' ? { ifxLayer: 'cooling', kit: true } : { kit: true } });
+Object.assign(KITS, { 'tray-rubin': tray('rubin', ['front', 'static', 'cold']), 'tray-gb200': tray('gb200', ['front', 'static']),
+  'tray-gb300': tray('gb300', ['front', 'static']), 'tray-h100': tray('h100', ['motherboard']) });
 const name = process.argv[2], kit = KITS[name];
 if (!kit) throw new Error(`usage: node tools/merge-link-kit.mjs ${Object.keys(KITS).join('|')}`);
-const TARGET = `public/models/${name}-hardware.glb`, DIR = `tools/blender/kits/${name}`;
+const TARGET = `public/models/${kit.target || `${name}-hardware`}.glb`, DIR = `tools/blender/kits/${kit.dir || name}`;
+const isKit = n => /_kit_/.test(n.getName()) || / kit /.test(n.getName()) && n.getExtras().kit;
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 const doc = await io.read(TARGET), root = doc.getRoot(), scene = root.listScenes()[0];
 const tris = node => node.getMesh().listPrimitives().reduce((n, p) => n + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0);
-for (const n of root.listNodes()) if (/_kit_/.test(n.getName())) n.dispose();
+for (const n of root.listNodes()) if (isKit(n)) n.dispose();
 let removed = 0, removedTris = 0;
 for (const n of root.listNodes()) {
   const mats = n.getMesh()?.listPrimitives().map(p => p.getMaterial()?.getName()) || [];
@@ -58,7 +67,9 @@ for (const [file, parentName, group] of kit.pieces) {
     if (before.has(node) || !node.getMesh()) continue;
     const world = node.getWorldMatrix();
     node.setMatrix(parent ? mul(inv(parent.getWorldMatrix()), world) : world);
-    node.setName(`${name}-hardware_${kit.groups?.[node.getName()] || group}_kit_${node.getName().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
+    const g = kit.groups?.[node.getName()] || group;
+    if (kit.extras) node.setExtras({ ...node.getExtras(), ...kit.extras(g) });
+    node.setName(kit.nodeName ? kit.nodeName(g, node.getName()) : `${name}-hardware_${g}_kit_${node.getName().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
     (parent || scene).addChild(node); added++; triangles += tris(node);
   }
 }

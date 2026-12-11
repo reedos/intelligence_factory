@@ -1,0 +1,1540 @@
+{
+ "kit": "side-copper-parts",
+ "level": "L9_copper (the same hardware on all four chipset maps)",
+ "written": "12/09/2026",
+ "by": "Tools/blender_hd/copper_parts_kit_hd.py",
+ "frame": "the frame and units of SourceArt/hd/assets/side/copper-hardware.glb: metres, +Y up, x across the plugs, z along them (host at +z, cable at -z); place every mesh with the transform of the level's existing copper hardware, no offset",
+ "one_mesh_per_material": true,
+ "single_sided": true,
+ "triangles": 384116,
+ "budget": 400000,
+ "finish_words": [
+  "Blast",
+  "Brushed",
+  "Machined",
+  "Grain",
+  "Peel",
+  "none"
+ ],
+ "pieces": {
+  "copper-twinax.glb": {
+   "what": "The 48 twinax pairs from the cable into the card (16 a plug): spiral-wrapped shield tape, two insulated conductors, the conductors stripped and laid on their pads under solder fillets, the drain wire out of the tape to its ground pad; and a stamped ground bar on each face of each card.",
+   "triangles": 246876,
+   "bounds_m": {
+    "min": [
+     -0.0557,
+     0.0049,
+     -0.0324
+    ],
+    "max": [
+     0.0555,
+     0.0131,
+     -0.0131
+    ]
+   },
+   "meshes": [
+    "Plug drain wire",
+    "Plug ground bar",
+    "Plug ground land",
+    "Plug solder",
+    "Plug twinax copper",
+    "Plug twinax insulation",
+    "Plug twinax tape"
+   ],
+   "materials": {
+    "Plug twinax tape": {
+     "base_colour_linear": [
+      0.62,
+      0.65,
+      0.69
+     ],
+     "metallic": 0.85,
+     "roughness": 0.34,
+     "finish": "Brushed",
+     "note": "aluminium-polyester shield tape, spiral wrapped: satin, not mirror",
+     "triangles": 98088,
+     "parts": [
+      "pair shield tape"
+     ]
+    },
+    "Plug twinax insulation": {
+     "base_colour_linear": [
+      0.8,
+      0.78,
+      0.72
+     ],
+     "metallic": 0.0,
+     "roughness": 0.5,
+     "finish": "none",
+     "note": "foamed polyolefin insulation, off-white, slightly waxy",
+     "triangles": 18048,
+     "parts": [
+      "pair insulation"
+     ]
+    },
+    "Plug twinax copper": {
+     "base_colour_linear": [
+      0.95,
+      0.58,
+      0.4
+     ],
+     "metallic": 1.0,
+     "roughness": 0.35,
+     "finish": "Machined",
+     "note": "bare (silver-flashed) copper conductor where the insulation is stripped",
+     "triangles": 54144,
+     "parts": [
+      "stripped conductor"
+     ]
+    },
+    "Plug solder": {
+     "base_colour_linear": [
+      0.8,
+      0.81,
+      0.82
+     ],
+     "metallic": 1.0,
+     "roughness": 0.22,
+     "finish": "none",
+     "note": "reflowed solder: smooth and bright",
+     "triangles": 30780,
+     "parts": [
+      "conductor solder fillet",
+      "drain solder fillet",
+      "ground bar solder fillet"
+     ]
+    },
+    "Plug drain wire": {
+     "base_colour_linear": [
+      0.72,
+      0.72,
+      0.7
+     ],
+     "metallic": 1.0,
+     "roughness": 0.4,
+     "finish": "Machined",
+     "note": "tinned copper drain wire",
+     "triangles": 38976,
+     "parts": [
+      "drain wire"
+     ]
+    },
+    "Plug ground bar": {
+     "base_colour_linear": [
+      0.74,
+      0.74,
+      0.72
+     ],
+     "metallic": 1.0,
+     "roughness": 0.36,
+     "finish": "Brushed",
+     "note": "stamped tin-plated copper ground bar",
+     "triangles": 6048,
+     "parts": [
+      "ground bar",
+      "ground bar arm"
+     ]
+    },
+    "Plug ground land": {
+     "base_colour_linear": [
+      0.85,
+      0.66,
+      0.36
+     ],
+     "metallic": 0.7,
+     "roughness": 0.3,
+     "finish": "none",
+     "note": "ENIG land under each ground-bar foot (as the card's via rings)",
+     "triangles": 792,
+     "parts": [
+      "ground bar land"
+     ]
+    }
+   },
+   "replaces_hide": [
+    {
+     "mesh": "Twinax foil shield",
+     "material": "Twinax foil shield",
+     "website_static_sources": [
+      "BLENDER_copper-internals_0007"
+     ],
+     "bounds_m": {
+      "min": [
+       -0.0546,
+       0.0049,
+       -0.064
+      ],
+      "max": [
+       0.0546,
+       0.0131,
+       -0.0161
+      ]
+     },
+     "triangles": 23040,
+     "hide": "whole mesh"
+    },
+    {
+     "mesh": "Twinax dielectric",
+     "material": "Twinax dielectric",
+     "website_static_sources": [
+      "BLENDER_copper-internals_0005"
+     ],
+     "bounds_m": {
+      "min": [
+       -0.0545,
+       0.0052,
+       -0.064
+      ],
+      "max": [
+       0.0544,
+       0.0128,
+       -0.0152
+      ]
+     },
+     "triangles": 22272,
+     "hide": "whole mesh"
+    },
+    {
+     "mesh": "Twinax conductor copper",
+     "material": "Twinax conductor copper",
+     "website_static_sources": [
+      "BLENDER_copper-internals_0003"
+     ],
+     "bounds_m": {
+      "min": [
+       -0.0543,
+       0.0056,
+       -0.064
+      ],
+      "max": [
+       0.0542,
+       0.0124,
+       -0.0138
+      ]
+     },
+     "triangles": 13824,
+     "hide": "whole mesh"
+    },
+    {
+     "mesh": "Tinned drain wire",
+     "material": "Tinned drain wire",
+     "website_static_sources": [
+      "BLENDER_copper-internals_0006"
+     ],
+     "bounds_m": {
+      "min": [
+       -0.0539,
+       0.0052,
+       -0.064
+      ],
+      "max": [
+       0.0539,
+       0.0128,
+       -0.0138
+      ]
+     },
+     "triangles": 6912,
+     "hide": "whole mesh"
+    },
+    {
+     "mesh": "Solder fillet",
+     "material": "Solder fillet",
+     "website_static_sources": [
+      "BLENDER_copper-internals_0004"
+     ],
+     "bounds_m": {
+      "min": [
+       -0.0542,
+       0.0083,
+       -0.0145
+      ],
+      "max": [
+       0.0542,
+       0.0097,
+       -0.013
+      ]
+     },
+     "triangles": 9216,
+     "hide": "whole mesh"
+    }
+   ],
+   "groups": {
+    "ground bars": {
+     "parts": 60,
+     "triangles": 9684,
+     "crosses_existing": {
+      "Physical 0.006": 228
+     },
+     "nearest_mm": {
+      "Physical 0.006": 0.005
+     }
+    },
+    "terminations": {
+     "parts": 288,
+     "triangles": 121056,
+     "crosses_existing": {
+      "Physical 2.006": 4128
+     },
+     "nearest_mm": {
+      "Physical 2.006": 0.0045
+     }
+    },
+    "twinax pairs": {
+     "parts": 144,
+     "triangles": 116136,
+     "crosses_existing": {},
+     "nearest_mm": {}
+    }
+   }
+  },
+  "copper-cable.glb": {
+   "what": "The five cables (two each on the DAC and ACC plugs, one on the AEC): jacket, braid folded back under a hexagon-crimped ferrule, overall wrap, a whole moulded strain-relief boot with a flange and collar either side of the backshell's rear wall and six flex ribs, the jacket on to a clean cut end that shows braid, wrap, filler and every pair.",
+   "triangles": 113872,
+   "bounds_m": {
+    "min": [
+     -0.056,
+     0.0036,
+     -0.069
+    ],
+    "max": [
+     0.0514,
+     0.0144,
+     -0.0306
+    ]
+   },
+   "meshes": [
+    "Plug cable braid",
+    "Plug cable end copper",
+    "Plug cable end drain",
+    "Plug cable end insulation",
+    "Plug cable end tape",
+    "Plug cable filler",
+    "Plug cable jacket",
+    "Plug cable jacket purple",
+    "Plug cable wrap",
+    "Plug crimp ferrule",
+    "Plug strain boot"
+   ],
+   "materials": {
+    "Plug cable jacket": {
+     "base_colour_linear": [
+      0.018,
+      0.02,
+      0.022
+     ],
+     "metallic": 0.0,
+     "roughness": 0.55,
+     "finish": "Grain",
+     "note": "black PVC cable jacket, matt",
+     "triangles": 2304,
+     "parts": [
+      "cable jacket"
+     ]
+    },
+    "Plug cable braid": {
+     "base_colour_linear": [
+      0.7,
+      0.7,
+      0.68
+     ],
+     "metallic": 1.0,
+     "roughness": 0.42,
+     "finish": "none",
+     "note": "tinned copper braid: the weave is in the geometry",
+     "triangles": 23520,
+     "parts": [
+      "braid at the cut",
+      "braid fold-back",
+      "braid weave"
+     ]
+    },
+    "Plug cable wrap": {
+     "base_colour_linear": [
+      0.6,
+      0.63,
+      0.66
+     ],
+     "metallic": 0.85,
+     "roughness": 0.3,
+     "finish": "Brushed",
+     "note": "overall aluminium-polyester wrap under the braid",
+     "triangles": 13216,
+     "parts": [
+      "overall wrap",
+      "overall wrap at the cut"
+     ]
+    },
+    "Plug cable filler": {
+     "base_colour_linear": [
+      0.045,
+      0.05,
+      0.055
+     ],
+     "metallic": 0.0,
+     "roughness": 0.8,
+     "finish": "none",
+     "note": "dark filler between the pairs at a cut",
+     "triangles": 1920,
+     "parts": [
+      "filler at the cut",
+      "filler at the strip"
+     ]
+    },
+    "Plug crimp ferrule": {
+     "base_colour_linear": [
+      0.62,
+      0.6,
+      0.55
+     ],
+     "metallic": 1.0,
+     "roughness": 0.3,
+     "finish": "Machined",
+     "note": "nickel-plated brass crimp ferrule",
+     "triangles": 12240,
+     "parts": [
+      "crimp ferrule"
+     ]
+    },
+    "Plug strain boot": {
+     "base_colour_linear": [
+      0.016,
+      0.018,
+      0.02
+     ],
+     "metallic": 0.0,
+     "roughness": 0.62,
+     "finish": "Grain",
+     "note": "black moulded TPE strain-relief boot",
+     "triangles": 33600,
+     "parts": [
+      "strain-relief boot"
+     ]
+    },
+    "Plug cable end tape": {
+     "base_colour_linear": [
+      0.62,
+      0.65,
+      0.69
+     ],
+     "metallic": 0.85,
+     "roughness": 0.34,
+     "finish": "none",
+     "note": "cut end: each pair's shield tape",
+     "triangles": 4416,
+     "parts": [
+      "pair tape at the cut"
+     ]
+    },
+    "Plug cable end insulation": {
+     "base_colour_linear": [
+      0.8,
+      0.78,
+      0.72
+     ],
+     "metallic": 0.0,
+     "roughness": 0.5,
+     "finish": "none",
+     "note": "cut end: insulation",
+     "triangles": 8832,
+     "parts": [
+      "insulation at the cut"
+     ]
+    },
+    "Plug cable end copper": {
+     "base_colour_linear": [
+      0.95,
+      0.58,
+      0.4
+     ],
+     "metallic": 1.0,
+     "roughness": 0.3,
+     "finish": "none",
+     "note": "cut end: conductors, freshly cut",
+     "triangles": 8832,
+     "parts": [
+      "conductor at the cut"
+     ]
+    },
+    "Plug cable end drain": {
+     "base_colour_linear": [
+      0.72,
+      0.72,
+      0.7
+     ],
+     "metallic": 1.0,
+     "roughness": 0.35,
+     "finish": "none",
+     "note": "cut end: drain wires",
+     "triangles": 4416,
+     "parts": [
+      "drain at the cut"
+     ]
+    },
+    "Plug cable jacket purple": {
+     "base_colour_linear": [
+      0.2,
+      0.07,
+      0.34
+     ],
+     "metallic": 0.0,
+     "roughness": 0.6,
+     "finish": "Grain",
+     "note": "the AEC's purple LSZH jacket (as the existing stub)",
+     "triangles": 576,
+     "parts": [
+      "cable jacket"
+     ]
+    }
+   },
+   "replaces_hide": [
+    {
+     "mesh": "Molded black cable boot.001",
+     "material": "Molded black cable boot.001",
+     "website_static_sources": [
+      "copper-hardware_base_boot"
+     ],
+     "bounds_m": {
+      "min": [
+       -0.0554,
+       0.0038,
+       -0.069
+      ],
+      "max": [
+       0.0512,
+       0.0126,
+       -0.0455
+      ]
+     },
+     "triangles": 26736,
+     "hide": "whole mesh"
+    },
+    {
+     "mesh": "Purple LSZH jacket (Credo AEC)",
+     "material": "Purple LSZH jacket (Credo AEC)",
+     "website_static_sources": [
+      "copper-hardware_base_purple"
+     ],
+     "bounds_m": {
+      "min": [
+       0.0426,
+       0.0056,
+       -0.069
+      ],
+      "max": [
+       0.0494,
+       0.0124,
+       -0.06
+      ]
+     },
+     "triangles": 2684,
+     "hide": "whole mesh"
+    },
+    {
+     "mesh": "Cable end copper",
+     "material": "Cable end copper",
+     "website_static_sources": [
+      "copper-hardware_base_endcu"
+     ],
+     "bounds_m": {
+      "min": [
+       -0.0536,
+       0.0069,
+       -0.0691
+      ],
+      "max": [
+       0.0483,
+       0.0111,
+       -0.0691
+      ]
+     },
+     "triangles": 768,
+     "hide": "whole mesh"
+    },
+    {
+     "mesh": "Cable end filler",
+     "material": "Cable end filler",
+     "website_static_sources": [
+      "copper-hardware_base_endfill"
+     ],
+     "bounds_m": {
+      "min": [
+       -0.0545,
+       0.0057,
+       -0.069
+      ],
+      "max": [
+       0.0492,
+       0.0124,
+       -0.069
+      ]
+     },
+     "triangles": 190,
+     "hide": "whole mesh"
+    },
+    {
+     "mesh": "Cable end insulation",
+     "material": "Cable end insulation",
+     "website_static_sources": [
+      "copper-hardware_base_endinsul"
+     ],
+     "bounds_m": {
+      "min": [
+       -0.0538,
+       0.0067,
+       -0.0691
+      ],
+      "max": [
+       0.0485,
+       0.0113,
+       -0.0691
+      ]
+     },
+     "triangles": 1152,
+     "hide": "whole mesh"
+    },
+    {
+     "mesh": "Cable end shield foil",
+     "material": "Cable end shield foil",
+     "website_static_sources": [
+      "copper-hardware_base_endfoil"
+     ],
+     "bounds_m": {
+      "min": [
+       -0.0543,
+       0.0058,
+       -0.0691
+      ],
+      "max": [
+       0.049,
+       0.0121,
+       -0.069
+      ]
+     },
+     "triangles": 1264,
+     "hide": "whole mesh"
+    },
+    {
+     "mesh": "Sectioned overmold face",
+     "material": "Sectioned overmold face",
+     "website_static_sources": [
+      "copper-hardware_base_cut"
+     ],
+     "bounds_m": {
+      "min": [
+       -0.0574,
+       0.0038,
+       -0.06
+      ],
+      "max": [
+       0.0574,
+       0.0124,
+       -0.0341
+      ]
+     },
+     "triangles": 1682,
+     "hide": "whole mesh"
+    }
+   ],
+   "groups": {
+    "cable": {
+     "parts": 40,
+     "triangles": 82576,
+     "crosses_existing": {},
+     "nearest_mm": {}
+    },
+    "cable cut end": {
+     "parts": 303,
+     "triangles": 31296,
+     "crosses_existing": {},
+     "nearest_mm": {}
+    }
+   },
+   "note_hidden_with_it": "\"Sectioned overmold face\" also holds the light strips along the backshell walls' tops (the old \"cut\" faces); copper-shell.glb puts a parting lip there, so hide it only together with copper-shell placed."
+  },
+  "copper-shell.glb": {
+   "what": "What the plain shells lack: in each backshell lower half a rear wall with a round seat per cable, two cradle ribs under the ferrules, a parting lip on the walls and screw bosses with brass inserts; a six-lobe pan head over each of the lower case's twelve slotted discs; a spring-steel latch release arm with two guides on each outer wall, from the backshell to a ramp in the latch pocket.",
+   "triangles": 23368,
+   "bounds_m": {
+    "min": [
+     -0.0577,
+     0.001,
+     -0.0455
+    ],
+    "max": [
+     0.0577,
+     0.0093,
+     0.0033
+    ]
+   },
+   "meshes": [
+    "Plug backshell insert",
+    "Plug latch arm",
+    "Plug screw recess",
+    "Plug screw steel",
+    "Plug threaded insert"
+   ],
+   "materials": {
+    "Plug backshell insert": {
+     "base_colour_linear": [
+      0.028,
+      0.031,
+      0.035
+     ],
+     "metallic": 0.0,
+     "roughness": 0.55,
+     "finish": "Grain",
+     "note": "the backshell's own moulded black (as \"Molded black backshell\")",
+     "triangles": 8680,
+     "parts": [
+      "backshell rear wall",
+      "backshell screw boss",
+      "ferrule cradle rib",
+      "parting lip"
+     ]
+    },
+    "Plug threaded insert": {
+     "base_colour_linear": [
+      0.75,
+      0.53,
+      0.19
+     ],
+     "metallic": 1.0,
+     "roughness": 0.3,
+     "finish": "Machined",
+     "note": "brass threaded inserts in the backshell bosses",
+     "triangles": 1728,
+     "parts": [
+      "threaded insert"
+     ]
+    },
+    "Plug screw steel": {
+     "base_colour_linear": [
+      0.6,
+      0.61,
+      0.62
+     ],
+     "metallic": 1.0,
+     "roughness": 0.35,
+     "finish": "Machined",
+     "note": "zinc-plated steel screw heads",
+     "triangles": 7776,
+     "parts": [
+      "screw head"
+     ]
+    },
+    "Plug screw recess": {
+     "base_colour_linear": [
+      0.03,
+      0.03,
+      0.035
+     ],
+     "metallic": 0.5,
+     "roughness": 0.45,
+     "finish": "none",
+     "note": "the floor of a six-lobe drive recess, in shade",
+     "triangles": 1728,
+     "parts": [
+      "screw recess floor"
+     ]
+    },
+    "Plug latch arm": {
+     "base_colour_linear": [
+      0.6,
+      0.62,
+      0.64
+     ],
+     "metallic": 1.0,
+     "roughness": 0.32,
+     "finish": "Brushed",
+     "note": "stainless spring-steel latch release arms",
+     "triangles": 3456,
+     "parts": [
+      "latch arm guide",
+      "latch release arm"
+     ]
+    }
+   },
+   "replaces_hide": [],
+   "groups": {
+    "backshell fittings": {
+     "parts": 23,
+     "triangles": 10408,
+     "crosses_existing": {
+      "Molded black backshell": 2215
+     },
+     "nearest_mm": {
+      "Molded black backshell": 0.0043
+     }
+    },
+    "case screws": {
+     "parts": 24,
+     "triangles": 9504,
+     "crosses_existing": {
+      "Machined edge highlights.001": 3588,
+      "Recessed mechanical seams.001": 4800,
+      "Satin die-cast zinc": 2388
+     },
+     "nearest_mm": {
+      "Satin die-cast zinc": 0.0,
+      "Machined edge highlights.001": 0.0,
+      "Recessed mechanical seams.001": 0.0197
+     }
+    },
+    "latch release": {
+     "parts": 30,
+     "triangles": 3456,
+     "crosses_existing": {
+      "Recessed mechanical seams.001": 206,
+      "Satin die-cast zinc": 384
+     },
+     "nearest_mm": {
+      "Satin die-cast zinc": 0.0,
+      "Recessed mechanical seams.001": 0.0029,
+      "Molded black backshell": 0.0995
+     }
+    }
+   },
+   "sits_over_not_hidden": [
+    {
+     "mesh": "Machined edge highlights.001",
+     "what": "the twelve slotted screw discs on the lower cases' floors (the mesh also holds wall lips, stop faces, tray ribs and the lifted covers' screws and skirt bands, which stay): each new head encloses its disc",
+     "at_m": [
+      [
+       -0.0502,
+       0.0012,
+       -0.024
+      ],
+      [
+       -0.0502,
+       0.0012,
+       0.002
+      ],
+      [
+       -0.0418,
+       0.0012,
+       -0.024
+      ],
+      [
+       -0.0418,
+       0.0012,
+       0.002
+      ],
+      [
+       -0.0042,
+       0.0012,
+       -0.024
+      ],
+      [
+       -0.0042,
+       0.0012,
+       0.002
+      ],
+      [
+       0.0042,
+       0.0012,
+       -0.024
+      ],
+      [
+       0.0042,
+       0.0012,
+       0.002
+      ],
+      [
+       0.0418,
+       0.0012,
+       -0.024
+      ],
+      [
+       0.0418,
+       0.0012,
+       0.002
+      ],
+      [
+       0.0502,
+       0.0012,
+       -0.024
+      ],
+      [
+       0.0502,
+       0.0012,
+       0.002
+      ]
+     ]
+    },
+    {
+     "mesh": "Recessed mechanical seams.001",
+     "what": "the screws' slots (enclosed with the discs) and the six flat latch pockets on the walls (the release arms lie over them; the mesh also holds parting grooves, boss inserts and the pull tabs' chevrons, which stay)",
+     "at_m": [
+      [
+       -0.0573,
+       0.003,
+       0.0021
+      ],
+      [
+       -0.0347,
+       0.003,
+       0.0021
+      ],
+      [
+       -0.0113,
+       0.003,
+       -0.0036
+      ],
+      [
+       0.0113,
+       0.003,
+       -0.0036
+      ],
+      [
+       0.0347,
+       0.003,
+       -0.0036
+      ],
+      [
+       0.0573,
+       0.003,
+       -0.0036
+      ]
+     ]
+    },
+    {
+     "mesh": "Molded black backshell",
+     "what": "the plain U-channels (lower halves; the mesh also holds the lifted upper halves): the rear wall, ribs, lip and bosses stand inside the lower halves, let 0.05 mm into walls and floor"
+    }
+   ]
+  }
+ },
+ "frame_proof": {
+  "copper-twinax.glb": {
+   "read_back_bounds_error_mm": 0.0,
+   "meshes": [
+    "Plug drain wire",
+    "Plug ground bar",
+    "Plug ground land",
+    "Plug solder",
+    "Plug twinax copper",
+    "Plug twinax insulation",
+    "Plug twinax tape"
+   ],
+   "names_equal_materials": true,
+   "meshes_read_back": 7
+  },
+  "copper-cable.glb": {
+   "read_back_bounds_error_mm": 0.0,
+   "meshes": [
+    "Plug cable braid",
+    "Plug cable end copper",
+    "Plug cable end drain",
+    "Plug cable end insulation",
+    "Plug cable end tape",
+    "Plug cable filler",
+    "Plug cable jacket",
+    "Plug cable jacket purple",
+    "Plug cable wrap",
+    "Plug crimp ferrule",
+    "Plug strain boot"
+   ],
+   "names_equal_materials": true,
+   "meshes_read_back": 11
+  },
+  "copper-shell.glb": {
+   "read_back_bounds_error_mm": 0.0,
+   "meshes": [
+    "Plug backshell insert",
+    "Plug latch arm",
+    "Plug screw recess",
+    "Plug screw steel",
+    "Plug threaded insert"
+   ],
+   "names_equal_materials": true,
+   "meshes_read_back": 5
+  }
+ },
+ "joints": {
+  "DAC cable x -5.12": {
+   "flange_to_backshell_floor_mm": 0.6,
+   "collar_to_backshell_wall_mm": 0.6,
+   "ferrule_to_backshell_floor_mm": 1.12,
+   "pairs_inside_wrap_mm": 0.053,
+   "boot_neck_in_rear_wall_seat_mm": 0.03,
+   "ferrule_in_cradle_seat_mm": 0.02
+  },
+  "DAC cable x -4.08": {
+   "flange_to_backshell_floor_mm": 0.6,
+   "collar_to_backshell_wall_mm": 0.6,
+   "ferrule_to_backshell_floor_mm": 1.12,
+   "pairs_inside_wrap_mm": 0.013,
+   "boot_neck_in_rear_wall_seat_mm": 0.03,
+   "ferrule_in_cradle_seat_mm": 0.02
+  },
+  "ACC cable x -0.52": {
+   "flange_to_backshell_floor_mm": 0.6,
+   "collar_to_backshell_wall_mm": 0.6,
+   "ferrule_to_backshell_floor_mm": 1.12,
+   "pairs_inside_wrap_mm": 0.053,
+   "boot_neck_in_rear_wall_seat_mm": 0.03,
+   "ferrule_in_cradle_seat_mm": 0.02
+  },
+  "ACC cable x 0.52": {
+   "flange_to_backshell_floor_mm": 0.6,
+   "collar_to_backshell_wall_mm": 0.6,
+   "ferrule_to_backshell_floor_mm": 1.12,
+   "pairs_inside_wrap_mm": 0.013,
+   "boot_neck_in_rear_wall_seat_mm": 0.03,
+   "ferrule_in_cradle_seat_mm": 0.02
+  },
+  "AEC cable x 4.60": {
+   "flange_to_backshell_floor_mm": 0.02,
+   "collar_to_backshell_wall_mm": 5.22,
+   "ferrule_to_backshell_floor_mm": 1.32,
+   "pairs_inside_wrap_mm": 0.019,
+   "boot_neck_in_rear_wall_seat_mm": 0.03,
+   "ferrule_in_cradle_seat_mm": 0.02
+  }
+ },
+ "measured_from_model": {
+  "source": "SourceArt/hd/assets/side/copper-hardware.glb",
+  "card": {
+   "rear": -1.5,
+   "front": 2.6,
+   "top": 0.95,
+   "bottom": 0.85,
+   "half": 1.0
+  },
+  "pairs": {
+   "count": 48,
+   "by_kind": {
+    "DAC": {
+     "insulation_radius_cm": 0.036,
+     "conductor_radius_cm": 0.013,
+     "drain_radius_cm": 0.0175,
+     "drain_offset_cm": 0.03958,
+     "old_tape_half_width_height_offset_cm": [
+      0.078,
+      0.062,
+      0.01
+     ]
+    },
+    "ACC": {
+     "insulation_radius_cm": 0.036,
+     "conductor_radius_cm": 0.013,
+     "drain_radius_cm": 0.0175,
+     "drain_offset_cm": 0.03958,
+     "old_tape_half_width_height_offset_cm": [
+      0.078,
+      0.062,
+      0.01
+     ]
+    },
+    "AEC": {
+     "insulation_radius_cm": 0.0285,
+     "conductor_radius_cm": 0.0101,
+     "drain_radius_cm": 0.01385,
+     "drain_offset_cm": 0.03133,
+     "old_tape_half_width_height_offset_cm": [
+      0.0618,
+      0.0491,
+      0.0079
+     ]
+    }
+   },
+   "centre_lines": "each pair's centre line is the old conductor tubes' ring centres (13 stations) with the old closed tape tube's (15), joined by a centripetal Catmull-Rom curve; lateral axis = tangent x up, as the site's sweep",
+   "pads": "each conductor's and drain's landing is the centre of its old solder blob"
+  },
+  "cables": [
+   {
+    "kind": "DAC",
+    "cx": -5.12,
+    "cy": 0.9,
+    "jr": 0.36,
+    "z_end": -6.9,
+    "purple": false,
+    "r0": 0.42,
+    "boot_z": [
+     -4.55,
+     -6.0
+    ],
+    "z_pack": -3.07,
+    "pack_spacing": 0.1563
+   },
+   {
+    "kind": "DAC",
+    "cx": -4.08,
+    "cy": 0.9,
+    "jr": 0.36,
+    "z_end": -6.9,
+    "purple": false,
+    "r0": 0.42,
+    "boot_z": [
+     -4.55,
+     -6.0
+    ],
+    "z_pack": -3.05,
+    "pack_spacing": 0.1567
+   },
+   {
+    "kind": "ACC",
+    "cx": -0.52,
+    "cy": 0.9,
+    "jr": 0.36,
+    "z_end": -6.9,
+    "purple": false,
+    "r0": 0.42,
+    "boot_z": [
+     -4.55,
+     -6.0
+    ],
+    "z_pack": -3.07,
+    "pack_spacing": 0.1563
+   },
+   {
+    "kind": "ACC",
+    "cx": 0.52,
+    "cy": 0.9,
+    "jr": 0.36,
+    "z_end": -6.9,
+    "purple": false,
+    "r0": 0.42,
+    "boot_z": [
+     -4.55,
+     -6.0
+    ],
+    "z_pack": -3.05,
+    "pack_spacing": 0.1567
+   },
+   {
+    "kind": "AEC",
+    "cx": 4.6,
+    "cy": 0.9,
+    "jr": 0.34,
+    "z_end": -6.9,
+    "purple": true,
+    "r0": 0.52,
+    "boot_z": [
+     -4.55,
+     -6.0
+    ],
+    "z_pack": -2.99,
+    "pack_spacing": 0.0955
+   }
+  ],
+  "shells": {
+   "DAC": {
+    "hx": -4.6,
+    "bs_x": [
+     -5.74,
+     -3.46
+    ],
+    "bs_y": [
+     0.28,
+     0.9
+    ],
+    "bs_z": [
+     -3.4,
+     -4.55
+    ],
+    "bs_floor": 0.36,
+    "bs_inner": 1.06,
+    "case_x": [
+     -5.729,
+     -3.471
+    ],
+    "case_z": [
+     2.6,
+     -3.4
+    ],
+    "case_y": [
+     0.0,
+     0.555
+    ],
+    "bosses": [
+     [
+      -4.6,
+      -3.66
+     ]
+    ]
+   },
+   "ACC": {
+    "hx": 0.0,
+    "bs_x": [
+     -1.14,
+     1.14
+    ],
+    "bs_y": [
+     0.28,
+     0.9
+    ],
+    "bs_z": [
+     -3.4,
+     -4.55
+    ],
+    "bs_floor": 0.36,
+    "bs_inner": 1.06,
+    "case_x": [
+     -1.129,
+     1.129
+    ],
+    "case_z": [
+     2.6,
+     -3.4
+    ],
+    "case_y": [
+     0.0,
+     0.555
+    ],
+    "bosses": [
+     [
+      0.0,
+      -3.66
+     ]
+    ]
+   },
+   "AEC": {
+    "hx": 4.6,
+    "bs_x": [
+     3.46,
+     5.74
+    ],
+    "bs_y": [
+     0.28,
+     0.9
+    ],
+    "bs_z": [
+     -3.4,
+     -4.55
+    ],
+    "bs_floor": 0.36,
+    "bs_inner": 1.06,
+    "case_x": [
+     3.471,
+     5.729
+    ],
+    "case_z": [
+     2.6,
+     -3.4
+    ],
+    "case_y": [
+     0.0,
+     0.555
+    ],
+    "bosses": [
+     [
+      3.71,
+      -3.66
+     ],
+     [
+      5.49,
+      -3.66
+     ]
+    ]
+   }
+  },
+  "screws": 12,
+  "latch_pockets": 6,
+  "drain_to_conductor_clearance_mm": 0.094
+ },
+ "from_build_script": {
+  "source": "Tools/blender_hd/site/build-links.py",
+  "numbers": {
+   "HEADS": [
+    [
+     "DAC",
+     -4.6
+    ],
+    [
+     "ACC",
+     0
+    ],
+    [
+     "AEC",
+     4.6
+    ]
+   ],
+   "TWINAX": {
+    "DAC": {
+     "k": 1.0,
+     "rings": [
+      [
+       0.205,
+       8
+      ]
+     ],
+     "jacket": 0.36,
+     "cables": 2
+    },
+    "ACC": {
+     "k": 1.0,
+     "rings": [
+      [
+       0.205,
+       8
+      ]
+     ],
+     "jacket": 0.36,
+     "cables": 2
+    },
+    "AEC": {
+     "k": 0.7916666666666667,
+     "rings": [
+      [
+       0.205,
+       10
+      ],
+      [
+       0.095,
+       6
+      ]
+     ],
+     "jacket": 0.34,
+     "cables": 1
+    }
+   },
+   "CABLE_PITCH": 1.04,
+   "OSFP_W": 2.258,
+   "BACKSHELL": [
+    -3.4,
+    -4.55
+   ],
+   "BACKSHELL_W": 2.28,
+   "BACKSHELL_R": 0.62,
+   "CARD_TOP": 0.95,
+   "LIFT": 1.465
+  }
+ },
+ "chosen_cm": {
+  "tape_t": 0.004,
+  "tape_step": 0.003,
+  "tape_pitch_steps": 1.5,
+  "tape_ds": 0.045,
+  "tape_n": 26,
+  "strip_tape": 0.16,
+  "cond_flat": [
+   0.055,
+   0.02
+  ],
+  "pad_gap": 0.0005,
+  "bar_z": [
+   -0.36,
+   -0.24
+  ],
+  "bar_t": 0.015,
+  "arm_w": 0.07,
+  "foot": [
+   0.03,
+   0.13
+  ],
+  "jacket_wall": 0.045,
+  "braid_t": 0.018,
+  "wrap_t": 0.006,
+  "strip_jacket": -0.42,
+  "wrap_lead": 0.07,
+  "ferrule": [
+   -0.52,
+   -0.96
+  ],
+  "ferrule_t": [
+   0.05,
+   0.025
+  ],
+  "wall_t": 0.08,
+  "boot_flange": [
+   0.07,
+   0.06
+  ],
+  "boot_collar": [
+   0.14,
+   0.06
+  ],
+  "boot_ribs": 6,
+  "cradle_z": [
+   -0.6,
+   -0.82
+  ],
+  "cradle_t": 0.08,
+  "cradle_top": -0.16,
+  "boss_z": -0.26,
+  "boss_r": 0.11,
+  "screw_r": 0.078,
+  "screw_h": 0.036,
+  "arm_t": 0.02,
+  "arm_h": 0.1
+ },
+ "cable_details": [
+  {
+   "kind": "DAC",
+   "cx_cm": -5.12,
+   "wrap_mouth_z_cm": -3.14,
+   "ferrule": {
+    "z": [
+     -3.92,
+     -4.36
+    ],
+    "r": 0.428,
+    "across_flats": 0.806
+   },
+   "boot": {
+    "flange_r": 0.48,
+    "neck_r": 0.42,
+    "collar_r": 0.48,
+    "tip_r": 0.405,
+    "z": [
+     -4.4,
+     -6.0
+    ]
+   },
+   "pairs": 8,
+   "cut_end": "as the site packs it (measured)"
+  },
+  {
+   "kind": "DAC",
+   "cx_cm": -4.08,
+   "wrap_mouth_z_cm": -3.14,
+   "ferrule": {
+    "z": [
+     -3.92,
+     -4.36
+    ],
+    "r": 0.428,
+    "across_flats": 0.806
+   },
+   "boot": {
+    "flange_r": 0.48,
+    "neck_r": 0.42,
+    "collar_r": 0.48,
+    "tip_r": 0.405,
+    "z": [
+     -4.4,
+     -6.0
+    ]
+   },
+   "pairs": 8,
+   "cut_end": "as the site packs it (measured)"
+  },
+  {
+   "kind": "ACC",
+   "cx_cm": -0.52,
+   "wrap_mouth_z_cm": -3.14,
+   "ferrule": {
+    "z": [
+     -3.92,
+     -4.36
+    ],
+    "r": 0.428,
+    "across_flats": 0.806
+   },
+   "boot": {
+    "flange_r": 0.48,
+    "neck_r": 0.42,
+    "collar_r": 0.48,
+    "tip_r": 0.405,
+    "z": [
+     -4.4,
+     -6.0
+    ]
+   },
+   "pairs": 8,
+   "cut_end": "as the site packs it (measured)"
+  },
+  {
+   "kind": "ACC",
+   "cx_cm": 0.52,
+   "wrap_mouth_z_cm": -3.14,
+   "ferrule": {
+    "z": [
+     -3.92,
+     -4.36
+    ],
+    "r": 0.428,
+    "across_flats": 0.806
+   },
+   "boot": {
+    "flange_r": 0.48,
+    "neck_r": 0.42,
+    "collar_r": 0.48,
+    "tip_r": 0.405,
+    "z": [
+     -4.4,
+     -6.0
+    ]
+   },
+   "pairs": 8,
+   "cut_end": "as the site packs it (measured)"
+  },
+  {
+   "kind": "AEC",
+   "cx_cm": 4.6,
+   "wrap_mouth_z_cm": -3.06,
+   "ferrule": {
+    "z": [
+     -3.92,
+     -4.36
+    ],
+    "r": 0.408,
+    "across_flats": 0.766
+   },
+   "boot": {
+    "flange_r": 0.538,
+    "neck_r": 0.52,
+    "collar_r": 0.538,
+    "tip_r": 0.385,
+    "z": [
+     -4.4,
+     -6.0
+    ]
+   },
+   "pairs": 16,
+   "cut_end": "packed again in rings of [11, 5] (outer, inner), pairs lying round the centre: the measured places overlap"
+  }
+ ],
+ "ground_bars": [
+  {
+   "head": "DAC",
+   "face": 1,
+   "y": 1.0923,
+   "x_arm": 0.911
+  },
+  {
+   "head": "DAC",
+   "face": -1,
+   "y": 0.7077,
+   "x_arm": 0.911
+  },
+  {
+   "head": "ACC",
+   "face": 1,
+   "y": 1.0923,
+   "x_arm": 0.911
+  },
+  {
+   "head": "ACC",
+   "face": -1,
+   "y": 0.7077,
+   "x_arm": 0.911
+  },
+  {
+   "head": "AEC",
+   "face": 1,
+   "y": 1.0603,
+   "x_arm": 0.896
+  },
+  {
+   "head": "AEC",
+   "face": -1,
+   "y": 0.7397,
+   "x_arm": 0.896
+  }
+ ],
+ "pairs_through_pairs": {
+  "DAC": 14,
+  "ACC": 14,
+  "AEC": 14
+ },
+ "placement_notes": [
+  "Hide the meshes under replaces_hide before placing a piece; each is a whole mesh of copper-hardware.glb with one role in the website export, so nothing else goes with it.",
+  "The light paths ride the pairs' centre lines, which are kept, to z = -6.4 cm. From the overall wrap's mouth (cable_details wrap_mouth_z_cm: -3.06, -3.14) they now run inside the wrap, jacket and boot (whole, no longer a sectioned half shell): trim them there or show them through the cable as the closed hardware of other levels does.",
+  "The covers, the backshells' upper halves and the pull tabs stay lifted; the kit adds nothing to them.",
+  "Small turned parts and thin plates seen from centimetres away: Nanite off, as the rack feed kit."
+ ],
+ "notes": [],
+ "failures": []
+}
