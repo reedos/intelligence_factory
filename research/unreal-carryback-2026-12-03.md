@@ -860,3 +860,39 @@ Checked: typecheck; 1,850 tests; claims 0 problems; flow gate on the level (15 s
 housings 106 views; component cameras; pins desktop and phone, 216 states each, 0 failures; overview. Frame time on
 this PC (`tools/perf.mjs desktop`, RTX 5090): copper p95 1.2 to 1.5 ms, coherent 1.5 to 1.6 ms, module 1.3 to 1.4 ms,
 all far inside the 16.7 ms budget. Stills in `research/unreal-carryback-review/1210-kits/`.
+
+## 38. Compute trays: real cages, module noses, busbar clip, rear connectors and cooling joints (12/10/2026)
+
+The fourth kit, level 4 on all four chipsets (the Unreal build's 12/09 entry "Compute tray"). Nothing is removed: every
+piece encloses the plain block it replaces or stands over it.
+
+| What | Old | New |
+|---|---|---|
+| OSFP cages (Vera Rubin, GB200, GB300) | open sheet boxes | stamped cages with vent holes, side covers, a band of EMI spring fingers, a die-cast bezel with screws and light pipes; a riding heat sink with clips where the tray has one |
+| Seated optical modules (all four) | a plain nose | a module shell with its connector face, ferrules, a label and a pull tab |
+| Busbar clip | a copper block with slots | a polymer housing with rows of silver contact fingers on a copper landing |
+| NVLink rear connectors | a shell with two gold bars | a shell with screws, a ground shield and rows of gold contacts |
+| Cooling (Vera Rubin) | tubes meeting the plates and manifolds as plain cylinders | port blocks on the plates, drop legs, tee and elbow joints, quick-disconnect plugs and manifold caps |
+| Cooling (GB200, GB300) | plain tube ends at the rear | quick-disconnect plugs with seals |
+
+How: `tools/merge-link-kit.mjs tray-<accel>` merges each chipset's files (`tools/blender/kits/tray/`) into
+`public/models/compute-tray-<accel>.glb`. Front and rear pieces sit at the model's root; Vera Rubin's cold-plate
+fittings go under `IFX_COOLING_LAYER`, so the lift control carries them up with the plates (checked on a still). The
+rack level's pulled tray is the same file, so it gains the same parts.
+
+| Tray | Kit triangles | File before | File after |
+|---|---|---|---|
+| Vera Rubin | 231,460 | 1.37 MB | 5.48 MB |
+| GB200 | 115,312 | 2.47 MB | 4.70 MB |
+| GB300 | 119,280 | 2.44 MB | 4.76 MB |
+| DGX H100 | 17,888 | 2.38 MB | 2.74 MB |
+
+Three paths now pass through a new solid and say so (the flow gate reported 14 instances, 5 routes): Vera Rubin's two
+12 V feeds enter through the busbar clip's housing (`tray-rubin.js`); the rack's DC lead into the pulled tray ends in the
+same clip (`rack.js`); the DGX H100's Ethernet lanes leave through the seated module to the end of its pull tab
+(`tray.js`, the cage box now runs that far).
+
+Checked: typecheck; 1,855 tests (five new, `parts-kits.test.ts`: the kit is in each tray file and Vera Rubin's cold
+fittings hang under the cooling layer); claims 0 problems; flow gate on levels 3 and 4 (15 scenarios, 0 defects);
+housings 106 views; component cameras; pins desktop and phone, 216 states each, 0 failures; overview. Stills in
+`research/unreal-carryback-review/1210-kits/`. Frame time is measured after the rack kit (section 39).

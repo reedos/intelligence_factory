@@ -1,0 +1,860 @@
+{
+ "kit": "tray-parts",
+ "accel": "h100",
+ "written": "12/09/2026",
+ "by": "Tools/blender_hd/tray_parts_kit_hd.py",
+ "frame": "site metres as in compute-tray-h100-hd.glb (x right, y up, z to the front); the GLBs are +Y up and hold these numbers: every mesh is one instance at the tray root, no offset",
+ "tray": {
+  "explode": "explode-tray-h100.glb",
+  "triangles": 1173571,
+  "hd": "compute-tray-h100-hd.glb",
+  "hd_triangles": 1173571,
+  "moves_m": {
+   "sinks": [
+    0,
+    0.32,
+    0
+   ],
+   "gpu_tray": [
+    0,
+    0.2,
+    0
+   ],
+   "memory": [
+    0,
+    0.1,
+    -0.56
+   ],
+   "motherboard": [
+    0,
+    0,
+    -0.56
+   ],
+   "psus": [
+    0,
+    0,
+    -0.16
+   ],
+   "front": [
+    0,
+    0,
+    0.2
+   ],
+   "base": [
+    0,
+    0,
+    0
+   ]
+  },
+  "static_groups": [
+   "base"
+  ]
+ },
+ "files": [
+  {
+   "file": "tray-parts-motherboard-h100.glb",
+   "group": "motherboard",
+   "take_apart_groups": [
+    "motherboard"
+   ],
+   "moves_with": "Explode_motherboard",
+   "apart_move_m": [
+    0,
+    0,
+    -0.56
+   ],
+   "meshes": {
+    "Tray connector polymer": 528,
+    "Tray ferrule": 176,
+    "Tray light pipe": 176,
+    "Tray module label": 176,
+    "Tray module shell": 9904,
+    "Tray pull tab": 2320,
+    "Tray screw steel": 4608
+   },
+   "mesh_bounds_m": {
+    "Tray connector polymer": {
+     "lo": [
+      -0.04854,
+      0.08775,
+      -0.4705
+     ],
+     "hi": [
+      0.04854,
+      0.1003,
+      -0.4657
+     ]
+    },
+    "Tray ferrule": {
+     "lo": [
+      -0.0407,
+      0.09275,
+      -0.4692
+     ],
+     "hi": [
+      0.0407,
+      0.09525,
+      -0.4662
+     ]
+    },
+    "Tray light pipe": {
+     "lo": [
+      -0.0394,
+      0.09387,
+      -0.46926
+     ],
+     "hi": [
+      0.0394,
+      0.09413,
+      -0.46915
+     ]
+    },
+    "Tray module label": {
+     "lo": [
+      -0.0457,
+      0.10073,
+      -0.4674
+     ],
+     "hi": [
+      0.0457,
+      0.10087,
+      -0.45315
+     ]
+    },
+    "Tray module shell": {
+     "lo": [
+      -0.04899,
+      0.0873,
+      -0.472
+     ],
+     "hi": [
+      0.04899,
+      0.10075,
+      -0.4495
+     ]
+    },
+    "Tray pull tab": {
+     "lo": [
+      -0.044,
+      0.08985,
+      -0.49474
+     ],
+     "hi": [
+      0.044,
+      0.09425,
+      -0.4717
+     ]
+    },
+    "Tray screw steel": {
+     "lo": [
+      -0.04775,
+      0.09365,
+      -0.471
+     ],
+     "hi": [
+      0.04775,
+      0.10107,
+      -0.46865
+     ]
+    }
+   },
+   "triangles": 17888,
+   "frame_check_worst_mm": 0.00436
+  }
+ ],
+ "triangles": 17888,
+ "triangle_budget": 600000,
+ "looks": {
+  "Tray connector polymer": {
+   "base_color_linear": [
+    0.012,
+    0.012,
+    0.014
+   ],
+   "metallic": 0.0,
+   "roughness": 0.55,
+   "finish": "Grain",
+   "what": "black connector insulator (liquid-crystal polymer)"
+  },
+  "Tray ferrule": {
+   "base_color_linear": [
+    0.5,
+    0.45,
+    0.34
+   ],
+   "metallic": 0.0,
+   "roughness": 0.5,
+   "finish": "none",
+   "what": "MT ferrule, filled polymer"
+  },
+  "Tray light pipe": {
+   "base_color_linear": [
+    0.7,
+    0.8,
+    0.76
+   ],
+   "metallic": 0.0,
+   "roughness": 0.18,
+   "finish": "none",
+   "what": "light pipe ends, clear polycarbonate"
+  },
+  "Tray module label": {
+   "base_color_linear": [
+    0.78,
+    0.78,
+    0.75
+   ],
+   "metallic": 0.0,
+   "roughness": 0.62,
+   "finish": "none",
+   "what": "blank module label plate"
+  },
+  "Tray module shell": {
+   "base_color_linear": [
+    0.53,
+    0.53,
+    0.52
+   ],
+   "metallic": 1.0,
+   "roughness": 0.38,
+   "finish": "Blast",
+   "what": "module and coupling die castings, nickel-plated zinc"
+  },
+  "Tray pull tab": {
+   "base_color_linear": [
+    0.045,
+    0.075,
+    0.115
+   ],
+   "metallic": 0.0,
+   "roughness": 0.66,
+   "finish": "Grain",
+   "what": "pull tab and bail, moulded elastomer, slate blue"
+  },
+  "Tray screw steel": {
+   "base_color_linear": [
+    0.62,
+    0.63,
+    0.64
+   ],
+   "metallic": 1.0,
+   "roughness": 0.34,
+   "finish": "Machined",
+   "what": "zinc-plated screws"
+  }
+ },
+ "hide": [
+  {
+   "mesh": "Blender hardware Physical 19",
+   "material": "Physical 19",
+   "group": "motherboard",
+   "in_grouped_copy": "EXPLODE motherboard | Physical 19",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, rear x=-38 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.04879,
+     0.0875,
+     -0.465
+    ],
+    "hi": [
+     -0.02621,
+     0.1005,
+     -0.44
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 34",
+   "material": "Physical 34",
+   "group": "motherboard",
+   "in_grouped_copy": "EXPLODE motherboard | Physical 34",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, rear x=-38 mm, port 1",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     -0.0455,
+     0.09175,
+     -0.4656
+    ],
+    "hi": [
+     -0.0295,
+     0.09625,
+     -0.465
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 19",
+   "material": "Physical 19",
+   "group": "motherboard",
+   "in_grouped_copy": "EXPLODE motherboard | Physical 19",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, rear x=-13 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.02379,
+     0.0875,
+     -0.465
+    ],
+    "hi": [
+     -0.00121,
+     0.1005,
+     -0.44
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 34",
+   "material": "Physical 34",
+   "group": "motherboard",
+   "in_grouped_copy": "EXPLODE motherboard | Physical 34",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, rear x=-13 mm, port 1",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     -0.0205,
+     0.09175,
+     -0.4656
+    ],
+    "hi": [
+     -0.0045,
+     0.09625,
+     -0.465
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 19",
+   "material": "Physical 19",
+   "group": "motherboard",
+   "in_grouped_copy": "EXPLODE motherboard | Physical 19",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, rear x=+13 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.00121,
+     0.0875,
+     -0.465
+    ],
+    "hi": [
+     0.02379,
+     0.1005,
+     -0.44
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 34",
+   "material": "Physical 34",
+   "group": "motherboard",
+   "in_grouped_copy": "EXPLODE motherboard | Physical 34",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, rear x=+13 mm, port 1",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     0.0045,
+     0.09175,
+     -0.4656
+    ],
+    "hi": [
+     0.0205,
+     0.09625,
+     -0.465
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 19",
+   "material": "Physical 19",
+   "group": "motherboard",
+   "in_grouped_copy": "EXPLODE motherboard | Physical 19",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, rear x=+38 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.02621,
+     0.0875,
+     -0.465
+    ],
+    "hi": [
+     0.04879,
+     0.1005,
+     -0.44
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 34",
+   "material": "Physical 34",
+   "group": "motherboard",
+   "in_grouped_copy": "EXPLODE motherboard | Physical 34",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, rear x=+38 mm, port 1",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     0.0295,
+     0.09175,
+     -0.4656
+    ],
+    "hi": [
+     0.0455,
+     0.09625,
+     -0.465
+    ]
+   }
+  }
+ ],
+ "hide_note": "No stand-in is a whole mesh: the tray model joins its meshes per material, so each entry is \"the triangles of this mesh inside bounds_m\" (whole_mesh false). The kit does not need them hidden: every piece encloses its stand-in or stands over it. The entries are there for a later step that cuts them out.",
+ "hide_instances": [
+  {
+   "template": "TEMPLATE_0001",
+   "source": "NIC module lid labels",
+   "count": 4,
+   "why": "printed on the old module noses; the new noses stand over them"
+  }
+ ],
+ "found": {
+  "osfp": {
+   "stacks": 4,
+   "ports": 4
+  },
+  "nv": {
+   "connectors": 0
+  },
+  "cooling": {
+   "cubes": 0,
+   "plate_port_blocks": 0,
+   "manifold_risers": 0,
+   "manifolds": 0,
+   "port_blocks_built": 0,
+   "drops_built": 0,
+   "joints_built": {}
+  }
+ },
+ "kinds": {
+  "osfp-module": {
+   "count": 4,
+   "triangles": 17888,
+   "groups": [
+    "motherboard"
+   ],
+   "files": [
+    "tray-parts-motherboard-h100.glb"
+   ]
+  }
+ },
+ "pieces": [
+  {
+   "name": "OSFP module nose, rear x=-38 mm, port 1",
+   "kind": "osfp-module",
+   "what": "two-part shell, MPO receptacle with ferrule and guide pins, air inlets, blank label, bail yoke on pivots, pull tab",
+   "group": "motherboard",
+   "file": "tray-parts-motherboard-h100.glb",
+   "bounds_m": {
+    "lo": [
+     -0.04899,
+     0.0873,
+     -0.49474
+    ],
+    "hi": [
+     -0.02601,
+     0.10107,
+     -0.4495
+    ]
+   },
+   "triangles": 4472,
+   "triangles_by_material": {
+    "Tray module shell": 2476,
+    "Tray connector polymer": 132,
+    "Tray ferrule": 44,
+    "Tray light pipe": 44,
+    "Tray screw steel": 1152,
+    "Tray module label": 44,
+    "Tray pull tab": 580
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 19",
+     "material": "Physical 19",
+     "group": "motherboard",
+     "in_grouped_copy": "EXPLODE motherboard | Physical 19",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, rear x=-38 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.04879,
+       0.0875,
+       -0.465
+      ],
+      "hi": [
+       -0.02621,
+       0.1005,
+       -0.44
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 34",
+     "material": "Physical 34",
+     "group": "motherboard",
+     "in_grouped_copy": "EXPLODE motherboard | Physical 34",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, rear x=-38 mm, port 1",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       -0.0455,
+       0.09175,
+       -0.4656
+      ],
+      "hi": [
+       -0.0295,
+       0.09625,
+       -0.465
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE motherboard | Physical 34",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_nose_half_width": 0.01129,
+    "old_nose_v": [
+     0.0009,
+     0.0139
+    ],
+    "old_nose_front_w": 0.015,
+    "old_port_face_w": 0.0156,
+    "old_bail": null,
+    "old_label_top_v": 0.0139
+   },
+   "chosen": {
+    "nose_beyond_old_port_face": 0.0064,
+    "pull_tab_length": 0.021
+   }
+  },
+  {
+   "name": "OSFP module nose, rear x=-13 mm, port 1",
+   "kind": "osfp-module",
+   "what": "two-part shell, MPO receptacle with ferrule and guide pins, air inlets, blank label, bail yoke on pivots, pull tab",
+   "group": "motherboard",
+   "file": "tray-parts-motherboard-h100.glb",
+   "bounds_m": {
+    "lo": [
+     -0.02399,
+     0.0873,
+     -0.49474
+    ],
+    "hi": [
+     -0.00101,
+     0.10107,
+     -0.4495
+    ]
+   },
+   "triangles": 4472,
+   "triangles_by_material": {
+    "Tray module shell": 2476,
+    "Tray connector polymer": 132,
+    "Tray ferrule": 44,
+    "Tray light pipe": 44,
+    "Tray screw steel": 1152,
+    "Tray module label": 44,
+    "Tray pull tab": 580
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 19",
+     "material": "Physical 19",
+     "group": "motherboard",
+     "in_grouped_copy": "EXPLODE motherboard | Physical 19",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, rear x=-13 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.02379,
+       0.0875,
+       -0.465
+      ],
+      "hi": [
+       -0.00121,
+       0.1005,
+       -0.44
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 34",
+     "material": "Physical 34",
+     "group": "motherboard",
+     "in_grouped_copy": "EXPLODE motherboard | Physical 34",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, rear x=-13 mm, port 1",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       -0.0205,
+       0.09175,
+       -0.4656
+      ],
+      "hi": [
+       -0.0045,
+       0.09625,
+       -0.465
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE motherboard | Physical 34",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_nose_half_width": 0.01129,
+    "old_nose_v": [
+     0.0009,
+     0.0139
+    ],
+    "old_nose_front_w": 0.015,
+    "old_port_face_w": 0.0156,
+    "old_bail": null,
+    "old_label_top_v": 0.0139
+   },
+   "chosen": {
+    "nose_beyond_old_port_face": 0.0064,
+    "pull_tab_length": 0.021
+   }
+  },
+  {
+   "name": "OSFP module nose, rear x=+13 mm, port 1",
+   "kind": "osfp-module",
+   "what": "two-part shell, MPO receptacle with ferrule and guide pins, air inlets, blank label, bail yoke on pivots, pull tab",
+   "group": "motherboard",
+   "file": "tray-parts-motherboard-h100.glb",
+   "bounds_m": {
+    "lo": [
+     0.00101,
+     0.0873,
+     -0.49474
+    ],
+    "hi": [
+     0.02399,
+     0.10107,
+     -0.4495
+    ]
+   },
+   "triangles": 4472,
+   "triangles_by_material": {
+    "Tray module shell": 2476,
+    "Tray connector polymer": 132,
+    "Tray ferrule": 44,
+    "Tray light pipe": 44,
+    "Tray screw steel": 1152,
+    "Tray module label": 44,
+    "Tray pull tab": 580
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 19",
+     "material": "Physical 19",
+     "group": "motherboard",
+     "in_grouped_copy": "EXPLODE motherboard | Physical 19",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, rear x=+13 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.00121,
+       0.0875,
+       -0.465
+      ],
+      "hi": [
+       0.02379,
+       0.1005,
+       -0.44
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 34",
+     "material": "Physical 34",
+     "group": "motherboard",
+     "in_grouped_copy": "EXPLODE motherboard | Physical 34",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, rear x=+13 mm, port 1",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       0.0045,
+       0.09175,
+       -0.4656
+      ],
+      "hi": [
+       0.0205,
+       0.09625,
+       -0.465
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE motherboard | Physical 34",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_nose_half_width": 0.01129,
+    "old_nose_v": [
+     0.0009,
+     0.0139
+    ],
+    "old_nose_front_w": 0.015,
+    "old_port_face_w": 0.0156,
+    "old_bail": null,
+    "old_label_top_v": 0.0139
+   },
+   "chosen": {
+    "nose_beyond_old_port_face": 0.0064,
+    "pull_tab_length": 0.021
+   }
+  },
+  {
+   "name": "OSFP module nose, rear x=+38 mm, port 1",
+   "kind": "osfp-module",
+   "what": "two-part shell, MPO receptacle with ferrule and guide pins, air inlets, blank label, bail yoke on pivots, pull tab",
+   "group": "motherboard",
+   "file": "tray-parts-motherboard-h100.glb",
+   "bounds_m": {
+    "lo": [
+     0.02601,
+     0.0873,
+     -0.49474
+    ],
+    "hi": [
+     0.04899,
+     0.10107,
+     -0.4495
+    ]
+   },
+   "triangles": 4472,
+   "triangles_by_material": {
+    "Tray module shell": 2476,
+    "Tray connector polymer": 132,
+    "Tray ferrule": 44,
+    "Tray light pipe": 44,
+    "Tray screw steel": 1152,
+    "Tray module label": 44,
+    "Tray pull tab": 580
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 19",
+     "material": "Physical 19",
+     "group": "motherboard",
+     "in_grouped_copy": "EXPLODE motherboard | Physical 19",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, rear x=+38 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.02621,
+       0.0875,
+       -0.465
+      ],
+      "hi": [
+       0.04879,
+       0.1005,
+       -0.44
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 34",
+     "material": "Physical 34",
+     "group": "motherboard",
+     "in_grouped_copy": "EXPLODE motherboard | Physical 34",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, rear x=+38 mm, port 1",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       0.0295,
+       0.09175,
+       -0.4656
+      ],
+      "hi": [
+       0.0455,
+       0.09625,
+       -0.465
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE motherboard | Physical 34",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_nose_half_width": 0.01129,
+    "old_nose_v": [
+     0.0009,
+     0.0139
+    ],
+    "old_nose_front_w": 0.015,
+    "old_port_face_w": 0.0156,
+    "old_bail": null,
+    "old_label_top_v": 0.0139
+   },
+   "chosen": {
+    "nose_beyond_old_port_face": 0.0064,
+    "pull_tab_length": 0.021
+   }
+  }
+ ],
+ "measured_vs_chosen": "each piece lists under \"measured\" what was read from the tray model at run time and under \"chosen\" its own design sizes",
+ "frame_proof": {
+  "how": "each GLB is read back from its own bytes and its mesh bounds compared with the built numbers; every piece is tested against the tray for touching and crossing",
+  "worst_file_difference_mm": 0.00436,
+  "pieces_touching_their_own_group": 4,
+  "pieces_riding_on_a_kit_piece": 0,
+  "pieces_floating": 0,
+  "pieces_with_clashes": 0
+ },
+ "placement": {
+  "static": "pieces of the group(s) that never move: place at the tray root",
+  "moving": "a file named for a take-apart group rides with that group (attach to its Explode_<group> root, as the rack feed inlets are: IF.Rider)",
+  "nanite": "off suggested: thin sheet (0.12 to 0.35 mm), 1.5 mm vents and small turned parts seen from 10 cm",
+  "sides": "all solids are closed and single-sided"
+ },
+ "notes": [
+  "OSFP cage, rear x=-38 mm: ganged with its neighbour (no gap between the boxes); the cage shell is not built, only the module",
+  "OSFP cage, rear x=-13 mm: ganged with its neighbour (no gap between the boxes); the cage shell is not built, only the module",
+  "OSFP cage, rear x=+13 mm: ganged with its neighbour (no gap between the boxes); the cage shell is not built, only the module",
+  "OSFP cage, rear x=+38 mm: ganged with its neighbour (no gap between the boxes); the cage shell is not built, only the module",
+  "no rack busbar clip found (no bare copper plates, no clip block with fingers): none built"
+ ],
+ "failures": []
+}

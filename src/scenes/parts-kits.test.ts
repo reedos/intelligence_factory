@@ -1,0 +1,33 @@
+// The compute levels' parts kits (12/10/2026; research/unreal-carryback-2026-12-03.md, sections 38 and 39). The Unreal
+// build's modelled parts are merged into the trays' and racks' model files by tools/merge-link-kit.mjs. This reads each
+// file's node list (the GLB's JSON chunk; no geometry is decoded) and pins what the levels rely on: the kit is there,
+// and Vera Rubin's cold-plate fittings hang under the cooling layer's node, which the lift control moves.
+import { readFileSync } from 'node:fs';
+import { describe, it, expect } from 'vitest';
+
+type Node = { name?: string; children?: number[]; extras?: Record<string, unknown> };
+const nodesOf = (file: string): Node[] => {
+  const b = readFileSync(`public/models/${file}.glb`), length = b.readUInt32LE(12);
+  return JSON.parse(b.subarray(20, 20 + length).toString('utf8')).nodes;
+};
+const kit = (nodes: Node[]) => nodes.filter(n => n.extras?.kit);
+
+describe('the trays carry the parts kit', () => {
+  for (const [accel, count] of [['rubin', 23], ['gb200', 20], ['gb300', 21], ['h100', 7]] as const) {
+    it(`${accel}: ${count} kit meshes, named for their materials`, () => {
+      const nodes = nodesOf(`compute-tray-${accel}`), parts = kit(nodes);
+      expect(parts).toHaveLength(count);
+      for (const p of parts) expect(p.name).toMatch(/^Blender (hardware|cooling) kit Tray /);
+      // seated modules with their pull tabs on every tray
+      expect(parts.some(p => p.name === 'Blender hardware kit Tray pull tab')).toBe(true);
+    });
+  }
+  it('Vera Rubin\'s cold-plate fittings ride with the cooling layer', () => {
+    const nodes = nodesOf('compute-tray-rubin'), layer = nodes.find(n => n.name === 'IFX_COOLING_LAYER')!;
+    const cold = kit(nodes).filter(n => n.extras!.ifxLayer === 'cooling');
+    expect(cold.map(n => n.name).sort()).toEqual(['Blender cooling kit Tray fitting steel', 'Blender cooling kit Tray screw steel', 'Blender cooling kit Tray seal black']);
+    for (const n of cold) expect(layer.children).toContain(nodes.indexOf(n));
+    // and nothing else of the kit does
+    for (const n of kit(nodes).filter(n => n.extras!.ifxLayer !== 'cooling')) expect(layer.children).not.toContain(nodes.indexOf(n));
+  });
+});

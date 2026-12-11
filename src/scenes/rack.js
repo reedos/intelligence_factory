@@ -1157,7 +1157,9 @@ function buildNVL({ quality, model, state }) {
   flows.push(flow([[-0.018, trayY(33), bbRear - 0.02], [-0.018, bbBot + 0.1, bbRear - 0.02]], 'dc', busDC));
   flows.push(flow([[0.018, trayY(1), bbRear - 0.02], [0.018, bbTop - 0.1, bbRear - 0.02]], 'dc', busDC));
   // DC into the pulled tray
-  flows.push(flow([[0, py, bbZ + 0.06], [0, py, RZ + 0.2], [0, py - U / 2 + 0.03, pz - 0.2]], 'dc', { count: 8, speed: 0.2, size: 0.008, trailR: 0.003 }));
+  // it ends in the pulled tray's busbar clip (the tray level's own part, seated at pulledTray): its contacts stand in a housing
+  flows.push(flow([[0, py, bbZ + 0.06], [0, py, RZ + 0.2], [0, py - U / 2 + 0.03, pz - 0.2]], 'dc', { count: 8, speed: 0.2, size: 0.008, trailR: 0.003,
+    audit: { within: [[-0.03, py - U / 2, pz - 0.49, 0.03, py - U / 2 + 0.04, pz - 0.42]], why: 'through the pulled tray’s busbar clip contacts in their housing' } }));
   // coolant
   // Coolant runs as a thin line along the inboard edge of each manifold's rear
   // face (the NVLink cartridges leave no room beside it), so most of the

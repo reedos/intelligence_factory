@@ -1,0 +1,3812 @@
+{
+ "kit": "tray-parts",
+ "accel": "gb300",
+ "written": "12/09/2026",
+ "by": "Tools/blender_hd/tray_parts_kit_hd.py",
+ "frame": "site metres as in compute-tray-gb300-hd.glb (x right, y up, z to the front); the GLBs are +Y up and hold these numbers: every mesh is one instance at the tray root, no offset",
+ "tray": {
+  "explode": "explode-tray-gb300.glb",
+  "triangles": 1030409,
+  "hd": "compute-tray-gb300-hd.glb",
+  "hd_triangles": 1030409,
+  "moves_m": {
+   "cold": [
+    0,
+    0.2,
+    0
+   ],
+   "cables": [
+    0,
+    0.13,
+    0
+   ],
+   "packages": [
+    0,
+    0.085,
+    0
+   ],
+   "fans": [
+    0,
+    0.05,
+    0
+   ],
+   "power": [
+    0,
+    0.05,
+    0
+   ],
+   "front": [
+    0,
+    0,
+    0.22
+   ],
+   "base": [
+    0,
+    0,
+    0
+   ]
+  },
+  "static_groups": [
+   "base"
+  ]
+ },
+ "files": [
+  {
+   "file": "tray-parts-front-gb300.glb",
+   "group": "front",
+   "take_apart_groups": [
+    "front"
+   ],
+   "moves_with": "Explode_front",
+   "apart_move_m": [
+    0,
+    0,
+    0.22
+   ],
+   "meshes": {
+    "Tray bezel zinc": 736,
+    "Tray cage spring": 7264,
+    "Tray cage steel": 38384,
+    "Tray connector polymer": 528,
+    "Tray ferrule": 176,
+    "Tray heat sink aluminum": 1056,
+    "Tray light pipe": 176,
+    "Tray module label": 176,
+    "Tray module shell": 9904,
+    "Tray pull tab": 2704,
+    "Tray screw steel": 6528
+   },
+   "mesh_bounds_m": {
+    "Tray bezel zinc": {
+     "lo": [
+      -0.20382,
+      0.00631,
+      0.3795
+     ],
+     "hi": [
+      0.17182,
+      0.0208,
+      0.38507
+     ]
+    },
+    "Tray cage spring": {
+     "lo": [
+      -0.20428,
+      0.00513,
+      0.34429
+     ],
+     "hi": [
+      0.17228,
+      0.02394,
+      0.3793
+     ]
+    },
+    "Tray cage steel": {
+     "lo": [
+      -0.20317,
+      0.00483,
+      0.32953
+     ],
+     "hi": [
+      0.17117,
+      0.0199,
+      0.3795
+     ]
+    },
+    "Tray connector polymer": {
+     "lo": [
+      -0.20004,
+      0.00575,
+      0.3957
+     ],
+     "hi": [
+      0.16804,
+      0.0183,
+      0.4005
+     ]
+    },
+    "Tray ferrule": {
+     "lo": [
+      -0.1922,
+      0.01075,
+      0.3962
+     ],
+     "hi": [
+      0.1602,
+      0.01325,
+      0.3992
+     ]
+    },
+    "Tray heat sink aluminum": {
+     "lo": [
+      -0.1994,
+      0.01989,
+      0.3382
+     ],
+     "hi": [
+      -0.1326,
+      0.02389,
+      0.3695
+     ]
+    },
+    "Tray light pipe": {
+     "lo": [
+      -0.1909,
+      0.01187,
+      0.39915
+     ],
+     "hi": [
+      0.1589,
+      0.01213,
+      0.39926
+     ]
+    },
+    "Tray module label": {
+     "lo": [
+      -0.1972,
+      0.01873,
+      0.38587
+     ],
+     "hi": [
+      0.1652,
+      0.01887,
+      0.3974
+     ]
+    },
+    "Tray module shell": {
+     "lo": [
+      -0.20049,
+      0.0053,
+      0.3795
+     ],
+     "hi": [
+      0.16849,
+      0.01875,
+      0.402
+     ]
+    },
+    "Tray pull tab": {
+     "lo": [
+      -0.20199,
+      0.00785,
+      0.38519
+     ],
+     "hi": [
+      0.16999,
+      0.01225,
+      0.42474
+     ]
+    },
+    "Tray screw steel": {
+     "lo": [
+      -0.20249,
+      0.00762,
+      0.38659
+     ],
+     "hi": [
+      0.17049,
+      0.01907,
+      0.401
+     ]
+    }
+   },
+   "triangles": 67632,
+   "frame_check_worst_mm": 0.005
+  },
+  {
+   "file": "tray-parts-static-gb300.glb",
+   "group": "static",
+   "take_apart_groups": [
+    "base"
+   ],
+   "moves_with": null,
+   "apart_move_m": [
+    0,
+    0,
+    0
+   ],
+   "meshes": {
+    "Tray clip housing": 1168,
+    "Tray connector polymer": 176,
+    "Tray connector shell": 2064,
+    "Tray contact gold": 21120,
+    "Tray contact silver": 2496,
+    "Tray fitting steel": 4192,
+    "Tray ground shield": 4800,
+    "Tray module label": 176,
+    "Tray screw steel": 14304,
+    "Tray seal black": 1152
+   },
+   "mesh_bounds_m": {
+    "Tray clip housing": {
+     "lo": [
+      -0.0325,
+      0.00286,
+      -0.4131
+     ],
+     "hi": [
+      0.0325,
+      0.0354,
+      -0.3534
+     ]
+    },
+    "Tray connector polymer": {
+     "lo": [
+      -0.1638,
+      0.0079,
+      -0.38195
+     ],
+     "hi": [
+      0.1638,
+      0.0261,
+      -0.3814
+     ]
+    },
+    "Tray connector shell": {
+     "lo": [
+      -0.1775,
+      0.0046,
+      -0.3862
+     ],
+     "hi": [
+      0.1775,
+      0.02975,
+      -0.3471
+     ]
+    },
+    "Tray contact gold": {
+     "lo": [
+      -0.16128,
+      0.00985,
+      -0.3849
+     ],
+     "hi": [
+      0.16128,
+      0.02415,
+      -0.3819
+     ]
+    },
+    "Tray contact silver": {
+     "lo": [
+      -0.00599,
+      0.0065,
+      -0.4139
+     ],
+     "hi": [
+      0.00599,
+      0.0333,
+      -0.387
+     ]
+    },
+    "Tray fitting steel": {
+     "lo": [
+      -0.20651,
+      0.0129,
+      -0.4044
+     ],
+     "hi": [
+      0.20651,
+      0.0311,
+      -0.3717
+     ]
+    },
+    "Tray ground shield": {
+     "lo": [
+      -0.16165,
+      0.00945,
+      -0.3854
+     ],
+     "hi": [
+      0.1617,
+      0.0245,
+      -0.3819
+     ]
+    },
+    "Tray module label": {
+     "lo": [
+      -0.161,
+      0.02973,
+      -0.36556
+     ],
+     "hi": [
+      0.161,
+      0.02985,
+      -0.36116
+     ]
+    },
+    "Tray screw steel": {
+     "lo": [
+      -0.1762,
+      0.00683,
+      -0.3949
+     ],
+     "hi": [
+      0.1762,
+      0.03025,
+      -0.3503
+     ]
+    },
+    "Tray seal black": {
+     "lo": [
+      -0.20397,
+      0.01403,
+      -0.3969
+     ],
+     "hi": [
+      0.20397,
+      0.02997,
+      -0.39566
+     ]
+    }
+   },
+   "triangles": 51648,
+   "frame_check_worst_mm": 0.00485
+  }
+ ],
+ "triangles": 119280,
+ "triangle_budget": 600000,
+ "looks": {
+  "Tray bezel zinc": {
+   "base_color_linear": [
+    0.4,
+    0.41,
+    0.42
+   ],
+   "metallic": 1.0,
+   "roughness": 0.5,
+   "finish": "Blast",
+   "what": "die-cast port bezel, bead-blasted nickel finish"
+  },
+  "Tray cage spring": {
+   "base_color_linear": [
+    0.72,
+    0.69,
+    0.62
+   ],
+   "metallic": 1.0,
+   "roughness": 0.28,
+   "finish": "none",
+   "what": "EMI spring fingers and heat sink clips, plated spring alloy"
+  },
+  "Tray cage steel": {
+   "base_color_linear": [
+    0.6,
+    0.61,
+    0.6
+   ],
+   "metallic": 1.0,
+   "roughness": 0.36,
+   "finish": "Brushed",
+   "what": "stamped cage sheet, tin-plated steel"
+  },
+  "Tray clip housing": {
+   "base_color_linear": [
+    0.035,
+    0.037,
+    0.043
+   ],
+   "metallic": 0.0,
+   "roughness": 0.6,
+   "finish": "Grain",
+   "what": "bus clip housing, glass-filled polymer"
+  },
+  "Tray connector polymer": {
+   "base_color_linear": [
+    0.012,
+    0.012,
+    0.014
+   ],
+   "metallic": 0.0,
+   "roughness": 0.55,
+   "finish": "Grain",
+   "what": "black connector insulator (liquid-crystal polymer)"
+  },
+  "Tray connector shell": {
+   "base_color_linear": [
+    0.36,
+    0.37,
+    0.38
+   ],
+   "metallic": 1.0,
+   "roughness": 0.46,
+   "finish": "Blast",
+   "what": "die-cast connector shell"
+  },
+  "Tray contact gold": {
+   "base_color_linear": [
+    0.83,
+    0.61,
+    0.22
+   ],
+   "metallic": 1.0,
+   "roughness": 0.3,
+   "finish": "none",
+   "what": "gold-plated signal contacts"
+  },
+  "Tray contact silver": {
+   "base_color_linear": [
+    0.93,
+    0.91,
+    0.86
+   ],
+   "metallic": 1.0,
+   "roughness": 0.24,
+   "finish": "none",
+   "what": "silver-plated copper spring fingers"
+  },
+  "Tray ferrule": {
+   "base_color_linear": [
+    0.5,
+    0.45,
+    0.34
+   ],
+   "metallic": 0.0,
+   "roughness": 0.5,
+   "finish": "none",
+   "what": "MT ferrule, filled polymer"
+  },
+  "Tray fitting steel": {
+   "base_color_linear": [
+    0.6,
+    0.61,
+    0.62
+   ],
+   "metallic": 1.0,
+   "roughness": 0.32,
+   "finish": "Machined",
+   "what": "coolant fittings, pipes and couplings: neutral stainless steel"
+  },
+  "Tray ground shield": {
+   "base_color_linear": [
+    0.66,
+    0.66,
+    0.64
+   ],
+   "metallic": 1.0,
+   "roughness": 0.34,
+   "finish": "none",
+   "what": "ground shield blades, tin-plated"
+  },
+  "Tray heat sink aluminum": {
+   "base_color_linear": [
+    0.74,
+    0.75,
+    0.76
+   ],
+   "metallic": 1.0,
+   "roughness": 0.42,
+   "finish": "Blast",
+   "what": "riding heat sink, clear-anodized aluminum"
+  },
+  "Tray light pipe": {
+   "base_color_linear": [
+    0.7,
+    0.8,
+    0.76
+   ],
+   "metallic": 0.0,
+   "roughness": 0.18,
+   "finish": "none",
+   "what": "light pipe ends, clear polycarbonate"
+  },
+  "Tray module label": {
+   "base_color_linear": [
+    0.78,
+    0.78,
+    0.75
+   ],
+   "metallic": 0.0,
+   "roughness": 0.62,
+   "finish": "none",
+   "what": "blank module label plate"
+  },
+  "Tray module shell": {
+   "base_color_linear": [
+    0.53,
+    0.53,
+    0.52
+   ],
+   "metallic": 1.0,
+   "roughness": 0.38,
+   "finish": "Blast",
+   "what": "module and coupling die castings, nickel-plated zinc"
+  },
+  "Tray pull tab": {
+   "base_color_linear": [
+    0.045,
+    0.075,
+    0.115
+   ],
+   "metallic": 0.0,
+   "roughness": 0.66,
+   "finish": "Grain",
+   "what": "pull tab and bail, moulded elastomer, slate blue"
+  },
+  "Tray screw steel": {
+   "base_color_linear": [
+    0.62,
+    0.63,
+    0.64
+   ],
+   "metallic": 1.0,
+   "roughness": 0.34,
+   "finish": "Machined",
+   "what": "zinc-plated screws"
+  },
+  "Tray seal black": {
+   "base_color_linear": [
+    0.015,
+    0.015,
+    0.016
+   ],
+   "metallic": 0.0,
+   "roughness": 0.85,
+   "finish": "none",
+   "what": "O-rings, EPDM"
+  }
+ },
+ "hide": [
+  {
+   "mesh": "Blender hardware Physical 11",
+   "material": "Physical 11",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 11",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 1 port, front x=-189 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.2013,
+     0.0046,
+     0.33
+    ],
+    "hi": [
+     -0.1767,
+     0.0194,
+     0.38
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Hero bead blasted titanium",
+   "material": "Hero bead blasted titanium",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Hero bead blasted titanium",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 1 port, front x=-189 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     -0.2027,
+     0.0046,
+     0.3315
+    ],
+    "hi": [
+     -0.1753,
+     0.0194,
+     0.3785
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Hero polished edge",
+   "material": "Hero polished edge",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Hero polished edge",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 1 port, front x=-189 mm",
+   "connected_pieces": 1,
+   "triangles": 752,
+   "bounds_m": {
+    "lo": [
+     -0.2013,
+     0.0038,
+     0.38248
+    ],
+    "hi": [
+     -0.1767,
+     0.0202,
+     0.38472
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 14",
+   "material": "Physical 14",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 14",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=-189 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.20029,
+     0.0055,
+     0.38
+    ],
+    "hi": [
+     -0.17771,
+     0.0185,
+     0.395
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 55",
+   "material": "Physical 55",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 55",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=-189 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.194,
+     0.0095,
+     0.395
+    ],
+    "hi": [
+     -0.184,
+     0.0145,
+     0.3956
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 11",
+   "material": "Physical 11",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 11",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 1 port, front x=-143 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.1553,
+     0.0046,
+     0.33
+    ],
+    "hi": [
+     -0.1307,
+     0.0194,
+     0.38
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Hero bead blasted titanium",
+   "material": "Hero bead blasted titanium",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Hero bead blasted titanium",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 1 port, front x=-143 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     -0.1567,
+     0.0046,
+     0.3315
+    ],
+    "hi": [
+     -0.1293,
+     0.0194,
+     0.3785
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Hero polished edge",
+   "material": "Hero polished edge",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Hero polished edge",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 1 port, front x=-143 mm",
+   "connected_pieces": 1,
+   "triangles": 752,
+   "bounds_m": {
+    "lo": [
+     -0.1553,
+     0.0038,
+     0.38248
+    ],
+    "hi": [
+     -0.1307,
+     0.0202,
+     0.38472
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 14",
+   "material": "Physical 14",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 14",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=-143 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.15429,
+     0.0055,
+     0.38
+    ],
+    "hi": [
+     -0.13171,
+     0.0185,
+     0.395
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 55",
+   "material": "Physical 55",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 55",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=-143 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.148,
+     0.0095,
+     0.395
+    ],
+    "hi": [
+     -0.138,
+     0.0145,
+     0.3956
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 11",
+   "material": "Physical 11",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 11",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 1 port, front x=+111 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.0987,
+     0.0046,
+     0.33
+    ],
+    "hi": [
+     0.1233,
+     0.0194,
+     0.38
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Hero bead blasted titanium",
+   "material": "Hero bead blasted titanium",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Hero bead blasted titanium",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 1 port, front x=+111 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     0.0973,
+     0.0046,
+     0.3315
+    ],
+    "hi": [
+     0.1247,
+     0.0194,
+     0.3785
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Hero polished edge",
+   "material": "Hero polished edge",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Hero polished edge",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 1 port, front x=+111 mm",
+   "connected_pieces": 1,
+   "triangles": 752,
+   "bounds_m": {
+    "lo": [
+     0.0987,
+     0.0038,
+     0.38248
+    ],
+    "hi": [
+     0.1233,
+     0.0202,
+     0.38472
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 14",
+   "material": "Physical 14",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 14",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=+111 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.09971,
+     0.0055,
+     0.38
+    ],
+    "hi": [
+     0.12229,
+     0.0185,
+     0.395
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 55",
+   "material": "Physical 55",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 55",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=+111 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.106,
+     0.0095,
+     0.395
+    ],
+    "hi": [
+     0.116,
+     0.0145,
+     0.3956
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 11",
+   "material": "Physical 11",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 11",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 1 port, front x=+157 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.1447,
+     0.0046,
+     0.33
+    ],
+    "hi": [
+     0.1693,
+     0.0194,
+     0.38
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Hero bead blasted titanium",
+   "material": "Hero bead blasted titanium",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Hero bead blasted titanium",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 1 port, front x=+157 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     0.1433,
+     0.0046,
+     0.3315
+    ],
+    "hi": [
+     0.1707,
+     0.0194,
+     0.3785
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Hero polished edge",
+   "material": "Hero polished edge",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Hero polished edge",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 1 port, front x=+157 mm",
+   "connected_pieces": 1,
+   "triangles": 752,
+   "bounds_m": {
+    "lo": [
+     0.1447,
+     0.0038,
+     0.38248
+    ],
+    "hi": [
+     0.1693,
+     0.0202,
+     0.38472
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 14",
+   "material": "Physical 14",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 14",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=+157 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.14571,
+     0.0055,
+     0.38
+    ],
+    "hi": [
+     0.16829,
+     0.0185,
+     0.395
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 55",
+   "material": "Physical 55",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 55",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=+157 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.152,
+     0.0095,
+     0.395
+    ],
+    "hi": [
+     0.162,
+     0.0145,
+     0.3956
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 12",
+   "material": "Physical 12",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 12",
+   "whole_mesh": false,
+   "replaced_by": "Rack busbar clip",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.025,
+     0.00295,
+     -0.388
+    ],
+    "hi": [
+     0.025,
+     0.023,
+     -0.358
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 21",
+   "material": "Physical 21",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 21",
+   "whole_mesh": false,
+   "replaced_by": "Rack busbar clip",
+   "connected_pieces": 18,
+   "triangles": 3384,
+   "bounds_m": {
+    "lo": [
+     -0.0069,
+     0.005,
+     -0.409
+    ],
+    "hi": [
+     0.0069,
+     0.035,
+     -0.381
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 11",
+   "material": "Physical 11",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 11",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-146 mm",
+   "connected_pieces": 2,
+   "triangles": 756,
+   "bounds_m": {
+    "lo": [
+     -0.171,
+     0.005,
+     -0.381
+    ],
+    "hi": [
+     -0.121,
+     0.0294,
+     -0.349
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware HBM molded top",
+   "material": "HBM molded top",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | HBM molded top",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-146 mm",
+   "connected_pieces": 16,
+   "triangles": 704,
+   "bounds_m": {
+    "lo": [
+     -0.16555,
+     0.0095,
+     -0.349
+    ],
+    "hi": [
+     -0.12645,
+     0.0245,
+     -0.3478
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Machined precision edge",
+   "material": "Machined precision edge",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Machined precision edge",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-146 mm",
+   "connected_pieces": 8,
+   "triangles": 6208,
+   "bounds_m": {
+    "lo": [
+     -0.177,
+     0.005,
+     -0.368
+    ],
+    "hi": [
+     -0.115,
+     0.0294,
+     -0.3474
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Recessed mechanical separation",
+   "material": "Recessed mechanical separation",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Recessed mechanical separation",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-146 mm",
+   "connected_pieces": 4,
+   "triangles": 48,
+   "bounds_m": {
+    "lo": [
+     -0.1752,
+     0.00623,
+     -0.3662
+    ],
+    "hi": [
+     -0.1168,
+     0.00653,
+     -0.3638
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 14",
+   "material": "Physical 14",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 14",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-146 mm",
+   "connected_pieces": 2,
+   "triangles": 320,
+   "bounds_m": {
+    "lo": [
+     -0.16714,
+     0.0158,
+     -0.3865
+    ],
+    "hi": [
+     -0.12486,
+     0.0182,
+     -0.3795
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 15",
+   "material": "Physical 15",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 15",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-146 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.169,
+     0.007,
+     -0.381
+    ],
+    "hi": [
+     -0.123,
+     0.027,
+     -0.349
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 52",
+   "material": "Physical 52",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 52",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-146 mm",
+   "connected_pieces": 126,
+   "triangles": 1512,
+   "bounds_m": {
+    "lo": [
+     -0.16282,
+     0.0114,
+     -0.3812
+    ],
+    "hi": [
+     -0.12918,
+     0.0226,
+     -0.38
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 11",
+   "material": "Physical 11",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 11",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-58 mm",
+   "connected_pieces": 2,
+   "triangles": 756,
+   "bounds_m": {
+    "lo": [
+     -0.083,
+     0.005,
+     -0.381
+    ],
+    "hi": [
+     -0.033,
+     0.0294,
+     -0.349
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware HBM molded top",
+   "material": "HBM molded top",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | HBM molded top",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-58 mm",
+   "connected_pieces": 16,
+   "triangles": 704,
+   "bounds_m": {
+    "lo": [
+     -0.07755,
+     0.0095,
+     -0.349
+    ],
+    "hi": [
+     -0.03845,
+     0.0245,
+     -0.3478
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Machined precision edge",
+   "material": "Machined precision edge",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Machined precision edge",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-58 mm",
+   "connected_pieces": 8,
+   "triangles": 6208,
+   "bounds_m": {
+    "lo": [
+     -0.089,
+     0.005,
+     -0.368
+    ],
+    "hi": [
+     -0.027,
+     0.0294,
+     -0.3474
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Recessed mechanical separation",
+   "material": "Recessed mechanical separation",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Recessed mechanical separation",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-58 mm",
+   "connected_pieces": 4,
+   "triangles": 48,
+   "bounds_m": {
+    "lo": [
+     -0.0872,
+     0.00623,
+     -0.3662
+    ],
+    "hi": [
+     -0.0288,
+     0.00653,
+     -0.3638
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 14",
+   "material": "Physical 14",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 14",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-58 mm",
+   "connected_pieces": 2,
+   "triangles": 320,
+   "bounds_m": {
+    "lo": [
+     -0.07914,
+     0.0158,
+     -0.3865
+    ],
+    "hi": [
+     -0.03686,
+     0.0182,
+     -0.3795
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 15",
+   "material": "Physical 15",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 15",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-58 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.081,
+     0.007,
+     -0.381
+    ],
+    "hi": [
+     -0.035,
+     0.027,
+     -0.349
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 52",
+   "material": "Physical 52",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 52",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-58 mm",
+   "connected_pieces": 126,
+   "triangles": 1512,
+   "bounds_m": {
+    "lo": [
+     -0.07482,
+     0.0114,
+     -0.3812
+    ],
+    "hi": [
+     -0.04118,
+     0.0226,
+     -0.38
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 11",
+   "material": "Physical 11",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 11",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+58 mm",
+   "connected_pieces": 2,
+   "triangles": 756,
+   "bounds_m": {
+    "lo": [
+     0.033,
+     0.005,
+     -0.381
+    ],
+    "hi": [
+     0.083,
+     0.0294,
+     -0.349
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware HBM molded top",
+   "material": "HBM molded top",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | HBM molded top",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+58 mm",
+   "connected_pieces": 16,
+   "triangles": 704,
+   "bounds_m": {
+    "lo": [
+     0.03845,
+     0.0095,
+     -0.349
+    ],
+    "hi": [
+     0.07755,
+     0.0245,
+     -0.3478
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Machined precision edge",
+   "material": "Machined precision edge",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Machined precision edge",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+58 mm",
+   "connected_pieces": 8,
+   "triangles": 6208,
+   "bounds_m": {
+    "lo": [
+     0.027,
+     0.005,
+     -0.368
+    ],
+    "hi": [
+     0.089,
+     0.0294,
+     -0.3474
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Recessed mechanical separation",
+   "material": "Recessed mechanical separation",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Recessed mechanical separation",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+58 mm",
+   "connected_pieces": 4,
+   "triangles": 48,
+   "bounds_m": {
+    "lo": [
+     0.0288,
+     0.00623,
+     -0.3662
+    ],
+    "hi": [
+     0.0872,
+     0.00653,
+     -0.3638
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 14",
+   "material": "Physical 14",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 14",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+58 mm",
+   "connected_pieces": 2,
+   "triangles": 320,
+   "bounds_m": {
+    "lo": [
+     0.03686,
+     0.0158,
+     -0.3865
+    ],
+    "hi": [
+     0.07914,
+     0.0182,
+     -0.3795
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 15",
+   "material": "Physical 15",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 15",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+58 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.035,
+     0.007,
+     -0.381
+    ],
+    "hi": [
+     0.081,
+     0.027,
+     -0.349
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 52",
+   "material": "Physical 52",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 52",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+58 mm",
+   "connected_pieces": 126,
+   "triangles": 1512,
+   "bounds_m": {
+    "lo": [
+     0.04118,
+     0.0114,
+     -0.3812
+    ],
+    "hi": [
+     0.07482,
+     0.0226,
+     -0.38
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 11",
+   "material": "Physical 11",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 11",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+146 mm",
+   "connected_pieces": 2,
+   "triangles": 756,
+   "bounds_m": {
+    "lo": [
+     0.121,
+     0.005,
+     -0.381
+    ],
+    "hi": [
+     0.171,
+     0.0294,
+     -0.349
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware HBM molded top",
+   "material": "HBM molded top",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | HBM molded top",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+146 mm",
+   "connected_pieces": 16,
+   "triangles": 704,
+   "bounds_m": {
+    "lo": [
+     0.12645,
+     0.0095,
+     -0.349
+    ],
+    "hi": [
+     0.16555,
+     0.0245,
+     -0.3478
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Machined precision edge",
+   "material": "Machined precision edge",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Machined precision edge",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+146 mm",
+   "connected_pieces": 8,
+   "triangles": 6208,
+   "bounds_m": {
+    "lo": [
+     0.115,
+     0.005,
+     -0.368
+    ],
+    "hi": [
+     0.177,
+     0.0294,
+     -0.3474
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Recessed mechanical separation",
+   "material": "Recessed mechanical separation",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Recessed mechanical separation",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+146 mm",
+   "connected_pieces": 4,
+   "triangles": 48,
+   "bounds_m": {
+    "lo": [
+     0.1168,
+     0.00623,
+     -0.3662
+    ],
+    "hi": [
+     0.1752,
+     0.00653,
+     -0.3638
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 14",
+   "material": "Physical 14",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 14",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+146 mm",
+   "connected_pieces": 2,
+   "triangles": 320,
+   "bounds_m": {
+    "lo": [
+     0.12486,
+     0.0158,
+     -0.3865
+    ],
+    "hi": [
+     0.16714,
+     0.0182,
+     -0.3795
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 15",
+   "material": "Physical 15",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 15",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+146 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.123,
+     0.007,
+     -0.381
+    ],
+    "hi": [
+     0.169,
+     0.027,
+     -0.349
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 52",
+   "material": "Physical 52",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 52",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+146 mm",
+   "connected_pieces": 126,
+   "triangles": 1512,
+   "bounds_m": {
+    "lo": [
+     0.12918,
+     0.0114,
+     -0.3812
+    ],
+    "hi": [
+     0.16282,
+     0.0226,
+     -0.38
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 14",
+   "material": "Physical 14",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 14",
+   "whole_mesh": false,
+   "replaced_by": "Liquid quick-disconnect plug, x=-196 mm",
+   "connected_pieces": 1,
+   "triangles": 768,
+   "bounds_m": {
+    "lo": [
+     -0.203,
+     0.015,
+     -0.403
+    ],
+    "hi": [
+     -0.189,
+     0.029,
+     -0.383
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 14",
+   "material": "Physical 14",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 14",
+   "whole_mesh": false,
+   "replaced_by": "Liquid quick-disconnect plug, x=+196 mm",
+   "connected_pieces": 1,
+   "triangles": 768,
+   "bounds_m": {
+    "lo": [
+     0.189,
+     0.015,
+     -0.403
+    ],
+    "hi": [
+     0.203,
+     0.029,
+     -0.383
+    ]
+   }
+  }
+ ],
+ "hide_note": "No stand-in is a whole mesh: the tray model joins its meshes per material, so each entry is \"the triangles of this mesh inside bounds_m\" (whole_mesh false). The kit does not need them hidden: every piece encloses its stand-in or stands over it. The entries are there for a later step that cuts them out.",
+ "hide_instances": [
+  {
+   "template": "TEMPLATE_0001",
+   "source": "NIC module lid labels",
+   "count": 4,
+   "why": "printed on the old module noses; the new noses stand over them"
+  }
+ ],
+ "found": {
+  "osfp": {
+   "stacks": 4,
+   "ports": 4
+  },
+  "clip": {
+   "mode": "fingers",
+   "fingers": 16
+  },
+  "nv": {
+   "connectors": 4
+  },
+  "cooling": {
+   "cubes": 0,
+   "plate_port_blocks": 0,
+   "manifold_risers": 0,
+   "manifolds": 0,
+   "port_blocks_built": 0,
+   "drops_built": 0,
+   "joints_built": {}
+  }
+ },
+ "kinds": {
+  "osfp-cage": {
+   "count": 4,
+   "triangles": 47440,
+   "groups": [
+    "front"
+   ],
+   "files": [
+    "tray-parts-front-gb300.glb"
+   ]
+  },
+  "osfp-module": {
+   "count": 4,
+   "triangles": 20192,
+   "groups": [
+    "front"
+   ],
+   "files": [
+    "tray-parts-front-gb300.glb"
+   ]
+  },
+  "bus-clip": {
+   "count": 1,
+   "triangles": 4528,
+   "groups": [
+    "base"
+   ],
+   "files": [
+    "tray-parts-static-gb300.glb"
+   ]
+  },
+  "nv-header": {
+   "count": 4,
+   "triangles": 41776,
+   "groups": [
+    "base"
+   ],
+   "files": [
+    "tray-parts-static-gb300.glb"
+   ]
+  },
+  "qd-plug": {
+   "count": 2,
+   "triangles": 5344,
+   "groups": [
+    "base"
+   ],
+   "files": [
+    "tray-parts-static-gb300.glb"
+   ]
+  }
+ },
+ "pieces": [
+  {
+   "name": "OSFP cage, 1 port, front x=-189 mm",
+   "kind": "osfp-cage",
+   "what": "stamped cage with vents, side covers, EMI finger band, die-cast bezel with screws, light pipes, riding heat sink with clips",
+   "group": "front",
+   "file": "tray-parts-front-gb300.glb",
+   "bounds_m": {
+    "lo": [
+     -0.20428,
+     0.00483,
+     0.32953
+    ],
+    "hi": [
+     -0.17372,
+     0.02394,
+     0.38507
+    ]
+   },
+   "triangles": 12852,
+   "triangles_by_material": {
+    "Tray cage steel": 9684,
+    "Tray cage spring": 2456,
+    "Tray bezel zinc": 184,
+    "Tray heat sink aluminum": 528
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 11",
+     "material": "Physical 11",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 11",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 1 port, front x=-189 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.2013,
+       0.0046,
+       0.33
+      ],
+      "hi": [
+       -0.1767,
+       0.0194,
+       0.38
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Hero bead blasted titanium",
+     "material": "Hero bead blasted titanium",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Hero bead blasted titanium",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 1 port, front x=-189 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       -0.2027,
+       0.0046,
+       0.3315
+      ],
+      "hi": [
+       -0.1753,
+       0.0194,
+       0.3785
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Hero polished edge",
+     "material": "Hero polished edge",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Hero polished edge",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 1 port, front x=-189 mm",
+     "connected_pieces": 1,
+     "triangles": 752,
+     "bounds_m": {
+      "lo": [
+       -0.2013,
+       0.0038,
+       0.38248
+      ],
+      "hi": [
+       -0.1767,
+       0.0202,
+       0.38472
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 11",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "mouth_origin": [
+     -0.189,
+     0.0046,
+     0.38
+    ],
+    "box_half_width": 0.0123,
+    "box_depth": 0.05,
+    "ports_v": [
+     [
+      0.0,
+      0.0148
+     ]
+    ],
+    "old_side_plates_reach_u": 0.0137,
+    "old_frames_reach_w": 0.00472,
+    "rails": [
+     [
+      -0.00385,
+      0.00165,
+      -0.00075
+     ]
+    ],
+    "tube_behind_v": [
+     0.0055,
+     0.00925
+    ],
+    "room_over_top": 0.006
+   },
+   "chosen": {
+    "sheet": 0.00035,
+    "gap_to_old_box": 0.00012,
+    "finger_pitch": 0.0016,
+    "vent_hole": 0.0015
+   }
+  },
+  {
+   "name": "OSFP module nose, front x=-189 mm, port 1",
+   "kind": "osfp-module",
+   "what": "two-part shell, MPO receptacle with ferrule and guide pins, air inlets, blank label, bail yoke on pivots, pull tab",
+   "group": "front",
+   "file": "tray-parts-front-gb300.glb",
+   "bounds_m": {
+    "lo": [
+     -0.20249,
+     0.0053,
+     0.3795
+    ],
+    "hi": [
+     -0.17551,
+     0.01907,
+     0.42474
+    ]
+   },
+   "triangles": 5048,
+   "triangles_by_material": {
+    "Tray module shell": 2476,
+    "Tray connector polymer": 132,
+    "Tray ferrule": 44,
+    "Tray light pipe": 44,
+    "Tray screw steel": 1632,
+    "Tray module label": 44,
+    "Tray pull tab": 676
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 14",
+     "material": "Physical 14",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 14",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=-189 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.20029,
+       0.0055,
+       0.38
+      ],
+      "hi": [
+       -0.17771,
+       0.0185,
+       0.395
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 55",
+     "material": "Physical 55",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 55",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=-189 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.194,
+       0.0095,
+       0.395
+      ],
+      "hi": [
+       -0.184,
+       0.0145,
+       0.3956
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 55",
+   "clashes": {},
+   "inherited": [
+    "the old nose already stands 0.8 mm inside the front rail below it; the new nose encloses the old one and does the same"
+   ],
+   "measured": {
+    "old_nose_half_width": 0.01129,
+    "old_nose_v": [
+     0.0009,
+     0.0139
+    ],
+    "old_nose_front_w": 0.015,
+    "old_port_face_w": 0.0156,
+    "old_bail": null,
+    "old_label_top_v": 0.0139
+   },
+   "chosen": {
+    "nose_beyond_old_port_face": 0.0064,
+    "pull_tab_length": 0.021
+   }
+  },
+  {
+   "name": "OSFP cage, 1 port, front x=-143 mm",
+   "kind": "osfp-cage",
+   "what": "stamped cage with vents, side covers, EMI finger band, die-cast bezel with screws, light pipes, riding heat sink with clips",
+   "group": "front",
+   "file": "tray-parts-front-gb300.glb",
+   "bounds_m": {
+    "lo": [
+     -0.15828,
+     0.00483,
+     0.32953
+    ],
+    "hi": [
+     -0.12772,
+     0.02394,
+     0.38507
+    ]
+   },
+   "triangles": 12852,
+   "triangles_by_material": {
+    "Tray cage steel": 9684,
+    "Tray cage spring": 2456,
+    "Tray bezel zinc": 184,
+    "Tray heat sink aluminum": 528
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 11",
+     "material": "Physical 11",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 11",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 1 port, front x=-143 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.1553,
+       0.0046,
+       0.33
+      ],
+      "hi": [
+       -0.1307,
+       0.0194,
+       0.38
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Hero bead blasted titanium",
+     "material": "Hero bead blasted titanium",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Hero bead blasted titanium",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 1 port, front x=-143 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       -0.1567,
+       0.0046,
+       0.3315
+      ],
+      "hi": [
+       -0.1293,
+       0.0194,
+       0.3785
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Hero polished edge",
+     "material": "Hero polished edge",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Hero polished edge",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 1 port, front x=-143 mm",
+     "connected_pieces": 1,
+     "triangles": 752,
+     "bounds_m": {
+      "lo": [
+       -0.1553,
+       0.0038,
+       0.38248
+      ],
+      "hi": [
+       -0.1307,
+       0.0202,
+       0.38472
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 11",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "mouth_origin": [
+     -0.143,
+     0.0046,
+     0.38
+    ],
+    "box_half_width": 0.0123,
+    "box_depth": 0.05,
+    "ports_v": [
+     [
+      0.0,
+      0.0148
+     ]
+    ],
+    "old_side_plates_reach_u": 0.0137,
+    "old_frames_reach_w": 0.00472,
+    "rails": [
+     [
+      -0.00385,
+      0.00165,
+      -0.00075
+     ]
+    ],
+    "tube_behind_v": [
+     0.0055,
+     0.00925
+    ],
+    "room_over_top": 0.006
+   },
+   "chosen": {
+    "sheet": 0.00035,
+    "gap_to_old_box": 0.00012,
+    "finger_pitch": 0.0016,
+    "vent_hole": 0.0015
+   }
+  },
+  {
+   "name": "OSFP module nose, front x=-143 mm, port 1",
+   "kind": "osfp-module",
+   "what": "two-part shell, MPO receptacle with ferrule and guide pins, air inlets, blank label, bail yoke on pivots, pull tab",
+   "group": "front",
+   "file": "tray-parts-front-gb300.glb",
+   "bounds_m": {
+    "lo": [
+     -0.15649,
+     0.0053,
+     0.3795
+    ],
+    "hi": [
+     -0.12951,
+     0.01907,
+     0.42474
+    ]
+   },
+   "triangles": 5048,
+   "triangles_by_material": {
+    "Tray module shell": 2476,
+    "Tray connector polymer": 132,
+    "Tray ferrule": 44,
+    "Tray light pipe": 44,
+    "Tray screw steel": 1632,
+    "Tray module label": 44,
+    "Tray pull tab": 676
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 14",
+     "material": "Physical 14",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 14",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=-143 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.15429,
+       0.0055,
+       0.38
+      ],
+      "hi": [
+       -0.13171,
+       0.0185,
+       0.395
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 55",
+     "material": "Physical 55",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 55",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=-143 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.148,
+       0.0095,
+       0.395
+      ],
+      "hi": [
+       -0.138,
+       0.0145,
+       0.3956
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 55",
+   "clashes": {},
+   "inherited": [
+    "the old nose already stands 0.8 mm inside the front rail below it; the new nose encloses the old one and does the same"
+   ],
+   "measured": {
+    "old_nose_half_width": 0.01129,
+    "old_nose_v": [
+     0.0009,
+     0.0139
+    ],
+    "old_nose_front_w": 0.015,
+    "old_port_face_w": 0.0156,
+    "old_bail": null,
+    "old_label_top_v": 0.0139
+   },
+   "chosen": {
+    "nose_beyond_old_port_face": 0.0064,
+    "pull_tab_length": 0.021
+   }
+  },
+  {
+   "name": "OSFP cage, 1 port, front x=+111 mm",
+   "kind": "osfp-cage",
+   "what": "stamped cage with vents, side covers, EMI finger band, die-cast bezel with screws, light pipes",
+   "group": "front",
+   "file": "tray-parts-front-gb300.glb",
+   "bounds_m": {
+    "lo": [
+     0.09572,
+     0.00483,
+     0.32953
+    ],
+    "hi": [
+     0.12628,
+     0.0207,
+     0.38507
+    ]
+   },
+   "triangles": 10868,
+   "triangles_by_material": {
+    "Tray cage steel": 9508,
+    "Tray cage spring": 1176,
+    "Tray bezel zinc": 184
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 11",
+     "material": "Physical 11",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 11",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 1 port, front x=+111 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.0987,
+       0.0046,
+       0.33
+      ],
+      "hi": [
+       0.1233,
+       0.0194,
+       0.38
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Hero bead blasted titanium",
+     "material": "Hero bead blasted titanium",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Hero bead blasted titanium",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 1 port, front x=+111 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       0.0973,
+       0.0046,
+       0.3315
+      ],
+      "hi": [
+       0.1247,
+       0.0194,
+       0.3785
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Hero polished edge",
+     "material": "Hero polished edge",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Hero polished edge",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 1 port, front x=+111 mm",
+     "connected_pieces": 1,
+     "triangles": 752,
+     "bounds_m": {
+      "lo": [
+       0.0987,
+       0.0038,
+       0.38248
+      ],
+      "hi": [
+       0.1233,
+       0.0202,
+       0.38472
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 11",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "mouth_origin": [
+     0.111,
+     0.0046,
+     0.38
+    ],
+    "box_half_width": 0.0123,
+    "box_depth": 0.05,
+    "ports_v": [
+     [
+      0.0,
+      0.0148
+     ]
+    ],
+    "old_side_plates_reach_u": 0.0137,
+    "old_frames_reach_w": 0.00472,
+    "rails": [
+     [
+      -0.00385,
+      0.00165,
+      -0.00075
+     ]
+    ],
+    "tube_behind_v": [
+     0.0055,
+     0.00925
+    ],
+    "room_over_top": 0.00063
+   },
+   "chosen": {
+    "sheet": 0.00035,
+    "gap_to_old_box": 0.00012,
+    "finger_pitch": 0.0016,
+    "vent_hole": 0.0015
+   }
+  },
+  {
+   "name": "OSFP module nose, front x=+111 mm, port 1",
+   "kind": "osfp-module",
+   "what": "two-part shell, MPO receptacle with ferrule and guide pins, air inlets, blank label, bail yoke on pivots, pull tab",
+   "group": "front",
+   "file": "tray-parts-front-gb300.glb",
+   "bounds_m": {
+    "lo": [
+     0.09751,
+     0.0053,
+     0.3795
+    ],
+    "hi": [
+     0.12449,
+     0.01907,
+     0.42474
+    ]
+   },
+   "triangles": 5048,
+   "triangles_by_material": {
+    "Tray module shell": 2476,
+    "Tray connector polymer": 132,
+    "Tray ferrule": 44,
+    "Tray light pipe": 44,
+    "Tray screw steel": 1632,
+    "Tray module label": 44,
+    "Tray pull tab": 676
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 14",
+     "material": "Physical 14",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 14",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=+111 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.09971,
+       0.0055,
+       0.38
+      ],
+      "hi": [
+       0.12229,
+       0.0185,
+       0.395
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 55",
+     "material": "Physical 55",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 55",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=+111 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.106,
+       0.0095,
+       0.395
+      ],
+      "hi": [
+       0.116,
+       0.0145,
+       0.3956
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Tray front champagne",
+   "clashes": {},
+   "inherited": [
+    "the old nose already stands 0.8 mm inside the front rail below it; the new nose encloses the old one and does the same"
+   ],
+   "measured": {
+    "old_nose_half_width": 0.01129,
+    "old_nose_v": [
+     0.0009,
+     0.0139
+    ],
+    "old_nose_front_w": 0.015,
+    "old_port_face_w": 0.0156,
+    "old_bail": null,
+    "old_label_top_v": 0.0139
+   },
+   "chosen": {
+    "nose_beyond_old_port_face": 0.0064,
+    "pull_tab_length": 0.021
+   }
+  },
+  {
+   "name": "OSFP cage, 1 port, front x=+157 mm",
+   "kind": "osfp-cage",
+   "what": "stamped cage with vents, side covers, EMI finger band, die-cast bezel with screws, light pipes",
+   "group": "front",
+   "file": "tray-parts-front-gb300.glb",
+   "bounds_m": {
+    "lo": [
+     0.14172,
+     0.00483,
+     0.32953
+    ],
+    "hi": [
+     0.17228,
+     0.0207,
+     0.38507
+    ]
+   },
+   "triangles": 10868,
+   "triangles_by_material": {
+    "Tray cage steel": 9508,
+    "Tray cage spring": 1176,
+    "Tray bezel zinc": 184
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 11",
+     "material": "Physical 11",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 11",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 1 port, front x=+157 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.1447,
+       0.0046,
+       0.33
+      ],
+      "hi": [
+       0.1693,
+       0.0194,
+       0.38
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Hero bead blasted titanium",
+     "material": "Hero bead blasted titanium",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Hero bead blasted titanium",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 1 port, front x=+157 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       0.1433,
+       0.0046,
+       0.3315
+      ],
+      "hi": [
+       0.1707,
+       0.0194,
+       0.3785
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Hero polished edge",
+     "material": "Hero polished edge",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Hero polished edge",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 1 port, front x=+157 mm",
+     "connected_pieces": 1,
+     "triangles": 752,
+     "bounds_m": {
+      "lo": [
+       0.1447,
+       0.0038,
+       0.38248
+      ],
+      "hi": [
+       0.1693,
+       0.0202,
+       0.38472
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 11",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "mouth_origin": [
+     0.157,
+     0.0046,
+     0.38
+    ],
+    "box_half_width": 0.0123,
+    "box_depth": 0.05,
+    "ports_v": [
+     [
+      0.0,
+      0.0148
+     ]
+    ],
+    "old_side_plates_reach_u": 0.0137,
+    "old_frames_reach_w": 0.00472,
+    "rails": [
+     [
+      -0.00385,
+      0.00165,
+      -0.00075
+     ]
+    ],
+    "tube_behind_v": [
+     0.0055,
+     0.00925
+    ],
+    "room_over_top": 0.00063
+   },
+   "chosen": {
+    "sheet": 0.00035,
+    "gap_to_old_box": 0.00012,
+    "finger_pitch": 0.0016,
+    "vent_hole": 0.0015
+   }
+  },
+  {
+   "name": "OSFP module nose, front x=+157 mm, port 1",
+   "kind": "osfp-module",
+   "what": "two-part shell, MPO receptacle with ferrule and guide pins, air inlets, blank label, bail yoke on pivots, pull tab",
+   "group": "front",
+   "file": "tray-parts-front-gb300.glb",
+   "bounds_m": {
+    "lo": [
+     0.14351,
+     0.0053,
+     0.3795
+    ],
+    "hi": [
+     0.17049,
+     0.01907,
+     0.42474
+    ]
+   },
+   "triangles": 5048,
+   "triangles_by_material": {
+    "Tray module shell": 2476,
+    "Tray connector polymer": 132,
+    "Tray ferrule": 44,
+    "Tray light pipe": 44,
+    "Tray screw steel": 1632,
+    "Tray module label": 44,
+    "Tray pull tab": 676
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 14",
+     "material": "Physical 14",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 14",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=+157 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.14571,
+       0.0055,
+       0.38
+      ],
+      "hi": [
+       0.16829,
+       0.0185,
+       0.395
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 55",
+     "material": "Physical 55",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 55",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=+157 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.152,
+       0.0095,
+       0.395
+      ],
+      "hi": [
+       0.162,
+       0.0145,
+       0.3956
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 55",
+   "clashes": {},
+   "inherited": [
+    "the old nose already stands 0.8 mm inside the front rail below it; the new nose encloses the old one and does the same"
+   ],
+   "measured": {
+    "old_nose_half_width": 0.01129,
+    "old_nose_v": [
+     0.0009,
+     0.0139
+    ],
+    "old_nose_front_w": 0.015,
+    "old_port_face_w": 0.0156,
+    "old_bail": null,
+    "old_label_top_v": 0.0139
+   },
+   "chosen": {
+    "nose_beyond_old_port_face": 0.0064,
+    "pull_tab_length": 0.021
+   }
+  },
+  {
+   "name": "Rack busbar clip",
+   "kind": "bus-clip",
+   "what": "moulded housing over the old block, two rows of silver-plated spring fingers either side of the busbar slot, guard cheeks, floor ears with screws, cable collars",
+   "group": "base",
+   "file": "tray-parts-static-gb300.glb",
+   "bounds_m": {
+    "lo": [
+     -0.0325,
+     0.00286,
+     -0.4139
+    ],
+    "hi": [
+     0.0325,
+     0.0354,
+     -0.3534
+    ]
+   },
+   "triangles": 4528,
+   "triangles_by_material": {
+    "Tray clip housing": 1168,
+    "Tray contact silver": 2496,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 12",
+     "material": "Physical 12",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 12",
+     "whole_mesh": false,
+     "replaced_by": "Rack busbar clip",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.025,
+       0.00295,
+       -0.388
+      ],
+      "hi": [
+       0.025,
+       0.023,
+       -0.358
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 21",
+     "material": "Physical 21",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 21",
+     "whole_mesh": false,
+     "replaced_by": "Rack busbar clip",
+     "connected_pieces": 18,
+     "triangles": 3384,
+     "bounds_m": {
+      "lo": [
+       -0.0069,
+       0.005,
+       -0.409
+      ],
+      "hi": [
+       0.0069,
+       0.035,
+       -0.381
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE base | Tray solder mask",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "origin_floor_under_clip": [
+     0.0,
+     0.0028,
+     -0.358
+    ],
+    "old_core_half_width": 0.025,
+    "old_core_top_over_floor": 0.0202,
+    "old_core_depth": 0.03,
+    "old_finger_columns_u": 0.0044,
+    "old_finger_heights_v": [
+     0.0052,
+     0.0086,
+     0.012,
+     0.0154,
+     0.0188,
+     0.0222,
+     0.0256,
+     0.029
+    ]
+   },
+   "chosen": {
+    "slot_between_contact_bumps": 0.0026,
+    "finger_tip_beyond_bar": 0.0046,
+    "finger_columns_u": null,
+    "fingers_per_row": null,
+    "representative": "Open Rack V3 pattern; no public drawing of this tray's clip"
+   }
+  },
+  {
+   "name": "Rear signal connector, x=-146 mm",
+   "kind": "nv-header",
+   "what": "die-cast shell, shroud round a field of signal pin pairs with ground shields, two bullet-nosed guide posts, board ears with screws, blank label",
+   "group": "base",
+   "file": "tray-parts-static-gb300.glb",
+   "bounds_m": {
+    "lo": [
+     -0.1775,
+     0.0046,
+     -0.3949
+    ],
+    "hi": [
+     -0.1145,
+     0.03025,
+     -0.3471
+    ]
+   },
+   "triangles": 10444,
+   "triangles_by_material": {
+    "Tray connector shell": 516,
+    "Tray connector polymer": 44,
+    "Tray contact gold": 5280,
+    "Tray ground shield": 1200,
+    "Tray screw steel": 3360,
+    "Tray module label": 44
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 11",
+     "material": "Physical 11",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 11",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-146 mm",
+     "connected_pieces": 2,
+     "triangles": 756,
+     "bounds_m": {
+      "lo": [
+       -0.171,
+       0.005,
+       -0.381
+      ],
+      "hi": [
+       -0.121,
+       0.0294,
+       -0.349
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware HBM molded top",
+     "material": "HBM molded top",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | HBM molded top",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-146 mm",
+     "connected_pieces": 16,
+     "triangles": 704,
+     "bounds_m": {
+      "lo": [
+       -0.16555,
+       0.0095,
+       -0.349
+      ],
+      "hi": [
+       -0.12645,
+       0.0245,
+       -0.3478
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Machined precision edge",
+     "material": "Machined precision edge",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Machined precision edge",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-146 mm",
+     "connected_pieces": 8,
+     "triangles": 6208,
+     "bounds_m": {
+      "lo": [
+       -0.177,
+       0.005,
+       -0.368
+      ],
+      "hi": [
+       -0.115,
+       0.0294,
+       -0.3474
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Recessed mechanical separation",
+     "material": "Recessed mechanical separation",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Recessed mechanical separation",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-146 mm",
+     "connected_pieces": 4,
+     "triangles": 48,
+     "bounds_m": {
+      "lo": [
+       -0.1752,
+       0.00623,
+       -0.3662
+      ],
+      "hi": [
+       -0.1168,
+       0.00653,
+       -0.3638
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 14",
+     "material": "Physical 14",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 14",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-146 mm",
+     "connected_pieces": 2,
+     "triangles": 320,
+     "bounds_m": {
+      "lo": [
+       -0.16714,
+       0.0158,
+       -0.3865
+      ],
+      "hi": [
+       -0.12486,
+       0.0182,
+       -0.3795
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 15",
+     "material": "Physical 15",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 15",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-146 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.169,
+       0.007,
+       -0.381
+      ],
+      "hi": [
+       -0.123,
+       0.027,
+       -0.349
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 52",
+     "material": "Physical 52",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 52",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-146 mm",
+     "connected_pieces": 126,
+     "triangles": 1512,
+     "bounds_m": {
+      "lo": [
+       -0.16282,
+       0.0114,
+       -0.3812
+      ],
+      "hi": [
+       -0.12918,
+       0.0226,
+       -0.38
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE base | Tray solder mask",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "mating_face_origin": [
+     -0.146,
+     0.005,
+     -0.381
+    ],
+    "shell_half_width": 0.025,
+    "shell_height": 0.024,
+    "shell_depth": 0.032,
+    "guide_pins_u_v": [
+     [
+      0.02,
+      0.012
+     ],
+     [
+      -0.02,
+      0.012
+     ]
+    ],
+    "old_top_detail_v": 0.0244
+   },
+   "chosen": {
+    "shroud_depth": 0.0047,
+    "pair_pitch": 0.0021,
+    "representative": "a shrouded backplane header; the real cartridge is not public"
+   }
+  },
+  {
+   "name": "Rear signal connector, x=-58 mm",
+   "kind": "nv-header",
+   "what": "die-cast shell, shroud round a field of signal pin pairs with ground shields, two bullet-nosed guide posts, board ears with screws, blank label",
+   "group": "base",
+   "file": "tray-parts-static-gb300.glb",
+   "bounds_m": {
+    "lo": [
+     -0.0895,
+     0.0046,
+     -0.3949
+    ],
+    "hi": [
+     -0.0265,
+     0.03025,
+     -0.3471
+    ]
+   },
+   "triangles": 10444,
+   "triangles_by_material": {
+    "Tray connector shell": 516,
+    "Tray connector polymer": 44,
+    "Tray contact gold": 5280,
+    "Tray ground shield": 1200,
+    "Tray screw steel": 3360,
+    "Tray module label": 44
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 11",
+     "material": "Physical 11",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 11",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-58 mm",
+     "connected_pieces": 2,
+     "triangles": 756,
+     "bounds_m": {
+      "lo": [
+       -0.083,
+       0.005,
+       -0.381
+      ],
+      "hi": [
+       -0.033,
+       0.0294,
+       -0.349
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware HBM molded top",
+     "material": "HBM molded top",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | HBM molded top",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-58 mm",
+     "connected_pieces": 16,
+     "triangles": 704,
+     "bounds_m": {
+      "lo": [
+       -0.07755,
+       0.0095,
+       -0.349
+      ],
+      "hi": [
+       -0.03845,
+       0.0245,
+       -0.3478
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Machined precision edge",
+     "material": "Machined precision edge",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Machined precision edge",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-58 mm",
+     "connected_pieces": 8,
+     "triangles": 6208,
+     "bounds_m": {
+      "lo": [
+       -0.089,
+       0.005,
+       -0.368
+      ],
+      "hi": [
+       -0.027,
+       0.0294,
+       -0.3474
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Recessed mechanical separation",
+     "material": "Recessed mechanical separation",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Recessed mechanical separation",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-58 mm",
+     "connected_pieces": 4,
+     "triangles": 48,
+     "bounds_m": {
+      "lo": [
+       -0.0872,
+       0.00623,
+       -0.3662
+      ],
+      "hi": [
+       -0.0288,
+       0.00653,
+       -0.3638
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 14",
+     "material": "Physical 14",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 14",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-58 mm",
+     "connected_pieces": 2,
+     "triangles": 320,
+     "bounds_m": {
+      "lo": [
+       -0.07914,
+       0.0158,
+       -0.3865
+      ],
+      "hi": [
+       -0.03686,
+       0.0182,
+       -0.3795
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 15",
+     "material": "Physical 15",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 15",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-58 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.081,
+       0.007,
+       -0.381
+      ],
+      "hi": [
+       -0.035,
+       0.027,
+       -0.349
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 52",
+     "material": "Physical 52",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 52",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-58 mm",
+     "connected_pieces": 126,
+     "triangles": 1512,
+     "bounds_m": {
+      "lo": [
+       -0.07482,
+       0.0114,
+       -0.3812
+      ],
+      "hi": [
+       -0.04118,
+       0.0226,
+       -0.38
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE base | Tray solder mask",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "mating_face_origin": [
+     -0.058,
+     0.005,
+     -0.381
+    ],
+    "shell_half_width": 0.025,
+    "shell_height": 0.024,
+    "shell_depth": 0.032,
+    "guide_pins_u_v": [
+     [
+      0.02,
+      0.012
+     ],
+     [
+      -0.02,
+      0.012
+     ]
+    ],
+    "old_top_detail_v": 0.0244
+   },
+   "chosen": {
+    "shroud_depth": 0.0047,
+    "pair_pitch": 0.0021,
+    "representative": "a shrouded backplane header; the real cartridge is not public"
+   }
+  },
+  {
+   "name": "Rear signal connector, x=+58 mm",
+   "kind": "nv-header",
+   "what": "die-cast shell, shroud round a field of signal pin pairs with ground shields, two bullet-nosed guide posts, board ears with screws, blank label",
+   "group": "base",
+   "file": "tray-parts-static-gb300.glb",
+   "bounds_m": {
+    "lo": [
+     0.0265,
+     0.0046,
+     -0.3949
+    ],
+    "hi": [
+     0.0895,
+     0.03025,
+     -0.3471
+    ]
+   },
+   "triangles": 10444,
+   "triangles_by_material": {
+    "Tray connector shell": 516,
+    "Tray connector polymer": 44,
+    "Tray contact gold": 5280,
+    "Tray ground shield": 1200,
+    "Tray screw steel": 3360,
+    "Tray module label": 44
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 11",
+     "material": "Physical 11",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 11",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+58 mm",
+     "connected_pieces": 2,
+     "triangles": 756,
+     "bounds_m": {
+      "lo": [
+       0.033,
+       0.005,
+       -0.381
+      ],
+      "hi": [
+       0.083,
+       0.0294,
+       -0.349
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware HBM molded top",
+     "material": "HBM molded top",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | HBM molded top",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+58 mm",
+     "connected_pieces": 16,
+     "triangles": 704,
+     "bounds_m": {
+      "lo": [
+       0.03845,
+       0.0095,
+       -0.349
+      ],
+      "hi": [
+       0.07755,
+       0.0245,
+       -0.3478
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Machined precision edge",
+     "material": "Machined precision edge",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Machined precision edge",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+58 mm",
+     "connected_pieces": 8,
+     "triangles": 6208,
+     "bounds_m": {
+      "lo": [
+       0.027,
+       0.005,
+       -0.368
+      ],
+      "hi": [
+       0.089,
+       0.0294,
+       -0.3474
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Recessed mechanical separation",
+     "material": "Recessed mechanical separation",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Recessed mechanical separation",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+58 mm",
+     "connected_pieces": 4,
+     "triangles": 48,
+     "bounds_m": {
+      "lo": [
+       0.0288,
+       0.00623,
+       -0.3662
+      ],
+      "hi": [
+       0.0872,
+       0.00653,
+       -0.3638
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 14",
+     "material": "Physical 14",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 14",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+58 mm",
+     "connected_pieces": 2,
+     "triangles": 320,
+     "bounds_m": {
+      "lo": [
+       0.03686,
+       0.0158,
+       -0.3865
+      ],
+      "hi": [
+       0.07914,
+       0.0182,
+       -0.3795
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 15",
+     "material": "Physical 15",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 15",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+58 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.035,
+       0.007,
+       -0.381
+      ],
+      "hi": [
+       0.081,
+       0.027,
+       -0.349
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 52",
+     "material": "Physical 52",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 52",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+58 mm",
+     "connected_pieces": 126,
+     "triangles": 1512,
+     "bounds_m": {
+      "lo": [
+       0.04118,
+       0.0114,
+       -0.3812
+      ],
+      "hi": [
+       0.07482,
+       0.0226,
+       -0.38
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE base | Tray solder mask",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "mating_face_origin": [
+     0.058,
+     0.005,
+     -0.381
+    ],
+    "shell_half_width": 0.025,
+    "shell_height": 0.024,
+    "shell_depth": 0.032,
+    "guide_pins_u_v": [
+     [
+      0.02,
+      0.012
+     ],
+     [
+      -0.02,
+      0.012
+     ]
+    ],
+    "old_top_detail_v": 0.0244
+   },
+   "chosen": {
+    "shroud_depth": 0.0047,
+    "pair_pitch": 0.0021,
+    "representative": "a shrouded backplane header; the real cartridge is not public"
+   }
+  },
+  {
+   "name": "Rear signal connector, x=+146 mm",
+   "kind": "nv-header",
+   "what": "die-cast shell, shroud round a field of signal pin pairs with ground shields, two bullet-nosed guide posts, board ears with screws, blank label",
+   "group": "base",
+   "file": "tray-parts-static-gb300.glb",
+   "bounds_m": {
+    "lo": [
+     0.1145,
+     0.0046,
+     -0.3949
+    ],
+    "hi": [
+     0.1775,
+     0.03025,
+     -0.3471
+    ]
+   },
+   "triangles": 10444,
+   "triangles_by_material": {
+    "Tray connector shell": 516,
+    "Tray connector polymer": 44,
+    "Tray contact gold": 5280,
+    "Tray ground shield": 1200,
+    "Tray screw steel": 3360,
+    "Tray module label": 44
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 11",
+     "material": "Physical 11",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 11",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+146 mm",
+     "connected_pieces": 2,
+     "triangles": 756,
+     "bounds_m": {
+      "lo": [
+       0.121,
+       0.005,
+       -0.381
+      ],
+      "hi": [
+       0.171,
+       0.0294,
+       -0.349
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware HBM molded top",
+     "material": "HBM molded top",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | HBM molded top",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+146 mm",
+     "connected_pieces": 16,
+     "triangles": 704,
+     "bounds_m": {
+      "lo": [
+       0.12645,
+       0.0095,
+       -0.349
+      ],
+      "hi": [
+       0.16555,
+       0.0245,
+       -0.3478
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Machined precision edge",
+     "material": "Machined precision edge",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Machined precision edge",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+146 mm",
+     "connected_pieces": 8,
+     "triangles": 6208,
+     "bounds_m": {
+      "lo": [
+       0.115,
+       0.005,
+       -0.368
+      ],
+      "hi": [
+       0.177,
+       0.0294,
+       -0.3474
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Recessed mechanical separation",
+     "material": "Recessed mechanical separation",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Recessed mechanical separation",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+146 mm",
+     "connected_pieces": 4,
+     "triangles": 48,
+     "bounds_m": {
+      "lo": [
+       0.1168,
+       0.00623,
+       -0.3662
+      ],
+      "hi": [
+       0.1752,
+       0.00653,
+       -0.3638
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 14",
+     "material": "Physical 14",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 14",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+146 mm",
+     "connected_pieces": 2,
+     "triangles": 320,
+     "bounds_m": {
+      "lo": [
+       0.12486,
+       0.0158,
+       -0.3865
+      ],
+      "hi": [
+       0.16714,
+       0.0182,
+       -0.3795
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 15",
+     "material": "Physical 15",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 15",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+146 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.123,
+       0.007,
+       -0.381
+      ],
+      "hi": [
+       0.169,
+       0.027,
+       -0.349
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 52",
+     "material": "Physical 52",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 52",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+146 mm",
+     "connected_pieces": 126,
+     "triangles": 1512,
+     "bounds_m": {
+      "lo": [
+       0.12918,
+       0.0114,
+       -0.3812
+      ],
+      "hi": [
+       0.16282,
+       0.0226,
+       -0.38
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE base | Tray solder mask",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "mating_face_origin": [
+     0.146,
+     0.005,
+     -0.381
+    ],
+    "shell_half_width": 0.025,
+    "shell_height": 0.024,
+    "shell_depth": 0.032,
+    "guide_pins_u_v": [
+     [
+      0.02,
+      0.012
+     ],
+     [
+      -0.02,
+      0.012
+     ]
+    ],
+    "old_top_detail_v": 0.0244
+   },
+   "chosen": {
+    "shroud_depth": 0.0047,
+    "pair_pitch": 0.0021,
+    "representative": "a shrouded backplane header; the real cartridge is not public"
+   }
+  },
+  {
+   "name": "Liquid quick-disconnect plug, x=-196 mm",
+   "kind": "qd-plug",
+   "what": "blind-mate coupling: crimp ferrule on the hose, hex, grooved body, nose with O-ring, lead-in chamfer and recessed poppet face",
+   "group": "base",
+   "file": "tray-parts-static-gb300.glb",
+   "bounds_m": {
+    "lo": [
+     -0.20651,
+     0.0129,
+     -0.4044
+    ],
+    "hi": [
+     -0.18549,
+     0.0311,
+     -0.3717
+    ]
+   },
+   "triangles": 2672,
+   "triangles_by_material": {
+    "Tray fitting steel": 2096,
+    "Tray seal black": 576
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 14",
+     "material": "Physical 14",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 14",
+     "whole_mesh": false,
+     "replaced_by": "Liquid quick-disconnect plug, x=-196 mm",
+     "connected_pieces": 1,
+     "triangles": 768,
+     "bounds_m": {
+      "lo": [
+       -0.203,
+       0.015,
+       -0.403
+      ],
+      "hi": [
+       -0.189,
+       0.029,
+       -0.383
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE base | Physical 48",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cylinder_radius": 0.007,
+    "old_cylinder_length": 0.02,
+    "hose_end": [
+     -0.196,
+     0.022,
+     -0.383
+    ],
+    "hose_radius": 0.00291
+   },
+   "chosen": {
+    "collar_share_of_length": 0.4,
+    "representative": "a blind-mate liquid quick disconnect of this size class; no vendor part copied",
+    "body_radius": 0.0088,
+    "nose_radius": 0.0075,
+    "hex_across_flats": 0.0182
+   }
+  },
+  {
+   "name": "Liquid quick-disconnect plug, x=+196 mm",
+   "kind": "qd-plug",
+   "what": "blind-mate coupling: crimp ferrule on the hose, hex, grooved body, nose with O-ring, lead-in chamfer and recessed poppet face",
+   "group": "base",
+   "file": "tray-parts-static-gb300.glb",
+   "bounds_m": {
+    "lo": [
+     0.18549,
+     0.0129,
+     -0.4044
+    ],
+    "hi": [
+     0.20651,
+     0.0311,
+     -0.3717
+    ]
+   },
+   "triangles": 2672,
+   "triangles_by_material": {
+    "Tray fitting steel": 2096,
+    "Tray seal black": 576
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 14",
+     "material": "Physical 14",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 14",
+     "whole_mesh": false,
+     "replaced_by": "Liquid quick-disconnect plug, x=+196 mm",
+     "connected_pieces": 1,
+     "triangles": 768,
+     "bounds_m": {
+      "lo": [
+       0.189,
+       0.015,
+       -0.403
+      ],
+      "hi": [
+       0.203,
+       0.029,
+       -0.383
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE base | Physical 49",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cylinder_radius": 0.007,
+    "old_cylinder_length": 0.02,
+    "hose_end": [
+     0.196,
+     0.022,
+     -0.383
+    ],
+    "hose_radius": 0.00293
+   },
+   "chosen": {
+    "collar_share_of_length": 0.4,
+    "representative": "a blind-mate liquid quick disconnect of this size class; no vendor part copied",
+    "body_radius": 0.0088,
+    "nose_radius": 0.0075,
+    "hex_across_flats": 0.0182
+   }
+  }
+ ],
+ "measured_vs_chosen": "each piece lists under \"measured\" what was read from the tray model at run time and under \"chosen\" its own design sizes",
+ "frame_proof": {
+  "how": "each GLB is read back from its own bytes and its mesh bounds compared with the built numbers; every piece is tested against the tray for touching and crossing",
+  "worst_file_difference_mm": 0.005,
+  "pieces_touching_their_own_group": 15,
+  "pieces_riding_on_a_kit_piece": 0,
+  "pieces_floating": 0,
+  "pieces_with_clashes": 0
+ },
+ "placement": {
+  "static": "pieces of the group(s) that never move: place at the tray root",
+  "moving": "a file named for a take-apart group rides with that group (attach to its Explode_<group> root, as the rack feed inlets are: IF.Rider)",
+  "nanite": "off suggested: thin sheet (0.12 to 0.35 mm), 1.5 mm vents and small turned parts seen from 10 cm",
+  "sides": "all solids are closed and single-sided"
+ },
+ "notes": [],
+ "failures": []
+}

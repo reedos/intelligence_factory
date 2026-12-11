@@ -1,4 +1,4 @@
-// A level's parts kit, merged into its GLB: node tools/merge-link-kit.mjs coherent|copper|tray-rubin|tray-gb200|...
+// A level's parts kit, merged into its GLB: node tools/merge-link-kit.mjs coherent|copper|tray-<accel>|rack-<accel>
 // The kits (tools/blender/kits/<dir>, carried from the Unreal build, 12/09/2026) are GLBs of added parts in the frame
 // and pose of the level's model (public/models/<name>-hardware.glb, or compute-<name>.glb for the trays). Each kit file's meshes go under one node of that model (or its root),
 // so they ride with that layer when the module closes, and the plain stand-ins they replace are removed. Kit nodes take
@@ -34,6 +34,13 @@ const tray = (accel, files) => ({ dir: 'tray', target: `compute-tray-${accel}`, 
   nodeName: (group, mesh) => `Blender ${group} kit ${mesh}`, extras: group => group === 'cooling' ? { ifxLayer: 'cooling', kit: true } : { kit: true } });
 Object.assign(KITS, { 'tray-rubin': tray('rubin', ['front', 'static', 'cold']), 'tray-gb200': tray('gb200', ['front', 'static']),
   'tray-gb300': tray('gb300', ['front', 'static']), 'tray-h100': tray('h100', ['motherboard']) });
+// The racks: every piece stands over the plain face it replaces (kit-<variant>.json "covers"); nothing is removed and
+// nothing here moves, so all of it sits at the model's root. GB200 and GB300 share the NVL72 cabinet's kit.
+const rack = (accel, variant, files) => ({ dir: 'rack', target: `compute-rack-${accel}`, replaced: [],
+  pieces: files.map(f => [`rack-parts-${f}-${variant}.glb`, null, 'hardware']),
+  nodeName: (group, mesh) => `Blender ${group} kit ${mesh}`, extras: () => ({ kit: true }) });
+Object.assign(KITS, { 'rack-rubin': rack('rubin', 'rubin', ['frame', 'trays']), 'rack-gb200': rack('gb200', 'gb', ['frame', 'trays']),
+  'rack-gb300': rack('gb300', 'gb', ['frame', 'trays']), 'rack-h100': rack('h100', 'h100', ['frame']) });
 const name = process.argv[2], kit = KITS[name];
 if (!kit) throw new Error(`usage: node tools/merge-link-kit.mjs ${Object.keys(KITS).join('|')}`);
 const TARGET = `public/models/${kit.target || `${name}-hardware`}.glb`, DIR = `tools/blender/kits/${kit.dir || name}`;

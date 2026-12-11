@@ -269,7 +269,7 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
   const lanes=flow([[B.x,.15,B.z+B.pkg*.3],[B.x,.137,B.z+B.d/2-.02],[lane,.137,F.z-F.d/2+.08],[lane,.137,front],[sx,io.y,io.z-.1],[sx,io.y,io.z+.02]],'serdes',
    {count:5,speed:.6,size:.024,trail:false,audit:{within:[[sx-io.w/2,io.y-io.h/2,io.z-io.d/2,sx+io.w/2,io.y+io.h/2,io.z+io.d/2]],why:'into the front service socket it ends in'}});lanes.rubinDpuOutput=true;dataFlows.push(lanes);}
  // dc from the supply clip: between its copper plates, then sideways into the nearest converter's flank
- for(const s of [-1,1])flows.push(flow([[0,.2,-4.75],[0,.2,-4.3],[0,.125,-4.05],[s*.76,.125,-4.05],[s*.8,.2,-3.98]],'dc',{count:12,speed:.9,size:.03,trail:false,audit:{external:'start',why:'from the rack busbar behind the tray'}}));
+ for(const s of [-1,1])flows.push(flow([[0,.2,-4.75],[0,.2,-4.3],[0,.125,-4.05],[s*.76,.125,-4.05],[s*.8,.2,-3.98]],'dc',{count:12,speed:.9,size:.03,trail:false,audit:{external:'start',within:[[-.26,.02,-4.86,.26,.34,-4.22]],why:'from the rack busbar behind the tray, through the busbar clip’s contacts in their housing'}}));
  // 12 V trunks: out of the outer converters onto the copper bars, inside the bars forward to each CPU's rear regulator row
  for(const x of [-1.1,1.1])flows.push(flow([[Math.sign(x)*1.11,.2,-3.98],[x,.102,-3.9],[x,.102,-1.17]],'bus12',
   {count:14,speed:.7,size:.025,trail:false,audit:{within:[[x-.055,.088,-3.95,x+.055,.116,.55],[x-.34,.13,-4.2,x+.34,.27,-3.76]],why:'out of the converter, down into the 12 V copper bar under it, forward inside it'}}));

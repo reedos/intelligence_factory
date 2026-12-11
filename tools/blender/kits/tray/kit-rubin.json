@@ -1,0 +1,8919 @@
+{
+ "kit": "tray-parts",
+ "accel": "rubin",
+ "written": "12/09/2026",
+ "by": "Tools/blender_hd/tray_parts_kit_hd.py",
+ "frame": "site metres as in compute-tray-rubin-hd.glb (x right, y up, z to the front); the GLBs are +Y up and hold these numbers: every mesh is one instance at the tray root, no offset",
+ "tray": {
+  "explode": "explode-tray-rubin.glb",
+  "triangles": 424676,
+  "hd": "compute-tray-rubin-hd.glb",
+  "hd_triangles": 424676,
+  "moves_m": {
+   "cold": [
+    0,
+    0.2,
+    0
+   ],
+   "packages": [
+    0,
+    0.085,
+    0
+   ],
+   "front": [
+    0,
+    0,
+    0.22
+   ],
+   "base": [
+    0,
+    0,
+    0
+   ]
+  },
+  "static_groups": [
+   "base"
+  ]
+ },
+ "files": [
+  {
+   "file": "tray-parts-front-rubin.glb",
+   "group": "front",
+   "take_apart_groups": [
+    "front"
+   ],
+   "moves_with": "Explode_front",
+   "apart_move_m": [
+    0,
+    0,
+    0.22
+   ],
+   "meshes": {
+    "Tray bezel zinc": 2512,
+    "Tray cage spring": 13440,
+    "Tray cage steel": 79420,
+    "Tray connector polymer": 1056,
+    "Tray ferrule": 352,
+    "Tray heat sink aluminum": 2112,
+    "Tray light pipe": 1056,
+    "Tray module label": 352,
+    "Tray module shell": 19808,
+    "Tray pull tab": 5408,
+    "Tray screw steel": 19968
+   },
+   "mesh_bounds_m": {
+    "Tray bezel zinc": {
+     "lo": [
+      -0.18122,
+      0.004,
+      0.4435
+     ],
+     "hi": [
+      0.18122,
+      0.04605,
+      0.44775
+     ]
+    },
+    "Tray cage spring": {
+     "lo": [
+      -0.18168,
+      0.0093,
+      0.41141
+     ],
+     "hi": [
+      0.18168,
+      0.04594,
+      0.4433
+     ]
+    },
+    "Tray cage steel": {
+     "lo": [
+      -0.18057,
+      0.00813,
+      0.39753
+     ],
+     "hi": [
+      0.18057,
+      0.04187,
+      0.4435
+     ]
+    },
+    "Tray connector polymer": {
+     "lo": [
+      -0.17704,
+      0.00975,
+      0.4567
+     ],
+     "hi": [
+      0.17704,
+      0.0403,
+      0.4615
+     ]
+    },
+    "Tray ferrule": {
+     "lo": [
+      -0.1692,
+      0.01475,
+      0.4572
+     ],
+     "hi": [
+      0.1692,
+      0.03525,
+      0.4602
+     ]
+    },
+    "Tray heat sink aluminum": {
+     "lo": [
+      -0.1764,
+      0.04189,
+      0.4062
+     ],
+     "hi": [
+      0.1764,
+      0.04589,
+      0.4335
+     ]
+    },
+    "Tray light pipe": {
+     "lo": [
+      -0.1752,
+      0.01587,
+      0.44745
+     ],
+     "hi": [
+      0.1752,
+      0.03413,
+      0.46026
+     ]
+    },
+    "Tray module label": {
+     "lo": [
+      -0.1742,
+      0.02273,
+      0.44855
+     ],
+     "hi": [
+      0.1742,
+      0.04087,
+      0.4584
+     ]
+    },
+    "Tray module shell": {
+     "lo": [
+      -0.17749,
+      0.0093,
+      0.4435
+     ],
+     "hi": [
+      0.17749,
+      0.04075,
+      0.463
+     ]
+    },
+    "Tray pull tab": {
+     "lo": [
+      -0.17924,
+      0.01165,
+      0.44787
+     ],
+     "hi": [
+      0.17924,
+      0.03415,
+      0.48574
+     ]
+    },
+    "Tray screw steel": {
+     "lo": [
+      -0.17974,
+      0.00533,
+      0.4426
+     ],
+     "hi": [
+      0.17974,
+      0.04565,
+      0.462
+     ]
+    }
+   },
+   "triangles": 145484,
+   "frame_check_worst_mm": 0.00436
+  },
+  {
+   "file": "tray-parts-static-rubin.glb",
+   "group": "static",
+   "take_apart_groups": [
+    "base"
+   ],
+   "moves_with": null,
+   "apart_move_m": [
+    0,
+    0,
+    0
+   ],
+   "meshes": {
+    "Tray busbar copper": 88,
+    "Tray clip housing": 572,
+    "Tray connector polymer": 176,
+    "Tray connector shell": 2064,
+    "Tray contact gold": 21120,
+    "Tray contact silver": 2184,
+    "Tray ground shield": 4800,
+    "Tray module label": 176,
+    "Tray screw steel": 16800
+   },
+   "mesh_bounds_m": {
+    "Tray busbar copper": {
+     "lo": [
+      -0.0122,
+      0.0113,
+      -0.4405
+     ],
+     "hi": [
+      0.0122,
+      0.0133,
+      -0.4209
+     ]
+    },
+    "Tray clip housing": {
+     "lo": [
+      -0.02345,
+      0.00356,
+      -0.4834
+     ],
+     "hi": [
+      0.02345,
+      0.0329,
+      -0.4245
+     ]
+    },
+    "Tray connector polymer": {
+     "lo": [
+      -0.1778,
+      0.0099,
+      -0.44895
+     ],
+     "hi": [
+      0.1778,
+      0.0261,
+      -0.4484
+     ]
+    },
+    "Tray connector shell": {
+     "lo": [
+      -0.1915,
+      0.0066,
+      -0.4532
+     ],
+     "hi": [
+      0.1915,
+      0.02975,
+      -0.4201
+     ]
+    },
+    "Tray contact gold": {
+     "lo": [
+      -0.17528,
+      0.01185,
+      -0.4519
+     ],
+     "hi": [
+      0.17528,
+      0.02415,
+      -0.4489
+     ]
+    },
+    "Tray contact silver": {
+     "lo": [
+      -0.00595,
+      0.00785,
+      -0.4842
+     ],
+     "hi": [
+      0.00595,
+      0.02815,
+      -0.4666
+     ]
+    },
+    "Tray ground shield": {
+     "lo": [
+      -0.17565,
+      0.01145,
+      -0.4524
+     ],
+     "hi": [
+      0.1757,
+      0.0245,
+      -0.4489
+     ]
+    },
+    "Tray module label": {
+     "lo": [
+      -0.175,
+      0.02973,
+      -0.43628
+     ],
+     "hi": [
+      0.175,
+      0.02985,
+      -0.43188
+     ]
+    },
+    "Tray screw steel": {
+     "lo": [
+      -0.1902,
+      0.00646,
+      -0.4619
+     ],
+     "hi": [
+      0.1902,
+      0.03025,
+      -0.4217
+     ]
+    }
+   },
+   "triangles": 47980,
+   "frame_check_worst_mm": 3e-05
+  },
+  {
+   "file": "tray-parts-cold-rubin.glb",
+   "group": "cold",
+   "take_apart_groups": [
+    "cold"
+   ],
+   "moves_with": "Explode_cold",
+   "apart_move_m": [
+    0,
+    0.2,
+    0
+   ],
+   "meshes": {
+    "Tray fitting steel": 21292,
+    "Tray screw steel": 15552,
+    "Tray seal black": 1152
+   },
+   "mesh_bounds_m": {
+    "Tray fitting steel": {
+     "lo": [
+      -0.21158,
+      0.02135,
+      -0.4534
+     ],
+     "hi": [
+      0.21158,
+      0.06306,
+      0.4272
+     ]
+    },
+    "Tray screw steel": {
+     "lo": [
+      -0.166,
+      0.0303,
+      -0.3219
+     ],
+     "hi": [
+      0.166,
+      0.03175,
+      0.37335
+     ]
+    },
+    "Tray seal black": {
+     "lo": [
+      -0.20797,
+      0.04879,
+      -0.44534
+     ],
+     "hi": [
+      0.20797,
+      0.06073,
+      -0.4441
+     ]
+    }
+   },
+   "triangles": 37996,
+   "frame_check_worst_mm": 0.004
+  }
+ ],
+ "triangles": 231460,
+ "triangle_budget": 600000,
+ "looks": {
+  "Tray bezel zinc": {
+   "base_color_linear": [
+    0.4,
+    0.41,
+    0.42
+   ],
+   "metallic": 1.0,
+   "roughness": 0.5,
+   "finish": "Blast",
+   "what": "die-cast port bezel, bead-blasted nickel finish"
+  },
+  "Tray busbar copper": {
+   "base_color_linear": [
+    0.9,
+    0.52,
+    0.36
+   ],
+   "metallic": 1.0,
+   "roughness": 0.3,
+   "finish": "Brushed",
+   "what": "bare copper bar (the busbar landing)"
+  },
+  "Tray cage spring": {
+   "base_color_linear": [
+    0.72,
+    0.69,
+    0.62
+   ],
+   "metallic": 1.0,
+   "roughness": 0.28,
+   "finish": "none",
+   "what": "EMI spring fingers and heat sink clips, plated spring alloy"
+  },
+  "Tray cage steel": {
+   "base_color_linear": [
+    0.6,
+    0.61,
+    0.6
+   ],
+   "metallic": 1.0,
+   "roughness": 0.36,
+   "finish": "Brushed",
+   "what": "stamped cage sheet, tin-plated steel"
+  },
+  "Tray clip housing": {
+   "base_color_linear": [
+    0.035,
+    0.037,
+    0.043
+   ],
+   "metallic": 0.0,
+   "roughness": 0.6,
+   "finish": "Grain",
+   "what": "bus clip housing, glass-filled polymer"
+  },
+  "Tray connector polymer": {
+   "base_color_linear": [
+    0.012,
+    0.012,
+    0.014
+   ],
+   "metallic": 0.0,
+   "roughness": 0.55,
+   "finish": "Grain",
+   "what": "black connector insulator (liquid-crystal polymer)"
+  },
+  "Tray connector shell": {
+   "base_color_linear": [
+    0.36,
+    0.37,
+    0.38
+   ],
+   "metallic": 1.0,
+   "roughness": 0.46,
+   "finish": "Blast",
+   "what": "die-cast connector shell"
+  },
+  "Tray contact gold": {
+   "base_color_linear": [
+    0.83,
+    0.61,
+    0.22
+   ],
+   "metallic": 1.0,
+   "roughness": 0.3,
+   "finish": "none",
+   "what": "gold-plated signal contacts"
+  },
+  "Tray contact silver": {
+   "base_color_linear": [
+    0.93,
+    0.91,
+    0.86
+   ],
+   "metallic": 1.0,
+   "roughness": 0.24,
+   "finish": "none",
+   "what": "silver-plated copper spring fingers"
+  },
+  "Tray ferrule": {
+   "base_color_linear": [
+    0.5,
+    0.45,
+    0.34
+   ],
+   "metallic": 0.0,
+   "roughness": 0.5,
+   "finish": "none",
+   "what": "MT ferrule, filled polymer"
+  },
+  "Tray fitting steel": {
+   "base_color_linear": [
+    0.6,
+    0.61,
+    0.62
+   ],
+   "metallic": 1.0,
+   "roughness": 0.32,
+   "finish": "Machined",
+   "what": "coolant fittings, pipes and couplings: neutral stainless steel"
+  },
+  "Tray ground shield": {
+   "base_color_linear": [
+    0.66,
+    0.66,
+    0.64
+   ],
+   "metallic": 1.0,
+   "roughness": 0.34,
+   "finish": "none",
+   "what": "ground shield blades, tin-plated"
+  },
+  "Tray heat sink aluminum": {
+   "base_color_linear": [
+    0.74,
+    0.75,
+    0.76
+   ],
+   "metallic": 1.0,
+   "roughness": 0.42,
+   "finish": "Blast",
+   "what": "riding heat sink, clear-anodized aluminum"
+  },
+  "Tray light pipe": {
+   "base_color_linear": [
+    0.7,
+    0.8,
+    0.76
+   ],
+   "metallic": 0.0,
+   "roughness": 0.18,
+   "finish": "none",
+   "what": "light pipe ends, clear polycarbonate"
+  },
+  "Tray module label": {
+   "base_color_linear": [
+    0.78,
+    0.78,
+    0.75
+   ],
+   "metallic": 0.0,
+   "roughness": 0.62,
+   "finish": "none",
+   "what": "blank module label plate"
+  },
+  "Tray module shell": {
+   "base_color_linear": [
+    0.53,
+    0.53,
+    0.52
+   ],
+   "metallic": 1.0,
+   "roughness": 0.38,
+   "finish": "Blast",
+   "what": "module and coupling die castings, nickel-plated zinc"
+  },
+  "Tray pull tab": {
+   "base_color_linear": [
+    0.045,
+    0.075,
+    0.115
+   ],
+   "metallic": 0.0,
+   "roughness": 0.66,
+   "finish": "Grain",
+   "what": "pull tab and bail, moulded elastomer, slate blue"
+  },
+  "Tray screw steel": {
+   "base_color_linear": [
+    0.62,
+    0.63,
+    0.64
+   ],
+   "metallic": 1.0,
+   "roughness": 0.34,
+   "finish": "Machined",
+   "what": "zinc-plated screws"
+  },
+  "Tray seal black": {
+   "base_color_linear": [
+    0.015,
+    0.015,
+    0.016
+   ],
+   "metallic": 0.0,
+   "roughness": 0.85,
+   "finish": "none",
+   "what": "O-rings, EPDM"
+  }
+ },
+ "hide": [
+  {
+   "mesh": "Blender hardware Physical 33",
+   "material": "Physical 33",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 33",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 2 ports, front x=-166 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     -0.1783,
+     0.0086,
+     0.398
+    ],
+    "hi": [
+     -0.1537,
+     0.0414,
+     0.444
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Machined precision edge",
+   "material": "Machined precision edge",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Machined precision edge",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 2 ports, front x=-166 mm",
+   "connected_pieces": 16,
+   "triangles": 3008,
+   "bounds_m": {
+    "lo": [
+     -0.1801,
+     0.0072,
+     0.4015
+    ],
+    "hi": [
+     -0.1519,
+     0.0428,
+     0.4474
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 35",
+   "material": "Physical 35",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 35",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 2 ports, front x=-166 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     -0.1775,
+     0.0094,
+     0.44475
+    ],
+    "hi": [
+     -0.1545,
+     0.0406,
+     0.44625
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=-166 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.17729,
+     0.0095,
+     0.444
+    ],
+    "hi": [
+     -0.15471,
+     0.0225,
+     0.456
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Fine graphite anodizing",
+   "material": "Fine graphite anodizing",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Fine graphite anodizing",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=-166 mm, port 1",
+   "connected_pieces": 3,
+   "triangles": 564,
+   "bounds_m": {
+    "lo": [
+     -0.17894,
+     0.0118,
+     0.4455
+    ],
+    "hi": [
+     -0.15306,
+     0.0132,
+     0.4584
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 53",
+   "material": "Physical 53",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 53",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=-166 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.173,
+     0.01375,
+     0.456
+    ],
+    "hi": [
+     -0.159,
+     0.01825,
+     0.4566
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=-166 mm, port 2",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.17729,
+     0.0275,
+     0.444
+    ],
+    "hi": [
+     -0.15471,
+     0.0405,
+     0.456
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Fine graphite anodizing",
+   "material": "Fine graphite anodizing",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Fine graphite anodizing",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=-166 mm, port 2",
+   "connected_pieces": 3,
+   "triangles": 564,
+   "bounds_m": {
+    "lo": [
+     -0.17894,
+     0.0298,
+     0.4455
+    ],
+    "hi": [
+     -0.15306,
+     0.0312,
+     0.4584
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 53",
+   "material": "Physical 53",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 53",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=-166 mm, port 2",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.173,
+     0.03175,
+     0.456
+    ],
+    "hi": [
+     -0.159,
+     0.03625,
+     0.4566
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 33",
+   "material": "Physical 33",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 33",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 2 ports, front x=-104 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     -0.1163,
+     0.0086,
+     0.398
+    ],
+    "hi": [
+     -0.0917,
+     0.0414,
+     0.444
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Machined precision edge",
+   "material": "Machined precision edge",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Machined precision edge",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 2 ports, front x=-104 mm",
+   "connected_pieces": 16,
+   "triangles": 3008,
+   "bounds_m": {
+    "lo": [
+     -0.1181,
+     0.0072,
+     0.4015
+    ],
+    "hi": [
+     -0.0899,
+     0.0428,
+     0.4474
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 35",
+   "material": "Physical 35",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 35",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 2 ports, front x=-104 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     -0.1155,
+     0.0094,
+     0.44475
+    ],
+    "hi": [
+     -0.0925,
+     0.0406,
+     0.44625
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=-104 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.11529,
+     0.0095,
+     0.444
+    ],
+    "hi": [
+     -0.09271,
+     0.0225,
+     0.456
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Fine graphite anodizing",
+   "material": "Fine graphite anodizing",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Fine graphite anodizing",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=-104 mm, port 1",
+   "connected_pieces": 3,
+   "triangles": 564,
+   "bounds_m": {
+    "lo": [
+     -0.11694,
+     0.0118,
+     0.4455
+    ],
+    "hi": [
+     -0.09106,
+     0.0132,
+     0.4584
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 53",
+   "material": "Physical 53",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 53",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=-104 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.111,
+     0.01375,
+     0.456
+    ],
+    "hi": [
+     -0.097,
+     0.01825,
+     0.4566
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=-104 mm, port 2",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.11529,
+     0.0275,
+     0.444
+    ],
+    "hi": [
+     -0.09271,
+     0.0405,
+     0.456
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Fine graphite anodizing",
+   "material": "Fine graphite anodizing",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Fine graphite anodizing",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=-104 mm, port 2",
+   "connected_pieces": 3,
+   "triangles": 564,
+   "bounds_m": {
+    "lo": [
+     -0.11694,
+     0.0298,
+     0.4455
+    ],
+    "hi": [
+     -0.09106,
+     0.0312,
+     0.4584
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 53",
+   "material": "Physical 53",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 53",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=-104 mm, port 2",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.111,
+     0.03175,
+     0.456
+    ],
+    "hi": [
+     -0.097,
+     0.03625,
+     0.4566
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 33",
+   "material": "Physical 33",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 33",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 2 ports, front x=+104 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     0.0917,
+     0.0086,
+     0.398
+    ],
+    "hi": [
+     0.1163,
+     0.0414,
+     0.444
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Machined precision edge",
+   "material": "Machined precision edge",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Machined precision edge",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 2 ports, front x=+104 mm",
+   "connected_pieces": 16,
+   "triangles": 3008,
+   "bounds_m": {
+    "lo": [
+     0.0899,
+     0.0072,
+     0.4015
+    ],
+    "hi": [
+     0.1181,
+     0.0428,
+     0.4474
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 35",
+   "material": "Physical 35",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 35",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 2 ports, front x=+104 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     0.0925,
+     0.0094,
+     0.44475
+    ],
+    "hi": [
+     0.1155,
+     0.0406,
+     0.44625
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=+104 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.09271,
+     0.0095,
+     0.444
+    ],
+    "hi": [
+     0.11529,
+     0.0225,
+     0.456
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Fine graphite anodizing",
+   "material": "Fine graphite anodizing",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Fine graphite anodizing",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=+104 mm, port 1",
+   "connected_pieces": 3,
+   "triangles": 564,
+   "bounds_m": {
+    "lo": [
+     0.09106,
+     0.0118,
+     0.4455
+    ],
+    "hi": [
+     0.11694,
+     0.0132,
+     0.4584
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 53",
+   "material": "Physical 53",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 53",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=+104 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.097,
+     0.01375,
+     0.456
+    ],
+    "hi": [
+     0.111,
+     0.01825,
+     0.4566
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=+104 mm, port 2",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.09271,
+     0.0275,
+     0.444
+    ],
+    "hi": [
+     0.11529,
+     0.0405,
+     0.456
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Fine graphite anodizing",
+   "material": "Fine graphite anodizing",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Fine graphite anodizing",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=+104 mm, port 2",
+   "connected_pieces": 3,
+   "triangles": 564,
+   "bounds_m": {
+    "lo": [
+     0.09106,
+     0.0298,
+     0.4455
+    ],
+    "hi": [
+     0.11694,
+     0.0312,
+     0.4584
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 53",
+   "material": "Physical 53",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 53",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=+104 mm, port 2",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.097,
+     0.03175,
+     0.456
+    ],
+    "hi": [
+     0.111,
+     0.03625,
+     0.4566
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 33",
+   "material": "Physical 33",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 33",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 2 ports, front x=+166 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     0.1537,
+     0.0086,
+     0.398
+    ],
+    "hi": [
+     0.1783,
+     0.0414,
+     0.444
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Machined precision edge",
+   "material": "Machined precision edge",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Machined precision edge",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 2 ports, front x=+166 mm",
+   "connected_pieces": 16,
+   "triangles": 3008,
+   "bounds_m": {
+    "lo": [
+     0.1519,
+     0.0072,
+     0.4015
+    ],
+    "hi": [
+     0.1801,
+     0.0428,
+     0.4474
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 35",
+   "material": "Physical 35",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 35",
+   "whole_mesh": false,
+   "replaced_by": "OSFP cage, 2 ports, front x=+166 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     0.1545,
+     0.0094,
+     0.44475
+    ],
+    "hi": [
+     0.1775,
+     0.0406,
+     0.44625
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=+166 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.15471,
+     0.0095,
+     0.444
+    ],
+    "hi": [
+     0.17729,
+     0.0225,
+     0.456
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Fine graphite anodizing",
+   "material": "Fine graphite anodizing",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Fine graphite anodizing",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=+166 mm, port 1",
+   "connected_pieces": 3,
+   "triangles": 564,
+   "bounds_m": {
+    "lo": [
+     0.15306,
+     0.0118,
+     0.4455
+    ],
+    "hi": [
+     0.17894,
+     0.0132,
+     0.4584
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 53",
+   "material": "Physical 53",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 53",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=+166 mm, port 1",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.159,
+     0.01375,
+     0.456
+    ],
+    "hi": [
+     0.173,
+     0.01825,
+     0.4566
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=+166 mm, port 2",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.15471,
+     0.0275,
+     0.444
+    ],
+    "hi": [
+     0.17729,
+     0.0405,
+     0.456
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Fine graphite anodizing",
+   "material": "Fine graphite anodizing",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Fine graphite anodizing",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=+166 mm, port 2",
+   "connected_pieces": 3,
+   "triangles": 564,
+   "bounds_m": {
+    "lo": [
+     0.15306,
+     0.0298,
+     0.4455
+    ],
+    "hi": [
+     0.17894,
+     0.0312,
+     0.4584
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 53",
+   "material": "Physical 53",
+   "group": "front",
+   "in_grouped_copy": "EXPLODE front | Physical 53",
+   "whole_mesh": false,
+   "replaced_by": "OSFP module nose, front x=+166 mm, port 2",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.159,
+     0.03175,
+     0.456
+    ],
+    "hi": [
+     0.173,
+     0.03625,
+     0.4566
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 40",
+   "material": "Physical 40",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 40",
+   "whole_mesh": false,
+   "replaced_by": "Rack busbar clip",
+   "connected_pieces": 4,
+   "triangles": 752,
+   "bounds_m": {
+    "lo": [
+     -0.01125,
+     0.0065,
+     -0.466
+    ],
+    "hi": [
+     0.01125,
+     0.0295,
+     -0.44
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 33",
+   "material": "Physical 33",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 33",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-160 mm",
+   "connected_pieces": 2,
+   "triangles": 756,
+   "bounds_m": {
+    "lo": [
+     -0.185,
+     0.007,
+     -0.448
+    ],
+    "hi": [
+     -0.135,
+     0.0294,
+     -0.422
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware HBM molded top",
+   "material": "HBM molded top",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | HBM molded top",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-160 mm",
+   "connected_pieces": 16,
+   "triangles": 704,
+   "bounds_m": {
+    "lo": [
+     -0.17955,
+     0.0115,
+     -0.422
+    ],
+    "hi": [
+     -0.14045,
+     0.0245,
+     -0.4208
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Machined precision edge",
+   "material": "Machined precision edge",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Machined precision edge",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-160 mm",
+   "connected_pieces": 8,
+   "triangles": 6208,
+   "bounds_m": {
+    "lo": [
+     -0.191,
+     0.01,
+     -0.4362
+    ],
+    "hi": [
+     -0.129,
+     0.0294,
+     -0.4204
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Recessed mechanical separation",
+   "material": "Recessed mechanical separation",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Recessed mechanical separation",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-160 mm",
+   "connected_pieces": 4,
+   "triangles": 48,
+   "bounds_m": {
+    "lo": [
+     -0.1892,
+     0.01248,
+     -0.4312
+    ],
+    "hi": [
+     -0.1308,
+     0.01278,
+     -0.4288
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 35",
+   "material": "Physical 35",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 35",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-160 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.183,
+     0.009,
+     -0.448
+    ],
+    "hi": [
+     -0.137,
+     0.027,
+     -0.422
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-160 mm",
+   "connected_pieces": 2,
+   "triangles": 320,
+   "bounds_m": {
+    "lo": [
+     -0.18114,
+     0.0168,
+     -0.4535
+    ],
+    "hi": [
+     -0.13886,
+     0.0192,
+     -0.4465
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 41",
+   "material": "Physical 41",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 41",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-160 mm",
+   "connected_pieces": 126,
+   "triangles": 1512,
+   "bounds_m": {
+    "lo": [
+     -0.17682,
+     0.0124,
+     -0.4482
+    ],
+    "hi": [
+     -0.14318,
+     0.0236,
+     -0.447
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 33",
+   "material": "Physical 33",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 33",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-62 mm",
+   "connected_pieces": 2,
+   "triangles": 756,
+   "bounds_m": {
+    "lo": [
+     -0.087,
+     0.007,
+     -0.448
+    ],
+    "hi": [
+     -0.037,
+     0.0294,
+     -0.422
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware HBM molded top",
+   "material": "HBM molded top",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | HBM molded top",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-62 mm",
+   "connected_pieces": 16,
+   "triangles": 704,
+   "bounds_m": {
+    "lo": [
+     -0.08155,
+     0.0115,
+     -0.422
+    ],
+    "hi": [
+     -0.04245,
+     0.0245,
+     -0.4208
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Machined precision edge",
+   "material": "Machined precision edge",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Machined precision edge",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-62 mm",
+   "connected_pieces": 8,
+   "triangles": 6208,
+   "bounds_m": {
+    "lo": [
+     -0.093,
+     0.01,
+     -0.4362
+    ],
+    "hi": [
+     -0.031,
+     0.0294,
+     -0.4204
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Recessed mechanical separation",
+   "material": "Recessed mechanical separation",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Recessed mechanical separation",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-62 mm",
+   "connected_pieces": 4,
+   "triangles": 48,
+   "bounds_m": {
+    "lo": [
+     -0.0912,
+     0.01248,
+     -0.4312
+    ],
+    "hi": [
+     -0.0328,
+     0.01278,
+     -0.4288
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 35",
+   "material": "Physical 35",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 35",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-62 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.085,
+     0.009,
+     -0.448
+    ],
+    "hi": [
+     -0.039,
+     0.027,
+     -0.422
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-62 mm",
+   "connected_pieces": 2,
+   "triangles": 320,
+   "bounds_m": {
+    "lo": [
+     -0.08314,
+     0.0168,
+     -0.4535
+    ],
+    "hi": [
+     -0.04086,
+     0.0192,
+     -0.4465
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 41",
+   "material": "Physical 41",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 41",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=-62 mm",
+   "connected_pieces": 126,
+   "triangles": 1512,
+   "bounds_m": {
+    "lo": [
+     -0.07882,
+     0.0124,
+     -0.4482
+    ],
+    "hi": [
+     -0.04518,
+     0.0236,
+     -0.447
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 33",
+   "material": "Physical 33",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 33",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+62 mm",
+   "connected_pieces": 2,
+   "triangles": 756,
+   "bounds_m": {
+    "lo": [
+     0.037,
+     0.007,
+     -0.448
+    ],
+    "hi": [
+     0.087,
+     0.0294,
+     -0.422
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware HBM molded top",
+   "material": "HBM molded top",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | HBM molded top",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+62 mm",
+   "connected_pieces": 16,
+   "triangles": 704,
+   "bounds_m": {
+    "lo": [
+     0.04245,
+     0.0115,
+     -0.422
+    ],
+    "hi": [
+     0.08155,
+     0.0245,
+     -0.4208
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Machined precision edge",
+   "material": "Machined precision edge",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Machined precision edge",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+62 mm",
+   "connected_pieces": 8,
+   "triangles": 6208,
+   "bounds_m": {
+    "lo": [
+     0.031,
+     0.01,
+     -0.4362
+    ],
+    "hi": [
+     0.093,
+     0.0294,
+     -0.4204
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Recessed mechanical separation",
+   "material": "Recessed mechanical separation",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Recessed mechanical separation",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+62 mm",
+   "connected_pieces": 4,
+   "triangles": 48,
+   "bounds_m": {
+    "lo": [
+     0.0328,
+     0.01248,
+     -0.4312
+    ],
+    "hi": [
+     0.0912,
+     0.01278,
+     -0.4288
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 35",
+   "material": "Physical 35",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 35",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+62 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.039,
+     0.009,
+     -0.448
+    ],
+    "hi": [
+     0.085,
+     0.027,
+     -0.422
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+62 mm",
+   "connected_pieces": 2,
+   "triangles": 320,
+   "bounds_m": {
+    "lo": [
+     0.04086,
+     0.0168,
+     -0.4535
+    ],
+    "hi": [
+     0.08314,
+     0.0192,
+     -0.4465
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 41",
+   "material": "Physical 41",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 41",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+62 mm",
+   "connected_pieces": 126,
+   "triangles": 1512,
+   "bounds_m": {
+    "lo": [
+     0.04518,
+     0.0124,
+     -0.4482
+    ],
+    "hi": [
+     0.07882,
+     0.0236,
+     -0.447
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 33",
+   "material": "Physical 33",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 33",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+160 mm",
+   "connected_pieces": 2,
+   "triangles": 756,
+   "bounds_m": {
+    "lo": [
+     0.135,
+     0.007,
+     -0.448
+    ],
+    "hi": [
+     0.185,
+     0.0294,
+     -0.422
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware HBM molded top",
+   "material": "HBM molded top",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | HBM molded top",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+160 mm",
+   "connected_pieces": 16,
+   "triangles": 704,
+   "bounds_m": {
+    "lo": [
+     0.14045,
+     0.0115,
+     -0.422
+    ],
+    "hi": [
+     0.17955,
+     0.0245,
+     -0.4208
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Machined precision edge",
+   "material": "Machined precision edge",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Machined precision edge",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+160 mm",
+   "connected_pieces": 8,
+   "triangles": 6208,
+   "bounds_m": {
+    "lo": [
+     0.129,
+     0.01,
+     -0.4362
+    ],
+    "hi": [
+     0.191,
+     0.0294,
+     -0.4204
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Recessed mechanical separation",
+   "material": "Recessed mechanical separation",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Recessed mechanical separation",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+160 mm",
+   "connected_pieces": 4,
+   "triangles": 48,
+   "bounds_m": {
+    "lo": [
+     0.1308,
+     0.01248,
+     -0.4312
+    ],
+    "hi": [
+     0.1892,
+     0.01278,
+     -0.4288
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 35",
+   "material": "Physical 35",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 35",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+160 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.137,
+     0.009,
+     -0.448
+    ],
+    "hi": [
+     0.183,
+     0.027,
+     -0.422
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+160 mm",
+   "connected_pieces": 2,
+   "triangles": 320,
+   "bounds_m": {
+    "lo": [
+     0.13886,
+     0.0168,
+     -0.4535
+    ],
+    "hi": [
+     0.18114,
+     0.0192,
+     -0.4465
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 41",
+   "material": "Physical 41",
+   "group": "base",
+   "in_grouped_copy": "EXPLODE base | Physical 41",
+   "whole_mesh": false,
+   "replaced_by": "Rear signal connector, x=+160 mm",
+   "connected_pieces": 126,
+   "triangles": 1512,
+   "bounds_m": {
+    "lo": [
+     0.14318,
+     0.0124,
+     -0.4482
+    ],
+    "hi": [
+     0.17682,
+     0.0236,
+     -0.447
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=-160 z=-321 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     -0.1665,
+     0.02335,
+     -0.3265
+    ],
+    "hi": [
+     -0.1535,
+     0.03045,
+     -0.3145
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=-160 z=-220 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     -0.1665,
+     0.02335,
+     -0.2255
+    ],
+    "hi": [
+     -0.1535,
+     0.03045,
+     -0.2135
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=-135 z=+203 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     -0.1415,
+     0.0228,
+     0.196
+    ],
+    "hi": [
+     -0.1285,
+     0.0299,
+     0.2093
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=-135 z=+367 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     -0.1415,
+     0.0228,
+     0.3607
+    ],
+    "hi": [
+     -0.1285,
+     0.0299,
+     0.374
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=-110 z=-108 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     -0.1165,
+     0.0228,
+     -0.114
+    ],
+    "hi": [
+     -0.1035,
+     0.0299,
+     -0.1023
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=-110 z=-22 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     -0.1165,
+     0.0228,
+     -0.0277
+    ],
+    "hi": [
+     -0.1035,
+     0.0299,
+     -0.016
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=-62 z=-321 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     -0.0685,
+     0.02335,
+     -0.3265
+    ],
+    "hi": [
+     -0.0555,
+     0.03045,
+     -0.3145
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=-62 z=-220 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     -0.0685,
+     0.02335,
+     -0.2255
+    ],
+    "hi": [
+     -0.0555,
+     0.03045,
+     -0.2135
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=+0 z=+143 mm",
+   "connected_pieces": 3,
+   "triangles": 564,
+   "bounds_m": {
+    "lo": [
+     -0.0065,
+     0.0228,
+     0.1345
+    ],
+    "hi": [
+     0.0065,
+     0.0299,
+     0.1516
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=+0 z=+227 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     -0.0065,
+     0.0228,
+     0.2214
+    ],
+    "hi": [
+     0.0065,
+     0.0299,
+     0.233
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=+62 z=-321 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     0.0555,
+     0.02335,
+     -0.3265
+    ],
+    "hi": [
+     0.0685,
+     0.03045,
+     -0.3145
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=+62 z=-220 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     0.0555,
+     0.02335,
+     -0.2255
+    ],
+    "hi": [
+     0.0685,
+     0.03045,
+     -0.2135
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=+110 z=-108 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     0.1035,
+     0.0228,
+     -0.114
+    ],
+    "hi": [
+     0.1165,
+     0.0299,
+     -0.1023
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=+110 z=-22 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     0.1035,
+     0.0228,
+     -0.0277
+    ],
+    "hi": [
+     0.1165,
+     0.0299,
+     -0.016
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=+135 z=+203 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     0.1285,
+     0.0228,
+     0.196
+    ],
+    "hi": [
+     0.1415,
+     0.0299,
+     0.2093
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=+135 z=+367 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     0.1285,
+     0.0228,
+     0.3607
+    ],
+    "hi": [
+     0.1415,
+     0.0299,
+     0.374
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=+160 z=-321 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     0.1535,
+     0.02335,
+     -0.3265
+    ],
+    "hi": [
+     0.1665,
+     0.03045,
+     -0.3145
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Cold plate port block at x=+160 z=-220 mm",
+   "connected_pieces": 2,
+   "triangles": 376,
+   "bounds_m": {
+    "lo": [
+     0.1535,
+     0.02335,
+     -0.2255
+    ],
+    "hi": [
+     0.1665,
+     0.03045,
+     -0.2135
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Manifold drop at x=-202 z=-132 mm",
+   "connected_pieces": 1,
+   "triangles": 176,
+   "bounds_m": {
+    "lo": [
+     -0.2055,
+     0.02285,
+     -0.1355
+    ],
+    "hi": [
+     -0.1985,
+     0.05476,
+     -0.1285
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Manifold drop at x=-202 z=+138 mm",
+   "connected_pieces": 1,
+   "triangles": 176,
+   "bounds_m": {
+    "lo": [
+     -0.2055,
+     0.02285,
+     0.1345
+    ],
+    "hi": [
+     -0.1985,
+     0.05476,
+     0.1415
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Manifold drop at x=-202 z=-345 mm",
+   "connected_pieces": 1,
+   "triangles": 176,
+   "bounds_m": {
+    "lo": [
+     -0.2055,
+     0.0234,
+     -0.3485
+    ],
+    "hi": [
+     -0.1985,
+     0.05476,
+     -0.3415
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Manifold drop at x=+202 z=+5 mm",
+   "connected_pieces": 1,
+   "triangles": 176,
+   "bounds_m": {
+    "lo": [
+     0.1985,
+     0.02285,
+     0.0015
+    ],
+    "hi": [
+     0.2055,
+     0.05476,
+     0.0085
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Manifold drop at x=+202 z=+395 mm",
+   "connected_pieces": 1,
+   "triangles": 176,
+   "bounds_m": {
+    "lo": [
+     0.1985,
+     0.02285,
+     0.3915
+    ],
+    "hi": [
+     0.2055,
+     0.05476,
+     0.3985
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Manifold drop at x=+202 z=-195 mm",
+   "connected_pieces": 1,
+   "triangles": 176,
+   "bounds_m": {
+    "lo": [
+     0.1985,
+     0.0234,
+     -0.1985
+    ],
+    "hi": [
+     0.2055,
+     0.05476,
+     -0.1915
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Tube tee at x=-160 z=-345 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.1635,
+     0.0234,
+     -0.3485
+    ],
+    "hi": [
+     -0.1565,
+     0.0304,
+     -0.3415
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Tube elbow at x=-160 z=-195 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.1635,
+     0.0234,
+     -0.1985
+    ],
+    "hi": [
+     -0.1565,
+     0.0304,
+     -0.1915
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Tube tee at x=-135 z=+138 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.1385,
+     0.02285,
+     0.1345
+    ],
+    "hi": [
+     -0.1315,
+     0.02985,
+     0.1415
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Tube elbow at x=-135 z=+395 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.1385,
+     0.02285,
+     0.3915
+    ],
+    "hi": [
+     -0.1315,
+     0.02985,
+     0.3985
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Tube tee at x=-110 z=-132 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.1135,
+     0.02285,
+     -0.1355
+    ],
+    "hi": [
+     -0.1065,
+     0.02985,
+     -0.1285
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Tube elbow at x=-110 z=+5 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.1135,
+     0.02285,
+     0.0015
+    ],
+    "hi": [
+     -0.1065,
+     0.02985,
+     0.0085
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Tube tee at x=-62 z=-345 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.0655,
+     0.0234,
+     -0.3485
+    ],
+    "hi": [
+     -0.0585,
+     0.0304,
+     -0.3415
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Tube tee at x=-62 z=-195 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.0655,
+     0.0234,
+     -0.1985
+    ],
+    "hi": [
+     -0.0585,
+     0.0304,
+     -0.1915
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Tube tee at x=+0 z=+395 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     -0.0035,
+     0.02285,
+     0.3915
+    ],
+    "hi": [
+     0.0035,
+     0.02985,
+     0.3985
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Tube tee at x=+62 z=-345 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.0585,
+     0.0234,
+     -0.3485
+    ],
+    "hi": [
+     0.0655,
+     0.0304,
+     -0.3415
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Tube tee at x=+62 z=-195 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.0585,
+     0.0234,
+     -0.1985
+    ],
+    "hi": [
+     0.0655,
+     0.0304,
+     -0.1915
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Tube elbow at x=+110 z=-132 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.1065,
+     0.02285,
+     -0.1355
+    ],
+    "hi": [
+     0.1135,
+     0.02985,
+     -0.1285
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Tube tee at x=+110 z=+5 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.1065,
+     0.02285,
+     0.0015
+    ],
+    "hi": [
+     0.1135,
+     0.02985,
+     0.0085
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Tube elbow at x=+135 z=+138 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.1315,
+     0.02285,
+     0.1345
+    ],
+    "hi": [
+     0.1385,
+     0.02985,
+     0.1415
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Tube tee at x=+135 z=+395 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.1315,
+     0.02285,
+     0.3915
+    ],
+    "hi": [
+     0.1385,
+     0.02985,
+     0.3985
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Tube elbow at x=+160 z=-345 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.1565,
+     0.0234,
+     -0.3485
+    ],
+    "hi": [
+     0.1635,
+     0.0304,
+     -0.3415
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Tube tee at x=+160 z=-195 mm",
+   "connected_pieces": 1,
+   "triangles": 188,
+   "bounds_m": {
+    "lo": [
+     0.1565,
+     0.0234,
+     -0.1985
+    ],
+    "hi": [
+     0.1635,
+     0.0304,
+     -0.1915
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 34",
+   "material": "Physical 34",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 34",
+   "whole_mesh": false,
+   "replaced_by": "Liquid quick-disconnect plug, x=-202 mm",
+   "connected_pieces": 1,
+   "triangles": 256,
+   "bounds_m": {
+    "lo": [
+     -0.207,
+     0.04976,
+     -0.452
+    ],
+    "hi": [
+     -0.197,
+     0.05976,
+     -0.438
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Liquid quick-disconnect plug, x=-202 mm",
+   "connected_pieces": 1,
+   "triangles": 384,
+   "bounds_m": {
+    "lo": [
+     -0.2095,
+     0.04726,
+     -0.439
+    ],
+    "hi": [
+     -0.1945,
+     0.06226,
+     -0.429
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 34",
+   "material": "Physical 34",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 34",
+   "whole_mesh": false,
+   "replaced_by": "Liquid quick-disconnect plug, x=+202 mm",
+   "connected_pieces": 1,
+   "triangles": 256,
+   "bounds_m": {
+    "lo": [
+     0.197,
+     0.04976,
+     -0.452
+    ],
+    "hi": [
+     0.207,
+     0.05976,
+     -0.438
+    ]
+   }
+  },
+  {
+   "mesh": "Blender hardware Physical 39",
+   "material": "Physical 39",
+   "group": "cold",
+   "in_grouped_copy": "EXPLODE cold | Physical 39",
+   "whole_mesh": false,
+   "replaced_by": "Liquid quick-disconnect plug, x=+202 mm",
+   "connected_pieces": 1,
+   "triangles": 384,
+   "bounds_m": {
+    "lo": [
+     0.1945,
+     0.04726,
+     -0.439
+    ],
+    "hi": [
+     0.2095,
+     0.06226,
+     -0.429
+    ]
+   }
+  }
+ ],
+ "hide_note": "No stand-in is a whole mesh: the tray model joins its meshes per material, so each entry is \"the triangles of this mesh inside bounds_m\" (whole_mesh false). The kit does not need them hidden: every piece encloses its stand-in or stands over it. The entries are there for a later step that cuts them out.",
+ "hide_instances": [
+  {
+   "template": "TEMPLATE_0000",
+   "source": "NIC module lid labels",
+   "count": 8,
+   "why": "printed on the old module noses; the new noses stand over them"
+  }
+ ],
+ "found": {
+  "osfp": {
+   "stacks": 4,
+   "ports": 8
+  },
+  "clip": {
+   "mode": "plates",
+   "fingers": 14
+  },
+  "nv": {
+   "connectors": 4
+  },
+  "cooling": {
+   "cubes": 36,
+   "plate_port_blocks": 18,
+   "manifold_risers": 6,
+   "manifolds": 2,
+   "port_blocks_built": 18,
+   "drops_built": 6,
+   "joints_built": {
+    "tee": 11,
+    "elbow": 6
+   }
+  }
+ },
+ "kinds": {
+  "osfp-cage": {
+   "count": 4,
+   "triangles": 105100,
+   "groups": [
+    "front"
+   ],
+   "files": [
+    "tray-parts-front-rubin.glb"
+   ]
+  },
+  "osfp-module": {
+   "count": 8,
+   "triangles": 40384,
+   "groups": [
+    "front"
+   ],
+   "files": [
+    "tray-parts-front-rubin.glb"
+   ]
+  },
+  "bus-clip": {
+   "count": 1,
+   "triangles": 6204,
+   "groups": [
+    "base"
+   ],
+   "files": [
+    "tray-parts-static-rubin.glb"
+   ]
+  },
+  "nv-header": {
+   "count": 4,
+   "triangles": 41776,
+   "groups": [
+    "base"
+   ],
+   "files": [
+    "tray-parts-static-rubin.glb"
+   ]
+  },
+  "port-block": {
+   "count": 18,
+   "triangles": 19320,
+   "groups": [
+    "cold"
+   ],
+   "files": [
+    "tray-parts-cold-rubin.glb"
+   ]
+  },
+  "drop-leg": {
+   "count": 6,
+   "triangles": 4008,
+   "groups": [
+    "cold"
+   ],
+   "files": [
+    "tray-parts-cold-rubin.glb"
+   ]
+  },
+  "tube-joint": {
+   "count": 17,
+   "triangles": 9100,
+   "groups": [
+    "cold"
+   ],
+   "files": [
+    "tray-parts-cold-rubin.glb"
+   ]
+  },
+  "qd-plug": {
+   "count": 2,
+   "triangles": 4192,
+   "groups": [
+    "cold"
+   ],
+   "files": [
+    "tray-parts-cold-rubin.glb"
+   ]
+  },
+  "manifold-cap": {
+   "count": 2,
+   "triangles": 1376,
+   "groups": [
+    "cold"
+   ],
+   "files": [
+    "tray-parts-cold-rubin.glb"
+   ]
+  }
+ },
+ "pieces": [
+  {
+   "name": "OSFP cage, 2 ports, front x=-166 mm",
+   "kind": "osfp-cage",
+   "what": "stamped cage with vents, side covers, EMI finger band, die-cast bezel with screws, light pipes, riding heat sink with clips",
+   "group": "front",
+   "file": "tray-parts-front-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.18168,
+     0.004,
+     0.39753
+    ],
+    "hi": [
+     -0.15032,
+     0.04605,
+     0.44805
+    ]
+   },
+   "triangles": 28192,
+   "triangles_by_material": {
+    "Tray cage steel": 21772,
+    "Tray cage spring": 3360,
+    "Tray bezel zinc": 628,
+    "Tray screw steel": 1728,
+    "Tray light pipe": 176,
+    "Tray heat sink aluminum": 528
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 33",
+     "material": "Physical 33",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 33",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 2 ports, front x=-166 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       -0.1783,
+       0.0086,
+       0.398
+      ],
+      "hi": [
+       -0.1537,
+       0.0414,
+       0.444
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Machined precision edge",
+     "material": "Machined precision edge",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Machined precision edge",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 2 ports, front x=-166 mm",
+     "connected_pieces": 16,
+     "triangles": 3008,
+     "bounds_m": {
+      "lo": [
+       -0.1801,
+       0.0072,
+       0.4015
+      ],
+      "hi": [
+       -0.1519,
+       0.0428,
+       0.4474
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 35",
+     "material": "Physical 35",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 35",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 2 ports, front x=-166 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       -0.1775,
+       0.0094,
+       0.44475
+      ],
+      "hi": [
+       -0.1545,
+       0.0406,
+       0.44625
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 33",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "mouth_origin": [
+     -0.166,
+     0.0086,
+     0.444
+    ],
+    "box_half_width": 0.0123,
+    "box_depth": 0.046,
+    "ports_v": [
+     [
+      0.0,
+      0.0148
+     ],
+     [
+      0.018,
+      0.0328
+     ]
+    ],
+    "old_side_plates_reach_u": 0.0141,
+    "old_frames_reach_w": 0.0034,
+    "rails": [
+     [
+      -0.0061,
+      0.0029,
+      0.00275
+     ],
+     [
+      0.03365,
+      0.04015,
+      0.00275
+     ]
+    ],
+    "tube_behind_v": null,
+    "room_over_top": 0.006
+   },
+   "chosen": {
+    "sheet": 0.00035,
+    "gap_to_old_box": 0.00012,
+    "finger_pitch": 0.0016,
+    "vent_hole": 0.0015
+   }
+  },
+  {
+   "name": "OSFP module nose, front x=-166 mm, port 1",
+   "kind": "osfp-module",
+   "what": "two-part shell, MPO receptacle with ferrule and guide pins, air inlets, blank label, bail yoke on pivots, pull tab",
+   "group": "front",
+   "file": "tray-parts-front-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.17974,
+     0.0093,
+     0.4435
+    ],
+    "hi": [
+     -0.15226,
+     0.02307,
+     0.48574
+    ]
+   },
+   "triangles": 5048,
+   "triangles_by_material": {
+    "Tray module shell": 2476,
+    "Tray connector polymer": 132,
+    "Tray ferrule": 44,
+    "Tray light pipe": 44,
+    "Tray screw steel": 1632,
+    "Tray module label": 44,
+    "Tray pull tab": 676
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=-166 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.17729,
+       0.0095,
+       0.444
+      ],
+      "hi": [
+       -0.15471,
+       0.0225,
+       0.456
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Fine graphite anodizing",
+     "material": "Fine graphite anodizing",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Fine graphite anodizing",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=-166 mm, port 1",
+     "connected_pieces": 3,
+     "triangles": 564,
+     "bounds_m": {
+      "lo": [
+       -0.17894,
+       0.0118,
+       0.4455
+      ],
+      "hi": [
+       -0.15306,
+       0.0132,
+       0.4584
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 53",
+     "material": "Physical 53",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 53",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=-166 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.173,
+       0.01375,
+       0.456
+      ],
+      "hi": [
+       -0.159,
+       0.01825,
+       0.4566
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 53",
+   "clashes": {},
+   "inherited": [
+    "the old nose already stands 2.0 mm inside the front rail below it; the new nose encloses the old one and does the same"
+   ],
+   "measured": {
+    "old_nose_half_width": 0.01129,
+    "old_nose_v": [
+     0.0009,
+     0.0139
+    ],
+    "old_nose_front_w": 0.012,
+    "old_port_face_w": 0.0126,
+    "old_bail": {
+     "u": 0.01294,
+     "v0": 0.0032,
+     "v1": 0.0046,
+     "w1": 0.0144
+    },
+    "old_label_top_v": 0.0139
+   },
+   "chosen": {
+    "nose_beyond_old_port_face": 0.0064,
+    "pull_tab_length": 0.021
+   }
+  },
+  {
+   "name": "OSFP module nose, front x=-166 mm, port 2",
+   "kind": "osfp-module",
+   "what": "two-part shell, MPO receptacle with ferrule and guide pins, air inlets, blank label, bail yoke on pivots, pull tab",
+   "group": "front",
+   "file": "tray-parts-front-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.17974,
+     0.0273,
+     0.4435
+    ],
+    "hi": [
+     -0.15226,
+     0.04107,
+     0.48574
+    ]
+   },
+   "triangles": 5048,
+   "triangles_by_material": {
+    "Tray module shell": 2476,
+    "Tray connector polymer": 132,
+    "Tray ferrule": 44,
+    "Tray light pipe": 44,
+    "Tray screw steel": 1632,
+    "Tray module label": 44,
+    "Tray pull tab": 676
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=-166 mm, port 2",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.17729,
+       0.0275,
+       0.444
+      ],
+      "hi": [
+       -0.15471,
+       0.0405,
+       0.456
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Fine graphite anodizing",
+     "material": "Fine graphite anodizing",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Fine graphite anodizing",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=-166 mm, port 2",
+     "connected_pieces": 3,
+     "triangles": 564,
+     "bounds_m": {
+      "lo": [
+       -0.17894,
+       0.0298,
+       0.4455
+      ],
+      "hi": [
+       -0.15306,
+       0.0312,
+       0.4584
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 53",
+     "material": "Physical 53",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 53",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=-166 mm, port 2",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.173,
+       0.03175,
+       0.456
+      ],
+      "hi": [
+       -0.159,
+       0.03625,
+       0.4566
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 53",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_nose_half_width": 0.01129,
+    "old_nose_v": [
+     0.0009,
+     0.0139
+    ],
+    "old_nose_front_w": 0.012,
+    "old_port_face_w": 0.0126,
+    "old_bail": {
+     "u": 0.01294,
+     "v0": 0.0032,
+     "v1": 0.0046,
+     "w1": 0.0144
+    },
+    "old_label_top_v": 0.0139
+   },
+   "chosen": {
+    "nose_beyond_old_port_face": 0.0064,
+    "pull_tab_length": 0.021
+   }
+  },
+  {
+   "name": "OSFP cage, 2 ports, front x=-104 mm",
+   "kind": "osfp-cage",
+   "what": "stamped cage with vents, side covers, EMI finger band, die-cast bezel with screws, light pipes, riding heat sink with clips",
+   "group": "front",
+   "file": "tray-parts-front-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.11968,
+     0.004,
+     0.39753
+    ],
+    "hi": [
+     -0.08832,
+     0.04605,
+     0.44805
+    ]
+   },
+   "triangles": 25636,
+   "triangles_by_material": {
+    "Tray cage steel": 19216,
+    "Tray cage spring": 3360,
+    "Tray bezel zinc": 628,
+    "Tray screw steel": 1728,
+    "Tray light pipe": 176,
+    "Tray heat sink aluminum": 528
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 33",
+     "material": "Physical 33",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 33",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 2 ports, front x=-104 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       -0.1163,
+       0.0086,
+       0.398
+      ],
+      "hi": [
+       -0.0917,
+       0.0414,
+       0.444
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Machined precision edge",
+     "material": "Machined precision edge",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Machined precision edge",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 2 ports, front x=-104 mm",
+     "connected_pieces": 16,
+     "triangles": 3008,
+     "bounds_m": {
+      "lo": [
+       -0.1181,
+       0.0072,
+       0.4015
+      ],
+      "hi": [
+       -0.0899,
+       0.0428,
+       0.4474
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 35",
+     "material": "Physical 35",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 35",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 2 ports, front x=-104 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       -0.1155,
+       0.0094,
+       0.44475
+      ],
+      "hi": [
+       -0.0925,
+       0.0406,
+       0.44625
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 33",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "mouth_origin": [
+     -0.104,
+     0.0086,
+     0.444
+    ],
+    "box_half_width": 0.0123,
+    "box_depth": 0.046,
+    "ports_v": [
+     [
+      0.0,
+      0.0148
+     ],
+     [
+      0.018,
+      0.0328
+     ]
+    ],
+    "old_side_plates_reach_u": 0.0141,
+    "old_frames_reach_w": 0.0034,
+    "rails": [
+     [
+      -0.0061,
+      0.0029,
+      0.00275
+     ],
+     [
+      0.03365,
+      0.04015,
+      0.00275
+     ]
+    ],
+    "tube_behind_v": [
+     0.016,
+     0.0195
+    ],
+    "room_over_top": 0.006
+   },
+   "chosen": {
+    "sheet": 0.00035,
+    "gap_to_old_box": 0.00012,
+    "finger_pitch": 0.0016,
+    "vent_hole": 0.0015
+   }
+  },
+  {
+   "name": "OSFP module nose, front x=-104 mm, port 1",
+   "kind": "osfp-module",
+   "what": "two-part shell, MPO receptacle with ferrule and guide pins, air inlets, blank label, bail yoke on pivots, pull tab",
+   "group": "front",
+   "file": "tray-parts-front-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.11774,
+     0.0093,
+     0.4435
+    ],
+    "hi": [
+     -0.09026,
+     0.02307,
+     0.48574
+    ]
+   },
+   "triangles": 5048,
+   "triangles_by_material": {
+    "Tray module shell": 2476,
+    "Tray connector polymer": 132,
+    "Tray ferrule": 44,
+    "Tray light pipe": 44,
+    "Tray screw steel": 1632,
+    "Tray module label": 44,
+    "Tray pull tab": 676
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=-104 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.11529,
+       0.0095,
+       0.444
+      ],
+      "hi": [
+       -0.09271,
+       0.0225,
+       0.456
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Fine graphite anodizing",
+     "material": "Fine graphite anodizing",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Fine graphite anodizing",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=-104 mm, port 1",
+     "connected_pieces": 3,
+     "triangles": 564,
+     "bounds_m": {
+      "lo": [
+       -0.11694,
+       0.0118,
+       0.4455
+      ],
+      "hi": [
+       -0.09106,
+       0.0132,
+       0.4584
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 53",
+     "material": "Physical 53",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 53",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=-104 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.111,
+       0.01375,
+       0.456
+      ],
+      "hi": [
+       -0.097,
+       0.01825,
+       0.4566
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 53",
+   "clashes": {
+    "EXPLODE front | Authored satin nickel": {
+     "triangles": 18,
+     "lo": [
+      -0.112,
+      0.0093,
+      0.4566
+     ],
+     "hi": [
+      -0.104,
+      0.0115,
+      0.463
+     ],
+     "old_part_crossed_it_too": true
+    }
+   },
+   "inherited": [
+    "the old nose already stands 2.0 mm inside the front rail below it; the new nose encloses the old one and does the same"
+   ],
+   "measured": {
+    "old_nose_half_width": 0.01129,
+    "old_nose_v": [
+     0.0009,
+     0.0139
+    ],
+    "old_nose_front_w": 0.012,
+    "old_port_face_w": 0.0126,
+    "old_bail": {
+     "u": 0.01294,
+     "v0": 0.0032,
+     "v1": 0.0046,
+     "w1": 0.0144
+    },
+    "old_label_top_v": 0.0139
+   },
+   "chosen": {
+    "nose_beyond_old_port_face": 0.0064,
+    "pull_tab_length": 0.021
+   }
+  },
+  {
+   "name": "OSFP module nose, front x=-104 mm, port 2",
+   "kind": "osfp-module",
+   "what": "two-part shell, MPO receptacle with ferrule and guide pins, air inlets, blank label, bail yoke on pivots, pull tab",
+   "group": "front",
+   "file": "tray-parts-front-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.11774,
+     0.0273,
+     0.4435
+    ],
+    "hi": [
+     -0.09026,
+     0.04107,
+     0.48574
+    ]
+   },
+   "triangles": 5048,
+   "triangles_by_material": {
+    "Tray module shell": 2476,
+    "Tray connector polymer": 132,
+    "Tray ferrule": 44,
+    "Tray light pipe": 44,
+    "Tray screw steel": 1632,
+    "Tray module label": 44,
+    "Tray pull tab": 676
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=-104 mm, port 2",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.11529,
+       0.0275,
+       0.444
+      ],
+      "hi": [
+       -0.09271,
+       0.0405,
+       0.456
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Fine graphite anodizing",
+     "material": "Fine graphite anodizing",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Fine graphite anodizing",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=-104 mm, port 2",
+     "connected_pieces": 3,
+     "triangles": 564,
+     "bounds_m": {
+      "lo": [
+       -0.11694,
+       0.0298,
+       0.4455
+      ],
+      "hi": [
+       -0.09106,
+       0.0312,
+       0.4584
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 53",
+     "material": "Physical 53",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 53",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=-104 mm, port 2",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.111,
+       0.03175,
+       0.456
+      ],
+      "hi": [
+       -0.097,
+       0.03625,
+       0.4566
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 53",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_nose_half_width": 0.01129,
+    "old_nose_v": [
+     0.0009,
+     0.0139
+    ],
+    "old_nose_front_w": 0.012,
+    "old_port_face_w": 0.0126,
+    "old_bail": {
+     "u": 0.01294,
+     "v0": 0.0032,
+     "v1": 0.0046,
+     "w1": 0.0144
+    },
+    "old_label_top_v": 0.0139
+   },
+   "chosen": {
+    "nose_beyond_old_port_face": 0.0064,
+    "pull_tab_length": 0.021
+   }
+  },
+  {
+   "name": "OSFP cage, 2 ports, front x=+104 mm",
+   "kind": "osfp-cage",
+   "what": "stamped cage with vents, side covers, EMI finger band, die-cast bezel with screws, light pipes, riding heat sink with clips",
+   "group": "front",
+   "file": "tray-parts-front-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.08832,
+     0.004,
+     0.39753
+    ],
+    "hi": [
+     0.11968,
+     0.04605,
+     0.44805
+    ]
+   },
+   "triangles": 25636,
+   "triangles_by_material": {
+    "Tray cage steel": 19216,
+    "Tray cage spring": 3360,
+    "Tray bezel zinc": 628,
+    "Tray screw steel": 1728,
+    "Tray light pipe": 176,
+    "Tray heat sink aluminum": 528
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 33",
+     "material": "Physical 33",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 33",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 2 ports, front x=+104 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       0.0917,
+       0.0086,
+       0.398
+      ],
+      "hi": [
+       0.1163,
+       0.0414,
+       0.444
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Machined precision edge",
+     "material": "Machined precision edge",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Machined precision edge",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 2 ports, front x=+104 mm",
+     "connected_pieces": 16,
+     "triangles": 3008,
+     "bounds_m": {
+      "lo": [
+       0.0899,
+       0.0072,
+       0.4015
+      ],
+      "hi": [
+       0.1181,
+       0.0428,
+       0.4474
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 35",
+     "material": "Physical 35",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 35",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 2 ports, front x=+104 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       0.0925,
+       0.0094,
+       0.44475
+      ],
+      "hi": [
+       0.1155,
+       0.0406,
+       0.44625
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 33",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "mouth_origin": [
+     0.104,
+     0.0086,
+     0.444
+    ],
+    "box_half_width": 0.0123,
+    "box_depth": 0.046,
+    "ports_v": [
+     [
+      0.0,
+      0.0148
+     ],
+     [
+      0.018,
+      0.0328
+     ]
+    ],
+    "old_side_plates_reach_u": 0.0141,
+    "old_frames_reach_w": 0.0034,
+    "rails": [
+     [
+      -0.0061,
+      0.0029,
+      0.00275
+     ],
+     [
+      0.03365,
+      0.04015,
+      0.00275
+     ]
+    ],
+    "tube_behind_v": [
+     0.016,
+     0.0195
+    ],
+    "room_over_top": 0.006
+   },
+   "chosen": {
+    "sheet": 0.00035,
+    "gap_to_old_box": 0.00012,
+    "finger_pitch": 0.0016,
+    "vent_hole": 0.0015
+   }
+  },
+  {
+   "name": "OSFP module nose, front x=+104 mm, port 1",
+   "kind": "osfp-module",
+   "what": "two-part shell, MPO receptacle with ferrule and guide pins, air inlets, blank label, bail yoke on pivots, pull tab",
+   "group": "front",
+   "file": "tray-parts-front-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.09026,
+     0.0093,
+     0.4435
+    ],
+    "hi": [
+     0.11774,
+     0.02307,
+     0.48574
+    ]
+   },
+   "triangles": 5048,
+   "triangles_by_material": {
+    "Tray module shell": 2476,
+    "Tray connector polymer": 132,
+    "Tray ferrule": 44,
+    "Tray light pipe": 44,
+    "Tray screw steel": 1632,
+    "Tray module label": 44,
+    "Tray pull tab": 676
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=+104 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.09271,
+       0.0095,
+       0.444
+      ],
+      "hi": [
+       0.11529,
+       0.0225,
+       0.456
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Fine graphite anodizing",
+     "material": "Fine graphite anodizing",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Fine graphite anodizing",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=+104 mm, port 1",
+     "connected_pieces": 3,
+     "triangles": 564,
+     "bounds_m": {
+      "lo": [
+       0.09106,
+       0.0118,
+       0.4455
+      ],
+      "hi": [
+       0.11694,
+       0.0132,
+       0.4584
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 53",
+     "material": "Physical 53",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 53",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=+104 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.097,
+       0.01375,
+       0.456
+      ],
+      "hi": [
+       0.111,
+       0.01825,
+       0.4566
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 53",
+   "clashes": {
+    "EXPLODE front | Authored satin nickel": {
+     "triangles": 18,
+     "lo": [
+      0.104,
+      0.0093,
+      0.4566
+     ],
+     "hi": [
+      0.112,
+      0.0115,
+      0.463
+     ],
+     "old_part_crossed_it_too": true
+    }
+   },
+   "inherited": [
+    "the old nose already stands 2.0 mm inside the front rail below it; the new nose encloses the old one and does the same"
+   ],
+   "measured": {
+    "old_nose_half_width": 0.01129,
+    "old_nose_v": [
+     0.0009,
+     0.0139
+    ],
+    "old_nose_front_w": 0.012,
+    "old_port_face_w": 0.0126,
+    "old_bail": {
+     "u": 0.01294,
+     "v0": 0.0032,
+     "v1": 0.0046,
+     "w1": 0.0144
+    },
+    "old_label_top_v": 0.0139
+   },
+   "chosen": {
+    "nose_beyond_old_port_face": 0.0064,
+    "pull_tab_length": 0.021
+   }
+  },
+  {
+   "name": "OSFP module nose, front x=+104 mm, port 2",
+   "kind": "osfp-module",
+   "what": "two-part shell, MPO receptacle with ferrule and guide pins, air inlets, blank label, bail yoke on pivots, pull tab",
+   "group": "front",
+   "file": "tray-parts-front-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.09026,
+     0.0273,
+     0.4435
+    ],
+    "hi": [
+     0.11774,
+     0.04107,
+     0.48574
+    ]
+   },
+   "triangles": 5048,
+   "triangles_by_material": {
+    "Tray module shell": 2476,
+    "Tray connector polymer": 132,
+    "Tray ferrule": 44,
+    "Tray light pipe": 44,
+    "Tray screw steel": 1632,
+    "Tray module label": 44,
+    "Tray pull tab": 676
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=+104 mm, port 2",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.09271,
+       0.0275,
+       0.444
+      ],
+      "hi": [
+       0.11529,
+       0.0405,
+       0.456
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Fine graphite anodizing",
+     "material": "Fine graphite anodizing",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Fine graphite anodizing",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=+104 mm, port 2",
+     "connected_pieces": 3,
+     "triangles": 564,
+     "bounds_m": {
+      "lo": [
+       0.09106,
+       0.0298,
+       0.4455
+      ],
+      "hi": [
+       0.11694,
+       0.0312,
+       0.4584
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 53",
+     "material": "Physical 53",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 53",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=+104 mm, port 2",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.097,
+       0.03175,
+       0.456
+      ],
+      "hi": [
+       0.111,
+       0.03625,
+       0.4566
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 53",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_nose_half_width": 0.01129,
+    "old_nose_v": [
+     0.0009,
+     0.0139
+    ],
+    "old_nose_front_w": 0.012,
+    "old_port_face_w": 0.0126,
+    "old_bail": {
+     "u": 0.01294,
+     "v0": 0.0032,
+     "v1": 0.0046,
+     "w1": 0.0144
+    },
+    "old_label_top_v": 0.0139
+   },
+   "chosen": {
+    "nose_beyond_old_port_face": 0.0064,
+    "pull_tab_length": 0.021
+   }
+  },
+  {
+   "name": "OSFP cage, 2 ports, front x=+166 mm",
+   "kind": "osfp-cage",
+   "what": "stamped cage with vents, side covers, EMI finger band, die-cast bezel with screws, light pipes, riding heat sink with clips",
+   "group": "front",
+   "file": "tray-parts-front-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.15032,
+     0.004,
+     0.39753
+    ],
+    "hi": [
+     0.18168,
+     0.04605,
+     0.44805
+    ]
+   },
+   "triangles": 25636,
+   "triangles_by_material": {
+    "Tray cage steel": 19216,
+    "Tray cage spring": 3360,
+    "Tray bezel zinc": 628,
+    "Tray screw steel": 1728,
+    "Tray light pipe": 176,
+    "Tray heat sink aluminum": 528
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 33",
+     "material": "Physical 33",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 33",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 2 ports, front x=+166 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       0.1537,
+       0.0086,
+       0.398
+      ],
+      "hi": [
+       0.1783,
+       0.0414,
+       0.444
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Machined precision edge",
+     "material": "Machined precision edge",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Machined precision edge",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 2 ports, front x=+166 mm",
+     "connected_pieces": 16,
+     "triangles": 3008,
+     "bounds_m": {
+      "lo": [
+       0.1519,
+       0.0072,
+       0.4015
+      ],
+      "hi": [
+       0.1801,
+       0.0428,
+       0.4474
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 35",
+     "material": "Physical 35",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 35",
+     "whole_mesh": false,
+     "replaced_by": "OSFP cage, 2 ports, front x=+166 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       0.1545,
+       0.0094,
+       0.44475
+      ],
+      "hi": [
+       0.1775,
+       0.0406,
+       0.44625
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 33",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "mouth_origin": [
+     0.166,
+     0.0086,
+     0.444
+    ],
+    "box_half_width": 0.0123,
+    "box_depth": 0.046,
+    "ports_v": [
+     [
+      0.0,
+      0.0148
+     ],
+     [
+      0.018,
+      0.0328
+     ]
+    ],
+    "old_side_plates_reach_u": 0.0141,
+    "old_frames_reach_w": 0.0034,
+    "rails": [
+     [
+      -0.0061,
+      0.0029,
+      0.00275
+     ],
+     [
+      0.03365,
+      0.04015,
+      0.00275
+     ]
+    ],
+    "tube_behind_v": [
+     0.016,
+     0.0195
+    ],
+    "room_over_top": 0.006
+   },
+   "chosen": {
+    "sheet": 0.00035,
+    "gap_to_old_box": 0.00012,
+    "finger_pitch": 0.0016,
+    "vent_hole": 0.0015
+   }
+  },
+  {
+   "name": "OSFP module nose, front x=+166 mm, port 1",
+   "kind": "osfp-module",
+   "what": "two-part shell, MPO receptacle with ferrule and guide pins, air inlets, blank label, bail yoke on pivots, pull tab",
+   "group": "front",
+   "file": "tray-parts-front-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.15226,
+     0.0093,
+     0.4435
+    ],
+    "hi": [
+     0.17974,
+     0.02307,
+     0.48574
+    ]
+   },
+   "triangles": 5048,
+   "triangles_by_material": {
+    "Tray module shell": 2476,
+    "Tray connector polymer": 132,
+    "Tray ferrule": 44,
+    "Tray light pipe": 44,
+    "Tray screw steel": 1632,
+    "Tray module label": 44,
+    "Tray pull tab": 676
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=+166 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.15471,
+       0.0095,
+       0.444
+      ],
+      "hi": [
+       0.17729,
+       0.0225,
+       0.456
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Fine graphite anodizing",
+     "material": "Fine graphite anodizing",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Fine graphite anodizing",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=+166 mm, port 1",
+     "connected_pieces": 3,
+     "triangles": 564,
+     "bounds_m": {
+      "lo": [
+       0.15306,
+       0.0118,
+       0.4455
+      ],
+      "hi": [
+       0.17894,
+       0.0132,
+       0.4584
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 53",
+     "material": "Physical 53",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 53",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=+166 mm, port 1",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.159,
+       0.01375,
+       0.456
+      ],
+      "hi": [
+       0.173,
+       0.01825,
+       0.4566
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 53",
+   "clashes": {},
+   "inherited": [
+    "the old nose already stands 2.0 mm inside the front rail below it; the new nose encloses the old one and does the same"
+   ],
+   "measured": {
+    "old_nose_half_width": 0.01129,
+    "old_nose_v": [
+     0.0009,
+     0.0139
+    ],
+    "old_nose_front_w": 0.012,
+    "old_port_face_w": 0.0126,
+    "old_bail": {
+     "u": 0.01294,
+     "v0": 0.0032,
+     "v1": 0.0046,
+     "w1": 0.0144
+    },
+    "old_label_top_v": 0.0139
+   },
+   "chosen": {
+    "nose_beyond_old_port_face": 0.0064,
+    "pull_tab_length": 0.021
+   }
+  },
+  {
+   "name": "OSFP module nose, front x=+166 mm, port 2",
+   "kind": "osfp-module",
+   "what": "two-part shell, MPO receptacle with ferrule and guide pins, air inlets, blank label, bail yoke on pivots, pull tab",
+   "group": "front",
+   "file": "tray-parts-front-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.15226,
+     0.0273,
+     0.4435
+    ],
+    "hi": [
+     0.17974,
+     0.04107,
+     0.48574
+    ]
+   },
+   "triangles": 5048,
+   "triangles_by_material": {
+    "Tray module shell": 2476,
+    "Tray connector polymer": 132,
+    "Tray ferrule": 44,
+    "Tray light pipe": 44,
+    "Tray screw steel": 1632,
+    "Tray module label": 44,
+    "Tray pull tab": 676
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=+166 mm, port 2",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.15471,
+       0.0275,
+       0.444
+      ],
+      "hi": [
+       0.17729,
+       0.0405,
+       0.456
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Fine graphite anodizing",
+     "material": "Fine graphite anodizing",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Fine graphite anodizing",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=+166 mm, port 2",
+     "connected_pieces": 3,
+     "triangles": 564,
+     "bounds_m": {
+      "lo": [
+       0.15306,
+       0.0298,
+       0.4455
+      ],
+      "hi": [
+       0.17894,
+       0.0312,
+       0.4584
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 53",
+     "material": "Physical 53",
+     "group": "front",
+     "in_grouped_copy": "EXPLODE front | Physical 53",
+     "whole_mesh": false,
+     "replaced_by": "OSFP module nose, front x=+166 mm, port 2",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.159,
+       0.03175,
+       0.456
+      ],
+      "hi": [
+       0.173,
+       0.03625,
+       0.4566
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE front | Physical 53",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_nose_half_width": 0.01129,
+    "old_nose_v": [
+     0.0009,
+     0.0139
+    ],
+    "old_nose_front_w": 0.012,
+    "old_port_face_w": 0.0126,
+    "old_bail": {
+     "u": 0.01294,
+     "v0": 0.0032,
+     "v1": 0.0046,
+     "w1": 0.0144
+    },
+    "old_label_top_v": 0.0139
+   },
+   "chosen": {
+    "nose_beyond_old_port_face": 0.0064,
+    "pull_tab_length": 0.021
+   }
+  },
+  {
+   "name": "Rack busbar clip",
+   "kind": "bus-clip",
+   "what": "moulded housing over the old block, two rows of silver-plated spring fingers either side of the busbar slot, guard cheeks, floor ears with screws, copper tails screwed to the power board",
+   "group": "base",
+   "file": "tray-parts-static-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.02345,
+     0.00356,
+     -0.4842
+    ],
+    "hi": [
+     0.02345,
+     0.0329,
+     -0.4209
+    ]
+   },
+   "triangles": 6204,
+   "triangles_by_material": {
+    "Tray clip housing": 572,
+    "Tray contact silver": 2184,
+    "Tray screw steel": 3360,
+    "Tray busbar copper": 88
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 40",
+     "material": "Physical 40",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 40",
+     "whole_mesh": false,
+     "replaced_by": "Rack busbar clip",
+     "connected_pieces": 4,
+     "triangles": 752,
+     "bounds_m": {
+      "lo": [
+       -0.01125,
+       0.0065,
+       -0.466
+      ],
+      "hi": [
+       0.01125,
+       0.0295,
+       -0.44
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE base | Physical 40",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "origin_floor_under_clip": [
+     0.0,
+     0.0035,
+     -0.44
+    ],
+    "old_core_half_width": 0.01125,
+    "old_core_top_over_floor": 0.026,
+    "old_core_depth": 0.026,
+    "old_finger_columns_u": null,
+    "old_finger_heights_v": null,
+    "board_top_over_floor": 0.0078,
+    "board_edge_w": -0.0065
+   },
+   "chosen": {
+    "slot_between_contact_bumps": 0.0026,
+    "finger_tip_beyond_bar": 0.0046,
+    "finger_columns_u": 0.0044,
+    "fingers_per_row": 7,
+    "representative": "Open Rack V3 pattern; no public drawing of this tray's clip"
+   }
+  },
+  {
+   "name": "Rear signal connector, x=-160 mm",
+   "kind": "nv-header",
+   "what": "die-cast shell, shroud round a field of signal pin pairs with ground shields, two bullet-nosed guide posts, board ears with screws, blank label",
+   "group": "base",
+   "file": "tray-parts-static-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.1915,
+     0.0066,
+     -0.4619
+    ],
+    "hi": [
+     -0.1285,
+     0.03025,
+     -0.4201
+    ]
+   },
+   "triangles": 10444,
+   "triangles_by_material": {
+    "Tray connector shell": 516,
+    "Tray connector polymer": 44,
+    "Tray contact gold": 5280,
+    "Tray ground shield": 1200,
+    "Tray screw steel": 3360,
+    "Tray module label": 44
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 33",
+     "material": "Physical 33",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 33",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-160 mm",
+     "connected_pieces": 2,
+     "triangles": 756,
+     "bounds_m": {
+      "lo": [
+       -0.185,
+       0.007,
+       -0.448
+      ],
+      "hi": [
+       -0.135,
+       0.0294,
+       -0.422
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware HBM molded top",
+     "material": "HBM molded top",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | HBM molded top",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-160 mm",
+     "connected_pieces": 16,
+     "triangles": 704,
+     "bounds_m": {
+      "lo": [
+       -0.17955,
+       0.0115,
+       -0.422
+      ],
+      "hi": [
+       -0.14045,
+       0.0245,
+       -0.4208
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Machined precision edge",
+     "material": "Machined precision edge",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Machined precision edge",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-160 mm",
+     "connected_pieces": 8,
+     "triangles": 6208,
+     "bounds_m": {
+      "lo": [
+       -0.191,
+       0.01,
+       -0.4362
+      ],
+      "hi": [
+       -0.129,
+       0.0294,
+       -0.4204
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Recessed mechanical separation",
+     "material": "Recessed mechanical separation",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Recessed mechanical separation",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-160 mm",
+     "connected_pieces": 4,
+     "triangles": 48,
+     "bounds_m": {
+      "lo": [
+       -0.1892,
+       0.01248,
+       -0.4312
+      ],
+      "hi": [
+       -0.1308,
+       0.01278,
+       -0.4288
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 35",
+     "material": "Physical 35",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 35",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-160 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.183,
+       0.009,
+       -0.448
+      ],
+      "hi": [
+       -0.137,
+       0.027,
+       -0.422
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-160 mm",
+     "connected_pieces": 2,
+     "triangles": 320,
+     "bounds_m": {
+      "lo": [
+       -0.18114,
+       0.0168,
+       -0.4535
+      ],
+      "hi": [
+       -0.13886,
+       0.0192,
+       -0.4465
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 41",
+     "material": "Physical 41",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 41",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-160 mm",
+     "connected_pieces": 126,
+     "triangles": 1512,
+     "bounds_m": {
+      "lo": [
+       -0.17682,
+       0.0124,
+       -0.4482
+      ],
+      "hi": [
+       -0.14318,
+       0.0236,
+       -0.447
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE base | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "mating_face_origin": [
+     -0.16,
+     0.007,
+     -0.448
+    ],
+    "shell_half_width": 0.025,
+    "shell_height": 0.022,
+    "shell_depth": 0.026,
+    "guide_pins_u_v": [
+     [
+      0.02,
+      0.011
+     ],
+     [
+      -0.02,
+      0.011
+     ]
+    ],
+    "old_top_detail_v": 0.0224
+   },
+   "chosen": {
+    "shroud_depth": 0.0047,
+    "pair_pitch": 0.0021,
+    "representative": "a shrouded backplane header; the real cartridge is not public"
+   }
+  },
+  {
+   "name": "Rear signal connector, x=-62 mm",
+   "kind": "nv-header",
+   "what": "die-cast shell, shroud round a field of signal pin pairs with ground shields, two bullet-nosed guide posts, board ears with screws, blank label",
+   "group": "base",
+   "file": "tray-parts-static-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.0935,
+     0.0066,
+     -0.4619
+    ],
+    "hi": [
+     -0.0305,
+     0.03025,
+     -0.4201
+    ]
+   },
+   "triangles": 10444,
+   "triangles_by_material": {
+    "Tray connector shell": 516,
+    "Tray connector polymer": 44,
+    "Tray contact gold": 5280,
+    "Tray ground shield": 1200,
+    "Tray screw steel": 3360,
+    "Tray module label": 44
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 33",
+     "material": "Physical 33",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 33",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-62 mm",
+     "connected_pieces": 2,
+     "triangles": 756,
+     "bounds_m": {
+      "lo": [
+       -0.087,
+       0.007,
+       -0.448
+      ],
+      "hi": [
+       -0.037,
+       0.0294,
+       -0.422
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware HBM molded top",
+     "material": "HBM molded top",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | HBM molded top",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-62 mm",
+     "connected_pieces": 16,
+     "triangles": 704,
+     "bounds_m": {
+      "lo": [
+       -0.08155,
+       0.0115,
+       -0.422
+      ],
+      "hi": [
+       -0.04245,
+       0.0245,
+       -0.4208
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Machined precision edge",
+     "material": "Machined precision edge",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Machined precision edge",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-62 mm",
+     "connected_pieces": 8,
+     "triangles": 6208,
+     "bounds_m": {
+      "lo": [
+       -0.093,
+       0.01,
+       -0.4362
+      ],
+      "hi": [
+       -0.031,
+       0.0294,
+       -0.4204
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Recessed mechanical separation",
+     "material": "Recessed mechanical separation",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Recessed mechanical separation",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-62 mm",
+     "connected_pieces": 4,
+     "triangles": 48,
+     "bounds_m": {
+      "lo": [
+       -0.0912,
+       0.01248,
+       -0.4312
+      ],
+      "hi": [
+       -0.0328,
+       0.01278,
+       -0.4288
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 35",
+     "material": "Physical 35",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 35",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-62 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.085,
+       0.009,
+       -0.448
+      ],
+      "hi": [
+       -0.039,
+       0.027,
+       -0.422
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-62 mm",
+     "connected_pieces": 2,
+     "triangles": 320,
+     "bounds_m": {
+      "lo": [
+       -0.08314,
+       0.0168,
+       -0.4535
+      ],
+      "hi": [
+       -0.04086,
+       0.0192,
+       -0.4465
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 41",
+     "material": "Physical 41",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 41",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=-62 mm",
+     "connected_pieces": 126,
+     "triangles": 1512,
+     "bounds_m": {
+      "lo": [
+       -0.07882,
+       0.0124,
+       -0.4482
+      ],
+      "hi": [
+       -0.04518,
+       0.0236,
+       -0.447
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE base | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "mating_face_origin": [
+     -0.062,
+     0.007,
+     -0.448
+    ],
+    "shell_half_width": 0.025,
+    "shell_height": 0.022,
+    "shell_depth": 0.026,
+    "guide_pins_u_v": [
+     [
+      0.02,
+      0.011
+     ],
+     [
+      -0.02,
+      0.011
+     ]
+    ],
+    "old_top_detail_v": 0.0224
+   },
+   "chosen": {
+    "shroud_depth": 0.0047,
+    "pair_pitch": 0.0021,
+    "representative": "a shrouded backplane header; the real cartridge is not public"
+   }
+  },
+  {
+   "name": "Rear signal connector, x=+62 mm",
+   "kind": "nv-header",
+   "what": "die-cast shell, shroud round a field of signal pin pairs with ground shields, two bullet-nosed guide posts, board ears with screws, blank label",
+   "group": "base",
+   "file": "tray-parts-static-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.0305,
+     0.0066,
+     -0.4619
+    ],
+    "hi": [
+     0.0935,
+     0.03025,
+     -0.4201
+    ]
+   },
+   "triangles": 10444,
+   "triangles_by_material": {
+    "Tray connector shell": 516,
+    "Tray connector polymer": 44,
+    "Tray contact gold": 5280,
+    "Tray ground shield": 1200,
+    "Tray screw steel": 3360,
+    "Tray module label": 44
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 33",
+     "material": "Physical 33",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 33",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+62 mm",
+     "connected_pieces": 2,
+     "triangles": 756,
+     "bounds_m": {
+      "lo": [
+       0.037,
+       0.007,
+       -0.448
+      ],
+      "hi": [
+       0.087,
+       0.0294,
+       -0.422
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware HBM molded top",
+     "material": "HBM molded top",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | HBM molded top",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+62 mm",
+     "connected_pieces": 16,
+     "triangles": 704,
+     "bounds_m": {
+      "lo": [
+       0.04245,
+       0.0115,
+       -0.422
+      ],
+      "hi": [
+       0.08155,
+       0.0245,
+       -0.4208
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Machined precision edge",
+     "material": "Machined precision edge",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Machined precision edge",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+62 mm",
+     "connected_pieces": 8,
+     "triangles": 6208,
+     "bounds_m": {
+      "lo": [
+       0.031,
+       0.01,
+       -0.4362
+      ],
+      "hi": [
+       0.093,
+       0.0294,
+       -0.4204
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Recessed mechanical separation",
+     "material": "Recessed mechanical separation",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Recessed mechanical separation",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+62 mm",
+     "connected_pieces": 4,
+     "triangles": 48,
+     "bounds_m": {
+      "lo": [
+       0.0328,
+       0.01248,
+       -0.4312
+      ],
+      "hi": [
+       0.0912,
+       0.01278,
+       -0.4288
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 35",
+     "material": "Physical 35",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 35",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+62 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.039,
+       0.009,
+       -0.448
+      ],
+      "hi": [
+       0.085,
+       0.027,
+       -0.422
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+62 mm",
+     "connected_pieces": 2,
+     "triangles": 320,
+     "bounds_m": {
+      "lo": [
+       0.04086,
+       0.0168,
+       -0.4535
+      ],
+      "hi": [
+       0.08314,
+       0.0192,
+       -0.4465
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 41",
+     "material": "Physical 41",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 41",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+62 mm",
+     "connected_pieces": 126,
+     "triangles": 1512,
+     "bounds_m": {
+      "lo": [
+       0.04518,
+       0.0124,
+       -0.4482
+      ],
+      "hi": [
+       0.07882,
+       0.0236,
+       -0.447
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE base | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "mating_face_origin": [
+     0.062,
+     0.007,
+     -0.448
+    ],
+    "shell_half_width": 0.025,
+    "shell_height": 0.022,
+    "shell_depth": 0.026,
+    "guide_pins_u_v": [
+     [
+      0.02,
+      0.011
+     ],
+     [
+      -0.02,
+      0.011
+     ]
+    ],
+    "old_top_detail_v": 0.0224
+   },
+   "chosen": {
+    "shroud_depth": 0.0047,
+    "pair_pitch": 0.0021,
+    "representative": "a shrouded backplane header; the real cartridge is not public"
+   }
+  },
+  {
+   "name": "Rear signal connector, x=+160 mm",
+   "kind": "nv-header",
+   "what": "die-cast shell, shroud round a field of signal pin pairs with ground shields, two bullet-nosed guide posts, board ears with screws, blank label",
+   "group": "base",
+   "file": "tray-parts-static-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.1285,
+     0.0066,
+     -0.4619
+    ],
+    "hi": [
+     0.1915,
+     0.03025,
+     -0.4201
+    ]
+   },
+   "triangles": 10444,
+   "triangles_by_material": {
+    "Tray connector shell": 516,
+    "Tray connector polymer": 44,
+    "Tray contact gold": 5280,
+    "Tray ground shield": 1200,
+    "Tray screw steel": 3360,
+    "Tray module label": 44
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 33",
+     "material": "Physical 33",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 33",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+160 mm",
+     "connected_pieces": 2,
+     "triangles": 756,
+     "bounds_m": {
+      "lo": [
+       0.135,
+       0.007,
+       -0.448
+      ],
+      "hi": [
+       0.185,
+       0.0294,
+       -0.422
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware HBM molded top",
+     "material": "HBM molded top",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | HBM molded top",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+160 mm",
+     "connected_pieces": 16,
+     "triangles": 704,
+     "bounds_m": {
+      "lo": [
+       0.14045,
+       0.0115,
+       -0.422
+      ],
+      "hi": [
+       0.17955,
+       0.0245,
+       -0.4208
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Machined precision edge",
+     "material": "Machined precision edge",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Machined precision edge",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+160 mm",
+     "connected_pieces": 8,
+     "triangles": 6208,
+     "bounds_m": {
+      "lo": [
+       0.129,
+       0.01,
+       -0.4362
+      ],
+      "hi": [
+       0.191,
+       0.0294,
+       -0.4204
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Recessed mechanical separation",
+     "material": "Recessed mechanical separation",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Recessed mechanical separation",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+160 mm",
+     "connected_pieces": 4,
+     "triangles": 48,
+     "bounds_m": {
+      "lo": [
+       0.1308,
+       0.01248,
+       -0.4312
+      ],
+      "hi": [
+       0.1892,
+       0.01278,
+       -0.4288
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 35",
+     "material": "Physical 35",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 35",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+160 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.137,
+       0.009,
+       -0.448
+      ],
+      "hi": [
+       0.183,
+       0.027,
+       -0.422
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+160 mm",
+     "connected_pieces": 2,
+     "triangles": 320,
+     "bounds_m": {
+      "lo": [
+       0.13886,
+       0.0168,
+       -0.4535
+      ],
+      "hi": [
+       0.18114,
+       0.0192,
+       -0.4465
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 41",
+     "material": "Physical 41",
+     "group": "base",
+     "in_grouped_copy": "EXPLODE base | Physical 41",
+     "whole_mesh": false,
+     "replaced_by": "Rear signal connector, x=+160 mm",
+     "connected_pieces": 126,
+     "triangles": 1512,
+     "bounds_m": {
+      "lo": [
+       0.14318,
+       0.0124,
+       -0.4482
+      ],
+      "hi": [
+       0.17682,
+       0.0236,
+       -0.447
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE base | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "mating_face_origin": [
+     0.16,
+     0.007,
+     -0.448
+    ],
+    "shell_half_width": 0.025,
+    "shell_height": 0.022,
+    "shell_depth": 0.026,
+    "guide_pins_u_v": [
+     [
+      0.02,
+      0.011
+     ],
+     [
+      -0.02,
+      0.011
+     ]
+    ],
+    "old_top_detail_v": 0.0224
+   },
+   "chosen": {
+    "shroud_depth": 0.0047,
+    "pair_pitch": 0.0021,
+    "representative": "a shrouded backplane header; the real cartridge is not public"
+   }
+  },
+  {
+   "name": "Cold plate port block at x=-160 z=-321 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.1669,
+     0.0219,
+     -0.3329
+    ],
+    "hi": [
+     -0.1531,
+     0.0319,
+     -0.3141
+    ]
+   },
+   "triangles": 1100,
+   "triangles_by_material": {
+    "Tray fitting steel": 236,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=-160 z=-321 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       -0.1665,
+       0.02335,
+       -0.3265
+      ],
+      "hi": [
+       -0.1535,
+       0.03045,
+       -0.3145
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     -0.1665,
+     0.02335,
+     -0.3265
+    ],
+    "old_block_hi": [
+     -0.1535,
+     0.03045,
+     -0.3145
+    ],
+    "tubes": {
+     "-z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.00645
+     }
+    }
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Cold plate port block at x=-160 z=-220 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.1669,
+     0.0219,
+     -0.2259
+    ],
+    "hi": [
+     -0.1531,
+     0.0319,
+     -0.2071
+    ]
+   },
+   "triangles": 1100,
+   "triangles_by_material": {
+    "Tray fitting steel": 236,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=-160 z=-220 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       -0.1665,
+       0.02335,
+       -0.2255
+      ],
+      "hi": [
+       -0.1535,
+       0.03045,
+       -0.2135
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     -0.1665,
+     0.02335,
+     -0.2255
+    ],
+    "old_block_hi": [
+     -0.1535,
+     0.03045,
+     -0.2135
+    ],
+    "tubes": {
+     "+z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.00645
+     }
+    }
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Cold plate port block at x=-135 z=+203 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.1419,
+     0.02135,
+     0.1896
+    ],
+    "hi": [
+     -0.1281,
+     0.03135,
+     0.2097
+    ]
+   },
+   "triangles": 1100,
+   "triangles_by_material": {
+    "Tray fitting steel": 236,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=-135 z=+203 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       -0.1415,
+       0.0228,
+       0.196
+      ],
+      "hi": [
+       -0.1285,
+       0.0299,
+       0.2093
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     -0.1415,
+     0.0228,
+     0.196
+    ],
+    "old_block_hi": [
+     -0.1285,
+     0.0299,
+     0.2093
+    ],
+    "tubes": {
+     "-z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0262
+     }
+    }
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Cold plate port block at x=-135 z=+367 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.1419,
+     0.02135,
+     0.3603
+    ],
+    "hi": [
+     -0.1281,
+     0.03135,
+     0.3804
+    ]
+   },
+   "triangles": 1100,
+   "triangles_by_material": {
+    "Tray fitting steel": 236,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=-135 z=+367 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       -0.1415,
+       0.0228,
+       0.3607
+      ],
+      "hi": [
+       -0.1285,
+       0.0299,
+       0.374
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     -0.1415,
+     0.0228,
+     0.3607
+    ],
+    "old_block_hi": [
+     -0.1285,
+     0.0299,
+     0.374
+    ],
+    "tubes": {
+     "+z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0077
+     }
+    }
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Cold plate port block at x=-110 z=-108 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.1169,
+     0.02135,
+     -0.119
+    ],
+    "hi": [
+     -0.1031,
+     0.03135,
+     -0.1019
+    ]
+   },
+   "triangles": 956,
+   "triangles_by_material": {
+    "Tray fitting steel": 92,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=-110 z=-108 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       -0.1165,
+       0.0228,
+       -0.114
+      ],
+      "hi": [
+       -0.1035,
+       0.0299,
+       -0.1023
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     -0.1165,
+     0.0228,
+     -0.114
+    ],
+    "old_block_hi": [
+     -0.1035,
+     0.0299,
+     -0.1023
+    ],
+    "tubes": {
+     "-z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0062
+     }
+    }
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Cold plate port block at x=-110 z=-22 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.1169,
+     0.02135,
+     -0.0281
+    ],
+    "hi": [
+     -0.1031,
+     0.03135,
+     -0.0096
+    ]
+   },
+   "triangles": 1100,
+   "triangles_by_material": {
+    "Tray fitting steel": 236,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=-110 z=-22 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       -0.1165,
+       0.0228,
+       -0.0277
+      ],
+      "hi": [
+       -0.1035,
+       0.0299,
+       -0.016
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     -0.1165,
+     0.0228,
+     -0.0277
+    ],
+    "old_block_hi": [
+     -0.1035,
+     0.0299,
+     -0.016
+    ],
+    "tubes": {
+     "+z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0077
+     }
+    }
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Cold plate port block at x=-62 z=-321 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.0689,
+     0.0219,
+     -0.3329
+    ],
+    "hi": [
+     -0.0551,
+     0.0319,
+     -0.3141
+    ]
+   },
+   "triangles": 1100,
+   "triangles_by_material": {
+    "Tray fitting steel": 236,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=-62 z=-321 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       -0.0685,
+       0.02335,
+       -0.3265
+      ],
+      "hi": [
+       -0.0555,
+       0.03045,
+       -0.3145
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     -0.0685,
+     0.02335,
+     -0.3265
+    ],
+    "old_block_hi": [
+     -0.0555,
+     0.03045,
+     -0.3145
+    ],
+    "tubes": {
+     "-z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.00645
+     }
+    }
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Cold plate port block at x=-62 z=-220 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.0689,
+     0.0219,
+     -0.2259
+    ],
+    "hi": [
+     -0.0551,
+     0.0319,
+     -0.2071
+    ]
+   },
+   "triangles": 1100,
+   "triangles_by_material": {
+    "Tray fitting steel": 236,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=-62 z=-220 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       -0.0685,
+       0.02335,
+       -0.2255
+      ],
+      "hi": [
+       -0.0555,
+       0.03045,
+       -0.2135
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     -0.0685,
+     0.02335,
+     -0.2255
+    ],
+    "old_block_hi": [
+     -0.0555,
+     0.03045,
+     -0.2135
+    ],
+    "tubes": {
+     "+z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.00645
+     }
+    }
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Cold plate port block at x=+0 z=+143 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.0069,
+     0.0224,
+     0.1341
+    ],
+    "hi": [
+     0.0069,
+     0.0312,
+     0.152
+    ]
+   },
+   "triangles": 908,
+   "triangles_by_material": {
+    "Tray fitting steel": 44,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=+0 z=+143 mm",
+     "connected_pieces": 3,
+     "triangles": 564,
+     "bounds_m": {
+      "lo": [
+       -0.0065,
+       0.0228,
+       0.1345
+      ],
+      "hi": [
+       0.0065,
+       0.0299,
+       0.1516
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     -0.0065,
+     0.0228,
+     0.1345
+    ],
+    "old_block_hi": [
+     0.0065,
+     0.0299,
+     0.1516
+    ],
+    "tubes": {}
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Cold plate port block at x=+0 z=+227 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.0069,
+     0.02135,
+     0.221
+    ],
+    "hi": [
+     0.0069,
+     0.03135,
+     0.2394
+    ]
+   },
+   "triangles": 1100,
+   "triangles_by_material": {
+    "Tray fitting steel": 236,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=+0 z=+227 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       -0.0065,
+       0.0228,
+       0.2214
+      ],
+      "hi": [
+       0.0065,
+       0.0299,
+       0.233
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     -0.0065,
+     0.0228,
+     0.2214
+    ],
+    "old_block_hi": [
+     0.0065,
+     0.0299,
+     0.233
+    ],
+    "tubes": {
+     "+z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.05
+     }
+    }
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Cold plate port block at x=+62 z=-321 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.0551,
+     0.0219,
+     -0.3329
+    ],
+    "hi": [
+     0.0689,
+     0.0319,
+     -0.3141
+    ]
+   },
+   "triangles": 1100,
+   "triangles_by_material": {
+    "Tray fitting steel": 236,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=+62 z=-321 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       0.0555,
+       0.02335,
+       -0.3265
+      ],
+      "hi": [
+       0.0685,
+       0.03045,
+       -0.3145
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     0.0555,
+     0.02335,
+     -0.3265
+    ],
+    "old_block_hi": [
+     0.0685,
+     0.03045,
+     -0.3145
+    ],
+    "tubes": {
+     "-z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.00645
+     }
+    }
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Cold plate port block at x=+62 z=-220 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.0551,
+     0.0219,
+     -0.2259
+    ],
+    "hi": [
+     0.0689,
+     0.0319,
+     -0.2071
+    ]
+   },
+   "triangles": 1100,
+   "triangles_by_material": {
+    "Tray fitting steel": 236,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=+62 z=-220 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       0.0555,
+       0.02335,
+       -0.2255
+      ],
+      "hi": [
+       0.0685,
+       0.03045,
+       -0.2135
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     0.0555,
+     0.02335,
+     -0.2255
+    ],
+    "old_block_hi": [
+     0.0685,
+     0.03045,
+     -0.2135
+    ],
+    "tubes": {
+     "+z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.00645
+     }
+    }
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Cold plate port block at x=+110 z=-108 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.1031,
+     0.02135,
+     -0.119
+    ],
+    "hi": [
+     0.1169,
+     0.03135,
+     -0.1019
+    ]
+   },
+   "triangles": 956,
+   "triangles_by_material": {
+    "Tray fitting steel": 92,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=+110 z=-108 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       0.1035,
+       0.0228,
+       -0.114
+      ],
+      "hi": [
+       0.1165,
+       0.0299,
+       -0.1023
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     0.1035,
+     0.0228,
+     -0.114
+    ],
+    "old_block_hi": [
+     0.1165,
+     0.0299,
+     -0.1023
+    ],
+    "tubes": {
+     "-z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0062
+     }
+    }
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Cold plate port block at x=+110 z=-22 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.1031,
+     0.02135,
+     -0.0281
+    ],
+    "hi": [
+     0.1169,
+     0.03135,
+     -0.0096
+    ]
+   },
+   "triangles": 1100,
+   "triangles_by_material": {
+    "Tray fitting steel": 236,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=+110 z=-22 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       0.1035,
+       0.0228,
+       -0.0277
+      ],
+      "hi": [
+       0.1165,
+       0.0299,
+       -0.016
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     0.1035,
+     0.0228,
+     -0.0277
+    ],
+    "old_block_hi": [
+     0.1165,
+     0.0299,
+     -0.016
+    ],
+    "tubes": {
+     "+z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0077
+     }
+    }
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Cold plate port block at x=+135 z=+203 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.1281,
+     0.02135,
+     0.1896
+    ],
+    "hi": [
+     0.1419,
+     0.03135,
+     0.2097
+    ]
+   },
+   "triangles": 1100,
+   "triangles_by_material": {
+    "Tray fitting steel": 236,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=+135 z=+203 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       0.1285,
+       0.0228,
+       0.196
+      ],
+      "hi": [
+       0.1415,
+       0.0299,
+       0.2093
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     0.1285,
+     0.0228,
+     0.196
+    ],
+    "old_block_hi": [
+     0.1415,
+     0.0299,
+     0.2093
+    ],
+    "tubes": {
+     "-z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0262
+     }
+    }
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Cold plate port block at x=+135 z=+367 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.1281,
+     0.02135,
+     0.3603
+    ],
+    "hi": [
+     0.1419,
+     0.03135,
+     0.3804
+    ]
+   },
+   "triangles": 1100,
+   "triangles_by_material": {
+    "Tray fitting steel": 236,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=+135 z=+367 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       0.1285,
+       0.0228,
+       0.3607
+      ],
+      "hi": [
+       0.1415,
+       0.0299,
+       0.374
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     0.1285,
+     0.0228,
+     0.3607
+    ],
+    "old_block_hi": [
+     0.1415,
+     0.0299,
+     0.374
+    ],
+    "tubes": {
+     "+z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0077
+     }
+    }
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Cold plate port block at x=+160 z=-321 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.1531,
+     0.0219,
+     -0.3329
+    ],
+    "hi": [
+     0.1669,
+     0.0319,
+     -0.3141
+    ]
+   },
+   "triangles": 1100,
+   "triangles_by_material": {
+    "Tray fitting steel": 236,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=+160 z=-321 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       0.1535,
+       0.02335,
+       -0.3265
+      ],
+      "hi": [
+       0.1665,
+       0.03045,
+       -0.3145
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     0.1535,
+     0.02335,
+     -0.3265
+    ],
+    "old_block_hi": [
+     0.1665,
+     0.03045,
+     -0.3145
+    ],
+    "tubes": {
+     "-z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.00645
+     }
+    }
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Cold plate port block at x=+160 z=-220 mm",
+   "kind": "port-block",
+   "what": "machined port block on the plate rim with two cap screws; compression nut and ferrule collar round the branch tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.1531,
+     0.0219,
+     -0.2259
+    ],
+    "hi": [
+     0.1669,
+     0.0319,
+     -0.2071
+    ]
+   },
+   "triangles": 1100,
+   "triangles_by_material": {
+    "Tray fitting steel": 236,
+    "Tray screw steel": 864
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Cold plate port block at x=+160 z=-220 mm",
+     "connected_pieces": 2,
+     "triangles": 376,
+     "bounds_m": {
+      "lo": [
+       0.1535,
+       0.02335,
+       -0.2255
+      ],
+      "hi": [
+       0.1665,
+       0.03045,
+       -0.2135
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 51",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_block_lo": [
+     0.1535,
+     0.02335,
+     -0.2255
+    ],
+    "old_block_hi": [
+     0.1665,
+     0.03045,
+     -0.2135
+    ],
+    "tubes": {
+     "+z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.00645
+     }
+    }
+   },
+   "chosen": {
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Manifold drop at x=-202 z=-132 mm",
+   "kind": "drop-leg",
+   "what": "drop pipe welded into the manifold, union nut, forged elbow block with a compression nut on the row tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.20916,
+     0.02135,
+     -0.1382
+    ],
+    "hi": [
+     -0.1916,
+     0.05476,
+     -0.1258
+    ]
+   },
+   "triangles": 668,
+   "triangles_by_material": {
+    "Tray fitting steel": 668
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Manifold drop at x=-202 z=-132 mm",
+     "connected_pieces": 1,
+     "triangles": 176,
+     "bounds_m": {
+      "lo": [
+       -0.2055,
+       0.02285,
+       -0.1355
+      ],
+      "hi": [
+       -0.1985,
+       0.05476,
+       -0.1285
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "manifold_center_y": 0.05476,
+    "manifold_radius": 0.0062,
+    "old_post_lo": [
+     -0.2055,
+     0.02285,
+     -0.1355
+    ],
+    "old_post_hi": [
+     -0.1985,
+     0.05476,
+     -0.1285
+    ],
+    "row_tubes": {
+     "+x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0412
+     }
+    }
+   },
+   "chosen": {
+    "drop_pipe_radius": 0.00515,
+    "union_across_flats": 0.0124
+   }
+  },
+  {
+   "name": "Manifold drop at x=-202 z=+138 mm",
+   "kind": "drop-leg",
+   "what": "drop pipe welded into the manifold, union nut, forged elbow block with a compression nut on the row tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.20916,
+     0.02135,
+     0.1318
+    ],
+    "hi": [
+     -0.1916,
+     0.05476,
+     0.1442
+    ]
+   },
+   "triangles": 668,
+   "triangles_by_material": {
+    "Tray fitting steel": 668
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Manifold drop at x=-202 z=+138 mm",
+     "connected_pieces": 1,
+     "triangles": 176,
+     "bounds_m": {
+      "lo": [
+       -0.2055,
+       0.02285,
+       0.1345
+      ],
+      "hi": [
+       -0.1985,
+       0.05476,
+       0.1415
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "manifold_center_y": 0.05476,
+    "manifold_radius": 0.0062,
+    "old_post_lo": [
+     -0.2055,
+     0.02285,
+     0.1345
+    ],
+    "old_post_hi": [
+     -0.1985,
+     0.05476,
+     0.1415
+    ],
+    "row_tubes": {
+     "+x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0287
+     }
+    }
+   },
+   "chosen": {
+    "drop_pipe_radius": 0.00515,
+    "union_across_flats": 0.0124
+   }
+  },
+  {
+   "name": "Manifold drop at x=-202 z=-345 mm",
+   "kind": "drop-leg",
+   "what": "drop pipe welded into the manifold, union nut, forged elbow block with a compression nut on the row tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.20916,
+     0.0219,
+     -0.3512
+    ],
+    "hi": [
+     -0.1916,
+     0.05476,
+     -0.3388
+    ]
+   },
+   "triangles": 668,
+   "triangles_by_material": {
+    "Tray fitting steel": 668
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Manifold drop at x=-202 z=-345 mm",
+     "connected_pieces": 1,
+     "triangles": 176,
+     "bounds_m": {
+      "lo": [
+       -0.2055,
+       0.0234,
+       -0.3485
+      ],
+      "hi": [
+       -0.1985,
+       0.05476,
+       -0.3415
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "manifold_center_y": 0.05476,
+    "manifold_radius": 0.0062,
+    "old_post_lo": [
+     -0.2055,
+     0.0234,
+     -0.3485
+    ],
+    "old_post_hi": [
+     -0.1985,
+     0.05476,
+     -0.3415
+    ],
+    "row_tubes": {
+     "+x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0162
+     }
+    }
+   },
+   "chosen": {
+    "drop_pipe_radius": 0.00515,
+    "union_across_flats": 0.0124
+   }
+  },
+  {
+   "name": "Manifold drop at x=+202 z=+5 mm",
+   "kind": "drop-leg",
+   "what": "drop pipe welded into the manifold, union nut, forged elbow block with a compression nut on the row tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.1916,
+     0.02135,
+     -0.0012
+    ],
+    "hi": [
+     0.20916,
+     0.05476,
+     0.0112
+    ]
+   },
+   "triangles": 668,
+   "triangles_by_material": {
+    "Tray fitting steel": 668
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Manifold drop at x=+202 z=+5 mm",
+     "connected_pieces": 1,
+     "triangles": 176,
+     "bounds_m": {
+      "lo": [
+       0.1985,
+       0.02285,
+       0.0015
+      ],
+      "hi": [
+       0.2055,
+       0.05476,
+       0.0085
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "manifold_center_y": 0.05476,
+    "manifold_radius": 0.0062,
+    "old_post_lo": [
+     0.1985,
+     0.02285,
+     0.0015
+    ],
+    "old_post_hi": [
+     0.2055,
+     0.05476,
+     0.0085
+    ],
+    "row_tubes": {
+     "-x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0412
+     }
+    }
+   },
+   "chosen": {
+    "drop_pipe_radius": 0.00515,
+    "union_across_flats": 0.0124
+   }
+  },
+  {
+   "name": "Manifold drop at x=+202 z=+395 mm",
+   "kind": "drop-leg",
+   "what": "drop pipe welded into the manifold, union nut, forged elbow block with a compression nut on the row tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.1916,
+     0.02135,
+     0.3888
+    ],
+    "hi": [
+     0.20916,
+     0.05476,
+     0.4012
+    ]
+   },
+   "triangles": 668,
+   "triangles_by_material": {
+    "Tray fitting steel": 668
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Manifold drop at x=+202 z=+395 mm",
+     "connected_pieces": 1,
+     "triangles": 176,
+     "bounds_m": {
+      "lo": [
+       0.1985,
+       0.02285,
+       0.3915
+      ],
+      "hi": [
+       0.2055,
+       0.05476,
+       0.3985
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "manifold_center_y": 0.05476,
+    "manifold_radius": 0.0062,
+    "old_post_lo": [
+     0.1985,
+     0.02285,
+     0.3915
+    ],
+    "old_post_hi": [
+     0.2055,
+     0.05476,
+     0.3985
+    ],
+    "row_tubes": {
+     "-x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0287
+     }
+    }
+   },
+   "chosen": {
+    "drop_pipe_radius": 0.00515,
+    "union_across_flats": 0.0124
+   }
+  },
+  {
+   "name": "Manifold drop at x=+202 z=-195 mm",
+   "kind": "drop-leg",
+   "what": "drop pipe welded into the manifold, union nut, forged elbow block with a compression nut on the row tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.1916,
+     0.0219,
+     -0.2012
+    ],
+    "hi": [
+     0.20916,
+     0.05476,
+     -0.1888
+    ]
+   },
+   "triangles": 668,
+   "triangles_by_material": {
+    "Tray fitting steel": 668
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Manifold drop at x=+202 z=-195 mm",
+     "connected_pieces": 1,
+     "triangles": 176,
+     "bounds_m": {
+      "lo": [
+       0.1985,
+       0.0234,
+       -0.1985
+      ],
+      "hi": [
+       0.2055,
+       0.05476,
+       -0.1915
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "manifold_center_y": 0.05476,
+    "manifold_radius": 0.0062,
+    "old_post_lo": [
+     0.1985,
+     0.0234,
+     -0.1985
+    ],
+    "old_post_hi": [
+     0.2055,
+     0.05476,
+     -0.1915
+    ],
+    "row_tubes": {
+     "-x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0162
+     }
+    }
+   },
+   "chosen": {
+    "drop_pipe_radius": 0.00515,
+    "union_across_flats": 0.0124
+   }
+  },
+  {
+   "name": "Tube tee at x=-160 z=-345 mm",
+   "kind": "tube-joint",
+   "what": "forged tee body with a compression nut and ferrule collar on each tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.1704,
+     0.0219,
+     -0.35077
+    ],
+    "hi": [
+     -0.1496,
+     0.0319,
+     -0.3346
+    ]
+   },
+   "triangles": 620,
+   "triangles_by_material": {
+    "Tray fitting steel": 620
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Tube tee at x=-160 z=-345 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.1635,
+       0.0234,
+       -0.3485
+      ],
+      "hi": [
+       -0.1565,
+       0.0304,
+       -0.3415
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cube_center": [
+     -0.16,
+     0.0269,
+     -0.345
+    ],
+    "tubes": {
+     "+x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0442
+     },
+     "-x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0162
+     },
+     "+z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.00645
+     }
+    }
+   },
+   "chosen": {
+    "body": 0.0088,
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Tube elbow at x=-160 z=-195 mm",
+   "kind": "tube-joint",
+   "what": "forged elbow body with a compression nut and ferrule collar on each tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.16577,
+     0.0219,
+     -0.2054
+    ],
+    "hi": [
+     -0.1496,
+     0.0319,
+     -0.18923
+    ]
+   },
+   "triangles": 428,
+   "triangles_by_material": {
+    "Tray fitting steel": 428
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Tube elbow at x=-160 z=-195 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.1635,
+       0.0234,
+       -0.1985
+      ],
+      "hi": [
+       -0.1565,
+       0.0304,
+       -0.1915
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cube_center": [
+     -0.16,
+     0.0269,
+     -0.195
+    ],
+    "tubes": {
+     "+x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0442
+     },
+     "-z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.00645
+     }
+    }
+   },
+   "chosen": {
+    "body": 0.0088,
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Tube tee at x=-135 z=+138 mm",
+   "kind": "tube-joint",
+   "what": "forged tee body with a compression nut and ferrule collar on each tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.1454,
+     0.02135,
+     0.13223
+    ],
+    "hi": [
+     -0.1246,
+     0.03135,
+     0.1484
+    ]
+   },
+   "triangles": 620,
+   "triangles_by_material": {
+    "Tray fitting steel": 620
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Tube tee at x=-135 z=+138 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.1385,
+       0.02285,
+       0.1345
+      ],
+      "hi": [
+       -0.1315,
+       0.02985,
+       0.1415
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cube_center": [
+     -0.135,
+     0.02635,
+     0.138
+    ],
+    "tubes": {
+     "+x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.05
+     },
+     "-x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0287
+     },
+     "+z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0262
+     }
+    }
+   },
+   "chosen": {
+    "body": 0.0088,
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Tube elbow at x=-135 z=+395 mm",
+   "kind": "tube-joint",
+   "what": "forged elbow body with a compression nut and ferrule collar on each tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.14077,
+     0.02135,
+     0.3846
+    ],
+    "hi": [
+     -0.1246,
+     0.03135,
+     0.40077
+    ]
+   },
+   "triangles": 428,
+   "triangles_by_material": {
+    "Tray fitting steel": 428
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Tube elbow at x=-135 z=+395 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.1385,
+       0.02285,
+       0.3915
+      ],
+      "hi": [
+       -0.1315,
+       0.02985,
+       0.3985
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cube_center": [
+     -0.135,
+     0.02635,
+     0.395
+    ],
+    "tubes": {
+     "+x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.05
+     },
+     "-z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0077
+     }
+    }
+   },
+   "chosen": {
+    "body": 0.0088,
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Tube tee at x=-110 z=-132 mm",
+   "kind": "tube-joint",
+   "what": "forged tee body with a compression nut and ferrule collar on each tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.1204,
+     0.02135,
+     -0.13777
+    ],
+    "hi": [
+     -0.0996,
+     0.03135,
+     -0.123
+    ]
+   },
+   "triangles": 476,
+   "triangles_by_material": {
+    "Tray fitting steel": 476
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Tube tee at x=-110 z=-132 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.1135,
+       0.02285,
+       -0.1355
+      ],
+      "hi": [
+       -0.1065,
+       0.02985,
+       -0.1285
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cube_center": [
+     -0.11,
+     0.02635,
+     -0.132
+    ],
+    "tubes": {
+     "+x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.05
+     },
+     "-x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0412
+     },
+     "+z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0062
+     }
+    }
+   },
+   "chosen": {
+    "body": 0.0088,
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Tube elbow at x=-110 z=+5 mm",
+   "kind": "tube-joint",
+   "what": "forged elbow body with a compression nut and ferrule collar on each tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.11577,
+     0.02135,
+     -0.0054
+    ],
+    "hi": [
+     -0.0996,
+     0.03135,
+     0.01077
+    ]
+   },
+   "triangles": 428,
+   "triangles_by_material": {
+    "Tray fitting steel": 428
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Tube elbow at x=-110 z=+5 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.1135,
+       0.02285,
+       0.0015
+      ],
+      "hi": [
+       -0.1065,
+       0.02985,
+       0.0085
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cube_center": [
+     -0.11,
+     0.02635,
+     0.005
+    ],
+    "tubes": {
+     "+x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.05
+     },
+     "-z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0077
+     }
+    }
+   },
+   "chosen": {
+    "body": 0.0088,
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Tube tee at x=-62 z=-345 mm",
+   "kind": "tube-joint",
+   "what": "forged tee body with a compression nut and ferrule collar on each tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.0724,
+     0.0219,
+     -0.35077
+    ],
+    "hi": [
+     -0.0516,
+     0.0319,
+     -0.3346
+    ]
+   },
+   "triangles": 620,
+   "triangles_by_material": {
+    "Tray fitting steel": 620
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Tube tee at x=-62 z=-345 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.0655,
+       0.0234,
+       -0.3485
+      ],
+      "hi": [
+       -0.0585,
+       0.0304,
+       -0.3415
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cube_center": [
+     -0.062,
+     0.0269,
+     -0.345
+    ],
+    "tubes": {
+     "+x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.05
+     },
+     "-x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0442
+     },
+     "+z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.00645
+     }
+    }
+   },
+   "chosen": {
+    "body": 0.0088,
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Tube tee at x=-62 z=-195 mm",
+   "kind": "tube-joint",
+   "what": "forged tee body with a compression nut and ferrule collar on each tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.0724,
+     0.0219,
+     -0.2054
+    ],
+    "hi": [
+     -0.0516,
+     0.0319,
+     -0.18923
+    ]
+   },
+   "triangles": 620,
+   "triangles_by_material": {
+    "Tray fitting steel": 620
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Tube tee at x=-62 z=-195 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.0655,
+       0.0234,
+       -0.1985
+      ],
+      "hi": [
+       -0.0585,
+       0.0304,
+       -0.1915
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cube_center": [
+     -0.062,
+     0.0269,
+     -0.195
+    ],
+    "tubes": {
+     "+x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.05
+     },
+     "-x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0442
+     },
+     "-z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.00645
+     }
+    }
+   },
+   "chosen": {
+    "body": 0.0088,
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Tube tee at x=+0 z=+395 mm",
+   "kind": "tube-joint",
+   "what": "forged tee body with a compression nut and ferrule collar on each tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.0104,
+     0.02135,
+     0.3846
+    ],
+    "hi": [
+     0.0104,
+     0.03135,
+     0.40077
+    ]
+   },
+   "triangles": 620,
+   "triangles_by_material": {
+    "Tray fitting steel": 620
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Tube tee at x=+0 z=+395 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       -0.0035,
+       0.02285,
+       0.3915
+      ],
+      "hi": [
+       0.0035,
+       0.02985,
+       0.3985
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cube_center": [
+     0.0,
+     0.02635,
+     0.395
+    ],
+    "tubes": {
+     "+x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.05
+     },
+     "-x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.05
+     },
+     "-z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.05
+     }
+    }
+   },
+   "chosen": {
+    "body": 0.0088,
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Tube tee at x=+62 z=-345 mm",
+   "kind": "tube-joint",
+   "what": "forged tee body with a compression nut and ferrule collar on each tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.0516,
+     0.0219,
+     -0.35077
+    ],
+    "hi": [
+     0.0724,
+     0.0319,
+     -0.3346
+    ]
+   },
+   "triangles": 620,
+   "triangles_by_material": {
+    "Tray fitting steel": 620
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Tube tee at x=+62 z=-345 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.0585,
+       0.0234,
+       -0.3485
+      ],
+      "hi": [
+       0.0655,
+       0.0304,
+       -0.3415
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cube_center": [
+     0.062,
+     0.0269,
+     -0.345
+    ],
+    "tubes": {
+     "+x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0442
+     },
+     "-x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.05
+     },
+     "+z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.00645
+     }
+    }
+   },
+   "chosen": {
+    "body": 0.0088,
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Tube tee at x=+62 z=-195 mm",
+   "kind": "tube-joint",
+   "what": "forged tee body with a compression nut and ferrule collar on each tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.0516,
+     0.0219,
+     -0.2054
+    ],
+    "hi": [
+     0.0724,
+     0.0319,
+     -0.18923
+    ]
+   },
+   "triangles": 620,
+   "triangles_by_material": {
+    "Tray fitting steel": 620
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Tube tee at x=+62 z=-195 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.0585,
+       0.0234,
+       -0.1985
+      ],
+      "hi": [
+       0.0655,
+       0.0304,
+       -0.1915
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cube_center": [
+     0.062,
+     0.0269,
+     -0.195
+    ],
+    "tubes": {
+     "+x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0442
+     },
+     "-x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.05
+     },
+     "-z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.00645
+     }
+    }
+   },
+   "chosen": {
+    "body": 0.0088,
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Tube elbow at x=+110 z=-132 mm",
+   "kind": "tube-joint",
+   "what": "forged elbow body with a compression nut and ferrule collar on each tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.0996,
+     0.02135,
+     -0.13777
+    ],
+    "hi": [
+     0.11577,
+     0.03135,
+     -0.123
+    ]
+   },
+   "triangles": 284,
+   "triangles_by_material": {
+    "Tray fitting steel": 284
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Tube elbow at x=+110 z=-132 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.1065,
+       0.02285,
+       -0.1355
+      ],
+      "hi": [
+       0.1135,
+       0.02985,
+       -0.1285
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cube_center": [
+     0.11,
+     0.02635,
+     -0.132
+    ],
+    "tubes": {
+     "-x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.05
+     },
+     "+z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0062
+     }
+    }
+   },
+   "chosen": {
+    "body": 0.0088,
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Tube tee at x=+110 z=+5 mm",
+   "kind": "tube-joint",
+   "what": "forged tee body with a compression nut and ferrule collar on each tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.0996,
+     0.02135,
+     -0.0054
+    ],
+    "hi": [
+     0.1204,
+     0.03135,
+     0.01077
+    ]
+   },
+   "triangles": 620,
+   "triangles_by_material": {
+    "Tray fitting steel": 620
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Tube tee at x=+110 z=+5 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.1065,
+       0.02285,
+       0.0015
+      ],
+      "hi": [
+       0.1135,
+       0.02985,
+       0.0085
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cube_center": [
+     0.11,
+     0.02635,
+     0.005
+    ],
+    "tubes": {
+     "+x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0412
+     },
+     "-x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.05
+     },
+     "-z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0077
+     }
+    }
+   },
+   "chosen": {
+    "body": 0.0088,
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Tube elbow at x=+135 z=+138 mm",
+   "kind": "tube-joint",
+   "what": "forged elbow body with a compression nut and ferrule collar on each tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.1246,
+     0.02135,
+     0.13223
+    ],
+    "hi": [
+     0.14077,
+     0.03135,
+     0.1484
+    ]
+   },
+   "triangles": 428,
+   "triangles_by_material": {
+    "Tray fitting steel": 428
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Tube elbow at x=+135 z=+138 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.1315,
+       0.02285,
+       0.1345
+      ],
+      "hi": [
+       0.1385,
+       0.02985,
+       0.1415
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cube_center": [
+     0.135,
+     0.02635,
+     0.138
+    ],
+    "tubes": {
+     "-x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.05
+     },
+     "+z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0262
+     }
+    }
+   },
+   "chosen": {
+    "body": 0.0088,
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Tube tee at x=+135 z=+395 mm",
+   "kind": "tube-joint",
+   "what": "forged tee body with a compression nut and ferrule collar on each tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.1246,
+     0.02135,
+     0.3846
+    ],
+    "hi": [
+     0.1454,
+     0.03135,
+     0.40077
+    ]
+   },
+   "triangles": 620,
+   "triangles_by_material": {
+    "Tray fitting steel": 620
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Tube tee at x=+135 z=+395 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.1315,
+       0.02285,
+       0.3915
+      ],
+      "hi": [
+       0.1385,
+       0.02985,
+       0.3985
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cube_center": [
+     0.135,
+     0.02635,
+     0.395
+    ],
+    "tubes": {
+     "+x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0287
+     },
+     "-x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.05
+     },
+     "-z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0077
+     }
+    }
+   },
+   "chosen": {
+    "body": 0.0088,
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Tube elbow at x=+160 z=-345 mm",
+   "kind": "tube-joint",
+   "what": "forged elbow body with a compression nut and ferrule collar on each tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.1496,
+     0.0219,
+     -0.35077
+    ],
+    "hi": [
+     0.16577,
+     0.0319,
+     -0.3346
+    ]
+   },
+   "triangles": 428,
+   "triangles_by_material": {
+    "Tray fitting steel": 428
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Tube elbow at x=+160 z=-345 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.1565,
+       0.0234,
+       -0.3485
+      ],
+      "hi": [
+       0.1635,
+       0.0304,
+       -0.3415
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cube_center": [
+     0.16,
+     0.0269,
+     -0.345
+    ],
+    "tubes": {
+     "-x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0442
+     },
+     "+z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.00645
+     }
+    }
+   },
+   "chosen": {
+    "body": 0.0088,
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Tube tee at x=+160 z=-195 mm",
+   "kind": "tube-joint",
+   "what": "forged tee body with a compression nut and ferrule collar on each tube",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.1496,
+     0.0219,
+     -0.2054
+    ],
+    "hi": [
+     0.1704,
+     0.0319,
+     -0.18923
+    ]
+   },
+   "triangles": 620,
+   "triangles_by_material": {
+    "Tray fitting steel": 620
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Tube tee at x=+160 z=-195 mm",
+     "connected_pieces": 1,
+     "triangles": 188,
+     "bounds_m": {
+      "lo": [
+       0.1565,
+       0.0234,
+       -0.1985
+      ],
+      "hi": [
+       0.1635,
+       0.0304,
+       -0.1915
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "old_cube_center": [
+     0.16,
+     0.0269,
+     -0.195
+    ],
+    "tubes": {
+     "+x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0162
+     },
+     "-x": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.0442
+     },
+     "-z": {
+      "radius": 0.0028,
+      "free_tube_for_nut": 0.00645
+     }
+    }
+   },
+   "chosen": {
+    "body": 0.0088,
+    "nut_across_flats": 0.01
+   }
+  },
+  {
+   "name": "Liquid quick-disconnect plug, x=-202 mm",
+   "kind": "qd-plug",
+   "what": "blind-mate coupling: weld bead, hex, grooved body, nose with O-ring, lead-in chamfer and recessed poppet face",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.21158,
+     0.04646,
+     -0.4534
+    ],
+    "hi": [
+     -0.19242,
+     0.06306,
+     -0.4263
+    ]
+   },
+   "triangles": 2096,
+   "triangles_by_material": {
+    "Tray fitting steel": 1520,
+    "Tray seal black": 576
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 34",
+     "material": "Physical 34",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 34",
+     "whole_mesh": false,
+     "replaced_by": "Liquid quick-disconnect plug, x=-202 mm",
+     "connected_pieces": 1,
+     "triangles": 256,
+     "bounds_m": {
+      "lo": [
+       -0.207,
+       0.04976,
+       -0.452
+      ],
+      "hi": [
+       -0.197,
+       0.05976,
+       -0.438
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Liquid quick-disconnect plug, x=-202 mm",
+     "connected_pieces": 1,
+     "triangles": 384,
+     "bounds_m": {
+      "lo": [
+       -0.2095,
+       0.04726,
+       -0.439
+      ],
+      "hi": [
+       -0.1945,
+       0.06226,
+       -0.429
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "manifold_end": [
+     -0.202,
+     0.05476,
+     -0.4325
+    ],
+    "manifold_radius": 0.0062,
+    "old_collar_radius": 0.0075,
+    "old_collar_from_to": [
+     -0.0035,
+     0.0065
+    ],
+    "old_stub_radius": 0.005,
+    "old_stub_end": 0.0195
+   },
+   "chosen": {
+    "representative": "a blind-mate liquid quick disconnect of this size class; no vendor part copied",
+    "body_radius": 0.008,
+    "nose_radius": 0.0055,
+    "hex_across_flats": 0.0166
+   }
+  },
+  {
+   "name": "Manifold end cap, x=-202 mm",
+   "kind": "manifold-cap",
+   "what": "domed weld cap with a hex bleed plug",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     -0.2088,
+     0.04796,
+     0.4183
+    ],
+    "hi": [
+     -0.1952,
+     0.06156,
+     0.4272
+    ]
+   },
+   "triangles": 688,
+   "triangles_by_material": {
+    "Tray fitting steel": 688
+   },
+   "replaces": [],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "manifold_end": [
+     -0.202,
+     0.05476,
+     0.4225
+    ],
+    "manifold_radius": 0.0062
+   },
+   "chosen": {
+    "cap_length": 0.0031
+   }
+  },
+  {
+   "name": "Liquid quick-disconnect plug, x=+202 mm",
+   "kind": "qd-plug",
+   "what": "blind-mate coupling: weld bead, hex, grooved body, nose with O-ring, lead-in chamfer and recessed poppet face",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.19242,
+     0.04646,
+     -0.4534
+    ],
+    "hi": [
+     0.21158,
+     0.06306,
+     -0.4263
+    ]
+   },
+   "triangles": 2096,
+   "triangles_by_material": {
+    "Tray fitting steel": 1520,
+    "Tray seal black": 576
+   },
+   "replaces": [
+    {
+     "mesh": "Blender hardware Physical 34",
+     "material": "Physical 34",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 34",
+     "whole_mesh": false,
+     "replaced_by": "Liquid quick-disconnect plug, x=+202 mm",
+     "connected_pieces": 1,
+     "triangles": 256,
+     "bounds_m": {
+      "lo": [
+       0.197,
+       0.04976,
+       -0.452
+      ],
+      "hi": [
+       0.207,
+       0.05976,
+       -0.438
+      ]
+     }
+    },
+    {
+     "mesh": "Blender hardware Physical 39",
+     "material": "Physical 39",
+     "group": "cold",
+     "in_grouped_copy": "EXPLODE cold | Physical 39",
+     "whole_mesh": false,
+     "replaced_by": "Liquid quick-disconnect plug, x=+202 mm",
+     "connected_pieces": 1,
+     "triangles": 384,
+     "bounds_m": {
+      "lo": [
+       0.1945,
+       0.04726,
+       -0.439
+      ],
+      "hi": [
+       0.2095,
+       0.06226,
+       -0.429
+      ]
+     }
+    }
+   ],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "manifold_end": [
+     0.202,
+     0.05476,
+     -0.4325
+    ],
+    "manifold_radius": 0.0062,
+    "old_collar_radius": 0.0075,
+    "old_collar_from_to": [
+     -0.0035,
+     0.0065
+    ],
+    "old_stub_radius": 0.005,
+    "old_stub_end": 0.0195
+   },
+   "chosen": {
+    "representative": "a blind-mate liquid quick disconnect of this size class; no vendor part copied",
+    "body_radius": 0.008,
+    "nose_radius": 0.0055,
+    "hex_across_flats": 0.0166
+   }
+  },
+  {
+   "name": "Manifold end cap, x=+202 mm",
+   "kind": "manifold-cap",
+   "what": "domed weld cap with a hex bleed plug",
+   "group": "cold",
+   "file": "tray-parts-cold-rubin.glb",
+   "bounds_m": {
+    "lo": [
+     0.1952,
+     0.04796,
+     0.4183
+    ],
+    "hi": [
+     0.2088,
+     0.06156,
+     0.4272
+    ]
+   },
+   "triangles": 688,
+   "triangles_by_material": {
+    "Tray fitting steel": 688
+   },
+   "replaces": [],
+   "carried_by": "EXPLODE cold | Physical 39",
+   "clashes": {},
+   "inherited": [],
+   "measured": {
+    "manifold_end": [
+     0.202,
+     0.05476,
+     0.4225
+    ],
+    "manifold_radius": 0.0062
+   },
+   "chosen": {
+    "cap_length": 0.0031
+   }
+  }
+ ],
+ "measured_vs_chosen": "each piece lists under \"measured\" what was read from the tray model at run time and under \"chosen\" its own design sizes",
+ "frame_proof": {
+  "how": "each GLB is read back from its own bytes and its mesh bounds compared with the built numbers; every piece is tested against the tray for touching and crossing",
+  "worst_file_difference_mm": 0.00436,
+  "pieces_touching_their_own_group": 62,
+  "pieces_riding_on_a_kit_piece": 0,
+  "pieces_floating": 0,
+  "pieces_with_clashes": 2
+ },
+ "placement": {
+  "static": "pieces of the group(s) that never move: place at the tray root",
+  "moving": "a file named for a take-apart group rides with that group (attach to its Explode_<group> root, as the rack feed inlets are: IF.Rider)",
+  "nanite": "off suggested: thin sheet (0.12 to 0.35 mm), 1.5 mm vents and small turned parts seen from 10 cm",
+  "sides": "all solids are closed and single-sided"
+ },
+ "notes": [],
+ "failures": []
+}

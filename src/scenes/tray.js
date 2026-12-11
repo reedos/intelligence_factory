@@ -768,7 +768,7 @@ export function dgxFlowAudit() {
   const MEZZ = modX.map(mx => box(mx, (my + ny) / 2, modZ, 1.44, 0.1, 1.32)).concat(cpuX.map(x => box(x - Math.sign(x) * DGX.cpuPcieDX, my + 0.03, 0.16, 0.32, 0.08, 0.16)));
   const RISER = [-1, 1].flatMap(s => [box(s * DGX.riserX, my + 0.37, DGX.cardZ + 0.35, 0.1, 0.78, 2.2), ...DGX.cardY.map(y => box(s * DGX.cardX, y, DGX.cardZ, 1.32, 0.05, 1.7))]);
   const DRIVES = DGX.driveX.flatMap(x => DGX.driveY.map(y => box(x, y, ZF - 0.62, 0.76, 0.16, 1.02)));
-  const CAGE = cageX.map(x => box(x, cageY, ZB + 0.1, 0.24, 0.16, 0.8));
+  const CAGE = cageX.map(x => box(x, cageY, ZB + 0.02, 0.24, 0.16, 0.96));   // the cage and the seated module to the end of its pull tab (parts kit, 12/10/2026)
   const why = 'inside the connector, board, copper or module it runs through: midplane, PSU card edge, 54 V strap into its converters, inner layers under an SXM module, mezzanine and CPU connectors, risers, drive connectors, seated OSFP module';
   return { power: { within: [...MID, ...PDB, ...STRAP, ...SXM, ...MEZZ], why }, data: { within: [...MID, ...SXM, ...MEZZ, ...RISER, ...DRIVES, ...CAGE], why } };
 }
