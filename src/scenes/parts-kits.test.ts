@@ -2,6 +2,7 @@
 // build's modelled parts are merged into the trays' and racks' model files by tools/merge-link-kit.mjs. This reads each
 // file's node list (the GLB's JSON chunk; no geometry is decoded) and pins what the levels rely on: the kit is there,
 // and Vera Rubin's cold-plate fittings hang under the cooling layer's node, which the lift control moves.
+// @ts-expect-error Vitest provides Node builtins.
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 
@@ -30,4 +31,16 @@ describe('the trays carry the parts kit', () => {
     // and nothing else of the kit does
     for (const n of kit(nodes).filter(n => n.extras!.ifxLayer !== 'cooling')) expect(layer.children).not.toContain(nodes.indexOf(n));
   });
+});
+
+describe('the racks carry the parts kit', () => {
+  for (const [accel, count] of [['rubin', 38], ['gb200', 37], ['gb300', 37], ['h100', 15]] as const) {
+    it(`${accel}: ${count} kit meshes at the model's root`, () => {
+      const nodes = nodesOf(`compute-rack-${accel}`), parts = kit(nodes);
+      expect(parts).toHaveLength(count);
+      for (const p of parts) expect(p.name).toMatch(/^Blender hardware kit (Parts|Loop) /);
+      const children = new Set(nodes.flatMap(n => n.children || []));
+      for (const p of parts) expect(children.has(nodes.indexOf(p)), p.name).toBe(false);
+    });
+  }
 });

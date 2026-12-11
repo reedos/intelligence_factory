@@ -1,0 +1,3605 @@
+{
+ "variant": "rubin",
+ "checked_against": "rubin",
+ "written": "12/09/2026",
+ "script": "Tools/blender_hd/rack_parts_kit_hd.py",
+ "frame": "metres, the site frame (x right, y up, z toward the viewer of the rack's front); the GLBs are +Y up and hold these numbers: place each at the rack's root, no offset",
+ "source": {
+  "accel": "rubin",
+  "explode": "C:/Users/reedo/projects/if_unreal_59/SourceArt/hd/explode-rack-rubin.glb",
+  "explode_triangles": 7017129,
+  "hd_triangles": 7017129
+ },
+ "take_apart_moves_m": {
+  "frame": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "trays": [
+   0.0,
+   0.0,
+   0.55
+  ]
+ },
+ "files": {
+  "rack-parts-frame-rubin.glb": {
+   "take_apart_group": "frame",
+   "triangles": 74584,
+   "triangles_per_material": {
+    "Loop coupler sleeve": 768,
+    "Loop coupler steel": 1968,
+    "Loop ferrule steel": 3072,
+    "Loop hanger rod": 768,
+    "Loop hose braid": 2936,
+    "Loop pipe steel": 1536,
+    "Loop strut zinc": 8688,
+    "Loop valve body": 5048,
+    "Loop valve lever": 88,
+    "Parts clamp steel": 1648,
+    "Parts enclosure coat": 1712,
+    "Parts enclosure door": 896,
+    "Parts gasket rubber": 896,
+    "Parts gland nickel": 920,
+    "Parts handle black": 1520,
+    "Parts label plate": 908,
+    "Parts lamp bezel": 1432,
+    "Parts lamp white": 864,
+    "Parts LED green": 284,
+    "Parts panel coat": 14848,
+    "Parts panel fastener": 6380,
+    "Parts panel vent": 120,
+    "Parts PSU cavity": 408,
+    "Parts screw zinc": 16876
+   },
+   "bounds_min": [
+    -2.2,
+    0.328,
+    -0.59
+   ],
+   "bounds_max": [
+    1.0,
+    3.8,
+    0.406
+   ]
+  },
+  "rack-parts-trays-rubin.glb": {
+   "take_apart_group": "trays",
+   "triangles": 292680,
+   "triangles_per_material": {
+    "Parts contact gold": 2816,
+    "Parts handle steel": 20120,
+    "Parts label plate": 4592,
+    "Parts lamp bezel": 15540,
+    "Parts latch green": 7104,
+    "Parts LED amber": 3976,
+    "Parts LED green": 7952,
+    "Parts port black": 96,
+    "Parts PSU cavity": 336,
+    "Parts PSU face": 15224,
+    "Parts PSU fan": 17640,
+    "Parts PSU grille": 170520,
+    "Parts screw zinc": 25004,
+    "Parts shelf zinc": 1760
+   },
+   "bounds_min": [
+    -0.222,
+    0.20613,
+    0.4828
+   ],
+   "bounds_max": [
+    0.222,
+    2.0261,
+    0.5126
+   ]
+  }
+ },
+ "triangles": 367264,
+ "budget": 600000,
+ "materials": {
+  "Parts PSU face": {
+   "base_color_linear": [
+    0.06,
+    0.064,
+    0.07
+   ],
+   "metallic": 0.0,
+   "roughness": 0.52,
+   "finish": "Grain",
+   "emissive_linear": null,
+   "is": "power module face: dark grey powder coat on sheet steel"
+  },
+  "Parts PSU grille": {
+   "base_color_linear": [
+    0.022,
+    0.023,
+    0.026
+   ],
+   "metallic": 0.6,
+   "roughness": 0.48,
+   "finish": "none",
+   "emissive_linear": null,
+   "is": "punched honeycomb grille, black oxide"
+  },
+  "Parts PSU cavity": {
+   "base_color_linear": [
+    0.004,
+    0.004,
+    0.005
+   ],
+   "metallic": 0.0,
+   "roughness": 0.9,
+   "finish": "none",
+   "emissive_linear": null,
+   "is": "the dark inside of a module behind its grille and slots"
+  },
+  "Parts PSU fan": {
+   "base_color_linear": [
+    0.016,
+    0.016,
+    0.018
+   ],
+   "metallic": 0.0,
+   "roughness": 0.42,
+   "finish": "none",
+   "emissive_linear": null,
+   "is": "fan frame, hub and blades, black polymer"
+  },
+  "Parts shelf zinc": {
+   "base_color_linear": [
+    0.27,
+    0.28,
+    0.29
+   ],
+   "metallic": 0.9,
+   "roughness": 0.46,
+   "finish": "Blast",
+   "emissive_linear": null,
+   "is": "shelf cage edges and dividers: zinc-plated sheet steel, dull"
+  },
+  "Parts handle steel": {
+   "base_color_linear": [
+    0.36,
+    0.37,
+    0.38
+   ],
+   "metallic": 1.0,
+   "roughness": 0.34,
+   "finish": "Brushed",
+   "emissive_linear": null,
+   "is": "pull handles: stainless round bar"
+  },
+  "Parts latch green": {
+   "base_color_linear": [
+    0.02,
+    0.2,
+    0.095
+   ],
+   "metallic": 0.0,
+   "roughness": 0.5,
+   "finish": "Grain",
+   "emissive_linear": null,
+   "is": "release levers and touch points: green polymer"
+  },
+  "Parts screw zinc": {
+   "base_color_linear": [
+    0.33,
+    0.34,
+    0.35
+   ],
+   "metallic": 1.0,
+   "roughness": 0.38,
+   "finish": "Machined",
+   "emissive_linear": null,
+   "is": "screw heads, rivets, hinge pins: zinc-plated steel"
+  },
+  "Parts LED green": {
+   "base_color_linear": [
+    0.05,
+    0.6,
+    0.12
+   ],
+   "metallic": 0.0,
+   "roughness": 0.35,
+   "finish": "none",
+   "emissive_linear": [
+    0.1,
+    1.0,
+    0.22
+   ],
+   "is": "status light pipe, lit green"
+  },
+  "Parts LED amber": {
+   "base_color_linear": [
+    0.2,
+    0.11,
+    0.02
+   ],
+   "metallic": 0.0,
+   "roughness": 0.35,
+   "finish": "none",
+   "emissive_linear": null,
+   "is": "fault light pipe, amber, not lit"
+  },
+  "Parts lamp bezel": {
+   "base_color_linear": [
+    0.03,
+    0.031,
+    0.034
+   ],
+   "metallic": 0.3,
+   "roughness": 0.4,
+   "finish": "none",
+   "emissive_linear": null,
+   "is": "bezel rings round light pipes and lamps"
+  },
+  "Parts port black": {
+   "base_color_linear": [
+    0.012,
+    0.012,
+    0.014
+   ],
+   "metallic": 0.0,
+   "roughness": 0.6,
+   "finish": "none",
+   "emissive_linear": null,
+   "is": "the inside of a network jack"
+  },
+  "Parts contact gold": {
+   "base_color_linear": [
+    0.75,
+    0.53,
+    0.19
+   ],
+   "metallic": 1.0,
+   "roughness": 0.3,
+   "finish": "none",
+   "emissive_linear": null,
+   "is": "jack contacts"
+  },
+  "Parts label plate": {
+   "base_color_linear": [
+    0.3,
+    0.31,
+    0.32
+   ],
+   "metallic": 0.8,
+   "roughness": 0.42,
+   "finish": "Brushed",
+   "emissive_linear": null,
+   "is": "blank rating plates: brushed aluminium, no print"
+  },
+  "Parts enclosure coat": {
+   "base_color_linear": [
+    0.15,
+    0.168,
+    0.19
+   ],
+   "metallic": 0.2,
+   "roughness": 0.55,
+   "finish": "Grain",
+   "emissive_linear": null,
+   "is": "tap-off enclosure body: powder-coated steel, the rack feed's own blue-grey"
+  },
+  "Parts enclosure door": {
+   "base_color_linear": [
+    0.19,
+    0.208,
+    0.232
+   ],
+   "metallic": 0.2,
+   "roughness": 0.52,
+   "finish": "Grain",
+   "emissive_linear": null,
+   "is": "tap-off door: the same coat, one step lighter"
+  },
+  "Parts gasket rubber": {
+   "base_color_linear": [
+    0.012,
+    0.012,
+    0.013
+   ],
+   "metallic": 0.0,
+   "roughness": 0.88,
+   "finish": "none",
+   "emissive_linear": null,
+   "is": "door seals, the collar under the busway, feet"
+  },
+  "Parts handle black": {
+   "base_color_linear": [
+    0.02,
+    0.02,
+    0.022
+   ],
+   "metallic": 0.0,
+   "roughness": 0.45,
+   "finish": "Grain",
+   "emissive_linear": null,
+   "is": "disconnect handle and latch knobs: black polymer"
+  },
+  "Parts lamp white": {
+   "base_color_linear": [
+    0.55,
+    0.56,
+    0.52
+   ],
+   "metallic": 0.0,
+   "roughness": 0.3,
+   "finish": "none",
+   "emissive_linear": [
+    1.0,
+    0.92,
+    0.72
+   ],
+   "is": "phase lamps, lit warm white"
+  },
+  "Parts gland nickel": {
+   "base_color_linear": [
+    0.5,
+    0.48,
+    0.44
+   ],
+   "metallic": 1.0,
+   "roughness": 0.32,
+   "finish": "Machined",
+   "emissive_linear": null,
+   "is": "gland plate ring and locknut: nickel-plated brass"
+  },
+  "Parts clamp steel": {
+   "base_color_linear": [
+    0.3,
+    0.31,
+    0.32
+   ],
+   "metallic": 1.0,
+   "roughness": 0.44,
+   "finish": "Blast",
+   "emissive_linear": null,
+   "is": "busway clamp arms, mast flange: zinc-plated steel"
+  },
+  "Loop coupler steel": {
+   "base_color_linear": [
+    0.42,
+    0.43,
+    0.44
+   ],
+   "metallic": 1.0,
+   "roughness": 0.36,
+   "finish": "Machined",
+   "emissive_linear": null,
+   "is": "quick-disconnect coupler bodies: stainless"
+  },
+  "Loop coupler sleeve": {
+   "base_color_linear": [
+    0.2,
+    0.21,
+    0.22
+   ],
+   "metallic": 1.0,
+   "roughness": 0.5,
+   "finish": "Machined",
+   "emissive_linear": null,
+   "is": "coupler release sleeves: knurled, darker"
+  },
+  "Loop hose braid": {
+   "base_color_linear": [
+    0.34,
+    0.35,
+    0.36
+   ],
+   "metallic": 1.0,
+   "roughness": 0.48,
+   "finish": "Brushed",
+   "emissive_linear": null,
+   "is": "coolant drop hoses: stainless braid (neutral steel, Reed's rule of 11/14/2026)"
+  },
+  "Loop ferrule steel": {
+   "base_color_linear": [
+    0.4,
+    0.41,
+    0.42
+   ],
+   "metallic": 1.0,
+   "roughness": 0.34,
+   "finish": "Machined",
+   "emissive_linear": null,
+   "is": "crimp ferrules and hose ends"
+  },
+  "Loop pipe steel": {
+   "base_color_linear": [
+    0.36,
+    0.37,
+    0.38
+   ],
+   "metallic": 1.0,
+   "roughness": 0.42,
+   "finish": "Brushed",
+   "emissive_linear": null,
+   "is": "overhead supply and return pipes: stainless (neutral steel)"
+  },
+  "Loop valve body": {
+   "base_color_linear": [
+    0.38,
+    0.38,
+    0.39
+   ],
+   "metallic": 1.0,
+   "roughness": 0.4,
+   "finish": "Blast",
+   "emissive_linear": null,
+   "is": "isolation valve bodies and pipe couplings: cast stainless"
+  },
+  "Loop valve lever": {
+   "base_color_linear": [
+    0.03,
+    0.031,
+    0.034
+   ],
+   "metallic": 0.0,
+   "roughness": 0.55,
+   "finish": "Grain",
+   "emissive_linear": null,
+   "is": "valve lever grips: dark sleeve"
+  },
+  "Loop strut zinc": {
+   "base_color_linear": [
+    0.29,
+    0.3,
+    0.31
+   ],
+   "metallic": 0.9,
+   "roughness": 0.48,
+   "finish": "Blast",
+   "emissive_linear": null,
+   "is": "pipe hangers: strut channel and clamps, zinc"
+  },
+  "Loop hanger rod": {
+   "base_color_linear": [
+    0.26,
+    0.27,
+    0.28
+   ],
+   "metallic": 1.0,
+   "roughness": 0.46,
+   "finish": "none",
+   "emissive_linear": null,
+   "is": "hanger rods"
+  },
+  "Parts panel coat": {
+   "base_color_linear": [
+    0.105,
+    0.13,
+    0.16
+   ],
+   "metallic": 0.3,
+   "roughness": 0.5,
+   "finish": "Grain",
+   "emissive_linear": null,
+   "is": "side panel dress: the cabinet's blue-grey coat"
+  },
+  "Parts panel vent": {
+   "base_color_linear": [
+    0.01,
+    0.011,
+    0.013
+   ],
+   "metallic": 0.0,
+   "roughness": 0.85,
+   "finish": "none",
+   "emissive_linear": null,
+   "is": "the dark behind the side panel's vent slots"
+  },
+  "Parts panel fastener": {
+   "base_color_linear": [
+    0.33,
+    0.34,
+    0.35
+   ],
+   "metallic": 1.0,
+   "roughness": 0.36,
+   "finish": "Machined",
+   "emissive_linear": null,
+   "is": "side panel fasteners and lift handles"
+  }
+ },
+ "chosen_dimensions_m": {
+  "shelf": {
+   "back_air": 0.0002,
+   "nose": 0.0106,
+   "lip": 0.0012,
+   "reveal": 0.0005,
+   "margin": 0.0045,
+   "handle_zone": 0.026,
+   "handle_proud": 0.017,
+   "handle_r": 0.0022,
+   "handle_bend": 0.005,
+   "hex_pitch": 0.005,
+   "hex_flats": 0.004,
+   "hex_pitch_small": 0.0038,
+   "hex_flats_small": 0.003,
+   "grille_sheet": 0.001,
+   "grille_back": 0.0022,
+   "controller_min": 0.02
+  },
+  "tap_off": {
+   "wall": 0.0015,
+   "air": 0.0015,
+   "door_air": 0.004,
+   "door_sheet": 0.0018,
+   "reveal": 0.0012,
+   "seam": 0.001,
+   "big": 0.006,
+   "mast_air": 0.002,
+   "mast_wall": 0.002,
+   "arm_w": 0.036,
+   "arm_t": 0.004,
+   "arm_up": 0.05,
+   "gland_plate": 0.074
+  },
+  "loop": {
+   "pipe_r": 0.03015,
+   "pipe_y_over_coupler": 0.405,
+   "pipe_z_off": 0.05,
+   "valve_drop": 0.118,
+   "hanger_x": [
+    -1.7,
+    -0.85,
+    0.0,
+    0.75
+   ],
+   "rod_r": 0.005,
+   "strut": 0.041,
+   "rod_z_out": 0.058
+  },
+  "side_cover": {
+   "vent_h": 0.15,
+   "vent_sheet": 0.0014,
+   "slot": [
+    0.056,
+    0.005
+   ],
+   "slot_pitch": [
+    0.068,
+    0.0105
+   ],
+   "seam_y_frac": 0.5
+  }
+ },
+ "checks": {
+  "deepest_into_existing_mm": 0.1,
+  "take_apart": {
+   "frame": {
+    "steps": 8,
+    "crossings_over_0.3_mm": {},
+    "enclosed_stand_in_that_leaves": {
+     "top": 398
+    }
+   },
+   "trays": {
+    "steps": 8,
+    "crossings_over_0.3_mm": {},
+    "enclosed_stand_in_that_leaves": {}
+   }
+  },
+  "round_parts": {
+   "features": 892,
+   "fewest_sides": 24
+  }
+ },
+ "notes": [
+  "take-apart: 398 triangles of the site's detail in group \"top\" are enclosed by a kit piece in file \"frame\" and pass through it when the rack is taken apart (the site moves that detail; the enclosure moves as group \"frame\")"
+ ],
+ "failures": [],
+ "pieces": {
+  "shelf 0 cage": {
+   "what": "the shelf chassis's front edge: top and bottom lips, end walls, a divider between modules",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 0 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      0.20613,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      0.33393,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "existing",
+   "triangles": 440,
+   "triangles_per_material": {
+    "Parts shelf zinc": 440
+   },
+   "bounds_min": [
+    -0.222,
+    0.20613,
+    0.4828
+   ],
+   "bounds_max": [
+    0.222,
+    0.33393,
+    0.4922
+   ],
+   "measured": {
+    "shelf_x": [
+     -0.222,
+     0.222
+    ],
+    "shelf_y": [
+     0.20613,
+     0.33393
+    ],
+    "built_over_y": [
+     0.20613,
+     0.33393
+    ],
+    "z_face": 0.46505,
+    "bezel_front_z": 0.4826,
+    "site_panels_x": [
+     [
+      -0.18004,
+      -0.1259
+     ],
+     [
+      -0.11215,
+      -0.05801
+     ],
+     [
+      -0.04426,
+      0.00988
+     ],
+     [
+      0.02363,
+      0.07777
+     ],
+     [
+      0.09152,
+      0.14566
+     ],
+     [
+      0.15941,
+      0.21355
+     ]
+    ],
+    "site_panels_taken_from_shelf": null,
+    "module_pitch": 0.06789,
+    "blocked_by": []
+   },
+   "chosen": {
+    "sheet_mm": 1.2,
+    "depth_mm": 9.4
+   },
+   "show_on_layers": "as the power shelves",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.273
+   }
+  },
+  "shelf 0 module 0": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 0 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      0.20613,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      0.33393,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 0 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    -0.18672,
+    0.20733,
+    0.4828
+   ],
+   "bounds_max": [
+    -0.11922,
+    0.33273,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     -0.18691,
+     -0.11902
+    ],
+    "over_site_panel_x": [
+     -0.18004,
+     -0.1259
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.002
+   }
+  },
+  "shelf 0 module 1": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 0 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      0.20613,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      0.33393,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 0 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    -0.11883,
+    0.20733,
+    0.4828
+   ],
+   "bounds_max": [
+    -0.05133,
+    0.33273,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     -0.11902,
+     -0.05113
+    ],
+    "over_site_panel_x": [
+     -0.11215,
+     -0.05801
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.002
+   }
+  },
+  "shelf 0 module 2": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 0 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      0.20613,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      0.33393,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 0 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    -0.05094,
+    0.20733,
+    0.4828
+   ],
+   "bounds_max": [
+    0.01656,
+    0.33273,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     -0.05113,
+     0.01676
+    ],
+    "over_site_panel_x": [
+     -0.04426,
+     0.00988
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.001
+   }
+  },
+  "shelf 0 module 3": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 0 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      0.20613,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      0.33393,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 0 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    0.01695,
+    0.20733,
+    0.4828
+   ],
+   "bounds_max": [
+    0.08445,
+    0.33273,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     0.01676,
+     0.08465
+    ],
+    "over_site_panel_x": [
+     0.02363,
+     0.07777
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.005
+   }
+  },
+  "shelf 0 module 4": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 0 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      0.20613,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      0.33393,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 0 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    0.08484,
+    0.20733,
+    0.4828
+   ],
+   "bounds_max": [
+    0.15234,
+    0.33273,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     0.08465,
+     0.15254
+    ],
+    "over_site_panel_x": [
+     0.09152,
+     0.14566
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.001
+   }
+  },
+  "shelf 0 module 5": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 0 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      0.20613,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      0.33393,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 0 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    0.15273,
+    0.20733,
+    0.4828
+   ],
+   "bounds_max": [
+    0.22023,
+    0.33273,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     0.15254,
+     0.22043
+    ],
+    "over_site_panel_x": [
+     0.15941,
+     0.21355
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.0
+   }
+  },
+  "shelf 0 controller": {
+   "what": "the shelf controller's face in the strip beside the modules: network jacks, status lights, captive screw",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 0 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      0.20613,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      0.33393,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 0 cage",
+   "triangles": 3004,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts port black": 24,
+    "Parts contact gold": 704,
+    "Parts PSU face": 668,
+    "Parts lamp bezel": 420,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164,
+    "Parts screw zinc": 140,
+    "Parts handle steel": 446
+   },
+   "bounds_min": [
+    -0.2208,
+    0.20733,
+    0.4828
+   ],
+   "bounds_max": [
+    -0.18741,
+    0.33273,
+    0.5006
+   ],
+   "measured": {},
+   "chosen": {
+    "representative": "no public drawing; a generic shelf management module"
+   },
+   "show_on_layers": "as the power shelves",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.0
+   }
+  },
+  "shelf 1 cage": {
+   "what": "the shelf chassis's front edge: top and bottom lips, end walls, a divider between modules",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 1 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      0.33947,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      0.46727,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "existing",
+   "triangles": 440,
+   "triangles_per_material": {
+    "Parts shelf zinc": 440
+   },
+   "bounds_min": [
+    -0.222,
+    0.33947,
+    0.4828
+   ],
+   "bounds_max": [
+    0.222,
+    0.46727,
+    0.4922
+   ],
+   "measured": {
+    "shelf_x": [
+     -0.222,
+     0.222
+    ],
+    "shelf_y": [
+     0.33947,
+     0.46727
+    ],
+    "built_over_y": [
+     0.33947,
+     0.46727
+    ],
+    "z_face": 0.46505,
+    "bezel_front_z": 0.4826,
+    "site_panels_x": [
+     [
+      -0.18004,
+      -0.1259
+     ],
+     [
+      -0.11215,
+      -0.05801
+     ],
+     [
+      -0.04426,
+      0.00988
+     ],
+     [
+      0.02363,
+      0.07777
+     ],
+     [
+      0.09152,
+      0.14566
+     ],
+     [
+      0.15941,
+      0.21355
+     ]
+    ],
+    "site_panels_taken_from_shelf": null,
+    "module_pitch": 0.06789,
+    "blocked_by": []
+   },
+   "chosen": {
+    "sheet_mm": 1.2,
+    "depth_mm": 9.4
+   },
+   "show_on_layers": "as the power shelves",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.273
+   }
+  },
+  "shelf 1 module 0": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 1 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      0.33947,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      0.46727,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 1 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    -0.18672,
+    0.34067,
+    0.4828
+   ],
+   "bounds_max": [
+    -0.11922,
+    0.46608,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     -0.18691,
+     -0.11902
+    ],
+    "over_site_panel_x": [
+     -0.18004,
+     -0.1259
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.002
+   }
+  },
+  "shelf 1 module 1": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 1 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      0.33947,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      0.46727,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 1 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    -0.11883,
+    0.34067,
+    0.4828
+   ],
+   "bounds_max": [
+    -0.05133,
+    0.46608,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     -0.11902,
+     -0.05113
+    ],
+    "over_site_panel_x": [
+     -0.11215,
+     -0.05801
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.002
+   }
+  },
+  "shelf 1 module 2": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 1 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      0.33947,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      0.46727,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 1 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    -0.05094,
+    0.34067,
+    0.4828
+   ],
+   "bounds_max": [
+    0.01656,
+    0.46608,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     -0.05113,
+     0.01676
+    ],
+    "over_site_panel_x": [
+     -0.04426,
+     0.00988
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.001
+   }
+  },
+  "shelf 1 module 3": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 1 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      0.33947,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      0.46727,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 1 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    0.01695,
+    0.34067,
+    0.4828
+   ],
+   "bounds_max": [
+    0.08445,
+    0.46608,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     0.01676,
+     0.08465
+    ],
+    "over_site_panel_x": [
+     0.02363,
+     0.07777
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.005
+   }
+  },
+  "shelf 1 module 4": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 1 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      0.33947,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      0.46727,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 1 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    0.08484,
+    0.34067,
+    0.4828
+   ],
+   "bounds_max": [
+    0.15234,
+    0.46608,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     0.08465,
+     0.15254
+    ],
+    "over_site_panel_x": [
+     0.09152,
+     0.14566
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.001
+   }
+  },
+  "shelf 1 module 5": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 1 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      0.33947,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      0.46727,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 1 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    0.15273,
+    0.34067,
+    0.4828
+   ],
+   "bounds_max": [
+    0.22023,
+    0.46608,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     0.15254,
+     0.22043
+    ],
+    "over_site_panel_x": [
+     0.15941,
+     0.21355
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.0
+   }
+  },
+  "shelf 1 controller": {
+   "what": "the shelf controller's face in the strip beside the modules: network jacks, status lights, captive screw",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 1 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      0.33947,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      0.46727,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 1 cage",
+   "triangles": 3004,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts port black": 24,
+    "Parts contact gold": 704,
+    "Parts PSU face": 668,
+    "Parts lamp bezel": 420,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164,
+    "Parts screw zinc": 140,
+    "Parts handle steel": 446
+   },
+   "bounds_min": [
+    -0.2208,
+    0.34067,
+    0.4828
+   ],
+   "bounds_max": [
+    -0.18741,
+    0.46608,
+    0.5006
+   ],
+   "measured": {},
+   "chosen": {
+    "representative": "no public drawing; a generic shelf management module"
+   },
+   "show_on_layers": "as the power shelves",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.003
+   }
+  },
+  "shelf 2 cage": {
+   "what": "the shelf chassis's front edge: top and bottom lips, end walls, a divider between modules",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 2 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      1.82855,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      1.95635,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "existing",
+   "triangles": 440,
+   "triangles_per_material": {
+    "Parts shelf zinc": 440
+   },
+   "bounds_min": [
+    -0.222,
+    1.82855,
+    0.4828
+   ],
+   "bounds_max": [
+    0.222,
+    1.95635,
+    0.4922
+   ],
+   "measured": {
+    "shelf_x": [
+     -0.222,
+     0.222
+    ],
+    "shelf_y": [
+     1.82855,
+     1.95635
+    ],
+    "built_over_y": [
+     1.82855,
+     1.95635
+    ],
+    "z_face": 0.46505,
+    "bezel_front_z": 0.4826,
+    "site_panels_x": [
+     [
+      -0.18004,
+      -0.1259
+     ],
+     [
+      -0.11215,
+      -0.05801
+     ],
+     [
+      -0.04426,
+      0.00988
+     ],
+     [
+      0.02363,
+      0.07777
+     ],
+     [
+      0.09152,
+      0.14566
+     ],
+     [
+      0.15941,
+      0.21355
+     ]
+    ],
+    "site_panels_taken_from_shelf": null,
+    "module_pitch": 0.06789,
+    "blocked_by": []
+   },
+   "chosen": {
+    "sheet_mm": 1.2,
+    "depth_mm": 9.4
+   },
+   "show_on_layers": "as the power shelves",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.273
+   }
+  },
+  "shelf 2 module 0": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 2 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      1.82855,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      1.95635,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 2 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    -0.18672,
+    1.82975,
+    0.4828
+   ],
+   "bounds_max": [
+    -0.11922,
+    1.95515,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     -0.18691,
+     -0.11902
+    ],
+    "over_site_panel_x": [
+     -0.18004,
+     -0.1259
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.002
+   }
+  },
+  "shelf 2 module 1": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 2 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      1.82855,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      1.95635,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 2 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    -0.11883,
+    1.82975,
+    0.4828
+   ],
+   "bounds_max": [
+    -0.05133,
+    1.95515,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     -0.11902,
+     -0.05113
+    ],
+    "over_site_panel_x": [
+     -0.11215,
+     -0.05801
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.002
+   }
+  },
+  "shelf 2 module 2": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 2 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      1.82855,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      1.95635,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 2 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    -0.05094,
+    1.82975,
+    0.4828
+   ],
+   "bounds_max": [
+    0.01656,
+    1.95515,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     -0.05113,
+     0.01676
+    ],
+    "over_site_panel_x": [
+     -0.04426,
+     0.00988
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.001
+   }
+  },
+  "shelf 2 module 3": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 2 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      1.82855,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      1.95635,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 2 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    0.01695,
+    1.82975,
+    0.4828
+   ],
+   "bounds_max": [
+    0.08445,
+    1.95515,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     0.01676,
+     0.08465
+    ],
+    "over_site_panel_x": [
+     0.02363,
+     0.07777
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.004
+   }
+  },
+  "shelf 2 module 4": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 2 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      1.82855,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      1.95635,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 2 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    0.08484,
+    1.82975,
+    0.4828
+   ],
+   "bounds_max": [
+    0.15234,
+    1.95515,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     0.08465,
+     0.15254
+    ],
+    "over_site_panel_x": [
+     0.09152,
+     0.14566
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.001
+   }
+  },
+  "shelf 2 module 5": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 2 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      1.82855,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      1.95635,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 2 cage",
+   "triangles": 11730,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 1090,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    0.15273,
+    1.82975,
+    0.4828
+   ],
+   "bounds_max": [
+    0.22023,
+    1.95515,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     0.15254,
+     0.22043
+    ],
+    "over_site_panel_x": [
+     0.15941,
+     0.21355
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     125.4
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.0
+   }
+  },
+  "shelf 2 controller": {
+   "what": "the shelf controller's face in the strip beside the modules: network jacks, status lights, captive screw",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 2 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      1.82855,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      1.95635,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 2 cage",
+   "triangles": 3004,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts port black": 24,
+    "Parts contact gold": 704,
+    "Parts PSU face": 668,
+    "Parts lamp bezel": 420,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164,
+    "Parts screw zinc": 140,
+    "Parts handle steel": 446
+   },
+   "bounds_min": [
+    -0.2208,
+    1.82975,
+    0.4828
+   ],
+   "bounds_max": [
+    -0.18741,
+    1.95515,
+    0.5006
+   ],
+   "measured": {},
+   "chosen": {
+    "representative": "no public drawing; a generic shelf management module"
+   },
+   "show_on_layers": "as the power shelves",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.0
+   }
+  },
+  "shelf 3 cage": {
+   "what": "the shelf chassis's front edge: top and bottom lips, end walls, a divider between modules",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 3 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      1.9619,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      2.0897,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "existing",
+   "triangles": 440,
+   "triangles_per_material": {
+    "Parts shelf zinc": 440
+   },
+   "bounds_min": [
+    -0.222,
+    1.9619,
+    0.4828
+   ],
+   "bounds_max": [
+    0.222,
+    2.0261,
+    0.4922
+   ],
+   "measured": {
+    "shelf_x": [
+     -0.222,
+     0.222
+    ],
+    "shelf_y": [
+     1.9619,
+     2.0897
+    ],
+    "built_over_y": [
+     1.9619,
+     2.0261
+    ],
+    "z_face": 0.46505,
+    "bezel_front_z": 0.4826,
+    "site_panels_x": [
+     [
+      -0.18004,
+      -0.1259
+     ],
+     [
+      -0.11215,
+      -0.05801
+     ],
+     [
+      -0.04426,
+      0.00988
+     ],
+     [
+      0.02363,
+      0.07777
+     ],
+     [
+      0.09152,
+      0.14566
+     ],
+     [
+      0.15941,
+      0.21355
+     ]
+    ],
+    "site_panels_taken_from_shelf": 2,
+    "module_pitch": 0.06789,
+    "blocked_by": [
+     [
+      2.0266,
+      2.06945,
+      "Physical 4.004",
+      "trays"
+     ],
+     [
+      2.02853,
+      2.06752,
+      "Hero bead blasted titanium",
+      "trays"
+     ],
+     [
+      2.02994,
+      2.04049,
+      "Management patch lead",
+      "cables"
+     ],
+     [
+      2.02994,
+      2.04069,
+      "Management patch lead",
+      "cables"
+     ],
+     [
+      2.02994,
+      2.04073,
+      "Management patch lead",
+      "cables"
+     ],
+     [
+      2.07092,
+      2.0897,
+      "Brush-strip cable manager",
+      "cables"
+     ],
+     [
+      2.07105,
+      2.0897,
+      "Physical 4.004",
+      "trays"
+     ],
+     [
+      2.07439,
+      2.08494,
+      "Management patch lead",
+      "cables"
+     ],
+     [
+      2.07439,
+      2.08514,
+      "Management patch lead",
+      "cables"
+     ],
+     [
+      2.07439,
+      2.08518,
+      "Management patch lead",
+      "cables"
+     ]
+    ]
+   },
+   "chosen": {
+    "sheet_mm": 1.2,
+    "depth_mm": 9.4
+   },
+   "show_on_layers": "as the power shelves",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.273
+   }
+  },
+  "shelf 3 module 0": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 3 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      1.9619,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      2.0897,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 3 cage",
+   "triangles": 11294,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 280,
+    "Parts PSU grille": 6700,
+    "Parts PSU fan": 1176,
+    "Parts lamp bezel": 672,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 804,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    -0.18641,
+    1.9631,
+    0.4828
+   ],
+   "bounds_max": [
+    -0.11952,
+    2.0249,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     -0.18691,
+     -0.11902
+    ],
+    "over_site_panel_x": [
+     -0.18004,
+     -0.1259
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     61.8
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.002
+   }
+  },
+  "shelf 3 module 1": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 3 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      1.9619,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      2.0897,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 3 cage",
+   "triangles": 11294,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 280,
+    "Parts PSU grille": 6700,
+    "Parts PSU fan": 1176,
+    "Parts lamp bezel": 672,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 804,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    -0.11852,
+    1.9631,
+    0.4828
+   ],
+   "bounds_max": [
+    -0.05163,
+    2.0249,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     -0.11902,
+     -0.05113
+    ],
+    "over_site_panel_x": [
+     -0.11215,
+     -0.05801
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     61.8
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.002
+   }
+  },
+  "shelf 3 module 2": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 3 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      1.9619,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      2.0897,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 3 cage",
+   "triangles": 11294,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 280,
+    "Parts PSU grille": 6700,
+    "Parts PSU fan": 1176,
+    "Parts lamp bezel": 672,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 804,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    -0.05063,
+    1.9631,
+    0.4828
+   ],
+   "bounds_max": [
+    0.01626,
+    2.0249,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     -0.05113,
+     0.01676
+    ],
+    "over_site_panel_x": [
+     -0.04426,
+     0.00988
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     61.8
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.001
+   }
+  },
+  "shelf 3 module 3": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 3 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      1.9619,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      2.0897,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 3 cage",
+   "triangles": 11294,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 280,
+    "Parts PSU grille": 6700,
+    "Parts PSU fan": 1176,
+    "Parts lamp bezel": 672,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 804,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    0.01726,
+    1.9631,
+    0.4828
+   ],
+   "bounds_max": [
+    0.08415,
+    2.0249,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     0.01676,
+     0.08465
+    ],
+    "over_site_panel_x": [
+     0.02363,
+     0.07777
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     61.8
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.004
+   }
+  },
+  "shelf 3 module 4": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 3 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      1.9619,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      2.0897,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 3 cage",
+   "triangles": 11294,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 280,
+    "Parts PSU grille": 6700,
+    "Parts PSU fan": 1176,
+    "Parts lamp bezel": 672,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 804,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    0.08515,
+    1.9631,
+    0.4828
+   ],
+   "bounds_max": [
+    0.15204,
+    2.0249,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     0.08465,
+     0.15254
+    ],
+    "over_site_panel_x": [
+     0.09152,
+     0.14566
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     61.8
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.001
+   }
+  },
+  "shelf 3 module 5": {
+   "what": "a hot-swap power module's face: honeycomb grille over a fan, pull handle, green release lever, status lights",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 3 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      1.9619,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      2.0897,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 3 cage",
+   "triangles": 11294,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts PSU face": 280,
+    "Parts PSU grille": 6700,
+    "Parts PSU fan": 1176,
+    "Parts lamp bezel": 672,
+    "Parts handle steel": 764,
+    "Parts screw zinc": 804,
+    "Parts latch green": 296,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    0.15304,
+    1.9631,
+    0.4828
+   ],
+   "bounds_max": [
+    0.21993,
+    2.0249,
+    0.5126
+   ],
+   "measured": {
+    "cell_x": [
+     0.15254,
+     0.22043
+    ],
+    "over_site_panel_x": [
+     0.15941,
+     0.21355
+    ]
+   },
+   "chosen": {
+    "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
+    "cell_mm": [
+     66.89,
+     61.8
+    ]
+   },
+   "show_on_layers": "as the power shelves",
+   "riders": "the green and amber light pipes are their own materials (the green is emissive)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.0
+   }
+  },
+  "shelf 3 controller": {
+   "what": "the shelf controller's face in the strip beside the modules: network jacks, status lights, captive screw",
+   "take_apart_group": "trays",
+   "file": "rack-parts-trays-rubin.glb",
+   "covers": [
+    {
+     "what": "power shelf 3 front: the bezel's perforated sheets, bars and handles (6 sheets)",
+     "lo": [
+      -0.222,
+      1.9619,
+      0.46505
+     ],
+     "hi": [
+      0.222,
+      2.0897,
+      0.4826
+     ]
+    }
+   ],
+   "carried_by": "shelf 3 cage",
+   "triangles": 3004,
+   "triangles_per_material": {
+    "Parts PSU cavity": 12,
+    "Parts port black": 24,
+    "Parts contact gold": 704,
+    "Parts PSU face": 668,
+    "Parts lamp bezel": 420,
+    "Parts LED green": 284,
+    "Parts LED amber": 142,
+    "Parts label plate": 164,
+    "Parts screw zinc": 140,
+    "Parts handle steel": 446
+   },
+   "bounds_min": [
+    -0.2208,
+    1.9631,
+    0.4828
+   ],
+   "bounds_max": [
+    -0.18741,
+    2.0249,
+    0.5006
+   ],
+   "measured": {},
+   "chosen": {
+    "representative": "no public drawing; a generic shelf management module"
+   },
+   "show_on_layers": "as the power shelves",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.003
+   }
+  },
+  "tap-off 0 enclosure": {
+   "what": "busway tap-off unit: sheet-steel enclosure round the site's box, a hinged door with seal, two hinges, two quarter-turn latches, a rotary disconnect handle, three phase lamps, a blank rating plate, pressed louvres",
+   "take_apart_group": "frame",
+   "file": "rack-parts-frame-rubin.glb",
+   "covers": [
+    {
+     "what": "the site's tap-off box with its breakers, vents, screws, hasp and label",
+     "lo": [
+      -0.2225,
+      2.88,
+      -0.325
+     ],
+     "hi": [
+      -0.017,
+      3.08,
+      -0.159
+     ]
+    }
+   ],
+   "carried_by": "existing",
+   "triangles": 11090,
+   "triangles_per_material": {
+    "Parts enclosure coat": 856,
+    "Parts gasket rubber": 448,
+    "Parts enclosure door": 448,
+    "Parts clamp steel": 824,
+    "Parts screw zinc": 5428,
+    "Parts handle black": 760,
+    "Parts label plate": 372,
+    "Parts lamp bezel": 716,
+    "Parts lamp white": 432,
+    "Parts PSU cavity": 204,
+    "Parts LED green": 142,
+    "Parts gland nickel": 460
+   },
+   "bounds_min": [
+    -0.2335,
+    2.868,
+    -0.3366
+   ],
+   "bounds_max": [
+    -0.0049,
+    3.19,
+    -0.1258
+   ],
+   "measured": {
+    "box_lo": [
+     -0.22,
+     2.88,
+     -0.325
+    ],
+    "box_hi": [
+     -0.02,
+     3.08,
+     -0.175
+    ],
+    "front": "z+",
+    "site_detail_stands_out_m": {
+     "x-": 0.0025,
+     "x+": 0.003,
+     "z-": 0.0,
+     "z+": 0.016
+    },
+    "site_detail_groups": [
+     "frame",
+     "top"
+    ],
+    "box_group": [
+     "frame"
+    ],
+    "side_parts": [
+     {
+      "side": "x+",
+      "lo": [
+       -0.02,
+       2.902,
+       -0.303
+      ],
+      "hi": [
+       -0.008,
+       2.918,
+       -0.287
+      ],
+      "material": "Tap-off powder-coated steel",
+      "group": "frame"
+     }
+    ],
+    "cord_grip": {
+     "x": -0.12,
+     "z": -0.25,
+     "r": 0.02,
+     "y": [
+      2.847,
+      2.877
+     ]
+    },
+    "saddle_and_jaws": [
+     [
+      -0.176,
+      3.078,
+      -0.315
+     ],
+     [
+      -0.064,
+      3.16868,
+      -0.185
+     ]
+    ],
+    "busway": [
+     [
+      -2.2,
+      3.14,
+      -0.325
+     ],
+     [
+      1.0,
+      3.26,
+      -0.175
+     ]
+    ]
+   },
+   "chosen": {
+    "representative": "a generic plug-in tap-off unit; no maker's drawing was used",
+    "sheet_mm": 1.5,
+    "door_stands_mm": 21.8
+   },
+   "show_on_layers": "as the rack feed (power)",
+   "riders": "the site's breaker toggles, panel and upper screws are in take-apart group \"top\", which lifts 0.35 m: taken apart they leave this enclosure through its roof. The site's letter label (A or B) is inside the door and no longer shows. The lamps are emissive",
+   "checks": {
+    "existing_triangles_near": 7234,
+    "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 216,
+    "gap_to_what_carries_it_mm": 0.0
+   }
+  },
+  "tap-off 1 enclosure": {
+   "what": "busway tap-off unit: sheet-steel enclosure round the site's box, a hinged door with seal, two hinges, two quarter-turn latches, a rotary disconnect handle, three phase lamps, a blank rating plate, pressed louvres",
+   "take_apart_group": "frame",
+   "file": "rack-parts-frame-rubin.glb",
+   "covers": [
+    {
+     "what": "the site's tap-off box with its breakers, vents, screws, hasp and label",
+     "lo": [
+      0.0175,
+      2.88,
+      0.175
+     ],
+     "hi": [
+      0.223,
+      3.08,
+      0.341
+     ]
+    }
+   ],
+   "carried_by": "existing",
+   "triangles": 11090,
+   "triangles_per_material": {
+    "Parts enclosure coat": 856,
+    "Parts gasket rubber": 448,
+    "Parts enclosure door": 448,
+    "Parts clamp steel": 824,
+    "Parts screw zinc": 5428,
+    "Parts handle black": 760,
+    "Parts label plate": 372,
+    "Parts lamp bezel": 716,
+    "Parts lamp white": 432,
+    "Parts PSU cavity": 204,
+    "Parts LED green": 142,
+    "Parts gland nickel": 460
+   },
+   "bounds_min": [
+    0.0065,
+    2.868,
+    0.1634
+   ],
+   "bounds_max": [
+    0.2351,
+    3.19,
+    0.3742
+   ],
+   "measured": {
+    "box_lo": [
+     0.02,
+     2.88,
+     0.175
+    ],
+    "box_hi": [
+     0.22,
+     3.08,
+     0.325
+    ],
+    "front": "z+",
+    "site_detail_stands_out_m": {
+     "x-": 0.0025,
+     "x+": 0.003,
+     "z-": 0.0,
+     "z+": 0.016
+    },
+    "site_detail_groups": [
+     "frame",
+     "top"
+    ],
+    "box_group": [
+     "frame"
+    ],
+    "side_parts": [
+     {
+      "side": "x+",
+      "lo": [
+       0.22,
+       2.902,
+       0.197
+      ],
+      "hi": [
+       0.232,
+       2.918,
+       0.213
+      ],
+      "material": "Tap-off powder-coated steel",
+      "group": "frame"
+     }
+    ],
+    "cord_grip": {
+     "x": 0.12,
+     "z": 0.25,
+     "r": 0.02,
+     "y": [
+      2.847,
+      2.877
+     ]
+    },
+    "saddle_and_jaws": [
+     [
+      0.064,
+      3.078,
+      0.185
+     ],
+     [
+      0.176,
+      3.16868,
+      0.315
+     ]
+    ],
+    "busway": [
+     [
+      -2.2,
+      3.14,
+      0.175
+     ],
+     [
+      1.0,
+      3.26,
+      0.325
+     ]
+    ]
+   },
+   "chosen": {
+    "representative": "a generic plug-in tap-off unit; no maker's drawing was used",
+    "sheet_mm": 1.5,
+    "door_stands_mm": 21.8
+   },
+   "show_on_layers": "as the rack feed (power)",
+   "riders": "the site's breaker toggles, panel and upper screws are in take-apart group \"top\", which lifts 0.35 m: taken apart they leave this enclosure through its roof. The site's letter label (A or B) is inside the door and no longer shows. The lamps are emissive",
+   "checks": {
+    "existing_triangles_near": 7234,
+    "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 216,
+    "gap_to_what_carries_it_mm": 0.0
+   }
+  },
+  "loop drop 0": {
+   "what": "on the open coupler: the mating quick-disconnect half with a knurled release sleeve, a crimped stainless-braid hose up to an isolation ball valve under the row pipe",
+   "take_apart_group": "frame",
+   "file": "rack-parts-frame-rubin.glb",
+   "covers": [
+    {
+     "what": "the manifold coupler that ended open over the roof (it stays; this seats on its top face)",
+     "lo": [
+      -0.279,
+      2.285,
+      -0.484
+     ],
+     "hi": [
+      -0.231,
+      2.335,
+      -0.436
+     ]
+    }
+   ],
+   "carried_by": "existing",
+   "triangles": 5742,
+   "triangles_per_material": {
+    "Loop coupler steel": 984,
+    "Loop coupler sleeve": 384,
+    "Loop ferrule steel": 1536,
+    "Loop hose braid": 1468,
+    "Loop valve body": 1196,
+    "Parts screw zinc": 130,
+    "Loop valve lever": 44
+   },
+   "bounds_min": [
+    -0.28395,
+    2.331,
+    -0.5566
+   ],
+   "bounds_max": [
+    -0.22605,
+    2.71735,
+    -0.43105
+   ],
+   "measured": {
+    "coupler_centre": [
+     -0.255,
+     2.335,
+     -0.46
+    ],
+    "coupler_r": 0.024,
+    "hose_r": 0.01815,
+    "nothing_stood_over_it": true,
+    "coupler_group": [
+     "frame"
+    ]
+   },
+   "chosen": {
+    "representative": "a generic dripless coupler pair and a DN25 braided hose; the route up is chosen",
+    "hose_offset_m": -0.05
+   },
+   "show_on_layers": "as the manifolds (heat)",
+   "riders": "\"Loop ...\" materials only: leave the whole loop out by leaving those meshes out",
+   "checks": {
+    "existing_triangles_near": 108,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.2
+   }
+  },
+  "loop drop 1": {
+   "what": "on the open coupler: the mating quick-disconnect half with a knurled release sleeve, a crimped stainless-braid hose up to an isolation ball valve under the row pipe",
+   "take_apart_group": "frame",
+   "file": "rack-parts-frame-rubin.glb",
+   "covers": [
+    {
+     "what": "the manifold coupler that ended open over the roof (it stays; this seats on its top face)",
+     "lo": [
+      0.231,
+      2.285,
+      -0.484
+     ],
+     "hi": [
+      0.279,
+      2.335,
+      -0.436
+     ]
+    }
+   ],
+   "carried_by": "existing",
+   "triangles": 5742,
+   "triangles_per_material": {
+    "Loop coupler steel": 984,
+    "Loop coupler sleeve": 384,
+    "Loop ferrule steel": 1536,
+    "Loop hose braid": 1468,
+    "Loop valve body": 1196,
+    "Parts screw zinc": 130,
+    "Loop valve lever": 44
+   },
+   "bounds_min": [
+    0.22605,
+    2.331,
+    -0.48895
+   ],
+   "bounds_max": [
+    0.28395,
+    2.71735,
+    -0.3865
+   ],
+   "measured": {
+    "coupler_centre": [
+     0.255,
+     2.335,
+     -0.46
+    ],
+    "coupler_r": 0.024,
+    "hose_r": 0.01815,
+    "nothing_stood_over_it": true,
+    "coupler_group": [
+     "frame"
+    ]
+   },
+   "chosen": {
+    "representative": "a generic dripless coupler pair and a DN25 braided hose; the route up is chosen",
+    "hose_offset_m": 0.05
+   },
+   "show_on_layers": "as the manifolds (heat)",
+   "riders": "\"Loop ...\" materials only: leave the whole loop out by leaving those meshes out",
+   "checks": {
+    "existing_triangles_near": 108,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.2
+   }
+  },
+  "loop pipe supply": {
+   "what": "the row's supply pipe overhead: stainless pipe with domed ends, two grooved couplings",
+   "take_apart_group": "frame",
+   "file": "rack-parts-frame-rubin.glb",
+   "covers": [],
+   "carried_by": "loop drop 0",
+   "triangles": 2384,
+   "triangles_per_material": {
+    "Loop pipe steel": 768,
+    "Loop valve body": 1328,
+    "Parts screw zinc": 288
+   },
+   "bounds_min": [
+    -2.2,
+    2.68885,
+    -0.54765
+   ],
+   "bounds_max": [
+    1.0,
+    2.79115,
+    -0.47235
+   ],
+   "measured": {
+    "busway_x": [
+     -2.2,
+     1.0
+    ]
+   },
+   "chosen": {
+    "representative": "the row loop is not in the site's rack scene; its place, size and length are chosen: as long as the busway, 0.405 m over the couplers",
+    "pipe_r": 0.03015,
+    "centre_y": 2.74,
+    "centre_z": -0.51
+   },
+   "show_on_layers": "as the manifolds (heat)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.0
+   }
+  },
+  "loop pipe return": {
+   "what": "the row's return pipe overhead: stainless pipe with domed ends, two grooved couplings",
+   "take_apart_group": "frame",
+   "file": "rack-parts-frame-rubin.glb",
+   "covers": [],
+   "carried_by": "loop drop 1",
+   "triangles": 2384,
+   "triangles_per_material": {
+    "Loop pipe steel": 768,
+    "Loop valve body": 1328,
+    "Parts screw zinc": 288
+   },
+   "bounds_min": [
+    -2.2,
+    2.68885,
+    -0.44765
+   ],
+   "bounds_max": [
+    1.0,
+    2.79115,
+    -0.37235
+   ],
+   "measured": {
+    "busway_x": [
+     -2.2,
+     1.0
+    ]
+   },
+   "chosen": {
+    "representative": "the row loop is not in the site's rack scene; its place, size and length are chosen: as long as the busway, 0.405 m over the couplers",
+    "pipe_r": 0.03015,
+    "centre_y": 2.74,
+    "centre_z": -0.41
+   },
+   "show_on_layers": "as the manifolds (heat)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.0
+   }
+  },
+  "loop hanger 0": {
+   "what": "a trapeze hanger under the two row pipes: strut channel, two threaded rods with nuts and washers, a U-bolt over each pipe",
+   "take_apart_group": "frame",
+   "file": "rack-parts-frame-rubin.glb",
+   "covers": [],
+   "carried_by": "loop pipe supply",
+   "triangles": 3660,
+   "triangles_per_material": {
+    "Loop strut zinc": 2172,
+    "Loop hanger rod": 192,
+    "Parts screw zinc": 1296
+   },
+   "bounds_min": [
+    -1.7205,
+    2.65285,
+    -0.59
+   ],
+   "bounds_max": [
+    -1.6795,
+    3.8,
+    -0.33
+   ],
+   "measured": {
+    "site_rod_top_y": 3.8
+   },
+   "chosen": {
+    "x": -1.7,
+    "rods_reach_y": 3.8,
+    "representative": "chosen: the site hangs its busway the same way"
+   },
+   "show_on_layers": "as the manifolds (heat)",
+   "checks": {
+    "existing_triangles_near": 46,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.181
+   }
+  },
+  "loop hanger 1": {
+   "what": "a trapeze hanger under the two row pipes: strut channel, two threaded rods with nuts and washers, a U-bolt over each pipe",
+   "take_apart_group": "frame",
+   "file": "rack-parts-frame-rubin.glb",
+   "covers": [],
+   "carried_by": "loop pipe supply",
+   "triangles": 3660,
+   "triangles_per_material": {
+    "Loop strut zinc": 2172,
+    "Loop hanger rod": 192,
+    "Parts screw zinc": 1296
+   },
+   "bounds_min": [
+    -0.8705,
+    2.65285,
+    -0.59
+   ],
+   "bounds_max": [
+    -0.8295,
+    3.8,
+    -0.33
+   ],
+   "measured": {
+    "site_rod_top_y": 3.8
+   },
+   "chosen": {
+    "x": -0.85,
+    "rods_reach_y": 3.8,
+    "representative": "chosen: the site hangs its busway the same way"
+   },
+   "show_on_layers": "as the manifolds (heat)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.181
+   }
+  },
+  "loop hanger 2": {
+   "what": "a trapeze hanger under the two row pipes: strut channel, two threaded rods with nuts and washers, a U-bolt over each pipe",
+   "take_apart_group": "frame",
+   "file": "rack-parts-frame-rubin.glb",
+   "covers": [],
+   "carried_by": "loop pipe supply",
+   "triangles": 3660,
+   "triangles_per_material": {
+    "Loop strut zinc": 2172,
+    "Loop hanger rod": 192,
+    "Parts screw zinc": 1296
+   },
+   "bounds_min": [
+    -0.0205,
+    2.65285,
+    -0.59
+   ],
+   "bounds_max": [
+    0.0205,
+    3.8,
+    -0.33
+   ],
+   "measured": {
+    "site_rod_top_y": 3.8
+   },
+   "chosen": {
+    "x": 0.0,
+    "rods_reach_y": 3.8,
+    "representative": "chosen: the site hangs its busway the same way"
+   },
+   "show_on_layers": "as the manifolds (heat)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.181
+   }
+  },
+  "loop hanger 3": {
+   "what": "a trapeze hanger under the two row pipes: strut channel, two threaded rods with nuts and washers, a U-bolt over each pipe",
+   "take_apart_group": "frame",
+   "file": "rack-parts-frame-rubin.glb",
+   "covers": [],
+   "carried_by": "loop pipe supply",
+   "triangles": 3660,
+   "triangles_per_material": {
+    "Loop strut zinc": 2172,
+    "Loop hanger rod": 192,
+    "Parts screw zinc": 1296
+   },
+   "bounds_min": [
+    0.7295,
+    2.65285,
+    -0.59
+   ],
+   "bounds_max": [
+    0.7705,
+    3.8,
+    -0.33
+   ],
+   "measured": {
+    "site_rod_top_y": 3.8
+   },
+   "chosen": {
+    "x": 0.75,
+    "rods_reach_y": 3.8,
+    "representative": "chosen: the site hangs its busway the same way"
+   },
+   "show_on_layers": "as the manifolds (heat)",
+   "checks": {
+    "existing_triangles_near": 0,
+    "deepest_into_existing_mm": 0.0,
+    "gap_to_what_carries_it_mm": 0.181
+   }
+  },
+  "side cover dress": {
+   "what": "on the side cover: a mid-height seam with rolled edges, a slotted vent panel low and high in the middle bay (real slots over a dark back), quarter-turn fasteners along the seam, a lock, a blank rating plate with rivets, an earth stud",
+   "take_apart_group": "frame",
+   "file": "rack-parts-frame-rubin.glb",
+   "covers": [
+    {
+     "what": "the side cover's plain skin between its stiffeners",
+     "lo": [
+      -0.334,
+      0.143,
+      -0.455
+     ],
+     "hi": [
+      -0.333,
+      2.157,
+      0.455
+     ]
+    }
+   ],
+   "carried_by": "existing",
+   "triangles": 21512,
+   "triangles_per_material": {
+    "Parts panel coat": 14848,
+    "Parts panel vent": 120,
+    "Parts panel fastener": 6380,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    -0.3454,
+    0.328,
+    -0.406
+   ],
+   "bounds_max": [
+    -0.3329,
+    1.972,
+    0.406
+   ],
+   "measured": {
+    "cover_face_x": -0.333,
+    "cover_y": [
+     0.143,
+     2.157
+    ],
+    "cover_z": [
+     -0.455,
+     0.455
+    ],
+    "stiffeners_z": [
+     [
+      -0.2775,
+      -0.2425
+     ],
+     [
+      0.2425,
+      0.2775
+     ]
+    ],
+    "shoulders_z": [
+     [
+      -0.43,
+      -0.41
+     ],
+     [
+      0.41,
+      0.43
+     ]
+    ],
+    "site_fasteners": 4,
+    "cover_group": [
+     "frame"
+    ]
+   },
+   "chosen": {
+    "representative": "a generic lift-off side panel; the site gives no pattern",
+    "vent_slots_mm": [
+     56.0,
+     5.0
+    ]
+   },
+   "show_on_layers": "all (cabinet)",
+   "riders": "the cover's skin is in the group named here; the rack's inner side panel (skin_l) slides out from behind it when the rack is taken apart",
+   "checks": {
+    "existing_triangles_near": 82,
+    "deepest_into_existing_mm": 0.1,
+    "gap_to_what_carries_it_mm": 0.1
+   }
+  }
+ }
+}

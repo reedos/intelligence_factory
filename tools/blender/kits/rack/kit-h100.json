@@ -1,0 +1,693 @@
+{
+ "variant": "h100",
+ "checked_against": "h100",
+ "written": "12/09/2026",
+ "script": "Tools/blender_hd/rack_parts_kit_hd.py",
+ "frame": "metres, the site frame (x right, y up, z toward the viewer of the rack's front); the GLBs are +Y up and hold these numbers: place each at the rack's root, no offset",
+ "source": {
+  "accel": "h100",
+  "explode": "C:/Users/reedo/projects/if_unreal_59/SourceArt/hd/explode-rack-h100.glb",
+  "explode_triangles": 1885134,
+  "hd_triangles": 1885134
+ },
+ "take_apart_moves_m": {
+  "frame": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "files": {
+  "rack-parts-frame-h100.glb": {
+   "take_apart_group": "frame",
+   "triangles": 46068,
+   "triangles_per_material": {
+    "Parts clamp steel": 1648,
+    "Parts enclosure coat": 1712,
+    "Parts enclosure door": 896,
+    "Parts gasket rubber": 896,
+    "Parts gland nickel": 920,
+    "Parts handle black": 1520,
+    "Parts label plate": 908,
+    "Parts lamp bezel": 1432,
+    "Parts lamp white": 864,
+    "Parts LED green": 284,
+    "Parts panel coat": 17224,
+    "Parts panel fastener": 6380,
+    "Parts panel vent": 120,
+    "Parts PSU cavity": 408,
+    "Parts screw zinc": 10856
+   },
+   "bounds_min": [
+    -0.4454,
+    0.328,
+    -0.471
+   ],
+   "bounds_max": [
+    0.3151,
+    3.19,
+    0.471
+   ]
+  }
+ },
+ "triangles": 46068,
+ "budget": 600000,
+ "materials": {
+  "Parts PSU cavity": {
+   "base_color_linear": [
+    0.004,
+    0.004,
+    0.005
+   ],
+   "metallic": 0.0,
+   "roughness": 0.9,
+   "finish": "none",
+   "emissive_linear": null,
+   "is": "the dark inside of a module behind its grille and slots"
+  },
+  "Parts screw zinc": {
+   "base_color_linear": [
+    0.33,
+    0.34,
+    0.35
+   ],
+   "metallic": 1.0,
+   "roughness": 0.38,
+   "finish": "Machined",
+   "emissive_linear": null,
+   "is": "screw heads, rivets, hinge pins: zinc-plated steel"
+  },
+  "Parts LED green": {
+   "base_color_linear": [
+    0.05,
+    0.6,
+    0.12
+   ],
+   "metallic": 0.0,
+   "roughness": 0.35,
+   "finish": "none",
+   "emissive_linear": [
+    0.1,
+    1.0,
+    0.22
+   ],
+   "is": "status light pipe, lit green"
+  },
+  "Parts lamp bezel": {
+   "base_color_linear": [
+    0.03,
+    0.031,
+    0.034
+   ],
+   "metallic": 0.3,
+   "roughness": 0.4,
+   "finish": "none",
+   "emissive_linear": null,
+   "is": "bezel rings round light pipes and lamps"
+  },
+  "Parts label plate": {
+   "base_color_linear": [
+    0.3,
+    0.31,
+    0.32
+   ],
+   "metallic": 0.8,
+   "roughness": 0.42,
+   "finish": "Brushed",
+   "emissive_linear": null,
+   "is": "blank rating plates: brushed aluminium, no print"
+  },
+  "Parts enclosure coat": {
+   "base_color_linear": [
+    0.15,
+    0.168,
+    0.19
+   ],
+   "metallic": 0.2,
+   "roughness": 0.55,
+   "finish": "Grain",
+   "emissive_linear": null,
+   "is": "tap-off enclosure body: powder-coated steel, the rack feed's own blue-grey"
+  },
+  "Parts enclosure door": {
+   "base_color_linear": [
+    0.19,
+    0.208,
+    0.232
+   ],
+   "metallic": 0.2,
+   "roughness": 0.52,
+   "finish": "Grain",
+   "emissive_linear": null,
+   "is": "tap-off door: the same coat, one step lighter"
+  },
+  "Parts gasket rubber": {
+   "base_color_linear": [
+    0.012,
+    0.012,
+    0.013
+   ],
+   "metallic": 0.0,
+   "roughness": 0.88,
+   "finish": "none",
+   "emissive_linear": null,
+   "is": "door seals, the collar under the busway, feet"
+  },
+  "Parts handle black": {
+   "base_color_linear": [
+    0.02,
+    0.02,
+    0.022
+   ],
+   "metallic": 0.0,
+   "roughness": 0.45,
+   "finish": "Grain",
+   "emissive_linear": null,
+   "is": "disconnect handle and latch knobs: black polymer"
+  },
+  "Parts lamp white": {
+   "base_color_linear": [
+    0.55,
+    0.56,
+    0.52
+   ],
+   "metallic": 0.0,
+   "roughness": 0.3,
+   "finish": "none",
+   "emissive_linear": [
+    1.0,
+    0.92,
+    0.72
+   ],
+   "is": "phase lamps, lit warm white"
+  },
+  "Parts gland nickel": {
+   "base_color_linear": [
+    0.5,
+    0.48,
+    0.44
+   ],
+   "metallic": 1.0,
+   "roughness": 0.32,
+   "finish": "Machined",
+   "emissive_linear": null,
+   "is": "gland plate ring and locknut: nickel-plated brass"
+  },
+  "Parts clamp steel": {
+   "base_color_linear": [
+    0.3,
+    0.31,
+    0.32
+   ],
+   "metallic": 1.0,
+   "roughness": 0.44,
+   "finish": "Blast",
+   "emissive_linear": null,
+   "is": "busway clamp arms, mast flange: zinc-plated steel"
+  },
+  "Parts panel coat": {
+   "base_color_linear": [
+    0.105,
+    0.13,
+    0.16
+   ],
+   "metallic": 0.3,
+   "roughness": 0.5,
+   "finish": "Grain",
+   "emissive_linear": null,
+   "is": "side panel dress: the cabinet's blue-grey coat"
+  },
+  "Parts panel vent": {
+   "base_color_linear": [
+    0.01,
+    0.011,
+    0.013
+   ],
+   "metallic": 0.0,
+   "roughness": 0.85,
+   "finish": "none",
+   "emissive_linear": null,
+   "is": "the dark behind the side panel's vent slots"
+  },
+  "Parts panel fastener": {
+   "base_color_linear": [
+    0.33,
+    0.34,
+    0.35
+   ],
+   "metallic": 1.0,
+   "roughness": 0.36,
+   "finish": "Machined",
+   "emissive_linear": null,
+   "is": "side panel fasteners and lift handles"
+  }
+ },
+ "chosen_dimensions_m": {
+  "shelf": {
+   "back_air": 0.0002,
+   "nose": 0.0106,
+   "lip": 0.0012,
+   "reveal": 0.0005,
+   "margin": 0.0045,
+   "handle_zone": 0.026,
+   "handle_proud": 0.017,
+   "handle_r": 0.0022,
+   "handle_bend": 0.005,
+   "hex_pitch": 0.005,
+   "hex_flats": 0.004,
+   "hex_pitch_small": 0.0038,
+   "hex_flats_small": 0.003,
+   "grille_sheet": 0.001,
+   "grille_back": 0.0022,
+   "controller_min": 0.02
+  },
+  "tap_off": {
+   "wall": 0.0015,
+   "air": 0.0015,
+   "door_air": 0.004,
+   "door_sheet": 0.0018,
+   "reveal": 0.0012,
+   "seam": 0.001,
+   "big": 0.006,
+   "mast_air": 0.002,
+   "mast_wall": 0.002,
+   "arm_w": 0.036,
+   "arm_t": 0.004,
+   "arm_up": 0.05,
+   "gland_plate": 0.074
+  },
+  "loop": {
+   "pipe_r": 0.03015,
+   "pipe_y_over_coupler": 0.405,
+   "pipe_z_off": 0.05,
+   "valve_drop": 0.118,
+   "hanger_x": [
+    -1.7,
+    -0.85,
+    0.0,
+    0.75
+   ],
+   "rod_r": 0.005,
+   "strut": 0.041,
+   "rod_z_out": 0.058
+  },
+  "side_cover": {
+   "vent_h": 0.15,
+   "vent_sheet": 0.0014,
+   "slot": [
+    0.056,
+    0.005
+   ],
+   "slot_pitch": [
+    0.068,
+    0.0105
+   ],
+   "seam_y_frac": 0.5
+  }
+ },
+ "checks": {
+  "deepest_into_existing_mm": 0.1,
+  "take_apart": {
+   "frame": {
+    "steps": 8,
+    "crossings_over_0.3_mm": {},
+    "enclosed_stand_in_that_leaves": {
+     "top": 441
+    }
+   }
+  },
+  "round_parts": {
+   "features": 286,
+   "fewest_sides": 24
+  }
+ },
+ "notes": [
+  "take-apart: 441 triangles of the site's detail in group \"top\" are enclosed by a kit piece in file \"frame\" and pass through it when the rack is taken apart (the site moves that detail; the enclosure moves as group \"frame\")"
+ ],
+ "failures": [],
+ "pieces": {
+  "tap-off 0 enclosure": {
+   "what": "busway tap-off unit: sheet-steel enclosure round the site's box, a hinged door with seal, two hinges, two quarter-turn latches, a rotary disconnect handle, three phase lamps, a blank rating plate, pressed louvres",
+   "take_apart_group": "frame",
+   "file": "rack-parts-frame-h100.glb",
+   "covers": [
+    {
+     "what": "the site's tap-off box with its breakers, vents, screws, hasp and label",
+     "lo": [
+      -0.3025,
+      2.88,
+      -0.325
+     ],
+     "hi": [
+      -0.097,
+      3.08,
+      -0.159
+     ]
+    }
+   ],
+   "carried_by": "existing",
+   "triangles": 11090,
+   "triangles_per_material": {
+    "Parts enclosure coat": 856,
+    "Parts gasket rubber": 448,
+    "Parts enclosure door": 448,
+    "Parts clamp steel": 824,
+    "Parts screw zinc": 5428,
+    "Parts handle black": 760,
+    "Parts label plate": 372,
+    "Parts lamp bezel": 716,
+    "Parts lamp white": 432,
+    "Parts PSU cavity": 204,
+    "Parts LED green": 142,
+    "Parts gland nickel": 460
+   },
+   "bounds_min": [
+    -0.3135,
+    2.868,
+    -0.3366
+   ],
+   "bounds_max": [
+    -0.0849,
+    3.19,
+    -0.1258
+   ],
+   "measured": {
+    "box_lo": [
+     -0.3,
+     2.88,
+     -0.325
+    ],
+    "box_hi": [
+     -0.1,
+     3.08,
+     -0.175
+    ],
+    "front": "z+",
+    "site_detail_stands_out_m": {
+     "x-": 0.0025,
+     "x+": 0.003,
+     "z-": 0.0,
+     "z+": 0.016
+    },
+    "site_detail_groups": [
+     "frame",
+     "top"
+    ],
+    "box_group": [
+     "frame"
+    ],
+    "side_parts": [
+     {
+      "side": "x+",
+      "lo": [
+       -0.1,
+       2.902,
+       -0.303
+      ],
+      "hi": [
+       -0.088,
+       2.918,
+       -0.287
+      ],
+      "material": "Tap-off powder-coated steel",
+      "group": "frame"
+     }
+    ],
+    "cord_grip": {
+     "x": -0.2,
+     "z": -0.25,
+     "r": 0.02,
+     "y": [
+      2.847,
+      2.877
+     ]
+    },
+    "saddle_and_jaws": [
+     [
+      -0.2612,
+      3.078,
+      -0.315
+     ],
+     [
+      -0.144,
+      3.7993,
+      -0.185
+     ]
+    ],
+    "busway": [
+     [
+      -2.2,
+      3.14,
+      -0.325
+     ],
+     [
+      1.0,
+      3.26,
+      -0.175
+     ]
+    ],
+    "mast_stops_short_of": [
+     "frame | Physical 8"
+    ]
+   },
+   "chosen": {
+    "representative": "a generic plug-in tap-off unit; no maker's drawing was used",
+    "sheet_mm": 1.5,
+    "door_stands_mm": 21.8
+   },
+   "show_on_layers": "as the rack feed (power)",
+   "riders": "the site's breaker toggles, panel and upper screws are in take-apart group \"top\", which lifts 0.35 m: taken apart they leave this enclosure through its roof. The site's letter label (A or B) is inside the door and no longer shows. The lamps are emissive. A busway hanger crosses the site's saddle here: the mast stops beside the hanger and the saddle's end shows between them",
+   "checks": {
+    "existing_triangles_near": 7466,
+    "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 364,
+    "gap_to_what_carries_it_mm": 0.0
+   }
+  },
+  "tap-off 1 enclosure": {
+   "what": "busway tap-off unit: sheet-steel enclosure round the site's box, a hinged door with seal, two hinges, two quarter-turn latches, a rotary disconnect handle, three phase lamps, a blank rating plate, pressed louvres",
+   "take_apart_group": "frame",
+   "file": "rack-parts-frame-h100.glb",
+   "covers": [
+    {
+     "what": "the site's tap-off box with its breakers, vents, screws, hasp and label",
+     "lo": [
+      0.0975,
+      2.88,
+      -0.325
+     ],
+     "hi": [
+      0.303,
+      3.08,
+      -0.159
+     ]
+    }
+   ],
+   "carried_by": "existing",
+   "triangles": 11090,
+   "triangles_per_material": {
+    "Parts enclosure coat": 856,
+    "Parts gasket rubber": 448,
+    "Parts enclosure door": 448,
+    "Parts clamp steel": 824,
+    "Parts screw zinc": 5428,
+    "Parts handle black": 760,
+    "Parts label plate": 372,
+    "Parts lamp bezel": 716,
+    "Parts lamp white": 432,
+    "Parts PSU cavity": 204,
+    "Parts LED green": 142,
+    "Parts gland nickel": 460
+   },
+   "bounds_min": [
+    0.0865,
+    2.868,
+    -0.3366
+   ],
+   "bounds_max": [
+    0.3151,
+    3.19,
+    -0.1258
+   ],
+   "measured": {
+    "box_lo": [
+     0.1,
+     2.88,
+     -0.325
+    ],
+    "box_hi": [
+     0.3,
+     3.08,
+     -0.175
+    ],
+    "front": "z+",
+    "site_detail_stands_out_m": {
+     "x-": 0.0025,
+     "x+": 0.003,
+     "z-": 0.0,
+     "z+": 0.016
+    },
+    "site_detail_groups": [
+     "frame",
+     "top"
+    ],
+    "box_group": [
+     "frame"
+    ],
+    "side_parts": [
+     {
+      "side": "x+",
+      "lo": [
+       0.3,
+       2.902,
+       -0.303
+      ],
+      "hi": [
+       0.312,
+       2.918,
+       -0.287
+      ],
+      "material": "Tap-off powder-coated steel",
+      "group": "frame"
+     }
+    ],
+    "cord_grip": {
+     "x": 0.2,
+     "z": -0.25,
+     "r": 0.02,
+     "y": [
+      2.847,
+      2.877
+     ]
+    },
+    "saddle_and_jaws": [
+     [
+      0.144,
+      3.078,
+      -0.315
+     ],
+     [
+      0.2612,
+      3.7993,
+      -0.185
+     ]
+    ],
+    "busway": [
+     [
+      -2.2,
+      3.14,
+      -0.325
+     ],
+     [
+      1.0,
+      3.26,
+      -0.175
+     ]
+    ],
+    "mast_stops_short_of": [
+     "frame | Physical 8"
+    ]
+   },
+   "chosen": {
+    "representative": "a generic plug-in tap-off unit; no maker's drawing was used",
+    "sheet_mm": 1.5,
+    "door_stands_mm": 21.8
+   },
+   "show_on_layers": "as the rack feed (power)",
+   "riders": "the site's breaker toggles, panel and upper screws are in take-apart group \"top\", which lifts 0.35 m: taken apart they leave this enclosure through its roof. The site's letter label (A or B) is inside the door and no longer shows. The lamps are emissive. A busway hanger crosses the site's saddle here: the mast stops beside the hanger and the saddle's end shows between them",
+   "checks": {
+    "existing_triangles_near": 7466,
+    "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 364,
+    "gap_to_what_carries_it_mm": 0.0
+   }
+  },
+  "side cover dress": {
+   "what": "on the side cover: a mid-height seam with rolled edges, a slotted vent panel low and high in the middle bay (real slots over a dark back), quarter-turn fasteners along the seam, a lock, a blank rating plate with rivets, an earth stud",
+   "take_apart_group": "frame",
+   "file": "rack-parts-frame-h100.glb",
+   "covers": [
+    {
+     "what": "the side cover's plain skin between its stiffeners",
+     "lo": [
+      -0.434,
+      0.143,
+      -0.52
+     ],
+     "hi": [
+      -0.433,
+      2.157,
+      0.52
+     ]
+    }
+   ],
+   "carried_by": "existing",
+   "triangles": 23888,
+   "triangles_per_material": {
+    "Parts panel coat": 17224,
+    "Parts panel vent": 120,
+    "Parts panel fastener": 6380,
+    "Parts label plate": 164
+   },
+   "bounds_min": [
+    -0.4454,
+    0.328,
+    -0.471
+   ],
+   "bounds_max": [
+    -0.4329,
+    1.972,
+    0.471
+   ],
+   "measured": {
+    "cover_face_x": -0.433,
+    "cover_y": [
+     0.143,
+     2.157
+    ],
+    "cover_z": [
+     -0.52,
+     0.52
+    ],
+    "stiffeners_z": [
+     [
+      -0.3175,
+      -0.2825
+     ],
+     [
+      0.2825,
+      0.3175
+     ]
+    ],
+    "shoulders_z": [
+     [
+      -0.495,
+      -0.475
+     ],
+     [
+      0.475,
+      0.495
+     ]
+    ],
+    "site_fasteners": 4,
+    "cover_group": [
+     "frame"
+    ]
+   },
+   "chosen": {
+    "representative": "a generic lift-off side panel; the site gives no pattern",
+    "vent_slots_mm": [
+     56.0,
+     5.0
+    ]
+   },
+   "show_on_layers": "all (cabinet)",
+   "riders": "the cover's skin is in the group named here; the rack's inner side panel (skin_l) slides out from behind it when the rack is taken apart",
+   "checks": {
+    "existing_triangles_near": 82,
+    "deepest_into_existing_mm": 0.1,
+    "gap_to_what_carries_it_mm": 0.1
+   }
+  }
+ }
+}

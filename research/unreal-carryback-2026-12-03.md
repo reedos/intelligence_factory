@@ -896,3 +896,47 @@ Checked: typecheck; 1,855 tests (five new, `parts-kits.test.ts`: the kit is in e
 fittings hang under the cooling layer); claims 0 problems; flow gate on levels 3 and 4 (15 scenarios, 0 defects);
 housings 106 views; component cameras; pins desktop and phone, 216 states each, 0 failures; overview. Stills in
 `research/unreal-carryback-review/1210-kits/`. Frame time is measured after the rack kit (section 39).
+
+## 39. The rack: power module faces, tap-off units, loop fittings and tray-front detail (12/10/2026)
+
+The fifth kit, level 3 on all four chipsets (the Unreal build's 12/09 entry "Rack"). Nothing is removed: every piece
+stands over the plain face it replaces.
+
+| What | Old | New |
+|---|---|---|
+| Power shelves | a flat perforated panel a shelf | a cage with dividers and, per module, a face with a honeycomb grille, a fan behind it, a handle, a latch and status lamps |
+| Tray fronts in the stack | plain bezels | handles, latches, lamps and label plates |
+| Busway tap-off units | a plain box | an enclosure with a door, gasket, handle, lamps, vents, glands and fasteners |
+| Coolant loop overhead | plain pipe and hose | couplers, ferrules, braided hose, a valve with its lever, struts and hanger rods |
+| Side cover | flat | vent slots, a seam, panel fasteners |
+
+How: `tools/merge-link-kit.mjs rack-<accel>` merges the kit (`tools/blender/kits/rack/`; GB200 and GB300 share the
+NVL72 cabinet's) into `public/models/compute-rack-<accel>.glb`, all of it at the model's root.
+
+| Rack | Kit triangles | File before | File after |
+|---|---|---|---|
+| Vera Rubin | 367,264 | 2.31 MB | 8.56 MB |
+| GB200 | 418,616 | 1.95 MB | 9.19 MB |
+| GB300 | 418,616 | 1.92 MB | 9.16 MB |
+| DGX H100 | 46,068 | 1.74 MB | 2.51 MB |
+
+**Download weight.** The rack level loads its rack and its pulled tray: Vera Rubin 14.0 MB now against 3.7 MB before.
+Tried and not kept: storing the kit's positions in 16 bits (8.56 to 7.28 MB) and meshopt simplification within
+0.05 % error (to 6.0 MB at 225,000 triangles); neither is a large enough saving to justify a second form of the kit.
+The parts are small hard-edged solids, so most vertices are not shared.
+
+**Frame time**, rack and tray alone on a quiet PC (RTX 5090), this branch against the live site, p95:
+
+| | Desktop, new | Desktop, live | Phone setting, new | Phone setting, live |
+|---|---|---|---|---|
+| Rack, GB200/GB300 | 3.4 to 5.2 ms | 2.9 to 4.4 ms | 10.8 to 17.7 ms | 9.6 to 16.4 ms (one 34.3, 15.2 on retry) |
+| Rack, H100 | 2.8 to 3.1 ms | 2.5 to 2.9 ms | 10.5 to 15.0 ms | 7.2 to 9.4 ms |
+| Tray | 1.4 to 1.9 ms | 1.5 to 1.9 ms | 5.6 to 15.4 ms | 5.5 to 12.7 ms |
+
+Budgets are 16.7 and 33.3 ms. The phone setting throttles the CPU four times on this PC's graphics card; it does
+not measure a phone's graphics chip, and no real phone was tried. A first whole-site run during this work was
+disturbed (the hall read 34 ms on desktop where it reads 10) and is not used. The hall at the phone setting sits at
+the budget on the live site too (33.7 to 34.2 ms, three cases failing there), unchanged by this work.
+
+Checked: typecheck; 1,859 tests (nine in `parts-kits.test.ts`); claims 0 problems; flow gate on level 3 (0 defects);
+housings 106 views; component cameras; pins desktop and phone, 216 states each, 0 failures; overview.
