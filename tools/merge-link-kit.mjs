@@ -1,0 +1,76 @@
+// A link level's parts kit, merged into its GLB: node tools/merge-link-kit.mjs coherent
+// The kits (tools/blender/kits/<name>, carried from the Unreal build, 12/09/2026) are GLBs of added parts in the frame
+// and pose of public/models/<name>-hardware.glb. Each kit file's meshes go under one node of that model (or its root),
+// so they ride with that layer when the module closes, and the plain stand-ins they replace are removed. Kit nodes take
+// the model's own naming, <name>-hardware_<group>_kit_<material> (scene code and tests pick parts by group: _base_,
+// _itla_, _pull_); running it again replaces them. The file is written meshopt-compressed, as
+// tools/compress-models.mjs leaves it.
+import { NodeIO, PropertyType } from '@gltf-transform/core';
+import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
+import { mergeDocuments, prune, quantize, reorder } from '@gltf-transform/functions';
+import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+
+const KITS = {
+  coherent: {
+    // file, parent node (null: the model's root, which the scene sorts into the board layer by height), name group
+    pieces: [['coherent-parts-board.glb', null, 'base'], ['coherent-parts-cover.glb', 'OSFP release pull tab', 'pull']],
+    groups: { 'ITLA case kovar': 'itla' },   // a mesh in a group other than its file's
+    // the stand-ins, by the one material each is drawn in (kit.json "hide")
+    replaced: ['Molded LC receptacle body', 'Zirconia ferrule sleeve', 'Molded black cable boot', 'Kovar fiber feedthrough', 'Polyimide flex tail',
+      'Nano ITLA nickel case', 'Fiber attach glass', 'Physical 9', 'Pull tab white (coherent, no MSA row)'],
+  },
+  copper: {
+    // nothing here closes: every piece sits at the model's root (kit.json "replaces_hide")
+    pieces: [['copper-twinax.glb', null, 'base'], ['copper-cable.glb', null, 'base'], ['copper-shell.glb', null, 'base']],
+    replaced: ['Twinax foil shield', 'Twinax dielectric', 'Twinax conductor copper', 'Tinned drain wire', 'Solder fillet', 'Molded black cable boot.001',
+      'Purple LSZH jacket (Credo AEC)', 'Cable end copper', 'Cable end filler', 'Cable end insulation', 'Cable end shield foil', 'Sectioned overmold face'],
+  },
+};
+const name = process.argv[2], kit = KITS[name];
+if (!kit) throw new Error(`usage: node tools/merge-link-kit.mjs ${Object.keys(KITS).join('|')}`);
+const TARGET = `public/models/${name}-hardware.glb`, DIR = `tools/blender/kits/${name}`;
+await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+const doc = await io.read(TARGET), root = doc.getRoot(), scene = root.listScenes()[0];
+const tris = node => node.getMesh().listPrimitives().reduce((n, p) => n + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0);
+for (const n of root.listNodes()) if (/_kit_/.test(n.getName())) n.dispose();
+let removed = 0, removedTris = 0;
+for (const n of root.listNodes()) {
+  const mats = n.getMesh()?.listPrimitives().map(p => p.getMaterial()?.getName()) || [];
+  if (mats.length === 1 && kit.replaced.includes(mats[0])) { removed++; removedTris += tris(n); n.dispose(); }
+}
+// 4x4 helpers (column-major, as glTF)
+const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+const inv = m => {   // affine inverse
+  const [a, b, c, , d, e, f, , g, h, i, , x, y, z] = m;
+  const det = a * (e * i - f * h) - d * (b * i - c * h) + g * (b * f - c * e);
+  const r = [(e * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e) / det, 0, (f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det, 0,
+    (d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det, 0];
+  return [...r, -(r[0] * x + r[4] * y + r[8] * z), -(r[1] * x + r[5] * y + r[9] * z), -(r[2] * x + r[6] * y + r[10] * z), 1];
+};
+let added = 0, triangles = 0;
+for (const [file, parentName, group] of kit.pieces) {
+  const before = new Set(root.listNodes());
+  mergeDocuments(doc, await io.read(`${DIR}/${file}`));
+  const parent = parentName ? root.listNodes().find(n => n.getName() === parentName) : null;
+  if (parentName && !parent) throw new Error(`no node ${parentName} in ${TARGET}`);
+  for (const node of root.listNodes()) {
+    if (before.has(node) || !node.getMesh()) continue;
+    const world = node.getWorldMatrix();
+    node.setMatrix(parent ? mul(inv(parent.getWorldMatrix()), world) : world);
+    node.setName(`${name}-hardware_${kit.groups?.[node.getName()] || group}_kit_${node.getName().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
+    (parent || scene).addChild(node); added++; triangles += tris(node);
+  }
+}
+for (const s of root.listScenes()) if (s !== scene) s.dispose();
+root.setDefaultScene(scene);
+await doc.transform(
+  prune({ propertyTypes: [PropertyType.NODE, PropertyType.MESH, PropertyType.MATERIAL, PropertyType.ACCESSOR, PropertyType.BUFFER], keepLeaves: true, keepAttributes: true, keepIndices: true }),
+  reorder({ encoder: MeshoptEncoder }),
+  quantize({ pattern: /^(?!POSITION$)/, cleanup: false }),   // positions stay float, as compress-models.mjs keeps them
+  prune({ propertyTypes: [PropertyType.ACCESSOR], keepAttributes: true, keepIndices: true }),
+);
+if (root.listBuffers().length > 1) { const [first, ...rest] = root.listBuffers(); for (const a of root.listAccessors()) a.setBuffer(first); rest.forEach(b => b.dispose()); }
+doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
+await io.write(TARGET, doc);
+console.log(`${TARGET}: removed ${removed} stand-ins (${removedTris} triangles), merged ${added} kit nodes (${triangles} triangles)`);

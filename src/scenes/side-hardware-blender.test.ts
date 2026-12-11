@@ -59,7 +59,7 @@ describe('coherent packaging qualifications remain visible in the interactive sc
     const pigtail:THREE.Vector3[]=[];
     for(const m of meshes(asset)) {
       const names=(Array.isArray(m.material)?m.material:[m.material]).map(x=>x.name).join();
-      if(!/Molded black cable boot|Kovar fiber feedthrough/.test(names)) continue;
+      if(!/Fiber boot black|ITLA snout kovar/.test(names)) continue;   // the parts kit's boot and snout (12/10/2026)
       const pos=m.geometry.attributes.position;
       for(let j=0;j<pos.count;j++){const p=new THREE.Vector3().fromBufferAttribute(pos,j).applyMatrix4(m.matrixWorld);if(p.x<4)pigtail.push(p);}
     }
@@ -362,6 +362,28 @@ describe('NVIDIA-style package substrate and socket interposers',()=>{
   // every engine sits inside its subassembly's footprint; the subassemblies stay within about 3.5 cm of the center (3.45: the pair's outer one, 12/04/2026)
   for(const [x0,z0,x1,z1] of meta.osaRectsCm){expect(Math.max(Math.abs(x0),Math.abs(x1))).toBeLessThan(3.5);expect(Math.max(Math.abs(z0),Math.abs(z1))).toBeLessThan(3.5);}
   for(const [x,y,z] of meta.enginesCm){expect(meta.osaRectsCm.some(([x0,z0,x1,z1]:number[])=>x>x0&&x<x1&&z>z0&&z<z1)).toBe(true);expect(y).toBe(1.65);}
+ });
+});
+
+describe('the coherent module carries the parts kit of the Unreal build (12/10/2026)',()=>{
+ it('draws the receptacle, laser case and pull tab of the kit, and none of the stand-ins they replace',()=>{
+  const b=build(1),asset=b.scene.children.find((o:THREE.Object3D)=>o.name.startsWith('Blender')),all=meshes(asset);
+  const kit=all.filter(m=>m.name.includes('_kit_'));
+  expect(kit).toHaveLength(19);
+  expect(kit.every(m=>m.visible)).toBe(true);
+  const materials=new Set(all.flatMap(m=>(Array.isArray(m.material)?m.material:[m.material]).map(x=>x.name)));
+  for(const gone of ['Molded LC receptacle body','Zirconia ferrule sleeve','Molded black cable boot','Kovar fiber feedthrough','Polyimide flex tail','Nano ITLA nickel case','Pull tab white (coherent, no MSA row)']) expect(materials.has(gone),gone).toBe(false);
+  // the bezel, hangers and tab ride with the pull tab's assembly, so they come down with the top housing
+  expect(kit.filter(m=>m.name.includes('_pull_kit_')).every(m=>m.parent!.name.includes('pull'))).toBe(true);
+ });
+ it('closing brings the tab down with the housing and the receptacle down with the board',()=>{
+  const b=build(1),asset=b.scene.children.find((o:THREE.Object3D)=>o.name.startsWith('Blender'));
+  const y=(name:string)=>{asset.updateMatrixWorld(true);return new THREE.Box3().setFromObject(asset.getObjectByName(name)).min.y;};
+  const tab='coherent-hardware_pull_kit_pull-tab-white-hd',lc='coherent-hardware_base_kit_lc-receptacle-housing';
+  const open=[y(tab),y(lc)];
+  b.presentation.setExplode(0,{immediate:true});
+  expect(open[0]-y(tab)).toBeCloseTo(3.17,2);
+  expect(open[1]-y(lc)).toBeCloseTo(1.19,2);
  });
 });
 

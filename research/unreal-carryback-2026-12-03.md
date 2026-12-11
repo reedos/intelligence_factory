@@ -805,3 +805,31 @@ Files: `osfp-module-runtime.glb` (loader `?v=kit1210`), `module-engine.js`, `sid
 part cameras, pins desktop and phone (216 states each, 0 failures). Not run: `tools/perf.mjs` (after the other
 levels' kits). Not looked at: the fiber array unit in a close view; the LRO and LPO variants. Stills:
 `research/unreal-carryback-review/1210-kits/`.
+
+## 36. Coherent module: a real LC receptacle, laser package and closed nose (12/10/2026)
+
+The second kit, level 8 (the Unreal build's 12/09 entry "Coherent module").
+
+| What | Old | New |
+|---|---|---|
+| Duplex LC receptacle | a black block with two sleeves | a housing with two ports, latch keyways and windows on a flange; in each port a steel sleeve holder, a split zirconia sleeve and a ferrule stub; a steel carrier with screws under it |
+| Laser package | a plain nickel box, a block for the fiber feedthrough, a bare flex tail | a kovar case with mounting lugs and screws, a turned snout with a boot, ceramic feedthroughs with gold pads, a flex with its traces and a board connector |
+| Fiber ends | glass bars at the optics | glass blocks with epoxy beads; clips along the fibers' runs; a splitter where the laser's fiber divides |
+| Nose | open under the lid's hood | a nickel bezel and latch hangers on the top housing, cut for the receptacle |
+| Pull tab | three flat bars, white | one molded piece, white |
+
+Representative parts, as the level's scope note now says; no new figure is stated.
+
+How: `tools/merge-link-kit.mjs coherent` merges the kit's two files (`tools/blender/kits/coherent/`, 67,256 triangles)
+into `public/models/coherent-hardware.glb` and removes the nine stand-ins (2,960 triangles); the file is 1.25 MB (was
+0.71), still meshopt-compressed. The frames were checked by bounds against the stand-ins (receptacle body, case and
+tab identical). Board pieces sit at the model's root, where the scene's close sorts them into the board layer by
+height; the bezel, hangers and tab go under `OSFP release pull tab`, so they come down with the housing. Kit nodes
+take the model's naming (`coherent-hardware_<group>_kit_<material>`): tests pick the laser by `_itla_` and the tab by
+`_pull_`, and three failed until the kit's case and tab carried those names.
+
+Checked: typecheck; 1,850 tests (two new: the kit is drawn and the stand-ins are gone; closing moves the tab 31.7 mm
+and the receptacle 11.9 mm); claims 0 problems; flow gate on the level (15 scenarios, 465 flows, 0 defects); housings
+106 views; component cameras; pins desktop and phone, 216 states each, 0 failures. Stills in
+`research/unreal-carryback-review/1210-kits/`. Not looked at: each part's close view one by one; the Unreal kit's own
+note that the laser snout's flange enters the top housing by 0.45 mm when closed (hidden inside the closed housing).

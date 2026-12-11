@@ -1,0 +1,2618 @@
+{
+ "kit": "side-coherent-parts",
+ "written": "12/09/2026",
+ "by": "Tools/blender_hd/coherent_parts_kit_hd.py",
+ "frame": "the frame and units of SourceArt/hd/assets/side/coherent-hardware.glb: metres, +Y up; place every mesh with the transform of the level's existing hardware, no offset",
+ "files": [
+  {
+   "file": "coherent-parts-board.glb",
+   "group": "board",
+   "moves_with": "Explode_board",
+   "apart_move_mm": [
+    0,
+    13.0,
+    0
+   ],
+   "closed_move_mm": [
+    0,
+    -11.9,
+    0
+   ],
+   "meshes": {
+    "LC receptacle housing": 5116,
+    "LC sleeve zirconia": 4264,
+    "Turned stainless steel": 11880,
+    "LC carrier steel": 1224,
+    "Coherent screw steel": 6756,
+    "Fiber boot black": 4864,
+    "ITLA case kovar": 2448,
+    "ITLA snout kovar": 4608,
+    "Alumina ceramic": 648,
+    "Gold metallization": 1956,
+    "Flex polyimide": 852,
+    "Flex copper trace": 3752,
+    "Connector LCP black": 216,
+    "Fiber block glass": 864,
+    "Fiber epoxy": 9580,
+    "Fiber clip polymer": 3488
+   },
+   "triangles": 62516
+  },
+  {
+   "file": "coherent-parts-cover.glb",
+   "group": "cover",
+   "moves_with": "Explode_cover",
+   "apart_move_mm": [
+    0,
+    36.6,
+    0
+   ],
+   "closed_move_mm": [
+    0,
+    -31.7,
+    0
+   ],
+   "meshes": {
+    "Nose bezel nickel": 1144,
+    "Nose latch hanger": 328,
+    "Pull tab white HD": 3268
+   },
+   "triangles": 4740
+  }
+ ],
+ "triangles": 67256,
+ "triangle_budget": 400000,
+ "hide": [
+  {
+   "mesh": "Molded LC receptacle body",
+   "group": "board",
+   "in_grouped_copy": "EXPLODE board | Molded LC receptacle body",
+   "whole_mesh": true,
+   "replaced_by": "lc_receptacle",
+   "bounds_m": {
+    "lo": [
+     0.0404,
+     0.0125,
+     -0.0061
+    ],
+    "hi": [
+     0.0462,
+     0.0205,
+     0.0061
+    ]
+   },
+   "triangles": 708
+  },
+  {
+   "mesh": "Zirconia ferrule sleeve",
+   "group": "board",
+   "in_grouped_copy": "EXPLODE board | Zirconia ferrule sleeve",
+   "whole_mesh": true,
+   "replaced_by": "lc_receptacle",
+   "bounds_m": {
+    "lo": [
+     0.0419,
+     0.01565,
+     -0.00385
+    ],
+    "hi": [
+     0.0446,
+     0.01735,
+     0.00385
+    ]
+   },
+   "triangles": 1208
+  },
+  {
+   "mesh": "Molded black cable boot",
+   "group": "board",
+   "in_grouped_copy": "EXPLODE board | Molded black cable boot",
+   "whole_mesh": true,
+   "replaced_by": "lc_receptacle and itla_snout",
+   "bounds_m": {
+    "lo": [
+     0.0036,
+     0.01605,
+     -0.00345
+    ],
+    "hi": [
+     0.04045,
+     0.0174,
+     0.00345
+    ]
+   },
+   "triangles": 612
+  },
+  {
+   "mesh": "Kovar fiber feedthrough",
+   "group": "board",
+   "in_grouped_copy": "EXPLODE board | Kovar fiber feedthrough",
+   "whole_mesh": true,
+   "replaced_by": "itla_snout",
+   "bounds_m": {
+    "lo": [
+     0.0051,
+     0.016,
+     -0.0008
+    ],
+    "hi": [
+     0.0077,
+     0.0176,
+     0.0008
+    ]
+   },
+   "triangles": 284
+  },
+  {
+   "mesh": "Polyimide flex tail",
+   "group": "board",
+   "in_grouped_copy": "EXPLODE board | Polyimide flex tail",
+   "whole_mesh": true,
+   "replaced_by": "itla_flex",
+   "bounds_m": {
+    "lo": [
+     0.032645,
+     0.013545,
+     -0.0025
+    ],
+    "hi": [
+     0.033605,
+     0.017,
+     0.0025
+    ]
+   },
+   "triangles": 24
+  },
+  {
+   "mesh": "Nano ITLA nickel case",
+   "group": "board",
+   "in_grouped_copy": "EXPLODE board | Nano ITLA nickel case",
+   "whole_mesh": true,
+   "replaced_by": "itla_case",
+   "bounds_m": {
+    "lo": [
+     0.0076,
+     0.0135,
+     -0.0078
+    ],
+    "hi": [
+     0.0326,
+     0.0193,
+     0.0078
+    ]
+   },
+   "triangles": 588
+  },
+  {
+   "mesh": "Fiber attach glass",
+   "group": "board",
+   "in_grouped_copy": "EXPLODE board | Fiber attach glass",
+   "whole_mesh": true,
+   "replaced_by": "fiber_blocks",
+   "bounds_m": {
+    "lo": [
+     -0.0052,
+     0.014,
+     -0.00595
+    ],
+    "hi": [
+     -0.0048,
+     0.0147,
+     0.00595
+    ]
+   },
+   "triangles": 2352
+  },
+  {
+   "mesh": "Physical 9",
+   "group": "board",
+   "in_grouped_copy": "EXPLODE board | Physical 9",
+   "whole_mesh": true,
+   "replaced_by": "cw_splitter",
+   "bounds_m": {
+    "lo": [
+     0.0006,
+     0.0163,
+     -0.0005
+    ],
+    "hi": [
+     0.0036,
+     0.0173,
+     0.0005
+    ]
+   },
+   "triangles": 12
+  },
+  {
+   "mesh": "Pull tab white (coherent, no MSA row)",
+   "group": "cover",
+   "in_grouped_copy": "EXPLODE cover | Pull tab white (coherent, no MSA row)",
+   "whole_mesh": true,
+   "replaced_by": "pull_tab",
+   "bounds_m": {
+    "lo": [
+     0.0441,
+     0.033475,
+     -0.00935
+    ],
+    "hi": [
+     0.06085,
+     0.034925,
+     0.00935
+    ]
+   },
+   "triangles": 564
+  }
+ ],
+ "covered_not_hidden": [
+  {
+   "mesh": "Machined edge highlights",
+   "whole_mesh": false,
+   "what": "the old LC plate",
+   "covered_by": "lc_carrier",
+   "hide": false,
+   "why_not_hidden": "shares its mesh with parts that stay; the piece is built round it",
+   "bounds_m": {
+    "lo": [
+     0.0356,
+     0.0121,
+     -0.0065
+    ],
+    "hi": [
+     0.0462,
+     0.0125,
+     0.0065
+    ]
+   }
+  },
+  {
+   "mesh": "Machined edge highlights",
+   "whole_mesh": false,
+   "what": "an old LC plate screw",
+   "covered_by": "lc_carrier",
+   "hide": false,
+   "why_not_hidden": "shares its mesh with parts that stay; the piece is built round it",
+   "bounds_m": {
+    "lo": [
+     0.0388,
+     0.012405,
+     -0.0049
+    ],
+    "hi": [
+     0.0396,
+     0.012595,
+     -0.0041
+    ]
+   }
+  },
+  {
+   "mesh": "Machined edge highlights",
+   "whole_mesh": false,
+   "what": "an old LC plate screw",
+   "covered_by": "lc_carrier",
+   "hide": false,
+   "why_not_hidden": "shares its mesh with parts that stay; the piece is built round it",
+   "bounds_m": {
+    "lo": [
+     0.0388,
+     0.012405,
+     0.0041
+    ],
+    "hi": [
+     0.0396,
+     0.012595,
+     0.0049
+    ]
+   }
+  },
+  {
+   "mesh": "Recessed mechanical seams",
+   "whole_mesh": false,
+   "what": "an old LC plate screw's slot",
+   "covered_by": "lc_carrier",
+   "hide": false,
+   "why_not_hidden": "shares its mesh with parts that stay; the piece is built round it",
+   "bounds_m": {
+    "lo": [
+     0.03896,
+     0.01259,
+     -0.004544
+    ],
+    "hi": [
+     0.03944,
+     0.01261,
+     -0.004456
+    ]
+   }
+  },
+  {
+   "mesh": "Recessed mechanical seams",
+   "whole_mesh": false,
+   "what": "an old LC plate screw's slot",
+   "covered_by": "lc_carrier",
+   "hide": false,
+   "why_not_hidden": "shares its mesh with parts that stay; the piece is built round it",
+   "bounds_m": {
+    "lo": [
+     0.03896,
+     0.01259,
+     0.004456
+    ],
+    "hi": [
+     0.03944,
+     0.01261,
+     0.004544
+    ]
+   }
+  },
+  {
+   "mesh": "Molded active package",
+   "whole_mesh": false,
+   "what": "the old board-to-board connector block",
+   "covered_by": "itla_flex",
+   "hide": false,
+   "why_not_hidden": "shares its mesh with parts that stay; the piece is built round it",
+   "bounds_m": {
+    "lo": [
+     0.0336,
+     0.0135,
+     -0.0028
+    ],
+    "hi": [
+     0.0346,
+     0.0143,
+     0.0028
+    ]
+   }
+  },
+  {
+   "mesh": "Package ceramic",
+   "whole_mesh": false,
+   "what": "the old fused tap's mount",
+   "covered_by": "cw_splitter",
+   "hide": false,
+   "why_not_hidden": "shares its mesh with parts that stay; the piece is built round it",
+   "bounds_m": {
+    "lo": [
+     0.0009,
+     0.0135,
+     -0.0007
+    ],
+    "hi": [
+     0.0033,
+     0.0163,
+     0.0007
+    ]
+   }
+  }
+ ],
+ "pieces": {
+  "lc_receptacle": {
+   "group": "board",
+   "what": "duplex LC receptacle: housing with two ports, latch keyways and windows, a flange; in each port a steel sleeve holder, a split zirconia sleeve and a 1.25 mm ferrule stub; behind, the holders' flanges, necks and boots",
+   "chosen_mm": {
+    "plug_opening": 4.6,
+    "cavity_depth": 4.2,
+    "corner_radius": 0.45,
+    "keyway": [
+     2.6,
+     0.85
+    ],
+    "roof": 0.85,
+    "flange_x": [
+     43.6,
+     44.2
+    ],
+    "flange_half_width": 7.13,
+    "ferrule_diameter": 1.25,
+    "sleeve_outer_diameter": 1.68,
+    "holder_outer_diameter": 2.6,
+    "slit_degrees": 22
+   },
+   "fiber_in_bore_margin_mm": [
+    0.09,
+    0.09
+   ],
+   "triangles": 22692,
+   "materials": {
+    "LC receptacle housing": 5116,
+    "Turned stainless steel": 10752,
+    "LC sleeve zirconia": 4264,
+    "Fiber boot black": 2560
+   },
+   "bounds_m": {
+    "lo": [
+     0.0392,
+     0.0125,
+     -0.00713
+    ],
+    "hi": [
+     0.0462,
+     0.021,
+     0.00713
+    ]
+   },
+   "round_sides_min": 64
+  },
+  "lc_carrier": {
+   "group": "board",
+   "what": "stamped steel carrier under the receptacle: a tray round the old plate, two cheeks with windows, a deck between board end and housing with two socket screws over the old screws",
+   "chosen_mm": {
+    "tray_thickness": 0.2,
+    "cheek_height": 2.9,
+    "deck_top_above_plate": 0.45,
+    "screw_head": [
+     1.56,
+     0.42
+    ]
+   },
+   "triangles": 3476,
+   "materials": {
+    "LC carrier steel": 1224,
+    "Coherent screw steel": 2252
+   },
+   "bounds_m": {
+    "lo": [
+     0.03545,
+     0.0119,
+     -0.00692
+    ],
+    "hi": [
+     0.04635,
+     0.0154,
+     0.00692
+    ]
+   },
+   "round_sides_min": 48
+  },
+  "itla_case": {
+   "group": "board",
+   "what": "laser package case under the existing lid: base, frame and seal ring as a brazed stack, four lugs with socket screws",
+   "chosen_mm": {
+    "base_height": 1.0,
+    "seal_ring_height": 0.42,
+    "braze_groove": [
+     0.08,
+     0.07
+    ],
+    "corner_radius": 0.3,
+    "lug": [
+     2.0,
+     1.7,
+     0.6
+    ],
+    "screw_head": [
+     1.24,
+     0.38
+    ]
+   },
+   "triangles": 6952,
+   "materials": {
+    "ITLA case kovar": 2448,
+    "Coherent screw steel": 4504
+   },
+   "bounds_m": {
+    "lo": [
+     0.0059,
+     0.0135,
+     -0.0078
+    ],
+    "hi": [
+     0.0343,
+     0.0193,
+     0.0078
+    ]
+   },
+   "round_sides_min": 36
+  },
+  "itla_snout": {
+   "group": "board",
+   "what": "fiber snout on the laser package: weld flange, tube and nipple, under a grooved strain-relief boot",
+   "chosen_mm": {
+    "flange_diameter": 2.7,
+    "tube_diameter": 1.6,
+    "nipple_diameter": 1.1,
+    "boot_length": 1.6
+   },
+   "fiber_in_bore_margin_mm": null,
+   "triangles": 6912,
+   "materials": {
+    "ITLA snout kovar": 4608,
+    "Fiber boot black": 2304
+   },
+   "bounds_m": {
+    "lo": [
+     0.004,
+     0.01545,
+     -0.00135
+    ],
+    "hi": [
+     0.00762,
+     0.01815,
+     0.00135
+    ]
+   },
+   "round_sides_min": 64
+  },
+  "itla_flex": {
+   "group": "board",
+   "what": "ceramic feedthrough with gold pads in the laser package's end wall, a flex tail soldered to it and folded back in a C onto a board-to-board plug with a stiffener, in a receptacle with contact tails and hold-downs built round the old connector block",
+   "chosen_mm": {
+    "feedthrough_shelf": [
+     0.9,
+     0.6,
+     6.6
+    ],
+    "flex_thickness": 0.12,
+    "fold_radius": 0.945,
+    "traces": 14,
+    "trace_pitch": 0.32,
+    "contact_pitch": 0.35,
+    "plug_height": 0.38
+   },
+   "triangles": 7208,
+   "materials": {
+    "Alumina ceramic": 108,
+    "Gold metallization": 1956,
+    "Flex polyimide": 852,
+    "Flex copper trace": 3752,
+    "Turned stainless steel": 324,
+    "Connector LCP black": 216
+   },
+   "bounds_m": {
+    "lo": [
+     0.0323,
+     0.0135,
+     -0.00342
+    ],
+    "hi": [
+     0.036363,
+     0.016598,
+     0.00342
+    ]
+   },
+   "round_sides_min": 60
+  },
+  "cw_splitter": {
+   "group": "board",
+   "what": "splitter between the laser and the two photonic dies: steel housing with a welded lid on a ceramic pedestal with an adhesive fillet, an input nipple, an epoxy bead where the two fibers leave",
+   "chosen_mm": {
+    "housing": [
+     3.0,
+     1.36,
+     1.9
+    ],
+    "pedestal_margin": 0.13,
+    "nipple_diameter": 0.68
+   },
+   "triangles": 2044,
+   "materials": {
+    "Turned stainless steel": 804,
+    "Fiber epoxy": 1132,
+    "Alumina ceramic": 108
+   },
+   "bounds_m": {
+    "lo": [
+     9e-05,
+     0.0135,
+     -0.00106
+    ],
+    "hi": [
+     0.00388,
+     0.01755,
+     0.00106
+    ]
+   },
+   "round_sides_min": 32
+  },
+  "fiber_blocks": {
+   "group": "board",
+   "what": "fiber block at each photonic die's port: glass V-groove base and lid, an epoxy bead on the fiber behind the lid, beads of squeezed-out epoxy at the die facet, a ceramic riser on the board under the part that overhangs the die's carrier",
+   "chosen_mm": {
+    "base_length": 1.0,
+    "lid_length": 0.62,
+    "half_width": 0.5,
+    "bead": [
+     0.48,
+     0.34,
+     0.52
+    ]
+   },
+   "carrier_end_x": [
+    -5.0,
+    -5.0,
+    -5.0,
+    -5.0
+   ],
+   "triangles": 9744,
+   "materials": {
+    "Fiber block glass": 864,
+    "Fiber epoxy": 8448,
+    "Alumina ceramic": 432
+   },
+   "bounds_m": {
+    "lo": [
+     -0.00524,
+     0.0135,
+     -0.006
+    ],
+    "hi": [
+     -0.00416,
+     0.014906,
+     0.006
+    ]
+   },
+   "round_sides_min": 24
+  },
+  "fiber_clips": {
+   "group": "board",
+   "what": "snap-in saddle clips that carry the two line fibers along the board beside the laser package",
+   "chosen_mm": {
+    "clip": [
+     1.2,
+     1.1,
+     "to 0.4 over the fiber"
+    ],
+    "at_x": [
+     5.0,
+     18.0,
+     24.5,
+     31.0
+    ]
+   },
+   "triangles": 3488,
+   "materials": {
+    "Fiber clip polymer": 3488
+   },
+   "bounds_m": {
+    "lo": [
+     0.0044,
+     0.0135,
+     -0.009442
+    ],
+    "hi": [
+     0.0316,
+     0.0149,
+     0.009458
+    ]
+   },
+   "round_sides_min": null
+  },
+  "nose_bezel": {
+   "group": "cover",
+   "what": "bezel across the top housing's open nose: closes the hood round the LC receptacle (its opening comes down over the receptacle when the module closes), foot notched over the case walls",
+   "chosen_mm": {
+    "plate_x": [
+     45.698,
+     46.378
+    ],
+    "opening_half_width": 6.62,
+    "opening_top_y": 40.42,
+    "closed_clearance_over_receptacle": 0.12,
+    "corner_radius": 0.4,
+    "rim": [
+     0.45,
+     0.1
+    ]
+   },
+   "triangles": 1144,
+   "materials": {
+    "Nose bezel nickel": 1144
+   },
+   "bounds_m": {
+    "lo": [
+     0.045698,
+     0.036572,
+     -0.010702
+    ],
+    "hi": [
+     0.046478,
+     0.043102,
+     0.010702
+    ]
+   },
+   "round_sides_min": 24
+  },
+  "latch_hangers": {
+   "group": "cover",
+   "what": "angle from each pull-tab latch bracket up to the hood's roof, between the case's front boss and pillar",
+   "chosen_mm": {
+    "foot_height": 0.35,
+    "post_width": 0.65
+   },
+   "triangles": 328,
+   "materials": {
+    "Nose latch hanger": 328
+   },
+   "bounds_m": {
+    "lo": [
+     0.04335,
+     0.03518,
+     -0.01025
+    ],
+    "hi": [
+     0.0445,
+     0.043082,
+     0.01025
+    ]
+   },
+   "round_sides_min": null
+  },
+  "pull_tab": {
+   "group": "cover",
+   "what": "the pull tab in the old tab's own outline and section (two arms and a bar, as the site draws it), with true rounds in place of its facets and molded grip ribs on the bar",
+   "chosen_mm": {
+    "outer_corner_radius": 2.0,
+    "inner_corner_radius": 1.0,
+    "edge_radius": 0.45,
+    "ribs": [
+     5,
+     0.28,
+     0.12
+    ]
+   },
+   "triangles": 3268,
+   "materials": {
+    "Pull tab white HD": 3268
+   },
+   "bounds_m": {
+    "lo": [
+     0.0441,
+     0.033355,
+     -0.00935
+    ],
+    "hi": [
+     0.06085,
+     0.035045,
+     0.00935
+    ]
+   },
+   "round_sides_min": 36
+  }
+ },
+ "looks": {
+  "LC receptacle housing": {
+   "base_color_linear": [
+    0.06,
+    0.064,
+    0.072
+   ],
+   "metallic": 0.0,
+   "roughness": 0.46,
+   "finish": "Grain"
+  },
+  "LC sleeve zirconia": {
+   "base_color_linear": [
+    0.86,
+    0.85,
+    0.8
+   ],
+   "metallic": 0.0,
+   "roughness": 0.3,
+   "finish": "none"
+  },
+  "Turned stainless steel": {
+   "base_color_linear": [
+    0.62,
+    0.63,
+    0.64
+   ],
+   "metallic": 1.0,
+   "roughness": 0.3,
+   "finish": "Machined"
+  },
+  "LC carrier steel": {
+   "base_color_linear": [
+    0.5,
+    0.52,
+    0.54
+   ],
+   "metallic": 1.0,
+   "roughness": 0.42,
+   "finish": "Brushed"
+  },
+  "Coherent screw steel": {
+   "base_color_linear": [
+    0.58,
+    0.59,
+    0.6
+   ],
+   "metallic": 1.0,
+   "roughness": 0.34,
+   "finish": "Machined"
+  },
+  "Fiber boot black": {
+   "base_color_linear": [
+    0.02,
+    0.021,
+    0.023
+   ],
+   "metallic": 0.0,
+   "roughness": 0.62,
+   "finish": "Grain"
+  },
+  "ITLA case kovar": {
+   "base_color_linear": [
+    0.42,
+    0.43,
+    0.45
+   ],
+   "metallic": 1.0,
+   "roughness": 0.38,
+   "finish": "Blast",
+   "note": "the old 'Nano ITLA nickel case' look fits: the lid above it stays"
+  },
+  "ITLA snout kovar": {
+   "base_color_linear": [
+    0.55,
+    0.52,
+    0.46
+   ],
+   "metallic": 1.0,
+   "roughness": 0.3,
+   "finish": "Machined"
+  },
+  "Alumina ceramic": {
+   "base_color_linear": [
+    0.8,
+    0.78,
+    0.72
+   ],
+   "metallic": 0.0,
+   "roughness": 0.55,
+   "finish": "Grain"
+  },
+  "Gold metallization": {
+   "base_color_linear": [
+    1.0,
+    0.72,
+    0.3
+   ],
+   "metallic": 1.0,
+   "roughness": 0.3,
+   "finish": "none"
+  },
+  "Flex polyimide": {
+   "base_color_linear": [
+    0.62,
+    0.34,
+    0.06
+   ],
+   "metallic": 0.0,
+   "roughness": 0.4,
+   "finish": "none"
+  },
+  "Flex copper trace": {
+   "base_color_linear": [
+    0.5,
+    0.24,
+    0.07
+   ],
+   "metallic": 0.6,
+   "roughness": 0.38,
+   "finish": "none"
+  },
+  "Connector LCP black": {
+   "base_color_linear": [
+    0.03,
+    0.03,
+    0.034
+   ],
+   "metallic": 0.0,
+   "roughness": 0.45,
+   "finish": "Grain"
+  },
+  "Fiber block glass": {
+   "base_color_linear": [
+    0.58,
+    0.66,
+    0.7
+   ],
+   "metallic": 0.0,
+   "roughness": 0.12,
+   "finish": "none"
+  },
+  "Fiber epoxy": {
+   "base_color_linear": [
+    0.72,
+    0.64,
+    0.4
+   ],
+   "metallic": 0.0,
+   "roughness": 0.25,
+   "finish": "none"
+  },
+  "Fiber clip polymer": {
+   "base_color_linear": [
+    0.74,
+    0.72,
+    0.66
+   ],
+   "metallic": 0.0,
+   "roughness": 0.5,
+   "finish": "Grain"
+  },
+  "Nose bezel nickel": {
+   "base_color_linear": [
+    0.38,
+    0.46,
+    0.52
+   ],
+   "metallic": 0.82,
+   "roughness": 0.32,
+   "finish": "Blast",
+   "note": "dress it in the level's own instance for 'Satin nickel lifted cover': it is the same casting"
+  },
+  "Nose latch hanger": {
+   "base_color_linear": [
+    0.035,
+    0.038,
+    0.045
+   ],
+   "metallic": 0.6,
+   "roughness": 0.45,
+   "finish": "Blast",
+   "note": "dress it as '03 | Dark anodized metal' (the latch brackets it carries)"
+  },
+  "Pull tab white HD": {
+   "base_color_linear": [
+    0.8,
+    0.81,
+    0.8
+   ],
+   "metallic": 0.0,
+   "roughness": 0.55,
+   "finish": "Grain",
+   "note": "dress it in the level's own instance for 'Pull tab white (coherent, no MSA row)'"
+  }
+ },
+ "measured": {
+  "lc_body": {
+   "x0": 40.4,
+   "x1": 46.2,
+   "y0": 12.5,
+   "y1": 20.5,
+   "hw": 6.1
+  },
+  "port_z": [
+   -3.0,
+   3.0
+  ],
+  "port_axis_y": 16.5,
+  "old_plate": {
+   "x0": 35.6,
+   "x1": 46.2,
+   "y0": 12.1,
+   "y1": 12.5,
+   "hw": 6.5
+  },
+  "old_screws_xz": [
+   [
+    39.2,
+    -4.5
+   ],
+   [
+    39.2,
+    4.5
+   ]
+  ],
+  "old_screw_top_y": 12.61,
+  "board": {
+   "top": 13.5,
+   "bottom": 12.5,
+   "end_x": 38.0,
+   "half_width": 10.09
+  },
+  "line_fibers": {
+   "-1": {
+    "mesh": "Physical 14",
+    "end": [
+     40.406,
+     16.476,
+     -3.042
+    ],
+    "radius": 0.087,
+    "run_y": 14.5,
+    "run_z": -8.892
+   },
+   "1": {
+    "mesh": "Physical 15",
+    "end": [
+     40.405,
+     16.495,
+     3.048
+    ],
+    "radius": 0.087,
+    "run_y": 14.5,
+    "run_z": 8.908
+   }
+  },
+  "itla_case": {
+   "x0": 7.6,
+   "x1": 32.6,
+   "y0": 13.5,
+   "y1": 19.3,
+   "hw": 7.8
+  },
+  "itla_lid_bottom_y": 19.44,
+  "snout": {
+   "x0": 5.1,
+   "x1": 7.7,
+   "y": 16.8,
+   "z": 0.0,
+   "r": 0.8
+  },
+  "flex_half_width": 2.5,
+  "old_board_connector": {
+   "x0": 33.6,
+   "x1": 34.6,
+   "y0": 13.5,
+   "y1": 14.3,
+   "hw": 2.8
+  },
+  "tap_glass": {
+   "x0": 0.6,
+   "x1": 3.6,
+   "y0": 16.3,
+   "y1": 17.3,
+   "hw": 0.5
+  },
+  "tap_mount": {
+   "x0": 0.9,
+   "x1": 3.3,
+   "y0": 13.5,
+   "y1": 16.3,
+   "hw": 0.7
+  },
+  "attach_blocks": [
+   {
+    "x0": -5.2,
+    "x1": -4.8,
+    "y0": 14.0,
+    "y1": 14.7,
+    "zc": -5.5,
+    "hw": 0.45,
+    "fy": 14.504,
+    "fz": -5.544,
+    "fz_rear": -5.686,
+    "fy_rear": 14.509
+   },
+   {
+    "x0": -5.2,
+    "x1": -4.8,
+    "y0": 14.0,
+    "y1": 14.7,
+    "zc": -2.561,
+    "hw": 0.45,
+    "fy": 14.536,
+    "fz": -2.526,
+    "fz_rear": -2.45,
+    "fy_rear": 14.633
+   },
+   {
+    "x0": -5.2,
+    "x1": -4.8,
+    "y0": 14.0,
+    "y1": 14.7,
+    "zc": 2.819,
+    "hw": 0.45,
+    "fy": 14.531,
+    "fz": 2.792,
+    "fz_rear": 2.698,
+    "fy_rear": 14.621
+   },
+   {
+    "x0": -5.2,
+    "x1": -4.8,
+    "y0": 14.0,
+    "y1": 14.7,
+    "zc": 5.5,
+    "hw": 0.45,
+    "fy": 14.504,
+    "fz": 5.555,
+    "fz_rear": 5.691,
+    "fy_rear": 14.509
+   }
+  ],
+  "hood_inside": {
+   "x0": 24.978,
+   "x1": 46.478,
+   "y0": 36.572,
+   "y1": 43.022,
+   "hw": 10.622
+  },
+  "latch_brackets": [
+   {
+    "x0": 42.0,
+    "x1": 45.8,
+    "y0": 34.2,
+    "y1": 35.2,
+    "z0": -9.225,
+    "z1": -7.575
+   },
+   {
+    "x0": 42.0,
+    "x1": 45.8,
+    "y0": 34.2,
+    "y1": 35.2,
+    "z0": 7.575,
+    "z1": 9.225
+   }
+  ],
+  "case": {
+   "wall_top": 5.875,
+   "wall_inner_z": 10.29,
+   "pillar_x": [
+    44.6,
+    45.6
+   ],
+   "front_boss_x1": 43.25,
+   "boss_x": [
+    -49.5,
+    -28.0,
+    -6.5,
+    13.0,
+    42.1
+   ]
+  },
+  "pull_tab": {
+   "x0": 44.1,
+   "x1": 60.85,
+   "y0": 33.475,
+   "y1": 34.925,
+   "half_width": 9.35,
+   "arms_inner_z": 7.25,
+   "bar_inner_x": 56.35
+  },
+  "closed_moves_mm": {
+   "board": -11.9,
+   "cover": -31.7,
+   "pad": -31.7,
+   "base": 0.0
+  },
+  "apart_moves_mm": {
+   "cover": 36.6,
+   "pad": 31.5,
+   "board": 13.0,
+   "base": 0.0
+  }
+ },
+ "measured_vs_chosen": "everything under \"measured\" is read from coherent-hardware.glb, ue_if_close.py and explode-coherent-side.json at run time; each piece's \"chosen_mm\" lists the proportions that are the modeler's (representative parts)",
+ "checks": {
+  "ran": true,
+  "enters": [
+   {
+    "piece": "lc_receptacle",
+    "solid": "LC housing",
+    "mesh": "Machined edge highlights",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 9,
+    "by_design": "the housing stands on the old plate"
+   },
+   {
+    "piece": "lc_carrier",
+    "solid": "LC carrier",
+    "mesh": "Machined edge highlights",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 536,
+    "by_design": "built round the old plate and its two screws"
+   },
+   {
+    "piece": "lc_carrier",
+    "solid": "LC carrier",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 96,
+    "by_design": "the tray's rim seats 0.02 mm into the board's underside"
+   },
+   {
+    "piece": "itla_case",
+    "solid": "ITLA base",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 56,
+    "by_design": "lugs and case stand on the board"
+   },
+   {
+    "piece": "itla_case",
+    "solid": "ITLA frame",
+    "mesh": "Physical 13",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 10,
+    "by_design": "the laser's fiber ends in the case wall, inside the snout"
+   },
+   {
+    "piece": "itla_case",
+    "solid": "ITLA seal ring",
+    "mesh": "Recessed mechanical seams",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 64,
+    "by_design": "the dark gasket line between case and lid lies in the seal ring's top"
+   },
+   {
+    "piece": "itla_case",
+    "solid": "ITLA lug",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 46,
+    "by_design": "lugs and case stand on the board"
+   },
+   {
+    "piece": "itla_case",
+    "solid": "ITLA lug.001",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 46,
+    "by_design": "lugs and case stand on the board"
+   },
+   {
+    "piece": "itla_case",
+    "solid": "ITLA lug.002",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 46,
+    "by_design": "lugs and case stand on the board"
+   },
+   {
+    "piece": "itla_case",
+    "solid": "ITLA lug.003",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 46,
+    "by_design": "lugs and case stand on the board"
+   },
+   {
+    "piece": "itla_snout",
+    "solid": "ITLA fiber snout",
+    "mesh": "Physical 13",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 73,
+    "by_design": "the laser's fiber runs through snout and boot"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector plug",
+    "mesh": "Molded active package",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 99,
+    "by_design": "the receptacle is built round the old connector block"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector receptacle",
+    "mesh": "Molded active package",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the receptacle is built round the old connector block"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector receptacle",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.001",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.002",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.003",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.004",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.005",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.006",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.007",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.008",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.009",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.010",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.011",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.012",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.013",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.014",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.015",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.016",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.017",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.018",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.019",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.020",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.021",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.022",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.023",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.024",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.025",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.026",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector tail.027",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector hold-down",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "itla_flex",
+    "solid": "Board connector hold-down.001",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the receptacle and its tails stand on the board"
+   },
+   {
+    "piece": "cw_splitter",
+    "solid": "Splitter housing",
+    "mesh": "Package ceramic",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 58,
+    "by_design": "built round the old mount"
+   },
+   {
+    "piece": "cw_splitter",
+    "solid": "Splitter housing",
+    "mesh": "Physical 13",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 66,
+    "by_design": "the fibers run through the splitter"
+   },
+   {
+    "piece": "cw_splitter",
+    "solid": "Splitter output block",
+    "mesh": "Physical 13",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 42,
+    "by_design": "the fibers run through the splitter"
+   },
+   {
+    "piece": "cw_splitter",
+    "solid": "Splitter output bead",
+    "mesh": "Physical 13",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 148,
+    "by_design": "the fibers run through the splitter"
+   },
+   {
+    "piece": "cw_splitter",
+    "solid": "Splitter pedestal",
+    "mesh": "Package ceramic",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 74,
+    "by_design": "built round the old mount"
+   },
+   {
+    "piece": "cw_splitter",
+    "solid": "Splitter pedestal",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the pedestal's adhesive stands on the board"
+   },
+   {
+    "piece": "cw_splitter",
+    "solid": "Splitter adhesive",
+    "mesh": "Package ceramic",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 74,
+    "by_design": "built round the old mount"
+   },
+   {
+    "piece": "cw_splitter",
+    "solid": "Splitter adhesive",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the pedestal's adhesive stands on the board"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block base",
+    "mesh": "Package ceramic",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 7,
+    "by_design": "the blocks stand on the dies' carriers"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block base",
+    "mesh": "Physical 14",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 51,
+    "by_design": "the fibers lie in the blocks"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block lid",
+    "mesh": "Physical 14",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 42,
+    "by_design": "the fibers lie in the blocks"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block bead",
+    "mesh": "Physical 14",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 94,
+    "by_design": "the fibers lie in the blocks"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block riser",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the risers stand on the board"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block base.001",
+    "mesh": "Package ceramic",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 7,
+    "by_design": "the blocks stand on the dies' carriers"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block base.001",
+    "mesh": "Physical 13",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 43,
+    "by_design": "the fibers lie in the blocks"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block lid.001",
+    "mesh": "Physical 13",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 46,
+    "by_design": "the fibers lie in the blocks"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block bead.001",
+    "mesh": "Physical 13",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 100,
+    "by_design": "the fibers lie in the blocks"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block riser.001",
+    "mesh": "Package ceramic",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 1,
+    "by_design": "the blocks stand on the dies' carriers"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block riser.001",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the risers stand on the board"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block base.002",
+    "mesh": "Package ceramic",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 7,
+    "by_design": "the blocks stand on the dies' carriers"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block base.002",
+    "mesh": "Physical 13",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 46,
+    "by_design": "the fibers lie in the blocks"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block lid.002",
+    "mesh": "Physical 13",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 49,
+    "by_design": "the fibers lie in the blocks"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block bead.002",
+    "mesh": "Physical 13",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 96,
+    "by_design": "the fibers lie in the blocks"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block riser.002",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the risers stand on the board"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block base.003",
+    "mesh": "Package ceramic",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 7,
+    "by_design": "the blocks stand on the dies' carriers"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block base.003",
+    "mesh": "Physical 15",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 51,
+    "by_design": "the fibers lie in the blocks"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block lid.003",
+    "mesh": "Physical 15",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 44,
+    "by_design": "the fibers lie in the blocks"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block bead.003",
+    "mesh": "Physical 15",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 108,
+    "by_design": "the fibers lie in the blocks"
+   },
+   {
+    "piece": "fiber_blocks",
+    "solid": "Fiber block riser.003",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the risers stand on the board"
+   },
+   {
+    "piece": "fiber_clips",
+    "solid": "Fiber clip",
+    "mesh": "Physical 14",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 14,
+    "by_design": "the fiber lies in the clip"
+   },
+   {
+    "piece": "fiber_clips",
+    "solid": "Fiber clip",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the clips stand on the board"
+   },
+   {
+    "piece": "fiber_clips",
+    "solid": "Fiber clip.001",
+    "mesh": "Physical 14",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the fiber lies in the clip"
+   },
+   {
+    "piece": "fiber_clips",
+    "solid": "Fiber clip.001",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the clips stand on the board"
+   },
+   {
+    "piece": "fiber_clips",
+    "solid": "Fiber clip.002",
+    "mesh": "Physical 14",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the fiber lies in the clip"
+   },
+   {
+    "piece": "fiber_clips",
+    "solid": "Fiber clip.002",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the clips stand on the board"
+   },
+   {
+    "piece": "fiber_clips",
+    "solid": "Fiber clip.003",
+    "mesh": "Physical 14",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 14,
+    "by_design": "the fiber lies in the clip"
+   },
+   {
+    "piece": "fiber_clips",
+    "solid": "Fiber clip.003",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the clips stand on the board"
+   },
+   {
+    "piece": "fiber_clips",
+    "solid": "Fiber clip.004",
+    "mesh": "Physical 15",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 14,
+    "by_design": "the fiber lies in the clip"
+   },
+   {
+    "piece": "fiber_clips",
+    "solid": "Fiber clip.004",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the clips stand on the board"
+   },
+   {
+    "piece": "fiber_clips",
+    "solid": "Fiber clip.005",
+    "mesh": "Physical 15",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the fiber lies in the clip"
+   },
+   {
+    "piece": "fiber_clips",
+    "solid": "Fiber clip.005",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the clips stand on the board"
+   },
+   {
+    "piece": "fiber_clips",
+    "solid": "Fiber clip.006",
+    "mesh": "Physical 15",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 12,
+    "by_design": "the fiber lies in the clip"
+   },
+   {
+    "piece": "fiber_clips",
+    "solid": "Fiber clip.006",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the clips stand on the board"
+   },
+   {
+    "piece": "fiber_clips",
+    "solid": "Fiber clip.007",
+    "mesh": "Physical 15",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 14,
+    "by_design": "the fiber lies in the clip"
+   },
+   {
+    "piece": "fiber_clips",
+    "solid": "Fiber clip.007",
+    "mesh": "Physical 6",
+    "mesh_group": "board",
+    "crossing_triangle_pairs": 16,
+    "by_design": "the clips stand on the board"
+   },
+   {
+    "piece": "nose_bezel",
+    "solid": "Nose bezel",
+    "mesh": "Recessed mechanical seams",
+    "mesh_group": "cover",
+    "crossing_triangle_pairs": 87,
+    "by_design": "the hood's dark liner lies 0.01 mm inside its walls"
+   },
+   {
+    "piece": "latch_hangers",
+    "solid": "Latch hanger",
+    "mesh": "03 | Dark anodized metal",
+    "mesh_group": "cover",
+    "crossing_triangle_pairs": 27,
+    "by_design": "the hanger's foot seats on the latch bracket"
+   },
+   {
+    "piece": "latch_hangers",
+    "solid": "Latch hanger",
+    "mesh": "Recessed mechanical seams",
+    "mesh_group": "cover",
+    "crossing_triangle_pairs": 24,
+    "by_design": "the hood's dark liner lies 0.01 mm inside its roof"
+   },
+   {
+    "piece": "latch_hangers",
+    "solid": "Latch hanger.001",
+    "mesh": "03 | Dark anodized metal",
+    "mesh_group": "cover",
+    "crossing_triangle_pairs": 27,
+    "by_design": "the hanger's foot seats on the latch bracket"
+   },
+   {
+    "piece": "latch_hangers",
+    "solid": "Latch hanger.001",
+    "mesh": "Recessed mechanical seams",
+    "mesh_group": "cover",
+    "crossing_triangle_pairs": 24,
+    "by_design": "the hood's dark liner lies 0.01 mm inside its roof"
+   },
+   {
+    "piece": "pull_tab",
+    "solid": "Pull tab",
+    "mesh": "03 | Dark anodized metal",
+    "mesh_group": "cover",
+    "crossing_triangle_pairs": 143,
+    "by_design": "the arms end inside the latch brackets, as the old tab's did"
+   }
+  ],
+  "closed_pose": [
+   {
+    "piece": "lc_receptacle",
+    "solid": "LC housing",
+    "mesh": "Die-cast lower case",
+    "mesh_group": "base",
+    "crossing_triangle_pairs": 215
+   },
+   {
+    "piece": "lc_carrier",
+    "solid": "LC carrier",
+    "mesh": "Die-cast lower case",
+    "mesh_group": "base",
+    "crossing_triangle_pairs": 192
+   },
+   {
+    "piece": "itla_case",
+    "solid": "ITLA frame",
+    "mesh": "Recessed mechanical seams",
+    "mesh_group": "cover",
+    "crossing_triangle_pairs": 25
+   },
+   {
+    "piece": "itla_case",
+    "solid": "ITLA frame",
+    "mesh": "Satin nickel lifted cover",
+    "mesh_group": "cover",
+    "crossing_triangle_pairs": 92
+   },
+   {
+    "piece": "itla_case",
+    "solid": "ITLA seal ring",
+    "mesh": "Recessed mechanical seams",
+    "mesh_group": "cover",
+    "crossing_triangle_pairs": 38
+   },
+   {
+    "piece": "itla_case",
+    "solid": "ITLA seal ring",
+    "mesh": "Satin nickel lifted cover",
+    "mesh_group": "cover",
+    "crossing_triangle_pairs": 76
+   },
+   {
+    "piece": "itla_case",
+    "solid": "ITLA core",
+    "mesh": "Recessed mechanical seams",
+    "mesh_group": "cover",
+    "crossing_triangle_pairs": 25
+   },
+   {
+    "piece": "itla_case",
+    "solid": "ITLA core",
+    "mesh": "Satin nickel lifted cover",
+    "mesh_group": "cover",
+    "crossing_triangle_pairs": 92
+   },
+   {
+    "piece": "itla_snout",
+    "solid": "ITLA fiber snout",
+    "mesh": "Satin nickel lifted cover",
+    "mesh_group": "cover",
+    "crossing_triangle_pairs": 83
+   },
+   {
+    "piece": "itla_snout",
+    "solid": "ITLA snout seal ring",
+    "mesh": "Satin nickel lifted cover",
+    "mesh_group": "cover",
+    "crossing_triangle_pairs": 10
+   },
+   {
+    "piece": "pull_tab",
+    "solid": "Pull tab",
+    "mesh": "Die-cast lower case",
+    "mesh_group": "base",
+    "crossing_triangle_pairs": 212
+   }
+  ],
+  "clusters": [
+   {
+    "pieces": [
+     "lc_carrier",
+     "lc_receptacle"
+    ],
+    "solids": 12,
+    "group": "board",
+    "carried_by": [
+     "Machined edge highlights",
+     "Physical 14",
+     "Physical 15",
+     "Physical 6"
+    ]
+   },
+   {
+    "pieces": [
+     "itla_case",
+     "itla_flex",
+     "itla_snout"
+    ],
+    "solids": 79,
+    "group": "board",
+    "carried_by": [
+     "Molded active package",
+     "Physical 13",
+     "Physical 6",
+     "Recessed mechanical seams"
+    ]
+   },
+   {
+    "pieces": [
+     "cw_splitter"
+    ],
+    "solids": 7,
+    "group": "board",
+    "carried_by": [
+     "Package ceramic",
+     "Physical 13",
+     "Physical 6"
+    ]
+   },
+   {
+    "pieces": [
+     "fiber_blocks"
+    ],
+    "solids": 7,
+    "group": "board",
+    "carried_by": [
+     "Cleaved die edge",
+     "Package ceramic",
+     "Physical 14",
+     "Physical 6"
+    ]
+   },
+   {
+    "pieces": [
+     "fiber_blocks"
+    ],
+    "solids": 7,
+    "group": "board",
+    "carried_by": [
+     "Cleaved die edge",
+     "Package ceramic",
+     "Physical 13",
+     "Physical 6"
+    ]
+   },
+   {
+    "pieces": [
+     "fiber_blocks"
+    ],
+    "solids": 7,
+    "group": "board",
+    "carried_by": [
+     "Cleaved die edge",
+     "Package ceramic",
+     "Physical 13",
+     "Physical 6"
+    ]
+   },
+   {
+    "pieces": [
+     "fiber_blocks"
+    ],
+    "solids": 7,
+    "group": "board",
+    "carried_by": [
+     "Cleaved die edge",
+     "Package ceramic",
+     "Physical 15",
+     "Physical 6"
+    ]
+   },
+   {
+    "pieces": [
+     "fiber_clips"
+    ],
+    "solids": 1,
+    "group": "board",
+    "carried_by": [
+     "Physical 14",
+     "Physical 6"
+    ]
+   },
+   {
+    "pieces": [
+     "fiber_clips"
+    ],
+    "solids": 1,
+    "group": "board",
+    "carried_by": [
+     "Physical 14",
+     "Physical 6"
+    ]
+   },
+   {
+    "pieces": [
+     "fiber_clips"
+    ],
+    "solids": 1,
+    "group": "board",
+    "carried_by": [
+     "Physical 14",
+     "Physical 6"
+    ]
+   },
+   {
+    "pieces": [
+     "fiber_clips"
+    ],
+    "solids": 1,
+    "group": "board",
+    "carried_by": [
+     "Physical 14",
+     "Physical 6"
+    ]
+   },
+   {
+    "pieces": [
+     "fiber_clips"
+    ],
+    "solids": 1,
+    "group": "board",
+    "carried_by": [
+     "Physical 15",
+     "Physical 6"
+    ]
+   },
+   {
+    "pieces": [
+     "fiber_clips"
+    ],
+    "solids": 1,
+    "group": "board",
+    "carried_by": [
+     "Physical 15",
+     "Physical 6"
+    ]
+   },
+   {
+    "pieces": [
+     "fiber_clips"
+    ],
+    "solids": 1,
+    "group": "board",
+    "carried_by": [
+     "Physical 15",
+     "Physical 6"
+    ]
+   },
+   {
+    "pieces": [
+     "fiber_clips"
+    ],
+    "solids": 1,
+    "group": "board",
+    "carried_by": [
+     "Physical 15",
+     "Physical 6"
+    ]
+   },
+   {
+    "pieces": [
+     "nose_bezel"
+    ],
+    "solids": 2,
+    "group": "cover",
+    "carried_by": [
+     "Recessed mechanical seams"
+    ]
+   },
+   {
+    "pieces": [
+     "latch_hangers"
+    ],
+    "solids": 1,
+    "group": "cover",
+    "carried_by": [
+     "03 | Dark anodized metal",
+     "Recessed mechanical seams"
+    ]
+   },
+   {
+    "pieces": [
+     "latch_hangers"
+    ],
+    "solids": 1,
+    "group": "cover",
+    "carried_by": [
+     "03 | Dark anodized metal",
+     "Recessed mechanical seams"
+    ]
+   },
+   {
+    "pieces": [
+     "pull_tab"
+    ],
+    "solids": 11,
+    "group": "cover",
+    "carried_by": [
+     "03 | Dark anodized metal"
+    ]
+   }
+  ],
+  "covered": [
+   {
+    "what": "old LC plate",
+    "covered_by": "lc_carrier",
+    "sample_points": 332,
+    "visible": 0
+   },
+   {
+    "what": "old LC plate screws and slots",
+    "covered_by": "lc_carrier",
+    "sample_points": 4312,
+    "visible": 0
+   },
+   {
+    "what": "old board connector block",
+    "covered_by": "itla_flex",
+    "sample_points": 332,
+    "visible": 0
+   },
+   {
+    "what": "old tap mount",
+    "covered_by": "cw_splitter",
+    "sample_points": 332,
+    "visible": 0
+   }
+  ],
+  "failures": []
+ },
+ "notes": [],
+ "not_replaced": [
+  {
+   "what": "the pull tab's two latch brackets",
+   "why": "plain dark blocks, kept: the tab's arms end in them and the new hangers carry them"
+  },
+  {
+   "what": "the lower case's front pillars and sill",
+   "why": "plain blocks, but part of the case's one mesh ('Die-cast lower case'), and the receptacle's flange stands behind them when closed"
+  },
+  {
+   "what": "the laser's lid, label and bars",
+   "why": "kept: they carry the level's fine Nanite grid (chain.json) and read well; the case under them is new"
+  },
+  {
+   "what": "the line and laser fibers themselves",
+   "why": "their route is the level's; the kit gives them ends, a splitter and clips"
+  },
+  {
+   "what": "the light paths that end in the air in front of the receptacle",
+   "why": "flows, not hardware"
+  },
+  {
+   "what": "the lid's banded ramp, blown-out nose and label, tiled underside",
+   "why": "shading faults, not geometry"
+  },
+  {
+   "what": "the closed pose: the board's front end still sinks into the case's sill and floor, and the laser into the top housing",
+   "why": "the level's own closed moves; the kit's pieces follow the parts they replace (checks.closed_pose lists what crosses)"
+  }
+ ],
+ "placement": {
+  "board file": "attach to Explode_board (IF.Rider), as ue_if_rack_feed.py does with the shelf-side pieces; closed it moves -11.9 mm, apart +13 mm",
+  "cover file": "attach to Explode_cover; closed it moves -31.7 mm, apart +36.6 mm. The bezel's opening is cut for the closed pose: 0.12 mm over the receptacle's roof and beside its walls",
+  "hide": "hide each mesh under \"hide\" in the level AND its twin in the grouped copy (the take-apart shows the twins)"
+ },
+ "frame_proof": {
+  "how": "the written GLBs imported again beside coherent-hardware.glb; distances in mm in that file's frame",
+  "readings": {
+   "housing_underside_to_old_plate_top_mm": 0.0,
+   "housing_front_to_old_body_front_mm": 0.0,
+   "case_top_to_lid_underside_mm": 0.14,
+   "case_sides_to_lid_sides_mm": [
+    -0.0,
+    0.0
+   ],
+   "lug_ends_beyond_lid_ends_mm": [
+    1.7,
+    1.7
+   ],
+   "bezel_top_into_hood_roof_mm": 0.08,
+   "bezel_front_behind_hood_end_mm": 0.022
+  },
+  "meshes": {
+   "coherent-parts-board.glb: Alumina ceramic": {
+    "nearest_hardware_mm": 0.0,
+    "bounds_mm": {
+     "lo": [
+      -5.0,
+      13.5,
+      -6.0
+     ],
+     "hi": [
+      33.5,
+      16.45,
+      6.0
+     ]
+    }
+   },
+   "coherent-parts-board.glb: Coherent screw steel": {
+    "nearest_hardware_mm": 0.32,
+    "bounds_mm": {
+     "lo": [
+      6.28,
+      12.93,
+      -7.12
+     ],
+     "hi": [
+      39.98,
+      14.46,
+      7.12
+     ]
+    }
+   },
+   "coherent-parts-board.glb: Connector LCP black": {
+    "nearest_hardware_mm": 0.0,
+    "bounds_mm": {
+     "lo": [
+      33.45,
+      13.5,
+      -2.95
+     ],
+     "hi": [
+      34.75,
+      14.59,
+      2.95
+     ]
+    }
+   },
+   "coherent-parts-board.glb: Fiber block glass": {
+    "nearest_hardware_mm": 0.0,
+    "bounds_mm": {
+     "lo": [
+      -5.2,
+      14.0,
+      -6.0
+     ],
+     "hi": [
+      -4.2,
+      14.876,
+      6.0
+     ]
+    }
+   },
+   "coherent-parts-board.glb: Fiber boot black": {
+    "nearest_hardware_mm": 0.0218,
+    "bounds_mm": {
+     "lo": [
+      4.0,
+      15.72,
+      -3.78
+     ],
+     "hi": [
+      39.9,
+      17.46,
+      3.78
+     ]
+    }
+   },
+   "coherent-parts-board.glb: Fiber clip polymer": {
+    "nearest_hardware_mm": 0.0,
+    "bounds_mm": {
+     "lo": [
+      4.4,
+      13.5,
+      -9.442
+     ],
+     "hi": [
+      31.6,
+      14.9,
+      9.458
+     ]
+    }
+   },
+   "coherent-parts-board.glb: Fiber epoxy": {
+    "nearest_hardware_mm": 0.0,
+    "bounds_mm": {
+     "lo": [
+      -5.24,
+      13.5,
+      -6.0
+     ],
+     "hi": [
+      3.66,
+      17.06,
+      6.0
+     ]
+    }
+   },
+   "coherent-parts-board.glb: Flex copper trace": {
+    "nearest_hardware_mm": 0.3224,
+    "bounds_mm": {
+     "lo": [
+      33.02,
+      14.572,
+      -2.155
+     ],
+     "hi": [
+      36.363,
+      16.598,
+      2.155
+     ]
+    }
+   },
+   "coherent-parts-board.glb: Flex polyimide": {
+    "nearest_hardware_mm": 0.3728,
+    "bounds_mm": {
+     "lo": [
+      33.02,
+      14.58,
+      -2.5
+     ],
+     "hi": [
+      36.355,
+      16.59,
+      2.5
+     ]
+    }
+   },
+   "coherent-parts-board.glb: Gold metallization": {
+    "nearest_hardware_mm": 0.0,
+    "bounds_mm": {
+     "lo": [
+      32.55,
+      13.5,
+      -3.42
+     ],
+     "hi": [
+      34.97,
+      16.57,
+      3.42
+     ]
+    }
+   },
+   "coherent-parts-board.glb: ITLA case kovar": {
+    "nearest_hardware_mm": 0.0,
+    "bounds_mm": {
+     "lo": [
+      5.9,
+      13.5,
+      -7.8
+     ],
+     "hi": [
+      34.3,
+      19.3,
+      7.8
+     ]
+    }
+   },
+   "coherent-parts-board.glb: ITLA snout kovar": {
+    "nearest_hardware_mm": 0.02,
+    "bounds_mm": {
+     "lo": [
+      5.05,
+      15.45,
+      -1.35
+     ],
+     "hi": [
+      7.62,
+      18.15,
+      1.35
+     ]
+    }
+   },
+   "coherent-parts-board.glb: LC carrier steel": {
+    "nearest_hardware_mm": 0.0,
+    "bounds_mm": {
+     "lo": [
+      35.45,
+      11.9,
+      -6.92
+     ],
+     "hi": [
+      46.35,
+      15.4,
+      6.92
+     ]
+    }
+   },
+   "coherent-parts-board.glb: LC receptacle housing": {
+    "nearest_hardware_mm": 0.0,
+    "bounds_mm": {
+     "lo": [
+      40.4,
+      12.5,
+      -7.13
+     ],
+     "hi": [
+      46.2,
+      21.0,
+      7.13
+     ]
+    }
+   },
+   "coherent-parts-board.glb: LC sleeve zirconia": {
+    "nearest_hardware_mm": 0.8443,
+    "bounds_mm": {
+     "lo": [
+      41.25,
+      15.66,
+      -3.84
+     ],
+     "hi": [
+      44.6,
+      17.321,
+      3.84
+     ]
+    }
+   },
+   "coherent-parts-board.glb: Turned stainless steel": {
+    "nearest_hardware_mm": 0.0,
+    "bounds_mm": {
+     "lo": [
+      0.34,
+      13.5,
+      -4.7
+     ],
+     "hi": [
+      44.75,
+      18.2,
+      4.7
+     ]
+    }
+   },
+   "coherent-parts-cover.glb: Nose bezel nickel": {
+    "nearest_hardware_mm": 0.0117,
+    "bounds_mm": {
+     "lo": [
+      45.698,
+      36.572,
+      -10.702
+     ],
+     "hi": [
+      46.478,
+      43.102,
+      10.702
+     ]
+    }
+   },
+   "coherent-parts-cover.glb: Nose latch hanger": {
+    "nearest_hardware_mm": 0.0012,
+    "bounds_mm": {
+     "lo": [
+      43.35,
+      35.18,
+      -10.25
+     ],
+     "hi": [
+      44.5,
+      43.082,
+      10.25
+     ]
+    }
+   },
+   "coherent-parts-cover.glb: Pull tab white HD": {
+    "nearest_hardware_mm": 0.0131,
+    "bounds_mm": {
+     "lo": [
+      44.1,
+      33.355,
+      -9.35
+     ],
+     "hi": [
+      60.85,
+      35.045,
+      9.35
+     ]
+    }
+   }
+  }
+ }
+}
