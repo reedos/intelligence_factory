@@ -5,6 +5,7 @@ import { build as buildCopper } from './side-copper.js';
 import { directLink } from './link-art-direction.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
 import { finishKit } from './kit-finish.js';
+import { paintBoards } from './board-atlas.js';
 import { hardwareBounds } from '../app/housing-frame.js';
 import { THREE } from './side-kit.js';
 import { printDecals, textTexture, surfaceHit, MONO } from './print-kit.js';
@@ -137,6 +138,8 @@ function build(name, nativeBuilder, options) {
   model.scale.setScalar(100); // GLB metres -> scene centimetres.
   model.name = `Blender ${name} complete hardware`;
   finishKit(model);
+  // the module board and the paddle cards wear a painted board (board-atlas.js)
+  paintBoards(model, name, name === 'coherent' ? n => /^Physical (6|10)$/.test(n) : n => n === 'Physical 0.006');
   model.traverse(object => {
     if (!object.isMesh) return;
     const materials = Array.isArray(object.material) ? object.material : [object.material];

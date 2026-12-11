@@ -8,6 +8,7 @@ import { THREE, eicBondTex } from './side-kit.js';
 import { hardwareBounds } from '../app/housing-frame.js';
 import { directLink } from './link-art-direction.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
+import { paintBoards } from './board-atlas.js';
 
 let source, pending;
 export function preload() {
@@ -122,6 +123,8 @@ export function build(args) {
       const m = node.material; m.map = boardFace(); m.bumpMap = m.map; m.bumpScale = .6; m.color.set(0xffffff); m.needsUpdate = true;
     }
   });
+  // the motherboard's painted board (board-atlas.js) replaces that plain face where a page can load it
+  paintBoards(asset, 'cpo', n => n === 'Midnight laminate', { ownUv: true });
   // The engine views' faces: the ring view's EIC, the Mach-Zehnder view's EIC (its driver blocks over the electrode
   // segments) and the one-die view's face (photonics and circuits side by side). One texture each, shared by the 18
   // packaged engines and the exploded detail.

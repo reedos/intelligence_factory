@@ -1008,3 +1008,28 @@ pictures (`ue_if_board_atlas.py`), a separate piece of art that has not been car
 
 Checked: typecheck; 1,864 tests; housings 106 views; overview; flow gate on level 4 (0 defects).
 Stills: `research/unreal-carryback-review/1210-kits/floor_before_*.png`, `floor_after_*.png`, `unreal_*.jpg`.
+
+## 43. Painted boards on the levels inside the links (12/10/2026)
+
+The Unreal build's boards on levels 7, 8 and 9 wear a painted board (its `Tools/pcb_densify.py blank=...`: routed
+trace bundles, ground pour with clearances, vias, a few passives); here those boards were plain solder mask.
+Generic, representative art, not a layout of any product.
+
+- `public/textures/pcb/{cpo,coherent,copper}-{col,surf}.webp`, scaled from `SourceArt/hd/pcb/PCB_side_*` there
+  (2048 px square for the motherboard, 4096 px long for the two module boards; 0.13 to 0.34 MB each, 1.5 MB in all).
+  `surf` is R height, G roughness, B metalness, so one texture fills the bump, roughness and metalness slots.
+- `src/scenes/board-atlas.js` `paintBoards` lays the picture over each board's own bounds, long side to long side:
+  the coherent module's board (materials `Physical 6`, `Physical 10`), the copper paddle cards (`Physical 0.006`)
+  and level 7's motherboard (`Midnight laminate`, which keeps its own UVs; on the Power layer it is see-through as
+  before). Without a browser document (the unit tests) nothing loads and the boards stay as they were.
+
+Not carried: the module's and the trays' Unreal pictures (both levels already draw their own boards here).
+
+**Frame time.** Late on 12/10 this PC measured unevenly (level 7 at the phone setting read 13.6 ms at 9:30 PM and
+between 15 and 53 ms after 11:40 PM, on the live site as on this branch, often at exactly two display frames).
+Back to back, level 7 with the studio stage off and on read the same (9 to 26 ms), so neither the floor of section
+42 nor these boards is the cause; levels 8 and 9 read 12.0 and 8.5 ms against the live site's 6.8 and 6.8 in the same
+noisy hour. Worth one clean re-measure on a quiet PC.
+
+Checked: typecheck; 1,868 tests (three new); flow gate on levels 7, 8, 9 (0 defects); housings 106 views.
+Stills: `research/unreal-carryback-review/1210-kits/board_before_*.png`, `board_after_*.png`.

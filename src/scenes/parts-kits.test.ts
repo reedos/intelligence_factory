@@ -74,3 +74,18 @@ describe('the kit finish table names real materials', () => {
     for (const word of Object.values(KIT_FINISHES)) expect(['Brushed', 'Machined', 'Blast', 'Grain', 'Peel']).toContain(word);
   });
 });
+
+// The painted boards of the levels inside the links (board-atlas.js) are found by material name and loaded by file
+// name at run time, so neither a renamed material nor a missing picture would fail a build.
+describe('the painted boards have their pictures and their boards', () => {
+  const materials = (file: string): string[] => {
+    const b = readFileSync(`public/models/${file}.glb`);
+    return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')).materials.map((m: { name: string }) => m.name);
+  };
+  for (const [stem, file, names] of [['cpo', 'cpo-hardware', ['Midnight laminate']], ['coherent', 'coherent-hardware', ['Physical 6', 'Physical 10']], ['copper', 'copper-hardware', ['Physical 0.006']]] as const) {
+    it(`${stem}: both pictures on disk, the board materials in the model`, () => {
+      for (const kind of ['col', 'surf']) expect(readFileSync(`public/textures/pcb/${stem}-${kind}.webp`).subarray(8, 12).toString()).toBe('WEBP');
+      for (const name of names) expect(materials(file)).toContain(name);
+    });
+  }
+});
