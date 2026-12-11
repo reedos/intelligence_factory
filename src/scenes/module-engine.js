@@ -20,6 +20,24 @@ export const LANE_MESHES = [
 export const MPO_PIECE_MESHES = ['PART_MPO 02 | Machined edge highlights', 'PART_MPO 07 | Molded packages', 'PART_MPO 10 | Connector ferrule',
   'PART_MPO 13 | TX optical paths', 'PART_MPO 14 | RX optical paths'];
 export const MPO_WHOLE_OBJECTS = ['MPO receptacle 2', 'MPO sleeve 2'];
+// The parts kit merged into the asset (tools/merge-module-kit.mjs, 12/10/2026): one mesh a material across both ports,
+// named "<material> G<group> P<part>". Its pieces go by side like the MPO pieces; one that spans both ports (the
+// bezel) is centred and stays, as the stand-in bezel did.
+// (three's loader turns the spaces of a node name into underscores)
+export const KIT_MESH = /[ _]G02[ _]P\d+$/;
+// The stand-ins the kit replaces. They stay in the asset (the filters above and the tests read their geometry) and
+// are hidden by the scene.
+export const KIT_HIDES = ['MPO bezel', 'MPO receptacle 1', 'MPO receptacle 2', 'MPO sleeve 1', 'MPO sleeve 2',
+  ...MPO_PIECE_MESHES, '05_PULL_TAB__12'];
+
+/** Hide the stand-ins when the asset carries the kit; returns how many kit meshes it has. */
+export function useKit(root) {
+  let kit = 0; root.traverse(o => { if (o.isMesh && /[ _]G0\d[ _]P\d+$/.test(o.name)) kit++; });
+  if (!kit) return 0;
+  const hide = new Set(KIT_HIDES.map(norm));
+  root.traverse(o => { if (hide.has(norm(o.name))) o.visible = false; });
+  return kit;
+}
 
 /** The separate solid pieces of an indexed or plain triangle mesh: triangles joined through welded vertices. */
 export function meshPieces(geometry) {
@@ -128,6 +146,19 @@ export function keepEngine(root, metadata, engine = 1) {
     dropped[name] = keep.filter(k => !k).length;
     keepTriangles(mesh, keep);
   }
+  // the kit's meshes, by side; a piece within half a millimetre of the centre line belongs to both ports
+  root.traverse(mesh => {
+    if (!mesh.isMesh || !KIT_MESH.test(mesh.name)) return;
+    const pos = mesh.geometry.attributes.position, idx = mesh.geometry.index, keep = [];
+    for (const piece of meshPieces(mesh.geometry)) {
+      let z = 0;
+      for (const t of piece) for (let c = 0; c < 3; c++) z += world.fromBufferAttribute(pos, idx ? idx.getX(3 * t + c) : 3 * t + c).applyMatrix4(mesh.matrixWorld).z;
+      const centre = z / (piece.length * 3);
+      for (const t of piece) keep[t] = centre * sign >= -0.0005;
+    }
+    dropped[mesh.name] = keep.filter(k => !k).length;
+    keepTriangles(mesh, keep);
+  });
   for (const name of MPO_WHOLE_OBJECTS) { const o = byName[norm(name)]; if (!o) throw new Error(`Module engine filter: object not found: ${name}`); o.visible = false; dropped[name] = 1; }
   return dropped;
 }

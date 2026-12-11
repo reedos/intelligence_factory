@@ -770,3 +770,38 @@ part cameras, pins desktop and phone (216 states each, 0 failures). Stills:
 The Unreal build carries section 34's chip since the same night (`if_unreal_59` cb93c13: level 7 re-exported from this
 branch, flows re-baked, the high-detail package rebuilt without the square die; its capture passes, 0 of 48 part views
 failing, no part pin hidden).
+
+## 35. Pluggable module: real fiber connectors and pull tab (12/10/2026)
+
+Reed, 12/10/2026, after dropping the Unreal web version ("Let's ditch any kind of unreal web hosting"): "Let's get the
+live site all of the way up to date". The Unreal build replaced the box stand-ins on levels 3, 4, 6, 8 and 9 with
+modelled parts on 12/09 (its `Docs/HD-LOG.md`, five entries; `Docs/AUDIT-1206.md`). Each is a Blender kit in the
+site's own coordinates. This section carries the first, level 6.
+
+| What | Old | New | From |
+|---|---|---|---|
+| MPO receptacles | a box with a square hole each; a flat card at the back with squares for guide pins and dots for fibers | a moulded housing with the plug cavity, lead-in step, key slot and core-out pockets; two sprung latches; an MT ferrule (2.5 x 6.4 mm) with twelve fiber ends at 0.25 mm and two steel guide pins; a ribbed boot; a bezel with two rounded openings and a green key tab over each | Unreal `Tools/blender_hd/module_parts_kit_hd.py` (12/09/2026), copied to `tools/blender/module-parts-kit.py` |
+| Fiber array at the photonic chip's edge | a plain glass block | a V-groove base with a step, a lid and a bead of adhesive | the same kit |
+| Pull tab | three flat bars | one moulded piece with rounded corners, a finger opening and grip ribs | the same kit |
+
+Representative, as before: the site's port is smaller than a real MPO adapter (two real ones do not fit side by side
+in the module's width); the ferrule is real size. The transmit and receive fiber positions keep the level's colours.
+
+How: the kit's two files (`tools/blender/kits/module/`, 25,976 triangles) are merged into
+`public/models/osfp-module-runtime.glb` by `tools/merge-module-kit.mjs`, the board pieces under `PART_MPO` (lowered by
+the board's 15 mm exploded offset the kit was authored at) and the tab under `05_PULL_TAB`; the frames were checked
+by bounds (bezel and pull tab identical to the stand-ins'). The file is 6.79 MB (was 5.95) and is still written
+without reordering. The stand-ins stay in the file, hidden by `useKit` (`module-engine.js`): `keepEngine` and the
+tests read their geometry. Being in the shell's groups, the kit takes the NIC side's shorter length with the board.
+The single-port NIC module keeps one port of the kit (pieces by side, like the stand-ins); its bezel keeps two
+openings, the second empty, as the stand-in bezel did.
+
+Found on the way: three's loader turns the spaces of a node name into underscores, so a pattern with a space matched
+nothing and both ports drew on the one-port module; two tests now cover the kit's presence and the one-port half.
+
+Files: `osfp-module-runtime.glb` (loader `?v=kit1210`), `module-engine.js`, `side-module-blender.js` and its test,
+`tools/merge-module-kit.mjs`, `tools/blender/module-parts-kit.py`, `tools/blender/kits/module/`. Checks: typecheck,
+1,848 tests, claims (0 problems), the level's flow gate 0 (15 scenarios, 255 flows), housings (106 views), overview,
+part cameras, pins desktop and phone (216 states each, 0 failures). Not run: `tools/perf.mjs` (after the other
+levels' kits). Not looked at: the fiber array unit in a close view; the LRO and LPO variants. Stills:
+`research/unreal-carryback-review/1210-kits/`.

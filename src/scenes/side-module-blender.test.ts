@@ -116,6 +116,26 @@ afterAll(() => {
   materials.forEach(material => material.dispose());
 });
 
+describe('The parts kit in the module asset (tools/merge-module-kit.mjs)', () => {
+  const kitMeshes = (scene: THREE.Object3D) => { const out: THREE.Mesh[] = []; scene.traverse((o: any) => { if (o.isMesh && /[ _]G0\d[ _]P\d+$/.test(o.name)) out.push(o); }); return out; };
+  const shown = (scene: THREE.Object3D, name: string) => { let found: any; scene.traverse((o: any) => { if (o.name.replace(/[\s_]+/g, ' ').trim() === name) found = o; }); return found?.visible; };
+  it('draws the kit and hides the stand-ins it replaces', () => {
+    const built = module.build({ quality: { shadows: false }, state: { mode: 'data' }, model: { accel: 'gb200' } });
+    builds.push(built);
+    expect(kitMeshes(built.scene)).toHaveLength(14);
+    for (const name of ['MPO bezel', 'MPO receptacle 1', 'MPO receptacle 2', 'MPO sleeve 1', 'MPO sleeve 2', '05 PULL TAB 12']) expect(shown(built.scene, name), name).toBe(false);
+  });
+  it('keeps one port of the kit on the single-port NIC module', () => {
+    const tris = (side: string) => {
+      const built = module.build({ quality: { shadows: false }, state: { mode: 'data' }, model: { accel: 'gb200' }, side });
+      builds.push(built);
+      const housing = kitMeshes(built.scene).find(m => /receptacle_housing/i.test(m.name))!;
+      return housing.geometry.index!.count / 3;
+    };
+    expect(tris('nic')).toBe(tris('switch') / 2);
+  });
+});
+
 describe('Blender optical module integration', () => {
   it('loads the real texture-free asset once and can build independent scene instances', async () => {
     const loadsBefore = load.mock.calls.length;

@@ -1,0 +1,226 @@
+{
+ "frame": "module-parts-v4.glb (metres, the site default exploded placement); place with the transform of the module's other HD pieces",
+ "pieces": {
+  "module-kit-board": {
+   "group": "02",
+   "triangles": {
+    "Fiber array adhesive G02 P70": 312,
+    "Fiber array glass G02 P71": 376,
+    "MPO bezel G02 P72": 964,
+    "MPO fiber end dark G02 P73": 608,
+    "MPO fiber end receive G02 P74": 608,
+    "MPO fiber end transmit G02 P75": 608,
+    "MPO guide pin G02 P76": 3312,
+    "MPO latch spring G02 P77": 2704,
+    "MPO port key G02 P78": 376,
+    "MPO receptacle housing G02 P79": 9360,
+    "MPO ribbon boot G02 P80": 1232,
+    "MT ferrule G02 P81": 2408
+   },
+   "total": 22868
+  },
+  "module-kit-tab": {
+   "group": "05",
+   "triangles": {
+    "Pull tab grip G05 P82": 1880,
+    "Pull tab moulding G05 P83": 1228
+   },
+   "total": 3108
+  }
+ },
+ "looks": {
+  "MPO receptacle housing": {
+   "base": [
+    0.035,
+    0.037,
+    0.042
+   ],
+   "metallic": 0,
+   "roughness": 0.46,
+   "finish": "Grain",
+   "emissive": null
+  },
+  "MPO latch spring": {
+   "base": [
+    0.62,
+    0.63,
+    0.64
+   ],
+   "metallic": 1,
+   "roughness": 0.3,
+   "finish": "Brushed",
+   "emissive": null
+  },
+  "MT ferrule": {
+   "base": [
+    0.07,
+    0.07,
+    0.075
+   ],
+   "metallic": 0,
+   "roughness": 0.34,
+   "finish": "Grain",
+   "emissive": null
+  },
+  "MPO guide pin": {
+   "base": [
+    0.7,
+    0.71,
+    0.72
+   ],
+   "metallic": 1,
+   "roughness": 0.18,
+   "finish": null,
+   "emissive": null
+  },
+  "MPO fiber end dark": {
+   "base": [
+    0.02,
+    0.02,
+    0.025
+   ],
+   "metallic": 0,
+   "roughness": 0.08,
+   "finish": null,
+   "emissive": null
+  },
+  "MPO fiber end transmit": {
+   "base": [
+    0.9,
+    0.25,
+    0.55
+   ],
+   "metallic": 0,
+   "roughness": 0.2,
+   "finish": null,
+   "emissive": [
+    1,
+    0.2,
+    0.55
+   ]
+  },
+  "MPO fiber end receive": {
+   "base": [
+    0.2,
+    0.8,
+    0.9
+   ],
+   "metallic": 0,
+   "roughness": 0.2,
+   "finish": null,
+   "emissive": [
+    0.15,
+    0.8,
+    1
+   ]
+  },
+  "MPO ribbon boot": {
+   "base": [
+    0.012,
+    0.012,
+    0.014
+   ],
+   "metallic": 0,
+   "roughness": 0.78,
+   "finish": "Grain",
+   "emissive": null
+  },
+  "MPO bezel": {
+   "base": [
+    0.03,
+    0.032,
+    0.036
+   ],
+   "metallic": 0,
+   "roughness": 0.5,
+   "finish": "Grain",
+   "emissive": null
+  },
+  "MPO port key": {
+   "base": [
+    0.02,
+    0.42,
+    0.25
+   ],
+   "metallic": 0,
+   "roughness": 0.5,
+   "finish": "Grain",
+   "emissive": null
+  },
+  "Fiber array glass": {
+   "base": [
+    0.55,
+    0.62,
+    0.64
+   ],
+   "metallic": 0,
+   "roughness": 0.12,
+   "finish": null,
+   "emissive": null
+  },
+  "Fiber array adhesive": {
+   "base": [
+    0.32,
+    0.3,
+    0.2
+   ],
+   "metallic": 0,
+   "roughness": 0.35,
+   "finish": null,
+   "emissive": null
+  },
+  "Pull tab moulding": {
+   "base": [
+    0.85,
+    0.6,
+    0.06
+   ],
+   "metallic": 0,
+   "roughness": 0.52,
+   "finish": "Grain",
+   "emissive": null
+  },
+  "Pull tab grip": {
+   "base": [
+    0.85,
+    0.6,
+    0.06
+   ],
+   "metallic": 0,
+   "roughness": 0.52,
+   "finish": "Grain",
+   "emissive": null
+  }
+ },
+ "hide": [
+  "MPO bezel",
+  "MPO receptacle 1",
+  "MPO receptacle 2",
+  "MPO sleeve 1",
+  "MPO sleeve 2",
+  "PART_MPO 02 | Machined edge highlights",
+  "PART_MPO 07 | Molded packages",
+  "PART_MPO 10 | Connector ferrule",
+  "PART_MPO 13 | TX optical paths",
+  "PART_MPO 14 | RX optical paths",
+  "05_PULL_TAB__12"
+ ],
+ "groups": {
+  "board": "02",
+  "tab": "05"
+ },
+ "hide_pieces": [
+  "P10",
+  "P16",
+  "P17",
+  "P18",
+  "P19",
+  "P20",
+  "P21",
+  "P39",
+  "P40",
+  "P41",
+  "P42",
+  "P43"
+ ]
+}

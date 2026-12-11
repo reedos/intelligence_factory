@@ -6,7 +6,7 @@ import { THREE, flow, laneFlow, setup, label, FLOW, COL } from './side-kit.js';
 import { applyArtDirection } from './module-art-direction.js';
 import { MODULE_VARIANTS, LRO_COLOR, inVariant, splitByZ, lroDieTop, lroIntro, lroPartCopy, dspMarkingTop } from './module-lro.js';
 import { moduleLabel, moduleTier, moduleName, normSide } from './lid-labels.js';
-import { keepEngine } from './module-engine.js';
+import { keepEngine, useKit } from './module-engine.js';
 import { useShell } from './module-shell.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
 import { tagHeat, balanceHeat, heatIntensity, PART_W } from '../heat.js';
@@ -30,7 +30,7 @@ const PIN_OFFSET = {
 const key = name => name.replace(/[\s_]+/g, ' ').trim().toLowerCase();
 const cm = point => point.map(value => value * CM);
 
-export function preload(url = `${import.meta.env?.BASE_URL || '/'}models/osfp-module-runtime.glb?v=audit1031`) {
+export function preload(url = `${import.meta.env?.BASE_URL || '/'}models/osfp-module-runtime.glb?v=kit1210`) {
   if (cached) return Promise.resolve(cached);
   if (!pending) pending = gltfLoader().loadAsync(url).then(gltf => {
     cached = gltf;
@@ -98,6 +98,8 @@ export function build({ quality, state, model: scenario, side: sideOption }) {
     if (!found) throw new Error(`Blender module is missing semantic group: ${name}`);
     return found;
   };
+  // the parts kit in the asset (real MPO receptacles, ferrules, the pull tab): its stand-ins are hidden
+  useKit(model);
   const routes = new Map(metadata.routes.map(route => [route.name, route]));
   // a single-port NIC module is engine 1 alone: lanes 0-3 and the first MPO, the other engine's parts removed
   if (single) keepEngine(model, metadata, 1);
