@@ -972,3 +972,20 @@ site, slowest p95: desktop 2.8 ms against 2.3; phone setting 13.6 ms against 17.
 Checked: typecheck; 1,861 tests (two new in `parts-kits.test.ts`); claims 0 problems; flow gate on level 7 (0
 defects); housings 106 views; component cameras; pins desktop and phone, 216 states each, 0 failures.
 Stills: `research/unreal-carryback-review/1210-kits/l7_before_*.png` and `l7_after_*.png`.
+
+## 41. The kits' surface finishes (12/10/2026)
+
+The kit parts arrived with colour, metalness and roughness only; in the Unreal build each also wears a finish from its
+metal library (the word beside each material in the kits' json: Brushed, Machined, Blast, Grain, Peel). Here:
+
+- `tools/kit-finishes.mjs` reads every `tools/blender/kits/*/kit*.json` and writes `src/scenes/kit-finishes.js`
+  (66 of the kits' 108 materials have a finish: 27 Grain, 16 Machined, 12 Brushed, 11 Blast).
+- `src/scenes/kit-finish.js` `finishKit(root)` gives each such material the site's own world-scale surface detail
+  (`kit.js` `surfaceDetail`, no UVs, sized in real meters): brushed lines 16 mm a tile for sheet, finer for turned
+  parts, a fine grain for bead-blasted castings and moulded polymer. Called by the module, coherent, copper, tray and
+  rack loaders. A material that already has a shader hook of its own is left alone.
+
+It is a small change at the overview and shows in the close views (the laser package's blasted case, the brushed
+carrier and cages). Stills: `research/unreal-carryback-review/1210-kits/fin_before_*.png` and `fin_after_*.png`.
+A test ties the table to the shipped models (a renamed kit material would otherwise lose its finish silently).
+Checked: typecheck; 1,864 tests; no page errors on levels 3, 4, 6, 8, 9.

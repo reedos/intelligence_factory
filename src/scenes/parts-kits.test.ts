@@ -58,3 +58,19 @@ describe('the co-packaged optics package carries the film build\'s parts', () =>
     expect(names.filter(n => /^CPO_(PACKAGE|MZM_\w+)__MLCC/.test(n))).toEqual([]);
   });
 });
+
+// The kits' surface finishes (kit-finish.js) are looked up by material name, so a renamed kit material would lose its
+// finish without an error. Every name in the generated table has to be a material in a shipped model.
+describe('the kit finish table names real materials', () => {
+  it('every finished material is in a shipped model', async () => {
+    const { KIT_FINISHES } = await import('./kit-finishes.js');
+    const shipped = new Set<string>();
+    for (const file of ['osfp-module-runtime', 'coherent-hardware', 'copper-hardware', ...['rubin', 'gb200', 'gb300', 'h100'].flatMap(a => [`compute-tray-${a}`, `compute-rack-${a}`])]) {
+      const b = readFileSync(`public/models/${file}.glb`);
+      for (const m of JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')).materials) shipped.add(m.name);
+    }
+    const missing = Object.keys(KIT_FINISHES).filter(name => !shipped.has(name));
+    expect(missing).toEqual([]);
+    for (const word of Object.values(KIT_FINISHES)) expect(['Brushed', 'Machined', 'Blast', 'Grain', 'Peel']).toContain(word);
+  });
+});

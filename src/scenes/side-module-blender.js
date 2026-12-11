@@ -9,6 +9,7 @@ import { moduleLabel, moduleTier, moduleName, normSide } from './lid-labels.js';
 import { keepEngine, useKit } from './module-engine.js';
 import { useShell } from './module-shell.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
+import { finishKit } from './kit-finish.js';
 import { tagHeat, balanceHeat, heatIntensity, PART_W } from '../heat.js';
 import { hardwareBounds, componentView } from '../app/housing-frame.js';
 import { footprint } from '../power-glow.js';
@@ -87,6 +88,7 @@ export function build({ quality, state, model: scenario, side: sideOption }) {
   }
   // the side's shell (module-shell.js): the finned twin-port at the switch, 116.0 mm; flat-top and 107.8 mm at the NIC
   const shell = useShell(model, metadata, side);
+  finishKit(model);
   const objects = new Map();
   model.traverse(object => {
     objects.set(key(object.name), object);

@@ -10,6 +10,7 @@ import { rackManifoldMarks } from './cooling-marks.js';
 import { surfaceHit, realizeSpots } from './print-kit.js';
 import * as THREE from 'three';
 import { canvasTex } from '../kit.js';
+import { finishKit } from './kit-finish.js';
 
 const cache = new Map(), pending = new Map();
 const physical = o => o.isMesh && !o.isReflector && !o.userData.computeDynamic && !o.userData.nativeOverlay && !o.userData.printed   // nativeOverlay: kept native, never baked (rack-mgmt.js)
@@ -207,7 +208,7 @@ function build(kind, native, options) {
     }
   });
   dress(hardware);
-  finishDies(hardware); finishSubstrates(hardware);
+  finishDies(hardware); finishSubstrates(hardware); finishKit(hardware);
   for (const o of obsolete) { o.removeFromParent(); o.geometry.dispose(); }
   // The tray's cooling layer is authored as one node of its own (build-compute.py IFX_COOLING_LAYER): the level's lift
   // control (cooling-lift.js) moves that node in place of the native group it stood in for. The file is in metres.
@@ -241,7 +242,7 @@ function build(kind, native, options) {
     seated.name = 'Blender complete tray hardware, pulled (the tray level\'s own)';
     seated.traverse(o => { delete o.userData.ifxCompute; });   // the tray file's generation stamp names the tray; this hardware is the rack's
     dress(seated);
-    finishDies(seated); finishSubstrates(seated);
+    finishDies(seated); finishSubstrates(seated); finishKit(seated);
     seated.scale.setScalar(10); seated.position.set(0, 0, 0); seated.updateMatrixWorld(true);
     applyPcb(seated, accel, { lod: 'rack', named: PCB_MATERIAL });
     seated.scale.setScalar(1); seated.position.set(frame.x, frame.floor, frame.z);

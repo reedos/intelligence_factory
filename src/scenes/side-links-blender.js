@@ -4,6 +4,7 @@ import { build as buildCoherent } from './side-coherent.js';
 import { build as buildCopper } from './side-copper.js';
 import { directLink } from './link-art-direction.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
+import { finishKit } from './kit-finish.js';
 import { hardwareBounds } from '../app/housing-frame.js';
 import { THREE } from './side-kit.js';
 import { printDecals, textTexture, surfaceHit, MONO } from './print-kit.js';
@@ -135,6 +136,7 @@ function build(name, nativeBuilder, options) {
   }
   model.scale.setScalar(100); // GLB metres -> scene centimetres.
   model.name = `Blender ${name} complete hardware`;
+  finishKit(model);
   model.traverse(object => {
     if (!object.isMesh) return;
     const materials = Array.isArray(object.material) ? object.material : [object.material];
