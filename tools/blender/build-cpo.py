@@ -219,6 +219,7 @@ box('Organic build-up layers',(0,1.45,0),(9.0,.1,9.0),buildup,'CPO_MZM_PACKAGE',
 underfill = material('Underfill epoxy', (.14,.08,.03), 0,.5)
 for kind,role in [('ring','CPO_RING_PACKAGE'),('mzm','CPO_MZM_PACKAGE')]:
     hx,hz=DIES[kind]
+    if kind=='ring': continue   # cpo-film-parts.py draws a concave fillet round this die
     for z in [-(hz+.035),hz+.035]: box('Underfill fillet',(0,1.54,z),(2*hx+.13,.07,.06),underfill,role,.02)
     for x in [-(hx+.035),hx+.035]: box('Underfill fillet',(x,1.539,0),(.06,.068,2*hz),underfill,role,.02)
 
@@ -289,21 +290,7 @@ elsBody = material('Laser module anodized body', (.30,.33,.37), .6,.38)
 elsFin = material('Laser module heat-sink fins', (.42,.44,.47), .85,.3)
 bezel = material('Front panel bezel', (.15,.16,.18), .6,.42)
 ELS=RP['els']; X0,LEN,EW,EH,EY=ELS['x0'],ELS['len'],ELS['w'],ELS['h'],ELS['y']; PANEL=ELS['panel']
-for z in RP['elsZ']:
-    box('External laser case',(X0+LEN/2,EY,z),(LEN,EH,EW),elsBody,'CPO_ELS',.07)
-    # shell seam between the upper and lower halves, and two shallow grooves along the top
-    box('Laser module seam',(X0+LEN/2,EY-.12,z+EW/2+.001),(LEN-.1,.012,.004),dark,'CPO_ELS',0)
-    box('Laser module seam',(X0+LEN/2,EY-.12,z-EW/2-.001),(LEN-.1,.012,.004),dark,'CPO_ELS',0)
-    for dz in [-.45,.45]: box('Laser heat-sink fin',(X0+LEN/2+.4,EY+EH/2+.004,z+dz),(LEN-1.4,.01,.06),elsFin,'CPO_ELS',0)
-    # pull tab (bail) and label outside the panel
-    for dz in [-.62,.62]: box('Laser pull tab',(X0+LEN+.55,EY-.2,z+dz),(1.1,.05,.06),black,'CPO_ELS',0)
-    box('Laser pull tab',(X0+LEN+1.1,EY-.2,z),(.06,.07,1.3),black,'CPO_ELS',0)
-    box('Laser module label',(X0+LEN-.55,EY+EH/2+.004,z),(.7,.008,1.5),silk,'CPO_ELS',0)
-    # host connector under the inner end, and the receptacle frame around the laser exit
-    box('Laser module connector',(X0+.9,EY-EH/2-.12,z),(1.2,.24,EW-.5),black,'CPO_ELS',.02)
-    for dy in [-.13,.13]: box('Laser receptacle',(X0-.08,EY+dy,z),(.16,.05,.62),black,'CPO_ELS',0)
-    for dz in [-.29,.29]: box('Laser receptacle',(X0-.08,EY,z+dz),(.16,.21,.04),black,'CPO_ELS',0)
-    box('Laser aperture',(X0-.06,EY,z),(.04,.18,.5),fiberCw,'CPO_ELS',.004)
+# The five modules themselves are drawn in cpo-film-parts.py (finned shell, screws, spring fingers, label, pull tab).
 # Front-panel bezel: the modules pass through it to their pull tabs.
 zs=RP['elsZ']; edges=[zs[0]-EW/2-.5]+[(a+b)/2 for a,b in zip(zs,zs[1:])]+[zs[-1]+EW/2+.5]
 for i,z in enumerate(zs):
@@ -415,7 +402,9 @@ def tube(name,pts,r,mat,role,n=6):
     o=bpy.data.objects.new(name,mesh);S.collection.objects.link(o);o.parent=groups[role];mesh.materials.append(mat)
     return o
 
-def ribbon(name,lanes,mat,role,half=.127,thick=.006):
+# The ribbons are drawn as their fibers (cpo-ribbon-ridged.py defines ribbon(); the flat strip stays for reference).
+exec((HERE/'cpo-ribbon-ridged.py').read_text(encoding='utf-8'))
+def _flat_ribbon(name,lanes,mat,role,half=.127,thick=.006):
     # One flat ribbon over parallel lanes (identical shapes offset sideways).
     rounded=[round_corners(l) for l in lanes]
     center=[[sum(r[i][j] for r in rounded)/len(rounded) for j in range(3)] for i in range(len(rounded[0]))]
@@ -658,6 +647,9 @@ box('Heat sink base',(0,4.2,0),(9.27,.14,9.27),sinkGhost,'CPO_MZM_HEATSINK',.03)
 for k in range(15):
     box('Heat sink fin',(0,4.75,-4.2+k*.6),(9.0,.95,.05),sinkFin,'CPO_MZM_HEATSINK',0)
 for x,m in [(-1.4,blue),(1.4,red)]:cylinder('Coolant pipe',(x,5.5,-4.2),.28,2.6,m,'CPO_COLDPLATE')
+
+# The ring design's capacitors, underfill fillet, ribbon ferrules and laser modules (carried from the film build).
+exec((HERE/'cpo-film-parts.py').read_text(encoding='utf-8'))
 
 # Bake and batch per semantic assembly/material. glTF converts Z-up to Y-up.
 bpy.context.view_layer.update(); deps=bpy.context.evaluated_depsgraph_get()

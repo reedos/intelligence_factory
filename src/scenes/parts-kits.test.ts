@@ -44,3 +44,17 @@ describe('the racks carry the parts kit', () => {
     });
   }
 });
+
+// Level 7 is built whole by tools/blender/build-cpo.py; its carried parts are drawn there (cpo-film-parts.py,
+// cpo-ribbon-ridged.py) and belong to the micro-ring design's groups only, so the Mach-Zehnder view never shows them.
+describe('the co-packaged optics package carries the film build\'s parts', () => {
+  const names = nodesOf('cpo-hardware').map(n => n.name || '');
+  it('capacitors, a finned laser module and its spring fingers, in the ring design\'s groups', () => {
+    for (const name of ['CPO_RING_PACKAGE__MLCC capacitor body', 'CPO_RING_PACKAGE__MLCC capacitor termination',
+      'CPO_ELS__Laser module heat-sink fins', 'CPO_ELS__Satin nickel retainers', 'CPO_INTERFACES__Polished screw heads']) expect(names).toContain(name);
+  });
+  it('none of them in a group both designs share or the Mach-Zehnder design owns', () => {
+    for (const name of names.filter(n => /MLCC|Laser module/.test(n))) expect(name).toMatch(/^CPO_(RING_PACKAGE|ELS|MZM_LASERS)__/);
+    expect(names.filter(n => /^CPO_(PACKAGE|MZM_\w+)__MLCC/.test(n))).toEqual([]);
+  });
+});

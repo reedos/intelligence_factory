@@ -63,7 +63,7 @@ async function session(only, first) {
   const out = [];
   for (const [label, s] of scenarios) {
     await p.evaluate(s => ifx.setScenario(s), s);
-    for (const sc of process.env.HALL_ONLY === '1' ? [2] : NAMES.map((_, i) => i)) {   // six levels and the four side levels inside the links
+    for (const sc of process.env.HALL_ONLY === '1' ? [2] : process.env.ONLY_SCENE ? [Number(process.env.ONLY_SCENE)] : NAMES.map((_, i) => i)) {   // six levels and the four side levels inside the links
       if (only && !['power', 'data', 'heat'].some(m => only.has(key(label, sc, m)))) continue;
       await p.evaluate(i => ifx.go(i), sc);
       await p.waitForFunction(i => ifx.state.scene === i && ifx.built[i], sc, { timeout: 90000 });

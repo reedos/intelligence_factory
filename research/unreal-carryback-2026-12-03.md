@@ -940,3 +940,35 @@ the budget on the live site too (33.7 to 34.2 ms, three cases failing there), un
 
 Checked: typecheck; 1,859 tests (nine in `parts-kits.test.ts`); claims 0 problems; flow gate on level 3 (0 defects);
 housings 106 views; component cameras; pins desktop and phone, 216 states each, 0 failures; overview.
+
+## 40. Co-packaged optics: capacitors, an underfill fillet, ribbon ferrules, finned laser modules, ridged ribbons (12/10/2026)
+
+Reed, 12/10/2026: "I want the live site to look as good as the unreal engine version." Level 7 was the one level whose
+film parts had not come back. Unlike the other levels' kits these are not merged files: level 7's model is built whole
+by `tools/blender/build-cpo.py`, and the Unreal build drew its film parts by running scripts inside that same script.
+So the scripts came over instead, and the model is rebuilt:
+
+- `tools/blender/cpo-film-parts.py` (from the Unreal repo's `Tools/blender_hd/cpo_film_hd.py`): 148 decoupling
+  capacitors (beside the die on the chip's substrate, and in groups on the package substrate), a concave underfill
+  fillet round the die in place of four bars, one 16-fiber MT-style ferrule with boot and guide pins on each engine's
+  ribbon ends (18) in place of ends cut in mid-air, and the five external laser sources as a two-part shell with 15
+  fins, screws, spring fingers at the panel, latch arms and a moulded pull tab in place of a box with two ribs.
+- `tools/blender/cpo-ribbon-ridged.py` (from `cpo_ribbon_hd.py`): each ribbon as its fibers, one ridge a fiber, on the
+  same path, width and UVs. Both designs' ribbons.
+
+Everything is in the micro-ring design's groups (the package-substrate capacitors in `CPO_RING_PACKAGE`, not the
+shared `CPO_PACKAGE`), so the Mach-Zehnder view does not show them. All representative, as the level already says.
+
+**Not carried:** the film build's raised land under the chip's substrate and the interposers, with the copper lanes
+on its top. Here the lanes stay on the package substrate and the parts over them stay see-through; moving them would
+move the level's data paths, which is a redesign of the level and not a part.
+
+Lighter than the film build's: no bevels on the capacitors, fins, boot steps and spring fingers, two segments a
+fiber ridge. 164,524 to 240,292 triangles; the file 5.42 to 7.63 MB.
+
+**Frame time**, level 7 alone (`ONLY_SCENE=7 node tools/perf.mjs`, new with this work), this branch against the live
+site, slowest p95: desktop 2.8 ms against 2.3; phone setting 13.6 ms against 17.2 (noise; no real difference).
+
+Checked: typecheck; 1,861 tests (two new in `parts-kits.test.ts`); claims 0 problems; flow gate on level 7 (0
+defects); housings 106 views; component cameras; pins desktop and phone, 216 states each, 0 failures.
+Stills: `research/unreal-carryback-review/1210-kits/l7_before_*.png` and `l7_after_*.png`.
