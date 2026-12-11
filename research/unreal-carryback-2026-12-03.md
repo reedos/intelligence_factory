@@ -989,3 +989,22 @@ It is a small change at the overview and shows in the close views (the laser pac
 carrier and cages). Stills: `research/unreal-carryback-review/1210-kits/fin_before_*.png` and `fin_after_*.png`.
 A test ties the table to the shipped models (a renamed kit material would otherwise lose its finish silently).
 Checked: typecheck; 1,864 tests; no page errors on levels 3, 4, 6, 8, 9.
+
+## 42. The studio floor: a pool of light and a soft shadow (12/10/2026)
+
+Set beside the Unreal build's 12/09 film stills (`Renders/checks/parts_1209/verify` there), the largest difference in
+the studio levels was the floor. Unreal's is lit by area lights over the hardware: mid-dark grey round it, falling to
+black before the ring, with a soft shadow under the hardware. Here it was near black everywhere (albedo 0.0125, set
+on 12/04 because the Unreal value 0.030, lit evenly, read as a flat grey sheet), so the hardware hung in a void.
+
+`src/scenes/studio-stage.js` now draws the light in the floor's own shader (`poolLight`): the Unreal albedo (0.031;
+1.4 times that on the levels smaller than the rack), full within 0.4 view distances of the hardware and down to a
+fifth of it by 1.45, and under the hardware's footprint a soft shadow (45 % dark, its edge a tenth of the footprint).
+The rack keeps its own baked contact shadow. The tile mottling is fainter (it read as stains on a lit floor).
+No light, shadow map or pass is added, so frame time is as before.
+
+Not changed: the hardware's own lights. In Unreal's stills the boards are a livelier green; that is its painted board
+pictures (`ue_if_board_atlas.py`), a separate piece of art that has not been carried, not lighting.
+
+Checked: typecheck; 1,864 tests; housings 106 views; overview; flow gate on level 4 (0 defects).
+Stills: `research/unreal-carryback-review/1210-kits/floor_before_*.png`, `floor_after_*.png`, `unreal_*.jpg`.

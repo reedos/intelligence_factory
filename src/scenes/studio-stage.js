@@ -12,8 +12,14 @@ import { THREE, canvasTex } from '../kit.js';
 
 export const STAGE = {
   tileReal: 0.6,                                  // metres
-  floor: [0.0125, 0.013, 0.0145],                 // linear albedo. The Unreal floor's is 0.030 under its own lights; under this
-                                                  // page's hemisphere and key that read as mid grey, so it is set to look as dark
+  floor: [0.031, 0.032, 0.0355],                  // linear albedo where the light pools, about the Unreal floor's 0.030. Lit evenly
+                                                  // that read as a flat mid-grey sheet (it was 0.0125 from 12/04 to 12/10 for that
+                                                  // reason); it is the pool and the shadow below that let it be this bright
+  // The Unreal stage's floor is lit by area lights over the hardware: brightest round it, falling away to black before
+  // the ring, with a soft shadow under the hardware (its 12/09 film stills). Drawn here in the floor's own shader:
+  closeGain: 1.4,                                 // the smaller levels' floor against the rack's: their camera looks more steeply down on it
+  pool: { inner: 0.4, outer: 1.45, far: 0.2 },    // full to `inner` view distances from the hardware, down to `far` of it by `outer`
+  shade: { depth: 0.45, soft: 0.1 },              // the shadow under the hardware's footprint: how dark, and its soft edge as a share of the footprint
   rough: { rack: 0.5, close: 0.36 },              // Unreal's are 0.17 and 0.36 under area lights. This page's key and rim are
                                                   // directional: at 0.17 the rack's floor took their glare as a pale sheet from the
                                                   // rack's low camera. Its polish comes from the floor mirror the rack level has
@@ -27,10 +33,11 @@ function tileMaps(faceRough, jointRough) {
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const paint = (face, line, speck) => canvasTex(N, N, (g, w, h) => {
     g.fillStyle = face; g.fillRect(0, 0, w, h);
+    // the mottling is faint: on the brighter floor of 12/10 a stronger one read as stains
     for (let i = 0; i < 260; i++) { g.fillStyle = speck(rnd()); const r = 6 + rnd() * 34; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, r, r * (0.4 + rnd() * 0.6), rnd() * 3.14, 0, 6.2832); g.fill(); }
     g.fillStyle = line; g.fillRect(0, 0, w, joint); g.fillRect(0, h - joint, w, joint); g.fillRect(0, 0, joint, h); g.fillRect(w - joint, 0, joint, h);
   }, { srgb: false });
-  const colour = paint('#ffffff', '#3d3d3d', k => `rgba(${k > 0.5 ? '255,255,255' : '0,0,0'},0.035)`);
+  const colour = paint('#ffffff', '#3d3d3d', k => `rgba(${k > 0.5 ? '255,255,255' : '0,0,0'},0.014)`);
   colour.colorSpace = THREE.SRGBColorSpace;
   const fr = Math.round(255 * faceRough / jointRough);
   const rough = paint(`rgb(0,${fr},0)`, 'rgb(0,255,0)', k => `rgba(0,${k > 0.5 ? 255 : 0},0,0.05)`);
@@ -74,6 +81,46 @@ export function hardwareFloor(scene, d) {
   return Number.isFinite(low) ? low : 0;
 }
 
+// The hardware's footprint on the floor (the same meshes hardwareFloor counts): where its soft shadow lies.
+export function hardwareFootprint(scene, d) {
+  const all = new THREE.Box3(), box = new THREE.Box3();
+  scene.traverse(o => {
+    if (!(o.isMesh || o.isInstancedMesh) || o.isSprite || !o.visible || o.userData.studioStage || o.userData.flowAuditIgnore) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!m || m.isMeshBasicMaterial || m.isShaderMaterial || (m.transparent && m.opacity < 0.5) || m.depthWrite === false) return;
+    box.setFromObject(o);
+    if (box.isEmpty() || !Number.isFinite(box.min.y)) return;
+    if (box.max.y - box.min.y < 0.02 * d && Math.max(box.max.x - box.min.x, box.max.z - box.min.z) > 6 * d) return;
+    all.union(box);
+  });
+  return all;
+}
+
+// The floor's light: a pool round the hardware and a soft shadow under it, multiplied into the floor's own colour.
+function poolLight(material, { centre, d, footprint, shadow }) {
+  const c = footprint.getCenter(new THREE.Vector3()), h = footprint.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+  const soft = STAGE.shade.soft * Math.max(h.x, h.z) * 2;
+  const uniforms = {
+    uPoolC: { value: new THREE.Vector2(centre.x, centre.z) }, uPool: { value: new THREE.Vector3(STAGE.pool.inner * d, STAGE.pool.outer * d, STAGE.pool.far) },
+    uBoxC: { value: new THREE.Vector2(c.x, c.z) }, uBoxH: { value: new THREE.Vector2(h.x, h.z) }, uShade: { value: new THREE.Vector2(shadow ? STAGE.shade.depth : 0, soft) },
+  };
+  material.userData.pool = uniforms;
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vStageXZ;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vStageXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vStageXZ;\nuniform vec2 uPoolC; uniform vec3 uPool; uniform vec2 uBoxC; uniform vec2 uBoxH; uniform vec2 uShade;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float stagePool = mix(uPool.z, 1.0, smoothstep(uPool.y, uPool.x, length(vStageXZ - uPoolC)));
+        vec2 stageQ = abs(vStageXZ - uBoxC) - uBoxH;
+        float stageD = length(max(stageQ, 0.0)) + min(max(stageQ.x, stageQ.y), 0.0);
+        float stageShade = 1.0 - uShade.x * (1.0 - smoothstep(-0.6 * uShade.y, uShade.y, stageD));
+        diffuseColor.rgb *= stagePool * stageShade;`);
+  };
+  material.customProgramCacheKey = () => 'studio-floor-pool';
+}
+
 // Adds the stage to a built level. `unit` is the level's metres per scene unit; `camera` its overview camera.
 // A level's own floor gives the height and is hidden; otherwise the stage lies just under the lowest hardware.
 export function addStudioStage(scene, { unit, camera, rack = false }) {
@@ -102,12 +149,14 @@ export function addStudioStage(scene, { unit, camera, rack = false }) {
   const maps = tileMaps(faceRough, jointRough), repeat = 2 * R / tile, offset = 0.5 - ((repeat / 2) % 1);
   for (const t of [maps.colour, maps.rough]) { t.repeat.set(repeat, repeat); t.offset.set(offset, offset); }
   const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 96), new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color().setRGB(...STAGE.floor), map: maps.colour, roughness: jointRough, roughnessMap: maps.rough, metalness: 0,
+    color: new THREE.Color().setRGB(...STAGE.floor).multiplyScalar(rack ? 1 : STAGE.closeGain), map: maps.colour, roughness: jointRough, roughnessMap: maps.rough, metalness: 0,
     // facing the key light from low down, a dark floor showed mostly the light's own glare (pale, warm, the tiles lost):
     // the directional lights' mirror share is cut, as the environment's is below
     specularIntensity: rack ? 0.22 : 0.15,
   }));
   floor.material.name = 'Studio floor satin tile';
+  // the rack keeps its own baked contact shadow (compute-art-direction.js); the smaller levels get the pool's
+  poolLight(floor.material, { centre: target, d, footprint: hardwareFootprint(scene, d), shadow: !rack });
   // seen from low down a satin floor mirrors the lighting environment's grey walls and reads as a pale sheet; the Unreal
   // stage's surroundings are dark, so the floor's share of the environment is cut to match
   floor.material.envMapIntensity = rack ? 0.22 : 0.45;
