@@ -1,0 +1,23 @@
+{
+ "inner": [
+  -3473.9450097232398,
+  2670.0549902767602,
+  -2208.2517914770665,
+  1887.7482085229335
+ ],
+ "far": [
+  -9617.94500972324,
+  8814.05499027676,
+  -7328.251791477067,
+  7007.748208522933
+ ],
+ "rect": [
+  -2961.8630570296373,
+  2157.9730375831577,
+  -1874.8118268662793,
+  1554.3082439121463
+ ],
+ "lift": 4.0,
+ "sources": "NASA Blue Marble Next Generation and VIIRS night lights 2016 (GIBS); elevation from AWS Terrain Tiles (USGS 3DEP, SRTM, GMTED2010, ETOPO1); Natural Earth 1:10m; HIFLD Electric Power Transmission Lines",
+ "built": "12/12/2026"
+}

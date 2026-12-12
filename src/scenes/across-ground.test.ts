@@ -1,0 +1,92 @@
+import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
+// @ts-expect-error Vitest provides Node builtins.
+import { statSync } from 'node:fs';
+import * as THREE from 'three';
+import { compute, DEFAULT_SCENARIO } from '../model/engine';
+import { STATE_CARBON } from '../model/sites';
+
+// 12/12/2026 (Reed): the site's US map should resemble the Unreal build's, a night view from orbit over real ground
+let ground: any, across: any, built: any, fills: string[] = [];
+beforeAll(async () => {
+  const noop = () => undefined;
+  const context = new Proxy({ measureText: (t: string) => ({ width: t.length * 20 }), createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), createLinearGradient: () => ({ addColorStop: noop }), createRadialGradient: () => ({ addColorStop: noop }), fill() { fills.push((this as any).fillStyle); } } as Record<string, unknown>,
+    { get: (t, k) => k in t ? t[k as string] : noop, set: (t, k, v) => { t[k as string] = v; return true; } });
+  vi.stubGlobal('document', { createElement: () => ({ width: 1, height: 1, getContext: () => context }) });
+  ground = await import('./across-ground.js');
+  across = await import('./across.js');
+  fills = [];
+  built = across.build({ quality: { mobile: false, shadows: false }, model: compute(DEFAULT_SCENARIO), state: { mode: 'power' } });
+});
+afterAll(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+describe('the Scale across ground', () => {
+  it('was baked round this level\'s own map rectangle, so the pictures line up with the states and campuses', () => {
+    const { rect, inner, far } = ground.GROUND;
+    across.MAP_RECT.forEach((v: number, i: number) => expect(rect[i]).toBeCloseTo(v, 2));
+    const cx = (rect[0] + rect[1]) / 2, cz = (rect[2] + rect[3]) / 2;
+    expect([inner[1] - inner[0], inner[3] - inner[2]]).toEqual([6144, 4096]);
+    expect([(inner[0] + inner[1]) / 2, (inner[2] + inner[3]) / 2]).toEqual([expect.closeTo(cx, 6), expect.closeTo(cz, 6)]);
+    expect([far[1] - far[0], far[3] - far[2]]).toEqual([18432, 14336]);
+  });
+  it('ships its pictures at a desktop and a phone size', () => {
+    for (const [name, min] of [['ground-col', 500e3], ['ground-col-s', 100e3], ['ground-emit', 400e3], ['ground-emit-s', 100e3], ['far-col', 50e3], ['far-col-s', 15e3]] as const) {
+      const size = statSync(new URL(`../../public/textures/across/${name}.webp`, import.meta.url)).size;
+      expect(size, name).toBeGreaterThan(min);
+      expect(size, name).toBeLessThan(1.6e6);                        // the whole desktop set stays near 2 MB
+    }
+  });
+  it('is three sheets, the nearer in front: the real ground, the far ground to the horizon, the sea past it', () => {
+    const g = built.scene.getObjectByName('Scale across ground');
+    expect(g.children.map((m: THREE.Mesh) => m.name)).toEqual(['Scale across sea', 'Scale across far ground', 'Scale across ground']);
+    const [sea, far, inner] = g.children;
+    expect([sea.position.y, far.position.y, inner.position.y]).toEqual([-0.5, -0.4, 0]);
+    expect([inner.scale.x, inner.scale.z]).toEqual([6144, 4096]);
+    expect([far.scale.x, far.scale.z]).toEqual([18432, 14336]);
+    expect(inner.position.x).toBeCloseTo((across.MAP_RECT[0] + across.MAP_RECT[1]) / 2, 3);
+    expect(far.material.polygonOffset && sea.material.polygonOffset && !inner.material.polygonOffset).toBe(true);
+    expect(sea.material.polygonOffsetUnits).toBeGreaterThan(far.material.polygonOffsetUnits);
+    // the pictures are stored brighter than drawn, and drawn back down by the material's colour
+    expect(inner.material.color.r).toBeCloseTo(1 / ground.GROUND.lift, 6);
+    expect(inner.material.map.colorSpace).toBe(THREE.SRGBColorSpace);
+    // the flat vector map's metro glows are gone: the ground carries the towns' own lights
+    expect(built.scene.getObjectByName('Metro night light')).toBeUndefined();
+  });
+  it('draws the towns, the transmission grid, the borders and the carbon tint in its material', () => {
+    const inner = built.scene.getObjectByName('Scale across ground').children[2];
+    const shader: any = { uniforms: {}, vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader };
+    inner.material.onBeforeCompile(shader);
+    expect(shader.vertexShader).toContain('vGroundPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    for (const word of ['uEmit', 'uCarbon', 'uLights', 'uLines', 'uBorders', 'uField', 'uSpeck']) expect(shader.fragmentShader, word).toContain(word);
+    expect(shader.fragmentShader.indexOf('uniform sampler2D uEmit')).toBeLessThan(shader.fragmentShader.indexOf('texture2D(uEmit, vMapUv)'));
+    expect(shader.uniforms.uEmit.value.colorSpace).toBe(THREE.NoColorSpace);       // data, not colour
+    expect(shader.uniforms.uCarbon.value.name).toBe('State grid carbon');
+    // every shaded state is filled with its own carbon colour, drawn from the model's figures
+    const shaded = Object.values(STATE_CARBON).map((c: any) => across.carbonColor(c.g));
+    for (const c of shaded) expect(fills).toContain(c);
+  });
+  it('lets the real grid stand out in the Power layer and step back in the other two', () => {
+    const g = ground.acrossGround({ unit: () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), carbon: new THREE.Texture() });
+    g.update('power');
+    expect(g.uniforms.uLines.value.w).toBeCloseTo(ground.LOOK.lines.gain, 6);
+    for (let i = 0; i < 200; i++) g.update('data', 0.016);
+    expect(g.uniforms.uLines.value.w).toBeCloseTo(ground.LOOK.lines.gain * ground.LINE_BY_MODE.data, 4);
+    g.update('heat', 0.016);
+    expect(g.uniforms.uLines.value.w).toBeCloseTo(ground.LOOK.lines.gain * ground.LINE_BY_MODE.heat, 4);
+    for (let i = 0; i < 200; i++) g.update('power', 0.016);
+    expect(g.uniforms.uLines.value.w).toBeCloseTo(ground.LOOK.lines.gain, 4);
+  });
+  it('tints the states by grid carbon where their tags show: the Power and Heat layers, not the Data layer', () => {
+    const g = ground.acrossGround({ unit: () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), carbon: new THREE.Texture() });
+    const full = [ground.LOOK.carbon.amt, ground.LOOK.carbon.glow];
+    g.update('power');
+    expect([g.uniforms.uCarbonLook.value.x, g.uniforms.uCarbonLook.value.z]).toEqual(full);
+    for (let i = 0; i < 300; i++) g.update('data', 0.016);
+    expect(g.uniforms.uCarbonLook.value.x).toBeCloseTo(0, 4);
+    expect(g.uniforms.uCarbonLook.value.z).toBeCloseTo(0, 4);
+    for (let i = 0; i < 300; i++) g.update('heat', 0.016);
+    expect(g.uniforms.uCarbonLook.value.x).toBeCloseTo(full[0], 4);
+    expect(g.uniforms.uCarbonLook.value.z).toBeCloseTo(full[1], 4);
+    // the tags are in the power layer's group, which the Heat layer keeps on
+    expect(built.layers.power.children.some((o: any) => o.isSprite)).toBe(true);
+  });
+});

@@ -2,8 +2,9 @@ import { attachFlowRibbons } from '../flow-ribbons.js';
 // Scene 1: scale across, on a real map of the lower 48. World unit = 1 km (Albers equal-area); heights are exaggerated.
 // The campus sits at its real site when the scenario is based on one, otherwise at a generic spot in southwest Ohio.
 // States with EIA carbon figures are shaded by grams of CO₂ per kWh; the other real campuses are pinned.
-// The look is a satellite night image: a dark map lit by city glow, campus and route light, and plant activity
-// (steam plumes off nuclear and gas plants, turning wind rotors) rather than daylight.
+// The look is a night view from orbit over real ground (across-ground.js, after the Unreal build's): moonlit land and
+// sea, the towns' own lights, the real transmission grid, then campus and route light and plant activity (steam plumes
+// off nuclear and gas plants, turning wind rotors) rather than daylight.
 import { feature, mesh } from 'topojson-client';
 import us from 'us-atlas/states-10m.json';
 import { THREE, MAT, Builder, mtx, flow, canvasTex, sky, glowMat, spinners } from '../kit.js';
@@ -11,11 +12,12 @@ import { rbox, plumes } from '../fx.js';
 import { tagHeat, balanceHeat } from '../heat.js';
 import { SITES, STATE_CARBON, DEFAULT_PLACE, PLACES, placeKey, albers, greatCircleKm } from '../model/sites.ts';
 import { preloadAcrossAssets, hasAcrossAssets, acrossAssetInstances, acrossSymbolInstances, acrossSurfaceGeometry, replaceWindRotor } from './across-blender-assets.js';
-import { WIND_R, WIND_SCALE, WIND_HUB, windLayout, windFootprint, solarLayout, solarFootprint, SOLAR, placePlants, plantAvoid, METROS, siteSupply, REMOTE_SCALE, compactFootprint } from './across-plants.js';
+import { WIND_R, WIND_SCALE, WIND_HUB, windLayout, windFootprint, solarLayout, solarFootprint, SOLAR, placePlants, plantAvoid, siteSupply, REMOTE_SCALE, compactFootprint } from './across-plants.js';
 import { compute } from '../model/engine.ts';
 import { campusFootprint, campusBounds, campusHallCells, campusYardItems } from './campus-layout.js';
 import { campusRoadPlan } from './campus-road-plan.js';
-export const preload = () => preloadAcrossAssets();
+import { acrossGround, preloadAcrossGround, GROUND } from './across-ground.js';
+export const preload = options => Promise.all([preloadAcrossAssets(), preloadAcrossGround(!!options?.quality?.mobile)]);
 
 const ORIGIN = albers(-92, 37);
 const world = (lon, lat) => { const [x, y] = albers(lon, lat); return [x - ORIGIN[0], -(y - ORIGIN[1])]; };
@@ -43,7 +45,8 @@ const RINGS = LOWER48.map(f => {
   return { id: f.id, rings: polys.map(p => p.map(ring => ring.map(([lon, lat]) => { const [x, z] = world(lon, lat); minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); return [x, z]; }))) };
 });
 const PAD = 260; minX -= PAD; maxX += PAD; minZ -= PAD; maxZ += PAD;
-const MW = maxX - minX, MD = maxZ - minZ;
+// the map rectangle: the ground's pictures were baked round it (across-ground.json rect), so they line up with the states
+export const MAP_RECT = [minX, maxX, minZ, maxZ];
 // which state is a point in, if any? (ray casting against every state ring); null is water or abroad
 const RING_BOX = new Map(RINGS.flatMap(({ rings }) => rings.map(poly => {
   const r = poly[0], xs = r.map(p => p[0]), zs = r.map(p => p[1]);
@@ -70,36 +73,20 @@ RINGS.forEach(({ id, rings }) => {                               // label point:
   CENTROID[id] = best;
 });
 
-// a satellite-night map: water a touch bluer than land, a soft glow along every state (and coast) line
-function mapTexture(small) {
-  const W = small ? 2048 : 4096, H = Math.round(W * MD / MW), sx = W / MW, sz = H / MD;
-  return canvasTex(W, H, (g) => {
-    g.fillStyle = '#050912'; g.fillRect(0, 0, W, H);                                          // water
-    const path = rings => { g.beginPath(); rings.forEach(poly => poly.forEach(r => r.forEach(([x, z], i) => { const px = (x - minX) * sx, pz = (z - minZ) * sz; i ? g.lineTo(px, pz) : g.moveTo(px, pz); }))); };
-    const linePath = lines => { g.beginPath(); lines.forEach(line => line.forEach(([x, z], i) => { const px = (x - minX) * sx, pz = (z - minZ) * sz; i ? g.lineTo(px, pz) : g.moveTo(px, pz); })); };
+// the states' grid carbon as a picture over the inner ground: the ground's material tints the land with it from far
+// off (across-ground.js). Drawn here from STATE_CARBON, so a new figure recolours its state without a new bake.
+function carbonTexture() {
+  const [x0, x1, z0, z1] = GROUND.inner, W = 1024, H = Math.round(W * (z1 - z0) / (x1 - x0)), sx = W / (x1 - x0), sz = H / (z1 - z0);
+  const t = canvasTex(W, H, (g) => {
     RINGS.forEach(({ id, rings }) => {
-      const c = STATE_CARBON[id];
-      path(rings);
-      g.fillStyle = '#1b2028'; g.fill('evenodd');                                              // land, a shade warmer than water
-      if (c) { g.globalAlpha = 0.62; g.fillStyle = carbonColor(c.g); g.fill('evenodd'); g.globalAlpha = 1; }
+      const c = STATE_CARBON[id]; if (!c) return;
+      g.beginPath();
+      rings.forEach(poly => poly.forEach(r => r.forEach(([x, z], k) => { const px = (x - x0) * sx, pz = (z - z0) * sz; k ? g.lineTo(px, pz) : g.moveTo(px, pz); })));
+      g.fillStyle = carbonColor(c.g); g.fill('evenodd');
     });
-    linePath(COASTLINES);                                                                       // border glow: a real coast reads bluer and brighter...
-    g.shadowColor = 'rgba(130,175,255,0.6)'; g.shadowBlur = 8;
-    g.strokeStyle = 'rgba(170,205,245,0.55)'; g.lineWidth = 1.2; g.stroke();
-    g.shadowBlur = 0;
-    linePath(BORDERS);                                                                          // ...an interior state line stays dim and neutral
-    g.shadowColor = 'rgba(170,180,195,0.28)'; g.shadowBlur = 3;
-    g.strokeStyle = 'rgba(190,195,205,0.3)'; g.lineWidth = 1; g.stroke();
-    g.shadowBlur = 0;
-    RINGS.forEach(({ id, rings }) => {
-      const c = STATE_CARBON[id];
-      path(rings);
-      g.strokeStyle = c ? 'rgba(240,240,250,0.3)' : 'rgba(170,178,185,0.18)'; g.lineWidth = 1.2; g.stroke();
-    });
-    g.strokeStyle = 'rgba(80,110,140,0.07)'; g.lineWidth = 1;                                   // graticule every 5°
-    for (let lon = -125; lon <= -65; lon += 5) { g.beginPath(); for (let lat = 24; lat <= 50; lat += 1) { const [x, z] = world(lon, lat), px = (x - minX) * sx, pz = (z - minZ) * sz; lat === 24 ? g.moveTo(px, pz) : g.lineTo(px, pz); } g.stroke(); }
-    for (let lat = 25; lat <= 50; lat += 5) { g.beginPath(); for (let lon = -126; lon <= -65; lon += 1) { const [x, z] = world(lon, lat), px = (x - minX) * sx, pz = (z - minZ) * sz; lon === -126 ? g.moveTo(px, pz) : g.lineTo(px, pz); } g.stroke(); }
   }, { srgb: true });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.name = 'State grid carbon';
+  return t;
 }
 function labelSprite(text, color = '#ffe7a3', size = 30) {
   const c = document.createElement('canvas'), g = c.getContext('2d');
@@ -200,7 +187,7 @@ function coolingTowerGeo(h, rBase, rWaist, rTop, seg) {
   }
   return new THREE.LatheGeometry(pts, seg);
 }
-// a soft radial falloff, white so instance colors tint it: ground light pools for metros and campuses
+// a soft radial falloff, white so instance colors tint it: the campuses' ground light pools
 let radial = null;
 function radialTex() {
   if (radial) return radial;
@@ -212,33 +199,6 @@ function radialTex() {
   radial.wrapS = radial.wrapT = THREE.ClampToEdgeWrapping;
   return radial;
 }
-// Metro light as it looks from orbit: a warm pool on the ground (20-60 km across by population weight), a scatter
-// of street-light points inside it, and a small bright core so bloom still gives a pinpoint from the overview.
-function cityLights(quality) {
-  const list = quality.mobile ? METROS.slice(0, 18) : METROS;
-  const group = new THREE.Group(); group.name = 'Metro night light';
-  const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ map: radialTex(), color: new THREE.Color('#ffc27a').multiplyScalar(1.1), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), list.length);
-  const core = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), glowMat('#ffd7a0', 2.4), list.length);
-  const M = new THREE.Matrix4(), dots = [];
-  let s = 12345; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  list.forEach(([lon, lat, w], i) => {
-    const [x, z] = world(lon, lat), size = 20 + Math.min(40, Math.sqrt(w) * 9);
-    pool.setMatrixAt(i, M.makeScale(size, 1, size).setPosition(x, 0.25, z));
-    core.setMatrixAt(i, mtx(x, 2.5, z, 0, (1.0 + Math.sqrt(w) * 0.5) * 0.4));
-    const n = Math.round((quality.mobile ? 18 : 36) * Math.min(1.6, 0.6 + w / 8));
-    for (let k = 0; k < n; k++) {                                    // clustered toward the center, like a street grid thinning out
-      const a = rnd() * Math.PI * 2, r = size * 0.42 * Math.pow(rnd(), 0.8);
-      dots.push(x + Math.cos(a) * r, 0.6, z + Math.sin(a) * r);
-    }
-  });
-  const pts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(dots, 3)),
-    new THREE.PointsMaterial({ color: new THREE.Color('#ffd49a').multiplyScalar(1.6), size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
-  pool.renderOrder = 1; pool.userData.runtimeOverlay = true; pts.userData.runtimeOverlay = true;
-  group.add(pool, core, pts);
-  return group;
-}
-
 
 export function build({ quality, model, state = {} }) {
   const authored = hasAcrossAssets();
@@ -252,14 +212,12 @@ export function build({ quality, model, state = {} }) {
   scene.add(sky('#040810', '#0c1526', '#1c2436', 12000));
   scene.add(new THREE.HemisphereLight(0x6a84b8, 0x0a0d12, 1.05));
   const key = new THREE.DirectionalLight(0xc9d8ff, 0.45); key.position.set(-800, 1200, 600); scene.add(key);
-  scene.add(cityLights(quality));                                      // metro glow: always on, whatever the layer
 
-  const ground = new THREE.Mesh(authored ? acrossSurfaceGeometry() : new THREE.PlaneGeometry(MW, MD), new THREE.MeshStandardMaterial({ map: mapTexture(quality.mobile), roughness: 1 }));
-  if (authored) ground.scale.set(MW, 1, MD); else ground.rotation.x = -Math.PI / 2;
-  ground.position.set((minX + maxX) / 2, 0, (minZ + maxZ) / 2); scene.add(ground);
-  const under = new THREE.Mesh(authored ? acrossSurfaceGeometry() : new THREE.PlaneGeometry(30000, 30000), new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: 1 }));
-  if (authored) under.scale.set(30000, 1, 30000); else under.rotation.x = -Math.PI / 2;
-  under.position.y = -0.5; scene.add(under);
+  // the ground: real land at night out to the horizon; the towns' lights and the transmission grid are in its material
+  const ground = acrossGround({ mobile: quality.mobile, carbon: carbonTexture(),
+    unit: () => authored ? acrossSurfaceGeometry() : new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2) });
+  ground.update(state.mode);
+  scene.add(ground.group);
 
   const power = new THREE.Group(), data = new THREE.Group();
   scene.add(power, data);
@@ -794,7 +752,8 @@ export function build({ quality, model, state = {} }) {
       remote: { pos: [R0[0], 10, R0[1]], view: view(R0[0] - 10, R0[1], 340) },
       home: { pos: [hx - 40, 10, hz + 40], mapNamed: true, view: view(hx, hz, 220) },
     },
-    update(t) {
+    update(t, dt) {
+      ground.update(state.mode, dt);
       plumeUpdates.forEach(u => u(t)); if (turbines) turbines.update(t);
       const on = (t % 2) < 0.45 ? 1 : 0.12; beacons.forEach(b => { b.m.emissiveIntensity = b.k * on; });
     },

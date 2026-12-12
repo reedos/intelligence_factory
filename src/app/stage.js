@@ -1326,7 +1326,7 @@ function buildPanel(i) {
   // data-k lets a swatch carry a pattern as well as a hue (styles.css: water dashed, medium and high voltage thicker);
   // the map's state fills are keyed too, since unexplained color reads as data
   $('legend').innerHTML = legends(store.M)[ui.mode][i].map(([k, l]) => `<span class="legend-item" data-k="${k}" style="--c:${VOLT[k].css}"><span class="sw"></span>${l}</span>`).join('')
-    + (i === 0 && ui.mode === 'power' ? '<span class="legend-item" data-k="fill"><span class="sw"></span>fill = grid carbon, g/kWh</span>' : '')
+    + (i === 0 && ui.mode === 'power' ? '<span class="legend-item" data-k="lines"><span class="sw"></span>thin lines = real lines, 220 kV+</span><span class="legend-item" data-k="fill"><span class="sw"></span>fill = grid carbon, g/kWh</span>' : '')
     + (ui.mode === 'heat' ? '<span class="legend-note">Heat on a log scale: each step ≈ 10× the power</span>' : '');
   markCurrent(i);
   $('card').hidden = true; ui.selected = null; setExposure();

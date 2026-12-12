@@ -33,6 +33,15 @@ Loaded from Google Fonts at page load; no font files are stored in this reposito
 ## Data
 
 - **U.S. state outlines**: U.S. Census Bureau cartographic boundaries, as packaged by us-atlas (above).
+- **The Scale across ground** (`public/textures/across/`, baked by `tools/across-ground.py`; a night view of real
+  land): land and sea colour from NASA's *Blue Marble Next Generation* and town lights from the NASA Earth Observatory
+  *Night Lights 2016* (Suomi NPP VIIRS), both through NASA GIBS; NASA imagery is not copyrighted and NASA asks to be
+  credited. Relief from the *Terrain Tiles* open dataset on AWS (Mapzen): United States 3DEP, and global GMTED2010 and
+  SRTM terrain data, courtesy of the U.S. Geological Survey; ETOPO1 global terrain data, U.S. National Oceanic and
+  Atmospheric Administration; Canada: contains information licensed under the Open Government Licence - Canada;
+  Mexico: terrain data source is INEGI. Water, coast and national borders from *Natural Earth* 1:10m (public domain).
+  Transmission lines of 220 kV and up from the Homeland Infrastructure Foundation-Level Data (HIFLD) *Electric Power
+  Transmission Lines* layer, a U.S. government work; lines the layer marks as proposed or not in service are left out.
 - **State and national grid carbon intensity**: U.S. Energy Information Administration, *State Electricity Profiles*,
   2024 data (released 11/10/2025), and U.S. EPA *eGRID 2022*. EIA asks that reuse acknowledge the source and its
   publication date; this line and the per-figure citations do so.

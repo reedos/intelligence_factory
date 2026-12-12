@@ -105,6 +105,7 @@ img { max-width: 100%; }
   /* told apart by more than hue (WCAG 1.4.1): water dashed, medium and high voltage thicker; the map's carbon fill a tile */
   .legend-item:is([data-k="cool"], [data-k="warm"]) .sw { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 6px); box-shadow: none; }
   .legend-item:is([data-k="mv"], [data-k="hv"], [data-k="grid"]) .sw { height: 6px; }
+  .legend-item[data-k="lines"] .sw { width: 18px; height: 2px; border-radius: 0; background: rgb(168,132,255); opacity: .8; box-shadow: none; }   /* across-ground.js: the real grid in the ground, HIFLD lines of 220 kV and up */
   .legend-item[data-k="fill"] .sw { width: 18px; height: 10px; border-radius: 1px; background: linear-gradient(90deg, rgb(63,166,150), rgb(230,170,70), rgb(226,88,70)); opacity: .75; box-shadow: none; }   /* across.js carbonColor, low to high */
   /* its own line under the swatches; contain keeps it from widening the legend (it wraps to the swatches' width) */
   .legend-note { flex-basis: 100%; contain: inline-size; text-align: right; font: 400 12px/1.25 var(--mono); color: var(--muted); text-shadow: 0 1px 4px #000; }
