@@ -290,8 +290,9 @@ export function build(args) {
   })]));
   // NVIDIA closes every optical subassembly under a plated-metal lid with mounting ears; the lids nest round the switch
   // chip and are the package's outside (its developer blog's photo; Hot Chips 2025, slide 13). They are their own group
-  // in the model (CPO_OSA_LIDS, build-cpo.py). The level opens with the lids on, as the package is; Open package, the
-  // V key or picking a part lifts them off and fades them out, which is the cutaway this level always drew. The
+  // in the model (CPO_OSA_LIDS, build-cpo.py). The level opens with the lids on, as the package is; Open package or the
+  // V key lifts them off and fades them out, which is the cutaway this level always drew. Picking a part leaves the
+  // lids and the cold plate as the reader set them (openOnPick: false; Reed, 12/12/2026; until then a pick lifted them). The
   // Broadcom-style view has no such lids. The lids' materials are copies: screws and recesses share theirs with the
   // rest of the model, and a fading lid must not fade those.
   let applyLids = () => {}, presentationStep = () => false;
@@ -307,7 +308,7 @@ export function build(args) {
       for (const m of lidMaterials) { if (m.transparent !== fading) { m.transparent = fading; m.needsUpdate = true; } m.opacity = fading ? 1 - amount * amount : 1; }
     };
     built.presentation = {
-      startClosed: true, label: 'package', hidePins: false,
+      startClosed: true, label: 'package', hidePins: false, openOnPick: false,
       get toggle() { return built.variant.kind === 'ring'; },
       get explode() { return target; }, get amount() { return amount; },
       get assembledCamera() { return built.camera; },                     // closed or open, the level's own overview

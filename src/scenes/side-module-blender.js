@@ -13,6 +13,7 @@ import { finishKit } from './kit-finish.js';
 import { tagHeat, balanceHeat, heatIntensity, PART_W } from '../heat.js';
 import { hardwareBounds, componentView } from '../app/housing-frame.js';
 import { footprint } from '../power-glow.js';
+import { dropCurve, rideFlows, xrayFlows } from './closed-flows.js';
 
 let cached, pending;
 const CM = 100;
@@ -418,6 +419,11 @@ float ifxBrush(vec3 w) {
     captionBounds.expandByPoint(new THREE.Vector3(x - w, y - h, z)).expandByPoint(new THREE.Vector3(x + w, y + h, z));
   }
 
+  // Closed, every layer sits at its authored height: the board 1.5 cm down, the gap pad 2.8, the cover 4. The heat
+  // streams cross those gaps in the level's own frame, so each point drops with the layer at its height.
+  const rideHeat = rideFlows(heatFlows, dropCurve([[dspAnchor[1], EXPLODED['02_BOARD'][1]], [padY, EXPLODED['03_THERMAL'][1]], [coverY, EXPLODED['04_COVER'][1]]]));
+  let seeThrough = null;
+
   function setVariant(next) {
     kind = MODULE_VARIANTS.includes(next) ? next : 'dsp'; lpo = kind === 'lpo';
     dspGroup.visible = thermal.visible = dspTraces.visible = !lpo;
@@ -443,8 +449,10 @@ float ifxBrush(vec3 w) {
       window.material.opacity = revealed ? 0.08 : 1;
       window.material.depthWrite = !revealed;
     }
+    // The routes show closed as well as open (12/12/2026): the board's ride with it, the heat streams follow the
+    // closing layers, and what the shell hides shows through it dimmed (closed-flows.js).
     for (const [mode, list] of Object.entries(lists)) for (const f of list) {
-      f.group.visible = amount === 1 && targetAmount === 1 && state.mode === mode && inVariant(kind, f.route.variant, rxFlow(f));
+      f.group.visible = state.mode === mode && inVariant(kind, f.route.variant, rxFlow(f));
     }
     for (const sprite of diagramLabels) sprite.visible = amount === 1 && targetAmount === 1 && !state.selected;
     lpoTag.visible = amount === 1 && targetAmount === 1 && lpo;
@@ -454,6 +462,7 @@ float ifxBrush(vec3 w) {
     for (const [o, offset] of assemblyObjects) o.position.set(...offset.map(v => v / CM * amount));
     boardOverlay.position.set(...EXPLODED['02_BOARD'].map(v => v * amount));
     model.updateMatrixWorld(true);
+    rideHeat(1 - amount); seeThrough?.(1 - amount);
     syncFlows();
   }
   function setExplode(value, { immediate = false } = {}) {
@@ -565,7 +574,7 @@ float ifxBrush(vec3 w) {
       syncFlows();
       // Without the DSP (LPO) the analog chips remain the sources, so the warm band moves and dims.
       // glows on the same log rule as the streams: the shell by the whole module's watts, each chip by its own
-      shellHeat.value = state.mode === 'heat' && amount === 1 ? heatIntensity(0.26, PART_W.module[lpo ? 'lpo' : kind === 'lro' ? 'lro' : 'total'], PART_W.module.total) + 0.04 * Math.sin(t * 2) : 0;
+      shellHeat.value = state.mode === 'heat' ? heatIntensity(0.26, PART_W.module[lpo ? 'lpo' : kind === 'lro' ? 'lro' : 'total'], PART_W.module.total) + 0.04 * Math.sin(t * 2) : 0;
       heatX.value = lpo ? anchorWorld('driver')[0] : dspAnchor[0];
       coverBase.value = cover.position.y * CM + 0.615;
       for (const material of analogHeat) material.emissiveIntensity = state.mode === 'heat' ? material.userData.heatGlow * (1 + 0.2 * Math.sin(t * 2 + 1)) : 0;
@@ -575,6 +584,8 @@ float ifxBrush(vec3 w) {
     },
   };
   attachFlowRibbons(built, { width: 1.45, glow: 3.5, brightness: 2.8, mobile: quality.mobile });
+  seeThrough = xrayFlows(built); seeThrough(1 - amount);
+  { const update = built.update; built.update = (t, dt) => { const moved = update(t, dt); seeThrough.sync(); return moved; }; }
   builtRef = built;
   return built;
 }

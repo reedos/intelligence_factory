@@ -21,7 +21,7 @@ function exactWorldRoutes(b:any){
  for(const batch of b.flowRibbons.batches){const starts=batch.geometry.getAttribute('instanceStart'),ends=batch.geometry.getAttribute('instanceEnd');
   for(const entry of batch.entries){let i=entry.start;for(const c of entry.flow.path.curves){if(c.getLength()<1e-9)continue;
    const matrix=new THREE.Matrix4().multiplyMatrices(inverse,entry.flow.group.matrixWorld);
-   for(const [attr,t]of [[starts,0],[ends,1]] as const){const p=c.getPoint(t).applyMatrix4(matrix),q=new THREE.Vector3().fromBufferAttribute(attr,i);expect(q.distanceTo(p)).toBeLessThan(1e-4);}i++;
+   for(const [attr,t]of [[starts,0],[ends,1]] as const){const p=c.getPoint(t);entry.flow.warp?.(p);p.applyMatrix4(matrix);const q=new THREE.Vector3().fromBufferAttribute(attr,i);expect(q.distanceTo(p)).toBeLessThan(1e-4);}i++;
   }}
  }
 }
@@ -33,8 +33,10 @@ it('actual module ribbons share exported board transforms and DSP/LPO/assembly v
    const on=entry.flow.group.visible&&entry.flow.mesh.visible;expect(batch.alpha.getX(entry.start)>0).toBe(on);
   }
  }
+ // half closed: the routes stay on (12/12/2026) and the ribbons follow them, the heat streams by their warp
  b.presentation.setExplode(.5,{immediate:true});b.update(2,.016);exactWorldRoutes(b);
- expect(b.flowRibbons.batches.every((v:any)=>!v.group.visible)).toBe(true);
+ expect(b.flowRibbons.batches.filter((v:any)=>v.group.visible).map((v:any)=>v.key)).toEqual(['heatFlows']);
+ expect(b.heatFlows.every((f:any)=>typeof f.warp==='function')).toBe(true);
  b.presentation.setExplode(1,{immediate:true});b.update(3,.016);exactWorldRoutes(b);
 });
 it('CPO activates all 18 actual engine CW paths and limits new stack x-ray to Power',()=>{

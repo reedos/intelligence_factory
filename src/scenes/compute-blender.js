@@ -11,6 +11,7 @@ import { surfaceHit, realizeSpots } from './print-kit.js';
 import * as THREE from 'three';
 import { canvasTex } from '../kit.js';
 import { finishKit } from './kit-finish.js';
+import { dropCurve, rideFlows, xrayFlows } from './closed-flows.js';
 
 const cache = new Map(), pending = new Map();
 const physical = o => o.isMesh && !o.isReflector && !o.userData.computeDynamic && !o.userData.nativeOverlay && !o.userData.printed   // nativeOverlay: kept native, never baked (rack-mgmt.js)
@@ -324,19 +325,37 @@ function packageStack(built, hardware, covers) {
     }
     mesh.removeFromParent();
   }
-  // outside the model: the instanced balls and bumps and the printed marks are hardware and ride; the rest waits
+  // Outside the model: the instanced balls and bumps and the printed marks are hardware and ride. The rest is the
+  // level's teaching layer, and it closes with the hardware (12/12/2026; until then it waited while closed): each
+  // overlay rides the layer it is drawn on (the cache fill, the die activity and the token stream on the dies, the
+  // spreader's outline on the spreader), and the flow routes follow every layer they cross (closed-flows.js).
   const open = new THREE.Group(); open.name = 'Package open view (flows, overlays, captions)';
+  const rides = stack.map(s => { const g = new THREE.Group(); g.name = `Package overlays on the ${s.id}`; open.add(g); return g; });
+  const dieLayer = stack.findIndex(s => s.id === 'dies');
+  const flowsOf = [...(built.flows || []), ...(built.dataFlows || []), ...(built.heatFlows || [])], flowGroups = new Set(flowsOf.map(f => f.group));
+  const box = new THREE.Box3();
   for (const child of [...scene.children]) {
     if (child === hardware || child.isLight || child.isCamera) continue;
-    if (child.userData.computeDynamic === 'bga' || child.userData.computeDynamic === 'c4' || child.userData.printed) ride(child, layerAt(new THREE.Box3().setFromObject(child).getCenter(v).y));
-    else if (child.isLight === undefined || !child.isLight) open.add(child);
+    if (child.userData.computeDynamic === 'bga' || child.userData.computeDynamic === 'c4' || child.userData.printed) { ride(child, layerAt(box.setFromObject(child).getCenter(v).y)); continue; }
+    if (flowGroups.has(child)) { open.add(child); continue; }
+    // An overlay rides the layer it stands on. What has no place yet (token sprites and the cache fill are placed every
+    // frame, from the die up) rides the dies; a bare node (a light's target) stays put.
+    const placed = !box.setFromObject(child).isEmpty() && !child.isSprite && !/^Token /.test(child.name) && box.getCenter(v).y >= stack[0].cut;
+    const layer = child.type === 'Object3D' ? -1 : placed ? layerAt(v.y) : dieLayer;
+    (layer >= 0 ? rides[layer] : open).add(child);
   }
   scene.add(open);
+  // a gap between two layers closes to nothing: below it the lower layer's drop, above it the upper layer's
+  const drop = dropCurve(stack.flatMap((s, k) => [[s.seat, k ? stack[k - 1].drop : 0], [s.under, s.drop]]));
+  const rideRoutes = rideFlows(flowsOf, drop);
+  let seeThrough = null;                                         // made once the route ribbons exist (stage.js adds them after the build)
   let amount = 1, target = 1, from = 1, time = 1;
   const apply = () => {
     const shut = 1 - amount;
     for (const m of movers) m.object.position.y = m.y - stack[m.layer].drop * shut * m.k;
-    open.visible = amount === 1 && target === 1;
+    rides.forEach((g, k) => { g.position.y = -stack[k].drop * shut; });
+    rideRoutes(shut);
+    seeThrough?.(shut);
   };
   built.presentation = {
     startClosed: true, toggle: true, label: 'package',
@@ -350,10 +369,12 @@ function packageStack(built, hardware, covers) {
     },
     assembledCamera: { pos: [8.6, 5.4, 10.4], target: [0, 0.5, 0] },
   };
-  built.powerDrawWhen = () => amount === 1 && target === 1;
+  built.powerDrawParent = rides[dieLayer];                       // the power layer's glow lies on the dies and closes with them
   const update = built.update;
   built.update = (t, dt) => {
     const result = update?.(t, dt);
+    if (!seeThrough && built.flowRibbons) { seeThrough = xrayFlows(built, { floor: new THREE.Box3().setFromObject(hardware).min.y }); seeThrough(1 - amount); }
+    seeThrough?.sync();
     if (amount === target) return result;
     time = Math.min(1, time + Math.max(0, dt || 1 / 60) / 1.2);
     amount = time === 1 ? target : from + (target - from) * time * time * (3 - 2 * time);

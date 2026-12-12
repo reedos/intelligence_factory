@@ -318,6 +318,7 @@ export class Flow {
     for (let i = 0; i < activeCount; i++) {
       const u = ((i / activeCount + step + this.phase) % 1 + 1) % 1;
       this.sampler.pointAt(u, this.v);
+      if (this.warp) this.warp(this.v);
       const style = this.motionStyle;
       let radius = this.size * (style?.radius || 1);
       if (projection) {
@@ -356,6 +357,18 @@ Flow.prototype.setLevel = function (gain, bright = 1) {
     m.opacity = Math.min(1, this.base.opacity * bright); m.transparent = true;
     if (this.trail) this.trail.material.color.copy(this.base.trail).multiplyScalar(bright);
   }
+};
+// A route drawn for hardware that is pulled apart can follow that hardware when it closes (closed-flows.js): `warp`
+// moves a point of the route, in the flow group's own frame, to where it lies now. The pulses ask it every frame; the
+// dim trail tube and the route ribbons (flow-ribbons.js) are rewritten when rewarp() says the pose changed.
+const _w = new THREE.Vector3();
+Flow.prototype.rewarp = function () {
+  this.warpVersion = (this.warpVersion || 0) + 1;
+  if (!this.trail) return;
+  const pos = this.trail.geometry.attributes.position;
+  this.trailRest ||= pos.array.slice();
+  for (let i = 0; i < pos.count; i++) { _w.fromArray(this.trailRest, i * 3); this.warp?.(_w); pos.setXYZ(i, _w.x, _w.y, _w.z); }
+  pos.needsUpdate = true;
 };
 // opts.audit: { through: RegExp | true, why } declares a solid the route passes through on purpose (tools/flow-audit.mjs)
 export const flow = (points, volt, opts) => {
@@ -436,6 +449,7 @@ export class LaneFlow {
       const L = this.laneOf[i], len = this.laneLens[L], path = this.laneSamplers[L];
       const u = (((this.acc / len) + this.phaseOf[i]) % 1 + 1) % 1;
       path.pointAt(u, this.v);
+      if (this.warp) this.warp(this.v);
       const style = this.motionStyle;
       let radius = this.size * (style?.radius || 1);
       if (projection) {
@@ -458,6 +472,7 @@ export class LaneFlow {
   }
 }
 LaneFlow.prototype.setLevel = Flow.prototype.setLevel;
+LaneFlow.prototype.rewarp = Flow.prototype.rewarp;
 // Same contract as flow(): opts.audit declares a solid the route passes through on purpose.
 export const laneFlow = (lanes, volt, opts) => {
   const f = Object.assign(new LaneFlow(lanes, VOLT[volt]?.css ?? volt, opts), { cls: volt });

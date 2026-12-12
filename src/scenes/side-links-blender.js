@@ -6,6 +6,7 @@ import { directLink } from './link-art-direction.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
 import { finishKit } from './kit-finish.js';
 import { paintBoards } from './board-atlas.js';
+import { dropCurve, rideFlows, xrayFlows } from './closed-flows.js';
 import { hardwareBounds } from '../app/housing-frame.js';
 import { THREE } from './side-kit.js';
 import { printDecals, textTexture, surfaceHit, MONO } from './print-kit.js';
@@ -230,7 +231,7 @@ function build(name, nativeBuilder, options) {
     material.onBeforeCompile = shader => {
       shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
         `float ifxGraze = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
-        diffuseColor.a = mix(diffuseColor.a, min(0.75, diffuseColor.a * 9.0), ifxGraze * ifxGraze);
+        diffuseColor.a = mix(diffuseColor.a, min(max(0.75, diffuseColor.a), diffuseColor.a * 9.0), ifxGraze * ifxGraze);   // a solid (closed) half stays solid
         #include <opaque_fragment>`);
     };
     material.customProgramCacheKey = () => 'copper-lifted-cover-graze';
@@ -271,39 +272,72 @@ function build(name, nativeBuilder, options) {
       coherentLabel.material.opacity = .72 * (options.state.mode === 'heat' ? .6 + .4 * near : .12 + .88 * near);
     };
   }
-  // The closed view (coherent; 12/03/2026, after the Unreal build, where Reed chose on 11/05/2026 that the modules open
-  // closed and open when a part is picked). The model draws the module apart: the top housing with its pull tab lifted
-  // over the case, the DSP's gap pad under it, the board floating between. Closing seats the board on the case's ledges
-  // (11.9 mm down) and the housing with its pad onto the case walls (31.7 mm down): measured in this model by the Unreal
-  // build's ue_if_close.py, and the closed module is then 13.1 mm tall (OSFP: 13.0). The layers are told apart as
-  // there: the pad by name, the housing and tab by standing 30 mm up, the case by ending under 7 mm, the board the rest.
-  // Closed, the housing is solid metal (its x-ray treatment belongs to the open view), and the flows and pins wait.
-  let presentation = null, presentationStep = () => false;
-  if (name === 'coherent') {
-    const CLOSE = { cover: -3.17, pad: -3.17, board: -1.19 }, moving = [], box = new THREE.Box3();
+  // The closed view (coherent 12/03/2026, after the Unreal build, where Reed chose on 11/05/2026 that the modules open
+  // closed and open when a part is picked; the copper plugs 12/12/2026, Reed: "we should have a way to close and open
+  // the packages of the copper cable modules"). The models draw the hardware apart.
+  //   coherent  the top housing with its pull tab lifted over the case, the DSP's gap pad under it, the board floating
+  //             between. Closing seats the board on the case's ledges (11.9 mm down) and the housing with its pad onto
+  //             the case walls (31.7 mm down): measured in this model by the Unreal build's ue_if_close.py, and the
+  //             closed module is then 13.1 mm tall (OSFP: 13.0). The layers are told apart as there: the pad by name,
+  //             the housing and tab by standing 30 mm up, the case by ending under 7 mm, the board the rest.
+  //   copper    each plug's upper half, with its backshell half and pull, lifted 14.5 mm over the lower: measured here
+  //             (the upper shell's rim at 20.0 mm over the lower shell's top at 5.5, the two backshell halves 23.6 over
+  //             9.0), and the closed plugs are then 13.2 mm tall finned and 9.7 flat (OSFP: 13.0 and 9.5). The card
+  //             floats too: the upper half is a slab with its ceiling 1 mm above its rim, so the card and its chips
+  //             belong in the lower half's 5.5 mm well. Closing seats the card 5.5 mm down, 2 mm over the well's floor,
+  //             the tallest chip 0.5 mm under the ceiling; where the card sits in a real plug is not published. The
+  //             cables stay at the backshell's height, so the fanned-out pairs between cable and card come down with
+  //             the card, out of sight in the closed plug.
+  // Closed, the upper housing is solid metal (its x-ray treatment belongs to the open view) and the pins wait. The
+  // routes show closed as well as open (12/12/2026; until then they waited): each point drops with the layer at its
+  // height, and what the housing hides shows through it dimmed (closed-flows.js).
+  let presentation = null, presentationStep = () => false, rideRoutes = () => {}, seeThrough = null, shutNow = () => 0;
+  {
+    const CLOSE = name === 'coherent' ? { cover: -3.17, pad: -3.17, board: -1.19 } : { cover: -1.45, board: -.55 }, moving = [], box = new THREE.Box3();
+    // copper: what is on the card (its own layers, the chips, the passives the base file carries, the pair terminations)
+    const onCard = /internals_|_chip_|_base_(etch|inductor|lead|package|silk|via)$|plug-(drain-wire|ground-bar|ground-land|solder|twinax-)/;
     model.updateMatrixWorld(true);
+    let chipTop = -Infinity;                                       // copper: the tallest part on the cards
     for (const node of model.children) {
       box.setFromObject(node); if (box.isEmpty()) continue;
-      const kind = /cover_gap/.test(node.name) || node.userData.sourceMesh === 'Coherent DSP thermal pad' ? 'pad' : box.min.y >= 3 ? 'cover' : box.max.y <= .7 ? null : 'board';
+      if (/_chip_/.test(node.name)) chipTop = Math.max(chipTop, box.max.y);
+      const kind = name === 'copper' ? (/_(cover|pull)_/.test(node.name) ? 'cover' : onCard.test(node.name) ? 'board' : null)
+        : /cover_gap/.test(node.name) || node.userData.sourceMesh === 'Coherent DSP thermal pad' ? 'pad' : box.min.y >= 3 ? 'cover' : box.max.y <= .7 ? null : 'board';
       if (kind) moving.push({ node, kind, rest: coverPositions.get(node) || node.position, y: node.position.y });
     }
-    const flowHolder = new THREE.Group(); flowHolder.name = 'Coherent flows (shown open)'; built.scene.add(flowHolder);
-    for (const key of ['flows', 'dataFlows', 'heatFlows']) for (const f of built[key] || []) flowHolder.add(f.group);
-    // the caption that says the layers are pulled apart shows with the open view only
-    { const notes = []; built.scene.traverse(o => { if (/pulled apart/.test(o.userData.caption?.text || '')) notes.push(o); }); for (const o of notes) flowHolder.add(o); }
-    const labelY = coherentLabel ? coherentLabel.position.y : 0;
+    const flowsOf = ['flows', 'dataFlows', 'heatFlows'].flatMap(key => built[key] || []);
+    const span = kind => moving.filter(m => m.kind === kind).reduce((b, m) => b.union(box.setFromObject(m.node)), new THREE.Box3());
+    if (name === 'coherent') {
+      // the board's parts reach from its underside to `hi`; under them the gap to the case's ledges closes, over them the gap to the housing
+      const board = span('board'), lid = span('cover'), hi = Math.min(board.max.y, lid.min.y - .2);
+      rideRoutes = rideFlows(flowsOf, dropCurve([[board.min.y + CLOSE.board, 0], [board.min.y, -CLOSE.board], [hi, -CLOSE.board], [lid.min.y, -CLOSE.cover]]));
+    } else {
+      // what runs on the card comes down with it, and over the chips the gap to the upper half's ceiling (1 mm above
+      // its rim) closes; along the fanned-out pairs the drop fades to nothing at the cable, which stays put
+      const rim = span('cover').min.y, byHeight = dropCurve([[chipTop, -CLOSE.board], [rim + .095, -CLOSE.cover]]);
+      rideRoutes = rideFlows(flowsOf, (y, v) => byHeight(y) * THREE.MathUtils.smoothstep(v.z, -3.1, -1.8));
+    }
+    // captions about the opened layers show with the open view only
+    const openNotes = new THREE.Group(); openNotes.name = 'Open-view notes'; built.scene.add(openNotes);
+    { const notes = []; built.scene.traverse(o => { if (/pulled apart|opened for illustration/.test(o.userData.caption?.text || '')) notes.push(o); }); for (const o of notes) openNotes.add(o); }
+    // prints on the lifted housing come down with it; the edge outline belongs to the x-ray view
+    const prints = [], outlines = [];
+    built.scene.traverse(o => { if (/lid (label|print)$/.test(o.name)) prints.push({ o, y: o.position.y }); if (o.name === 'Copper lifted cover outline') outlines.push(o); });
     let amount = 1, target = 1, from = 1, time = 1;
     const apply = () => {
       const shut = 1 - amount;
       for (const m of moving) m.rest.y = m.y + CLOSE[m.kind] * shut / 100;       // the model is in metres under a x100 node
       for (const m of moving) if (m.rest !== m.node.position) m.node.position.y = m.rest.y;
-      if (coherentLabel) coherentLabel.position.y = labelY + CLOSE.cover * shut;
-      flowHolder.visible = amount === 1 && target === 1;
+      for (const p of prints) p.o.position.y = p.y + CLOSE.cover * shut;
+      for (const o of outlines) o.visible = amount > .5;
+      openNotes.visible = amount === 1 && target === 1;
+      rideRoutes(shut); seeThrough?.(shut);
     };
+    shutNow = () => 1 - amount;
     const xray = coverOpacity;
     coverOpacity = material => amount >= 1 ? xray(material) : 1 + (xray(material) - 1) * amount * amount;
     presentation = {
-      startClosed: true, toggle: true, compactPins: true,
+      startClosed: true, toggle: true, compactPins: true, label: name === 'copper' ? 'plugs' : 'module',
       get explode() { return target; }, get amount() { return amount; },
       get hidePins() { return amount !== 1 || target !== 1; },
       setExplode(value, { immediate = false } = {}) {
@@ -312,7 +346,8 @@ function build(name, nativeBuilder, options) {
         if (immediate) { amount = target; time = 1; }
         apply();
       },
-      assembledCamera: { pos: options.quality.mobile ? [4.5, 10, 16] : [6.4, 7.5, 11.5], target: [0.93, 0.6, 0] },
+      assembledCamera: name === 'copper' ? { pos: built.camera.pos, target: built.camera.target }
+        : { pos: options.quality.mobile ? [4.5, 10, 16] : [6.4, 7.5, 11.5], target: [0.93, 0.6, 0] },
     };
     presentationStep = dt => {
       if (amount === target) return false;
@@ -324,7 +359,7 @@ function build(name, nativeBuilder, options) {
     };
     built.presentation = presentation;
   }
-  let coversDirty = false;
+  let coversDirty = false; const solidCast = !!options.quality.shadows;
   built.inspection.setCovers = () => {
     const visible = true;
     for (const cover of covers) { coversDirty ||= cover.visible !== visible; cover.visible = visible; }
@@ -333,11 +368,12 @@ function build(name, nativeBuilder, options) {
   const update = built.update;
   built.update = (t, dt) => {
     const changed = update(t, dt) || presentationStep(dt), visible = true;
+    seeThrough?.sync();
     for (const [target, source] of diagramTargets) target.emissiveIntensity = source.emissiveIntensity;
     let moved = coversDirty; coversDirty = false;
     for (const cover of covers) {
       moved ||= cover.visible !== visible; cover.visible = visible;
-      cover.castShadow = false;
+      cover.castShadow = solidCast && shutNow() === 1;
       const rest = coverPositions.get(cover);
       moved ||= !cover.position.equals(rest);
       cover.position.copy(rest);
@@ -347,15 +383,19 @@ function build(name, nativeBuilder, options) {
       const opacity = xray ? (/foil|tape|wrap|braid/i.test(material.name) ? .16 : .3) : 1;
       if (material.opacity !== opacity) { material.transparent = xray; material.opacity = opacity; material.depthWrite = !xray; material.needsUpdate = true; moved = true; }
     }
+    // Fully closed, the housing is plain solid metal that hides what is inside it (the see-through pass then shows the
+    // routes dimmed); open or moving, it is the x-ray sheet.
+    const solid = shutNow() === 1;
     for (const material of coverMaterials) {
-      if (!material.transparent) { material.transparent = true; material.needsUpdate = true; moved = true; }
-      material.opacity = coverOpacity(material);
-      material.depthWrite = false;
+      if (material.transparent === solid) { material.transparent = !solid; material.needsUpdate = true; moved = true; }
+      material.opacity = solid ? 1 : coverOpacity(material);
+      material.depthWrite = solid;
     }
     return moved || changed;
   };
   built.update(0, 0);
   attachFlowRibbons(built, { width: name === 'copper' ? 1.6 : 2.2, glow: name === 'copper' ? 3.5 : 5.0, brightness: 2.8, mobile: options.quality.mobile });
+  if (presentation) { seeThrough = xrayFlows(built); seeThrough(1 - presentation.amount); }
   built.scene.userData.authoredMechanicalHardware = { asset: `${name}-hardware.glb`, representative: true, units: 'cm', nativeSignalsRetained: true,
     staticGeometry: 'Complete Blender-authored hardware', runtimeExceptions: ['animated flows', 'caption sprites', 'hotspots', 'diagram textures', 'lighting'], replacedNativeMeshes: staticMeshes.length };
   return built;

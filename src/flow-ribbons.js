@@ -93,11 +93,12 @@ export function attachFlowRibbons(built, { width = 2.3, glow = 5.5, brightness =
         // local arc distance, so uniform scaling preserves the source clock.
         flow.group.updateWorldMatrix(true, false);
         relative.multiplyMatrices(sceneInverse, flow.group.matrixWorld);
-        if (!entry.matrix || !entry.matrix.equals(relative)) {
-          entry.matrix ||= new THREE.Matrix4(); entry.matrix.copy(relative);
+        // A route that follows closing hardware (kit.js Flow.rewarp) is rewritten when its pose changes too.
+        if (!entry.matrix || !entry.matrix.equals(relative) || entry.warp !== flow.warpVersion) {
+          entry.matrix ||= new THREE.Matrix4(); entry.matrix.copy(relative); entry.warp = flow.warpVersion;
           for (let i = start; i < end; i++) {
-            point.fromArray(batch.sourcePositions, i * 6).applyMatrix4(relative); starts.setXYZ(i, point.x, point.y, point.z);
-            point.fromArray(batch.sourcePositions, i * 6 + 3).applyMatrix4(relative); ends.setXYZ(i, point.x, point.y, point.z);
+            point.fromArray(batch.sourcePositions, i * 6); flow.warp?.(point); point.applyMatrix4(relative); starts.setXYZ(i, point.x, point.y, point.z);
+            point.fromArray(batch.sourcePositions, i * 6 + 3); flow.warp?.(point); point.applyMatrix4(relative); ends.setXYZ(i, point.x, point.y, point.z);
           }
           geometryChanged = true;
         }

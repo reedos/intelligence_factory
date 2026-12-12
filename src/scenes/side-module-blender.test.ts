@@ -430,12 +430,16 @@ describe('Blender optical module integration', () => {
     }
   });
 
-  it.each(['data', 'power', 'heat'] as const)('hides %s overlays and pins throughout assembly motion and while closed', mode => {
+  // Until 12/12/2026 the routes waited while the module was closed or moving. Reed, that day: the closed module should
+  // show its power, data and heat. The pins still wait; the layer's routes stay on, follow the hardware (the board's
+  // ride with the board, the heat streams drop with the layers they cross) and show through the shell dimmed.
+  it.each(['data', 'power', 'heat'] as const)('keeps the %s routes on, and hides the pins, throughout assembly motion and while closed', mode => {
     const { result } = build(mode);
     const all = [...result.flows, ...result.dataFlows, ...result.heatFlows];
     const expectHidden = () => {
       expect(result.presentation.hidePins).toBe(true);
-      expect(all.every(flow => !flow.group.visible), 'pulses must not appear over an opaque or moving assembly').toBe(true);
+      expect(result[arrays[mode]].some(flow => flow.group.visible), 'the layer on screen keeps its routes while closed or moving').toBe(true);
+      expect(all.filter(flow => !result[arrays[mode]].includes(flow)).every(flow => !flow.group.visible), 'the other layers stay off').toBe(true);
     };
     result.presentation.setExplode(0);
     for (let frame = 0; frame < 180; frame++) {
@@ -445,6 +449,15 @@ describe('Blender optical module integration', () => {
     expect(result.presentation.amount).toBe(0);
     result.update(3, 1);
     expectHidden();
+    // closed: a heat stream ends just over the fins (the cover's drop taken off it), and the see-through twins are on
+    if (mode === 'heat') {
+      const stream = result.heatFlows.find(flow => /^heat-dsp-/.test(flow.route.id)), top = stream.path.getPoint(1), moved = top.clone();
+      stream.warp(moved);
+      expect(top.y - moved.y, 'the top of a heat stream comes down with the cover').toBeCloseTo(4, 5);
+    }
+    const twins: any[] = []; result.scene.traverse((o: any) => { if (/seen through closed hardware/.test(o.name)) twins.push(o); });
+    expect(twins.length).toBeGreaterThan(0);
+    expect(twins.some(o => o.visible && o.material.depthFunc === THREE.GreaterDepth)).toBe(true);
     result.presentation.setExplode(1);
     for (let frame = 0; frame < 180; frame++) {
       result.update(4 + frame / 120, 1 / 120);
@@ -453,6 +466,9 @@ describe('Blender optical module integration', () => {
     expect(result.presentation.amount).toBe(1);
     expect(result.presentation.hidePins).toBe(false);
     expect(result[arrays[mode]].some(flow => flow.group.visible)).toBe(true);
+    result.update(8, 1 / 60);
+    expect(all.every(flow => !flow.warp), 'open, every route is back on its drawn path').toBe(true);
+    result.scene.traverse((o: any) => { if (/seen through closed hardware/.test(o.name)) expect(o.visible).toBe(false); });
   });
 
   it('animates assembly continuously, clamps endpoints, and reverses direction without jumping or overshooting', () => {

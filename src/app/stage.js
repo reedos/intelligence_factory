@@ -277,6 +277,7 @@ let renderer;
 // reach the canvas, so a multisampled default framebuffer was VRAM and bandwidth for nothing (round 5)
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }
 catch (e) { $('veil').textContent = 'This view needs WebGL, which this browser has turned off.'; throw e; }
+renderer.localClippingEnabled = true;   // the see-through flows of closed hardware stop at the floor (scenes/closed-flows.js)
 const maxRatio = Math.min(devicePixelRatio, mobile ? 1.5 : 1.75);
 let ratio = maxRatio;
 renderer.setPixelRatio(ratio);
@@ -1343,9 +1344,12 @@ function revealInPane(els) {
 export function select(id, fly) {
   const parts = partsFor(ui.scene), p = parts.find(q => q.id === id); if (!p) return;
   if (built[ui.scene]?.inspection) built[ui.scene].inspection.currentView = '';
-  if (ui.mode !== 'heat') built[ui.scene]?.inspection?.setCovers?.(false);
-  const presentation = built[ui.scene]?.presentation;
-  if (presentation && (presentation.amount !== 1 || presentation.explode !== 1)) {
+  // Picking a part puts the cooling cover away and opens closed hardware, where the part lies under them. A level whose
+  // parts show with the covers on keeps them as the reader left them (the co-packaged optics package: Reed, 12/12/2026,
+  // "it should not auto remove the covers of the package").
+  const presentation = built[ui.scene]?.presentation, keepCovers = presentation?.openOnPick === false;
+  if (ui.mode !== 'heat' && !keepCovers) built[ui.scene]?.inspection?.setCovers?.(false);
+  if (presentation && !keepCovers && (presentation.amount !== 1 || presentation.explode !== 1)) {
     presentation.setExplode(1, { immediate: true });
     renderer.shadowMap.needsUpdate = true;
     emit('module-presentation');

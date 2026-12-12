@@ -551,7 +551,7 @@ function buildPackage({ quality, state, model }) {
       ['substrate', Y.sub - 0.125, Y.balls + bga.r], ['bumps', Y.bumps - C4H, Y.sub + 0.135], ['interposer', Y.inter - 0.05, Y.bumps + C4H],
       ['dies', Y.dies - 0.04, Y.inter + 0.078], ['lid', lidUnder, hb + stackH + 0.02]];
     let drop = 0;
-    scene.userData.packageStack = seats.map(([id, under, seat], k) => { drop += under - seat; return { id, cut: k === 4 ? (seat + lidUnder - (skirt || 0)) / 2 : (seat + under) / 2, drop }; }); }
+    scene.userData.packageStack = seats.map(([id, under, seat], k) => { drop += under - seat; return { id, cut: k === 4 ? (seat + lidUnder - (skirt || 0)) / 2 : (seat + under) / 2, drop, under, seat }; }); }
   scene.userData.computePackage = { gpuDies: dieX.length, liveHbmStacks: live.length, hbmDramLayers: layers, spacerSites: spare < 0 ? 0 : 1, nvlinkLinks: A.nvlink.linksPerGpu, explodedRepresentative: true };
   heatFlows.forEach(f => scene.add(f.group));
 
@@ -641,12 +641,13 @@ function buildPackage({ quality, state, model }) {
   const diePin = twin ? [d0, Y.dies + 0.1, 0.4] : [-0.9, Y.dies + 0.1, -1.3];
   // the pin sits on the stack's outer corner, clear of the dies pin in the overview and interposer views
   const hbmHS = { pos: [hx + Math.sign(hx) * 0.42, hy, hz + Math.sign(hz) * 0.4], view: { pos: [hx + 3.5, hy + 4.5, hz + 4.2], target: [hx * 0.8, Y.dies + 0.5, hz * 0.9] } };
-  // Tokens: frame the top of the package and the live readout above it, so the
-  // generated text is legible; the pin sits beside the rows, never on them.
-  const TOKEN_ROWS = [2.2, 7.6, -1];
+  // Tokens: frame the package with the live readout just above it, so the generated text is legible and the
+  // hardware it comes out of stays in view (Reed, 12/12/2026: the view panned up until the package was cut off at
+  // the bottom of the frame); the pin sits beside the rows, never on them.
+  const TOKEN_ROWS = [2.2, 7.5, -1];
   // The pin rides just above the back of the package, where the answer tokens
   // leave the die, so in the overviews it marks a place rather than empty air.
-  const tokensHS = { pos: [2.0, Y.dies + 1.5, -2.2], view: componentView([2.0, 5.7, -0.5], [6, 4.6, 11], [9.4, 5.2, 5.0]) };
+  const tokensHS = { pos: [2.0, Y.dies + 1.5, -2.2], view: componentView([1.2, 4.5, -0.3], [6, 4.6, 11], [9.0, 6.4, 5.6]) };
   // The pin's anchor: a short stream of token chips rising out of the back of the die to the pin, in the layers where the
   // generated text is not on screen (the real stream shows only while Tokens is selected). It keeps the pin tied to the
   // place tokens leave the package instead of marking air above it.

@@ -385,6 +385,43 @@ describe('the coherent module carries the parts kit of the Unreal build (12/10/2
   expect(open[0]-y(tab)).toBeCloseTo(3.17,2);
   expect(open[1]-y(lc)).toBeCloseTo(1.19,2);
  });
+ // 12/12/2026 (Reed): the closed modules show their flows, and the copper plugs close and open like the modules
+ it('the closed coherent module keeps its routes on, moved with the layers, and is solid metal',()=>{
+  const b=build(1),all=[...b.flows,...b.dataFlows,...b.heatFlows];
+  b.presentation.setExplode(0,{immediate:true});b.update(1,.016);
+  expect(b.presentation.hidePins).toBe(true);
+  expect(b.dataFlows.some((f:any)=>f.group.visible&&f.group.parent.visible!==false)).toBe(true);
+  expect(all.every((f:any)=>typeof f.warp==='function')).toBe(true);
+  const onBoard=b.dataFlows[0].path.getPoint(.5),moved=onBoard.clone();b.dataFlows[0].warp(moved);
+  expect(onBoard.y-moved.y).toBeGreaterThan(0);expect(onBoard.y-moved.y).toBeLessThanOrEqual(3.17+1e-6);
+  const lids:any[]=[];b.scene.traverse((o:any)=>{if(o.isMesh&&o.name.includes('_cover_'))lids.push(...(Array.isArray(o.material)?o.material:[o.material]));});
+  expect(lids.length).toBeGreaterThan(0);
+  expect(lids.every(m=>!m.transparent&&m.depthWrite&&m.opacity===1)).toBe(true);
+  b.presentation.setExplode(1,{immediate:true});b.update(2,.016);
+  expect(lids.every(m=>m.transparent&&!m.depthWrite&&m.opacity<1)).toBe(true);
+  expect(all.every((f:any)=>!f.warp)).toBe(true);
+ });
+ it('the copper plugs close: the upper halves 14.5 mm down onto the lower, the cards 5.5 mm down into the well',()=>{
+  const b=build(2),asset=b.scene.children.find((o:THREE.Object3D)=>o.name.startsWith('Blender'));
+  const box=(name:string)=>{asset.updateMatrixWorld(true);return new THREE.Box3().setFromObject(asset.getObjectByName(name));};
+  expect(b.presentation).toMatchObject({startClosed:true,toggle:true,label:'plugs'});
+  const open={lid:box('copper-hardware_cover_lid'),pull:box('copper-hardware_pull_pull'),card:box('BLENDER_copper-internals_0000'),chip:box('copper-hardware_aec_chip_nickel'),cable:box('copper-hardware_base_kit_plug-cable-jacket'),shell:box('copper-hardware_base_shell')};
+  b.presentation.setExplode(0,{immediate:true});b.update(1,.016);
+  const shut={lid:box('copper-hardware_cover_lid'),pull:box('copper-hardware_pull_pull'),card:box('BLENDER_copper-internals_0000'),chip:box('copper-hardware_aec_chip_nickel'),cable:box('copper-hardware_base_kit_plug-cable-jacket'),shell:box('copper-hardware_base_shell')};
+  expect(open.lid.min.y-shut.lid.min.y).toBeCloseTo(1.45,2);
+  expect(open.pull.min.y-shut.pull.min.y).toBeCloseTo(1.45,2);
+  expect(open.card.min.y-shut.card.min.y).toBeCloseTo(.55,2);
+  expect(open.chip.max.y-shut.chip.max.y).toBeCloseTo(.55,2);
+  expect(shut.cable.min.y).toBeCloseTo(open.cable.min.y,5);expect(shut.shell.max.y).toBeCloseTo(open.shell.max.y,5);
+  // closed, a finned plug stands 13.2 mm (OSFP: 13.0), the card clears the well's floor and the tallest chip the ceiling
+  expect(shut.lid.max.y).toBeCloseTo(1.32,1);
+  expect(shut.card.min.y).toBeGreaterThan(.1);expect(shut.chip.max.y).toBeLessThan(open.lid.min.y-1.45);
+  // the lid prints come down with their lids; the routes stay on
+  const prints:any[]=[];b.scene.traverse((o:any)=>{if(/Copper (DAC|ACC|AEC) lid print/.test(o.name))prints.push(o);});
+  expect(prints).toHaveLength(3);
+  const closedY=prints.map(o=>o.position.y);b.presentation.setExplode(1,{immediate:true});b.update(2,.016);
+  prints.forEach((o,i)=>expect(o.position.y-closedY[i]).toBeCloseTo(1.45,5));
+ });
 });
 
 describe('complete link housings',()=>{
