@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { engineLayout, asicTap, baillyAsicTap, edgeConnOf, elsOf, ELS_LANES, ASIC_HALF, ASIC_SUB, ASIC_DIE, OSA_GAP, halfOut, halfAlong, OSA, SUBS, osaRect, COPPER_HEADS, COPPER_LANES, copperLaneX, throughChip, copperChip, PAIR_HALF, cpoFiberRoutes, baillyLayout, baillyFiberRoutes, BAILLY, CPO_DIE, PLS, PLS_Z, CPO_MZM, CPO_EIC, FIBER_EXIT, engineTraceLandings, landingWorld, frameToLocal, eicBox, tileEntry, ringEntry, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
+import { engineLayout, asicTap, baillyAsicTap, edgeConnOf, elsOf, ELS_LANES, ASIC_HALF, ASIC_SUB, ASIC_DIE, OSA_GAP, halfOut, halfAlong, OSA, SUBS, osaRect, COPPER_HEADS, COPPER_LANES, copperLaneX, throughChip, copperChip, PAIR_HALF, cpoFiberRoutes, baillyLayout, baillyFiberRoutes, BAILLY, CPO_DIE, PLS, PLS_Z, CPO_MZM, CPO_EIC, FIBER_EXIT, engineTraceLandings, landingWorld, frameToLocal, eicBox, tileEntry, ringEntry, engineBusWidth, engineBusPoint, engineEntryRadius, BAILLY_STACK, BAILLY_CAPS } from './side-geometry.js';
 
 // Codex's optics review, 09/28: floating-point side vectors sent 12 of 18 ASIC taps outside the chip and 15 of 18
 // connectors off the package edge; four laser modules fed more lanes than one can; an AEC pair missed its retimer.
@@ -181,6 +181,34 @@ describe('Broadcom-style CPO package geometry', () => {
       const [ax, az] = box(tiles[i]), [bx, bz] = box(tiles[j]);
       expect(ax[1] <= bx[0] || bx[1] <= ax[0] || az[1] <= bz[0] || bz[1] <= az[0], `tiles ${i} and ${j}`).toBe(true);
     }
+  });
+  // 12/12/2026 (Reed: "everything seems like its floating in air"): the build-up layers were a sheet drawn 3.6 mm
+  // above the package substrate. They stand on it now and carry the tiles, with decoupling capacitors on top.
+  it('the build-up layers stand on the substrate and carry the tiles; every capacitor sits on them clear of the die, the tiles, the lanes and its neighbours', () => {
+    const { sub, fo, pic } = BAILLY_STACK;
+    expect(sub[0]).toBe(1.04);                                                           // the package substrate's top (build-cpo.py, side-cpo.js Y.subTop)
+    expect(sub[1]).toBe(fo[0]); expect(pic[0] - fo[1]).toBeLessThan(.011);               // no display gap up the stack
+    expect(sub[1] - sub[0]).toBeGreaterThan(.3);                                         // a block, not a sheet
+    type Rect = number[];
+    const rect = ([x, z, l, w, , along]: number[]): Rect => along ? [x - l / 2, z - w / 2, x + l / 2, z + w / 2] : [x - w / 2, z - l / 2, x + w / 2, z + l / 2];
+    const apart = (a: Rect, b: Rect, gap: number) => a[2] + gap <= b[0] || b[2] + gap <= a[0] || a[3] + gap <= b[1] || b[3] + gap <= a[1];
+    const caps = BAILLY_CAPS.map(rect);
+    expect(caps.length).toBeGreaterThan(100);
+    const die: Rect = [-ASIC_DIE.mzm[0], -ASIC_DIE.mzm[1], ASIC_DIE.mzm[0], ASIC_DIE.mzm[1]];
+    const parts = tiles.map((t: any): Rect => { const a = t.out[0] * BAILLY.rIn, b = t.out[0] * BAILLY.conn[1]; return [Math.min(a, b), t.z - W / 2, Math.max(a, b), t.z + W / 2]; });
+    const entryR = engineEntryRadius('mzm');
+    const lanes = tiles.flatMap((t: any) => { const { scale } = engineBusWidth('mzm', tiles, t, baillyAsicTap); return engineTraceLandings('mzm').map(([px, py]: number[]) => engineBusPoint('mzm', t, t.r, px, py, scale, entryR, baillyAsicTap)); });
+    caps.forEach((c, i) => {
+      for (const v of c) expect(Math.abs(v), `capacitor ${i} on the build-up layers`).toBeLessThan(4.3);
+      expect(apart(c, die, .15), `capacitor ${i} clear of the switch die and its underfill`).toBe(true);
+      for (const [k, p] of parts.entries()) expect(apart(c, p, .08), `capacitor ${i} clear of tile ${k}`).toBe(true);
+      for (let j = i + 1; j < caps.length; j++) expect(apart(c, caps[j], .03), `capacitors ${i} and ${j}`).toBe(true);
+      const grown = [c[0] - .04, c[1] - .04, c[2] + .04, c[3] + .04];
+      for (const lane of lanes) for (let k = 1; k < lane.length; k++) for (let u = 0; u <= 1; u += .02) {
+        const x = lane[k - 1][0] + (lane[k][0] - lane[k - 1][0]) * u, z = lane[k - 1][1] + (lane[k][1] - lane[k - 1][1]) * u;
+        if (x > grown[0] && x < grown[2] && z > grown[1] && z < grown[3]) throw new Error(`capacitor ${i} stands on a lane at ${x.toFixed(2)}, ${z.toFixed(2)}`);
+      }
+    });
   });
   it('every tile fiber has clearance along its entire route, and data leaves outward above the laser corridor', () => {
     const fibers = tiles.flatMap((t, i) => Object.entries(baillyFiberRoutes(t, i)).flatMap(([kind, paths]) => paths.map((points, lane) => ({ name: `tile ${i} ${kind} ${lane}`, points, radius: kind === 'cw' ? .008 : .007, kind, t }))));

@@ -263,7 +263,10 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // One set serves both designs, so it stays inside both dies: the square one's active width (0.2 cm off its edge),
   // and across the NVIDIA-style die's shorter way 0.1 cm off its edge.
   const activeDieSpan = (ASIC_HALF - .2) * 2, activeDieDepth = Math.min(activeDieSpan, (ASIC_DIE.ring[1] - .1) * 2);
-  for (let i = 0; i < 24; i++) { const x = (rnd() - 0.5) * activeDieSpan, z = (rnd() - 0.5) * activeDieDepth; shared('power', flow([[x, -1.2, z], [x, Y.sub, z], [x, Y.die, z]], 'core', { ...FLOW.power, audit: AU.upStack })); }
+  // The audit's declaration follows the design on screen: the Broadcom-style package is drawn solid (12/12/2026), so
+  // there this rise runs inside the board, the substrate and the build-up layers on purpose (AU.upSolidStack).
+  const coreAudit = { get through() { return (kind === 'mzm' ? AU.upSolidStack : AU.upStack).through; }, get why() { return (kind === 'mzm' ? AU.upSolidStack : AU.upStack).why; } };
+  for (let i = 0; i < 24; i++) { const x = (rnd() - 0.5) * activeDieSpan, z = (rnd() - 0.5) * activeDieDepth; shared('power', flow([[x, -1.2, z], [x, Y.sub, z], [x, Y.die, z]], 'core', { ...FLOW.power, audit: coreAudit })); }
   // A few sampled columns read as rising heat; a dense sheet hid the die and the plate behind it.
   for (let i = 0; i < 14; i++) { const x = (rnd() - 0.5) * activeDieSpan, z = (rnd() - 0.5) * activeDieDepth; shared('heat', tagHeat(flow([[x, Y.die + 0.06, z], [x, Y.plate - 0.2, z]], 'hot', FLOW.heat), 'asic', PART_W.cpo.asic)); }
 

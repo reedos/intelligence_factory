@@ -21,6 +21,9 @@ export const BAILLY_DETAIL = BAILLY.detail;
 export const MY = (BAILLY_STACK.pic[0] + BAILLY_STACK.pic[1]) / 2, EICY = (BAILLY_STACK.fo[0] + BAILLY_STACK.fo[1]) / 2;
 // where the detail's electronic-chip and modulator pins sit along the tile, in frame px (see the pins below)
 export const PIN_EIC_X = 45, PIN_MOD_X = 375;
+// the build-up layers' top, where the package traces and the lanes' moving data run (BAILLY_STACK.sub; until
+// 12/12/2026 they ran on the package substrate, 4.6 mm below the tiles they feed)
+const TOP = BAILLY_STACK.sub[1];
 
 export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) {
   const { group, addFlow } = view;
@@ -31,7 +34,7 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
   // ---- native stand-ins for the authored meshes ----
   if (!authoredHardware) {
     const pic = mzmCpoPicTex(), eic = eicMzmTex(), e = eicBox('mzm'), foH = BAILLY_STACK.fo[1] - BAILLY_STACK.fo[0];
-    B.box(9.0, 0.1, 9.0, MAT.pcbBlack, 0, Y.inter, 0);   // the organic build-up layers under the switch chip and tiles
+    B.box(9.0, TOP - BAILLY_STACK.sub[0], 9.0, MAT.pcbBlack, 0, (BAILLY_STACK.sub[0] + TOP) / 2, 0);   // the organic build-up layers under the switch chip and tiles
     for (const t of tiles) {
       B.box(D.L, foH, D.W, MAT.pcbBlack, t.x, EICY, t.z, -t.rot);                                  // the fan-out layer
       die(group, M, e.w, foH + 0.002, e.d, eic, t.x + t.out[0] * e.cx, EICY, t.z + t.out[1] * e.cx, -t.rot);   // the electronic die in it
@@ -64,8 +67,8 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
     const w = Math.min(0.022, pitch * 0.4);
     for (const [px, py] of landings) {
       const [asic, entry, land] = engineBusPoint('mzm', t, t.r, px, py, scale, entryR, baillyAsicTap);
-      trace(B, asic, entry, Y.subTop + 0.001, w);
-      trace(B, entry, land, Y.subTop + 0.001, w);
+      trace(B, asic, entry, TOP + 0.001, w);
+      trace(B, entry, land, TOP + 0.001, w);
     }
   });
   tiles.forEach((t, i) => {
@@ -140,7 +143,7 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
     // photonic die (Broadcom's TIAs drive the switch chip through the organic substrate, as reported)
     const laneUp = ([asic, entry, land]) => {
       const [lx, lz] = land, top = [lx + t.out[0] * 0.1, EICY, lz + t.out[1] * 0.1];
-      return [[asic[0], Y.subTop + 0.02, asic[1]], [entry[0], Y.subTop + 0.02, entry[1]], [land[0], Y.subTop + 0.02, land[1]], top];
+      return [[asic[0], TOP + 0.02, asic[1]], [entry[0], TOP + 0.02, entry[1]], [land[0], TOP + 0.02, land[1]], top];
     };
     const lanesOf = set => set.map(([px, py]) => engineBusPoint('mzm', t, t.r, px, py, scale, entryR, baillyAsicTap)).map(laneUp);
     // The route-ribbon overlay (flow-ribbons.js) draws every one of a flow's own path segments at full glow; with
@@ -157,7 +160,7 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
     addFlow('data', flow(roundCorners(routes[i].tx[7]), 'tx', { ...FLOW.light, audit: AU.throughConnector }));
     addFlow('data', flow(roundCorners([...routes[i].rx[7]].reverse()), 'rx', { ...FLOW.light, audit: AU.throughConnector }));
     addFlow('data', flow(roundCorners(routes[i].cw[0], keepCwCorner, CW_BEND), 'cw', { ...FLOW.cw, audit: AU.throughConnector }));
-    addFlow('power', flow([[t.x, -1.0, t.z], [t.x, Y.sub, t.z], [t.x, MY, t.z]], 'v33', { ...FLOW.power, audit: AU.upStack }));
+    addFlow('power', flow([[t.x, -1.0, t.z], [t.x, Y.sub, t.z], [t.x, MY, t.z]], 'v33', { ...FLOW.power, audit: AU.upSolidStack }));
     const ec = eicBox('mzm').cx, [ex, ez] = [t.x + t.out[0] * ec, t.z + t.out[1] * ec];   // over the electronic die
     addFlow('heat', tagHeat(flow([[ex, MY + 0.13, ez], [ex, Y.plate - 0.2, ez]], 'hot', FLOW.heat), `tile-${i}`, PART_W.cpo.tile));
   });
@@ -198,7 +201,7 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
   const T1 = tiles[2], [tx1, tz1] = baillyAsicTap(T1), fo = conn(tiles[2]);   // the front-right pod's inner tile, clear of the landscape pins
   const hs = {
     asic: fitted([0, Y.die + 0.1, 0], [-1, 8.5, 7], [0, Y.die, 0], [3.6, 0.5, 3.6]),
-    serdes: at([(tx1 + inner(T1)[0]) / 2, Y.subTop + 0.1, (tz1 + inner(T1)[1]) / 2 + 0.3], [T1.x + 1.5, 5, T1.z + 3.2], [T1.x * 0.5, Y.subTop, T1.z * 0.5]),
+    serdes: at([(tx1 + inner(T1)[0]) / 2, TOP + 0.1, (tz1 + inner(T1)[1]) / 2 + 0.3], [T1.x + 1.5, 5, T1.z + 3.2], [T1.x * 0.5, TOP, T1.z * 0.5]),
     engine: at([EQ.x, MY + 0.15, EQ.z], [EQ.x + 2.5, 5.5, EQ.z + 3.6], [EQ.x, MY, EQ.z]),
     // The three detail pins stand apart even when the detail is small (the package overview, phone): the electronic
     // chip's at its switch-chip end over the first lane's driver, the modulators' near the far end of the arms on a
@@ -213,8 +216,17 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
     fiberout: fitted(fo, [fo[0] + 1.0, 7.5, fo[2] + 5.0], [fo[0], 1.6, fo[2] + 1.0], [3.2, 1.6, 3.0]),
     sink: at([1.5, Y.plate + 0.9, 1.0], [6, 10, 11], [0, 2.4, 0]),
   };
-  // the laser modules' power: in from the host board at each module's inner end
-  for (const [, y, z] of lasers) addFlow('power', flow([[PLS.x0 + 1.2, Y.sub, z], [PLS.x0 + 1.2, y, z], [PLS.x0 + 0.4, y, z]], 'v33', { ...FLOW.power, audit: AU.intoEls }));
+  // the laser modules' power: up from the host board under their cage, through the berth's connector and the shelf
+  // into the module, then to its inner end (the board runs on to the front panel since 12/12/2026; before, these
+  // started in the air beside it and the upper row's ran up through the lower module). The lower row's rises
+  // straight under its module. The upper row's rises beside the lower module, in the gap on its centre-line side
+  // between the module and the cage's guide rail, and crosses to its own connector above the lower module's fins.
+  const PX = PLS.x0 + 0.7, B0 = Y.board + 0.07, GAP = PLS.w / 2 + 0.04, CONN = PLS.h / 2 + 0.06;
+  for (const [, y, z] of lasers) {
+    const zr = z - Math.sign(z) * GAP;
+    const up = y === PLS.rows[0] ? [[PX, B0, z], [PX, y, z]] : [[PX, B0, zr], [PX, y - CONN, zr], [PX, y - CONN, z], [PX, y, z]];
+    addFlow('power', flow([...up, [PLS.x0 + 0.4, y, z]], 'v33', { ...FLOW.power, audit: AU.intoPls }));
+  }
   return {
     tiles, routes, EQ, mark, lasers, laserLen: PLS.len, laserW: PLS.w, laserH: PLS.h,
     hotspots: { 'mzm-asic': hs.asic, 'mzm-engine': hs.engine, 'mzm-laser': hs.laser },

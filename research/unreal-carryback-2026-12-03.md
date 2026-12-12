@@ -1033,3 +1033,98 @@ noisy hour. Worth one clean re-measure on a quiet PC.
 
 Checked: typecheck; 1,868 tests (three new); flow gate on levels 7, 8, 9 (0 defects); housings 106 views.
 Stills: `research/unreal-carryback-review/1210-kits/board_before_*.png`, `board_after_*.png`.
+
+## 44. Reed's review of 12/12: closed views show their flows, copper plugs close, CPO keeps its covers (12/12/2026)
+
+Reed, on the live site: the closed GPU package and the closed optical modules showed no power, data or heat; picking
+a part on the micro-ring CPO package took its covers off; the copper cable plugs could not be closed; and the Tokens
+step on the GPU package panned up off the package.
+
+- **Flows in closed hardware** (`src/scenes/closed-flows.js`, after the Unreal build's `Docs/FLOWS-RIDE-DESIGN.md`).
+  The levels draw their hardware pulled apart and their routes for that pose; closed, the routes used to wait.
+  `rideFlows` moves each point of a route down by what the hardware at its height comes down (`dropCurve`), so a run
+  across an open gap shrinks as the gap closes. `xrayFlows` draws every route ribbon and pulse a second time with
+  the depth test turned round and at 0.35 brightness (the Unreal `FlowXRay`), so only what the covers hide shows
+  through, dimmed; the strength follows how closed the hardware is, so the open view is unchanged. Used on level 5
+  (chip), 6 (module), 8 (coherent) and 9 (copper).
+- **Copper plugs** open and close (button and V): the upper halves come 14.5 mm down onto the lower, the cards
+  5.5 mm down into the well, and the closed halves are solid metal. The level opens closed, as 6 and 8 do.
+- **CPO**: picking a part or stepping through no longer lifts the lids and cold plate (`openOnPick: false`).
+- **Tokens camera** on the GPU package keeps the package in frame under the readout.
+
+Checked: typecheck; 1,875 tests; flow gate on levels 5 to 9 (0 defects); housings; component cameras; pin
+collisions desktop and phone; overview; frame time on levels 5, 6, 8, 9. Commit f9b6987.
+Stills: `research/unreal-carryback-review/1212-review/chip_closed_*`, `module_closed_*`, `coherent_closed_*`,
+`copper_*`, `cpo_pick_covers_on.png`, `tokens_*`.
+
+## 45. Scale across: the Unreal build's night view from orbit (12/12/2026)
+
+Reed: "Why is our live site scale across us map not on par with the unreal engine build? or at least why doesnt it
+even resemble it". Level 0 drew a flat vector map with hand-placed metro glows; Unreal's is a night view from orbit
+over real ground.
+
+- `tools/across-ground.py` bakes the Unreal geo build (`if_unreal_59/SourceArt/geo/build`: Blue Marble land, VIIRS
+  night lights, terrain heights, HIFLD lines of 220 kV and up, borders) into the site's own Albers frame:
+  `public/textures/across/ground-col` (land and sea with a baked moonlit hillshade and coast glow), `ground-emit`
+  (R town lights, G lines, B borders) and `far-col` (the ground on to the horizon), each at a phone size too.
+  2.0 MB for desktops, 0.6 MB for phones. Exposure and tints were set by measuring Unreal's own still
+  (`Renders/cine/acr13_over_cine.png`).
+- `src/scenes/across-ground.js` is the Unreal ground material's recipe as a shader on a basic material: lights
+  at gamma 2, the real grid lines (brighter on the Power layer), borders, the states' carbon colours as a tint that
+  fades close in (Power and Heat layers, drawn live from `STATE_CARBON`), and close in, fields and separate points of
+  light. The legend gains "thin lines = real lines, 220 kV+" on Power. Data credits: `THIRD_PARTY_NOTICES.md`.
+
+Not carried: real 3D relief (the hillshade is baked), Unreal's EIA plant discs and its MW light columns.
+
+Checked: typecheck; 1,882 tests; level 0 flow gate, pin collisions (216 states), overview, component cameras,
+claims, frame time desktop and phone. Commit 05efe76.
+Stills: `research/unreal-carryback-review/1212-review/map_*`.
+
+## 46. The Mach-Zehnder CPO package stands on something (12/12/2026)
+
+Reed: "The MZM CPO also looks really bad both the texture quality of the substrate the optical engines are sitting
+upon, everything seems like its floating in air. and also the asymmetry of how the light engines are mounted seems
+really off".
+
+What was wrong, measured in the asset: the organic build-up layers were a 1 mm sheet drawn 3.6 mm above the package
+substrate, shown at 10 % on Data and Power, with the copper lanes on the substrate below it; on Power the board and
+substrate went to 16 % as well. So the eight tiles and the switch die stood on nothing. The sixteen laser modules
+stood in the air beside the board, two tiers of eight on one side with only a bezel.
+
+- **Stack** (`side-geometry.js` `BAILLY_STACK.sub`): the build-up layers are a block from the substrate's top
+  (1.04 cm) to the tiles' underside (1.50 cm). The lanes, the moving data on them and the package-traces pin ride its
+  top. 116 decoupling capacitors stand on it (`BAILLY_CAPS`: two rows by each free edge of the die, an array between
+  each side's pods, a row inside each free edge), drawn by `tools/blender/cpo-mzm-parts.py`.
+- **Painted face** (`cpo-variants.js` `mzmSubstrateTex`, 2048 px, 1024 on phones): solder mask over a pour with
+  stitching vias, a clearance and flanking lines along every lane drawn, a pad pair under every capacitor,
+  silkscreen outlines and marks (U1, OE1 to OE8), fiducials, a soft shadow where each part stands. Representative,
+  and it says so on the board.
+- **Solid, not x-rayed** (`side-cpo-blender.js`): this package keeps every layer solid on every view. On Power the
+  supply paths that rise from under the board show through it dimmed (`xrayFlows`, section 44). The micro-ring
+  package keeps its x-ray layers; its lids hide the same display gap.
+- **Laser modules**: the motherboard runs on to the front panel (same board picture, mirrored at the joint) and the
+  modules sit in a two-tier cage frame on it: a shelf under each row, a guide rail between neighbours, posts to the
+  board, a top frame, a sill under the bezel. Drawn open, with no sheet-metal skin, so the modules stay in view.
+  Their power now rises from the board under them. Representative: Broadcom shows the modules and that they plug in
+  at the front panel (Hot Chips 2024, slide 7), not the cage.
+
+Read of "asymmetry": the modules are on one side because that is the front panel, which is Broadcom's; what looked
+wrong was that they hung there unsupported. The tile pods are symmetric about the die. If Reed meant the tiles, that
+is still open. Also open: the micro-ring package's five laser modules stand beside its board the same way.
+
+- **Routes the flow gate caught** once the package was solid: the laser fibers' last rise clipped the build-up
+  layers' corner by 0.1 mm (waypoint 1.30 to 1.42 cm); the upper laser row's power ran up through the lower module
+  (it now rises in the gap beside it and crosses to its own connector); the cage's top frame stood in the data
+  ribbons' path (2.36 to 2.26 cm, so they pass over it). Declared for the audit: the supply paths' rise inside the
+  solid board, substrate and build-up layers (`upSolidStack`, shown through them) and the laser feeds' pass through
+  the cage shelf (`intoPls`).
+
+`public/models/cpo-hardware.glb` 7.63 to 7.87 MB.
+
+Checked: typecheck; 1,885 tests (three new, one changed: each design now owns its capacitors); level 7 flow gate
+(0 defects, 15 scenarios), housings, component cameras, pin collisions desktop and phone (216 states each, 0
+failures), overview, claims (0 problems). Frame time, level 7, both designs: desktop 1.3 to 2.7 ms median; phone
+setting, ring design passes (the standard gate); Mach-Zehnder design Power 13 to 15 ms and Heat 11 to 12 ms median,
+Data 16.5 ms median with a 34 ms p95 against the 33.3 ms limit. The live site reads the same on that view today
+(15.5 ms median, 33.6 to 34.5 ms p95), so it is not from this change, but it is over the limit and still open.
+Stills: `research/unreal-carryback-review/1212-review/mzm_before_*.png`, `mzm_after_*.png`.

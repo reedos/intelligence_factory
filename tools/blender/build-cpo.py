@@ -48,7 +48,7 @@ def material(name, color, metal=0, rough=.4, alpha=1):
 # Materials named in UV_MATERIALS keep a 0-1 top-face UV; side-cpo-blender.js
 # paints their face textures at runtime (no embedded images in the GLB).
 UV_MATERIALS={'Electronic die face','Detail electronic die face','Detail EIC hybrid-bond face','Transmit ribbon','Receive ribbon','Switch ASIC silicon','Midnight laminate',
-    'MZM electronic die face','Detail MZM electronic die face','MZM photonic die face'}
+    'MZM electronic die face','Detail MZM electronic die face','MZM photonic die face','Organic build-up layers'}
 
 nickel = material('Satin nickel retainers', (.5,.57,.62), .82,.29)
 edge = material('Polished screw heads', (.68,.73,.76), .9,.22)
@@ -211,9 +211,12 @@ for (side,t0,r),(x0,z0,x1,z1) in zip(LAYOUT['subassemblies'],RP['osaRects']):
     for k in range(14):
         tt=t0+(k-6.5)*(OSA['L']-.3)/13; rr=r+OSA['D']/2+SOCKET_MARGIN/2
         box('Socket pad',(out[0]*rr+tan[0]*tt,1.503,out[1]*rr+tan[1]*tt),(.06,.006,.06),gold,'CPO_RING_PACKAGE',0)
-# Broadcom-style: the engines sit with the switch chip on a common organic substrate (Bailly release); its top
-# build-up layers are drawn at the height of the ring package's chip substrate, so the switch chip seats the same.
-box('Organic build-up layers',(0,1.45,0),(9.0,.1,9.0),buildup,'CPO_MZM_PACKAGE',.02)
+# Broadcom-style: the engines sit with the switch chip on a common organic substrate (Bailly release); its build-up
+# layers stand on the package substrate as one block whose top is at the height of the ring package's chip substrate,
+# so the switch chip seats the same (12/12/2026; until then a thin sheet 3.6 mm above the substrate, and the tiles read
+# as floating). The top face keeps a UV: side-cpo-blender.js paints its routing, pads and silkscreen.
+MZM_SUB=LAYOUT['variants']['bailly']['stack']['sub']
+box('Organic build-up layers',(0,(MZM_SUB[0]+MZM_SUB[1])/2,0),(9.0,MZM_SUB[1]-MZM_SUB[0],9.0),buildup,'CPO_MZM_PACKAGE',.02,uv_top=True)
 # Underfill (representative) skirts the bare die on its substrate; there is
 # no published lid or stiffener around it, so none is drawn.
 underfill = material('Underfill epoxy', (.14,.08,.03), 0,.5)
@@ -629,9 +632,10 @@ for i,(e,tap) in enumerate(zip(BL['tiles'],BL['taps'])):
     # leaving the ASIC's SerDes edge, spreading to full width by the tile's own inner edge, then straight into
     # the die to its driver or TIA cell (one trace per FR4 group, 16) -- the same points the native build draws
     # (engineBusWidth/engineBusPoint via link-layout.json's mzmBus).
+    # (on the build-up layers' top since 12/12/2026: the top routing layer, where the tiles and the die land)
     for asic,entry,land in VAR['mzmBus'][i]:
-        flat_trace(tuple(asic),tuple(entry),1.041,.025,'CPO_MZM_CONDUCTORS')
-        flat_trace(tuple(entry),tuple(land),1.041,.025,'CPO_MZM_CONDUCTORS')
+        flat_trace(tuple(asic),tuple(entry),MZM_SUB[1]+.001,.025,'CPO_MZM_CONDUCTORS')
+        flat_trace(tuple(entry),tuple(land),MZM_SUB[1]+.001,.025,'CPO_MZM_CONDUCTORS')
     routes=BL['fiberRoutes'][i]
     ribbon('Tile tx ribbon',routes['tx'],ribbonTx,'CPO_MZM_FIBERS',half=.21)
     ribbon('Tile rx ribbon',routes['rx'],ribbonRx,'CPO_MZM_FIBERS',half=.21)
@@ -650,6 +654,7 @@ for x,m in [(-1.4,blue),(1.4,red)]:cylinder('Coolant pipe',(x,5.5,-4.2),.28,2.6,
 
 # The ring design's capacitors, underfill fillet, ribbon ferrules and laser modules (carried from the film build).
 exec((HERE/'cpo-film-parts.py').read_text(encoding='utf-8'))
+exec((HERE/'cpo-mzm-parts.py').read_text(encoding='utf-8'))
 
 # Bake and batch per semantic assembly/material. glTF converts Z-up to Y-up.
 bpy.context.view_layer.update(); deps=bpy.context.evaluated_depsgraph_get()
@@ -674,7 +679,7 @@ for o in groups.values():o.parent=root
 root['ifx']=json.dumps({'version':7,'units':'m','coordinates':'gltf-root-rest','representative':True,
     'engineCount':len(LAYOUT['engines']),'subassemblyCount':len(LAYOUT['subassemblies']),
     'asicSubstrateCm':[2*SUBX,.1,2*SUBZ], 'asicDieCm':{k:[2*v[0],.1,2*v[1]] for k,v in DIES.items()}, 'socketInterposers':len(LAYOUT['subassemblies']), 'osaRectsCm':RP['osaRects'],
-    'elsCount':len(RP['elsZ']), 'baillyLaserModules':len(BL['plsZ'])*len(BL['pls']['rows']), 'ringDetailScale':RD['s'],
+    'elsCount':len(RP['elsZ']), 'baillyLaserModules':len(BL['plsZ'])*len(BL['pls']['rows']), 'baillyCaps':len(BL['caps']), 'baillyStackCm':BL['stack'], 'ringDetailScale':RD['s'],
     'enginesCm':[[e['x'],1.65,e['z']] for e in LAYOUT['engines']],
     'scope':'all static physical geometry; runtime owns animated overlays, labels and selection guides',
     'physicalMeshes':'Blender authored', 'fiberRoutesCm':LAYOUT['fiberRoutes'], 'detailRingCount':8,'engineVariants':VARIANTS,'variantGroups':VIEW_GROUPS,'coolingGroups':{'ring':'CPO_COLDPLATE','mzm':'CPO_MZM_HEATSINK'},'baillyTiles':len(BL['tiles']),'baillyFiberRoutesCm':BL['fiberRoutes'],'txFibersPerEngine':8,'rxFibersPerEngine':8,'laserFibersPerEngine':2})

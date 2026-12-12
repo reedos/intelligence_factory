@@ -47,15 +47,19 @@ describe('the racks carry the parts kit', () => {
 
 // Level 7 is built whole by tools/blender/build-cpo.py; its carried parts are drawn there (cpo-film-parts.py,
 // cpo-ribbon-ridged.py) and belong to the micro-ring design's groups only, so the Mach-Zehnder view never shows them.
+// Since 12/12/2026 the Mach-Zehnder package has capacitors of its own, on its build-up layers (cpo-mzm-parts.py, at
+// side-geometry.js BAILLY_CAPS), in its own group; neither design's stand in a group both share.
 describe('the co-packaged optics package carries the film build\'s parts', () => {
   const names = nodesOf('cpo-hardware').map(n => n.name || '');
   it('capacitors, a finned laser module and its spring fingers, in the ring design\'s groups', () => {
     for (const name of ['CPO_RING_PACKAGE__MLCC capacitor body', 'CPO_RING_PACKAGE__MLCC capacitor termination',
       'CPO_ELS__Laser module heat-sink fins', 'CPO_ELS__Satin nickel retainers', 'CPO_INTERFACES__Polished screw heads']) expect(names).toContain(name);
   });
-  it('none of them in a group both designs share or the Mach-Zehnder design owns', () => {
-    for (const name of names.filter(n => /MLCC|Laser module/.test(n))) expect(name).toMatch(/^CPO_(RING_PACKAGE|ELS|MZM_LASERS)__/);
-    expect(names.filter(n => /^CPO_(PACKAGE|MZM_\w+)__MLCC/.test(n))).toEqual([]);
+  it('none of them in a group both designs share; each design has its capacitors in its own package group', () => {
+    for (const name of names.filter(n => /MLCC|Laser module/.test(n))) expect(name).toMatch(/^CPO_(RING_PACKAGE|ELS|MZM_PACKAGE|MZM_LASERS)__/);
+    expect(names.filter(n => /MLCC/.test(n)).sort()).toEqual(['CPO_MZM_PACKAGE__MLCC capacitor body', 'CPO_MZM_PACKAGE__MLCC capacitor termination',
+      'CPO_RING_PACKAGE__MLCC capacitor body', 'CPO_RING_PACKAGE__MLCC capacitor termination']);
+    expect(names.filter(n => /^CPO_(PACKAGE|BOARD)__MLCC/.test(n))).toEqual([]);
   });
 });
 

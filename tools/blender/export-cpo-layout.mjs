@@ -8,4 +8,6 @@ const layout = { ...previous, engines, subassemblies: SUBS,
   connectors: engines.map(e => edgeConnOf(e, 10.4)), fiberRoutes: engines.map(cpoFiberRoutes), variants: cpoVariantLayout() };
 // One coordinate triplet per line keeps generated geometry reviewable without 9,000 lines
 // of individual coordinates.
-writeFileSync(file, JSON.stringify(layout, null, 2).replace(/\[\s+(-?[\d.e+-]+),\s+(-?[\d.e+-]+),\s+(-?[\d.e+-]+)\s+\]/g, '[$1, $2, $3]') + '\n');
+// (and one capacitor per line: six numbers each, side-geometry.js BAILLY_CAPS)
+writeFileSync(file, JSON.stringify(layout, null, 2).replace(/\[\s+(-?[\d.e+-]+),\s+(-?[\d.e+-]+),\s+(-?[\d.e+-]+)\s+\]/g, '[$1, $2, $3]')
+  .replace(/\[\s+(-?[\d.e+-]+),\s+(-?[\d.e+-]+),\s+(-?[\d.e+-]+),\s+(-?[\d.e+-]+),\s+(-?[\d.e+-]+),\s+(-?[\d.e+-]+)\s+\]/g, '[$1, $2, $3, $4, $5, $6]') + '\n');

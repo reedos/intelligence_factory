@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from './gltf-loader.js';
-import { CPO_VARIANTS, CPO_RING, CPO_MZM, CPO_EIC, CPO_DIE, BAILLY, RING_DETAIL, cpoBlocks, cpoVariantLayout, engineLayout, baillyLayout, eicBox, asicTap, baillyAsicTap } from './side-geometry.js';
+import { CPO_VARIANTS, CPO_RING, CPO_MZM, CPO_EIC, CPO_DIE, BAILLY, BAILLY_STACK, BAILLY_CAPS, PLS, RING_DETAIL, cpoBlocks, cpoVariantLayout, engineLayout, baillyLayout, eicBox, asicTap, baillyAsicTap } from './side-geometry.js';
 
 function canvasDocument() {
   return { createElement(tag: string) {
@@ -95,6 +95,63 @@ describe('CPO packages: authored hardware', () => {
     expect(armLen / ringD).toBeGreaterThan(30);   // many times a ring's size
     const electrode = meshes(detail).find(m => (m.material as THREE.Material).name === 'Mach-Zehnder electrode')!;
     expect(electrode.geometry.attributes.position.count).toBe(64 * 3 * 24);   // all 64 lanes × 3 segments (one bar over both arms)
+  });
+  // 12/12/2026 (Reed: "The MZM CPO also looks really bad both the texture quality of the substrate the optical engines
+  // are sitting upon, everything seems like its floating in air. and also the asymmetry of how the light engines are
+  // mounted seems really off"). Before: the build-up layers a sheet 3.6 mm above the substrate, the lanes on the
+  // substrate under it, and the sixteen laser modules in the air beside the board.
+  it('mzm: nothing floats: build-up layers on the substrate, die, tiles, lanes and capacitors on them, laser modules in a cage on the board', () => {
+    const b = authored.build(options()); b.variant.set('mzm'); b.update(1, 1 / 60); b.scene.updateMatrixWorld(true);
+    const box = (name: string) => { const o = b.scene.getObjectByName(name); expect(o, name).toBeDefined(); expect(shown(o), name).toBe(true); return new THREE.Box3().setFromObject(o); };
+    const slab = box('CPO_MZM_PACKAGE__Organic_build-up_layers'), ceramic = box('CPO_PACKAGE__Package_ceramic'), top = BAILLY_STACK.sub[1];
+    expect(slab.min.y).toBeCloseTo(ceramic.max.y, 2); expect(slab.max.y).toBeCloseTo(top, 2);
+    expect(slab.max.x).toBeLessThan(ceramic.max.x); expect(slab.max.z).toBeLessThan(ceramic.max.z);
+    expect(meta.baillyStackCm).toEqual(BAILLY_STACK); expect(meta.baillyCaps).toBe(BAILLY_CAPS.length);
+    // what stands on the build-up layers starts at their top: the lanes, the underfill under the die, the capacitors,
+    // the tiles' fan-out layer
+    for (const name of ['CPO_MZM_CONDUCTORS__Electrical_copper', 'CPO_MZM_PACKAGE__Underfill_epoxy', 'CPO_MZM_PACKAGE__MLCC_capacitor_body', 'CPO_MZM_PACKAGE__MLCC_capacitor_termination']) {
+      const part = box(name); expect(part.min.y, name).toBeCloseTo(top, 2);
+      for (const v of [part.min.x, part.max.x, part.min.z, part.max.z]) expect(Math.abs(v), name).toBeLessThan(slab.max.x);
+    }
+    const engines = new THREE.Box3().setFromObject(b.variant.groups.mzm.find((g: THREE.Object3D) => g.name === 'CPO_MZM_ENGINES'));
+    expect(engines.min.y).toBeCloseTo(top, 2);
+    expect(box('CPO_MZM_DIES__Switch_ASIC_silicon').min.y).toBeCloseTo(box('CPO_MZM_PACKAGE__Underfill_epoxy').max.y, 1);
+    // the data lanes ride the lanes drawn, on the build-up layers' top
+    const buses = b.dataFlows.filter((f: any) => f.lanePaths && shown(f.group));
+    expect(buses).toHaveLength(16);                                                       // a transmit and a receive bus per tile
+    for (const f of buses) for (const lane of f.lanePaths) for (const u of [0, .5, 1]) expect(Math.abs(lane.getPoint(u).y - top)).toBeLessThan(.05);
+    expect(b.dataHotspots['mzm-serdes'].pos[1]).toBeCloseTo(top + .1, 6);
+    // the painted face
+    const face = (b.scene.getObjectByName('CPO_MZM_PACKAGE__Organic_build-up_layers') as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    expect(face.map?.name).toBe('MZM build-up layers'); expect(face.bumpMap).toBe(face.map);
+    // the laser modules: the board runs on under them to the front panel, and a cage carries both rows
+    const board = box('CPO_MZM_LASERS__Midnight_laminate'), mother = box('CPO_BOARD__Midnight_laminate'), cage = box('CPO_MZM_LASERS__Laser_cage_frame');
+    const bodies = box('CPO_MZM_LASERS__Laser_module_anodized_body'), fins = box('CPO_MZM_LASERS__Laser_module_heat-sink_fins'), bezel = box('CPO_MZM_LASERS__Front_panel_bezel');
+    expect(board.min.x).toBeLessThan(mother.max.x); expect(board.max.x).toBeGreaterThanOrEqual(bezel.max.x - .01);
+    expect(Math.abs(board.max.y - mother.max.y)).toBeLessThan(.01);                       // one board, not a step
+    expect(board.max.z).toBeCloseTo(mother.max.z, 2); expect(board.min.z).toBeCloseTo(mother.min.z, 2);
+    expect(cage.min.y).toBeCloseTo(board.max.y, 1);                                        // posts stand on the board
+    expect(cage.max.y).toBeGreaterThan(fins.max.y);                                        // and the frame closes over the upper row
+    expect(cage.min.z).toBeLessThan(bodies.min.z); expect(cage.max.z).toBeGreaterThan(bodies.max.z);
+    expect(cage.min.x).toBeLessThan(PLS.x0 + .3); expect(cage.max.x).toBeCloseTo(bezel.min.x, 1);
+    expect(bezel.min.y).toBeCloseTo(board.max.y, 1);                                       // the bezel stands on the board
+    // each module's power rises from that board; the upper row's goes round the lower module, not through it
+    const feeds = b.flows.filter((f: any) => shown(f.group) && f.cls === 'v33' && Math.abs(f.path.getPoint(0).x - (PLS.x0 + .7)) < 1e-6);
+    expect(feeds).toHaveLength(16);
+    for (const f of feeds) {
+      const start = f.path.getPoint(0), end = f.path.getPoint(1), lower = Math.abs(end.y - PLS.rows[0]) < 1e-6;
+      expect(start.y).toBeCloseTo(board.max.y, 1); expect(end.x).toBeGreaterThan(PLS.x0); expect(end.x).toBeLessThan(PLS.x0 + 1);
+      expect(PLS.rows.some((y: number) => Math.abs(end.y - y) < 1e-6)).toBe(true);
+      if (!lower) for (let u = 0; u <= 1; u += .01) {
+        const p = f.path.getPoint(u);
+        if (p.y > PLS.rows[0] - PLS.h / 2 && p.y < fins.min.y + (fins.max.y - fins.min.y) / 2 - .3) expect(Math.abs(p.z - end.z), `upper feed at y ${p.y.toFixed(2)}`).toBeGreaterThan(PLS.w / 2);
+      }
+    }
+    // the data ribbons pass over the cage, not through its top frame
+    expect(cage.max.y).toBeLessThan(2.35 - .05);
+    // the ring package shows none of it
+    b.variant.set('ring'); b.update(2, 1 / 60);
+    for (const name of ['CPO_MZM_LASERS__Laser_cage_frame', 'CPO_MZM_LASERS__Midnight_laminate', 'CPO_MZM_PACKAGE__MLCC_capacitor_body']) expect(shown(b.scene.getObjectByName(name)), name).toBe(false);
   });
 });
 

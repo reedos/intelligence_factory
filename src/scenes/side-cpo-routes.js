@@ -25,6 +25,11 @@ export const keepCwCorner = () => false;
 export const CPO_AUDIT = {
   // power rises from the board through the package's seating recess into the substrate, then up the stack
   upStack: { through: /Anodized[ _]recess/i, why: 'vertical power up through the package seat and substrate' },
+  // Broadcom-style package (12/12/2026): drawn solid on every view, so a supply path's rise from under the board runs
+  // inside the board, the package substrate and the build-up layers on purpose; on the Power view the level draws
+  // that run again through the package, dimmed (side-cpo-blender.js seeThrough, closed-flows.js xrayFlows). The ring
+  // package x-rays those layers instead and keeps the narrower declaration above.
+  upSolidStack: { through: /Anodized[ _]recess|CPO_BOARD__Midnight[ _]laminate|Package[ _]ceramic|Organic[ _]build-up[ _]layers/i, why: 'vertical power up through the board, the package substrate and the build-up layers, shown through them' },
   // the electrical lanes rise from the substrate into the engine inside its socket retainer
   intoEngine: { through: /RETAINERS/, why: 'up into the engine through its socket retainer' },
   // fiber leaves (and the laser feed arrives) through the engine's own fiber connector
@@ -33,6 +38,9 @@ export const CPO_AUDIT = {
   // enters the module's body from below and ends at the connector inside it. The body is declared with the connector
   // (12/04/2026): the flow gate had read the 0.2 to 0.6 cm inside the body as 117 findings on 13 routes, on the audit base too.
   intoEls: { through: /CPO_ELS__Connector|Connector molding|Laser[ _]module[ _]anodized[ _]body/i, why: 'into the laser module from below, to the power connector inside its inner end' },
+  // Broadcom-style laser modules (12/12/2026): power rises from the board under their cage through the berth's
+  // connector and the cage shelf the module lies on, into the module's body, and ends at the connector inside it
+  intoPls: { through: /Connector molding|Laser[ _]module[ _]anodized[ _]body|Laser[ _]cage[ _]frame/i, why: 'up from the board through the cage shelf and the berth connector into the laser module, to the power connector inside its inner end' },
   // detail: electrical lanes cross the bond pads and the EIC-to-PIC hybrid bond, inside the electronic die they belong to
   throughBond: { through: /Gold[ _]bond[ _]pads|electronic[ _]die[ _]face|hybrid-bond[ _]face/i, why: 'down through the EIC and its hybrid bond to the photonic die' },
   // detail: light enters and leaves the photonic die through its glass fiber-attach blocks

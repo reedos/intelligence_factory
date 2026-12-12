@@ -6,7 +6,7 @@
 // Layout numbers live in side-geometry.js (CPO_DIE, CPO_RING, CPO_MZM, CPO_EIC); floorplans are representative
 // (evidence.js 'cpo-circuit-partition', 'cpo-bailly-layout'). Each design has its own parts in data.js.
 import { THREE, canvasTex } from './side-kit.js';
-import { CPO_VARIANTS, CPO_MZM, CPO_EIC, CPO_DIE, cpoBlocks } from './side-geometry.js';
+import { CPO_VARIANTS, CPO_MZM, CPO_EIC, CPO_DIE, cpoBlocks, ASIC_DIE, BAILLY, BAILLY_CAPS, baillyLayout, baillyAsicTap, engineTraceLandings, engineEntryRadius, engineBusWidth, engineBusPoint } from './side-geometry.js';
 
 export { CPO_VARIANTS };
 export const CPO_VARIANT_COLOR = { ring: '#62e6ff', mzm: '#ffcf7a' };
@@ -199,6 +199,87 @@ export function mzmCpoPicTex() {
       rect('rgba(220,235,245,0.8)', [M.coupler[0], y - 1.2, M.coupler[1], y + 1.2]);   // edge couplers
   });
   t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.x = -1; t.offset.x = 1;
+  return t;
+}
+
+// The Mach-Zehnder package's build-up layers, seen from above (12/12/2026; Reed: the substrate under the optical
+// engines was a flat grey sheet): solder mask over a copper pour with stitching vias, the routed lanes from the switch
+// die to each tile in their own clearances, a pad pair under every capacitor (BAILLY_CAPS), silkscreen outlines and
+// reference marks for the die and the eight tiles, fiducials, and a soft shadow where each part stands on it.
+// Representative: the layout is this model's (side-geometry.js), not a published substrate drawing.
+// 9 x 9 cm over the canvas; the slab's top face samples it u mirrored, canvas top the +z edge, as the die faces do.
+export const MZM_SUB_SIZE = 9.0;
+export function mzmSubstrateTex(small = false) {
+  const N = small ? 1024 : 2048, S = MZM_SUB_SIZE, k = N / S;
+  const P = (x, z) => [(S / 2 - x) * k, (S / 2 - z) * k];
+  const tiles = baillyLayout(), D = CPO_DIE.mzm, landings = engineTraceLandings('mzm'), entryR = engineEntryRadius('mzm');
+  const lanes = tiles.flatMap(t => { const { scale } = engineBusWidth('mzm', tiles, t, baillyAsicTap); return landings.map(([px, py]) => engineBusPoint('mzm', t, t.r, px, py, scale, entryR, baillyAsicTap)); });
+  const t = canvasTex(N, N, (g) => {
+    const MASK = '#12342d', POUR = '#18453a', GAP = '#0c231f', LANE = '#4a7a5e', TIN = '#c9b676', SILK = 'rgba(222,232,226,0.82)';
+    const rect = (color, x0, z0, x1, z1) => { const [a, b] = P(x1, z1), [c, d] = P(x0, z0); g.fillStyle = color; g.fillRect(Math.min(a, c), Math.min(b, d), Math.abs(c - a), Math.abs(d - b)); };
+    const frame = (color, width, x0, z0, x1, z1) => { const [a, b] = P(x1, z1), [c, d] = P(x0, z0); g.strokeStyle = color; g.lineWidth = width * k; g.strokeRect(Math.min(a, c), Math.min(b, d), Math.abs(c - a), Math.abs(d - b)); };
+    const poly = (color, width, pts) => { g.strokeStyle = color; g.lineWidth = width * k; g.beginPath(); pts.forEach(([x, z], i) => { const [a, b] = P(x, z); if (i) g.lineTo(a, b); else g.moveTo(a, b); }); g.stroke(); };
+    const dot = (color, x, z, r) => { const [a, b] = P(x, z); g.fillStyle = color; g.beginPath(); g.arc(a, b, r * k, 0, Math.PI * 2); g.fill(); };
+    const footprint = t => [t.x - D.L / 2, t.z - D.W / 2, t.x + D.L / 2, t.z + D.W / 2];
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.fillStyle = MASK; g.fillRect(0, 0, N, N);
+    rect(POUR, -S / 2 + .22, -S / 2 + .22, S / 2 - .22, S / 2 - .22);                 // the pour stops short of the edge
+    // stitching vias over the pour, on a jittered grid (what stands over them is painted afterwards)
+    let seed = 20261212; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let x = -4.1; x <= 4.1; x += .21) for (let z = -4.1; z <= 4.1; z += .21) {
+      const vx = x + (rnd() - .5) * .07, vz = z + (rnd() - .5) * .07;
+      if (rnd() < .3) continue;
+      dot(GAP, vx, vz, .022); dot('#2a5c49', vx, vz, .011);
+    }
+    // the routed lanes: a clearance in the pour, then the lane's two flanking lines under the mask (the copper lane
+    // itself is geometry, on top)
+    for (const [asic, entry, land] of lanes) poly(GAP, .075, [asic, entry, land]);
+    for (const [asic, entry, land] of lanes) for (const side of [-1, 1]) {
+      const off = ([x0, z0], [x1, z1]) => { const L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L * .021 * side, nz = (x1 - x0) / L * .021 * side; return [[x0 + nx, z0 + nz], [x1 + nx, z1 + nz]]; };
+      poly(LANE, .007, off(asic, entry)); poly(LANE, .007, off(entry, land));
+    }
+    // where a part stands: a soft shadow round its footprint (the part itself covers the middle)
+    const [ax, az] = ASIC_DIE.mzm, cn = (BAILLY.conn[0] + BAILLY.conn[1]) / 2, cw = BAILLY.conn[1] - BAILLY.conn[0];
+    g.shadowColor = 'rgba(0,0,0,0.85)'; g.shadowBlur = .16 * k;
+    rect(GAP, -ax - .06, -az - .06, ax + .06, az + .06);
+    for (const t of tiles) {
+      rect(GAP, ...footprint(t));
+      const x = t.out[0] * cn; rect(GAP, x - cw / 2, t.z - D.W / 2, x + cw / 2, t.z + D.W / 2);   // its fiber connector
+    }
+    g.shadowBlur = .05 * k;
+    for (const [x, z, l, w, , along] of BAILLY_CAPS) along ? rect(GAP, x - l / 2, z - w / 2, x + l / 2, z + w / 2) : rect(GAP, x - w / 2, z - l / 2, x + w / 2, z + l / 2);
+    g.shadowBlur = 0; g.shadowColor = 'rgba(0,0,0,0)';
+    // a pad pair under every capacitor
+    for (const [x, z, l, w, , along] of BAILLY_CAPS) for (const s of [-1, 1]) {
+      const o = s * l * .4, pl = l * .3, pw = w * 1.25;
+      along ? rect(TIN, x + o - pl / 2, z - pw / 2, x + o + pl / 2, z + pw / 2) : rect(TIN, x - pw / 2, z + o - pl / 2, x + pw / 2, z + o + pl / 2);
+    }
+    // silkscreen: the die's and each tile's outline with a corner mark, and their reference marks
+    const px = Math.max(1.5, .012 * k);
+    frame(SILK, px / k, -ax - .16, -az - .16, ax + .16, az + .16);
+    // (the canvas lies half a turn from the level's front view, so lettering is drawn turned to read from the front)
+    const label = (text, x, z, h = .17) => {
+      const [a, b] = P(x, z); g.save(); g.translate(a, b); g.rotate(Math.PI);
+      g.fillStyle = SILK; g.font = `600 ${Math.round(h * k)}px "IBM Plex Mono", ui-monospace, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 0, 0); g.restore();
+    };
+    // the die's mark stands between its two lane fans on the back side, with a corner dot for pin 1
+    label('U1', -ax - .42, 0); dot(SILK, -ax - .1, az + .1, .03);
+    tiles.forEach((t, i) => {
+      const [x0, z0, x1, z1] = footprint(t);
+      frame(SILK, px / k, x0 - .05, z0 - .05, x1 + .05, z1 + .05);
+      // the label stands outside the pod, on the free side of its tile: away from the centre line for the pod's
+      // outer tile, toward it for the inner one
+      const outer = Math.abs(t.t) === BAILLY.pod[1];
+      label(`OE${i + 1}`, t.x - t.out[0] * .2, t.z + Math.sign(t.z) * (outer ? 1 : -1) * (D.W / 2 + .17), .14);
+    });
+    // fiducials at three corners and a part mark
+    for (const [fx, fz] of [[-4.14, -4.14], [4.14, -4.14], [-4.14, 4.14]]) { dot(GAP, fx, fz, .085); dot('#b98a4a', fx, fz, .038); }
+    label('REPRESENTATIVE LAYOUT', -2.9, 4.33, .1);
+    // the edge: bare laminate, which the slab's sides sample too
+    g.strokeStyle = '#08130f'; g.lineWidth = Math.max(8, .05 * k) * 2; g.strokeRect(0, 0, N, N);
+  }, { srgb: true });
+  t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.x = -1; t.offset.x = 1;
+  t.name = 'MZM build-up layers';
   return t;
 }
 

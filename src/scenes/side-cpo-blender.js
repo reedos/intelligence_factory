@@ -3,17 +3,18 @@
 import { gltfLoader } from './gltf-loader.js';
 import { build as buildDiagram } from './side-cpo.js';
 import { engineLayout, CPO_VARIANTS, RING_DETAIL, BAILLY } from './side-geometry.js';
-import { ringEicTex, eicMzmTex, mzmCpoPicTex } from './cpo-variants.js';
+import { ringEicTex, eicMzmTex, mzmCpoPicTex, mzmSubstrateTex } from './cpo-variants.js';
 import { THREE, eicBondTex } from './side-kit.js';
 import { hardwareBounds } from '../app/housing-frame.js';
 import { directLink } from './link-art-direction.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
+import { xrayFlows } from './closed-flows.js';
 import { paintBoards } from './board-atlas.js';
 
 let source, pending;
 export function preload() {
   if (source) return Promise.resolve(source);
-  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/cpo-hardware.glb?v=32`)
+  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/cpo-hardware.glb?v=34`)
     .then(gltf => { source = gltf.scene; return source; })
     .catch(error => { pending = undefined; throw error; });
 }
@@ -131,6 +132,8 @@ export function build(args) {
   const eicMap = ringEicTex(), faceMaps = {
     'Electronic die face': eicMap, 'Detail electronic die face': eicMap,
     'MZM electronic die face': eicMzmTex(), 'MZM photonic die face': mzmCpoPicTex(),
+    // the Broadcom-style package's build-up layers: solder mask, pour, lanes, pads and silkscreen (12/12/2026)
+    'Organic build-up layers': mzmSubstrateTex(!!args.quality.mobile),
   };
   faceMaps['Detail MZM electronic die face'] = faceMaps['MZM electronic die face'];
   asset.traverse(node => {
@@ -186,12 +189,18 @@ export function build(args) {
   const cooling = { ring: asset.getObjectByName(meta.coolingGroups.ring), mzm: asset.getObjectByName(meta.coolingGroups.mzm) };
   if (!cooling.ring || !cooling.mzm) throw new Error('CPO mechanical asset is missing its cooling assemblies');
   const plate = cooling.ring;
-  // The slabs over each design's package traces, x-rayed in Data and Power: the ring package's switch-chip substrate
-  // and its six socket interposers (one per subassembly, as NVIDIA shows; until 10/30/2026 one shared silicon
-  // interposer), the Broadcom-style package's build-up layers. Each has its own Blender material; the clone keeps the
-  // inspection treatment private to this build so no optical chip is ever ghosted with it.
-  const slabs = ['CPO_RING_PACKAGE__Socket_interposer', 'CPO_RING_PACKAGE__Switch_ASIC_substrate', 'CPO_MZM_PACKAGE__Organic_build-up_layers'].map(name => asset.getObjectByName(name));
-  if (slabs.some(slab => !slab?.isMesh)) throw new Error('CPO hardware is missing its socket interposers, chip substrate or build-up layers');
+  // The slabs over the ring design's package traces, x-rayed in Data and Power: its switch-chip substrate and its six
+  // socket interposers (one per subassembly, as NVIDIA shows; until 10/30/2026 one shared silicon interposer). Each
+  // has its own Blender material; the clone keeps the inspection treatment private to this build so no optical chip
+  // is ever ghosted with it.
+  // The Broadcom-style package is not x-rayed at all since 12/12/2026 (Reed: "everything seems like its floating in
+  // air"): its build-up layers were a sheet drawn 3.6 mm above the substrate and shown at 10 %, and in Power the board
+  // and the substrate went to 16 % too, so the tiles and the die stood on nothing. Its traces now run on top of the
+  // build-up layers, which stand on the substrate (BAILLY_STACK), and the supply paths that come up from under the
+  // board show through the solid package dimmed instead (seeThrough below, as the closed levels do).
+  const slabs = ['CPO_RING_PACKAGE__Socket_interposer', 'CPO_RING_PACKAGE__Switch_ASIC_substrate'].map(name => asset.getObjectByName(name));
+  if (slabs.some(slab => !slab?.isMesh)) throw new Error('CPO hardware is missing its socket interposers or chip substrate');
+  if (!asset.getObjectByName('CPO_MZM_PACKAGE__Organic_build-up_layers')?.isMesh) throw new Error('CPO hardware is missing its build-up layers');
   for (const slab of slabs) slab.material = slab.material.clone();
   // Power arrives from below the board. An explicitly labeled inspection view
   // reveals those existing paths through selected stack layers; moving the
@@ -217,7 +226,7 @@ export function build(args) {
   let showPlate = false, dirty = false;
   const syncPlate = () => {
     const kind = built.variant.kind, heat = args.state.mode === 'heat', visible = showPlate || heat;
-    const power = args.state.mode === 'power';
+    const power = args.state.mode === 'power' && kind === 'ring';   // the Broadcom-style package stays solid
     for (const layer of powerLayers) {
       const transparent = power || layer.transparent;
       if (layer.material.transparent !== transparent) { layer.material.needsUpdate = true; dirty = true; }
@@ -262,7 +271,7 @@ export function build(args) {
   built.inspection.setCovers = value => { showPlate = !!value; syncPlate(); };
   const SCOPE = {
     ring: `Six groups of three engines, counts NVIDIA’s, laid out as NVIDIA’s package photo and Hot Chips 2025 render show them: a pinwheel of subassemblies round the switch chip, which is wider than deep with its long edges toward the pairs, the two of a pair in one line, each about 0.9 of the substrate’s width long, its three engines in a row in its outer half, each subassembly on its own socket interposer and under its own metal lid (Open package lifts the lids). Absolute sizes and the mechanics are representative. Package layers and the cold plate are separated for inspection. Data and Power show the chip’s substrate and the socket interposers in x-ray to expose buried electrical routes; they are not transparent. Power shows the board and package ceramic in x-ray, with the ASIC partially translucent so its footprint and the schematic supply paths from below remain visible. TX/RX fibers continue outward to front-panel ports outside this diagram; separate lower amber fibers supply laser light from OSFP-size laser modules at the front panel. Each engine’s fibers couple through a micro-lens array on top of its photonic die, as NVIDIA shows (surface coupling); the lens and fiber-block shapes and the fiber routing are representative. Heat view shows the cold plate and coolant pipes in x-ray so their internal flow is visible; the fin channels inside the plate are representative. Power and data marks show direction, not lane counts, speed or watts; heat streams are sized by each part’s assumed watts on the site’s log heat scale (each 10× in power is 5× the motion). Electrical and heat motion across display gaps is schematic. The separate engine detail is enlarged ${RING_DETAIL.s}×, with its rings drawn larger than their true size: its EIC/PIC faces are bonded in hardware, and its dashed leader identifies the enlarged engine. Each driver block sits over its ring and each TIA over its photodiode; the electronic die’s other blocks are representative.`,
-    mzm: `Representative Mach-Zehnder package, following Broadcom’s 51.2T TH5-Bailly as its Hot Chips 2024 slides show it: eight engine tiles in four corner pods of two around the switch die, counts Broadcom’s; each tile a photonic die on top of a fan-out layer that embeds its electronic die, with through-mold vias beside it; sixteen pluggable laser modules at the front panel. Tile and pod sizes, the tile floorplan, the laser modules’ size and the fiber routing are representative. Data and Power show the package build-up layers in x-ray to expose buried electrical routes. Power shows the board and package ceramic in x-ray, with the ASIC partially translucent. Each tile’s 16 transmit and 16 receive fibers leave its fiber connector toward front-panel ports outside this diagram; lower amber fibers bring laser light from the laser modules, two per tile as drawn (which module feeds which engine is not published). Heat view shows a finned heat sink in x-ray, because the reference system is air-cooled; its shape is representative. The separate tile detail is enlarged ${BAILLY.detail.s}×, with its bonded faces unfolded (the photonic die is drawn face up so its circuits show; in the package it is flip-chipped face down) and its fibers edge-coupled, and draws all 64 lanes each way, as sixteen 400G FR4 groups of four wavelengths (16 × 4 lanes × 100 Gb/s = 6.4 Tb/s): its electronic die lies under the electrical end, with each driver cell under its modulator’s electrode segments and each TIA under its photodiode, and the Mach-Zehnder arms run on past it. Drawn arm length is representative; real silicon Mach-Zehnder modulators run millimeters. Moving light is shown on three of the 64 lanes. Power and data marks show direction, not lane counts, speed or watts; heat streams are sized by each part’s assumed watts on the site’s log heat scale.`,
+    mzm: `Representative Mach-Zehnder package, following Broadcom’s 51.2T TH5-Bailly as its Hot Chips 2024 slides show it: eight engine tiles in four corner pods of two around the switch die, counts Broadcom’s; each tile a photonic die on top of a fan-out layer that embeds its electronic die, with through-mold vias beside it; sixteen pluggable laser modules at the front panel. Tile and pod sizes, the tile floorplan, the laser modules’ size and the fiber routing are representative. The package is drawn solid: the eight tiles and the switch die stand on the organic build-up layers, whose top routing layer carries the lanes shown (16 of each tile’s 128 pairs), and the build-up layers stand on the package substrate; their thickness, the capacitors and the surface art are representative. Power shows the supply paths, which come up from under the board, dimmed through the package. The laser modules sit in a two-tier cage on the board at the front panel; the cage is representative and drawn as an open frame so the modules stay in view. Each tile’s 16 transmit and 16 receive fibers leave its fiber connector toward front-panel ports outside this diagram; lower amber fibers bring laser light from the laser modules, two per tile as drawn (which module feeds which engine is not published). Heat view shows a finned heat sink in x-ray, because the reference system is air-cooled; its shape is representative. The separate tile detail is enlarged ${BAILLY.detail.s}×, with its bonded faces unfolded (the photonic die is drawn face up so its circuits show; in the package it is flip-chipped face down) and its fibers edge-coupled, and draws all 64 lanes each way, as sixteen 400G FR4 groups of four wavelengths (16 × 4 lanes × 100 Gb/s = 6.4 Tb/s): its electronic die lies under the electrical end, with each driver cell under its modulator’s electrode segments and each TIA under its photodiode, and the Mach-Zehnder arms run on past it. Drawn arm length is representative; real silicon Mach-Zehnder modulators run millimeters. Moving light is shown on three of the 64 lanes. Power and data marks show direction, not lane counts, speed or watts; heat streams are sized by each part’s assumed watts on the site’s log heat scale.`,
   };
   Object.defineProperty(built.inspection, 'scope', { get: () => SCOPE[built.variant.kind], configurable: true });
   const VIEWS = {
@@ -367,5 +376,11 @@ export function build(args) {
   built.update(0, 0);
   built.scene.userData.authoredHardware = { kind: 'cpo', source: 'Blender', representative: true };
   attachFlowRibbons(built, { width: 1.8, glow: 4.5, brightness: 3.0, mobile: args.quality.mobile });
+  // The Broadcom-style package in Power: its supply paths rise from under the board through a solid package, so
+  // what the package hides is drawn again dimmed (closed-flows.js). The ring package keeps its x-ray layers.
+  const seeThrough = xrayFlows(built);
+  const seen = () => built.variant.kind === 'mzm' && args.state.mode === 'power' ? 1 : 0;
+  { const ribboned = built.update; built.update = (t, dt) => { const moved = ribboned(t, dt); seeThrough(seen()); return moved; }; }
+  seeThrough(seen());
   return built;
 }

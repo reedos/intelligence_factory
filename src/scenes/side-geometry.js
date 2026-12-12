@@ -311,8 +311,23 @@ export const BAILLY = { n: 8, rIn: BAILLY_IN, conn: [BAILLY_IN + CPO_DIE.mzm.L, 
   // slide 13: "SiPh PIC + 7nm CMOS EIC + FOWLP")
   detail: { s: 3.5, DX: -12.2, DY: 2.35, DZ: -8.4, EY: -.95 } };
 // The packaged tile's stack (package cm): the fan-out layer (mold compound with the electronic die and through-mold
-// vias) on the organic build-up layers (top 1.50), the photonic die flip-chipped on it.
-export const BAILLY_STACK = { fo: [1.50, 1.555], pic: [1.56, 1.62] };
+// vias) on the organic build-up layers (top 1.50), the photonic die flip-chipped on it. The build-up layers stand on
+// the package substrate (its top 1.04) as one block, their top routing layer under the solder mask: until 12/12/2026
+// they were a thin sheet drawn 3.6 mm above the substrate and x-rayed over the traces, and the tiles and the switch
+// die read as floating (Reed). Thickness representative.
+export const BAILLY_STACK = { sub: [1.04, 1.50], fo: [1.50, 1.555], pic: [1.56, 1.62] };
+// Decoupling capacitors on the build-up layers (representative: no top view at this scale is published): two rows
+// beside each of the switch die's two free edges (its other two feed the tiles), an array between each side's two
+// pods, and a row inside each free edge. [x, z, length, width, height, along x] in package cm (0402 and 0603 sizes).
+export const BAILLY_CAPS = (() => {
+  const caps = [];
+  for (const sz of [-1, 1]) {
+    for (const z of [1.52, 1.72]) for (let k = 0; k < 12; k++) caps.push([(k - 5.5) * .18, sz * z, .1, .05, .05, 1]);
+    for (let k = 0; k < 14; k++) caps.push([(k - 6.5) * .34, sz * 4.12, .16, .08, .08, 1]);
+  }
+  for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) caps.push([sx * (2.35 + i * .3), (j - 2) * .34, .1, .05, .05, 0]);
+  return caps.map(c => c.map(v => +v.toFixed(4)));
+})();
 // Taps compress toward the facing edge's corner as the ring engines' do: a pod's tiles sit past the die's corner.
 export const baillyAsicTap = tapOn(ASIC_DIE.mzm);
 // Sixteen pluggable laser sources at the front panel (Broadcom: "Pluggable Laser Modules x 16 (field serviceable)",
@@ -348,7 +363,9 @@ export function baillyFiberRoutes(e, i) {
     if (side !== 0) pts.push([r, y, lz]);
     if (side === 1 || side === 3) pts.push([r, y, side === 3 ? -r : r]);
     if (side === 2) pts.push([r, y, r], [-r, y, r]);
-    pts.push(end, point(Math.max(rc + .6, 5.5), 1.3, t), point(rc, 1.56, t));   // lift clear of the package edge (5.2)
+    // lift clear of the package edge (5.2), then over the build-up layers' edge (4.5, their top 1.50: until 12/12/2026
+    // the approach from 1.3 clipped that corner by 0.1 mm, unseen while the layers were a see-through sheet)
+    pts.push(end, point(Math.max(rc + .6, 5.5), 1.42, t), point(rc, 1.56, t));
     return pts;
   });
   return { tx: data.slice(0, 16), rx: data.slice(16), cw };
@@ -367,7 +384,7 @@ export function cpoVariantLayout() {
       split: M.split, armIn: M.armIn, armOut: M.armOut, join: M.join, coupler: M.coupler,
       arm: M.arm, elecW: M.elecW, heater: M.heater, tmvX: M.tmvX, tmvZ: M.tmvZ, mold: M.mold,
       segs: Array.from({ length: M.segments }, (_, k) => M.seg(k)), pads: Array.from({ length: M.segments }, (_, k) => M.pad(k)) },
-    bailly: { ...BAILLY, stack: BAILLY_STACK, tiles, taps: tiles.map(baillyAsicTap), fiberRoutes: tiles.map(baillyFiberRoutes), pls: PLS, plsZ: PLS_Z },
+    bailly: { ...BAILLY, stack: BAILLY_STACK, caps: BAILLY_CAPS, tiles, taps: tiles.map(baillyAsicTap), fiberRoutes: tiles.map(baillyFiberRoutes), pls: PLS, plsZ: PLS_Z },
     ringTaps: engineLayout().map(asicTap),
     // the NVIDIA-style package's own numbers: the switch chip's substrate, the subassemblies, the engines' fiber exit,
     // the exploded detail and the laser modules
