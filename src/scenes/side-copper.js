@@ -4,9 +4,10 @@
 // directions, one in each end (AEC). Each head is an OSFP plug of the part its card quotes (10/31/2026; research/
 // hardware-audit-fixes-2026-10-30-optics.md): the card edge carries the OSFP pin list on the pluggable module's own
 // contact layout, eight lanes each way, each lane's pair on one face of the card, transmit on the right half and
-// receive on the left as seen from the host; a twin-port head sends its two 400G ports into two cables. The shell,
-// card edge, lane pitch and gauge follow the cited parts; chips, card routing and the termination are representative
-// (no labeled teardown is public).
+// receive on the left as seen from the host. Every head leaves in one cable of sixteen pairs (12/12/2026; NVIDIA's
+// own twin-port cables split them into two of eight: side-geometry.js COPPER_TWINAX). The shell, card edge, lane
+// pitch and gauge follow the cited parts; chips, card routing and the termination are representative (no labeled
+// teardown is public).
 import { THREE, MAT, Builder, flow, setup, materials, trace, label, lidBox, FLOW, COL, note } from './side-kit.js';
 import {
   COPPER_HEADS, COPPER_HEAD_KIND, OSFP_HEAD, COPPER_CARD, COPPER_Z, COPPER_LANES, OSFP_PADS, PAD_SPAN, PAD_W, POWER_PAD_W, PAIR_HALF,
@@ -83,6 +84,7 @@ export function build({ quality, state, authoredHardware = false }) {
   // Twinax construction (US20160073559A1: a signal pair of two conductors and an insulating layer, covered by a shield
   // tape and a drain wire). Gauge by cable type (side-geometry.js COPPER_TWINAX): 30 AWG conductors in 0.72 mm insulation
   // for the DAC and ACC, 32 AWG in 0.57 mm for the AEC; insulation, foil and drain sizes are representative.
+  // Each head's sixteen pairs gather into one round cable.
   const dielectric = new THREE.MeshStandardMaterial({ name: 'Twinax dielectric', color: 0xe9e5d8, roughness: 0.5, metalness: 0, side: THREE.DoubleSide });
   const conductor = new THREE.MeshStandardMaterial({ name: 'Twinax conductor copper', color: 0xe0a080, metalness: 0.75, roughness: 0.32 });
   const drain = new THREE.MeshStandardMaterial({ name: 'Tinned drain wire', color: 0xc9ccd0, metalness: 0.85, roughness: 0.3 });

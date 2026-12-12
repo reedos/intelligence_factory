@@ -415,19 +415,18 @@ export const COPPER_HEADS = [['dac', -4.6], ['acc', 0], ['aec', 4.6]];
 // wide; 13.00 mm tall finned, 9.50 mm flat; the forward stop (the bottom case's wall faces, datum B) 9.62 mm from the
 // back (Fig. 3-8), 3.92 mm on the flat top, an OSFP-RHS (sec. 12.2, 5.7 mm nearer the back); behind it only the top
 // guard, its underside 8.20 mm up (Fig. 3-8), and the bottom sled. NVIDIA's metal body is 100.0 mm long and its black
-// backshell runs to 138.40 mm, 22.80 mm wide over the two cables; here the body is drawn 60 mm and the backshell
-// 11.5 mm (shortened for the diagram), everything across and up to scale.
+// backshell runs to 138.40 mm, 22.80 mm wide; here the body is drawn 60 mm and the backshell 11.5 mm (shortened for
+// the diagram), everything across and up to scale.
 export const OSFP_HEAD = {
   W: 2.258, finned: 1.3, flat: 0.95, back: 2.6, front: -3.4, guard: 0.82,
   stop: { finned: 0.962, flat: 0.392 },
   backshell: [-3.4, -4.55], exit: 2.28,
 };
-// Which shell and how many cables each head has: NVIDIA's twin-port cables carry "2x8pairs" (two cables of eight
-// pairs, one per 400G port: MCP4Y10 and MCA4J80 specifications); Credo's 800G OSFP AEC one "16P 32AWG" cable.
+// Which shell each head has. Every head leaves in one cable of sixteen pairs (COPPER_TWINAX below).
 export const COPPER_HEAD_KIND = {
-  dac: { top: 'flat', cables: 2 },
-  acc: { top: 'finned', cables: 2 },
-  aec: { top: 'finned', cables: 1 },
+  dac: { top: 'flat' },
+  acc: { top: 'finned' },
+  aec: { top: 'finned' },
 };
 // The paddle card: OSFP MSA Figs. 3-11 and 3-24, 18.77 mm wide at the contacts, a 16.25 mm neck behind them, 1.00 mm
 // thick; drawn lifted clear of the bottom case (exploded) so the signal chains read. Behind the neck the card is
@@ -459,7 +458,7 @@ export const OSFP_PADS = (() => {
   return out;
 })();
 // The 16 lanes (8 each way), each a pad pair on one face: its centre, face and port. A twin-port head carries two 400G
-// ports, lanes 1-4 and 5-8 (MSA Table 15-3, 2x400G), each in its own cable; the AEC's one 800G port uses all eight.
+// ports, lanes 1-4 and 5-8 (MSA Table 15-3, 2x400G); the AEC's one 800G port uses all eight.
 export const COPPER_LANES = (() => {
   const out = [];
   for (const dir of ['tx', 'rx']) for (let lane = 1; lane <= 8; lane++) {
@@ -483,23 +482,24 @@ export const copperLaneX = (hx, lane, jogged = false) => hx + lane.x + (jogged ?
 // Where the routing changes along the card (z, cm): pads end, the neck, the jog and via up before a chip, the via down
 // and jog back after it, the rear termination.
 export const COPPER_Z = { padRear: COPPER_CARD.front - PAD_SPAN.g[1], jog: [1.75, 1.66], viaUp: 1.55, viaDown: -1.0, jogBack: [-1.08, -1.17], term: COPPER_CARD.rear + 0.14 };
-// Twinax by cable type (hardware audit 10/30/2026; per part 10/31/2026), world cm. NVIDIA's MCP4Y10 and MCA4J80 use
-// 30 AWG, "2x8pairs", 7.2 mm cables at 0.5-1.5 m and 3-4 m, 26 AWG and 8.9 mm at 2 m and 5 m (nvidia-mcp4y10-specs,
-// nvidia-mca4j80n-specs); Credo's 800G OSFP AEC one 16-pair 32 AWG cable 6.8 mm across (credo-clos-aec-800g-brief).
-// Drawn: the DAC and ACC at 30 AWG, two cables of eight pairs (ring: the pack's pair radius); the AEC at 32 AWG, one
-// cable of sixteen in two rings. A 26 AWG pair (about 2.4 mm wide) would not fit the card's 1.8 mm lane pitch on a face.
+// Twinax by cable type (hardware audit 10/30/2026; per part 10/31/2026; one cable a head 12/12/2026), world cm.
+// Every head leaves in one cable of sixteen pairs (Reed, 12/12/2026: "It should be a singular cable for each of
+// them"), as single-cable 800G OSFP copper cables are built: Volex's passive and active cables are "16-pair", 9.7 mm
+// across at 30 AWG (volex-800g-osfp-dac, volex-800g-osfp-acc); Credo's 800G OSFP AEC is one 16-pair 32 AWG cable
+// 6.8 mm across (credo-clos-aec-800g-brief). NVIDIA's own MCP4Y10 and MCA4J80, whose shells, cards, power and reach
+// the DAC and ACC heads follow, use the same 30 AWG at 0.5-1.5 m and 3-4 m but split the sixteen into two 7.2 mm
+// cables of eight, one per 400G port ("2x8pairs": nvidia-mcp4y10-specs, nvidia-mca4j80n-specs); until 12/12/2026 the
+// two heads were drawn that way. rings: the pack's [radius, pairs], ten round six; the 30 AWG rings are set so no two
+// pairs lying level overlap (each 1.52 mm wide and 0.8 mm tall in its shield tape) and the pack fits the jacket's bore.
+// A 26 AWG pair (about 2.4 mm wide) would not fit the card's 1.8 mm lane pitch on a face.
 export const COPPER_TWINAX = {
-  dac: { awg: 30, cond: 0.013, diel: 0.036, rings: [[0.205, 8]], jacket: 0.36, cables: 2 },
-  acc: { awg: 30, cond: 0.013, diel: 0.036, rings: [[0.205, 8]], jacket: 0.36, cables: 2 },
-  aec: { awg: 32, cond: 0.0101, diel: 0.0285, rings: [[0.205, 10], [0.095, 6]], jacket: 0.34, cables: 1 },
+  dac: { awg: 30, cond: 0.013, diel: 0.036, rings: [[0.32, 10], [0.17, 6]], jacket: 0.485 },
+  acc: { awg: 30, cond: 0.013, diel: 0.036, rings: [[0.32, 10], [0.17, 6]], jacket: 0.485 },
+  aec: { awg: 32, cond: 0.0101, diel: 0.0285, rings: [[0.205, 10], [0.095, 6]], jacket: 0.34 },
 };
-export const COPPER_CABLE_PITCH = 1.04;                     // twin cables' centres apart (NVIDIA: 22.80 mm over both)
-/** Each cable's centre x and which lanes it carries: twin-port, port 1 on the receive side's cable and port 2 on the transmit side's. */
+/** A head's cable: its centre x and the lanes it carries (all sixteen). */
 export function copperCables(kind, hx) {
-  const T = COPPER_TWINAX[kind];
-  if (T.cables === 1) return [{ x: hx, port: 0, lanes: COPPER_LANES }];
-  return [{ x: hx - COPPER_CABLE_PITCH / 2, port: 1, lanes: COPPER_LANES.filter(l => l.port === 1) },
-    { x: hx + COPPER_CABLE_PITCH / 2, port: 2, lanes: COPPER_LANES.filter(l => l.port === 2) }];
+  return [{ x: hx, port: 0, lanes: COPPER_LANES }];
 }
 // Ring slots of a cable's pack: each ring's slots evenly round it from 0 rad (the transmit side, +x), offset half a slot.
 function ringSlots(rings) {
@@ -518,14 +518,11 @@ export function copperPackSlots(kind, cable) {
   }
   return out;
 }
-/** Whether a lane crosses the other port's lanes on the way to its cable (twin-port only): port 1's transmit pairs. */
-export const crossesOver = (kind, lane) => COPPER_TWINAX[kind].cables === 2 && lane.port === 1 && !lane.rx;
 /** Centerline control points (world cm) for a lane's twinax pair, from the card's rear termination into its cable. */
 export function copperPairRoute(kind, hx, lane, { cardTop = COPPER_CARD.y + COPPER_CARD.t / 2, cardBottom = COPPER_CARD.y - COPPER_CARD.t / 2, cardY = COPPER_CARD.y, start = COPPER_CARD.rear - 0.02, end = -6.4, diel = COPPER_TWINAX[kind].diel } = {}) {
-  const cable = copperCables(kind, hx).find(c => c.lanes.includes(lane)), slot = copperPackSlots(kind, cable).get(lane);
+  const [cable] = copperCables(kind, hx), slot = copperPackSlots(kind, cable).get(lane);
   const x = copperLaneX(hx, lane), s = lane.top ? 1 : -1, yA = lane.top ? cardTop + diel : cardBottom - diel;
   const px = cable.x + slot.dx, py = cardY + slot.dy;
-  // port 1's transmit pairs cross over (top face) or under (bottom face) the other port's pairs to reach their cable
-  const mid = crossesOver(kind, lane) ? [x * 0.5 + px * 0.5, cardY + s * 0.34, -2.4] : [x * 0.35 + px * 0.65, cardY + (py - cardY) * 0.7 + (yA - cardY) * 0.3, -2.4];
+  const mid = [x * 0.35 + px * 0.65, cardY + (py - cardY) * 0.7 + (yA - cardY) * 0.3, -2.4];
   return [[x, yA, start], [x, yA + s * 0.02, start - 0.33], mid, [px, py, -3.05], [px, py, end]];
 }

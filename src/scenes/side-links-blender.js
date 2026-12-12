@@ -17,7 +17,7 @@ let pending;
 export function preloadLinks() {
   if (cached.size === 2) return Promise.resolve();
   if (!pending) pending = Promise.all(['coherent', 'copper'].map(async name => {
-    const gltf = await gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${name}-hardware.glb?v=${'kit1210'}`);
+    const gltf = await gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${name}-hardware.glb?v=${'kit1212'}`);
     cached.set(name, gltf.scene);
   })).catch(error => { pending = null; throw error; });
   return pending;
@@ -160,7 +160,7 @@ function build(name, nativeBuilder, options) {
   }
   built.inspection.scope = name === 'coherent'
     ? 'Discrete board-level design: the driver and TIA are each in their own electronic package, physically separate from the IQ modulator and receiver optical assemblies. No shared package or substrate joins electronics to optics here. This packaging choice, dimensions and RF routing are representative assumptions, not a teardown of a shipping 800ZR. The order along the board follows the OIF HB-CDM, micro-ICR and IC-TROSA agreements, which put each optical package’s RF interface at the end facing the DSP and its fibers at the opposite end: DSP, then driver and TIA, then the optics, with the laser toward the fiber end and off the RF path. Exact die placement varies. The OSFP shell is to scale, a Type 1 body of 100.4 mm, the OSFP MSA’s maximum, from the card end to the LC face, and so is the nano-ITLA case envelope; the remaining layout is representative. The label sits where OSFP MSA Fig. 3-4 recommends, a 15 × 20 mm field on top at the fiber end; its wording and stock are representative. The finned shell is the same shape the pluggable module draws, not authored separately; the pull tab is molded to that module’s outline and is white, the OSFP MSA color for 1550 nm modules up to 80 km, because the MSA table has no coherent row. The duplex LC receptacle, the laser’s case, feedthrough, flex and fiber ends are representative parts in the Unreal build’s detail, not a teardown. With it the model measures about 115 mm, within the 116 mm maximum length Cisco lists for its OSFP 800G modules with pull tab. Layers are separated for inspection; transfer across display gaps is schematic. The same tunable laser supplies the transmit carrier and receive local oscillator. Heat streams are sized by each part’s assumed watts on the site’s log heat scale (each 10× in power is 5× the motion); the modulator’s and photodiodes’ bias, well under half a watt, draws none.'
-    : 'Three copper cable plugs, one end of each, drawn as the OSFP heads of the parts their cards quote: the DAC end is NVIDIA’s MCP4Y10 twin-port in its flat-top version, the ACC end its MCA4J80 linear active copper cable at a switch, finned, and the AEC end Credo’s 800G OSFP CLOS AEC, finned. Across and up the shells are to scale: 22.58 mm wide, 13.0 mm tall finned and 9.5 mm flat (OSFP MSA; NVIDIA’s drawings), with the MSA’s open-top fin field, the forward stop 9.62 mm from the back (3.92 mm on the flat top, an OSFP-RHS), behind it only the guard and the sled, and the black pull the MSA gives copper cables. Along, the 100 mm metal body is drawn 60 mm and the backshell shortened. The card edge carries the OSFP pin list on the pluggable module’s own contact layout, eight lanes each way, each lane’s pair on one face of the card; seen from the host end, transmit runs on the right half and receive on the left. A twin-port head carries two 400G ports, lanes 1 to 4 and 5 to 8, each in its own cable of eight pairs, so port 1’s transmit pairs cross over the other port’s on the way to their cable; the AEC’s one 800G port uses one cable of sixteen pairs. Chips, card routing, the termination and the cable’s internal layout are representative, not a teardown. Layers, pair shields and the upper halves of the backshell are opened for inspection, and the cables are cut short behind the boots to show a representative cross-section. The cables, boots and crimp ferrules are whole; on the Data layer they are drawn see-through, like the pair shields, so the signals stay in view. Every signal path is electrical. The ACC redriver handles receive; the AEC retimer handles both directions. Heat motion shows transfer from the active chips to the case and surroundings across exploded gaps, sized by each chip’s assumed watts on the site’s log heat scale (each 10× in power is 5× the motion); the passive DAC draws none. Release hardware adds no signal connections.';
+    : 'Three copper cable plugs, one end of each, drawn as the OSFP heads of the parts their cards quote: the DAC end is NVIDIA’s MCP4Y10 twin-port in its flat-top version, the ACC end its MCA4J80 linear active copper cable at a switch, finned, and the AEC end Credo’s 800G OSFP CLOS AEC, finned. Across and up the shells are to scale: 22.58 mm wide, 13.0 mm tall finned and 9.5 mm flat (OSFP MSA; NVIDIA’s drawings), with the MSA’s open-top fin field, the forward stop 9.62 mm from the back (3.92 mm on the flat top, an OSFP-RHS), behind it only the guard and the sled, and the black pull the MSA gives copper cables. Along, the 100 mm metal body is drawn 60 mm and the backshell shortened. The card edge carries the OSFP pin list on the pluggable module’s own contact layout, eight lanes each way, each lane’s pair on one face of the card; seen from the host end, transmit runs on the right half and receive on the left. Every plug is drawn leaving in one cable of sixteen pairs, as single-cable 800G OSFP copper cables are built: 9.7 mm across at 30 AWG for the DAC and ACC (Volex’s 16-pair cables), 6.8 mm at 32 AWG for the AEC (Credo’s). NVIDIA’s own twin-port MCP4Y10 and MCA4J80 split the sixteen into two 7.2 mm cables of eight pairs, one for each 400G port; that split is not drawn. The backshell is drawn 14 mm tall round the 9.7 mm cable; its height is representative, as are the walls that close each plug round its card just inside the mouth. Chips, card routing, the termination and the cable’s internal layout are representative, not a teardown. Layers, pair shields and the upper halves of the backshell are opened for inspection, and the cables are cut short behind the boots to show a representative cross-section. The cables, boots and crimp ferrules are whole; on the Data layer they are drawn see-through, like the pair shields, so the signals stay in view. Every signal path is electrical. The ACC redriver handles receive; the AEC retimer handles both directions. Heat motion shows transfer from the active chips to the case and surroundings across exploded gaps, sized by each chip’s assumed watts on the site’s log heat scale (each 10× in power is 5× the motion); the passive DAC draws none. Release hardware adds no signal connections.';
   built.inspection.scope += ' Lids lift straight above their bodies without lateral displacement. Their surfaces use an x-ray inspection treatment to keep internal paths visible; this is not transparent metal. In Heat, each lid is an x-ray thermal target.';
   const view = (label, hotspot) => ({ label, ...hotspot.view });
   built.inspection.views = name === 'coherent' ? {
@@ -284,24 +284,33 @@ function build(name, nativeBuilder, options) {
   //             (the upper shell's rim at 20.0 mm over the lower shell's top at 5.5, the two backshell halves 23.6 over
   //             9.0), and the closed plugs are then 13.2 mm tall finned and 9.7 flat (OSFP: 13.0 and 9.5). The card
   //             floats too: the upper half is a slab with its ceiling 1 mm above its rim, so the card and its chips
-  //             belong in the lower half's 5.5 mm well. Closing seats the card 5.5 mm down, 2 mm over the well's floor,
-  //             the tallest chip 0.5 mm under the ceiling; where the card sits in a real plug is not published. The
-  //             cables stay at the backshell's height, so the fanned-out pairs between cable and card come down with
-  //             the card, out of sight in the closed plug.
+  //             belong in the lower half's 5.5 mm well. Closing seats the card 5.1 mm down, its mid-plane 3.9 mm
+  //             above the plug's bottom as OSFP MSA Fig. 3-8 dimensions it, the tallest chip 0.1 mm under the
+  //             ceiling. The backshell is 14 mm tall round its cable and opens about the cable's axis, which the
+  //             open view holds level with the lifted card; closing brings the cable and the backshell's lower half
+  //             down 2 mm, so the closed backshell stands on the plug's bottom plane, and its upper half and the
+  //             pull come down that much farther than the metal. The fanned-out pairs between cable and card come
+  //             down with the card, out of sight in the closed plug. Each backshell half carries end walls with
+  //             half-round seats (build-links.py for the upper, the parts kit for the lower), so shut it closes
+  //             round the cable at the boot and behind the metal body. At the other end each metal half carries a
+  //             wall across the mouth just ahead of the forward stop, to 0.1 mm under the seated card and 0.15 mm
+  //             over it, so the shut plug is closed round its card (build-links.py MOUTH_WALL; representative).
   // Closed, the upper housing is solid metal (its x-ray treatment belongs to the open view) and the pins wait. The
   // routes show closed as well as open (12/12/2026; until then they waited): each point drops with the layer at its
   // height, and what the housing hides shows through it dimmed (closed-flows.js).
   let presentation = null, presentationStep = () => false, rideRoutes = () => {}, seeThrough = null, shutNow = () => 0;
   {
-    const CLOSE = name === 'coherent' ? { cover: -3.17, pad: -3.17, board: -1.19 } : { cover: -1.45, board: -.55 }, moving = [], box = new THREE.Box3();
+    const CLOSE = name === 'coherent' ? { cover: -3.17, pad: -3.17, board: -1.19 } : { cover: -1.45, top: -1.65, board: -.51, cable: -.2 }, moving = [], box = new THREE.Box3();
     // copper: what is on the card (its own layers, the chips, the passives the base file carries, the pair terminations)
     const onCard = /internals_|_chip_|_base_(etch|inductor|lead|package|silk|via)$|plug-(drain-wire|ground-bar|ground-land|solder|twinax-)/;
+    // copper: the backshell's upper half and the pull over it; the cable with the backshell's lower half and what that holds
+    const onTop = /_cover_backshell$|_pull_/, withCable = /_base_backshell$|plug-(cable-|strain-boot|crimp-ferrule|backshell-insert|threaded-insert)/;
     model.updateMatrixWorld(true);
     let chipTop = -Infinity;                                       // copper: the tallest part on the cards
     for (const node of model.children) {
       box.setFromObject(node); if (box.isEmpty()) continue;
       if (/_chip_/.test(node.name)) chipTop = Math.max(chipTop, box.max.y);
-      const kind = name === 'copper' ? (/_(cover|pull)_/.test(node.name) ? 'cover' : onCard.test(node.name) ? 'board' : null)
+      const kind = name === 'copper' ? (onTop.test(node.name) ? 'top' : /_cover_/.test(node.name) ? 'cover' : onCard.test(node.name) ? 'board' : withCable.test(node.name) ? 'cable' : null)
         : /cover_gap/.test(node.name) || node.userData.sourceMesh === 'Coherent DSP thermal pad' ? 'pad' : box.min.y >= 3 ? 'cover' : box.max.y <= .7 ? null : 'board';
       if (kind) moving.push({ node, kind, rest: coverPositions.get(node) || node.position, y: node.position.y });
     }
@@ -313,9 +322,10 @@ function build(name, nativeBuilder, options) {
       rideRoutes = rideFlows(flowsOf, dropCurve([[board.min.y + CLOSE.board, 0], [board.min.y, -CLOSE.board], [hi, -CLOSE.board], [lid.min.y, -CLOSE.cover]]));
     } else {
       // what runs on the card comes down with it, and over the chips the gap to the upper half's ceiling (1 mm above
-      // its rim) closes; along the fanned-out pairs the drop fades to nothing at the cable, which stays put
-      const rim = span('cover').min.y, byHeight = dropCurve([[chipTop, -CLOSE.board], [rim + .095, -CLOSE.cover]]);
-      rideRoutes = rideFlows(flowsOf, (y, v) => byHeight(y) * THREE.MathUtils.smoothstep(v.z, -3.1, -1.8));
+      // its rim) closes; along the fanned-out pairs the drop eases to the cable's own. The rim is the skirt's lower
+      // edge: the mouth wall inside the cover hangs lower, to just over the seated card.
+      const rim = box.setFromObject(moving.find(m => /_cover_edge$/.test(m.node.name)).node).min.y, byHeight = dropCurve([[chipTop, -CLOSE.board], [rim + .095, -CLOSE.cover]]);
+      rideRoutes = rideFlows(flowsOf, (y, v) => THREE.MathUtils.lerp(-CLOSE.cable, byHeight(y), THREE.MathUtils.smoothstep(v.z, -3.1, -1.8)));
     }
     // captions about the opened layers show with the open view only
     const openNotes = new THREE.Group(); openNotes.name = 'Open-view notes'; built.scene.add(openNotes);

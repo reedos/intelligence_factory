@@ -1128,3 +1128,74 @@ setting, ring design passes (the standard gate); Mach-Zehnder design Power 13 to
 Data 16.5 ms median with a 34 ms p95 against the 33.3 ms limit. The live site reads the same on that view today
 (15.5 ms median, 33.6 to 34.5 ms p95), so it is not from this change, but it is over the limit and still open.
 Stills: `research/unreal-carryback-review/1212-review/mzm_before_*.png`, `mzm_after_*.png`.
+
+## 47. Copper plugs: one cable each, and shut all the way round (12/12/2026)
+
+Reed: "The copper cable packages don't look entirely enclosed when you have it in the closed view. Um, Also, why do
+they have kind of a dual cable at the other end? It should be a singular cable for each of them".
+
+**Why there were two.** The DAC and ACC ends follow NVIDIA's twin-port MCP4Y10 and MCA4J80, and NVIDIA runs those as
+two 7.2 mm cables of eight pairs, one for each 400G port ("30AWG, 2x8pairs" in both specification tables; both
+drawings show two cables). The AEC follows Credo's, which is one cable of sixteen.
+
+**One cable a plug now.** Single-cable 800G OSFP copper cables are built that way and are published: Volex's passive
+and active 800G OSFP cables are "High speed twinax cable, 16-pair differential", 9.7 mm across at 30 AWG (data sheets
+EN 2/22; 0.5 and 1 m passive, 1 to 3 m active). So the DAC and ACC keep NVIDIA's shell, card, power and reach and
+take a single-cable part's cable; the site says so on both cards ("Cable as drawn"), in the level's scope and in the
+evidence note, and the gauge rows state NVIDIA's two cables as NVIDIA's. New sources: `volex-800g-osfp-dac`,
+`volex-800g-osfp-acc`. Not found: an NVIDIA twin-port cable in one jacket.
+
+- `side-geometry.js`: `copperCables` returns one cable on the head's centre line; `COPPER_TWINAX` dac and acc pack
+  sixteen 30 AWG pairs in two rings (radius 3.2 mm with ten, 1.7 mm with six) in a 9.7 mm jacket. The radii are set
+  so no two pairs lying level overlap and the pack clears the wrap's bore by 0.1 mm (the parts kit checks both; the
+  first try, 3.3 and 1.8 mm, missed the bore by 0.008 mm at the wrap's mouth). `COPPER_CABLE_PITCH` and the pairs'
+  cross-over are gone.
+- `tools/blender/build-links.py`: one sectioned jacket a head; the backshell is 14.0 mm tall (was 12.4) to take the
+  9.7 mm cable's ferrule and boot. Representative.
+
+**Shut all the way round.** Three things let the inside show on a closed plug:
+
+1. The backshell's upper half was a channel open at both ends, and it closed 2 mm above its lower half's top, so a
+   shut plug showed its crimp ferrules over the metal body and daylight round the boots. The upper half now has a
+   wall at each end with a half-round seat (`saddle_wall`: the pairs pass the front one, the boot's neck the rear
+   one), as the kit's insert gives the lower half.
+2. The backshell opens about its cable's axis, which the open view holds level with the lifted card. Closing now
+   brings the cable, boot, ferrule and lower half down 2 mm and the upper half and pull 16.5 mm
+   (`side-links-blender.js` `CLOSE`: `cable`, `top`), so the shut backshell stands on the plug's bottom plane, 14 mm
+   tall beside the 13 mm body.
+3. At the card end the chips showed through the mouth. Each metal half now carries a wall across the mouth 0.5 mm
+   ahead of the forward stop (`MOUTH_WALL`), to 0.1 mm under the seated card and 0.15 mm over it. Behind the stop
+   the plug is unchanged: guard over, sled under, sides open, as OSFP MSA Fig. 3-8 draws it. Representative: how a
+   given plug holds its card is not published.
+
+**Card height corrected.** The closing code from section 44 noted that where the card sits in a real plug is not published. It is: OSFP MSA
+rev 5.22 Fig. 3-8 puts the card's mid-plane 3.90 mm above the module's bottom. Closing now seats the card 5.1 mm down
+(was 5.5), mid-plane at 3.9 mm, and the bottom case's bosses stand to its underside.
+
+**How the model is built** (the kit script's note points here). The kit script is the Unreal build's and reads its
+layout, so it runs in a scratch tree:
+
+1. `node tools/blender/export-copper-reference.mjs` writes `tools/blender/references/copper-internals.glb` (the
+   site's own pair routes).
+2. Plain model: run `build-links.py` in Blender with both targets, so the copper materials get the names the site,
+   the kit and the tests key on. In a scratch copy of `tools/blender/` (script, `osfp_parts.py`, `references/`) with
+   `public/models/osfp-module-runtime.glb` beside it, so the coherent files in the repo are not rewritten. Copy
+   `copper-hardware.glb` to `public/models/` and `copper-hardware.blend` to `tools/blender/`.
+3. Kit input: the Unreal repo's `Tools/blender_hd/hd_wrap.py` on the same `build-links.py`, output to
+   `<root>/SourceArt/hd/assets/side`.
+4. Kit: `blender -b --factory-startup --python-exit-code 1 -P <root>/Tools/blender_hd/copper_parts_kit_hd.py --
+   <root>/out` (the site's `tools/blender/copper-parts-kit.py` under that name; it prints `COPPER_KIT_DONE` or
+   `COPPER_KIT_FAIL`). Copy the three GLBs and `kit.json` to `tools/blender/kits/copper/`.
+5. `node tools/compress-models.mjs public/models/copper-hardware.glb`, then `node tools/merge-link-kit.mjs copper`.
+   Compress first: merging into the uncompressed file gives a larger one.
+6. New cache key in `side-links-blender.js`.
+
+Checks: unit tests 1,887 pass (new: one cable a head and the pack's fit; the backshell's end walls; the mouth walls;
+the closed heights); type check; level 9 flow audit; housings (106 views); component cameras; pin collisions desktop
+and phone (216 states each, 0 failures); overview; claims (0 problems). Frame time, level 9: desktop 1.0 to 1.2 ms
+median, phone setting 9 to 13 ms median, 17 ms p95. `public/models/copper-hardware.glb` 5.04 to 4.66 MB.
+
+Open: the Unreal build still draws two cables on the DAC and ACC and does not close its plugs. The pluggable module
+and the coherent module have the same open mouth; not changed, since the ask was the copper plugs.
+
+Stills, before over after: `research/unreal-carryback-review/1212-copper/`.

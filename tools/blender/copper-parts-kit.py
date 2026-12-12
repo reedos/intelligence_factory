@@ -1,5 +1,10 @@
 """Level 9, the copper cable plugs: real parts in place of the stand-ins (written 12/09/2026).
 
+The website's copy, as of 12/12/2026: every plug has one cable of sixteen pairs (the Unreal build's copy, Tools/
+blender_hd/copper_parts_kit_hd.py there, still draws two cables on the DAC and ACC, and reads the build script's
+CABLE_PITCH, which the site's no longer has). How to run it for the site: research/unreal-carryback-2026-12-03.md,
+section 47. The rest of this note is as written for the Unreal build.
+
 What: a kit of ADDED high-detail geometry for the three twin-port OSFP copper plugs of level 9 (DAC, ACC, AEC; the same
 hardware on all four chipset maps), in exactly the frame and units of SourceArt/hd/assets/side/copper-hardware.glb
 (metres, +Y up, x across the plugs, z along them with the host at +z and the cable at -z), so Unreal places every mesh
@@ -11,7 +16,7 @@ each named exactly as its material, single-sided materials, closed outward-facin
                      bead, the drain wire out of the tape's end, forward between the insulations and down to its
                      ground pad; and on each face of each card a stamped tin-plated ground bar that lies on the tape
                      ends, with three arms that step down to feet soldered on ENIG lands.
-  copper-cable.glb   the five cables (two each on the DAC and ACC, one on the AEC): the jacket (black; the AEC's
+  copper-cable.glb   the three cables (one a plug; until 12/12/2026 two each on the DAC and ACC): the jacket (black; the AEC's
                      purple), its braid folded back over the jacket's end with the weave in the geometry, a brass
                      ferrule pressed to a hexagon over the fold, the overall foil wrap running on from the jacket to
                      where the pairs have gathered into their round pack, a WHOLE moulded strain-relief boot (a flange
@@ -180,7 +185,7 @@ CH = {
 # ---------------------------------------------------------------------------------------------------------------------
 def site_numbers(path):
     """Top-level constants of build-links.py (scene cm) and the three heads' kinds and places from copper()."""
-    want = {'TWINAX', 'CABLE_PITCH', 'OSFP_W', 'BACK', 'FRONT', 'GUARD', 'PLATE', 'WALL_H', 'LIFT', 'STOP', 'HEIGHT', 'TOPS',
+    want = {'TWINAX', 'OSFP_W', 'BACK', 'FRONT', 'GUARD', 'PLATE', 'WALL_H', 'LIFT', 'STOP', 'HEIGHT', 'TOPS',
             'BACKSHELL', 'BACKSHELL_W', 'BACKSHELL_R', 'CARD_TOP'}
     tree = ast.parse(path.read_text(encoding='utf-8'))
     env = {}
@@ -914,7 +919,7 @@ def build_cable(M, N):
         zf, zr = sh['bs_z']                                   # the backshell's front and rear faces
         z_end = cb['z_end']
         z_j = zf + CH['strip_jacket']
-        z_w = min(q['z_pack'] for q in M['cables'] if q['kind'] == kind) - CH['wrap_lead']     # one mouth line for a plug's two cables
+        z_w = min(q['z_pack'] for q in M['cables'] if q['kind'] == kind) - CH['wrap_lead']     # one mouth line a plug
         r_w = jr - CH['jacket_wall'] - CH['braid_t']          # the overall wrap's outer radius
         reach = 0.0
         for p in cb['pairs']:
@@ -1321,7 +1326,7 @@ def write_kit_json(M, N, ex, files, checks):
     what = {
         P_TWINAX: 'The 48 twinax pairs from the cable into the card (16 a plug): spiral-wrapped shield tape, two insulated conductors, the conductors stripped and '
                   'laid on their pads under solder fillets, the drain wire out of the tape to its ground pad; and a stamped ground bar on each face of each card.',
-        P_CABLE: 'The five cables (two each on the DAC and ACC plugs, one on the AEC): jacket, braid folded back under a hexagon-crimped ferrule, overall wrap, '
+        P_CABLE: 'The three cables (one a plug): jacket, braid folded back under a hexagon-crimped ferrule, overall wrap, '
                  'a whole moulded strain-relief boot with a flange and collar either side of the backshell\'s rear wall and six flex ribs, the jacket on to a clean '
                  'cut end that shows braid, wrap, filler and every pair.',
         P_SHELL: 'What the plain shells lack: in each backshell lower half a rear wall with a round seat per cable, two cradle ribs under the ferrules, a parting '
@@ -1391,7 +1396,7 @@ def write_kit_json(M, N, ex, files, checks):
             'drain_to_conductor_clearance_mm': M.get('drain_clear_mm'),
         },
         'from_build_script': {'source': str(SITE_PY.relative_to(ROOT)).replace('\\', '/'),
-                              'numbers': {k: N[k] for k in ('HEADS', 'TWINAX', 'CABLE_PITCH', 'OSFP_W', 'BACKSHELL', 'BACKSHELL_W', 'BACKSHELL_R', 'CARD_TOP', 'LIFT')}},
+                              'numbers': {k: N[k] for k in ('HEADS', 'TWINAX', 'OSFP_W', 'BACKSHELL', 'BACKSHELL_W', 'BACKSHELL_R', 'CARD_TOP', 'LIFT')}},
         'chosen_cm': CH,
         'cable_details': [{'kind': c['kind'], 'cx_cm': round(c['cx'], 4), 'wrap_mouth_z_cm': c['wrap_mouth_z'], 'ferrule': c['ferrule'], 'boot': c['boot'],
                            'pairs': len(c['pairs']), 'cut_end': ('packed again in rings of %s (outer, inner), pairs lying round the centre: the measured places overlap' % c['cut_end_repacked'])

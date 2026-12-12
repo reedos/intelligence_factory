@@ -84,16 +84,15 @@ def screw(name, x, y, z, mats, r=.058):
 # GLB, not authored a second time here -- see osfp_parts.import_module_shell, called from
 # coherent() below (Reed, 10/02/2026, revised after review).
 
-# Twinax and jacket by cable type (hardware audit 10/30/2026; per part 10/31/2026; side-geometry.js COPPER_TWINAX, scene
-# cm): NVIDIA's MCP4Y10 DAC and MCA4J80 LACC run two cables of eight 30 AWG pairs, 7.2 mm across ("2x8pairs"; nvidia-
-# mcp4y10-specs, nvidia-mca4j80n-specs); Credo's 800G OSFP AEC one cable of sixteen 32 AWG pairs, 6.8 mm across ("16P
-# 32AWG", credo-clos-aec-800g-brief). k scales the pair section (insulation, foil, conductor) with the gauge; rings are
-# the pack's [radius, pairs]; pitch is the twin cables' centre spacing (NVIDIA: 22.80 mm over both).
-TWINAX={'DAC':{'k':1.0,'rings':[(.205,8)],'jacket':.36,'cables':2},'ACC':{'k':1.0,'rings':[(.205,8)],'jacket':.36,'cables':2},
-        'AEC':{'k':.0285/.036,'rings':[(.205,10),(.095,6)],'jacket':.34,'cables':1}}
-CABLE_PITCH=1.04
-def cable_xs(kind, x):
-    return [x-CABLE_PITCH/2,x+CABLE_PITCH/2] if TWINAX[kind]['cables']==2 else [x]
+# Twinax and jacket by cable type (hardware audit 10/30/2026; per part 10/31/2026; one cable a head 12/12/2026; side-
+# geometry.js COPPER_TWINAX, scene cm). Every head leaves in one cable of sixteen pairs, as single-cable 800G OSFP
+# copper cables are built: the DAC and ACC at 30 AWG, 9.7 mm across (Volex's "16-pair" passive and active cables;
+# NVIDIA's own MCP4Y10 and MCA4J80 split the sixteen into two 7.2 mm cables of eight, "2x8pairs", and the heads were
+# drawn so until 12/12/2026); Credo's 800G OSFP AEC at 32 AWG, 6.8 mm across ("16P 32AWG", credo-clos-aec-800g-brief).
+# k scales the pair section (insulation, foil, conductor) with the gauge; rings are the pack's [radius, pairs]; boot is
+# the strain relief's radius where it leaves the backshell (representative).
+TWINAX={'DAC':{'k':1.0,'rings':[(.32,10),(.17,6)],'jacket':.485,'boot':.545},'ACC':{'k':1.0,'rings':[(.32,10),(.17,6)],'jacket':.485,'boot':.545},
+        'AEC':{'k':.0285/.036,'rings':[(.205,10),(.095,6)],'jacket':.34,'boot':.52}}
 
 def boot_stations(jr, r0):
     # Tapered strain relief (representative: NVIDIA draws heat shrink over each cable behind the backshell), r0 at
@@ -603,23 +602,30 @@ def coherent():
     dsp_gap_pad(m, lid_y=LID_Y)
     export('coherent-hardware',m,[L,W])
 
-# ---------- the copper heads: twin-port OSFP plugs (10/31/2026) ----------
+# ---------- the copper heads: OSFP plugs (10/31/2026; one cable a head 12/12/2026) ----------
 # Scene cm, as side-geometry.js (OSFP_HEAD, COPPER_CARD): x across, y up, z along the head (host at +z). The shell
 # follows the OSFP MSA rev 5.22 (osfp-msa) and NVIDIA's MCP4Y10 drawings (nvidia-mcp4y10-specs): 22.58 mm wide,
 # 13.00 mm tall finned and 9.50 mm flat; the forward stop (the bottom case's wall faces) 9.62 mm from the back, 3.92 mm
 # on the flat top (an OSFP-RHS, sec. 12.2); behind it only the bottom sled (1.00 mm max., Fig. 3-8) and the top guard,
 # its underside 8.20 mm up; the open-top fin field of MSA Fig. 3-20 (six 1.00 mm fins at 2.90 mm between 1.64 mm
 # walls, 3.80 mm slots, the 2.0 mm rear lead-in), as the pluggable module draws it (reshape-module-shell.py). NVIDIA's
-# metal body is 100.0 mm and its black backshell runs to 138.40 mm, 22.80 mm wide over the two cables: the body is
-# drawn 60 mm and the backshell 11.5 mm, shortened for the diagram; the cover and the backshell's upper half are
+# metal body is 100.0 mm and its black backshell runs to 138.40 mm, 22.80 mm wide: the body is drawn 60 mm and the
+# backshell 11.5 mm, shortened for the diagram, and 14.0 mm tall, which takes the 9.7 mm cable's ferrule and boot
+# (representative; 12.4 mm until 12/12/2026, over two 7.2 mm cables); the cover and the backshell's upper half are
 # lifted for inspection. The DAC end is the flat-top version (MCP4Y10 -FLT), the ACC and AEC ends finned.
 OSFP_W=2.258; BACK=2.6; FRONT=-3.4; GUARD=.82; PLATE=.63; WALL_H=.555; LIFT=1.465
 STOP={'finned':.962,'flat':.392}; HEIGHT={'finned':1.3,'flat':.95}
 TOPS={'DAC':'flat','ACC':'finned','AEC':'finned'}
 FIN_C=[-.725,-.435,-.145,.145,.435,.725]; FIN=.1; HS_WALL=.164; SLOT_FLOOR=1.3-.38; LEAD_X,LEAD_DROP=1.15,.2; FIN_END=-2.5
 FLAT_RISE,FLAT_NOSE=-2.55,1.25          # the flat top's raised front, scaled from NVIDIA's flat-top side view (not dimensioned)
-BACKSHELL=(-3.4,-4.55); BACKSHELL_W=2.28; BACKSHELL_R=.62
+BACKSHELL=(-3.4,-4.55); BACKSHELL_W=2.28; BACKSHELL_R=.70
 CARD_TOP=.95
+# Shut (the site closes the plug: side-links-blender.js CLOSE), the card's mid-plane sits 3.90 mm above the plug's bottom
+# (OSFP MSA Fig. 3-8), so the 1.0 mm card spans 3.4 to 4.4 mm and rests on the bottom case's bosses. Just ahead of the
+# forward stop each shell half carries a wall across the mouth, to 0.1 mm under the seated card and 0.15 mm over it, so the
+# shut plug is closed round its card as a module's die-cast halves are; how a given plug holds its card is not published
+# (representative). MOUTH_WALL: the walls' two faces, this far ahead of the stop, clear of the ID memory on the card.
+CARD_SEAT=.39; CARD_T=.1; MOUTH_WALL=(.13,.05); SHUT=1.45
 
 def extrude_zy(name, prof, x0, x1, material, bevel=.006):
     # A side profile [(z, y), ...] extruded across x from x0 to x1: one closed prism, normals outward.
@@ -654,13 +660,18 @@ def osfp_lower_case(kind, x, top, m):
     # card standoffs, floor ribs and fasteners (representative)
     for s_ in [-1,1]:
         for dz in [-1.0,1.0]:
-            bpy.ops.mesh.primitive_cylinder_add(vertices=20,radius=.075*.01,depth=.26*.01,location=xyz((x+s_*.75,.23,dz)))
+            # the bosses stand to the seated card's underside (3.4 mm)
+            seat=CARD_SEAT-CARD_T/2
+            bpy.ops.mesh.primitive_cylinder_add(vertices=20,radius=.075*.01,depth=(seat-.1)*.01,location=xyz((x+s_*.75,(seat+.1)/2,dz)))
             o=bpy.context.object;o.name=kind+' card boss';o.data.materials.append(m['shell'])
-            box(kind+' boss insert',(x+s_*.75,.361,dz),(.06,.006,.06),m['dark'],0)
+            box(kind+' boss insert',(x+s_*.75,seat+.001,dz),(.06,.006,.06),m['dark'],0)
         for dz in [-2.4,.2]:
             screw(kind+' fastener',x+s_*.42,.1+.0095,dz,m,.06)
     for dz in [-2.8,-1.6,-.4,.6]:
         box(kind+' tray rib',(x,.108,dz),(OSFP_W-.36,.02,.06),m['edge'],.006)
+    # the mouth wall under the card, from the floor to 0.1 mm under the seated card, let into both side walls
+    y0,y1=.095,CARD_SEAT-CARD_T/2-.01
+    box(kind+' mouth wall lower',(x,(y0+y1)/2,stop-(MOUTH_WALL[0]+MOUTH_WALL[1])/2),(OSFP_W-.2+.01,y1-y0,MOUTH_WALL[0]-MOUTH_WALL[1]),m['shell'],.004)
 
 def osfp_cover(kind, x, top, m):
     # The cover, lifted straight up for inspection: the finned open-top heat sink (switch end) or the flat top.
@@ -685,14 +696,40 @@ def osfp_cover(kind, x, top, m):
         extrude_zy(n+' flat top',lift(prof),x-hw,x+hw,m['lid'])
     # the skirt band along the cover's lower sides, from the stop forward (as the pluggable module's)
     for s_ in [-1,1]:box(n+' skirt band',(x+s_*(hw-.015),.605+LIFT,(stop+FRONT)/2),(.03,.14,stop-FRONT),m['edge'],.004)
+    # the mouth wall over the card, hanging from the cover's underside between the bottom case's walls: shut (the cover
+    # comes down SHUT, 0.15 mm short of LIFT) it ends 0.15 mm over the seated card
+    y0,y1=CARD_SEAT+CARD_T/2+.015-(LIFT-SHUT),PLATE+.005
+    box(n+' mouth wall upper',(x,(y0+y1)/2+LIFT,stop-(MOUTH_WALL[0]+MOUTH_WALL[1])/2),(OSFP_W-.2-.01,y1-y0,MOUTH_WALL[0]-MOUTH_WALL[1]),m['lid'],.004)
 
-def osfp_backshell(kind, x, m):
-    # The black molded backshell where the cables leave (NVIDIA: 22.80 mm wide over both), sectioned like the boots:
-    # its lower half in place, its upper half lifted with the cover. The lighter strips are the section's cut faces.
+def saddle_wall(name, x, half, y0, y1, seat, z0, z1, material):
+    # A wall across a backshell half's end, standing on the parting plane y0 and reaching y1, with a half-round seat of
+    # radius `seat` over the cable on the head's centre line. One closed prism from z0 to z1.
+    import bmesh
+    n=24;outline=[(x+half,y0),(x+half,y1),(x-half,y1),(x-half,y0)]+[(x+seat*math.cos(math.pi-k*math.pi/n),y0+seat*math.sin(math.pi-k*math.pi/n)) for k in range(n+1)]
+    bm=bmesh.new()
+    face=bm.faces.new([bm.verts.new(xyz((u,v,z0))) for u,v in outline])
+    ext=bmesh.ops.extrude_face_region(bm,geom=[face])
+    for vert in [e for e in ext['geom'] if isinstance(e,bmesh.types.BMVert)]:vert.co.y+=-(z1-z0)*.01     # Blender +Y is native -z
+    bmesh.ops.recalc_face_normals(bm,faces=bm.faces)
+    bmesh.ops.triangulate(bm,faces=[f for f in bm.faces if len(f.verts)>4])
+    mesh=bpy.data.meshes.new(name);bm.to_mesh(mesh);bm.free()
+    o=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(o);mesh.materials.append(material)
+    return o
+
+def osfp_backshell(kind, x, m, tw):
+    # The black molded backshell where the cable leaves (NVIDIA: 22.80 mm wide), sectioned like the boots: its lower
+    # half in place, its upper half lifted with the cover. The lighter strips are the section's cut faces.
     z0,z1=BACKSHELL;w=BACKSHELL_W;r=BACKSHELL_R
     loft_u(kind+' backshell lower half',x,[(z0,w,r),(z1,w,r)],.9-r,.08,.08,m['backshell'],bevel=.03)
     for s_ in [-1,1]:box(kind+' backshell section',(x+s_*(w/2-.04),.9+.002,(z0+z1)/2),(.08,.004,z0-z1-.02),m['cut'],0)
     loft_u(kind+' lifted cover backshell upper half',x,[(z0,w,r),(z1,w,r)],.9+LIFT,.08,.08,m['backshell'],flip=True,bevel=.03)
+    # The upper half's two end walls (12/12/2026, Reed: closed, the plugs "don't look entirely enclosed"): until then it
+    # was a channel open at both ends, so the closed plug showed its ferrule over the metal body and round the boot.
+    # The front wall saddles the cable's overall wrap where it comes out of the body, the rear wall the boot's neck
+    # (the lower half's rear wall is the parts kit's). Let 0.05 mm into the half's walls and roof: no light gap.
+    half,roof=w/2-.08+.005,.9+LIFT+r-.08+.005
+    saddle_wall(kind+' lifted cover backshell front wall',x,half,.9+LIFT,roof,tw['jacket']-.04,z0-.002,z0-.082,m['backshell'])
+    saddle_wall(kind+' lifted cover backshell rear wall',x,half,.9+LIFT,roof,tw['boot']+.003,z1+.082,z1+.002,m['backshell'])
 
 def copper_active_package(kind, x, zc, m):
     # Package styles are representative (no teardown of a named cable is
@@ -845,9 +882,8 @@ def copper():
         top=TOPS[kind];tw=TWINAX[kind]
         osfp_lower_case(kind,x,top,m)
         osfp_cover(kind,x,top,m)
-        osfp_backshell(kind,x,m)
-        for i,cx in enumerate(cable_xs(kind,x)):
-            cable_cutaway(f'{kind} sectioned jacket {i+1}',cx,m,tw,.42 if tw['cables']==2 else .52,m['purple'] if kind=='AEC' else None)
+        osfp_backshell(kind,x,m,tw)
+        cable_cutaway(f'{kind} sectioned jacket',x,m,tw,tw['boot'],m['purple'] if kind=='AEC' else None)
         if kind!='DAC':
             copper_active_package(kind,x,zc,m)
         copper_card_detail(kind,x,zc,m)
