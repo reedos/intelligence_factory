@@ -1199,3 +1199,34 @@ Open: the Unreal build still draws two cables on the DAC and ACC and does not cl
 and the coherent module have the same open mouth; not changed, since the ask was the copper plugs.
 
 Stills, before over after: `research/unreal-carryback-review/1212-copper/`.
+
+## 48. The Unreal build carries the 12/12 work; a `?boards=0` switch for its export (12/12/2026)
+
+Reed, asked whether the 12/12 changes were in both the website and the Unreal 5.9 build: "Yes carry over all changes
+to the most up to date". This closes section 47's open line about the Unreal build. The work is in the Unreal
+repository (`if_unreal_59`, branch `ue59`, commit 1108201; its `Docs/HD-LOG.md` entry of 12/12 evening has the detail).
+
+**One change here.** `src/scenes/board-atlas.js` `paintBoards` returns 0 when the page's query has `boards=0`, so the
+circuit boards stay plain. The Unreal build's level export loads this site with `stage=0&metals=0&ownviews=0`, and
+now `boards=0` too: that build paints its own atlas on its own high-detail boards, and a board that arrived painted
+kept the website's mesh there. The site itself never sets the switch. Type check and the 1,887 unit tests pass.
+
+**What the Unreal build now has**, on all four chipset maps of level 9 and of level 7:
+
+1. Section 47's plugs: one cable of sixteen pairs on every plug, the 14 mm backshell with its end walls, the mouth
+   walls, the card bosses. Its copies of `build-links.py` and `copper-parts-kit.py` match this repository's again.
+   Its export leaves this site's merged plug kit out (materials named "Plug ...") and places its own.
+2. Section 44's closed plugs: a take-apart of five groups with this site's closing offsets (cover 14.5 mm, backshell
+   top and pull 16.5, card 5.1, cable 2), the level opening closed, a part pick opening the plugs. The closed shells
+   are solid; on opening they give way at once to the see-through lifted halves (this site fades).
+3. Section 44's flows through closed hardware on level 9, by this site's own rule (the copper branch of
+   `rideRoutes` in `side-links-blender.js`, ported as its `Tools/flows/rules/copper.py`).
+4. Section 44's CPO behaviour: picking a part leaves the lids on.
+
+**Not carried, with the reason.** Section 46's Mach-Zehnder package: the Unreal build draws only the micro-ring
+package (its high-detail build leaves the Mach-Zehnder groups out and its app has no toggle), so there is nothing
+to bring across. (The Unreal repository's log said of section 46's commit that its level 7 "has the same floating
+sheet"; that was wrong and is corrected there.) Section 45's orbit view came from the Unreal build in the first place.
+
+Open: the Unreal level 7's card text still names the toggle (it arrives with this site's export). The pluggable
+and coherent modules' open mouths, as section 47.

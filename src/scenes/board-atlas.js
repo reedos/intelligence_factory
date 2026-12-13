@@ -41,6 +41,9 @@ function planarUv(geometry) {
  */
 export function paintBoards(root, stem, match, { ownUv = false, bump = 1 } = {}) {
   if (typeof document === 'undefined' || typeof document.createElementNS !== 'function') return 0;   // the unit tests' stub document cannot load an image
+  // ?boards=0 leaves the boards plain: the Unreal build's level export (its Tools/web_export) paints its own atlas on its
+  // own high-detail boards, and a board that arrives textured stays on the website's mesh there. As stage=0, metals=0.
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('boards') === '0') return 0;
   const { col, surf } = maps(stem), done = new Set();
   let count = 0;
   root.traverse(o => {
