@@ -8,6 +8,7 @@ import { THREE, eicBondTex } from './side-kit.js';
 import { hardwareBounds } from '../app/housing-frame.js';
 import { directLink } from './link-art-direction.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
+import { filmFor } from '../flow-film.js';
 import { xrayFlows } from './closed-flows.js';
 import { paintBoards } from './board-atlas.js';
 
@@ -375,7 +376,7 @@ export function build(args) {
   };
   built.update(0, 0);
   built.scene.userData.authoredHardware = { kind: 'cpo', source: 'Blender', representative: true };
-  attachFlowRibbons(built, { width: 1.8, glow: 4.5, brightness: 3.0, mobile: args.quality.mobile });
+  attachFlowRibbons(built, { width: 1.8, glow: 4.5, brightness: 3.0, mobile: args.quality.mobile, film: filmFor(7) });
   // The Broadcom-style package in Power: its supply paths rise from under the board through a solid package, so
   // what the package hides is drawn again dimmed (closed-flows.js). The ring package keeps its x-ray layers.
   const seeThrough = xrayFlows(built);

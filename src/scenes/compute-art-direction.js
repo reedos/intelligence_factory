@@ -2,6 +2,7 @@
 // to the cloned Blender hardware; signal emission and semantic colors survive.
 import * as THREE from 'three';
 import { attachFlowRibbons } from '../flow-ribbons.js';
+import { filmFor } from '../flow-film.js';
 
 const PROFILES = {
   3: { target: [0, 1.05, 0], span: 2.2, bloom: .34, ao: .12 },
@@ -18,7 +19,7 @@ export function applyComputeArtDirection({ built, level, quality = {}, matched =
   // still glow (set halfway between the original look and the restrained one).
   const packageData = { width: 2.35, glow: 4.35, brightness: 2.5, haloOpacity: .28 };
   attachFlowRibbons(built, { width: level === 3 ? 2.8 : 2.5, glow: level === 3 ? 6.5 : 5.5,
-    brightness: 3.1, mobile: quality.mobile,
+    brightness: 3.1, mobile: quality.mobile, film: filmFor(level),
     layers: level === 4 ? { flows: restrained, dataFlows: restrained } : level === 5 ? { heatFlows: restrained, dataFlows: packageData } : {} });
   if (level === 3 && built.camera?.portrait) {
     // Round-2 review (10/11/2026): the cabinet, not the busway, fills the frame - about 60% of the view's height, the

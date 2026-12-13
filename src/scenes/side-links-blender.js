@@ -4,6 +4,7 @@ import { build as buildCoherent } from './side-coherent.js';
 import { build as buildCopper } from './side-copper.js';
 import { directLink } from './link-art-direction.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
+import { filmFor } from '../flow-film.js';
 import { finishKit } from './kit-finish.js';
 import { paintBoards } from './board-atlas.js';
 import { dropCurve, rideFlows, xrayFlows } from './closed-flows.js';
@@ -404,7 +405,8 @@ function build(name, nativeBuilder, options) {
     return moved || changed;
   };
   built.update(0, 0);
-  attachFlowRibbons(built, { width: name === 'copper' ? 1.6 : 2.2, glow: name === 'copper' ? 3.5 : 5.0, brightness: 2.8, mobile: options.quality.mobile });
+  attachFlowRibbons(built, { width: name === 'copper' ? 1.6 : 2.2, glow: name === 'copper' ? 3.5 : 5.0, brightness: 2.8, mobile: options.quality.mobile,
+    film: filmFor(name === 'copper' ? 9 : 8) });
   if (presentation) { seeThrough = xrayFlows(built); seeThrough(1 - presentation.amount); }
   built.scene.userData.authoredMechanicalHardware = { asset: `${name}-hardware.glb`, representative: true, units: 'cm', nativeSignalsRetained: true,
     staticGeometry: 'Complete Blender-authored hardware', runtimeExceptions: ['animated flows', 'caption sprites', 'hotspots', 'diagram textures', 'lighting'], replacedNativeMeshes: staticMeshes.length };

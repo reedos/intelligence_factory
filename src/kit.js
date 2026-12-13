@@ -239,29 +239,46 @@ const pulseGeo = new THREE.SphereGeometry(1, 12, 8);
 // A pulse is a droplet of light, not a bead: brightness and opacity fall off from the side facing the camera to the
 // silhouette (so no hard rim), the centre runs toward white, and it adds to what is behind it. Same instanced sphere
 // and one draw per flow as before; only the shading changes. `color` and `opacity` keep their MeshBasicMaterial meaning.
+// `lift` (world units, 0 unless the film style sets it): the pulse is drawn where it is, at the depth of a point that
+// much nearer the camera along the line of sight. A thin core on a route that runs down the middle of a pipe or a
+// cable is then seen on it, as the first look's bead was by being wider than the pipe; hardware further in front
+// than the lift still hides it. `gain` (1 unless the film style sets it) scales the light the pulse gives,
+// `white` how far its centre runs toward white.
 export class PulseMaterial extends THREE.MeshBasicMaterial {
   constructor(params) {
     super({ blending: THREE.AdditiveBlending, ...params });
+    this.lift = { value: 0 }; this.gain = { value: 1 }; this.white = { value: 0.75 };
     this.onBeforeCompile = shader => {
-      shader.vertexShader = `varying vec3 vGlowN;\nvarying vec3 vGlowV;\n${shader.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>
+      shader.uniforms.uPulseLift = this.lift; shader.uniforms.uPulseGain = this.gain; shader.uniforms.uPulseWhite = this.white;
+      shader.vertexShader = `varying vec3 vGlowN;\nvarying vec3 vGlowV;\nuniform float uPulseLift;\n${shader.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>
   vec3 glowN = normal;
   #ifdef USE_INSTANCING
     glowN = inverse(transpose(mat3(instanceMatrix))) * normal;   // stretched pulses keep true normals
   #endif
   vGlowN = normalize(normalMatrix * glowN);
-  vGlowV = -mvPosition.xyz;`);
-      shader.fragmentShader = `varying vec3 vGlowN;\nvarying vec3 vGlowV;\n${shader.fragmentShader}`.replace('#include <opaque_fragment>', `
+  vGlowV = -mvPosition.xyz;
+  if (uPulseLift > 0.0) {
+    vec4 lifted = mvPosition;
+    lifted.xyz *= 1.0 - min(0.5, uPulseLift / max(1e-6, length(lifted.xyz)));
+    gl_Position = projectionMatrix * lifted;
+  }`);
+      shader.fragmentShader = `varying vec3 vGlowN;\nvarying vec3 vGlowV;\nuniform float uPulseGain;\nuniform float uPulseWhite;\n${shader.fragmentShader}`.replace('#include <opaque_fragment>', `
   float glowF = clamp(abs(dot(normalize(vGlowN), normalize(vGlowV))), 0.0, 1.0);
   float glowHalo = glowF * glowF, glowCore = pow(glowF, 7.0);
+  outgoingLight *= uPulseGain;
   float glowPeak = max(max(outgoingLight.r, outgoingLight.g), outgoingLight.b);
-  outgoingLight = outgoingLight * (0.25 + 0.85 * glowHalo) + vec3(glowPeak * 0.75 * glowCore);
+  outgoingLight = outgoingLight * (0.25 + 0.85 * glowHalo) + vec3(glowPeak * uPulseWhite * glowCore);
   diffuseColor.a *= smoothstep(0.02, 0.6, glowF);
   #include <opaque_fragment>`);
     };
   }
-  customProgramCacheKey() { return 'ifx-pulse-droplet-v1'; }
+  copy(source) { super.copy(source); if (source.lift) { this.lift.value = source.lift.value; this.gain.value = source.gain.value; this.white.value = source.white.value; } return this; }
+  customProgramCacheKey() { return 'ifx-pulse-droplet-v2'; }
 }
 const _ta = new THREE.Vector3(), _tb = new THREE.Vector3();   // tangent scratch for PathSampler
+// The film style (flow-film.js): a core is drawn out into a streak that many radii long, within 60 % of the spacing
+// between cores, so a busy route stays a row of streaks and never closes into a bar.
+const filmStretch = (film, radius, spacing) => Math.max(1, Math.min(film.stretch, (0.6 * spacing) / (2 * radius)));
 export const PULSE_MAX_PX = 7;   // pulse radius ceiling in CSS pixels
 export class Flow {
   constructor(points, css, { count = 24, speed = 1, size = 1, k = 2.2, opacity = 1, trail = true, trailK = 0.35, trailR, role } = {}) {
@@ -315,15 +332,17 @@ export class Flow {
     this.lastT = t; this.acc += this.speed * this.gain * dt;
     const step = this.acc / this.len;
     const activeCount = this.mesh.count;
+    if (this.film) this.mesh.material.lift.value = this.filmLift();   // the art direction may set the bead's radius later
     for (let i = 0; i < activeCount; i++) {
       const u = ((i / activeCount + step + this.phase) % 1 + 1) % 1;
       this.sampler.pointAt(u, this.v);
       if (this.warp) this.warp(this.v);
-      const style = this.motionStyle;
-      let radius = this.size * (style?.radius || 1);
+      const style = this.motionStyle, film = this.film;
+      let radius = this.size * (style?.radius || 1) * (film?.radiusK ?? 1);
       if (projection) {
         const perPixel = this.v.distanceTo(projection.position) * projection.worldPerPixelAtUnit;
-        if (style?.pixels) radius = Math.max(radius, Math.min(this.size * 1.6, perPixel * style.pixels));
+        const least = film ? film.pixels : style?.pixels;
+        if (least) radius = Math.max(radius, Math.min(this.size * 1.6, perPixel * least));
         // Screen-size ceiling: a pulse passing close to the camera stays a droplet about 14 px across instead of
         // swelling into a blob that covers the part it sits on (additive pulses also pile up less).
         radius = Math.min(radius, perPixel * PULSE_MAX_PX);
@@ -332,7 +351,8 @@ export class Flow {
       // already high. Preserve that count instead of turning it into a bar.
       if (style) radius = Math.min(radius, this.len / this.count / 3.2);
       const s = radius * (style ? 0.85 + 0.15 * Math.sin(u * 40) : 0.75 + 0.25 * Math.sin(u * 40));
-      const stretch = style ? Math.max(1, Math.min(style.stretch, this.len / this.count / (radius * 3))) : 1;
+      const stretch = film ? filmStretch(film, radius, this.len / this.count)
+        : style ? Math.max(1, Math.min(style.stretch, this.len / this.count / (radius * 3))) : 1;
       _o.position.copy(this.v);
       if (stretch > 1) {
         this.sampler.tangentAt(u, this.tangent, _ta, _tb);
@@ -356,6 +376,25 @@ Flow.prototype.setLevel = function (gain, bright = 1) {
     m.color.copy(this.base.color).multiplyScalar(bright);
     m.opacity = Math.min(1, this.base.opacity * bright); m.transparent = true;
     if (this.trail) this.trail.material.color.copy(this.base.trail).multiplyScalar(bright);
+  }
+};
+// How far toward the camera a filmed path is drawn (PulseMaterial's lift): the radius its bead had in the first look
+// (size x the art direction's radius), times the style's `lift`. So a path shows through exactly what its bead used
+// to poke through, the pipe it runs in, and nothing more: a wide air stream with a small bead gets a small lift.
+Flow.prototype.filmLift = function () { return this.film ? this.size * (this.motionStyle?.radius ?? 1) * (this.film.lift ?? 0) : 0; };
+// The film style for a level's light paths (flow-film.js; the Unreal build's flow-meshes.mjs `film`, 12/06/2026):
+// a thinner core drawn out into a streak, with its own least width on screen, and a thinner dim tube along the
+// route. It is one look for every flow of a level, so it leaves count, size, motionStyle and opacity alone: the heat
+// rule (heat.js) reads those, and ratios between streams hold.
+Flow.prototype.setFilm = function (film) {
+  if (this.film || !film) return;
+  this.film = film;
+  this.mesh.material.lift.value = this.filmLift(); this.mesh.material.gain.value = film.coreGain ?? 1; this.mesh.material.white.value = film.coreWhite ?? 0.75;
+  const p = this.trail?.geometry.parameters;
+  if (p?.path && film.trailK < 1) {
+    this.trail.geometry.dispose();
+    this.trail.geometry = new THREE.TubeGeometry(p.path, p.tubularSegments, p.radius * film.trailK, p.radialSegments, p.closed);
+    this.trailRest = undefined;
   }
 };
 // A route drawn for hardware that is pulled apart can follow that hardware when it closes (closed-flows.js): `warp`
@@ -408,7 +447,8 @@ export class LaneFlow {
     this.mesh.frustumCulled = false;
     this.group = new THREE.Group(); this.group.add(this.mesh);
     if (trail) {   // every lane's dim tube in one mesh: one draw call, as Flow's trail is for one route
-      const tubes = this.lanePaths.map((path, L) => new THREE.TubeGeometry(path, Math.max(8, lanes[L].length * 6), trailR ?? size * 0.28, 6, false));
+      this.trailSpec = { segments: lanes.map(points => Math.max(8, points.length * 6)), radius: trailR ?? size * 0.28 };
+      const tubes = this.lanePaths.map((path, L) => new THREE.TubeGeometry(path, this.trailSpec.segments[L], this.trailSpec.radius, 6, false));
       this.trail = new THREE.Mesh(mergeGeometries(tubes, false), new THREE.MeshBasicMaterial({ color: new THREE.Color(css).multiplyScalar(trailK), transparent: true, opacity: 0.55, depthWrite: false }));
       for (const t of tubes) t.dispose();
       this.group.add(this.trail);
@@ -445,21 +485,24 @@ export class LaneFlow {
     const dt = this.lastT === undefined ? 0 : Math.max(0, t - this.lastT);
     this.lastT = t; this.acc += this.speed * this.gain * dt;
     const activeCount = this.mesh.count;
+    if (this.film) this.mesh.material.lift.value = this.filmLift();
     for (let i = 0; i < activeCount; i++) {
       const L = this.laneOf[i], len = this.laneLens[L], path = this.laneSamplers[L];
       const u = (((this.acc / len) + this.phaseOf[i]) % 1 + 1) % 1;
       path.pointAt(u, this.v);
       if (this.warp) this.warp(this.v);
-      const style = this.motionStyle;
-      let radius = this.size * (style?.radius || 1);
+      const style = this.motionStyle, film = this.film;
+      let radius = this.size * (style?.radius || 1) * (film?.radiusK ?? 1);
       if (projection) {
         const perPixel = this.v.distanceTo(projection.position) * projection.worldPerPixelAtUnit;
-        if (style?.pixels) radius = Math.max(radius, Math.min(this.size * 1.6, perPixel * style.pixels));
+        const least = film ? film.pixels : style?.pixels;
+        if (least) radius = Math.max(radius, Math.min(this.size * 1.6, perPixel * least));
         radius = Math.min(radius, perPixel * PULSE_MAX_PX);
       }
       if (style) radius = Math.min(radius, len / this.perLane / 3.2);
       const s = radius * (style ? 0.85 + 0.15 * Math.sin(u * 40) : 0.75 + 0.25 * Math.sin(u * 40));
-      const stretch = style ? Math.max(1, Math.min(style.stretch, len / this.perLane / (radius * 3))) : 1;
+      const stretch = film ? filmStretch(film, radius, len / this.perLane)
+        : style ? Math.max(1, Math.min(style.stretch, len / this.perLane / (radius * 3))) : 1;
       _o.position.copy(this.v);
       if (stretch > 1) { path.tangentAt(u, this.tangent, _ta, _tb); _o.quaternion.setFromUnitVectors(this.pulseAxis, this.tangent); }
       else _o.rotation.set(0, 0, 0);
@@ -473,6 +516,24 @@ export class LaneFlow {
 }
 LaneFlow.prototype.setLevel = Flow.prototype.setLevel;
 LaneFlow.prototype.rewarp = Flow.prototype.rewarp;
+LaneFlow.prototype.filmLift = Flow.prototype.filmLift;
+// As Flow.setFilm. A bus's lanes also run out of step: in step, their cores line up and draw bars across the bus.
+LaneFlow.prototype.setFilm = function (film) {
+  if (this.film || !film) return;
+  this.film = film;
+  this.mesh.material.lift.value = this.filmLift(); this.mesh.material.gain.value = film.coreGain ?? 1; this.mesh.material.white.value = film.coreWhite ?? 0.75;
+  if (film.lanePhase) {
+    this.lanePhase = L => (L * 0.6180339887) % 1;
+    for (let i = 0; i < this.count; i++) { const L = this.laneOf[i], p = i % this.perLane; this.phaseOf[i] = (p + 0.08 * ((L * 7 + p * 3) % 5)) / this.perLane + this.lanePhase(L); }
+  }
+  if (this.trail && this.trailSpec && film.trailK < 1) {
+    const tubes = this.lanePaths.map((path, L) => new THREE.TubeGeometry(path, this.trailSpec.segments[L], this.trailSpec.radius * film.trailK, 6, false));
+    this.trail.geometry.dispose();
+    this.trail.geometry = mergeGeometries(tubes, false);
+    for (const t of tubes) t.dispose();
+    this.trailRest = undefined;
+  }
+};
 // Same contract as flow(): opts.audit declares a solid the route passes through on purpose.
 export const laneFlow = (lanes, volt, opts) => {
   const f = Object.assign(new LaneFlow(lanes, VOLT[volt]?.css ?? volt, opts), { cls: volt });

@@ -9,6 +9,7 @@ import { moduleLabel, moduleTier, moduleName, normSide } from './lid-labels.js';
 import { keepEngine, useKit } from './module-engine.js';
 import { useShell } from './module-shell.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
+import { filmFor } from '../flow-film.js';
 import { finishKit } from './kit-finish.js';
 import { tagHeat, balanceHeat, heatIntensity, PART_W } from '../heat.js';
 import { hardwareBounds, componentView } from '../app/housing-frame.js';
@@ -583,7 +584,7 @@ float ifxBrush(vec3 w) {
       return moving;
     },
   };
-  attachFlowRibbons(built, { width: 1.45, glow: 3.5, brightness: 2.8, mobile: quality.mobile });
+  attachFlowRibbons(built, { width: 1.45, glow: 3.5, brightness: 2.8, mobile: quality.mobile, film: filmFor(6) });
   seeThrough = xrayFlows(built); seeThrough(1 - amount);
   { const update = built.update; built.update = (t, dt) => { const moved = update(t, dt); seeThrough.sync(); return moved; }; }
   builtRef = built;

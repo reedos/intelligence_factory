@@ -1230,3 +1230,56 @@ sheet"; that was wrong and is corrected there.) Section 45's orbit view came fro
 
 Open: the Unreal level 7's card text still names the toggle (it arrives with this site's export). The pluggable
 and coherent modules' open mouths, as section 47.
+
+## 49. The light paths on the rack and every level closer, in the Unreal build's film style (12/12/2026, night)
+
+Reed, of the live site: "The live site still has the old red and blue hot and cold flow lines". The live site was
+current with `main`; what it lacked was a change the Unreal build made on 12/06/2026 and this note never carried: its
+film style for the light paths on levels 3 to 9 (`Tools/export/flow-meshes.mjs` `film`, set in `export-level.mjs`;
+its `Docs/AUDIT-1206.md`). The first flow look (a bead a few pixels across, a dashed ribbon, a wide bloom) was made
+for the far levels. At 10 to 100 times life size it reads as bead chains and bands over the hardware; on the trays'
+steel hoses, as fat red and blue chains. The Unreal build has drawn thin lines of light there since.
+
+**What changed** (`src/flow-film.js`, new; `src/kit.js`; `src/flow-ribbons.js`), on the rack, the tray, the package
+and the four levels inside the links, in all three layers:
+
+| | First look | Film style, close-up levels | Film style, the rack | The Unreal build's number |
+|---|---|---|---|---|
+| Core radius | size x 1.15 (levels 3 to 5), size (6 to 9) | x 0.3 | x 0.88 | 0.42, 0.88 |
+| Core drawn out along the route | up to 2.6 radii (levels 3 to 5), round (6 to 9) | up to 9, within 60 % of the spacing | up to 6 | 9, 6 |
+| Least core radius on screen | 1.15 px (levels 3 to 5), none (6 to 9) | 0.9 px | 1.1 px | 0.55, 1.1 px (added to the radius there) |
+| Core light, and its run to white | 1, 0.75 | 0.8, 0.35 | 0.8, 0.55 | (its bloom skirt at 0.3 and 0.55) |
+| Route ribbon width | 1.45 to 2.8 px | x 0.4 | x 0.69 | 0.45 and 0.9 px against 1.3 |
+| Route ribbon opacity | dashes 0.98, halo 0.16 to 0.32 | x 0.45 | x 0.55 | 0.3, 0.55 |
+| Route ribbon brightness | as set | x 0.8 | x 0.9 | 0.8, 0.9 |
+| Dim tube along the route | size x 0.28 | x 0.2 | x 0.5 | 0.2, 0.5 |
+| A bus's lanes | in step | out of step | out of step | the same |
+
+The close-up numbers differ from the Unreal build's where a browser draws differently: its least width is added to
+the radius and its bloom is a skirt of its own, so here the core is a little thinner in the world, a little wider at
+the least, and its light and whiteness come down in place of the skirt. Tuned by eye against the Unreal stills of
+12/09 (`Renders/checks/parts_1209`).
+
+**A thin path has to be seen on its pipe.** Coolant, power and data routes run down the middle of the hoses, cords
+and cables that carry them. The first look's bead showed because it was wider than the hose; a thin line is inside
+it, and the first trial drew a heat layer with almost nothing in it. So a filmed path is drawn where it is, at the
+depth of a point nearer the camera by the radius its bead had (`PulseMaterial.lift`, `Flow.filmLift`, the ribbons'
+`instanceFlowLift`): it shows through what its bead poked through, the pipe it runs in, and nothing more. The first
+version used 1.3 times the flow's size for every stream; the rack's exhaust air, whose bead is 0.55 of its size, then
+showed through the side cover. The lift now follows each stream's own bead.
+
+**Left as they were.** Routes, speeds, counts, sizes and colours (supply water is still blue and return red; the
+heat rule in `heat.js` reads the same numbers). The far levels (scale across, campus, hall), which keep the first
+look in the Unreal build too. Bloom settings. The legend.
+
+**Not carried.** The Unreal build also trims every route to the box of the level's hardware, and holds the power
+glow to about 0.3 on the tray, module, coherent and copper levels. Neither is done here: routes are as drawn, and
+this site's glow was not washing those boards out. Its level 7 data layer has a line of light per copper lane and per
+fiber (`cpo-film-flows.mjs`); this site keeps its own routes there.
+
+Checked: type check; 1,892 unit tests (five new, `flow-film.test.ts`); claims audit 0 problems; flow gate on levels
+3 to 9, one scenario an accelerator (0 defects, no page errors); the production build; the closed views on the
+package, the module, the CPO package and the copper plugs (flows still show through the shut hardware); a phone-size
+view of the rack, the tray and the copper level. Stills, the live site over this branch, one view a picture:
+`research/unreal-carryback-review/film-1212/`. Not measured: frame time (no draw call is added; each flow sets one
+more number a frame).

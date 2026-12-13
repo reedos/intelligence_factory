@@ -12,8 +12,13 @@ function material({ width, brightness, dashed, opacity }) {
     transparent: true, opacity, depthTest: true, depthWrite: false,
     toneMapped: false, fog: false });
   m.onBeforeCompile = shader => {
-    shader.vertexShader = `attribute float instanceFlowPhase;\nattribute float instanceFlowAlpha;\nvarying float vFlowAlpha;\n${shader.vertexShader}`
+    // instanceFlowLift (the film style, 0 otherwise): the line is drawn where it is, at the depth of a point that
+    // much nearer the camera, so a thin line on a route down the middle of a pipe is seen on the pipe (kit.js PulseMaterial)
+    shader.vertexShader = `attribute float instanceFlowPhase;\nattribute float instanceFlowAlpha;\nattribute float instanceFlowLift;\nvarying float vFlowAlpha;\n${shader.vertexShader}`
       .replace('void main() {', 'void main() { vFlowAlpha = instanceFlowAlpha;')
+      .replace('vec4 end = modelViewMatrix * vec4( instanceEnd, 1.0 );', `vec4 end = modelViewMatrix * vec4( instanceEnd, 1.0 );
+        start.xyz *= 1.0 - min(0.5, instanceFlowLift / max(1e-6, length(start.xyz)));
+        end.xyz *= 1.0 - min(0.5, instanceFlowLift / max(1e-6, length(end.xyz)));`)
       .replace('float lineDistanceStart = dashScale * instanceDistanceStart;', 'float lineDistanceStart = dashScale * instanceDistanceStart + instanceFlowPhase;')
       .replace('float lineDistanceEnd = dashScale * instanceDistanceEnd;', 'float lineDistanceEnd = dashScale * instanceDistanceEnd + instanceFlowPhase;');
     shader.fragmentShader = `varying float vFlowAlpha;\n${shader.fragmentShader}`
@@ -22,7 +27,7 @@ function material({ width, brightness, dashed, opacity }) {
           ? 'float pulseHead = pow(max(0.0, 1.0 - abs(fract(vLineDistance + dashOffset) - 0.28) / 0.10), 2.0); diffuseColor.rgb *= 1.0 + 1.2 * pulseHead;'
           : 'alpha *= 0.2 + 0.8 * pow(max(0.0, 1.0 - abs(vUv.x)), 2.0);'}\nif (alpha < 0.002) discard;\ngl_FragColor = vec4( diffuseColor.rgb, alpha );`);
   };
-  m.customProgramCacheKey = () => `ifx-flow-ribbon-v2-${dashed}`;
+  m.customProgramCacheKey = () => `ifx-flow-ribbon-v3-${dashed}`;
   return m;
 }
 
@@ -32,14 +37,19 @@ function visible(flow) {
   return true;
 }
 
-export function attachFlowRibbons(built, { width = 2.3, glow = 5.5, brightness = 2.6, mobile = false, layers = {} } = {}) {
+// film: the close-up levels' film style (flow-film.js). The same call hands it to every flow's cores, so a level has
+// one look; it is set here, before anything copies these materials (closed-flows.js draws them a second time).
+/** @param {any} built
+ *  @param {{ width?: number, glow?: number, brightness?: number, mobile?: boolean, layers?: Record<string, any>, film?: Record<string, any> | null }} [options] */
+export function attachFlowRibbons(built, { width = 2.3, glow = 5.5, brightness = 2.6, mobile = false, layers = {}, film = null } = {}) {
   if (built.flowRibbons) return built.flowRibbons;
+  if (film) for (const key of ['flows', 'dataFlows', 'heatFlows']) for (const flow of built[key] || []) flow.setFilm?.(film);
   const root = new THREE.Group(); root.name = 'Exact-route flow ribbons';
   root.userData.runtimeOverlay = true;
   const batches = [];
   for (const key of ['flows', 'dataFlows', 'heatFlows']) {
     const layer = { width, glow, brightness, haloOpacity: .4, ...layers[key] };
-    const entries = [], positions = [], colors = [], distances = [];
+    const entries = [], positions = [], colors = [], distances = [], lifts = [];
     for (const flow of built[key] || []) {
       if (!flow.path?.curves.length || !(flow.len > 0)) continue;
       const start = positions.length / 6;
@@ -53,7 +63,7 @@ export function attachFlowRibbons(built, { width = 2.3, glow = 5.5, brightness =
         const a = curve.getPoint(0), b = curve.getPoint(1), length = a.distanceTo(b);
         if (length < 1e-9) continue;
         positions.push(...a.toArray(), ...b.toArray());
-        colors.push(c.r, c.g, c.b, c.r, c.g, c.b);
+        colors.push(c.r, c.g, c.b, c.r, c.g, c.b); lifts.push(flow.filmLift?.() ?? 0);
         distances.push(distance / period, (distance + length) / period); distance += length;
       }
       entries.push({ flow, start, end: positions.length / 6, period, matrix: null });
@@ -67,14 +77,17 @@ export function attachFlowRibbons(built, { width = 2.3, glow = 5.5, brightness =
     const phase = new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage);
     const alpha = new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('instanceFlowPhase', phase); geometry.setAttribute('instanceFlowAlpha', alpha);
+    const lift = new THREE.InstancedBufferAttribute(new Float32Array(lifts), 1);
+    geometry.setAttribute('instanceFlowLift', lift);
     const group = new THREE.Group(); group.name = `Flow ribbons ${key}`;
     for (const dashed of [false, true]) {
-      const line = new LineSegments2(geometry, material({ width: (dashed ? layer.width : layer.glow * .7) * (mobile ? .85 : 1),
-        brightness: dashed ? layer.brightness * 1.25 : layer.brightness * .5, dashed, opacity: dashed ? .98 : layer.haloOpacity * .8 }));
+      const line = new LineSegments2(geometry, material({ width: (dashed ? layer.width : layer.glow * .7) * (mobile ? .85 : 1) * (film?.widthK ?? 1),
+        brightness: (dashed ? layer.brightness * 1.25 : layer.brightness * .5) * (film?.gain ?? 1), dashed,
+        opacity: (dashed ? .98 : layer.haloOpacity * .8) * (film?.alphaK ?? 1) }));
       line.name = dashed ? 'Moving route dashes' : 'Continuous route halo';
       line.frustumCulled = false; line.renderOrder = dashed ? 2 : 1; group.add(line);
     }
-    root.add(group); batches.push({ key, group, entries, geometry, phase, alpha, sourcePositions: new Float32Array(positions) });
+    root.add(group); batches.push({ key, group, entries, geometry, phase, alpha, lift, sourcePositions: new Float32Array(positions) });
   }
   built.scene.add(root);
   const sceneInverse = new THREE.Matrix4(), relative = new THREE.Matrix4(), point = new THREE.Vector3();
@@ -102,6 +115,9 @@ export function attachFlowRibbons(built, { width = 2.3, glow = 5.5, brightness =
           }
           geometryChanged = true;
         }
+        // the film style's lift follows the bead's radius, which the art direction may set after these lines are built
+        const lifted = flow.filmLift?.() ?? 0;
+        if (lifted !== (entry.lift ?? 0)) { batch.lift.array.fill(lifted, start, end); entry.lift = lifted; batch.lift.needsUpdate = true; }
         const value = on ? Math.min(1, Math.max(0, flow.bright * (flow.base.opacity ?? 1))) : 0;
         any ||= on;
         // Modulo keeps GPU floats precise on long-running presentation clocks.
@@ -125,7 +141,7 @@ export function attachFlowRibbons(built, { width = 2.3, glow = 5.5, brightness =
   built.update = (...args) => { const result = previousUpdate?.(...args); update(); return result; };
   const previousDispose = built.dispose;
   built.dispose = () => { previousDispose?.(); for (const b of batches) { b.geometry.dispose(); b.group.children.forEach(o => o.material.dispose()); } root.removeFromParent(); };
-  const effect = { root, batches, update, drawCallsPerVisibleLayer: 2,
+  const effect = { root, batches, update, film, drawCallsPerVisibleLayer: 2,
     setQuality({ halo = true } = {}) {
       for (const batch of batches) batch.group.children[0].visible = halo;
       this.drawCallsPerVisibleLayer = halo ? 2 : 1;
