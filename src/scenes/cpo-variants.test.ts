@@ -96,6 +96,43 @@ describe('CPO packages: authored hardware', () => {
     const electrode = meshes(detail).find(m => (m.material as THREE.Material).name === 'Mach-Zehnder electrode')!;
     expect(electrode.geometry.attributes.position.count).toBe(64 * 3 * 24);   // all 64 lanes × 3 segments (one bar over both arms)
   });
+  // 12/13/2026 (Reed, after a comparison with photos of real die backs: silicon's real values on the packaged engines,
+  // "but leave the zoomed in view of the light engine as is with its constituent components in view")
+  it('ring: the packaged engines show a bare silicon die back; the engine detail keeps its drawn face', () => {
+    const b = authored.build(options());
+    const group = (name: string) => b.variant.groups.ring.find((g: THREE.Object3D) => g.name === name);
+    const mat = (root: THREE.Object3D, name: string) => meshes(root).map(m => m.material as THREE.MeshStandardMaterial).find(m => m.name === name)!;
+    const back = mat(group('CPO_RING_ENGINES'), 'Electronic die face'), drawn = mat(group('CPO_RING_DETAIL'), 'Detail electronic die face');
+    expect(back.map).toBeNull(); expect(back.bumpMap).toBeNull();
+    expect(back.metalness).toBe(1); expect(back.roughness).toBeCloseTo(.3);
+    // polished silicon's reflectance: a little more in the blue than in the red, and no more than that
+    expect(back.color.b).toBeGreaterThan(back.color.r); expect(back.color.b / back.color.r).toBeLessThan(1.3);
+    expect(back.color.g).toBeGreaterThan(.3); expect(back.color.g).toBeLessThan(.45);
+    expect(drawn.map).toBeTruthy(); expect(drawn.metalness).toBeLessThan(.5);
+    // a second build does not stack the change or lose the detail's picture
+    const again = authored.build(options());
+    expect(mat(again.variant.groups.ring.find((g: THREE.Object3D) => g.name === 'CPO_RING_DETAIL'), 'Detail electronic die face').map).toBeTruthy();
+  });
+  // With the picture gone, each lane's tip and its pulses showed on the plain die back as stray marks: the lanes ended
+  // on the chip's top face, where a drawn cell used to meet them. They end under the chip now, deeper than the film
+  // style's lift draws a path nearer the camera (flow-film.js).
+  it('ring: the 16 lanes of each packaged engine end under the electronic chip, not on its bare back', () => {
+    const b = authored.build(options()); b.update(1, 1 / 60); b.scene.updateMatrixWorld(true);
+    const engines = b.variant.groups.ring.find((g: THREE.Object3D) => g.name === 'CPO_RING_ENGINES');
+    const face = meshes(engines).find(m => (m.material as THREE.Material).name === 'Electronic die face')!;
+    const box = new THREE.Box3().setFromObject(face);
+    const buses = b.dataFlows.filter((f: any) => f.lanePaths && shown(f.group));
+    const count = engineLayout().length;                                                  // 18
+    expect(buses).toHaveLength(2 * count);                                                // a transmit and a receive bus per engine
+    let lanes = 0;
+    for (const f of buses) for (const lane of f.lanePaths) {
+      const a = lane.getPoint(0), z = lane.getPoint(1), end = a.y > z.y ? a : z;          // receive lanes run the other way
+      expect(box.max.y - end.y).toBeGreaterThan(Math.max(.1, 1.5 * (f.filmLift?.() ?? 0)));
+      expect(end.y).toBeGreaterThan(box.min.y - .1);                                      // still a rise into the engine
+      lanes++;
+    }
+    expect(lanes).toBe(16 * count);
+  });
   // 12/12/2026 (Reed: "The MZM CPO also looks really bad both the texture quality of the substrate the optical engines
   // are sitting upon, everything seems like its floating in air. and also the asymmetry of how the light engines are
   // mounted seems really off"). Before: the build-up layers a sheet 3.6 mm above the substrate, the lanes on the

@@ -217,11 +217,15 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // both riding the same asic/entry/land points the trace above is drawn from, with a short rise at the end into
   // the stacked die (the same pierce the single abstracted flow used before). One LaneFlow per direction keeps
   // this at the same two dataFlow entries (and draw calls) per engine as before.
+  // The rise ends under the electronic chip, not on its top face (12/13/2026). It used to end on the face (Y.eng +
+  // 0.1), where each lane's tip landed on a drawn driver or receiver cell. The packaged engines now show the chip's
+  // bare silicon back (side-cpo-blender.js DIE_BACK), and on a plain mirror 16 lane tips and their pulses read as
+  // stray marks. At Y.eng a tip is 0.108 under the face: deeper than the film style's lift (flow-film.js) draws it.
   const ringHalf = ringLandings.length / 2;
   engines.forEach((e, i) => {
     const { scale } = engineBusWidth('ring', engines, e);
     const laneUp = ([asic, entry, land]) => {
-      const [lx, lz] = land, top = [lx - e.out[0] * 0.1, Y.eng + 0.1, lz - e.out[1] * 0.1];
+      const [lx, lz] = land, top = [lx - e.out[0] * 0.1, Y.eng, lz - e.out[1] * 0.1];
       return [[asic[0], Y.subTop + 0.02, asic[1]], [entry[0], Y.subTop + 0.02, entry[1]], [land[0], Y.subTop + 0.02, land[1]], top];
     };
     const lanesOf = set => set.map(([px, py]) => engineBusPoint('ring', e, e.r, px, py, scale, engineEntryRadius('ring', e))).map(laneUp);

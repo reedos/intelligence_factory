@@ -21,8 +21,8 @@ export function preload() {
 }
 
 // Representative die faces painted at runtime onto the GLB's 0-1 top-face UVs.
-// Not floorplans: dark silicon and a seal ring. The EIC faces (cpo-variants.js) are
-// shared by the eighteen packaged engines and the exploded detail.
+// Not floorplans: dark silicon and a seal ring. The ring view's EIC face (cpo-variants.js)
+// is drawn on the exploded detail only; the eighteen packaged engines show a die's back.
 const srgb = v => Math.round(255 * Math.min(1, Math.max(0, v)) ** (1 / 2.2));
 function paintFace(W, H, shade) {
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
@@ -128,10 +128,16 @@ export function build(args) {
   // the motherboard's painted board (board-atlas.js) replaces that plain face where a page can load it
   paintBoards(asset, 'cpo', n => n === 'Midnight laminate', { ownUv: true });
   // The engine views' faces: the ring view's EIC, the Mach-Zehnder view's EIC (its driver blocks over the electrode
-  // segments) and the one-die view's face (photonics and circuits side by side). One texture each, shared by the 18
-  // packaged engines and the exploded detail.
-  const eicMap = ringEicTex(), faceMaps = {
-    'Electronic die face': eicMap, 'Detail electronic die face': eicMap,
+  // segments) and the one-die view's face (photonics and circuits side by side). One texture each; the Mach-Zehnder
+  // view's are shared by its packaged tiles and its exploded detail.
+  // The ring view's 18 packaged engines show what a packaged die shows, its back: bare silicon, a soft mirror with
+  // no picture (Reed, 12/13/2026, after a comparison with photos of real die backs: NVIDIA's own package photo and
+  // a bare NVIDIA die). The colour is polished silicon's own reflectance at 650 / 550 / 450 nm, in linear light;
+  // the studio's light gives it its cast, as a room does a real die. The enlarged engine detail keeps the face the
+  // cards explain ("leave the zoomed in view of the light engine as is with its constituent components in view").
+  const DIE_BACK = { color: [.345, .368, .419], metalness: 1, roughness: .3 };
+  const faceMaps = {
+    'Detail electronic die face': ringEicTex(),
     'MZM electronic die face': eicMzmTex(), 'MZM photonic die face': mzmCpoPicTex(),
     // the Broadcom-style package's build-up layers: solder mask, pour, lanes, pads and silkscreen (12/12/2026)
     'Organic build-up layers': mzmSubstrateTex(!!args.quality.mobile),
@@ -141,6 +147,10 @@ export function build(args) {
     const face = node.isMesh && node.material.name;
     if (faceMaps[face] && !node.material.map) {
       const m = node.material, map = faceMaps[face]; m.map = map; m.bumpMap = map; m.bumpScale = .25; m.color.set(0xffffff); m.needsUpdate = true;
+    }
+    if (face === 'Electronic die face' && !node.material.userData.dieBack) {
+      const m = node.material; m.color.setRGB(...DIE_BACK.color); m.metalness = DIE_BACK.metalness; m.roughness = DIE_BACK.roughness;
+      m.userData.dieBack = true; m.needsUpdate = true;
     }
     if (face === 'Detail EIC hybrid-bond face' && !node.material.map) {
       node.material.map = eicBondTex(); node.material.color.set(0xffffff); node.material.needsUpdate = true;

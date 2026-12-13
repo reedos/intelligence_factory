@@ -1328,3 +1328,47 @@ caption with "kWh", a tag after its name with no leader, under it when that spot
 name); claims audit 0 problems; the production build; the overview at desktop and phone size and with a pin picked.
 Stills: `research/unreal-carryback-review/tags-1212/` (1: the live site over this branch; 2 and 3: the Unreal map,
 Site and Cinematic looks, before over after).
+
+## 51. Level 7: the packaged engines' chips show a bare silicon back (12/13/2026)
+
+Reed, 12/13/2026, after the thin-film and bare-silicon trials (stills: `research/unreal-carryback-review/film-1213/`):
+"1, but leave the zoomed in view of the light engine as is with its constituent components in view". Option 1 was
+polished silicon's real values on both builds. So this is in both builds, by the rule of 12/12 (the Unreal side:
+`if_unreal_59`, `Docs/HD-LOG.md`, the entries of 12/13).
+
+**What changed.** In the NVIDIA-style package the 18 packaged engines' electronic chips (material 'Electronic die
+face') no longer wear the drawn floor plan. Each shows the back of its die, which is what a flip-chip die shows from
+above: polished silicon's normal reflectance (0.345 / 0.368 / 0.419 at 650 / 550 / 450 nm), metalness 1, roughness
+0.3, no picture and no bump. `DIE_BACK` in `src/scenes/side-cpo-blender.js` sets it at run time on the model's own
+material, as the face pictures are already painted there; the model file and `tools/blender/build-cpo.py` are as
+they were.
+
+**Why these values.** The blue of the thin-film trial was a film thickness chosen by eye (Reed: "why do you think
+blue looks realistic"). Photos of real parts came first after that: NVIDIA's own Quantum-X Photonics package photo
+(the switch chip's bare back; the engines sit under caps), a bare RTX 4090 die, Broadcom's Bailly die through its
+lid window. A die back is a satin mirror, slate with a mild blue cast (blue over red 1.34 to 1.57 in the NVIDIA
+photos), and its colour is mostly what it reflects. One material with silicon's own values then suits both builds,
+and each build's light sets the cast: here 1.39 to 1.67, the same as this level's own switch chip; in the Unreal
+stage a neutral charcoal. The measurements are in the Unreal log.
+
+**The lanes end under the chip.** Each engine's 16 electrical lanes rose to the chip's top face (`Y.eng + 0.1`),
+where each tip met a drawn driver or receiver cell. On a plain mirror the tips and their pulses showed as two rows
+of small glowing ticks: the film style draws a path one bead radius nearer the camera (`flow-film.js`), so a tip
+0.008 under the face was drawn on it. The rise now ends at `Y.eng`, 0.108 under the face (`src/scenes/side-cpo.js`).
+Eight frames of a close view, 350 ms apart, show clean backs.
+
+**Left as they were.** The engine detail (the view "Engine detail", the Electronic chip part): its chip keeps the
+drawn floor plan with its blocks named, and its own lanes. The Mach-Zehnder (Broadcom-style) package. The photonic
+chips and the switch chip. Every card, caption and model-boundaries line. The native stand-in's own materials
+(`?module=native`); it shares the lanes, so its lanes end lower too.
+
+**Seen, not changed.** At a grazing angle a far engine's back can read tan where the near ones read slate: a mirror
+showing another part of the studio. From the Package view with the lids lifted all 18 read the same slate.
+
+Checked: type check; 1,897 unit tests (two new in `cpo-variants.test.ts`: the packaged face is a plain silicon
+mirror and the detail keeps its picture, also after a second build; every lane of the 18 engines ends at least 0.1
+and 1.5 film lifts under the chip's top face, which fails on the old height); claims audit 0 problems; the
+production build; the level's opening view, a close view of three engines and the engine detail at desktop and
+phone size, before and after.
+Stills: `research/unreal-carryback-review/si-dies-1213/` (1: three packaged engines, before over after; 2: the
+engine detail, before over after, unchanged; 3: the level as it opens).
