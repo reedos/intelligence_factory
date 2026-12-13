@@ -107,6 +107,7 @@ img { max-width: 100%; }
   .legend-item:is([data-k="mv"], [data-k="hv"], [data-k="grid"]) .sw { height: 6px; }
   .legend-item[data-k="lines"] .sw { width: 18px; height: 2px; border-radius: 0; background: rgb(168,132,255); opacity: .8; box-shadow: none; }   /* across-ground.js: the real grid in the ground, HIFLD lines of 220 kV and up */
   .legend-item[data-k="fill"] .sw { width: 18px; height: 10px; border-radius: 1px; background: linear-gradient(90deg, rgb(63,166,150), rgb(230,170,70), rgb(226,88,70)); opacity: .75; box-shadow: none; }   /* across.js carbonColor, low to high */
+  .legend-item[data-k="tags"] .sw { width: 18px; height: 9px; border-radius: 3px; background: rgba(10,14,20,.82); border: 1px solid rgb(255,210,154); box-shadow: none; }   /* across.js: a campus's power tag */
   /* its own line under the swatches; contain keeps it from widening the legend (it wraps to the swatches' width) */
   .legend-note { flex-basis: 100%; contain: inline-size; text-align: right; font: 400 12px/1.25 var(--mono); color: var(--muted); text-shadow: 0 1px 4px #000; }
   .hud.br:has(.legend-note) { min-width: min(300px, calc(100% - 150px)); }
@@ -291,6 +292,7 @@ img { max-width: 100%; }
     .step .top { justify-content: center; }
     .step .meta { justify-content: center; }
     .pin .lbl, .pin.on .lbl, .pin.hide-lbl:hover .lbl { display: none; }
+    .legend-item[data-k="tags"] { display: none; }   /* no names on the pins here, so no power tags beside them (across.js) */
     .hud.br { max-width: 70%; }
     .lg-row { grid-template-columns: minmax(0, 1fr) 70px; gap: 6px 12px; padding: 9px 14px; }
     .lg-row .bar { grid-column: 1 / -1; grid-row: 2; }

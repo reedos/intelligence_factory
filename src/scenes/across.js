@@ -1,7 +1,8 @@
 import { attachFlowRibbons } from '../flow-ribbons.js';
 // Scene 1: scale across, on a real map of the lower 48. World unit = 1 km (Albers equal-area); heights are exaggerated.
 // The campus sits at its real site when the scenario is based on one, otherwise at a generic spot in southwest Ohio.
-// States with EIA carbon figures are shaded by grams of CO₂ per kWh; the other real campuses are pinned.
+// States with EIA carbon figures are shaded by grams of CO₂ per kWh; the other real campuses are pinned, and every
+// campus is tagged with its power at the meter (12/12/2026, in place of the states' "XX nnn g/kWh" tags).
 // The look is a night view from orbit over real ground (across-ground.js, after the Unreal build's): moonlit land and
 // sea, the towns' own lights, the real transmission grid, then campus and route light and plant activity (steam plumes
 // off nuclear and gas plants, turning wind rotors) rather than daylight.
@@ -10,7 +11,7 @@ import us from 'us-atlas/states-10m.json';
 import { THREE, MAT, Builder, mtx, flow, canvasTex, sky, glowMat, spinners } from '../kit.js';
 import { rbox, plumes } from '../fx.js';
 import { tagHeat, balanceHeat } from '../heat.js';
-import { SITES, STATE_CARBON, DEFAULT_PLACE, PLACES, placeKey, albers, greatCircleKm } from '../model/sites.ts';
+import { SITES, STATE_CARBON, DEFAULT_PLACE, PLACES, placeKey, placeMeterMW, powerText, albers, greatCircleKm } from '../model/sites.ts';
 import { preloadAcrossAssets, hasAcrossAssets, acrossAssetInstances, acrossSymbolInstances, acrossSurfaceGeometry, replaceWindRotor } from './across-blender-assets.js';
 import { WIND_R, WIND_SCALE, WIND_HUB, windLayout, windFootprint, solarLayout, solarFootprint, SOLAR, placePlants, plantAvoid, siteSupply, REMOTE_SCALE, compactFootprint } from './across-plants.js';
 import { compute } from '../model/engine.ts';
@@ -103,14 +104,14 @@ function labelSprite(text, color = '#ffe7a3', size = 30) {
   s.scale.set(w / 72 * k, k, 1); s.renderOrder = 10;
   // a caption is held at this many CSS pixels tall on every canvas (layoutMapCaptions): sized for the desktop view, it
   // shrank to 8 px text on a phone (round-3 review); size 30 sets 12 px text
-  s.userData.px = size * 0.68; s.userData.aspect = w / 72;
+  s.userData.px = size * 0.68; s.userData.aspect = w / 72; s.userData.text = text;
   return s;
 }
 // Map captions are annotations: keep their geographic anchors and move only the caption,
 // with a leader whenever screen-space collision avoidance displaces it.
 // `reserved` holds screen boxes already taken by the page's own overlays (numbered pins, title, buttons), in the
 // canvas's CSS pixels, so a caption steps around them instead of printing over them.
-export function layoutMapCaptions(entries, camera, width, height, selected = null, reserved = [], mode = 'power') {
+export function layoutMapCaptions(entries, camera, width, height, selected = null, reserved = [], mode = 'power', named = null) {
   const occupied = [...reserved];
   camera.updateMatrixWorld();
   for (const entry of [...entries].sort((a, b) =>
@@ -130,22 +131,38 @@ export function layoutMapCaptions(entries, camera, width, height, selected = nul
     // route distances also try sideways and further out: two routes leaving one campus put their midpoints close
     // and so does the home campus tag, so it steps off the numbered pins clustered round it (round-3 review, phones);
     // not in the data layer, where a sideways step puts the tag on the glowing route out of the campus (round-5 review)
-    const dys = entry.route ? [0, -24, 24, -48, 48, -72, 72, -96, 96, -120, 120, -144, 144] : [0, -24, 24, -48, 48, -72, 72, -96, 96];
-    for (const dx of entry.route || (entry.main && mode !== 'data') ? [0, -0.6, 0.6] : [0]) for (const dy of dys) tries.push([dx * w, dy]);
+    // a campus's power tag (`side`) takes the nearest free spot in finer steps, sideways too: seven of them stand among
+    // the numbered pins of the Midwest, and one that jumps a whole row reads as another campus's
+    const dys = entry.route ? [0, -24, 24, -48, 48, -72, 72, -96, 96, -120, 120, -144, 144]
+      : entry.side ? [0, -12, 12, -24, 24, -36, 36, -48, 48, -60, 60, -72, 72, -84, 84, -96, 96] : [0, -24, 24, -48, 48, -72, 72, -96, 96];
+    for (const dx of entry.side ? [0, -0.6, 0.6, -1.2, 1.2] : entry.route || (entry.main && mode !== 'data') ? [0, -0.6, 0.6] : [0]) for (const dy of dys) tries.push([dx * w, dy]);
     tries.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+    // first choices for a campus's power tag: straight after its own name on its numbered pin (`named`, the names' boxes
+    // by part id), else under that name, else over it. There name and figure read together and need no leader; a tag
+    // set down on the nearest free spot instead can read as the next campus's
+    const name = entry.side && named?.get(entry.key);
+    // with the page there to ask and this campus's name not on screen (its pin off screen, folded into a group, or
+    // shown as a bare number), its tag has nothing to read on from, so it is not drawn: a loose figure on the map
+    // cannot be told from the next campus's
+    if (entry.side && named && !name) { sprite.visible = false; sprite.userData.screenBox = null; continue; }
+    if (name) {
+      const mx = (name[0] + name[2]) / 2 - x, my = (name[1] + name[3]) / 2 - y;
+      tries.unshift([name[2] + 10 + w / 2 - x, my, false, true], [mx, name[3] + 9 + h / 2 - y, false, true], [mx, name[1] - 9 - h / 2 - y, false, true]);
+    }
     // the home campus caption never disappears: if every slot is taken it keeps its anchor slot
     if (entry.main) tries.push([0, 0, true]);
-    for (const [dx, dy, force] of tries) {
-      if (!force && entry.maxShift != null && Math.hypot(dx, dy) > entry.maxShift) continue;
+    for (const [dx, dy, force, joined] of tries) {
+      if (!force && !joined && entry.maxShift != null && Math.hypot(dx, dy) > entry.maxShift) continue;
       const cx = Math.max(w / 2 + 8, Math.min(width - w / 2 - 8, x + dx));
       // Reserve the bottom strip for the map scale and canvas controls.
       const cy = Math.max(h / 2 + 8, Math.min(height - h / 2 - 64, y + dy));
+      if (joined && (Math.abs(cx - x - dx) > .5 || Math.abs(cy - y - dy) > .5)) continue;   // pushed off its name by the frame's edge
       const candidate = [cx - w / 2 - 5, cy - h / 2 - 4, cx + w / 2 + 5, cy + h / 2 + 4];
       if (force || !occupied.some(q => candidate[0] < q[2] && candidate[2] > q[0] && candidate[1] < q[3] && candidate[3] > q[1])) {
         box = candidate;
         sprite.position.set(cx / width * 2 - 1, 1 - cy / height * 2, p.z).unproject(camera);
         sprite.updateMatrixWorld();
-        leader.visible = Math.hypot(cx - x, cy - y) > 8;
+        leader.visible = !joined && Math.hypot(cx - x, cy - y) > 8;
         leader.geometry.setFromPoints([anchor, sprite.position]);
         break;
       }
@@ -305,7 +322,7 @@ export function build({ quality, model, state = {} }) {
     }
   };
   campus(H, true, model.meterMW * 1e6, 'home', model);
-  others.forEach(p => campus(world(p.site.lon, p.site.lat), false, p.ids.reduce((w, id) => w + SITES[id].scenario.meterMW * 1e6, 0), placeKey(p),
+  others.forEach(p => campus(world(p.site.lon, p.site.lat), false, placeMeterMW(p) * 1e6, placeKey(p),
     compute({ ...SITES[p.ids[0]].scenario, site: p.ids[0] })));
   balanceHeat(heatFlows);
   if (authored) scene.add(acrossSymbolInstances('MAP_CAMPUS', campusSymbols));    // anchor-only: where the HV lines land
@@ -340,19 +357,23 @@ export function build({ quality, model, state = {} }) {
     const entry = { sprite, parent, anchor: sprite.position.clone(), leader, ...options };
     mapCaptions.push(entry); return entry;
   };
-  const hereLab = labelSprite(here.name, '#ffb14e', 36); hereLab.position.set(H[0], 70, H[1]); scene.add(hereLab);
+  // the home campus's tag carries its power at the meter beside its name, as the Unreal build's does
+  const hereLab = labelSprite(`${here.name} · ${powerText(model.meterMW)}`, '#ffb14e', 36); hereLab.position.set(H[0], 70, H[1]); scene.add(hereLab);
   caption(hereLab, scene, { main: true, key: 'home' });
   // the other campuses are named by their numbered pins in the power layer; the data layer names them on the map,
   // where they are the far ends of the fiber
   others.forEach(p => { const [x, z] = world(p.site.lon, p.site.lat), l = labelSprite(p.name, '#e8ecf2', 30); l.position.set(x, 52, z); data.add(l); caption(l, data, { key: placeKey(p), priority: 1 / Math.max(1, greatCircleKm(here, p.site)) }); });
 
-  // ---------- power layer: state carbon labels, plants and the HV backbone near this campus ----------
-  // (not on phones, where they drew at about 6 px: the state colors and the parts list carry the figures there)
-  if (!(quality.mobile && globalThis.matchMedia?.('(max-width: 760px)').matches)) Object.entries(STATE_CARBON).forEach(([id, c]) => {
-    const at = CENTROID[id]; if (!at) return;
-    const l = labelSprite(`${c.abbr} ${c.g} g/kWh`, carbonColor(c.g), 34); l.position.set(at[0], 30, at[1]); power.add(l);
-    // state figures yield to campus names and pins: they shift a little, or drop out where the map is crowded
-    caption(l, power, { key: `carbon-${id}`, priority: 0.1, maxShift: 30 });
+  // ---------- power layer: each campus's power, plants and the HV backbone near this campus ----------
+  // Every other campus is tagged with the meter power this map draws it at (sites.ts placeMeterMW: the figure its halls,
+  // its glow and its heat are sized from; the home campus's is on its name tag above). Reed, 12/12/2026: "instead of
+  // reporting g/kWh, can it just be the number of GW or MW of the power generated for that site". The states keep
+  // their carbon tint and the Grid carbon card keeps the figures; the Unreal build's map carries the same tags.
+  // A tag stands straight after its campus's name on the numbered pin, else under or over it (layoutMapCaptions).
+  others.forEach(p => {
+    const [x, z] = world(p.site.lon, p.site.lat), l = labelSprite(powerText(placeMeterMW(p)), '#ffd29a', 34);
+    l.position.set(x, 52, z); power.add(l);
+    caption(l, power, { key: placeKey(p), priority: 0.5, side: true });
   });
   const P = new Builder();
   const around = [[-420, -300, 'gas'], [-260, 330, 'nuclear'], [260, -420, 'wind'], [380, 180, 'gas'], [120, 420, 'solar']];
@@ -434,7 +455,7 @@ export function build({ quality, model, state = {} }) {
   const remoteFoot = { gas: compactFootprint('gas'), coal: compactFootprint('coal'), nuclear: compactFootprint('nuclear'), sub: compactFootprint('sub'), wind: windFootprint(remoteWind) };
   const reach = kind => Math.max(...remoteFoot[kind].map(([a, b]) => Math.hypot(a, b)));
   const occupied = [[...H, 45], ...PLACES.map(p => [...world(p.site.lon, p.site.lat), 45]), ...plantAvoid(world, []),
-    ...[...SHADED].filter(id => CENTROID[id]).map(id => [...CENTROID[id], 30]),                 // the state carbon labels
+    ...[...SHADED].filter(id => CENTROID[id]).map(id => [...CENTROID[id], 30]),                 // each shaded state's label point, kept clear as when it held a carbon tag (so no plant moves)
     ...plants.map(([x, z, kind]) => [x, z, kind === 'nuclear' ? 90 : kind === 'gas' ? 45 : Math.max(...footprints[kind].map(([a, b]) => Math.hypot(a, b)))])];
   const facing = (from, to) => Math.atan2(-(to[1] - from[1]), to[0] - from[0]);   // turns a symbol's +x toward `to`
   const local = (x, z, ry, s) => (lx, lz) => [x + s * (lx * Math.cos(ry) + lz * Math.sin(ry)), z + s * (-lx * Math.sin(ry) + lz * Math.cos(ry))];
@@ -696,8 +717,9 @@ export function build({ quality, model, state = {} }) {
   };
 
   const viewport = new THREE.Vector2();
-  // the page's overlays inside the view: numbered pins (circle and label), the title block, layer switch, buttons, hint
-  const OVERLAYS = '#pins .pin .num, #pins .pin .lbl, #pins .pin-group, #view .hud.tl, #view .hud.tr, #view .present-launch, #hud-btns .btn, #view .hint';
+  // the page's overlays inside the view: numbered pins (circle and label), the title block, layer switch, buttons, hint,
+  // and the legend (on a phone it stands four lines tall, above the strip every caption already keeps clear of)
+  const OVERLAYS = '#pins .pin .num, #pins .pin .lbl, #pins .pin-group, #view .hud.tl, #view .hud.tr, #view .hud.br, #view .present-launch, #hud-btns .btn, #view .hint';
   const reservedBoxes = canvas => {
     if (typeof document === 'undefined' || !document.querySelectorAll || !canvas?.getBoundingClientRect) return [];
     const c = canvas.getBoundingClientRect(), out = [];
@@ -708,9 +730,23 @@ export function build({ quality, model, state = {} }) {
     }
     return out;
   };
+  // each numbered pin's name on screen, by part id: a campus's power tag reads on from its own name. Where the page
+  // draws no name (a phone shows the numbers alone, styles.css; a name hidden for want of room shows on hover) there
+  // is no tag either: beside a bare number among other numbers it floated loose (phone captures, 12/12/2026), and the
+  // campus's card carries the figure. null without a page (the tests).
+  const pinNames = canvas => {
+    if (typeof document === 'undefined' || !document.querySelectorAll || !canvas?.getBoundingClientRect) return null;
+    const out = new Map(), c = canvas.getBoundingClientRect();
+    for (const el of document.querySelectorAll('#pins .pin')) {
+      const lbl = el.querySelector('.lbl'), r = lbl?.getBoundingClientRect();
+      if (!r || r.width < 1 || r.height < 1 || getComputedStyle(lbl).visibility === 'hidden') continue;
+      out.set(el.dataset.id, [r.left - c.left, r.top - c.top, r.right - c.left, r.bottom - c.top]);
+    }
+    return out;
+  };
   scene.onBeforeRender = (renderer, _scene, camera) => {
     renderer.getSize(viewport);
-    layoutMapCaptions(mapCaptions, camera, viewport.x, viewport.y, state.selected, reservedBoxes(renderer.domElement), state.mode);
+    layoutMapCaptions(mapCaptions, camera, viewport.x, viewport.y, state.selected, reservedBoxes(renderer.domElement), state.mode, pinNames(renderer.domElement));
   };
 
   const [hx, hz] = H, h0 = huts[3] || huts[0] || [hx, 3, hz], R0 = near[0] ? world(near[0].p.site.lon, near[0].p.site.lat) : [hx + 300, hz];

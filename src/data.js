@@ -50,7 +50,7 @@ export const VOLT = {
   vapor: { css: '#d6e6ff', name: 'Evaporation', short: 'vapor' },
 };
 
-import { SITES, PLACES, placeKey, STATE_CARBON, STATE_EIA_SOURCE, DEFAULT_PLACE, US_CARBON_G, STATUS_WORD } from './model/sites.ts';
+import { SITES, PLACES, placeKey, placeMeterMW, powerText, STATE_CARBON, STATE_EIA_SOURCE, DEFAULT_PLACE, US_CARBON_G, STATUS_WORD } from './model/sites.ts';
 import { waterM3h, WATER, LOOP } from './model/engine.ts';
 // a real campus's status as spec rows: its state and live figure, and a ranking where one is claimed. Both are
 // reported by the tracker named in s.status.source (Epoch AI's Frontier Data Centers directory for every site but
@@ -127,7 +127,7 @@ export function content(M, opts = {}) {
   const siteCool = closed ? SITES[M.scenario.site].facts.find(r => r[0].startsWith('Cooling')) : null;
   const n0 = v => Math.round(v).toLocaleString('en-US');
   const kfmt = v => v >= 1e6 ? `${(v / 1e6).toFixed(1)} million` : v >= 1e4 ? `${n0(v / 1000)}k` : n0(v);
-  const mwTxt = v => v >= 1000 ? `${+(v / 1000).toFixed(2)} GW` : v >= 10 ? `${n0(v)} MW` : `${v.toFixed(1)} MW`;
+  const mwTxt = powerText;   // sites.ts: the map's campus tags print the same text
   const meter = mwTxt(M.meterMW);
   const lossOf = prefix => M.ledger.filter(r => r.label.startsWith(prefix)).reduce((a, r) => a + r.mw, 0);
   const lossTxt = prefix => { const v = lossOf(prefix); return v >= 10 ? `≈${n0(v)} MW` : `≈${v.toFixed(1)} MW`; };
@@ -314,7 +314,7 @@ export function content(M, opts = {}) {
         body: `The campus this page follows, ${meter} at the meter, placed in southwest Ohio for the map. Pick a real campus in the scenario bar to move it. Go in to the substation and follow the power down.`,
         specs: [['Meter', meter, 'assumed', { assume: 'scenario-meter-choice' }], ['IT load', `${mwTxt(IT_MW)} at PUE ${M.pue.toFixed(2)}`, 'derived', { calc: 'it-load-from-pue' }]], drill: 1 },
     { id: 'carbon', title: 'Grid carbon by state', kicker: `${stateC ? `${stateC.name}: ${stateC.g} g CO₂/kWh` : 'EIA state profiles, 2024'}`,
-      body: `Shaded states have EIA figures, tagged in grams of CO₂ per kWh: teal for hydro-heavy grids, amber and red for coal and gas. The same campus emits three to four times more in Wisconsin than in Washington.${site ? ` ${site.carbonNote}` : ''}`,
+      body: `Shaded states have EIA figures in grams of CO₂ per kWh: teal for hydro-heavy grids, amber and red for coal and gas. The same campus emits three to four times more in Wisconsin than in Washington.${site ? ` ${site.carbonNote}` : ''}`,
       specs: [
         ...(stateC ? [[`${stateC.name}, 2024`, `${stateC.lb.toLocaleString('en-US')} lb/MWh, ${stateC.g} g/kWh`, 'reported',
           { refs: [[STATE_EIA_SOURCE[(site || DEFAULT_PLACE).state], `Table 1. 2024 Summary statistics (${stateC.name}), row "Carbon Dioxide (lbs/MWh)"`]] }]] : []),
@@ -328,7 +328,9 @@ export function content(M, opts = {}) {
       const ss = p.ids.map(id => SITES[id]), lead = ss.find(x => x.status.rank) || ss[0];
       return { id: placeKey(p), title: p.name, kicker: `${p.site.place} · ${ss.map(x => STATUS_WORD[x.status.state].toLowerCase()).join(', ')}`,
         body: `${p.site.owner}. ${ss.map(x => (ss.length > 1 ? `${x.name.replace(/^SpaceXAI /, '')}: ` : '') + x.status.line).join(' ')}${lead.status.rank ? ` ${lead.status.rank}` : ''} Choose it under Real campuses in the scenario bar to rebuild this page around it.`,
-        specs: [...ss.flatMap(x => statusRows(x).map(row => [ss.length > 1 ? `${x.name.replace(/^SpaceXAI /, '')}: ${row[0].toLowerCase()}` : row[0], ...row.slice(1)])), ...p.site.facts] };
+        // the figure on this campus's map tag: the meter power its preset is modeled at, which the reported rows above differ from
+        specs: [...ss.flatMap(x => statusRows(x).map(row => [ss.length > 1 ? `${x.name.replace(/^SpaceXAI /, '')}: ${row[0].toLowerCase()}` : row[0], ...row.slice(1)])), ...p.site.facts,
+          ['Modeled on this map', `${mwTxt(placeMeterMW(p))} at the meter${ss.length > 1 ? ` (${ss.map(x => `${x.name.replace(/^SpaceXAI /, '')}: ${mwTxt(x.scenario.meterMW)}`).join(', ')})` : ''}`, 'assumed', { assume: 'scenario-meter-choice' }]] };
     }),
   ];
   const lineA = M.staircase[0].current;

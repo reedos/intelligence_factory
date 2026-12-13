@@ -1283,3 +1283,48 @@ package, the module, the CPO package and the copper plugs (flows still show thro
 view of the rack, the tray and the copper level. Stills, the live site over this branch, one view a picture:
 `research/unreal-carryback-review/film-1212/`. Not measured: frame time (no draw call is added; each flow sets one
 more number a frame).
+
+## 50. Scale across: the map's tags give campus power, not g/kWh (12/12/2026, night)
+
+Reed, 12/12/2026: "on the scale across map, instead of reporting g/kWh, can it just be the number of GW or MW of the
+power generated for that site". The same day he set the rule this section is the first to follow: "From here on out,
+I want any new changes we are making to the visuals to happen on both the live site blender build and the unreal
+engine version". So this change is in both builds (the Unreal side: `if_unreal_59`, `Docs/HD-LOG.md`, the entry of
+12/12 late night).
+
+**What the power layer shows now.** The 13 state tags ("TX 373 g/kWh" and so on) are gone. Each campus pin carries a
+tag with that campus's power, and the home tag reads "This campus · 100 MW" (the meter power of the scenario the
+scene is built with).
+
+| Pin | Tag |
+|---|---|
+| Stargate Abilene | 500 MW |
+| Colossus (1 and 2, one pin) | 1.68 GW |
+| Fairwater Atlanta | 740 MW |
+| Fairwater Wisconsin | 450 MW |
+| Hyperion | 1.5 GW |
+| Rainier | 1.38 GW |
+| Prometheus | 585 MW |
+
+**Which figure.** The preset's modeled power at the meter (`SITES[id].scenario.meterMW`, summed where two campuses
+share a pin: `placeMeterMW` in `src/model/sites.ts`), written by `powerText` (GW from 1,000 MW up, at most two
+decimals). It is the figure the Unreal build's light columns already carried. It is the model's number, not the
+card's reported one: Hyperion is tagged 1.5 GW with nothing live yet, Abilene 500 MW against about 421 MW of IT load
+live (the Unreal audit of 11/11 raised this, finding F). So each campus's card gains a row "Modeled on this map"
+(marked assumed, `scenario-meter-choice`), and the legend a line "tags = campus power, as modeled". The other
+readings of "power for that site" would be the live power or the planned build; neither is in the model per pin.
+
+**Where a tag sits.** `layoutMapCaptions` now knows where the pins' names are (`pinNames`, the visible `.lbl` boxes
+by part id). A campus tag is tried straight after its pin's name, then under it, then over it, with no leader; only
+then at a free spot beside the pin with a leader. A tag whose pin shows no name is not drawn: a figure beside a bare
+number reads as nothing. So on a phone (names are hidden at 760 px and under) there are no campus tags, the legend's
+tags line is hidden, and the card row carries the figure. The legend is a reserved box, so no tag slides under it.
+
+**Left as they were.** The states' carbon tint, and the grid-carbon card with its g/kWh figures (its text no longer
+says the states are tagged). Plants, lines, pins, cameras. The other layers.
+
+Checked: type check; 1,895 unit tests (three new, `across-tags.test.ts`: the formats and the Colossus sum, no
+caption with "kWh", a tag after its name with no leader, under it when that spot is taken, not drawn without a
+name); claims audit 0 problems; the production build; the overview at desktop and phone size and with a pin picked.
+Stills: `research/unreal-carryback-review/tags-1212/` (1: the live site over this branch; 2 and 3: the Unreal map,
+Site and Cinematic looks, before over after).

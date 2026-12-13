@@ -229,6 +229,11 @@ export const PLACES = [
   { ids: ['prometheus'], name: 'Meta Prometheus' },
 ].map(p => ({ ...p, site: SITES[p.ids[0] as SiteId] }));
 export const placeKey = (p: { ids: string[] }) => `site-${p.ids[0]}`;
+// The meter power a place is drawn at on the map: its presets' scenario figures, summed where two campuses share a pin.
+// This is the page's own estimate for each real campus (see each preset's unknowns), not a published figure.
+export const placeMeterMW = (p: { ids: string[] }) => p.ids.reduce((mw, id) => mw + SITES[id as SiteId].scenario.meterMW, 0);
+// a power figure as the map's tags and the cards print it: GW from 1,000 MW up, at most two decimals
+export const powerText = (mw: number) => mw >= 1000 ? `${+(mw / 1000).toFixed(2)} GW` : mw >= 10 ? `${Math.round(mw).toLocaleString('en-US')} MW` : `${mw.toFixed(1)} MW`;
 
 // the default campus, when no site is chosen: a generic location in southwest Ohio, which keeps the map centered on
 // the Midwest campuses (it sat at New Albany until Meta Prometheus, 4 km away, joined the real campuses)
