@@ -1372,3 +1372,33 @@ production build; the level's opening view, a close view of three engines and th
 phone size, before and after.
 Stills: `research/unreal-carryback-review/si-dies-1213/` (1: three packaged engines, before over after; 2: the
 engine detail, before over after, unchanged; 3: the level as it opens).
+
+## 52. Level 7: every engine's fibers go somewhere, and the Broadcom-style package as TH5-Bailly (12/13/2026)
+
+Reed, 12/13/2026, over one evening: "We have tons of light engines in both topologies that are effectively routing
+to nothing"; "The structure of the light engines oriented around the switch ASIC for MZM style does not make any
+sense"; "Can you package it closer and with a cover like the th5 looks?"; then, on the stills, the traces running
+to the die's corners, the covers, the packaged engines' faces and the fibers passing through the covers' walls.
+The full account, with the sources, is in `research/hardware-audit-fixes-2026-10-30-cpo.md` ("Correction,
+12/13/2026"); in short:
+
+- **Both packages.** Each engine's data fibers run on, as one thin cable in a flat clamped bundle, to its own ports
+  on the front panel that also holds the laser modules: two MPO ports an engine under NVIDIA's laser modules (36 of
+  the switch's 144), a block of 16 duplex LC ports an engine over its two laser modules on Broadcom's (128). Each
+  engine's laser fibers start at its own laser modules. A scratch check of every end (12/13): every cable ends at its
+  own engine's ports and every laser fiber starts at its own engine's modules, none shared. Which port or module
+  serves which engine is representative; neither vendor publishes it.
+- **NVIDIA style.** The laser modules lie on a deck over the cables, raised to 2.0 cm, on posts clear of every cable,
+  with a riser under each module's inner end for its power.
+- **Broadcom style.** Eight engines, two off each edge of the switch die, each facing it, under the TH5-Bailly lid:
+  nickel plate, die window, corner lobes, a clear acrylic cover over each side's two engines (frosted walls and a
+  clear window, drawn with transmission on desktop, flat on phones), with a slot in its outer wall for each tile's
+  cable and laser fibers. The package traces leave the die straight across from each tile at full width. The
+  packaged tiles show the photonic die's bare silicon back, the values of section 51; the lifted-out tile keeps its
+  drawn circuits.
+
+Not drawn: Broadcom's TH6-Davisson. The Unreal build has only the NVIDIA-style package, so only the first two points
+carry over (`if_unreal_59`, `Docs/HD-LOG.md`).
+
+Checked: type check; 1,907 unit tests; claims audit 0 problems; flow audit of level 7 0 defects; the production build;
+frame time on the closed Broadcom-style view (p95 about 1.9 ms). Stills: `research/unreal-carryback-review/cpo_1213/`.

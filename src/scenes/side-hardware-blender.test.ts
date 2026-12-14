@@ -622,15 +622,23 @@ describe('copper heads drawn as OSFP plugs (OSFP MSA, NVIDIA MCP4Y10 and MCA4J80
 
 describe('CPO complete motion coverage and isolated power inspection',()=>{
  it('keeps physical glass and animated TX, RX and CW on the same eighteen independent routes',async()=>{
-  const {engineLayout,cpoFiberRoutes}=await import('./side-geometry.js'),b=build(0);
+  // Since 12/13/2026 (Reed: "tons of light engines ... effectively routing to nothing") light out leaves its ribbon
+  // for the engine's cable and ends in one of that engine's two front-panel ports, and light in starts at the other.
+  const {engineLayout,cpoFiberRoutes,ringPorts,mpoPorts}=await import('./side-geometry.js'),b=build(0);
   let meta:any;assets.get('cpo').scene.traverse((o:THREE.Object3D)=>{if(o.userData.ifx)meta=JSON.parse(o.userData.ifx);});
-  const routes=engineLayout().map(cpoFiberRoutes);
+  const engines=engineLayout(),routes=engines.map(cpoFiberRoutes),ports=ringPorts(engines);
   expect(meta.fiberRoutesCm).toEqual(routes);
-  for(const bundle of routes) for(const [kind,points] of [['tx',bundle.tx[3]],['rx',[...bundle.rx[3]].reverse()],['cw',bundle.cw[0]]] as const) {
-   const expectedStart=new THREE.Vector3(...points[0]),expectedEnd=new THREE.Vector3(...points.at(-1)!);
-   const matches=b.dataFlows.filter((f:any)=>f.cls===kind && f.path.getPoint(0).distanceTo(expectedStart)<1e-6 && f.path.getPoint(1).distanceTo(expectedEnd)<1e-6);
-   expect(matches).toHaveLength(1);
+  const ends=new Set<string>();
+  for(const [i,bundle] of routes.entries()) {
+   const [portA,portB]=mpoPorts(ports[i]);
+   for(const [kind,from,to] of [['tx',bundle.tx[3][0],portA],['rx',portB,bundle.rx[3][0]],['cw',bundle.cw[0][0],bundle.cw[0].at(-1)!]] as const) {
+    const expectedStart=new THREE.Vector3(...from),expectedEnd=new THREE.Vector3(...to);
+    const matches=b.dataFlows.filter((f:any)=>f.cls===kind && f.path.getPoint(0).distanceTo(expectedStart)<1e-6 && f.path.getPoint(1).distanceTo(expectedEnd)<1e-6);
+    expect(matches,`engine ${i} ${kind}`).toHaveLength(1);
+   }
+   ends.add(portA.join());ends.add(portB.join());
   }
+  expect(ends.size).toBe(36);                                                             // no two engines share a port
  });
  it('reveals only selected package stack layers for power and restores them in other modes',()=>{
   const opts=options(),b=wrappers[0].build(opts);

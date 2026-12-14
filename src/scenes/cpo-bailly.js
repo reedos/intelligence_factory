@@ -1,19 +1,22 @@
 // The CPO level's Broadcom-style package (Reed, 10/01/2026): a 51.2T Bailly-class package, eight 6.4T engine tiles
 // around a Tomahawk 5-class switch chip (Broadcom's Bailly release: "eight silicon photonics based 6.4-Tbps optical
-// engines" with "Tomahawk®5"), in four corner pods of two as Broadcom's Hot Chips 2024 package photo shows them
-// (slide 7). Each tile is a photonic die with segmented Mach-Zehnder modulators (write-ups of Broadcom's ISSCC 2026
+// engines" with "Tomahawk®5"), two to a side on all four sides of the chip, each facing it, as Broadcom's Hot Chips
+// 2024 package and system photos show them (slides 7 and 12). Each tile is a photonic die with segmented Mach-Zehnder modulators (write-ups of Broadcom's ISSCC 2026
 // paper 23.4) flip-chipped onto a fan-out package that embeds its 7 nm electronic die in mold compound, with
 // through-mold vias beside it (Hot Chips 2024 slide 13); four FR4 wavelengths a fiber, a Broadcom Fiber Connector at
 // its outer end and sixteen pluggable laser modules at the front (slide 7). The reference system is air-cooled, so a
 // finned heat sink stands where the NVIDIA-style package draws its cold plate. Sizes, the tile floorplan and the
-// fiber routing are representative (evidence.js 'cpo-bailly-layout'). Until 10/30/2026 the tiles sat two to a side,
-// with the electronic die on top and through-silicon vias, and five laser modules were drawn (hardware audit).
+// fiber routing are representative (evidence.js 'cpo-bailly-layout'). Until 10/30/2026 the electronic die was drawn
+// on top with through-silicon vias and five laser modules were drawn (hardware audit); from then until 12/13/2026 the
+// tiles stood in four corner pods facing two sides, a misreading of slide 7's photo (side-geometry.js BAILLY).
+// Each tile's 32 data fibers leave its connector as one fiber cable to its block of 16 duplex LC ports on the front
+// panel, over its two laser modules (12/13/2026; until then two ribbons that ended in the air beside the package).
 // This file builds the runtime half of that package: native stand-in geometry (the authored build draws the real
 // meshes from the same layout), flows, captions, guides and pins, all into the package's own groups.
 import { THREE, MAT, flow, laneFlow, die, strand, trace, label, FLOW, COL, note, unitCol, glowMat } from './side-kit.js';
-import { CPO_MZM, CPO_EIC, CPO_DIE, BAILLY, BAILLY_STACK, PLS, PLS_Z, baillyLayout, baillyFiberRoutes, baillyAsicTap, eicBox, frameToLocal, cpoBlocks, engineTraceLandings, landingWorld, tileEntry, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
+import { CPO_MZM, CPO_EIC, CPO_DIE, BAILLY, BAILLY_STACK, PLS, PLS_Z, LC, lcPorts, CABLE_R, CABLE_BEND, BAILLY_BUILDUP, baillyLayout, baillyFiberRoutes, baillyAsicTap, eicBox, frameToLocal, cpoBlocks, engineTraceLandings, landingWorld, tileEntry, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
 import { eicMzmTex, mzmCpoPicTex } from './cpo-variants.js';
-import { roundCorners, keepCwCorner, CW_BEND, CPO_AUDIT as AU } from './side-cpo-routes.js';
+import { roundCorners, alongCable, CPO_AUDIT as AU } from './side-cpo-routes.js';
 import { tagHeat, PART_W } from '../heat.js';
 
 export const BAILLY_DETAIL = BAILLY.detail;
@@ -34,15 +37,19 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
   // ---- native stand-ins for the authored meshes ----
   if (!authoredHardware) {
     const pic = mzmCpoPicTex(), eic = eicMzmTex(), e = eicBox('mzm'), foH = BAILLY_STACK.fo[1] - BAILLY_STACK.fo[0];
-    B.box(9.0, TOP - BAILLY_STACK.sub[0], 9.0, MAT.pcbBlack, 0, (BAILLY_STACK.sub[0] + TOP) / 2, 0);   // the organic build-up layers under the switch chip and tiles
+    B.box(2 * BAILLY_BUILDUP, TOP - BAILLY_STACK.sub[0], 2 * BAILLY_BUILDUP, MAT.pcbBlack, 0, (BAILLY_STACK.sub[0] + TOP) / 2, 0);   // the organic build-up layers under the switch chip and tiles
     for (const t of tiles) {
       B.box(D.L, foH, D.W, MAT.pcbBlack, t.x, EICY, t.z, -t.rot);                                  // the fan-out layer
       die(group, M, e.w, foH + 0.002, e.d, eic, t.x + t.out[0] * e.cx, EICY, t.z + t.out[1] * e.cx, -t.rot);   // the electronic die in it
       die(group, M, D.L, 0.06, D.W, pic, t.x, MY, t.z, -t.rot);                                     // the photonic die on top
       const c = (BAILLY.conn[0] + BAILLY.conn[1]) / 2;
-      B.box(0.6, BAILLY.connH, D.W, MAT.polymer, t.out[0] * c + t.tan[0] * t.t, MY + 0.09, t.out[1] * c + t.tan[1] * t.t, -t.rot);
+      B.box(BAILLY.conn[1] - BAILLY.conn[0], BAILLY.connH, D.W, MAT.polymer, t.out[0] * c + t.tan[0] * t.t, MY + 0.09, t.out[1] * c + t.tan[1] * t.t, -t.rot);
     }
     for (const [x, y, z] of lasers) B.box(PLS.len, PLS.h, PLS.w, MAT.darkSteel, x, y, z);
+    // the front panel's stand-in over the laser bays: a plate and each tile's block of duplex LC ports
+    const top = LC.y0 + (LC.rows - 1) * LC.rowPitch + .35;
+    B.box(.2, top - .1, 12.4, MAT.darkSteel, LC.x, (top + .1) / 2, 0);
+    for (const t of tiles) for (const [, y, z] of lcPorts(t)) B.box(LC.x + .15 - LC.back, LC.h, LC.w, MAT.polymer, (LC.x + .15 + LC.back) / 2, y, z);
     // the heat sink's stand-in: a see-through block where the authored fins stand
     const sink = new THREE.Mesh(new THREE.BoxGeometry(9.27, 0.95, 9.27), new THREE.MeshPhysicalMaterial({ color: 0xb0b8c0, metalness: 0.6, roughness: 0.4, transparent: true, opacity: 0.1, depthWrite: false }));
     sink.position.set(0, Y.plate + 0.4, 0); sink.name = 'CPO heat sink stand-in'; group.add(sink);
@@ -71,9 +78,14 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
       trace(B, entry, land, TOP + 0.001, w);
     }
   });
+  // fibers: each tile's two laser fibers; its fiber cable to the front panel; the cable's 16 fiber pairs fanned out
+  // to its 16 duplex LC ports
+  const jacket = new THREE.MeshStandardMaterial({ color: 0x8a929c, metalness: 0.05, roughness: 0.6 });
+  const cableCurve = points => roundCorners(points, undefined, CABLE_BEND, 10);   // as build-cpo.py draws the cables
   tiles.forEach((t, i) => {
-    for (const [kind, material] of [['tx', M.fiberTx], ['rx', M.fiberRx], ['cw', M.fiberCw]])
-      for (const points of routes[i][kind]) strand(B, kind === 'cw' ? roundCorners(points, keepCwCorner, CW_BEND) : roundCorners(points), material, kind === 'cw' ? .008 : .007);
+    for (const points of routes[i].cw) strand(B, cableCurve(points), M.fiberCw, .008);   // beside the cable, bent as it is
+    strand(B, cableCurve(routes[i].cable[0]), jacket, CABLE_R.mzm, 8);
+    for (const points of routes[i].fan) strand(B, points, jacket, .02);
   });
 
   // ---- the detail: one tile, lifted out, exploded, drawn 3.5x: the photonic die on top, the fan-out layer below ----
@@ -112,7 +124,7 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
   }
   group.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(corners, 3)),
     new THREE.LineBasicMaterial({ color: 0x617187, transparent: true, opacity: 0.55 })));
-  const EQ = tiles[7];   // the back-left tile, the one nearest the detail
+  const EQ = tiles[6];   // the back side's left tile, the one nearest the detail
   const ticks = [], hw = D.L / 2 + 0.1, hd = D.W / 2 + 0.1, y0 = MY - 0.1, y1 = MY + 0.25, tick = 0.34;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const x = sx * hw, z = sz * hd;
@@ -157,10 +169,12 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
     const bus = lanes => Object.assign(laneFlow(lanes, 'eth', { ...FLOW.elecBus, audit: AU.onBus }), { ribbonIntensity: 0.15 });
     addFlow('data', bus(lanesOf(landings.slice(0, half))));
     addFlow('data', bus(lanesOf(landings.slice(half)).map(l => [...l].reverse())));
-    addFlow('data', flow(roundCorners(routes[i].tx[7]), 'tx', { ...FLOW.light, audit: AU.throughConnector }));
-    addFlow('data', flow(roundCorners([...routes[i].rx[7]].reverse()), 'rx', { ...FLOW.light, audit: AU.throughConnector }));
-    addFlow('data', flow(roundCorners(routes[i].cw[0], keepCwCorner, CW_BEND), 'cw', { ...FLOW.cw, audit: AU.throughConnector }));
-    addFlow('power', flow([[t.x, -1.0, t.z], [t.x, Y.sub, t.z], [t.x, MY, t.z]], 'v33', { ...FLOW.power, audit: AU.upSolidStack }));
+    // light out rides the top of the tile's cable to one of its 16 ports; light in comes back from another
+    const cable = cableCurve(routes[i].cable[0]), lift = CABLE_R.mzm + .012, fan = routes[i].fan;
+    addFlow('data', flow([...alongCable(cable, -.035, lift), ...fan[5].slice(1)], 'tx', { ...FLOW.light, audit: AU.throughConnector }));
+    addFlow('data', flow([...alongCable(cable, .035, lift), ...fan[10].slice(1)].reverse(), 'rx', { ...FLOW.light, audit: AU.throughConnector }));
+    addFlow('data', flow(cableCurve(routes[i].cw[0]), 'cw', { ...FLOW.cw, audit: AU.throughConnector }));
+    addFlow('power', flow([[t.x, -1.0, t.z], [t.x, Y.sub, t.z], [t.x, MY, t.z]], 'v33', { ...FLOW.power, audit: AU.upIntoTile }));
     const ec = eicBox('mzm').cx, [ex, ez] = [t.x + t.out[0] * ec, t.z + t.out[1] * ec];   // over the electronic die
     addFlow('heat', tagHeat(flow([[ex, MY + 0.13, ez], [ex, Y.plate - 0.2, ez]], 'hot', FLOW.heat), `tile-${i}`, PART_W.cpo.tile));
   });
@@ -181,7 +195,7 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
   });
 
   // ---- captions ----
-  viewLabel('mzm', 'Broadcom’s corner pods · sizes representative · counts are Broadcom’s, 51.2T Bailly', [0, 0.1, FZ], note, 0.2);
+  viewLabel('mzm', 'Layout after Broadcom’s package photo · sizes representative · counts are Broadcom’s, 51.2T Bailly', [0, 0.1, FZ], note, 0.2);
   viewLabel('mzm', '8 engines × 6.4 Tb/s = 51.2 Tb/s', [0, -0.3, FZ], unitCol, 0.2);
   viewLabel('mzm', 'Each engine: 16 × 400G FR4 = 64 lanes × 100 Gb/s each way (106.25 Gb/s line rate)', [0, -0.65, FZ], unitCol, 0.17);
   viewLabel('mzm', `One engine tile lifted out · ${s}× · photonic chip on top`, [DX, DY + EY - 0.55, DZ + W / 2 + 1.1], '#e8ecf2', 0.15);
@@ -189,16 +203,20 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
   viewLabel('mzm', 'Electronic chip below, in a fan-out package: drivers under the electrodes (TX), TIAs (RX)', [DX + 1.6, DY + EY + 0.3, DZ + W / 2 + 0.5], unitCol, 0.15);
   viewLabel('mzm', 'Through-mold vias beside it · representative', [DX + 1.6, DY + EY + 0.02, DZ + W / 2 + 0.5], note, 0.13);
   viewLabel('mzm', 'All 64 lanes each way · 16 TX + 16 RX fibers, 4 wavelengths each · 2 laser fibers', [DX - L / 2 - 1.6, DY + 0.75, DZ], COL.tx, 0.15);
-  viewLabel('mzm', 'TX / RX fibers → 128 duplex LC front-panel ports (outside this diagram)', [0, 2.8, 7.8], COL.tx, .16);
-  viewLabel('mzm', '16 pluggable laser modules · front panel, field-serviceable (Broadcom)', [PLSX, PLS.rows[1] + 0.9, 0], COL.cw, 0.16);
-  viewLabel('mzm', 'Two per engine as drawn · size and allocation illustrative', [PLSX, PLS.rows[1] + 0.6, PLS_Z.at(-1)], note, 0.13);
+  const lcTop = LC.y0 + (LC.rows - 1) * LC.rowPitch;
+  viewLabel('mzm', 'TX / RX fibers · one cable per engine → its 16 duplex LC ports at the front panel', [0, 2.6, 7.8], COL.tx, .16);
+  viewLabel('mzm', 'Front panel · 128 duplex LC ports over the laser modules · 16 per engine, one 400G FR4 port each', [PLSX, lcTop + 1.15, 0], COL.tx, 0.16);
+  viewLabel('mzm', 'Port and cable sizes and the cable routes representative', [PLSX, lcTop + .8, 0], note, 0.13);
+  // (in front of the modules since 12/13/2026: the cables to the ports pass over them)
+  viewLabel('mzm', '16 pluggable laser modules · front panel, field-serviceable (Broadcom)', [PLSX, 1.0, PLS_Z.at(-1) + 2.2], COL.cw, 0.16);
+  viewLabel('mzm', 'Two per engine as drawn, under its ports · size and allocation illustrative', [PLSX, 0.65, PLS_Z.at(-1) + 2.2], note, 0.13);
 
   // ---- pins ----
   const at = (p, v, t) => ({ pos: p, view: { pos: v, target: t } });
   const fitted = (p, v, t, size) => ({ pos: p, view: { pos: v, target: t, focus: p, detailSize: size } });
   const stack = w(0.3, EY / 2, 0), stackSize = [L + 0.6, 1.3, W + 0.2];
   const conn = t => { const c = (BAILLY.conn[0] + BAILLY.conn[1]) / 2; return [t.out[0] * c + t.tan[0] * t.t, MY + 0.3, t.out[1] * c + t.tan[1] * t.t]; };
-  const T1 = tiles[2], [tx1, tz1] = baillyAsicTap(T1), fo = conn(tiles[2]);   // the front-right pod's inner tile, clear of the landscape pins
+  const T1 = tiles[2], [tx1, tz1] = baillyAsicTap(T1), fo = conn(tiles[2]);   // the front side's right tile, clear of the landscape pins
   const hs = {
     asic: fitted([0, Y.die + 0.1, 0], [-1, 8.5, 7], [0, Y.die, 0], [3.6, 0.5, 3.6]),
     serdes: at([(tx1 + inner(T1)[0]) / 2, TOP + 0.1, (tz1 + inner(T1)[1]) / 2 + 0.3], [T1.x + 1.5, 5, T1.z + 3.2], [T1.x * 0.5, TOP, T1.z * 0.5]),
@@ -212,7 +230,7 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
     pd: fitted(w(pdx, 0.12, pcz(Z.rxRow(Z.lanes - 1))),   // the last receive lane: its label clears the die lettering
       [DX + 1.8, DY + 2.5, DZ - 4.4], stack, stackSize),
     // all sixteen modules whole, out to their pull loops, with the package edge they feed: fitted at any canvas shape
-    laser: fitted([PLSX, PLS.rows[1] + 0.45, PLS_Z[4]], [13.3, 14, 17], [9.3, 1.25, 0], [10.2, 2.4, 13.2]),
+    laser: fitted([PLSX, PLS.rows[1] + 0.45, PLS_Z[4]], [13.3, 14.8, 17], [9.3, 2.0, 0], [10.2, 4.2, 13.2]),
     fiberout: fitted(fo, [fo[0] + 1.0, 7.5, fo[2] + 5.0], [fo[0], 1.6, fo[2] + 1.0], [3.2, 1.6, 3.0]),
     sink: at([1.5, Y.plate + 0.9, 1.0], [6, 10, 11], [0, 2.4, 0]),
   };

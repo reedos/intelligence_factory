@@ -92,7 +92,8 @@ describe('lane math: drawn lanes × lane rate = stated rate', () => {
     const detail = cpo.asset.scene.getObjectByName('CPO_MZM_DETAIL');
     const electrodes = (detail.children as THREE.Mesh[]).find(m => (m.material as THREE.Material).name === 'Mach-Zehnder electrode')!;
     expect(electrodes.geometry.attributes.position.count / 24 / 3, 'modulators in the detail').toBe(M.lanes);
-    for (const [i, t] of baillyLayout().entries()) { const r = baillyFiberRoutes(t, i); expect(r.tx).toHaveLength(M.groups); expect(r.rx).toHaveLength(M.groups); }
+    // one fiber each way per FR4 group: the tile's cable fans out to one duplex LC port a group
+    for (const [i, t] of baillyLayout().entries()) { const r = baillyFiberRoutes(t, i); expect(r.cable).toHaveLength(1); expect(r.fan).toHaveLength(M.groups); }
     // stated: 64 × 106.25 Gb/s line (reported), 400G FR4 ports, 6.4 Tb/s engines, eight per 51.2 Tb/s package
     const lanesRow = row(card(c, 'PARTS', 'cpo', 'mzm-engine'), /lanes$/)[1];          // '64 × 106.25 Gb/s PAM4, 6.4 Tb/s, …'
     const [, n, line] = lanesRow.match(/(\d+) × ([\d.]+) Gb\/s/);

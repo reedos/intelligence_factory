@@ -8,12 +8,17 @@ Chips 2025 slides 13-14) and Broadcom's Hot Chips 2024 TH5-Bailly slides (7, 12,
 Hardware audit fixes, 10/30/2026 (research/hardware-audit-fixes-2026-10-30-cpo.md): the six subassemblies in NVIDIA's
 pinwheel against the switch chip's substrate, each about one die width long on its own socket interposer (no shared
 silicon interposer); engines about half their old size, fibers surface-coupled through micro-lenses on top of each
-photonic die; OSFP-size external laser sources; Broadcom-style tiles in four corner pods, each photonic die on a
+photonic die; OSFP-size external laser sources; Broadcom-style tiles, each photonic die on a
 fan-out layer that embeds its electronic die (through-mold vias), and sixteen pluggable laser modules.
+12/13/2026 (Reed: the Broadcom-style engines' placement "does not make any sense"; "tons of light engines in both
+topologies that are effectively routing to nothing"): the Broadcom-style tiles two to a side round the switch die, each
+facing it (the audit's corner pods misread slide 7's corner-on photo); and in both packages one fiber cable from each
+engine to its own ports on the front panel, drawn over the laser bays (side-geometry.js MPO, LC, cpoFiberRoutes,
+baillyFiberRoutes).
 All static hardware is authored here. Runtime JS retains only animated signals,
 labels, selection guides, and the reviewed path/anchor contract.
 """
-import bpy, math, json, pathlib
+import bpy, bmesh, math, json, pathlib
 import os, shutil, subprocess, sys
 
 # Fail fast, before minutes of modeling, if the quantize step cannot run.
@@ -103,6 +108,12 @@ detailMzmEic = material('Detail MZM electronic die face', (.05,.06,.08), .35,.3)
 mzmPicFace = material('MZM photonic die face', (.08,.11,.16), .15,.26)
 buildup = material('Organic build-up layers', (.06,.09,.08), .15,.5)
 bfc = material('Fiber connector body', (.10,.11,.12), .3,.4)
+# The fiber cables from each engine to the front panel, and the panel's port adapters (12/13/2026). The names are the
+# flow audit's (side-cpo-routes.js CPO_AUDIT.throughConnector): the moving light rides the cable into its port.
+jacket = material('Fiber cable jacket', (.34,.38,.42), .05,.6)
+clampMat = material('Fiber cable clamp', (.035,.04,.045), .1,.55)
+adapterMat = material('Fiber port adapter', (.05,.055,.065), .2,.5)
+portMat = material('Fiber port opening', (.012,.014,.018), .1,.7)
 wdm = material('Wavelength multiplexer', (.30,.40,.55), .2,.25)
 sinkGhost = material('Cutaway heat sink', (.62,.66,.70), .6,.35,.08)
 sinkFin = material('Heat sink fins', (.70,.74,.78), .7,.3,.22)
@@ -132,7 +143,7 @@ def group(name):
 # groups, which the runtime shows one at a time (NVIDIA-style rings; Broadcom-style Mach-Zehnder, Bailly-class).
 VARIANTS=['ring','mzm']
 VIEW_GROUPS={'ring':['CPO_RING_PACKAGE','CPO_DIES','CPO_RETAINERS','CPO_OSA_LIDS','CPO_INTERFACES','CPO_CONDUCTORS','CPO_FIBERS','CPO_RING_ENGINES','CPO_RING_DETAIL','CPO_ELS'],
-    'mzm':['CPO_MZM_PACKAGE','CPO_MZM_DIES','CPO_MZM_ENGINES','CPO_MZM_CONDUCTORS','CPO_MZM_FIBERS','CPO_MZM_DETAIL','CPO_MZM_LASERS']}
+    'mzm':['CPO_MZM_PACKAGE','CPO_MZM_DIES','CPO_MZM_ENGINES','CPO_MZM_LID','CPO_MZM_CONDUCTORS','CPO_MZM_FIBERS','CPO_MZM_DETAIL','CPO_MZM_LASERS']}
 groups = {name: group(name) for name in ['CPO_BOARD','CPO_PACKAGE','CPO_COLDPLATE','CPO_MZM_HEATSINK']
     +VIEW_GROUPS['ring']+VIEW_GROUPS['mzm']}
 
@@ -216,7 +227,8 @@ for (side,t0,r),(x0,z0,x1,z1) in zip(LAYOUT['subassemblies'],RP['osaRects']):
 # so the switch chip seats the same (12/12/2026; until then a thin sheet 3.6 mm above the substrate, and the tiles read
 # as floating). The top face keeps a UV: side-cpo-blender.js paints its routing, pads and silkscreen.
 MZM_SUB=LAYOUT['variants']['bailly']['stack']['sub']
-box('Organic build-up layers',(0,(MZM_SUB[0]+MZM_SUB[1])/2,0),(9.0,MZM_SUB[1]-MZM_SUB[0],9.0),buildup,'CPO_MZM_PACKAGE',.02,uv_top=True)
+MZM_BU=2*LAYOUT['variants']['bailly']['buildup']             # 7 cm since 12/13/2026 (9 before): a little larger than the lid
+box('Organic build-up layers',(0,(MZM_SUB[0]+MZM_SUB[1])/2,0),(MZM_BU,MZM_SUB[1]-MZM_SUB[0],MZM_BU),buildup,'CPO_MZM_PACKAGE',.02,uv_top=True)
 # Underfill (representative) skirts the bare die on its substrate; there is
 # no published lid or stiffener around it, so none is drawn.
 underfill = material('Underfill epoxy', (.14,.08,.03), 0,.5)
@@ -294,13 +306,8 @@ elsFin = material('Laser module heat-sink fins', (.42,.44,.47), .85,.3)
 bezel = material('Front panel bezel', (.15,.16,.18), .6,.42)
 ELS=RP['els']; X0,LEN,EW,EH,EY=ELS['x0'],ELS['len'],ELS['w'],ELS['h'],ELS['y']; PANEL=ELS['panel']
 # The five modules themselves are drawn in cpo-film-parts.py (finned shell, screws, spring fingers, label, pull tab).
-# Front-panel bezel: the modules pass through it to their pull tabs.
+# The front panel's bezel (the laser bays over the port rows) is drawn there too; `edges` are the bays' bounds.
 zs=RP['elsZ']; edges=[zs[0]-EW/2-.5]+[(a+b)/2 for a,b in zip(zs,zs[1:])]+[zs[-1]+EW/2+.5]
-for i,z in enumerate(zs):
-    for z0,z1 in [(edges[i],z-EW/2-.03),(z+EW/2+.03,edges[i+1])]:
-        if z1-z0>.01: box('Front panel bezel',(PANEL,EY,(z0+z1)/2),(.2,EH+.9,z1-z0),bezel,'CPO_ELS',.02)
-    box('Front panel bezel',(PANEL,EY-EH/2-.23,z),(.2,.4,EW+.06),bezel,'CPO_ELS',.02)
-    box('Front panel bezel',(PANEL,EY+EH/2+.23,z),(.2,.4,EW+.06),bezel,'CPO_ELS',.02)
 
 # Broadcom-style: sixteen pluggable laser sources ("Pluggable Laser Modules x 16 (field serviceable)", Hot Chips
 # 2024 slide 7, which shows a finned module with a pull loop), two rows of eight. Size representative (not published).
@@ -535,10 +542,12 @@ for i,(e,conn) in enumerate(zip(LAYOUT['engines'],LAYOUT['connectors'])):
         flat_trace(tuple(entry),tuple(land),1.041,.025,'CPO_CONDUCTORS')
     ex,ez=conn
     routes=LAYOUT['fiberRoutes'][i]
-    # each ribbon as wide as its 8 fibers at their pitch (they sit close now the engines are NVIDIA's size)
+    # each ribbon as wide as its 8 fibers at their pitch (they sit close now the engines are NVIDIA's size); they end
+    # in the connector at the package edge, where one round cable takes the 16 fibers on to the front panel
     ribbon('Engine tx ribbon',routes['tx'],ribbonTx,'CPO_FIBERS',half=4*RP['fiberPitch']-.002)
     ribbon('Engine rx ribbon',routes['rx'],ribbonRx,'CPO_FIBERS',half=4*RP['fiberPitch']-.002)
     for points in routes['cw']:tube('Engine cw fiber',round_corners(points,keep_cw,.4),.008,fiberCw,'CPO_FIBERS')
+    for points in routes['cable']:tube('Engine fiber cable',round_corners(points,radius=RP['cableBend'],steps=10),RP['cableR'],jacket,'CPO_FIBERS',10)
     # MT-style ferrule connector at the package edge (representative geometry): molded body, boot and latch, sized to
     # the engine's 0.56 cm pitch (NVIDIA's slide shows detachable fiber connectors; their size is not published).
     def cp(r,t,y): return (ex+out[0]*r+tan[0]*t,y,ez+out[1]*r+tan[1]*t)
@@ -548,12 +557,13 @@ for i,(e,conn) in enumerate(zip(LAYOUT['engines'],LAYOUT['connectors'])):
 
 photonic_die(RD['DX'],RD['DY'],RD['DZ'],RD['s'],math.pi,'ring',True)
 
-# ---- Broadcom-style: eight Mach-Zehnder tiles in four corner pods (a 51.2T Bailly-class package) ----
-# Broadcom's Hot Chips 2024 slides: the engines in four corner pods of two around the switch die (slide 7), each a
+# ---- Broadcom-style: eight Mach-Zehnder tiles, two to a side round the switch die (a 51.2T Bailly-class package) ----
+# Broadcom's Hot Chips 2024 slides: the engines two off each edge of the switch die, facing it (slides 7 and 12), each a
 # photonic die flip-chipped on a fan-out layer that embeds the 7 nm electronic die in mold compound, with through-mold
 # vias beside it (slide 13, "SiPh PIC + 7nm CMOS EIC + FOWLP"). Each tile: that stack, its photonic die's face painted
 # at runtime with the same layout the detail models in 3D, a fiber connector (BFC) at its outer end; package traces
-# from the switch chip's SerDes edge to its inner end; two ribbons of 16 data fibers and two laser fibers.
+# from the switch chip's SerDes edge to its inner end; one fiber cable to its 16 duplex LC ports on the front panel,
+# where its 16 fiber pairs fan out (slide 7's cable assembly), and two laser fibers.
 ST=BL['stack']; FO0,FO1=ST['fo']; PIC0,PIC1=ST['pic']
 MY=(PIC0+PIC1)/2; EICY=(FO0+FO1)/2   # the photonic die's center on the fan-out layer; the embedded electronic die's
 def mzm_tile(cx,cy,cz,scale,angle,exploded):
@@ -569,8 +579,9 @@ def mzm_tile(cx,cy,cz,scale,angle,exploded):
         mx0=ex+ew/2+.004; box('Fan-out mold compound',w((mx0+pw/2)/2,ey,0),(pw/2-mx0,FO1-FO0,pd),moldMat,role,0,angle)
         for zz in [-(pd/2-.002),pd/2-.002]: box('Fan-out mold compound',w(ex,ey,zz),(ew,FO1-FO0,.004),moldMat,role,0,angle)
         # the fiber connector at the outer end, its latch on top
-        box('Fiber connector',w(pw/2+.3,.09,0),(.6,BL['connH'],pd),bfc,role,.03,angle)
-        box('Connector latch',w(pw/2+.3,.09+BL['connH']/2+.02,0),(.3,.04,pd*.5),black,role,.012,angle)
+        cl=BL['conn'][1]-BL['conn'][0]                                  # its length along the tile (side-geometry.js BAILLY.conn)
+        box('Fiber connector',w(pw/2+cl/2,.09,0),(cl,BL['connH'],pd),bfc,role,.03,angle)
+        box('Connector latch',w(pw/2+cl/2,.09+BL['connH']/2+.02,0),(cl/2,.04,pd*.5),black,role,.012,angle)
         return
     # All 64 lanes each way, at the lane pitch: thin waveguides (radius r), electrodes and heaters just above them,
     # bond pads under the photonic die's electrodes and photodiodes and on the electronic die below, sized to the pitch.
@@ -637,9 +648,10 @@ for i,(e,tap) in enumerate(zip(BL['tiles'],BL['taps'])):
         flat_trace(tuple(asic),tuple(entry),MZM_SUB[1]+.001,.025,'CPO_MZM_CONDUCTORS')
         flat_trace(tuple(entry),tuple(land),MZM_SUB[1]+.001,.025,'CPO_MZM_CONDUCTORS')
     routes=BL['fiberRoutes'][i]
-    ribbon('Tile tx ribbon',routes['tx'],ribbonTx,'CPO_MZM_FIBERS',half=.21)
-    ribbon('Tile rx ribbon',routes['rx'],ribbonRx,'CPO_MZM_FIBERS',half=.21)
-    for points in routes['cw']:tube('Tile cw fiber',round_corners(points,keep_cw,.4),.008,fiberCw,'CPO_MZM_FIBERS')
+    for points in routes['cable']:tube('Tile fiber cable',round_corners(points,radius=BL['cableBend'],steps=10),BL['cableR'],jacket,'CPO_MZM_FIBERS',10)
+    for points in routes['fan']:tube('Tile fan-out fiber',points,.02,jacket,'CPO_MZM_FIBERS',5)   # already a sampled curve
+    # beside the tile's cable, so bent as the cable is (side-geometry.js baillyFiberRoutes)
+    for points in routes['cw']:tube('Tile cw fiber',round_corners(points,radius=BL['cableBend'],steps=10),.008,fiberCw,'CPO_MZM_FIBERS')
 # the exploded tile, drawn at the detail scale (BAILLY.detail), on its own backing
 DT=BL['detail']
 box('Detail die backing',(DT['DX'],DT['DY']+DT['EY']-.155,DT['DZ']),(DIE['mzm']['L']*DT['s']+.15,.15,DIE['mzm']['W']*DT['s']+.12),ceramic,'CPO_MZM_DETAIL',.04)
@@ -652,7 +664,7 @@ for k in range(15):
     box('Heat sink fin',(0,4.75,-4.2+k*.6),(9.0,.95,.05),sinkFin,'CPO_MZM_HEATSINK',0)
 for x,m in [(-1.4,blue),(1.4,red)]:cylinder('Coolant pipe',(x,5.5,-4.2),.28,2.6,m,'CPO_COLDPLATE')
 
-# The ring design's capacitors, underfill fillet, ribbon ferrules and laser modules (carried from the film build).
+# The ring design's capacitors, underfill fillet and laser modules (carried from the film build), and its front panel.
 exec((HERE/'cpo-film-parts.py').read_text(encoding='utf-8'))
 exec((HERE/'cpo-mzm-parts.py').read_text(encoding='utf-8'))
 
@@ -676,13 +688,14 @@ for parent in groups.values():
         bpy.context.object.name=parent.name+'__'+matname
 root=group('IFX_CPO_HARDWARE')
 for o in groups.values():o.parent=root
-root['ifx']=json.dumps({'version':7,'units':'m','coordinates':'gltf-root-rest','representative':True,
+root['ifx']=json.dumps({'version':8,'units':'m','coordinates':'gltf-root-rest','representative':True,
     'engineCount':len(LAYOUT['engines']),'subassemblyCount':len(LAYOUT['subassemblies']),
     'asicSubstrateCm':[2*SUBX,.1,2*SUBZ], 'asicDieCm':{k:[2*v[0],.1,2*v[1]] for k,v in DIES.items()}, 'socketInterposers':len(LAYOUT['subassemblies']), 'osaRectsCm':RP['osaRects'],
     'elsCount':len(RP['elsZ']), 'baillyLaserModules':len(BL['plsZ'])*len(BL['pls']['rows']), 'baillyCaps':len(BL['caps']), 'baillyStackCm':BL['stack'], 'ringDetailScale':RD['s'],
     'enginesCm':[[e['x'],1.65,e['z']] for e in LAYOUT['engines']],
     'scope':'all static physical geometry; runtime owns animated overlays, labels and selection guides',
-    'physicalMeshes':'Blender authored', 'fiberRoutesCm':LAYOUT['fiberRoutes'], 'detailRingCount':8,'engineVariants':VARIANTS,'variantGroups':VIEW_GROUPS,'coolingGroups':{'ring':'CPO_COLDPLATE','mzm':'CPO_MZM_HEATSINK'},'baillyTiles':len(BL['tiles']),'baillyFiberRoutesCm':BL['fiberRoutes'],'txFibersPerEngine':8,'rxFibersPerEngine':8,'laserFibersPerEngine':2})
+    'physicalMeshes':'Blender authored', 'fiberRoutesCm':LAYOUT['fiberRoutes'], 'detailRingCount':8,'engineVariants':VARIANTS,'variantGroups':VIEW_GROUPS,'coolingGroups':{'ring':'CPO_COLDPLATE','mzm':'CPO_MZM_HEATSINK'},'baillyTiles':len(BL['tiles']),'baillyFiberRoutesCm':BL['fiberRoutes'],'txFibersPerEngine':8,'rxFibersPerEngine':8,'laserFibersPerEngine':2,
+    'fiberCablesPerEngine':1,'mpoPorts':2*len(RP['mpoCells']),'lcPorts':sum(len(p) for p in BL['lcPorts'])})
 out=ROOT/'public/models/cpo-hardware.glb'; out.parent.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(HERE/'cpo-hardware.blend'))
 bpy.ops.export_scene.gltf(filepath=str(out),export_format='GLB',export_extras=True,export_yup=True,export_cameras=False,export_lights=False)

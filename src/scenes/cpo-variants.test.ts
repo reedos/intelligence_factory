@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from './gltf-loader.js';
-import { CPO_VARIANTS, CPO_RING, CPO_MZM, CPO_EIC, CPO_DIE, BAILLY, BAILLY_STACK, BAILLY_CAPS, PLS, RING_DETAIL, cpoBlocks, cpoVariantLayout, engineLayout, baillyLayout, eicBox, asicTap, baillyAsicTap } from './side-geometry.js';
+import { CPO_VARIANTS, CPO_RING, CPO_MZM, CPO_EIC, CPO_DIE, BAILLY, BAILLY_STACK, BAILLY_CAPS, BAILLY_LID, BAILLY_BUILDUP, PLS, RING_DETAIL, cpoBlocks, cpoVariantLayout, engineLayout, baillyLayout, eicBox, asicTap, baillyAsicTap } from './side-geometry.js';
 
 function canvasDocument() {
   return { createElement(tag: string) {
@@ -55,7 +55,7 @@ describe('CPO packages: authored hardware', () => {
     expect(layoutJson.variants).toEqual(JSON.parse(JSON.stringify(cpoVariantLayout())));
     expect(meta.engineVariants).toEqual(CPO_VARIANTS);
     expect(meta.variantGroups.ring).toEqual(expect.arrayContaining(['CPO_RING_ENGINES', 'CPO_RING_DETAIL', 'CPO_RING_PACKAGE', 'CPO_FIBERS', 'CPO_RETAINERS']));
-    expect(meta.variantGroups.mzm).toEqual(expect.arrayContaining(['CPO_MZM_ENGINES', 'CPO_MZM_DETAIL', 'CPO_MZM_PACKAGE', 'CPO_MZM_FIBERS']));
+    expect(meta.variantGroups.mzm).toEqual(expect.arrayContaining(['CPO_MZM_ENGINES', 'CPO_MZM_DETAIL', 'CPO_MZM_PACKAGE', 'CPO_MZM_FIBERS', 'CPO_MZM_LID']));
     expect(meta.coolingGroups).toEqual({ ring: 'CPO_COLDPLATE', mzm: 'CPO_MZM_HEATSINK' });
     expect(meta.baillyTiles).toBe(8); expect(meta.engineCount).toBe(18);
   });
@@ -65,10 +65,13 @@ describe('CPO packages: authored hardware', () => {
     for (const k of CPO_VARIANTS) for (const g of b.variant.groups[k]) expect(g.visible, `${g.name} in the ${kind} view`).toBe(k === kind);
     const names = matNames(b.scene), ring = kind === 'ring';
     for (const n of ['Electronic die face', 'Ring modulator rim', 'Socket interposer', 'Switch ASIC substrate', 'Micro-lens array', 'Fiber array lid glass']) expect(names.has(n), n).toBe(ring);
-    for (const n of ['MZM electronic die face', 'MZM photonic die face', 'Mach-Zehnder arm', 'Mach-Zehnder electrode', 'Wavelength multiplexer', 'Fiber connector body', 'Organic build-up layers', 'Fan-out mold compound']) expect(names.has(n), n).toBe(!ring);
+    for (const n of ['MZM electronic die face', 'MZM photonic die face', 'Mach-Zehnder arm', 'Mach-Zehnder electrode', 'Wavelength multiplexer', 'Organic build-up layers', 'Fan-out mold compound']) expect(names.has(n), n).toBe(!ring);
     // no shared silicon interposer under the NVIDIA-style package any more (hardware audit, 10/30/2026)
     expect(names.has('Silicon interposer')).toBe(false);
-    for (const n of ['Switch ASIC silicon', 'Laser module anodized body', 'Transmit ribbon']) expect(names.has(n), n).toBe(true);
+    // both run every engine's fibers to front-panel ports in a jacketed cable under clamps (12/13/2026); only the
+    // NVIDIA-style package has ribbons from its engines to a connector at the subassembly's edge first
+    for (const n of ['Switch ASIC silicon', 'Laser module anodized body', 'Fiber cable jacket', 'Fiber cable clamp', 'Fiber connector body', 'Fiber port adapter', 'Laser cage frame']) expect(names.has(n), n).toBe(true);
+    expect(names.has('Transmit ribbon'), 'Transmit ribbon').toBe(ring);
     // heat: the cold plate for the NVIDIA-style package, the heat sink for the Broadcom-style one
     const opts = options('heat'), h = authored.build(opts); h.variant.set(kind); h.update(1, 1 / 60);
     expect(shown(h.scene.getObjectByName('CPO_COLDPLATE'))).toBe(ring);
@@ -113,6 +116,33 @@ describe('CPO packages: authored hardware', () => {
     const again = authored.build(options());
     expect(mat(again.variant.groups.ring.find((g: THREE.Object3D) => g.name === 'CPO_RING_DETAIL'), 'Detail electronic die face').map).toBeTruthy();
   });
+  // 12/13/2026, evening (Reed: "Can we make the light engines look more like real silicon? The ones that are surrounding
+  // the switch. The standalone one for closeup we can maintain the look that shows it's constituent components")
+  it('mzm: the packaged tiles show a bare silicon back, the same as the ring view’s engines; the lifted-out tile keeps its drawn faces', () => {
+    const b = authored.build(options());
+    const group = (name: string) => b.variant.groups.mzm.find((g: THREE.Object3D) => g.name === name);
+    const mat = (root: THREE.Object3D, name: string) => meshes(root).map(m => m.material as THREE.MeshStandardMaterial).find(m => m.name === name)!;
+    const ring = mat(b.variant.groups.ring.find((g: THREE.Object3D) => g.name === 'CPO_RING_ENGINES'), 'Electronic die face');
+    for (const name of ['MZM photonic die face', 'MZM electronic die face']) {
+      const back = mat(group('CPO_MZM_ENGINES'), name);
+      expect(back.map, name).toBeNull(); expect(back.bumpMap, name).toBeNull();
+      expect(back.metalness).toBe(1); expect(back.roughness).toBeCloseTo(.3);
+      expect(back.color.getHex()).toBe(ring.color.getHex());
+    }
+    expect(mat(group('CPO_MZM_DETAIL'), 'Detail MZM electronic die face').map).toBeTruthy();
+    expect(meshes(group('CPO_MZM_DETAIL')).some(m => (m.material as THREE.Material).name === 'Mach-Zehnder electrode')).toBe(true);
+  });
+  it('mzm: each packaged tile’s lanes stay under its bare back, deeper than the film style lifts a path', () => {
+    const b = authored.build(options()); b.variant.set('mzm'); b.update(1, 1 / 60); b.scene.updateMatrixWorld(true);
+    const faces = meshes(b.variant.groups.mzm.find((g: THREE.Object3D) => g.name === 'CPO_MZM_ENGINES')).filter(m => (m.material as THREE.Material).name === 'MZM photonic die face');
+    const top = Math.min(...faces.map(m => new THREE.Box3().setFromObject(m).max.y));
+    const buses = b.dataFlows.filter((f: any) => f.lanePaths && shown(f.group));
+    expect(buses).toHaveLength(2 * 8);
+    for (const f of buses) for (const lane of f.lanePaths) {
+      const a = lane.getPoint(0), z = lane.getPoint(1), end = a.y > z.y ? a : z;
+      expect(top - end.y).toBeGreaterThan(Math.max(.09, 1.5 * (f.filmLift?.() ?? 0)));
+    }
+  });
   // With the picture gone, each lane's tip and its pulses showed on the plain die back as stray marks: the lanes ended
   // on the chip's top face, where a drawn cell used to meet them. They end under the chip now, deeper than the film
   // style's lift draws a path nearer the camera (flow-film.js).
@@ -137,6 +167,47 @@ describe('CPO packages: authored hardware', () => {
   // are sitting upon, everything seems like its floating in air. and also the asymmetry of how the light engines are
   // mounted seems really off"). Before: the build-up layers a sheet 3.6 mm above the substrate, the lanes on the
   // substrate under it, and the sixteen laser modules in the air beside the board.
+  // 12/13/2026 (Reed, with Broadcom's photo of the TH5-Bailly package: "Can you package it closer and with a cover like
+  // the th5 looks?"): the Broadcom-style package has a lid of its own, and Open package lifts whichever lid is shown.
+  it('Open package lifts the shown design’s lid: NVIDIA’s subassembly lids, Broadcom’s nickel lid with a clear cover over each side’s engines', () => {
+    const b = authored.build(options()), p = b.presentation;
+    expect(p).toMatchObject({ startClosed: true, toggle: true, label: 'package', openOnPick: false });
+    const lid: Record<string, THREE.Object3D> = { ring: b.scene.getObjectByName('CPO_OSA_LIDS'), mzm: b.scene.getObjectByName('CPO_MZM_LID') };
+    for (const kind of CPO_VARIANTS) {
+      b.variant.set(kind);
+      p.setExplode(0, { immediate: true }); b.update(1, 1 / 60);
+      for (const k of CPO_VARIANTS) expect(meshes(lid[k]).some(shown), `${k} lid, ${kind} package shut`).toBe(k === kind);
+      p.setExplode(1, { immediate: true }); b.update(2, 1 / 60);
+      for (const k of CPO_VARIANTS) expect(meshes(lid[k]).some(shown), `${k} lid, ${kind} package open`).toBe(false);
+    }
+    b.variant.set('mzm'); p.setExplode(0, { immediate: true }); b.update(3, 1 / 60); b.scene.updateMatrixWorld(true);
+    const part = (name: string) => { const found = meshes(lid.mzm).filter(m => (m.material as THREE.Material).name === name); expect(found, name).toHaveLength(1); return found[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>; };
+    const nickel = part('Package lid nickel'), rim = part('Engine cover frosted rim') as unknown as THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>, pane = part('Engine cover clear pane');
+    // shut, the plate is solid metal and each cover is clear acrylic (since the evening of 12/13/2026: Reed, "these covers
+    // don't look good at all"): its frosted body passes light, blurred, and still reads as a solid; its polished window
+    // adds only a reflection over what lies under it, so it hides nothing and writes no depth
+    expect(nickel.material.transparent).toBe(false); expect(nickel.material.opacity).toBe(1); expect(nickel.material.metalness).toBeGreaterThan(.5);
+    expect(rim.material.isMeshPhysicalMaterial).toBe(true); expect(rim.material.transmission).toBeGreaterThan(.5); expect(rim.material.roughness).toBeGreaterThan(.2);
+    expect(rim.material.transparent).toBe(false); expect(rim.material.depthWrite).toBe(true); expect(rim.material.metalness).toBe(0);
+    expect(pane.material.transparent).toBe(true); expect(pane.material.depthWrite).toBe(false); expect(pane.material.blending).toBe(THREE.AdditiveBlending);
+    expect(pane.material.color.getHex()).toBe(0); expect(pane.material.side).toBe(THREE.FrontSide);
+    // the plate stands on the build-up block, a little inside its edge; the covers hang out past both and stand a little proud
+    const { half, y, cover, window } = BAILLY_LID, plate = new THREE.Box3().setFromObject(nickel), covers = new THREE.Box3().setFromObject(rim);
+    expect(plate.min.y).toBeCloseTo(y[0], 2); expect(plate.max.y).toBeCloseTo(y[1], 2);
+    for (const v of [plate.max.x, -plate.min.x, plate.max.z, -plate.min.z]) expect(v).toBeCloseTo(half, 2);
+    for (const v of [covers.max.x, -covers.min.x, covers.max.z, -covers.min.z]) expect(v).toBeCloseTo(cover.r[1], 2);
+    expect(covers.max.y).toBeCloseTo(cover.top, 2); expect(cover.r[1]).toBeGreaterThan(BAILLY_BUILDUP);
+    // straight down: nothing of the lid over the die, only a cover's pane over a tile, nickel over a lobe and the window's frame
+    const under = (x: number, z: number) => new Set(new THREE.Raycaster(new THREE.Vector3(x, 9, z), new THREE.Vector3(0, -1, 0)).intersectObjects(meshes(lid.mzm)).map(h => ((h.object as THREE.Mesh).material as THREE.Material).name));
+    expect(under(0, 0).size).toBe(0); expect(under(window - .25, window - .25).size).toBe(0);
+    for (const t of baillyLayout()) expect([...under(t.x, t.z)], `over tile at ${t.x}, ${t.z}`).toEqual(['Engine cover clear pane']);
+    expect([...under(BAILLY_LID.bay.half + .3, BAILLY_LID.bay.half + .3)]).toEqual(['Package lid nickel']);
+    expect([...under((window + BAILLY_LID.bay.r) / 2, 0)]).toEqual(['Package lid nickel']);
+    // Open package: every lid mesh hidden, the group lifted 1.6 cm
+    const shutY = new THREE.Box3().setFromObject(nickel).max.y;
+    p.setExplode(1, { immediate: true }); b.update(4, 1 / 60); b.scene.updateMatrixWorld(true);
+    expect(new THREE.Box3().setFromObject(nickel).max.y - shutY).toBeCloseTo(1.6, 2);
+  });
   it('mzm: nothing floats: build-up layers on the substrate, die, tiles, lanes and capacitors on them, laser modules in a cage on the board', () => {
     const b = authored.build(options()); b.variant.set('mzm'); b.update(1, 1 / 60); b.scene.updateMatrixWorld(true);
     const box = (name: string) => { const o = b.scene.getObjectByName(name); expect(o, name).toBeDefined(); expect(shown(o), name).toBe(true); return new THREE.Box3().setFromObject(o); };

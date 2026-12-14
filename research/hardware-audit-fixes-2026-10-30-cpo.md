@@ -111,3 +111,52 @@ views (`today`, `next`) are fitted boxes over the package and its modules. Each 
   shared-interposer test replaced by one for the substrate and six sockets); `site-peer-ribbons.test.ts` (laser fiber
   end at the fiber block).
 - Before and after pictures: `if_unreal/Docs/audit/shots/cpo/{before,after}/` (same file names).
+
+## Correction, 12/13/2026: row 10 (B5) was a misreading
+
+Row 10 above moved the Broadcom-style engines into four corner pods. That was wrong. Slide 7's package photo is
+taken corner-on, so its four clear covers stand at the corners of the picture, but the lid's mounting holes are the
+ones at the package's corners; each cover lies off an edge of the die window, over two engines that face the die.
+Slide 12's system photo shows the same thing from above: the covers form a plus round the die.
+
+Reed caught it on 12/13/2026 ("The structure of the light engines oriented around the switch ASIC for MZM style
+does not make any sense"), with two Broadcom photos. Drawn since then:
+
+- Eight engines, two off each edge of the switch die, each facing it (`side-geometry.js` `BAILLY`, `baillyTiles`).
+  The package traces run straight from the die's facing edge to each tile.
+- The package's lid after Broadcom's TH5-Bailly photo: a nickel-plated plate with a window over the die, a mounting
+  lobe to each corner and a clear cover over each side's two engines (`BAILLY_LID`, `cpo-mzm-parts.py`). The outline
+  is Broadcom's; sizes, screws and finish are representative, and no maker's mark or code is drawn.
+- Every engine's fibers go somewhere: one cable from its connector, out through its cover's outer wall, along the
+  substrate rim under clamps and over the laser cage to its block of 16 duplex LC ports at the front panel. Its two
+  laser fibers ride beside that cable from its two laser modules into the same connector. Before, the ribbons on
+  the side away from the front panel ended in mid-air. The routes, clamps and port allocation are representative.
+- The NVIDIA-style package got the same treatment on the same day: each engine's ribbons end at a connector on its
+  subassembly, and one thin cable runs from there in a flat clamped bundle to two MPO ports under the laser modules,
+  which now lie on a deck over the cables (36 of the switch's 144 ports drawn).
+
+Two more fixes the same evening, after Reed looked at the stills:
+
+- "Why are they going to the corners of the die? Makes no sense." Each tile's bus of package traces had been squeezed
+  to a third of its width and pulled to a point 0.2 cm from the die's corner, because the taps were still spread for
+  tiles that stood past the corners. Each bus now leaves the die edge straight across from its tile, at full width
+  (`baillyLayout` sets `tMax` so `tapOn` keeps each tile's own offset; `side-geometry.test.ts` checks it).
+- "These covers don't look good at all." The covers were thin milky walls round an all but invisible pane and read as
+  plastic tubs. Each is now one block of acrylic hollowed out underneath: frosted walls and a frosted border round a
+  clear window in its top plate (`cover_body` in `cpo-mzm-parts.py`), drawn on desktop with a material that passes
+  light (three.js transmission), so what stands behind a wall shows blurred through it. Phones keep the flat look.
+
+And two more after that:
+
+- "Can we make the light engines look more like real silicon? The ones that are surrounding the switch. The standalone
+  one for closeup we can maintain the look that shows it's constituent components." The eight packaged tiles now show
+  the photonic die's bare silicon back (it is flip-chipped face down), with the same values the NVIDIA-style engines
+  took earlier that day: polished silicon's reflectance at 650 / 550 / 450 nm, metal 1, roughness 0.3, no picture
+  (`side-cpo-blender.js` `DIE_BACKS`). The lifted-out tile keeps its drawn circuits.
+- "The fibers coming from the light engines also appear to be directly passing through the metal?" They ran through
+  the cover's solid wall. Each cover's outer wall now has a slot for each tile's cable and its two laser fibers, open
+  at the bottom with a round top (`BAILLY_LID.cover.slot`, cut in `cpo-mzm-parts.py`); a test checks that the cable
+  and fibers clear it. The slots' size is representative. The NVIDIA-style ribbons pass under each lid's thin outer
+  bar, as NVIDIA's package photo shows, and were left as they are.
+
+Not drawn: Broadcom's later TH6-Davisson package.

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { engineLayout, asicTap, baillyAsicTap, edgeConnOf, elsOf, ELS_LANES, ASIC_HALF, ASIC_SUB, ASIC_DIE, OSA_GAP, halfOut, halfAlong, OSA, SUBS, osaRect, COPPER_HEADS, COPPER_LANES, copperLaneX, throughChip, copperChip, PAIR_HALF, cpoFiberRoutes, baillyLayout, baillyFiberRoutes, BAILLY, CPO_DIE, PLS, PLS_Z, CPO_MZM, CPO_EIC, FIBER_EXIT, engineTraceLandings, landingWorld, frameToLocal, eicBox, tileEntry, ringEntry, engineBusWidth, engineBusPoint, engineEntryRadius, BAILLY_STACK, BAILLY_CAPS } from './side-geometry.js';
+import { engineLayout, asicTap, baillyAsicTap, edgeConnOf, elsOf, ELS_LANES, ASIC_HALF, ASIC_SUB, ASIC_DIE, OSA_GAP, halfOut, halfAlong, OSA, SUBS, osaRect, COPPER_HEADS, COPPER_LANES, copperLaneX, throughChip, copperChip, PAIR_HALF, cpoFiberRoutes, baillyLayout, baillyFiberRoutes, BAILLY, CPO_DIE, PLS, PLS_Z, CPO_MZM, CPO_EIC, FIBER_EXIT, engineTraceLandings, landingWorld, frameToLocal, eicBox, tileEntry, ringEntry, engineBusWidth, engineBusPoint, engineEntryRadius, BAILLY_STACK, BAILLY_CAPS, BAILLY_BUILDUP, BAILLY_LID, ringPorts, mpoPorts, mpoZ, MPO, LC, LC_Y, lcPorts, CABLE_R, CABLE_BEND, ELS, ELS_DECK, ringClamps, PLS_CAGE, BAILLY_CLAMPS } from './side-geometry.js';
+import { roundCorners } from './side-cpo-routes.js';
 
 // Codex's optics review, 09/28: floating-point side vectors sent 12 of 18 ASIC taps outside the chip and 15 of 18
 // connectors off the package edge; four laser modules fed more lanes than one can; an AEC pair missed its retimer.
@@ -25,6 +26,20 @@ function segmentDistance(p: number[], q: number[], r: number[], s: number[]) {
   }
   return Math.hypot(...w.map((n, i) => n + t * u[i] - h * v[i]));
 }
+// sampled every 0.02 cm along the curve as drawn: a point comes no nearer a solid than the jacket's radius
+const clear = (points: number[][], radius: number, solids: [string, number[], number[]][], who: string) => {
+  const curve = roundCorners(points, undefined, CABLE_BEND, 10);
+  for (let k = 1; k < curve.length; k++) {
+    const a = curve[k - 1], b = curve[k], n = Math.ceil(Math.hypot(...b.map((v: number, j: number) => v - a[j])) / .02);
+    for (let q = 0; q <= n; q++) {
+      const p = a.map((v: number, j: number) => v + (b[j] - v) * q / n);
+      for (const [what, lo, hi] of solids) {
+        const d = Math.hypot(...p.map((v: number, j: number) => Math.max(lo[j] - v, 0, v - hi[j])));
+        if (d < radius - 1e-6) throw new Error(`${who} in the ${what} at ${p.map((v: number) => v.toFixed(2))}`);
+      }
+    }
+  }
+};
 describe('CPO package geometry', () => {
   it('has 18 engines, three per subassembly', () => expect(engines.length).toBe(18));
   // Hardware audit, 10/30/2026: NVIDIA's package photo and Hot Chips 2025 render show the six subassemblies in a
@@ -90,22 +105,71 @@ describe('CPO package geometry', () => {
     for (const [els, n] of lanes) expect(n, `laser module ${els}`).toBeLessThanOrEqual(ELS_LANES);
     expect([...lanes.values()].reduce((a, b) => a + b, 0)).toBe(144);
   });
-  it('data exits do not terminate on or turn along the laser perimeter', () => {
+  // 12/13/2026 (Reed: "tons of light engines in both topologies that are effectively routing to nothing"): until then
+  // the data ribbons ended in a loose connector beside the package.
+  it('each engine’s data ribbons end in its connector at the package edge, and one cable takes them on to its own two front-panel ports', () => {
+    const ports = ringPorts(engines);
+    expect(new Set(ports.map(p => `${p.row}/${p.col}`)).size).toBe(18);                 // a twin cell each, none shared
+    expect(ports.length * 2 * 4).toBe(144);                                             // NVIDIA: 144 MPO ports over the switch's four packages
     for (const [i, e] of engines.entries()) {
-      const routes = cpoFiberRoutes(e, i);
-      expect(routes.tx).toHaveLength(8); expect(routes.rx).toHaveLength(8); expect(routes.cw).toHaveLength(2);
+      const routes = cpoFiberRoutes(e, i), [cx, cz] = edgeConnOf(e, SUB);
+      expect(routes.tx).toHaveLength(8); expect(routes.rx).toHaveLength(8); expect(routes.cw).toHaveLength(2); expect(routes.cable).toHaveLength(1);
       for (const points of [...routes.tx, ...routes.rx]) {
         const radii = points.map(p => p[0] * e.out[0] + p[2] * e.out[1]);
         for (let k = 1; k < radii.length; k++) expect(radii[k]).toBeGreaterThan(radii[k-1]);
-        expect(radii.at(-1)).toBeGreaterThan(7);
-        expect(points.at(-1)![1]).toBeGreaterThan(2); // above the lower laser corridor
+        expect(radii.at(-1)).toBeCloseTo(SUB / 2 + 0.2, 9);                             // in the connector at the package edge
+        expect(Math.abs(points.at(-1)![0] * e.tan[0] + points.at(-1)![2] * e.tan[1] - e.t)).toBeLessThan(.25);   // inside its width
       }
+      const cable = routes.cable[0], port = ports[i];
+      expect(cable[0][0]).toBeCloseTo(cx, 9); expect(cable[0][2]).toBeCloseTo(cz, 9);   // the cable starts in that connector
+      const [portA, portB] = mpoPorts(port), end = cable.at(-1)!;
+      expect(portA[0]).toBe(MPO.back); expect(portB[2] - portA[2]).toBeCloseTo(2 * MPO.port, 9);
+      expect(portA[1]).toBe(MPO.rows[port.row]); expect((portA[2] + portB[2]) / 2).toBeCloseTo(mpoZ(port.col), 9);
+      // and ends behind its own cell, at that cell's height, between its two ports
+      expect(end[0]).toBe(MPO.plug); expect(end[1]).toBe(MPO.rows[port.row]);
+      expect(end[2]).toBeGreaterThan(portA[2]); expect(end[2]).toBeLessThan(portB[2]);
+      // under the laser modules' deck all the way (NVIDIA's panel has the ports under the modules): nothing is draped
+      // over a laser module (the first drawing, 12/13/2026: Reed, "That looks even worse")
+      for (const p of cable) expect(p[1]).toBeLessThan(ELS.y - ELS.h / 2 - ELS_DECK.thick - CABLE_R.ring - .05);
       for (const points of routes.cw) {
         expect(points[0][0]).toBe(7.24); // assigned ELS optical aperture
         expect(points.at(-1)![0] * e.out[0] + points.at(-1)![2] * e.out[1]).toBeCloseTo(e.r + FIBER_EXIT);   // into the engine's fiber block
         for (const p of points.slice(1,-3)) expect(p[1]).toBeLessThan(1.2);
       }
     }
+    // the cells stand apart, in two rows under the laser bays and over the board; the panel is the laser modules' own
+    expect(MPO.pitch).toBeGreaterThan(MPO.cellW); expect(MPO.rows[1] - MPO.rows[0]).toBeGreaterThan(MPO.cellH);
+    expect(MPO.rows[1] + MPO.cellH / 2).toBeLessThan(ELS.y - ELS.h / 2 - ELS_DECK.thick);
+    expect(MPO.rows[0] - MPO.cellH / 2).toBeGreaterThan(.2);
+    expect(MPO.x).toBe(ELS.panel);
+  });
+  it('no two cables cross on the way to the panel: they take the cells in the order they arrive across it', () => {
+    const ports = ringPorts(engines), cables = engines.map((e, i) => cpoFiberRoutes(e, i).cable[0]);
+    const order = ports.map((p, i) => [p.n, i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i);
+    expect(order.map(i => ports[i].n)).toEqual([...Array(18).keys()]);
+    for (let k = 1; k < order.length; k++) {
+      const a = cables[order[k - 1]], b = cables[order[k]];
+      expect(b.at(-3)![2]).toBeGreaterThan(a.at(-3)![2]);     // where they turn in under the deck
+      expect(b.at(-1)![2]).toBeGreaterThan(a.at(-1)![2]);     // and where they end
+    }
+    // two to a column, the lower row first
+    for (const p of ports) { expect(p.col).toBe(p.n >> 1); expect(p.row).toBe(p.n & 1); }
+  });
+  it('the cables pass clear of the laser deck, its posts and risers, the clamps’ posts, the package and the board', () => {
+    const under = ELS.y - ELS.h / 2 - ELS_DECK.thick, [rx, rz] = ELS_DECK.riser.map(v => v / 2);
+    const solids: [string, number[], number[]][] = [
+      ['laser deck', [ELS_DECK.x[0], under, -ELS_DECK.half], [ELS_DECK.x[1], 9, ELS_DECK.half]],
+      ['package substrate', [-SUB / 2, 0, -SUB / 2], [SUB / 2, 1.04, SUB / 2]],
+      ['board', [-6.8, -1, -6.8], [ELS.panel + .1, .074, 6.8]],
+      ...ELS_DECK.posts.map(([x, z]): [string, number[], number[]] => ['deck post', [x - .04, 0, z - .04], [x + .04, under, z + .04]]),
+      ...ELS_DECK.risers.map(([x, z]): [string, number[], number[]] => ['power riser', [x - rx, 0, z - rz], [x + rx, under, z + rz]]),
+      ...ringClamps().map(([x, s]): [string, number[], number[]] => ['clamp post', [x - .035, 0, s * (ELS_DECK.half - .045) - .035], [x + .035, 1.1, s * (ELS_DECK.half - .045) + .035]]),
+    ];
+    expect(ELS_DECK.posts).toHaveLength(12); expect(ELS_DECK.risers).toHaveLength(5);
+    engines.forEach((e, i) => clear(cpoFiberRoutes(e, i).cable[0], CABLE_R.ring, solids, `engine ${i}'s cable`));
+    // each riser stands under its own module; each clamp spans the lanes that pass it
+    ELS_DECK.risers.forEach(([x, z], i) => { expect(x).toBeGreaterThan(ELS.x0); expect(Math.abs(z - (i - 2) * ELS.pitch)).toBeLessThan(ELS.w / 2 - rz); });
+    for (const [, , r0, r1] of ringClamps()) { expect(r1).toBeGreaterThanOrEqual(r0); expect(r1 + CABLE_R.ring).toBeLessThan(ELS_DECK.half - .08); }
   });
   it('laser feeds never share a segment, which would read as a bus', () => {
     const segments = new Set<string>();
@@ -125,13 +189,17 @@ describe('CPO package geometry', () => {
   it('every distinct physical fiber has clearance along its entire route', () => {
     // These radii match side-cpo.js and build-cpo.py. Test CW against CW and
     // data, and data against data: no exception for fibers from one engine.
+    // (and the cables, 12/13/2026, at their jackets' radius: against every fiber and every other cable)
+    const radius: Record<string, number> = { cw: .008, tx: .007, rx: .007, cable: CABLE_R.ring };
     const fibers = engines.flatMap((e, i) => Object.entries(cpoFiberRoutes(e, i))
       .flatMap(([kind, paths]) => paths.map((points, lane) => ({
-        name: `engine ${i} ${kind} ${lane}`, points, radius: kind === 'cw' ? .008 : .007,
+        name: `engine ${i} ${kind} ${lane}`, points, radius: radius[kind], kind, engine: i,
       }))));
     const violations: string[] = [];
     for (let i = 0; i < fibers.length; i++) for (let j = i + 1; j < fibers.length; j++) {
       const a = fibers[i], b = fibers[j], required = a.radius + b.radius;
+      // an engine's ribbons end where its own cable starts
+      if (a.engine === b.engine && [a.kind, b.kind].includes('cable') && [a.kind, b.kind].some(k => k === 'tx' || k === 'rx')) continue;
       for (let k = 1; k < a.points.length; k++) for (let l = 1; l < b.points.length; l++) {
         const distance = segmentDistance(a.points[k-1], a.points[k], b.points[l-1], b.points[l]);
         if (distance < required - 1e-6)
@@ -155,17 +223,24 @@ describe('Broadcom-style CPO package geometry', () => {
     }
     expect(BAILLY.detail.EY).toBeLessThan(-.5);                                          // the electronic die drawn below the photonic die
   });
-  // Broadcom's package photo (Hot Chips 2024 slide 7): eight engines in four corner pods of two.
-  it('has eight tiles in four corner pods of two, past the switch die’s corners, each tapping the die edge it faces', () => {
+  // Broadcom's package photo and its system photo (Hot Chips 2024 slides 7 and 12): two engines off each edge of the
+  // switch die, each facing it. (10/30 to 12/13/2026 the site drew four corner pods, a misreading of slide 7's
+  // corner-on photo; Reed, 12/13: the placement "does not make any sense".)
+  it('has eight tiles, two off each edge of the switch die, each facing that edge and tapping it', () => {
     expect(tiles).toHaveLength(8);
-    const pods = new Map<string, any[]>();
-    for (const t of tiles) { const k = `${Math.sign(t.x)},${Math.sign(t.z)}`; pods.set(k, [...(pods.get(k) || []), t]); }
-    expect(pods.size).toBe(4);
-    for (const pod of pods.values()) expect(pod).toHaveLength(2);
+    for (const side of [0, 1, 2, 3]) {
+      const mine = tiles.filter(t => t.side === side);
+      expect(mine).toHaveLength(2);
+      expect(mine[0].t).toBeCloseTo(-mine[1].t, 9);                                        // a pair, symmetric about the die's middle
+      expect(Math.abs(mine[0].t)).toBeGreaterThan(W / 2);                                  // side by side, not overlapping
+    }
     for (const t of tiles) {
-      expect(Math.abs(t.z) - W / 2).toBeGreaterThan(ASIC_HALF);                            // past the die's corner
+      expect(Math.abs(t.t) + W / 2).toBeLessThanOrEqual(ASIC_HALF + W / 2);                // in front of the die's edge, not past its corner
+      expect(Math.abs(t.t)).toBeLessThan(ASIC_HALF);
+      expect(t.rot).toBeCloseTo(t.side * Math.PI / 2, 9);                                  // its length along the way out from the die
       const tap = baillyAsicTap(t), [x, z] = tap, across = t.out[0] !== 0 ? x : z, along = t.out[0] !== 0 ? z : x;
       expect(Math.abs(across)).toBeCloseTo(ASIC_HALF, 9); expect(Math.abs(along)).toBeLessThanOrEqual(ASIC_HALF);
+      expect(Math.sign(across)).toBe(Math.sign(t.out[0] + t.out[1]));                      // the edge it faces
       expect(BAILLY.rIn).toBeGreaterThan(ASIC_HALF + .3);                                  // room for the package traces
       expect(BAILLY.conn[1]).toBeLessThan(SUB / 2);                                         // connector on the package
       expect(t.r + L / 2).toBeCloseTo(BAILLY.conn[0], 9);                                  // connector at the tile's outer end
@@ -174,9 +249,10 @@ describe('Broadcom-style CPO package geometry', () => {
     expect(PLS_Z.length * PLS.rows.length).toBe(16);
     expect(new Set(tiles.map(t => t.els)).size).toBe(8);
   });
-  it('tiles never overlap, the corner tiles of neighbouring sides included', () => {
-    const box = (t: any) => { const r0 = BAILLY.rIn, r1 = BAILLY.conn[1], c = [t.out[0] !== 0 ? [r0 * t.out[0], r1 * t.out[0]] : [t.t - W / 2, t.t + W / 2].map(v => v * t.tan[0]), t.out[1] !== 0 ? [r0 * t.out[1], r1 * t.out[1]] : [t.t - W / 2, t.t + W / 2].map(v => v * t.tan[1])];
-      return c.map(([a, b]) => [Math.min(a, b), Math.max(a, b)]); };
+  // a tile's footprint with its connector, as [[x0, x1], [z0, z1]]
+  const box = (t: any) => { const r0 = BAILLY.rIn, r1 = BAILLY.conn[1], c = [t.out[0] !== 0 ? [r0 * t.out[0], r1 * t.out[0]] : [t.t - W / 2, t.t + W / 2].map(v => v * t.tan[0]), t.out[1] !== 0 ? [r0 * t.out[1], r1 * t.out[1]] : [t.t - W / 2, t.t + W / 2].map(v => v * t.tan[1])];
+    return c.map(([a, b]) => [Math.min(a, b), Math.max(a, b)]); };
+  it('tiles never overlap, those of neighbouring sides included', () => {
     for (let i = 0; i < tiles.length; i++) for (let j = i + 1; j < tiles.length; j++) {
       const [ax, az] = box(tiles[i]), [bx, bz] = box(tiles[j]);
       expect(ax[1] <= bx[0] || bx[1] <= ax[0] || az[1] <= bz[0] || bz[1] <= az[0], `tiles ${i} and ${j}`).toBe(true);
@@ -193,13 +269,13 @@ describe('Broadcom-style CPO package geometry', () => {
     const rect = ([x, z, l, w, , along]: number[]): Rect => along ? [x - l / 2, z - w / 2, x + l / 2, z + w / 2] : [x - w / 2, z - l / 2, x + w / 2, z + l / 2];
     const apart = (a: Rect, b: Rect, gap: number) => a[2] + gap <= b[0] || b[2] + gap <= a[0] || a[3] + gap <= b[1] || b[3] + gap <= a[1];
     const caps = BAILLY_CAPS.map(rect);
-    expect(caps.length).toBeGreaterThan(100);
+    expect(caps).toHaveLength(80);                                                        // a row of ten at each end of each cover's bay
     const die: Rect = [-ASIC_DIE.mzm[0], -ASIC_DIE.mzm[1], ASIC_DIE.mzm[0], ASIC_DIE.mzm[1]];
-    const parts = tiles.map((t: any): Rect => { const a = t.out[0] * BAILLY.rIn, b = t.out[0] * BAILLY.conn[1]; return [Math.min(a, b), t.z - W / 2, Math.max(a, b), t.z + W / 2]; });
+    const parts = tiles.map((t: any): Rect => { const [x, z] = box(t); return [x[0], z[0], x[1], z[1]]; });
     const entryR = engineEntryRadius('mzm');
     const lanes = tiles.flatMap((t: any) => { const { scale } = engineBusWidth('mzm', tiles, t, baillyAsicTap); return engineTraceLandings('mzm').map(([px, py]: number[]) => engineBusPoint('mzm', t, t.r, px, py, scale, entryR, baillyAsicTap)); });
     caps.forEach((c, i) => {
-      for (const v of c) expect(Math.abs(v), `capacitor ${i} on the build-up layers`).toBeLessThan(4.3);
+      for (const v of c) expect(Math.abs(v), `capacitor ${i} on the build-up layers`).toBeLessThan(BAILLY_BUILDUP - .05);
       expect(apart(c, die, .15), `capacitor ${i} clear of the switch die and its underfill`).toBe(true);
       for (const [k, p] of parts.entries()) expect(apart(c, p, .08), `capacitor ${i} clear of tile ${k}`).toBe(true);
       for (let j = i + 1; j < caps.length; j++) expect(apart(c, caps[j], .03), `capacitors ${i} and ${j}`).toBe(true);
@@ -210,16 +286,153 @@ describe('Broadcom-style CPO package geometry', () => {
       }
     });
   });
-  it('every tile fiber has clearance along its entire route, and data leaves outward above the laser corridor', () => {
-    const fibers = tiles.flatMap((t, i) => Object.entries(baillyFiberRoutes(t, i)).flatMap(([kind, paths]) => paths.map((points, lane) => ({ name: `tile ${i} ${kind} ${lane}`, points, radius: kind === 'cw' ? .008 : .007, kind, t }))));
-    for (const f of fibers) if (f.kind !== 'cw') {
-      const radii = f.points.map(p => p[0] * f.t.out[0] + p[2] * f.t.out[1]);
-      for (let k = 1; k < radii.length; k++) expect(radii[k]).toBeGreaterThan(radii[k - 1]);
-      expect(f.points.at(-1)![1]).toBeGreaterThan(2);
-    } else expect(f.points[0][0]).toBe(7.24);
+  // 12/13/2026 (Reed: "tons of light engines in both topologies that are effectively routing to nothing"): until then
+  // each tile's two data ribbons ended in the air past the package.
+  it('every tile’s cable runs from its connector to its own block of ports, and its 16 pairs fan out to the block’s 16 adapters', () => {
+    for (const [i, t] of tiles.entries()) {
+      const { cable: [cable], fan, cw } = baillyFiberRoutes(t, i), ports = lcPorts(t);
+      const r0 = cable[0][0] * t.out[0] + cable[0][2] * t.out[1];
+      expect(r0).toBeGreaterThan(BAILLY.conn[0]); expect(r0).toBeLessThan(BAILLY.conn[1]);            // out of the tile's connector
+      expect(cable.at(-1)).toEqual([LC.fan, LC_Y, t.elsZ]);                                           // to the breakout behind its block
+      for (const p of cable) if (p[0] > PLS.x0) expect(p[1]).toBeGreaterThanOrEqual(PLS_CAGE.top + CABLE_R.mzm);   // on the laser cage's top or over it
+      expect(fan).toHaveLength(16); expect(ports).toHaveLength(16);
+      fan.forEach((leg, n) => { expect(leg[0]).toEqual([LC.fan, LC_Y, t.elsZ]); expect(leg.at(-1)).toEqual(ports[n]); });
+      for (const p of ports) { expect(p[0]).toBe(LC.back); expect(Math.abs(p[2] - t.elsZ)).toBeLessThan(LC.cols * LC.colPitch / 2); }
+      for (const points of cw) expect(points[0][0]).toBe(7.24);                                       // from its own laser modules' exits
+      expect(cw.map(points => points[0][1])).toEqual(PLS.rows);
+    }
+    // Broadcom: 128 duplex LC connectors for 128 ports of 400G FR4 (Bailly release), sixteen a tile, no two in one place
+    const all = tiles.flatMap(t => lcPorts(t));
+    expect(all).toHaveLength(128); expect(new Set(all.map(p => p.join())).size).toBe(128);
+    // a block stands over its tile's column of laser modules, inside that column and over the laser bays
+    expect((LC.cols - 1) * LC.colPitch + LC.w).toBeLessThan(PLS.pitch); expect(LC.rowPitch).toBeGreaterThan(LC.h); expect(LC.colPitch).toBeGreaterThan(LC.w);
+    expect(LC.rows * LC.cols).toBe(16);
+    expect(LC.y0 - LC.h / 2).toBeGreaterThan(PLS_CAGE.top + .2);
+    expect(LC.x).toBe(PLS.panel);
+  });
+  const CW_R = .008, SOCKET = [4.72, .26];                                              // a laser fiber's radius; the socket's corner clamps (side-geometry.js CPO_PACKAGE)
+  // what a tile's cable and laser fibers pass: the laser cage, the build-up block and the lid's lobes on it, the
+  // socket's corner clamps, the rim clamps' feet (cpo-mzm-parts.py: 0.1 outside the outer cables' jackets), the
+  // package substrate and the board
+  const mzmSolids = (): [string, number[], number[]][] => {
+    const B = BAILLY_BUILDUP, { half, bay, y } = BAILLY_LID, corners = [-1, 1].flatMap(sx => [-1, 1].map(sz => [sx, sz]));
+    const span = (a: number, b: number) => [Math.min(a, b), Math.max(a, b)];
+    return [
+      ['laser cage', [PLS.x0 + .12, 0, -(PLS_Z.at(-1)! + PLS.w / 2 + .12)], [PLS.panel - .1, PLS_CAGE.top, PLS_Z.at(-1)! + PLS.w / 2 + .12]],
+      ['build-up layers', [-B, BAILLY_STACK.sub[0], -B], [B, BAILLY_STACK.sub[1], B]],
+      ...corners.map(([sx, sz]): [string, number[], number[]] => { const x = span(sx * bay.half, sx * half), z = span(sz * bay.half, sz * half); return ['lid lobe', [x[0], y[0], z[0]], [x[1], y[1], z[1]]]; }),
+      ...corners.map(([sx, sz]): [string, number[], number[]] => ['socket clamp', [sx * SOCKET[0] - SOCKET[1], BAILLY_STACK.sub[0], sz * SOCKET[0] - SOCKET[1]], [sx * SOCKET[0] + SOCKET[1], 1.2, sz * SOCKET[0] + SOCKET[1]]]),
+      ...BAILLY_CLAMPS.flatMap(([x, s, r0, r1]) => [r0 - CABLE_R.mzm - .085, r1 + CABLE_R.mzm + .085].map((f): [string, number[], number[]] => { const z = span(s * f - .015, s * f + .015); return ['rim clamp foot', [x - .08, BAILLY_STACK.sub[0], z[0]], [x + .08, 1.2, z[1]]]; })),
+      ['package substrate', [-SUB / 2, 0, -SUB / 2], [SUB / 2, BAILLY_STACK.sub[0], SUB / 2]],
+      ['board', [-6.8, -1, -6.8], [PLS.panel + .1, .074, 6.8]],
+    ];
+  };
+  it('the tiles’ cables lie on the substrate’s rim and the laser cage’s top, clear of the package, its lid and the cage', () => {
+    const solids = mzmSolids();
+    tiles.forEach((t, i) => clear(baillyFiberRoutes(t, i).cable[0], CABLE_R.mzm, solids, `tile ${i}'s cable`));
+    // the rim's clamps span the three lanes of their flank, on the rim: outside the build-up layers, inside the socket's corner clamps
+    for (const [, , r0, r1] of BAILLY_CLAMPS) { expect(r0 - CABLE_R.mzm).toBeGreaterThan(BAILLY_BUILDUP + .1); expect(r1 + CABLE_R.mzm).toBeLessThan(SOCKET[0] - SOCKET[1]); }
+  });
+  // 12/13/2026: until then each tile's two laser fibers looped out over the board, round the outside of the package,
+  // and back in over its rim. Broadcom's connector carries an engine's data and laser fibers together, and its system
+  // photo shows the fibers in flat bundles under clamp bars (Hot Chips 2024 slides 7 and 12).
+  it('each tile’s two laser fibers ride its cable, one low on each side, from the connector to the foot of the cable’s climb, then cross to its two laser modules', () => {
+    const solids = mzmSolids(), rim = BAILLY_STACK.sub[0];
+    for (const [i, t] of tiles.entries()) {
+      const { cable: [cable], cw } = baillyFiberRoutes(t, i);
+      expect(cw).toHaveLength(2);
+      const foot = cable.findIndex((p, k) => k > 0 && cable[k + 1][1] > p[1] + .5);                 // where it starts up to the cage's top
+      expect(foot).toBeGreaterThan(0);
+      const sides = cw.map((points, j) => {
+        // from its own laser module: the lower row's, then the upper row's, of the tile's column; a level run out of it
+        expect(points[0]).toEqual([7.24, PLS.rows[j], t.elsZ]); expect(points[1][1]).toBe(PLS.rows[j]); expect(points[0][0] - points[1][0]).toBeGreaterThan(.4);
+        // the rest is the cable's own path, reversed, with one more level point past the foot of its climb
+        const ride = points.slice(3).reverse();
+        expect(ride).toHaveLength(foot + 1);
+        const off = ride.map((p, k) => [Math.hypot(p[0] - cable[k][0], p[2] - cable[k][2]), p[1] - cable[k][1]]);
+        for (const [d, dy] of off) { expect(d).toBeGreaterThanOrEqual(.055 - 1e-9); expect(d).toBeLessThan(.11); expect(dy).toBeCloseTo(-.035, 9); }
+        expect(points[2][1]).toBe(ride.at(-1)![1]); expect(points[2][0] - ride.at(-1)![0]).toBeCloseTo(.5, 9); expect(points[2][2]).toBe(ride.at(-1)![2]);
+        // nowhere nearer the cable than their two radii, and it lies on the rim where the cable does
+        for (let k = 1; k < ride.length; k++) for (let l = 1; l <= foot; l++) expect(segmentDistance(ride[k - 1], ride[k], cable[l - 1], cable[l])).toBeGreaterThanOrEqual(CABLE_R.mzm + CW_R - 1e-9);
+        for (const p of ride) expect(p[1] - CW_R).toBeGreaterThan(rim);
+        clear(points, CW_R, solids, `tile ${i}'s laser fiber ${j}`);
+        const last = ride.at(-1)!, c = cable[foot];
+        return Math.sign((last[0] - c[0]) * (cable[foot][2] - cable[foot - 1][2]) - (last[2] - c[2]) * (cable[foot][0] - cable[foot - 1][0]));
+      });
+      expect(sides[0]).toBe(-sides[1]); expect(Math.abs(sides[0])).toBe(1);                       // one on each side of the cable
+    }
+    // the rim clamps' feet stand outside the fibers that ride the outer cables
+    for (const [, , r0, r1] of BAILLY_CLAMPS) { expect(r0 - .055 - CW_R).toBeGreaterThan(r0 - CABLE_R.mzm - .085 + .015); expect(r1 + .055 + CW_R).toBeLessThan(r1 + CABLE_R.mzm + .085 - .015); }
+  });
+  // 12/13/2026 (Reed, with Broadcom's photo of the package: "Can you package it closer and with a cover like the th5
+  // looks?")
+  it('the lid has Broadcom’s outline: a window over the die, a clear cover over each side’s two engines, a lobe with its mounting hole to each corner', () => {
+    const { half, y, window, round, bay, pocket, pocketDepth, hole, bore, cover } = BAILLY_LID, die = ASIC_DIE.mzm[0];
+    // it stands on the build-up block, a little inside the block's edge, and the tiles stand on the block
+    expect(y[0]).toBe(BAILLY_STACK.sub[1]); expect(half).toBeLessThan(BAILLY_BUILDUP); expect(BAILLY_BUILDUP - half).toBeLessThan(.5);
+    expect(BAILLY_BUILDUP).toBeGreaterThan(BAILLY.conn[0] + .05);
+    // the window shows the whole die; a frame of nickel between it and the bays; two covers leave a neck of the lid
+    // between them at the window's corner, wide enough for both covers' screw ears
+    expect(window - round * (1 - Math.SQRT1_2)).toBeGreaterThan(die + .1); expect(window).toBeLessThan(die + .3);
+    expect(bay.r - window).toBeGreaterThan(.25);
+    expect((bay.r - bay.half) * Math.SQRT2).toBeGreaterThan(2 * cover.ear + .15);
+    // a cover lies in its bay and holds its side's two tiles, their connectors and their capacitors inside its rim
+    expect(cover.r[0]).toBeGreaterThanOrEqual(bay.r); expect(cover.half).toBeLessThanOrEqual(bay.half);
+    const inside = { r: [cover.r[0] + cover.rim, cover.r[1] - cover.rim], half: cover.half - cover.rim };
+    expect(inside.r[0]).toBeLessThanOrEqual(BAILLY.rIn); expect(inside.r[1]).toBeGreaterThanOrEqual(BAILLY.conn[1] - 1e-9);
+    expect(inside.half).toBeGreaterThan(BAILLY.t + W / 2);
+    BAILLY_CAPS.forEach(([x, z, l, w], i) => {
+      const side = [0, 1, 2, 3].find(k => { const [ox, oz] = [[1, 0], [0, 1], [-1, 0], [0, -1]][k]; return x * ox + z * oz > bay.r; })!;
+      const [ox, oz] = [[1, 0], [0, 1], [-1, 0], [0, -1]][side], r = x * ox + z * oz, t = Math.abs(x * oz - z * ox);
+      expect(r - l / 2, `capacitor ${i} under its cover`).toBeGreaterThan(inside.r[0]); expect(r + l / 2).toBeLessThan(inside.r[1]); expect(t + w / 2).toBeLessThan(inside.half);
+    });
+    // its pane clears the connectors' tops, and its top stands a little proud of the lid
+    const connTop = (BAILLY_STACK.pic[0] + BAILLY_STACK.pic[1]) / 2 + .09 + BAILLY.connH / 2;   // cpo-bailly.js: the connector's middle is 0.09 over the photonic die's
+    expect(cover.top - cover.slab).toBeGreaterThan(connTop + .1); expect(cover.top).toBeGreaterThan(y[1]); expect(cover.top - y[1]).toBeLessThan(.2);
+    // the covers hang out past the lid's edge and the block's, as Broadcom's do
+    expect(cover.r[1]).toBeGreaterThan(half + .5); expect(cover.r[1]).toBeGreaterThan(BAILLY_BUILDUP + .3);
+    // a mounting hole in a pocket on each lobe: the pocket on the lobe, clear of the bays and inside the lid's edge
+    expect(pocket[0]).toBeGreaterThan(bay.half + .5); expect(pocket[1]).toBeLessThan(half - .05); expect(pocketDepth).toBeLessThan((y[1] - y[0]) / 2);
+    expect(hole - bore[0]).toBeGreaterThan(pocket[0] + .05); expect(hole + bore[0]).toBeLessThan(pocket[1] - .05); expect(bore[1]).toBeLessThan(bore[0]);
+  });
+  it('every tile’s cable and laser fibers pass through its cover’s outer wall, and nowhere else through the lid', () => {
+    const { y, cover } = BAILLY_LID, radial = (p: number[], t: any) => p[0] * t.out[0] + p[2] * t.out[1], along = (p: number[], t: any) => p[0] * t.tan[0] + p[2] * t.tan[1];
+    for (const [i, t] of tiles.entries()) {
+      const { cable: [cable], cw } = baillyFiberRoutes(t, i);
+      // the cable: straight out from the connector, level, to a point outside the cover
+      expect(radial(cable[0], t)).toBeLessThan(cover.r[1] - cover.rim); expect(radial(cable[1], t)).toBeGreaterThan(cover.r[1] + CABLE_R.mzm);
+      expect(cable[1][1]).toBe(cable[0][1]); expect(along(cable[1], t)).toBeCloseTo(along(cable[0], t), 9);
+      expect(cable[0][1] - CABLE_R.mzm).toBeGreaterThan(y[0]); expect(cable[0][1] + CABLE_R.mzm).toBeLessThan(cover.top - cover.slab);
+      expect(Math.abs(along(cable[0], t))).toBeLessThan(cover.half - cover.rim);
+      // through the wall it runs in its slot (evening of 12/13/2026, Reed: "The fibers coming from the light engines
+      // also appear to be directly passing through the metal?"): the slot is centred on it, wider and taller than it,
+      // and the slot's round top clears it
+      const { half: sh, top: st } = cover.slot, mid = t.t, inSlot = (u: number, h: number, r: number) => {
+        const d = Math.abs(u - mid); if (h - y[0] < -1e-9) return false;
+        return d + r < sh && (h + r < st - sh || Math.hypot(d, h - (st - sh)) + r < sh);
+      };
+      expect(st).toBeLessThan(cover.top - cover.slab - .1);                                  // the wall stands whole above it
+      expect(along(cable[0], t)).toBeCloseTo(mid, 9);
+      expect(inSlot(along(cable[0], t), cable[0][1], CABLE_R.mzm + .02)).toBe(true);
+      // the laser fibers: beside it, level, from outside the cover into the connector, through the same slot
+      for (const points of cw) {
+        const [a, b] = points.slice(-2);
+        expect(radial(b, t)).toBeGreaterThan(BAILLY.conn[0]); expect(radial(b, t)).toBeLessThan(BAILLY.conn[1]); expect(radial(a, t)).toBeGreaterThan(cover.r[1]);
+        expect(a[1]).toBe(b[1]); expect(b[1] - .008).toBeGreaterThan(y[0]); expect(b[1]).toBeLessThan(cover.top - cover.slab);
+        expect(Math.abs(along(a, t))).toBeLessThan(cover.half - cover.rim); expect(along(b, t)).toBeCloseTo(along(a, t), 9);
+        expect(inSlot(along(a, t), a[1], .008 + .015)).toBe(true);
+      }
+    }
+  });
+  it('every tile fiber and cable has clearance along its entire route', () => {
+    const radius: Record<string, number> = { cw: .008, cable: CABLE_R.mzm, fan: .02 };
+    const fibers = tiles.flatMap((t, i) => Object.entries(baillyFiberRoutes(t, i)).flatMap(([kind, paths]) => paths.map((points, lane) => ({ name: `tile ${i} ${kind} ${lane}`, points, radius: radius[kind], kind, tile: i }))));
+    expect(fibers).toHaveLength(8 * (2 + 1 + 16));
     const violations: string[] = [];
     for (let i = 0; i < fibers.length; i++) for (let j = i + 1; j < fibers.length; j++) {
       const a = fibers[i], b = fibers[j], required = a.radius + b.radius;
+      // a cable's own pairs part at its end, in the breakout
+      if (a.tile === b.tile && a.kind !== 'cw' && b.kind !== 'cw') continue;
       for (let k = 1; k < a.points.length; k++) for (let l = 1; l < b.points.length; l++) {
         const d = segmentDistance(a.points[k - 1], a.points[k], b.points[l - 1], b.points[l]);
         if (d < required - 1e-6) violations.push(`${a.name} ${k} / ${b.name} ${l}: ${d}`);
@@ -278,10 +491,9 @@ describe('CPO package traces land across the whole electrical edge, not a sliver
         for (let k = 1; k < mine.length; k++) expect(mine[k][0], `${kind} side ${side} bus ${k}`).toBeGreaterThanOrEqual(mine[k - 1][1]);
       }
     });
-  // The straight, perpendicular mzm bus (Reed/Opus, 10/02/2026) held while the tiles faced the die two to a side. In
-  // Broadcom's corner pods (hardware audit, 10/30/2026) every tile sits past the die's corner, so its bus leaves the
-  // die's facing edge, inside the die, and fans out to the tile in lane order, as the ring engines' does.
-  it('mzm: each corner tile’s bus leaves the die’s facing edge inside the die and fans out in lane order', () => {
+  // The mzm bus: each tile faces the die's edge again (12/13/2026; 10/30 to 12/13 the tiles stood past its corners),
+  // so its bus leaves that edge inside the die and reaches the tile in lane order, as the ring engines' does.
+  it('mzm: each tile’s bus leaves the die’s facing edge inside the die and reaches the tile in lane order', () => {
     const list = baillyLayout(), entryR = engineEntryRadius('mzm'), tol = 1e-9;
     for (const t of list) {
       const { scale } = engineBusWidth('mzm', list, t, baillyAsicTap);
@@ -295,6 +507,15 @@ describe('CPO package traces land across the whole electrical edge, not a sliver
       // the lane order is the same at the die edge and at the tile
       const order = (k: number) => lanes.map((l, i) => [alongTan(l[k]), i]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
       expect(order(0)).toEqual(order(1));
+      // and straight across, full width: every trace leaves the die edge exactly opposite its landing, the bus no
+      // narrower there than at the tile, nothing drawn toward the die's corners (evening of 12/13/2026, Reed: "Why are
+      // they going to the corners of the die? Makes no sense." Each bus had been squeezed to a third of its width at a
+      // tap 0.2 cm from the corner)
+      expect(scale).toBe(1);
+      for (const [asic, entry] of lanes) expect(alongTan(asic)).toBeCloseTo(alongTan(entry), 9);
+      const span = (k: number) => Math.max(...lanes.map(l => alongTan(l[k]))) - Math.min(...lanes.map(l => alongTan(l[k])));
+      expect(span(0)).toBeCloseTo(span(1), 9);
+      expect(Math.abs(alongTan(baillyAsicTap(t)) - t.t)).toBeLessThan(tol);
     }
   });
   it('each design: the entrance is inside the engine/tile\'s own die footprint, so the fan never leaves it', () => {
@@ -329,15 +550,37 @@ describe('CPO routing rules (design rules 2, 5 and 6)', () => {
     // short and direct: no trace longer than twice the straight gap from the chip edge to the engine
     for (const e of list) expect(Math.hypot(...tapFn(e).map((v, k) => v - inner(e)[k]))).toBeLessThan(2 * (rInOf(e) - ASIC_HALF) + 2.2);
   });
-  for (const [name, list] of packages) it(`${name}: each engine takes laser light from a module near its own side of the front panel`, () => {
-    const sorted = [...list].sort((a, b) => b.z - a.z || b.x - a.x);
+  it('NVIDIA-style: each engine takes laser light from a module near its own side of the front panel', () => {
+    const list = packages[0][1], sorted = [...list].sort((a, b) => b.z - a.z || b.x - a.x);
     for (let k = 1; k < sorted.length; k++) expect(sorted[k].els).toBeLessThanOrEqual(sorted[k - 1].els);
     for (const e of list) expect(Math.abs(e.elsZ - e.z)).toBeLessThan(3.5);
+  });
+  // The Broadcom-style tiles each own a column of the panel (two laser modules, and the tile's ports over them). The
+  // columns follow the cables' order at the panel, so that no two cables cross: from the middle outward on each half,
+  // the panel side's tile, the flank's nearer tile, its farther tile, then the back side's tile on the outermost lane.
+  it('Broadcom-style: each tile’s column of the panel is on its own half, in the order its cable arrives', () => {
+    const list = packages[1][1];
+    expect(new Set(list.map(t => t.els)).size).toBe(8);
+    for (const s of [1, -1]) {
+      const half = list.filter(t => Math.sign(t.elsZ) === s).sort((a, b) => Math.abs(a.elsZ) - Math.abs(b.elsZ));
+      expect(half).toHaveLength(4);
+      for (const t of half) expect(Math.sign(t.z)).toBe(s);
+      expect(half.map(t => t.side)).toEqual([0, s > 0 ? 1 : 3, s > 0 ? 1 : 3, 2]);
+      expect(half[1].x).toBeGreaterThan(half[2].x);                                        // the flank's nearer tile first
+      expect(half.map(t => t.lane)).toEqual([0, 0, 1, 2]);                                 // a lane further out ends at a column further out
+    }
   });
   it('fiber corners bend gently: no data corner tighter than 3 mm, no laser corner tighter than 2 mm (as drawn)', () => {
     const d = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - b[i]));
     const all = [...engineLayout().map((e, i) => cpoFiberRoutes(e, i)), ...baillyLayout().map((e, i) => baillyFiberRoutes(e, i))];
     for (const routes of all) for (const [kind, list] of Object.entries(routes)) for (const pts of list as number[][][]) for (let i = 1; i < pts.length - 1; i++) {
+      if (kind === 'fan') {
+        // a fan-out leg is a sampled curve, not a cornered path: the circle through each three samples
+        const A = pts[i - 1], B = pts[i], C = pts[i + 1], ab = B.map((v, k) => v - A[k]), bc = C.map((v, k) => v - B[k]);
+        const area2 = Math.hypot(ab[1] * bc[2] - ab[2] * bc[1], ab[2] * bc[0] - ab[0] * bc[2], ab[0] * bc[1] - ab[1] * bc[0]);
+        if (area2 > 1e-9) expect(d(A, B) * d(B, C) * d(A, C) / (2 * area2), `fan leg sample ${i}`).toBeGreaterThan(.3);
+        continue;
+      }
       const cut = Math.min(kind === 'cw' ? .4 : .5, .45 * d(pts[i - 1], pts[i]), .45 * d(pts[i], pts[i + 1]));
       expect(cut, `${kind} corner ${i}`).toBeGreaterThan(kind === 'cw' ? .2 : .3);
     }

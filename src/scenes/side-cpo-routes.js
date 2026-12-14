@@ -16,6 +16,15 @@ export function roundCorners(pts, keep = () => false, radius = .5, steps = 6) {
   out.push(pts.at(-1));
   return out;
 }
+// A fiber cable carries light both ways, and its jacket hides its middle: the moving light of each direction rides
+// the top of the jacket, a little to one side (d, in plan; lift, the jacket's radius plus a hair).
+export function alongCable(points, d, lift) {
+  return points.map((p, i) => {
+    const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
+    const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1;
+    return [p[0] - dz / l * d, p[1] + lift, p[2] + dx / l * d];
+  });
+}
 // Laser feeds once kept a sharp drop from the module aperture and a sharp final lift onto the engine; every corner is
 // now rounded (design rule 5). Kept as a hook for routes that must keep a corner.
 export const keepCwCorner = () => false;
@@ -30,14 +39,18 @@ export const CPO_AUDIT = {
   // that run again through the package, dimmed (side-cpo-blender.js seeThrough, closed-flows.js xrayFlows). The ring
   // package x-rays those layers instead and keeps the narrower declaration above.
   upSolidStack: { through: /Anodized[ _]recess|CPO_BOARD__Midnight[ _]laminate|Package[ _]ceramic|Organic[ _]build-up[ _]layers/i, why: 'vertical power up through the board, the package substrate and the build-up layers, shown through them' },
+  // the same rise under a Broadcom-style engine tile ends up through the tile's fan-out layer: the mold compound beside
+  // its electronic die, where the through-mold vias carry power to the redistribution layer (Hot Chips 2024, slide 13)
+  upIntoTile: { through: /Anodized[ _]recess|CPO_BOARD__Midnight[ _]laminate|Package[ _]ceramic|Organic[ _]build-up[ _]layers|Fan-out[ _]mold[ _]compound/i, why: 'vertical power up through the board, the package substrate and the build-up layers, then up the tile’s fan-out layer, where its through-mold vias run' },
   // the electrical lanes rise from the substrate into the engine inside its socket retainer
   intoEngine: { through: /RETAINERS/, why: 'up into the engine through its socket retainer' },
   // fiber leaves (and the laser feed arrives) through the engine's own fiber connector
-  throughConnector: { through: /CPO_INTERFACES__Connector|Connector molding|strain relief/i, why: 'through the engine fiber connector it is plugged into' },
-  // laser power arrives through the laser module's own connector: it rises from the substrate under the module's inner end,
+  throughConnector: { through: /CPO_INTERFACES__Connector|Connector molding|strain relief|Fiber[ _]connector[ _]body|Fiber[ _]cable[ _]jacket|Fiber[ _]cable[ _]clamp|Fiber[ _]port[ _]adapter|Engine[ _]cover[ _]frosted[ _]rim/i, why: 'through the engine fiber connector it is plugged into, out through the wall of the clear cover over a Broadcom-style engine, along its fiber cable (under the clamps that hold it) and into the front-panel port the cable ends in' },
+  // laser power arrives through the laser module's own connector: it rises from the board under the module's inner end,
+  // through the berth's connector and the shelf the module lies on (12/13/2026, when the board and the shelf were drawn),
   // enters the module's body from below and ends at the connector inside it. The body is declared with the connector
   // (12/04/2026): the flow gate had read the 0.2 to 0.6 cm inside the body as 117 findings on 13 routes, on the audit base too.
-  intoEls: { through: /CPO_ELS__Connector|Connector molding|Laser[ _]module[ _]anodized[ _]body/i, why: 'into the laser module from below, to the power connector inside its inner end' },
+  intoEls: { through: /CPO_ELS__Connector|Connector molding|Laser[ _]module[ _]anodized[ _]body|Laser[ _]cage[ _]frame/i, why: 'up from the board through its riser, the deck and the berth connector into the laser module, to the power connector inside its inner end' },
   // Broadcom-style laser modules (12/12/2026): power rises from the board under their cage through the berth's
   // connector and the cage shelf the module lies on, into the module's body, and ends at the connector inside it
   intoPls: { through: /Connector molding|Laser[ _]module[ _]anodized[ _]body|Laser[ _]cage[ _]frame/i, why: 'up from the board through the cage shelf and the berth connector into the laser module, to the power connector inside its inner end' },

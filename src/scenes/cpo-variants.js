@@ -6,7 +6,7 @@
 // Layout numbers live in side-geometry.js (CPO_DIE, CPO_RING, CPO_MZM, CPO_EIC); floorplans are representative
 // (evidence.js 'cpo-circuit-partition', 'cpo-bailly-layout'). Each design has its own parts in data.js.
 import { THREE, canvasTex } from './side-kit.js';
-import { CPO_VARIANTS, CPO_MZM, CPO_EIC, CPO_DIE, cpoBlocks, ASIC_DIE, BAILLY, BAILLY_CAPS, baillyLayout, baillyAsicTap, engineTraceLandings, engineEntryRadius, engineBusWidth, engineBusPoint } from './side-geometry.js';
+import { CPO_VARIANTS, CPO_MZM, CPO_EIC, CPO_DIE, cpoBlocks, ASIC_DIE, BAILLY, BAILLY_CAPS, BAILLY_BUILDUP, baillyLayout, baillyAsicTap, engineTraceLandings, engineEntryRadius, engineBusWidth, engineBusPoint } from './side-geometry.js';
 
 export { CPO_VARIANTS };
 export const CPO_VARIANT_COLOR = { ring: '#62e6ff', mzm: '#ffcf7a' };
@@ -208,7 +208,7 @@ export function mzmCpoPicTex() {
 // reference marks for the die and the eight tiles, fiducials, and a soft shadow where each part stands on it.
 // Representative: the layout is this model's (side-geometry.js), not a published substrate drawing.
 // 9 x 9 cm over the canvas; the slab's top face samples it u mirrored, canvas top the +z edge, as the die faces do.
-export const MZM_SUB_SIZE = 9.0;
+export const MZM_SUB_SIZE = 2 * BAILLY_BUILDUP;
 export function mzmSubstrateTex(small = false) {
   const N = small ? 1024 : 2048, S = MZM_SUB_SIZE, k = N / S;
   const P = (x, z) => [(S / 2 - x) * k, (S / 2 - z) * k];
@@ -220,13 +220,15 @@ export function mzmSubstrateTex(small = false) {
     const frame = (color, width, x0, z0, x1, z1) => { const [a, b] = P(x1, z1), [c, d] = P(x0, z0); g.strokeStyle = color; g.lineWidth = width * k; g.strokeRect(Math.min(a, c), Math.min(b, d), Math.abs(c - a), Math.abs(d - b)); };
     const poly = (color, width, pts) => { g.strokeStyle = color; g.lineWidth = width * k; g.beginPath(); pts.forEach(([x, z], i) => { const [a, b] = P(x, z); if (i) g.lineTo(a, b); else g.moveTo(a, b); }); g.stroke(); };
     const dot = (color, x, z, r) => { const [a, b] = P(x, z); g.fillStyle = color; g.beginPath(); g.arc(a, b, r * k, 0, Math.PI * 2); g.fill(); };
-    const footprint = t => [t.x - D.L / 2, t.z - D.W / 2, t.x + D.L / 2, t.z + D.W / 2];
+    // a tile lies along its side's outward axis: long in x on the panel and back sides, long in z on the flanks
+    const along = (t, c, hl, hw) => { const hx = t.out[0] ? hl : hw, hz = t.out[0] ? hw : hl; return [c[0] - hx, c[1] - hz, c[0] + hx, c[1] + hz]; };
+    const footprint = t => along(t, [t.x, t.z], D.L / 2, D.W / 2);
     g.lineCap = 'round'; g.lineJoin = 'round';
     g.fillStyle = MASK; g.fillRect(0, 0, N, N);
     rect(POUR, -S / 2 + .22, -S / 2 + .22, S / 2 - .22, S / 2 - .22);                 // the pour stops short of the edge
     // stitching vias over the pour, on a jittered grid (what stands over them is painted afterwards)
     let seed = 20261212; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let x = -4.1; x <= 4.1; x += .21) for (let z = -4.1; z <= 4.1; z += .21) {
+    for (let x = -S / 2 + .4; x <= S / 2 - .4; x += .21) for (let z = -S / 2 + .4; z <= S / 2 - .4; z += .21) {
       const vx = x + (rnd() - .5) * .07, vz = z + (rnd() - .5) * .07;
       if (rnd() < .3) continue;
       dot(GAP, vx, vz, .022); dot('#2a5c49', vx, vz, .011);
@@ -244,7 +246,7 @@ export function mzmSubstrateTex(small = false) {
     rect(GAP, -ax - .06, -az - .06, ax + .06, az + .06);
     for (const t of tiles) {
       rect(GAP, ...footprint(t));
-      const x = t.out[0] * cn; rect(GAP, x - cw / 2, t.z - D.W / 2, x + cw / 2, t.z + D.W / 2);   // its fiber connector
+      rect(GAP, ...along(t, [t.out[0] * cn + t.tan[0] * t.t, t.out[1] * cn + t.tan[1] * t.t], cw / 2, D.W / 2));   // its fiber connector
     }
     g.shadowBlur = .05 * k;
     for (const [x, z, l, w, , along] of BAILLY_CAPS) along ? rect(GAP, x - l / 2, z - w / 2, x + l / 2, z + w / 2) : rect(GAP, x - w / 2, z - l / 2, x + w / 2, z + l / 2);
@@ -262,19 +264,19 @@ export function mzmSubstrateTex(small = false) {
       const [a, b] = P(x, z); g.save(); g.translate(a, b); g.rotate(Math.PI);
       g.fillStyle = SILK; g.font = `600 ${Math.round(h * k)}px "IBM Plex Mono", ui-monospace, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 0, 0); g.restore();
     };
-    // the die's mark stands between its two lane fans on the back side, with a corner dot for pin 1
-    label('U1', -ax - .42, 0); dot(SILK, -ax - .1, az + .1, .03);
+    // the die's mark stands off one corner (lanes leave all four edges), with a corner dot for pin 1 at another
+    label('U1', -ax - .22, az + .22, .14); dot(SILK, ax + .1, az + .1, .03);
     tiles.forEach((t, i) => {
       const [x0, z0, x1, z1] = footprint(t);
       frame(SILK, px / k, x0 - .05, z0 - .05, x1 + .05, z1 + .05);
-      // the label stands outside the pod, on the free side of its tile: away from the centre line for the pod's
-      // outer tile, toward it for the inner one
-      const outer = Math.abs(t.t) === BAILLY.pod[1];
-      label(`OE${i + 1}`, t.x - t.out[0] * .2, t.z + Math.sign(t.z) * (outer ? 1 : -1) * (D.W / 2 + .17), .14);
+      // the label stands at the inner end of the capacitor row on the free side of its tile, away from its neighbour
+      const off = Math.sign(t.t) * (D.W / 2 + .13), back = D.L / 2 + .04;
+      label(`OE${i + 1}`, t.x - t.out[0] * back + t.tan[0] * off, t.z - t.out[1] * back + t.tan[1] * off, .1);
     });
     // fiducials at three corners and a part mark
-    for (const [fx, fz] of [[-4.14, -4.14], [4.14, -4.14], [-4.14, 4.14]]) { dot(GAP, fx, fz, .085); dot('#b98a4a', fx, fz, .038); }
-    label('REPRESENTATIVE LAYOUT', -2.9, 4.33, .1);
+    const F = S / 2 - .36;
+    for (const [fx, fz] of [[-F, -F], [F, -F], [-F, F]]) { dot(GAP, fx, fz, .085); dot('#b98a4a', fx, fz, .038); }
+    label('REPRESENTATIVE LAYOUT', -S / 2 + 1.6, S / 2 - .17, .1);
     // the edge: bare laminate, which the slab's sides sample too
     g.strokeStyle = '#08130f'; g.lineWidth = Math.max(8, .05 * k) * 2; g.strokeRect(0, 0, N, N);
   }, { srgb: true });
@@ -290,8 +292,8 @@ export const CPO_VARIANT_NAME = { ring: 'Micro-ring modulators', mzm: 'Mach-Zehn
 export function cpoIntro(kind, mode) {
   if (kind !== 'mzm') return null;
   return {
-    power: 'A switch package with Mach-Zehnder modulators: eight 6.4 Tb/s optical engine tiles in four corner pods around a Tomahawk 5-class switch chip (8 × 6.4 Tb/s = 51.2 Tb/s). It follows Broadcom’s 51.2T TH5-Bailly, as its Hot Chips 2024 slides show it. Each engine is a tile with its electronics at the switch-chip end, under its photonic die, and its fiber connector at the outer end. Each engine is fed from the package substrate like the switch chip. Sixteen pluggable laser modules at the front supply the light. The corner pods and the counts are Broadcom’s; sizes are representative.',
-    data: 'Lanes leave the switch chip’s SerDes through package traces to the electronic die of each of the eight tiles, whose drivers swing segmented Mach-Zehnder modulators on the photonic die below; multiplexers put four wavelengths on each transmit fiber, as 400G FR4 ports do: 16 ports per engine, 64 lanes × 100 Gb/s = 6.4 Tb/s each way. Receive light is split by wavelength to photodiodes whose TIAs, on the electronic die, drive the switch chip directly. Laser light arrives by fiber from the front panel. It follows the approach in Broadcom’s 51.2T Bailly-class CPO, as reported.',
+    power: 'A switch package with Mach-Zehnder modulators: eight 6.4 Tb/s optical engine tiles around a Tomahawk 5-class switch chip, two on each of its four sides, each facing it (8 × 6.4 Tb/s = 51.2 Tb/s). It follows Broadcom’s 51.2T TH5-Bailly, as its Hot Chips 2024 slides show it. Each engine is a tile with its electronics at the switch-chip end, under its photonic die, and its fiber connector at the outer end. The package’s lid, with a window over the switch chip and a clear cover over each pair of engines, follows Broadcom’s photo of the package. Each engine is fed from the package substrate like the switch chip. Sixteen pluggable laser modules at the front panel supply the light, under the 128 fiber ports the engines’ cables run to. The placement and the counts are Broadcom’s; sizes are representative.',
+    data: 'Lanes leave the switch chip’s SerDes through package traces to the electronic die of each of the eight tiles, whose drivers swing segmented Mach-Zehnder modulators on the photonic die below; multiplexers put four wavelengths on each transmit fiber, as 400G FR4 ports do: 16 ports per engine, 64 lanes × 100 Gb/s = 6.4 Tb/s each way. Receive light is split by wavelength to photodiodes whose TIAs, on the electronic die, drive the switch chip directly. Each engine’s 16 transmit and 16 receive fibers leave as one cable to its 16 duplex LC ports on the front panel. Laser light arrives by fiber from the modules under those ports. It follows the approach in Broadcom’s 51.2T Bailly-class CPO, as reported.',
     heat: 'The switch chip and the eight engines share one package. Broadcom’s 51.2T reference system is air-cooled, so a finned heat sink is drawn over the package, in x-ray, with air through its channels; its shape is representative.',
   }[mode];
 }

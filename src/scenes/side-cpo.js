@@ -6,7 +6,10 @@
 //         on a photonic die with micro-ring modulators. The subassemblies' pinwheel, their size against the switch
 //         die, the engines' size, the socket interposers and the OSFP-size laser modules follow NVIDIA's photo and its
 //         Hot Chips 2025 slides (hardware audit, 10/30/2026; side-geometry.js SUBS, OSA, CPO_DIE, ELS).
-//   mzm   Broadcom-style, a 51.2T Bailly-class package: eight 6.4T engine tiles in four corner pods (cpo-bailly.js).
+//   mzm   Broadcom-style, a 51.2T Bailly-class package: eight 6.4T engine tiles, two to a side round the switch chip,
+//         each facing it (cpo-bailly.js).
+// Each engine's data fibers run as one fiber cable to its own ports on the front panel, over the laser modules'
+// bays (12/13/2026; side-geometry.js MPO, LC, ringPorts): 36 MPO ports here, 128 duplex LC on the other package.
 // Absolute sizes, the cold plate and every die floorplan are representative. Electrical paths: the
 // switch chip's SerDes to each engine through copper traces in the package substrate, then down through bonds from
 // the electronic chip to the photonic chip. Light: the laser fibers in, the modulated transmit fibers out, the
@@ -14,9 +17,9 @@
 // detail, drawn at RING_DETAIL.s. Shared by both: the board, the substrate, the switch chip, the switch chip's power and
 // heat. Everything else, the laser modules included, sits in its design's own groups, shown one at a time.
 import { THREE, MAT, Builder, flow, laneFlow, setup, materials, die, strand, trace, label, outline, FLOW, COL, note, unitCol, asicTex, ringPicTex, RING, glowMat } from './side-kit.js';
-import { SUBS, OUT, TAN, ASIC_HALF, ASIC_SUB, ASIC_DIE, OSA, asicTap, edgeConnOf, engineLayout, elsOf, cpoFiberRoutes, CPO_VARIANTS, CPO_RING, CPO_DIE, RING_DETAIL, ELS, ELS_Z, FIBER_EXIT, eicBox, frameToLocal, engineTraceLandings, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
+import { SUBS, OUT, TAN, ASIC_HALF, ASIC_SUB, ASIC_DIE, OSA, asicTap, edgeConnOf, engineLayout, elsOf, cpoFiberRoutes, ringPorts, mpoPorts, mpoZ, MPO, CABLE_R, CABLE_BEND, ELS_DECK, CPO_VARIANTS, CPO_RING, CPO_DIE, RING_DETAIL, ELS, ELS_Z, FIBER_EXIT, eicBox, frameToLocal, engineTraceLandings, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
 import { ringEicTex, cpoIntro, cpoPartCopy } from './cpo-variants.js';
-import { roundCorners, keepCwCorner, CW_BEND, CPO_AUDIT as AU } from './side-cpo-routes.js';
+import { roundCorners, keepCwCorner, alongCable, CW_BEND, CPO_AUDIT as AU } from './side-cpo-routes.js';
 import { buildBailly, BAILLY_DETAIL, MY } from './cpo-bailly.js';
 import { tagHeat, balanceHeat, PART_W } from '../heat.js';
 export { roundCorners, keepCwCorner };
@@ -116,15 +119,28 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
       trace(R.B, entry, land, Y.subTop + 0.001, w);
     }
   });
-  // light: each engine's 8 transmit and 8 receive fibers to its own connector at the package edge
+  // light: each engine's 8 transmit and 8 receive fibers to its own connector at the package edge, and from there
+  // one fiber cable to the engine's two MPO ports on the front panel (side-geometry.js ringPorts)
   const edgeConn = engines.map(e => edgeConnOf(e, SUB));
-  const fiberRoutes = engines.map(cpoFiberRoutes);
+  const ports = ringPorts(engines), fiberRoutes = engines.map((e, i) => cpoFiberRoutes(e, i));
+  const jacket = new THREE.MeshStandardMaterial({ color: 0x8a929c, metalness: 0.05, roughness: 0.6 });
+  const cableCurve = points => roundCorners(points, undefined, CABLE_BEND, 10);   // as build-cpo.py draws the cables
   engines.forEach(({ out }, i) => {
     const [ex, ez] = edgeConn[i];
     for (const [kind, material] of [['tx', M.fiberTx], ['rx', M.fiberRx], ['cw', M.fiberCw]])
       for (const points of fiberRoutes[i][kind]) strand(R.B, kind === 'cw' ? roundCorners(points, keepCwCorner, CW_BEND) : roundCorners(points), material, kind === 'cw' ? .008 : .007);
     R.B.box(out[0] !== 0 ? .3 : .5, .3, out[0] !== 0 ? .5 : .3, MAT.polymer, ex, 1.2, ez);
+    const cable = fiberRoutes[i].cable[0];
+    strand(R.B, cableCurve(cable), jacket, CABLE_R.ring, 8);
+    for (const port of mpoPorts(ports[i])) strand(R.B, [cable.at(-1), [MPO.plug + .3, port[1], port[2]], port], jacket, .026);
   });
+  // the front panel's stand-in: a plate, the laser modules' deck and, under it, one twin MPO cell per engine
+  if (!authoredHardware) {
+    const top = ELS.y + ELS.h / 2 + .3, under = ELS.y - ELS.h / 2;
+    R.B.box(.2, top - .1, 13.5, MAT.darkSteel, MPO.x, (top + .1) / 2, 0);
+    R.B.box(ELS_DECK.x[1] - ELS_DECK.x[0], ELS_DECK.thick, 2 * ELS_DECK.half, MAT.darkSteel, (ELS_DECK.x[0] + ELS_DECK.x[1]) / 2, under - ELS_DECK.thick / 2, 0);
+    for (const p of ports) R.B.box(MPO.x + .15 - MPO.back, MPO.cellH, MPO.cellW, MAT.polymer, (MPO.x + .15 + MPO.back) / 2, MPO.rows[p.row], mpoZ(p.col));
+  }
   // the laser modules at the front panel, each engine's two laser fibers running round the outside of the package and
   // in through the engine's own connector with its data fibers. Five modules are shown, each a long OSFP-size
   // pluggable (side-geometry ELS): four light four engines each and the fifth the last two. This allocation is
@@ -238,9 +254,13 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     R.addFlow('data', bus(lanesOf(ringLandings.slice(ringHalf)).map(l => [...l].reverse())));
     // Every modeled engine is active. These route-level marks sample its lane
     // bundle; they are not a count of fibers or a bandwidth scale.
-    const routes = fiberRoutes[i];
-    R.addFlow('data', flow(roundCorners(routes.tx[3]), 'tx', { ...FLOW.light, audit: AU.throughConnector }));
-    R.addFlow('data', flow(roundCorners([...routes.rx[3]].reverse()), 'rx', { ...FLOW.light, audit: AU.throughConnector }));
+    // Light out rides the ribbon to the edge connector, then the top of the engine's cable to one of its two ports;
+    // light in comes back the same way from the other.
+    // (one transmit and one receive path are shown per engine; each port carries both directions)
+    const routes = fiberRoutes[i], cable = cableCurve(routes.cable[0]), [portA, portB] = mpoPorts(ports[i]), lift = CABLE_R.ring + .012;
+    const leg = port => [[MPO.plug + .3, port[1], port[2]], port];   // the cable's leg into that port
+    R.addFlow('data', flow([...roundCorners(routes.tx[3]), ...alongCable(cable, -.03, lift), ...leg(portA)], 'tx', { ...FLOW.light, audit: AU.throughConnector }));
+    R.addFlow('data', flow([...roundCorners(routes.rx[3]), ...alongCable(cable, .03, lift), ...leg(portB)].reverse(), 'rx', { ...FLOW.light, audit: AU.throughConnector }));
     R.addFlow('data', flow(roundCorners(routes.cw[0], keepCwCorner, CW_BEND), 'cw', { ...FLOW.cw, audit: AU.throughConnector }));
   });
   // in the detail: electrical in to a driver, down a bond to its ring; laser light along the bus; light out; light in
@@ -260,8 +280,10 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   engines.forEach(({ x, z }, i) => R.addFlow('heat', tagHeat(flow([[x, Y.eng + 0.1, z], [x, Y.plate - 0.2, z]], 'hot', FLOW.heat), `engine-${i}`, PART_W.cpo.engine)));
   R.addFlow('heat', tagHeat(flow([[-1.4, pipeTop, pipeZ], [-1.4, Y.plate, pipeZ], [-1.4, Y.plate, 3], [1.4, Y.plate, 3], [1.4, Y.plate, pipeZ], [1.4, pipeTop, pipeZ]], 'cool', { count: 10, speed: 1.6, size: 0.06, k: 2.2, trail: false }), 'coldplate-water', PART_W.cpo.asic + engines.length * PART_W.cpo.engine, 'carrier'));
 
-  // the laser modules' power: in from the host board at each module's inner end
-  els.forEach(([, z]) => R.addFlow('power', flow([[ELS.x0 + 1.6, Y.sub, z], [ELS.x0 + 1.6, ELS.y - 0.2, z], [ELS.x0 + 0.5, ELS.y - 0.2, z]], 'v33', { ...FLOW.power, audit: AU.intoEls })));
+  // the laser modules' power: up from the host board through the riser under each module's inner end, the deck and
+  // the berth's connector into the module, then to its inner end (the board runs on to the front panel since
+  // 12/13/2026, the modules on a deck over the fiber cables; before, these started in the air beside the board)
+  els.forEach((_, i) => { const [x, z] = ELS_DECK.risers[i]; R.addFlow('power', flow([[x, Y.board + 0.07, z], [x, ELS.y - 0.2, z], [ELS.x0 + 0.4, ELS.y - 0.2, z]], 'v33', { ...FLOW.power, audit: AU.intoEls })); });
   // ---- shared flows: the switch chip's power and heat ----
   const shared = (mode, f) => { lists[mode].push(f); scene.add(f.group); };
   // One set serves both designs, so it stays inside both dies: the square one's active width (0.2 cm off its edge),
@@ -287,11 +309,14 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   viewLabel('ring', 'Photonic chip: ring modulators (TX), photodiodes (RX)', [DX, DY + 0.55, DZ + 2.0], unitCol, 0.15);
   viewLabel('ring', 'Light · all 8 lanes each way: 8 TX, 8 RX fibers, 2 laser fibers', [DX - PW / 2 - 1.6, DY + 0.75, DZ], COL.tx, 0.15);
   viewLabel('ring', 'Fibers couple through micro-lenses on top, not the edge', [DX - PW / 2 - 1.6, DY + 0.45, DZ], note, 0.13);
-  viewLabel('ring', 'TX / RX fibers → front-panel ports (outside this diagram)', [0, 2.8, 7.8], COL.tx, .16);
+  viewLabel('ring', 'TX / RX fibers · one cable per engine → its two MPO ports at the front panel', [0, 2.4, 7.8], COL.tx, .16);
+  // (the ports' captions in front of the panel's near end: the ports lie under the laser modules, as on NVIDIA's panel)
+  viewLabel('ring', 'Front panel · MPO ports under the laser modules · 36 of the switch’s 144 · two 800G ports per engine', [ELSX, 1.0, ELS_Z.at(-1) + 2.5], COL.tx, 0.16);
+  viewLabel('ring', 'The cables run under the modules’ deck · port and cable sizes and the cable routes representative', [ELSX, 0.65, ELS_Z.at(-1) + 2.5], note, 0.13);
   label(scene, 'Lower amber fibers: laser supply only · no engine-to-engine optical loop', [0, .5, 7.8], COL.cw, .14);
   label(scene, 'Electrical · copper traces in the substrate', [0, Y.subTop + 0.5, -2.6], COL.elec, 0.15);
-  viewLabel('ring', 'Laser modules · OSFP-size pluggables at the front panel · 32 transmit lanes each', [ELSX, ELS.y + 1.3, 0], COL.cw, 0.16);
-  viewLabel('ring', 'Five shown · allocation illustrative · 18 serve the four-package switch', [ELSX, ELS.y + 0.95, els[nEls - 1][1]], note, 0.13);
+  viewLabel('ring', 'Laser modules · OSFP-size pluggables · 8 lasers each, 2 laser fibers per engine', [ELSX, ELS.y + 1.3, 0], COL.cw, 0.16);
+  viewLabel('ring', 'Five shown · the fifth lights two engines · allocation illustrative · 18 serve the four-package switch', [ELSX, ELS.y + 0.95, 0], note, 0.13);
 
   // ======================= Broadcom-style package =======================
   const bailly = buildBailly({ view: views.mzm, M, B: views.mzm.B, authoredHardware, Y, viewLabel, FZ });
@@ -308,7 +333,7 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   const stack = w(0.1, 0.55, 0), stackSize = [3.5, 1.2, 2.5];
   // The landscape cards' whole-package views: the package and its laser modules, out to their pull tabs, fitted at any
   // canvas shape from the card's own direction (10/30/2026: the NVIDIA-style modules grew to OSFP size, about 10 cm).
-  const LANDSCAPE = { ring: [[6.6, 1.25, 0.5], [24.6, 2.8, 14.8]], mzm: [[4.4, 1.25, 0.5], [20.2, 2.8, 14.8]] };
+  const LANDSCAPE = { ring: [[6.6, 1.5, 0.5], [24.6, 3.3, 14.8]], mzm: [[4.4, 2.0, 0.5], [20.2, 4.3, 14.8]] };
   const landscape = (k, pin, dir) => { const [t, size] = LANDSCAPE[k]; return fitted(pin, t.map((v, i) => v + dir[i]), t, size); };
   const [r3x, r3z] = ringAt(3);
   const hs = {
@@ -320,7 +345,7 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     rings: fitted(w(r3x, 0.12, r3z), [DX + 0.5, DY + 3.6, DZ + 3.8], stack, stackSize),
     pd: fitted(w(pdX, 0.12, rxRowZ(4)), [DX + 1.2, DY + 2.3, DZ - 4.0], stack, stackSize),
     // the five modules whole, out to their pull tabs, with the package edge they feed: fitted at any canvas shape
-    els: fitted([ELSX, ELS.y + 0.6, ELS_Z[2]], [16.1, 16, 19.5], [11.6, 1.3, 0], [14.6, 2.6, 13.8]),
+    els: fitted([ELSX, ELS.y + 0.6, ELS_Z[2]], [16.1, 16.4, 19.5], [11.6, 1.6, 0], [14.6, 3.2, 13.8]),
     fiberout: fitted([edgeConn[7][0], 1.45, edgeConn[7][1]], [edgeConn[7][0] + 4, 7.5, 10.7], [edgeConn[7][0], 1.6, 5.9], [4.2, 1.6, 3.4]),
     // Pinned on the plate's return-leg microchannels, visible from the ASIC view too.
     coldplate: view([1.65, Y.plate + 0.14, 1.0], [6, 10, 11], [0, 2.4, 0]),

@@ -53,7 +53,7 @@ describe('the co-packaged optics package carries the film build\'s parts', () =>
   const names = nodesOf('cpo-hardware').map(n => n.name || '');
   it('capacitors, a finned laser module and its spring fingers, in the ring design\'s groups', () => {
     for (const name of ['CPO_RING_PACKAGE__MLCC capacitor body', 'CPO_RING_PACKAGE__MLCC capacitor termination',
-      'CPO_ELS__Laser module heat-sink fins', 'CPO_ELS__Satin nickel retainers', 'CPO_INTERFACES__Polished screw heads']) expect(names).toContain(name);
+      'CPO_ELS__Laser module heat-sink fins', 'CPO_ELS__Satin nickel retainers', 'CPO_ELS__Polished screw heads']) expect(names).toContain(name);
   });
   it('none of them in a group both designs share; each design has its capacitors in its own package group', () => {
     for (const name of names.filter(n => /MLCC|Laser module/.test(n))) expect(name).toMatch(/^CPO_(RING_PACKAGE|ELS|MZM_PACKAGE|MZM_LASERS)__/);

@@ -3,12 +3,22 @@
 #
 #   capacitors    decoupling capacitors on the chip's substrate beside the die and in groups on the package substrate.
 #   underfill     a concave fillet climbing the die's side, in place of four bars.
-#   ribbon ends   each engine's two ribbons end in one 16-fiber MT-style ferrule with a boot and two guide pins
-#                 (a fiber pigtail as such engines ship with), in place of a cut end. Representative size: 4.6 mm wide
-#                 for the engines' 5 mm pitch (a real MT ferrule is 6.4 mm).
+#   cable ends    (12/13/2026, Reed: "tons of light engines ... effectively routing to nothing") each engine's fiber
+#                 cable ends behind the front panel in a breakout and two short legs, each with a plug in one of the
+#                 engine's two MPO ports. Until then the two ribbons ended beside the package in a loose 16-fiber
+#                 ferrule, under a caption that the ports were outside the diagram.
+#   front panel   (12/13/2026) the panel as NVIDIA's faceplate has it (Hot Chips 2025 slide 18): the laser modules in
+#                 a row along the top, the MPO ports under them, a twin adapter per engine, 18 in two rows of nine
+#                 (36 of the switch's 144 ports). The motherboard runs on to the panel; over it the modules lie on a
+#                 deck on posts (the modules and the panel hung in the air beside the board until then), each with a
+#                 board-to-deck riser under its inner end for its power; the cables run under the deck. The first
+#                 drawing that day had the ports over the modules and the cables draped across them (Reed: "That
+#                 looks even worse").
+#   cable clamps  (12/13/2026) a clamp bar on a post at the board's edge carries each flank's flat bundle, as the bars
+#                 across the cable bundles in Broadcom's system photo (Hot Chips 2024 slide 12). Representative.
 #   laser modules the five OSFP-size external laser sources as a two-part die-cast shell with a finned top, screws,
 #                 a spring-finger band at the panel, a nose with a label and a pull tab, in place of a box with two
-#                 ribs. Size, place, laser exit and bezel unchanged.
+#                 ribs. Size, place and laser exit unchanged.
 #
 # Not carried: the film build's raised land under the chip's substrate and the interposers, with the copper lanes on
 # its top. Here the lanes stay on the package substrate and the parts over them stay see-through (the data paths ride
@@ -93,25 +103,20 @@ def _fillet(hx, hz, y_lo, y_hi, reach, mat, role, arc=5):
 
 _fillet(DX, DZ, SUB_TOP, 1.612, .075, underfill, 'CPO_RING_PACKAGE')
 
-# ---- the ribbon ends: one 16-fiber ferrule an engine ----
-FERR_R0, FERR_Y = 7.36, 2.35             # the ribbons run level at 2.35 from 6.8 to their end at 7.6
-for e in LAYOUT['engines']:
-    out, tan, angle, t = e['out'], e['tan'], e['rot'], e['t']
-    def rp(r, tt, y): return (out[0] * r + tan[0] * (t + tt), y, out[1] * r + tan[1] * (t + tt))
-    # box(): d = (along local x, y, along local z); the engines' rot turns local x onto `out`
-    # the boot tapers from the two ribbons up to the ferrule's flange
-    for q, (r, h, w) in enumerate(((6.99, .034, .405), (7.07, .052, .41), (7.15, .074, .418), (7.23, .1, .428), (7.31, .13, .44))):
-        box('Connector strain relief boot', rp(r, 0, FERR_Y), (.085, h, w), boot, 'CPO_INTERFACES', 0, angle)
-    box('Ribbon ferrule flange', rp(FERR_R0 + .05, 0, FERR_Y), (.1, .25, .47), black, 'CPO_INTERFACES', .02, angle)
-    box('Ribbon ferrule', rp(FERR_R0 + .38, 0, FERR_Y), (.56, .2, .44), black, 'CPO_INTERFACES', .02, angle)
-    # the epoxy window, let into the top
-    for dr, dt, d in ((0, -.1, (.19, .012, .012)), (0, .1, (.19, .012, .012)), (-.089, 0, (.012, .012, .19)), (.089, 0, (.012, .012, .19))):
-        box('Ribbon ferrule window rim', rp(FERR_R0 + .3 + dr, dt, FERR_Y + .102), d, black, 'CPO_INTERFACES', .003, angle)
-    box('Ribbon ferrule window', rp(FERR_R0 + .3, 0, FERR_Y + .1005), (.166, .003, .188), filmDark, 'CPO_INTERFACES', 0, angle)
-    box('Ribbon ferrule fiber row', rp(FERR_R0 + .661, 0, FERR_Y), (.004, .012, .376), glass, 'CPO_INTERFACES', 0, angle)
-    for s in (-1, 1):
-        segment('Ribbon ferrule guide pin', rp(FERR_R0 + .5, s * .195, FERR_Y), rp(FERR_R0 + .76, s * .195, FERR_Y), .0275, filmSteel, 'CPO_INTERFACES', 8)
-print('IFX_CPO_PARTS ferrules', len(LAYOUT['engines']))
+# ---- the cable ends: a breakout, two legs and two plugs an engine, in its twin MPO adapter ----
+MP = RP['mpo']
+ADAPTER_FRONT = MP['x'] + .2                # the adapters stand a little proud of the bezel's face
+for c in RP['mpoCells']:
+    y, z, ze = c['y'], c['z'], c['zEnd']      # the cell's middle, and where its cable arrives (two cables share a column)
+    box('Fiber cable breakout', (MP['plug'] + .02, y, ze), (.3, .12, .13), boot, 'CPO_FIBERS', .04)
+    for s_ in (-1, 1):
+        zp = z + s_ * MP['port']
+        tube('MPO cable leg', round_corners([[MP['plug'] + .08, y, ze], [MP['plug'] + .3, y, zp], [MP['back'] - .3, y, zp]], radius=.12, steps=4), .026, jacket, 'CPO_FIBERS', 6)
+        box('Connector strain relief boot', (MP['back'] - .4, y, zp), (.2, .11, .2), boot, 'CPO_FIBERS', .03)
+        box('MPO plug', (MP['back'] - .14, y, zp), (.36, .18, .44), bfc, 'CPO_FIBERS', .025)
+        box('MPO port opening', (ADAPTER_FRONT + .001, y, zp), (.012, .2, .46), portMat, 'CPO_ELS', 0)
+    box('MPO adapter', ((MP['back'] + ADAPTER_FRONT) / 2, y, z), (ADAPTER_FRONT - MP['back'], MP['cellH'], MP['cellW']), adapterMat, 'CPO_ELS', .03)
+print('IFX_CPO_PARTS mpo cells', len(RP['mpoCells']))
 
 # ---- the external laser sources ----
 SEAM_Y = EY + .1                          # the shell's parting line
@@ -150,8 +155,68 @@ for z in RP['elsZ']:
     for k in range(3):
         box('Laser pull tab grip', (X0 + LEN + 1.05 + k * .08, EY - .152, z), (.028, .016, 1.1), black, 'CPO_ELS', 0)
     # the host connector under the inner end and the receptacle frame round the laser exit, as the website's
-    box('Laser module connector', (X0 + .9, EY - EH / 2 - .12, z), (1.2, .24, EW - .5), black, 'CPO_ELS', .02)
+    box('Laser module connector', (X0 + .9, EY - EH / 2 - .1, z), (1.2, .2, EW - .5), black, 'CPO_ELS', .02)
     for dy in (-.13, .13): box('Laser receptacle', (X0 - .08, EY + dy, z), (.16, .05, .62), black, 'CPO_ELS', .008)
     for dz in (-.29, .29): box('Laser receptacle', (X0 - .08, EY, z + dz), (.16, .21, .04), black, 'CPO_ELS', .008)
     box('Laser aperture', (X0 - .06, EY, z), (.04, .18, .5), fiberCw, 'CPO_ELS', .004)
 print('IFX_CPO_PARTS laser modules', len(RP['elsZ']), 'fins', NFIN)
+
+# ---- the front panel: its board, the shelf under the laser modules, and the bezel's port field ----
+def front_board(x1, role, MB=13.6):
+    """The motherboard, on to the front panel: the same laminate, painted with the same board art at runtime. It laps
+    the motherboard's rounded edge and stands 40 um proud of it, so the two read as one board; its picture is the
+    motherboard's own, mirrored at the joint, at the same scale (the motherboard's top spans 0-1 over 13.6 cm)."""
+    x0 = MB / 2 - .07
+    o = box('Front panel board', ((x0 + x1) / 2, 0, 0), (x1 - x0, .148, MB), pcb, role, 0, uv_top=True)
+    uv = o.data.uv_layers['UVMap']
+    for poly in o.data.polygons:
+        if poly.index != 3: continue
+        for li in poly.loop_indices:
+            u, v = uv.data[li].uv
+            xw = x0 + u * (x1 - x0)
+            uv.data[li].uv = (min(1.0, 1 - (xw - MB / 2) / MB), v)
+    return o
+
+
+cageMat = material('Laser cage frame', (.34, .37, .40), .75, .5)
+BOARD_TOP = .07
+front_board(PANEL + .1, 'CPO_ELS')
+# the laser modules' deck (side-geometry.js ELS_DECK): a shelf the board's width, a guide rail between neighbours,
+# posts down to the board clear of every cable, and each module's power riser from the board
+DK = RP['deck']
+_x0, _x1 = DK['x']                                                # behind the laser exits, up to the bezel's inner face
+_zs = RP['elsZ']; _zc = DK['half']
+_xm, _len, _under = (_x0 + _x1) / 2, _x1 - _x0, EY - EH / 2       # the modules' underside
+box('Laser cage shelf', (_xm, _under - DK['thick'] / 2, 0), (_len, DK['thick'], 2 * _zc), cageMat, 'CPO_ELS', .01)
+_out = _zs[-1] + EW / 2 + .06
+for _e in [-_out] + [(a + b) / 2 for a, b in zip(_zs, _zs[1:])] + [_out]:
+    box('Laser cage guide rail', (_xm, _under + .09, _e), (_len, .18, .03), cageMat, 'CPO_ELS', 0)
+_post = _under - DK['thick'] - BOARD_TOP
+for _px, _pz in DK['posts']:
+    box('Laser cage post', (_px, BOARD_TOP + _post / 2, _pz), (.08, _post, .08), cageMat, 'CPO_ELS', .008)
+for _px, _pz in DK['risers']:
+    box('Laser power riser', (_px, BOARD_TOP + _post / 2, _pz), (DK['riser'][0], _post, DK['riser'][1]), black, 'CPO_ELS', .02)
+# the bezel: the laser bays along the top, under them the two rows of twin MPO adapters, a window for each
+_z0, _z1 = edges[0], edges[-1]
+_ch, _cw = MP['cellH'], MP['cellW']
+_bay0, _bay1 = EY - EH / 2 - .03, EY + EH / 2 + .03               # a bay's opening
+_ys = [BOARD_TOP - .01, MP['rows'][0] - _ch / 2, MP['rows'][0] + _ch / 2, MP['rows'][1] - _ch / 2, MP['rows'][1] + _ch / 2, _bay0, _bay1, _bay1 + .3]
+for _a, _b in ((_ys[0], _ys[1]), (_ys[2], _ys[3]), (_ys[4], _ys[5]), (_ys[6], _ys[7])):
+    box('Front panel bezel', (PANEL, (_a + _b) / 2, (_z0 + _z1) / 2), (.2, _b - _a, _z1 - _z0), bezel, 'CPO_ELS', .02)
+_colz = [(k - (MP['cols'] - 1) / 2) * MP['pitch'] for k in range(MP['cols'])]
+_ze = [_z0] + [v for z in _colz for v in (z - _cw / 2, z + _cw / 2)] + [_z1]
+for _y in MP['rows']:
+    for _a, _b in zip(_ze[0::2], _ze[1::2]):
+        box('Front panel bezel', (PANEL, _y, (_a + _b) / 2), (.2, _ch, _b - _a), bezel, 'CPO_ELS', .02)
+_be = [_z0] + [v for z in _zs for v in (z - EW / 2 - .03, z + EW / 2 + .03)] + [_z1]
+for _a, _b in zip(_be[0::2], _be[1::2]):
+    box('Front panel bezel', (PANEL, (_bay0 + _bay1) / 2, (_a + _b) / 2), (.2, _bay1 - _bay0, _b - _a), bezel, 'CPO_ELS', .02)
+# ---- the clamp bars that carry each flank's bundle: a saddle under and a cap over the cables, on a post ----
+_ly, _cr = RP['laneY'], RP['cableR']
+for _cx, _s, _r0, _r1 in RP['clamps']:
+    _zi, _zp = _r0 - _cr - .05, DK['half'] - .045                 # the bar's inner end; its post at the board's edge
+    for _y, _t in ((_ly - _cr - .02, .04), (_ly + _cr + .02, .04)):
+        box('Fiber cable clamp', (_cx, _y, _s * (_zi + _zp + .035) / 2), (.16, _t, _zp + .035 - _zi), clampMat, 'CPO_FIBERS', .012)
+    box('Fiber cable clamp', (_cx, (BOARD_TOP + _ly + _cr + .04) / 2, _s * _zp), (.07, _ly + _cr + .04 - BOARD_TOP, .07), clampMat, 'CPO_FIBERS', .01)
+    _fscrew(_cx, _ly + _cr + .052, _s * _zp, 'CPO_FIBERS', .028)
+print('IFX_CPO_PARTS front panel', json.dumps({'deck': [_x0, _x1, _zc], 'bezelTop': _ys[-1], 'posts': len(DK['posts']), 'clamps': len(RP['clamps'])}))
