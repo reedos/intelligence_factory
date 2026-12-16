@@ -327,12 +327,17 @@ export function build(args) {
   // engines (CLEAR below; until the evening of 12/13/2026 a milky see-through rim and an all but invisible pane, which
   // read as plastic tubs: Reed, "these covers don't look good at all"). The plate's finish is set here too, against Broadcom's
   // photo under this level's lights: satin nickel, warm and mid-grey (as exported it blew out to white from above).
+  // Until 12/15/2026 that finish never showed: the site's metal library (metal-library.js, applied after this code) gave
+  // every nickel its one satin value, light and fully metallic, and the lid read paler and cooler than the photo. The
+  // library now leaves this lid alone, and the finish is darker and warmer, as the photo reads (Reed picked a trial
+  // against it: "1 looks good, but make it very slightly cooler"); within a few points of the photo's hue and lightness
+  // from the photo's angle and up close.
   let applyLids = () => {}, presentationStep = () => false;
   const lidGroups = [asset.getObjectByName('CPO_OSA_LIDS'), asset.getObjectByName('CPO_MZM_LID')];
   if (lidGroups.every(Boolean)) {
     const LIFT = 0.016, lidMaterials = [], lidMeshes = [];       // 1.6 cm; the model is in metres under a x100 node
     const rest = lidGroups.map(lids => lids.position.y);
-    const NICKEL = [/Package lid nickel/i, 0x857c71, { metalness: .65, roughness: .45 }];
+    const NICKEL = [/Package lid nickel/i, 0xaea195, { metalness: .85, roughness: .42 }];
     // [name, flat colour, flat look, draw order, acrylic look]. Acrylic, the frosted part: light passes through it
     // (three's transmission; `thickness` is in the model's metres), blurred, so what stands behind a wall shows as soft
     // shapes; it still writes depth, a solid block. The polished window: what is under it shows untouched, and the

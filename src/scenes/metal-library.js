@@ -33,6 +33,8 @@ const NAMES = [
   [/foil/, 'alu_foil'],
   [/die_cast/, 'zinc_diecast'],
   [/tray_pan_satin_steel|galvani|zinc_plated/, 'zinc_steel'],
+  // the Broadcom-style package's lid keeps the finish set against Broadcom's photo (side-cpo-blender.js NICKEL, 12/15/2026)
+  [/^package_lid_nickel$/, null],
   [/nickel_plated_steel_stiffener/, 'nickel_bright'],
   [/nickel|osfp_shell|kovar|seam_welded_lid|metallized_package_seal/, 'nickel_satin'],
   [/bead_blast|busway/, 'alu_blast'],
