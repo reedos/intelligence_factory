@@ -38,7 +38,9 @@ describe('optics review 2026-09-27 (item 1 + 18g consistency)', () => {
   // hall-scene CPO card quotes the same NVIDIA claim independently and must not be left on the superseded 3.5x
   // figure, or a reader opening the card sees a different number than the one in the glossary for the same claim
   it('the hall CPO card and the CPO glossary entry lead with the same current power-efficiency figure', () => {
-    const [accel] = Object.keys(ACCELERATORS), [power] = Object.keys(POWER), [cooling] = Object.keys(COOLING);
+    // since 12/16/2026 only the GB300 and Vera Rubin halls carry the CPO card (their spine runs CPO switches)
+    const accel = 'gb300', [power] = Object.keys(POWER), [cooling] = Object.keys(COOLING);
+    expect(Object.keys(ACCELERATORS)).toContain(accel);
     const C = content(compute({ meterMW: 100, accel, power, cooling } as any)) as any;
     const cpoCard = C.PARTS_DATA.hall.find((p: any) => p.id === 'cpo');
     const cpoSpec = cpoCard.specs.find((s: any) => /Quantum-X/.test(s[0]))[1];

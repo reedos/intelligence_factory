@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { compute, ACCELERATORS, POWER, COOLING } from '../model/engine';
 import { content } from '../data.js';
+import { cpoInHall } from '../scenes/cpo-switch.js';
 import { story, watt, request, heat, light, layer, everything, CHAIN, OUTWARD } from './journeys.js';
 import { SITES } from '../model/sites';
 
@@ -74,14 +75,15 @@ describe('tours', () => {
   // Codex's optics review, 09/28: coverage used to be derived from the doors already configured, so a side card with
   // no door went unnoticed. This inventory is written out by hand: every side-level card an Every part tour must
   // visit, per layer. The copper cables' door is the NVL72 rack's NVLink spine, so they are expected only there.
-  // the CPO level's side trip walks both packages: the stage brings the Broadcom-style one up for its mzm-* parts
-  const SIDE_EXPECTED = (nvl: boolean): Record<string, Record<string, string[]>> => ({
-    power: { module: ['fingers', 'dcdc', 'dsp', 'driver', 'tia', 'lasers'], cpo: ['asic', 'engine', 'els', 'mzm-asic', 'mzm-engine', 'mzm-laser', 'today', 'next'], coherent: ['cdsp', 'itla', 'driver', 'cdm', 'icr', 'tia'], ...(nvl ? { copper: ['dac', 'acc', 'aec'] } : {}) },
-    data: { module: ['fingers', 'dsp', 'driver', 'lasers', 'mzm', 'mpo', 'pd', 'tia'], cpo: ['asic', 'serdes', 'eic', 'rings', 'pd', 'els', 'fiberout', 'mzm-asic', 'mzm-serdes', 'mzm-eic', 'mzm-mod', 'mzm-pd', 'mzm-laser', 'mzm-fiberout', 'today', 'next'], coherent: ['cdsp', 'driver', 'cdm', 'itla', 'icr', 'tia', 'lc', 'pluggable'], ...(nvl ? { copper: ['dac', 'acc', 'aec'] } : {}) },
-    heat: { module: ['dsp', 'shell'], cpo: ['asic', 'coldplate', 'mzm-asic', 'mzm-sink'], coherent: ['cdsp', 'itla', 'driver', 'cdm', 'icr', 'tia'], ...(nvl ? { copper: ['acc', 'aec'] } : {}) },
+  // the CPO level's side trip walks both packages: the stage brings the Broadcom-style one up for its mzm-* parts. Its door is
+  // the hall's CPO rack, which only the GB300 and Vera Rubin halls hold (12/16/2026, scenes/cpo-switch.js CPO_HALLS)
+  const SIDE_EXPECTED = (nvl: boolean, cpo = true): Record<string, Record<string, string[]>> => ({
+    power: { module: ['fingers', 'dcdc', 'dsp', 'driver', 'tia', 'lasers'], ...(cpo ? { cpo: ['asic', 'engine', 'els', 'mzm-asic', 'mzm-engine', 'mzm-laser', 'today', 'next'] } : {}), coherent: ['cdsp', 'itla', 'driver', 'cdm', 'icr', 'tia'], ...(nvl ? { copper: ['dac', 'acc', 'aec'] } : {}) },
+    data: { module: ['fingers', 'dsp', 'driver', 'lasers', 'mzm', 'mpo', 'pd', 'tia'], ...(cpo ? { cpo: ['asic', 'serdes', 'eic', 'rings', 'pd', 'els', 'fiberout', 'mzm-asic', 'mzm-serdes', 'mzm-eic', 'mzm-mod', 'mzm-pd', 'mzm-laser', 'mzm-fiberout', 'today', 'next'] } : {}), coherent: ['cdsp', 'driver', 'cdm', 'itla', 'icr', 'tia', 'lc', 'pluggable'], ...(nvl ? { copper: ['dac', 'acc', 'aec'] } : {}) },
+    heat: { module: ['dsp', 'shell'], ...(cpo ? { cpo: ['asic', 'coldplate', 'mzm-asic', 'mzm-sink'] } : {}), coherent: ['cdsp', 'itla', 'driver', 'cdm', 'icr', 'tia'], ...(nvl ? { copper: ['acc', 'aec'] } : {}) },
   });
   it.each(scenarios)('the Every part tours visit every intended side card, and every side card is intended: $accel / $power / $cooling at $meterMW MW $site', s => {
-    const M = compute(s), C = content(M), want = SIDE_EXPECTED(M.accel.gpusPerRack === 72);
+    const M = compute(s), C = content(M), want = SIDE_EXPECTED(M.accel.gpusPerRack === 72, cpoInHall(M.accel.id));
     for (const [mode, key] of [['power', 'PARTS'], ['data', 'PARTS_DATA'], ['heat', 'PARTS_HEAT']] as const) {
       const seen = new Set(layer(M, mode).filter((b: any) => (C.SCENES[b.link.scene] as any).side).map((b: any) => `${C.SCENES[b.link.scene].id}:${b.link.part}`));
       const intended = Object.entries(want[mode]).flatMap(([sc, ids]) => ids.map(id => `${sc}:${id}`));

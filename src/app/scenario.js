@@ -8,6 +8,7 @@ import { SOURCES } from '../sources.js';
 import { BASIS } from '../data.js';
 import { chip } from '../evidence.js';
 import { withScenario } from './scenario-links.js';
+import { cpoInHall } from '../scenes/cpo-switch.js';
 
 const $ = id => document.getElementById(id);
 const n0 = v => Math.round(v).toLocaleString('en-US');
@@ -35,7 +36,9 @@ function renderControls() {
   const mwTxt = mwLabel(s.meterMW);
   $('sc-mw-v').textContent = mwTxt;
   const r = $('sc-mw'); r.value = sliderFrom(s.meterMW); syncRange(r, mwTxt);
-  seg($('sc-accel'), Object.values(ACCELERATORS).map(a => [a.id, a.short, a.year]), s.accel, () => false, id => setScenario({ accel: id }));
+  // on the CPO level, only the accelerators whose halls hold CPO switches (cpo-switch.js CPO_HALLS; stage.js go())
+  const onCpo = store.C?.SCENES?.[store.ui.scene]?.id === 'cpo';
+  seg($('sc-accel'), Object.values(ACCELERATORS).map(a => [a.id, a.short, a.year]), s.accel, id => onCpo && !cpoInHall(id), id => setScenario({ accel: id }));
   seg($('sc-power'), Object.values(POWER).map(p => [p.id, p.short]), s.power, id => id === 'dc800' && !A.dc800, id => setScenario({ power: id }));
   seg($('sc-cooling'), Object.values(COOLING).map(c => [c.id, c.short, c.sub]), s.cooling, id => !A.coolingOptions.includes(id), id => setScenario({ cooling: id }));
   seg($('sc-site'), [['', 'None', 'generic'], ...Object.values(SITES).map(x => [x.id, x.name.replace(/^(Microsoft|Meta|SpaceXAI) /, ''), `${x.status.rank ? '★ ' : ''}${STATUS_WORD[x.status.state].toLowerCase()}`])], s.site || '', () => false, id => pickSite(id));
@@ -49,7 +52,9 @@ function renderControls() {
   }
   renderSiteCard();
   const n = limits(A);
-  $('sc-note').textContent = [n.power, n.cooling, A.id === 'rubin' && 'Vera Rubin ships in 2026; its figures are pre-launch estimates.'].filter(Boolean).join(' ');
+  const noCpo = Object.values(ACCELERATORS).filter(a => !cpoInHall(a.id)).map(a => a.short);
+  $('sc-note').textContent = [n.power, n.cooling, A.id === 'rubin' && 'Vera Rubin ships in 2026; its figures are pre-launch estimates.',
+    onCpo && `On the CPO level ${noCpo.join(' and ')} are off: their halls use pluggable optics, with no CPO switch.`].filter(Boolean).join(' ');
 }
 // why an accelerator turns a power path or cooling off: the note under the controls, and the notice for a link that asked for one
 function limits(A) {
@@ -189,6 +194,7 @@ function readUrl() {
 }
 
 on('scenario', () => { renderControls(); renderKpis(); writeUrl(); });
+on('scene', () => renderControls());   // the accelerator buttons and the note depend on the level (the CPO level)
 on('pin', renderKpis);
 on('tokens', renderKpis);
 renderControls(); renderKpis();

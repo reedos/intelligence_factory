@@ -15,7 +15,8 @@ import { TIERS, qualityPressure } from './render-quality.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { VOLT, BASIS } from '../data.js';
 import { chip as basisChip } from '../evidence.js';
-import { store, on, emit, setModuleSide } from './store.js';
+import { store, on, emit, setModuleSide, setScenario } from './store.js';
+import { cpoInHall, CPO_FALLBACK } from '../scenes/cpo-switch.js';
 import * as campus from '../scenes/campus.js';
 import * as hall from '../scenes/hall.js';
 import * as rack from '../scenes/rack.js';
@@ -1269,6 +1270,14 @@ let groupCued = false;   // the first group badge of a visit pulses, once, to sa
 // one polite line for screen readers on each move (#nav-live): the level, then the part picked in it
 const placeOf = s => (s.side ? `Interconnects, ${s.title}` : `Level ${s.n}, ${s.title}`);
 const announce = t => { const el = $('nav-live'); if (el && el.textContent !== t) el.textContent = t; };
+// a notice the reader needs, in the toast, read once by #nav-live after the level's own line (as scenario.js does for a
+// link's changed settings); the toast's own status role is hushed meanwhile so it is not read twice
+function notice(text) {
+  announce(text);
+  const toast = $('toast'); if (!toast) return;
+  toast.textContent = text; toast.classList.remove('select'); toast.setAttribute('aria-hidden', 'true'); toast.hidden = false;
+  clearTimeout(toast._t); toast._t = setTimeout(() => { toast.removeAttribute('aria-hidden'); if (toast.textContent === text) toast.hidden = true; }, 8000);
+}
 function buildPanel(i) {
   const s = SCENES()[i], parts = partsFor(i);
   let intro = built[i]?.variant?.intro?.(ui.mode) || { power: s.intro, data: s.dataIntro, heat: s.heatIntro }[ui.mode];
@@ -1477,7 +1486,18 @@ THREE.DefaultLoadingManager.onProgress = (url, loaded, total) => {
 export async function go(i, fromId, { force = false, keepCamera = false, fromShow = false, side } = {}) {
   if (!force && !fromShow) showSeq++;                      // the reader moved: drop any jump still waiting for its scene
   if (busy) { queued = [i, fromId, { force, keepCamera, side }]; return; }   // the latest request runs when this switch lands
+  // The CPO level opens the package of the hall's CPO switch, and only the GB300 and Vera Rubin halls hold CPO switches
+  // (cpo-switch.js CPO_HALLS; Reed, 12/16/2026). Entered from an H100 or GB200 scenario, the scenario moves to GB300 under
+  // the closed view (toCpo, below). A new scenario without them picked while on the level (a real campus or one of its
+  // stages; the accelerator buttons are off there, scenario.js) goes back to the hall instead: the campus keeps its own
+  // accelerator.
+  let say = null;
+  if (i === CPO_LEVEL && i === ui.scene && !cpoInHall(store.scenario.accel)) {
+    say = `${store.M.accel.short} halls use pluggable optics, with no CPO switch, so the view went back to the data hall.`;
+    i = HALL_LEVEL; fromId = null; force = false; keepCamera = false;
+  }
   if ((i === ui.scene && !force) || i < 0 || i >= BUILDERS.length) return;
+  const toCpo = i === CPO_LEVEL && !cpoInHall(store.scenario.accel);
   // The module level follows the end of the link it is entered from: the compute tray's module door opens the NIC side, the
   // hall's switch door the switch side, and the top bar's tab (side: 'switch') the default. A link or a jump (show) keeps
   // the side the address or the reader last chose. Set before the level is built, so it is built for that side.
@@ -1495,7 +1515,7 @@ export async function go(i, fromId, { force = false, keepCamera = false, fromSho
   const from = ui.scene, inward = isInward(from, i), T = TRANSITIONS[transitions] / Math.sqrt(cinema ? tourPace : 1);
   const cut = reduced || transitions === 'instant';
   const travel = from >= 0 && !same && !cut;              // a level transition, rather than the first load or a rebuild
-  const swap = cut && from >= 0 && !same && !!built[i];   // a cut to a level already built: nothing to cover
+  const swap = cut && from >= 0 && !same && !!built[i] && !toCpo;   // a cut to a level already built: nothing to cover
   let closedAt = 0;
   const mine = from >= 0 && !same ? ++travelSeq : travelSeq;   // any newer switch takes the iris over from this one
   if (!travel && from >= 0 && !same && veilEl.classList.contains('iris')) {   // a cut while a dive is still opening
@@ -1521,6 +1541,12 @@ export async function go(i, fromId, { force = false, keepCamera = false, fromSho
   } else if (from >= 0 && !same && !swap) {
     veil.textContent = ''; veil.classList.remove('off');
     await sleep(cut ? 0 : 420);
+  }
+  // the move to GB300, now that the view is covered; busy is set, so on('scenario') leaves the rebuild to this switch
+  if (toCpo) {
+    const was = store.M, cooling = was.cooling.id;
+    setScenario({ accel: CPO_FALLBACK });
+    say = `Switched from ${was.accel.short} to ${store.M.accel.short}${store.M.cooling.id !== cooling ? `, ${store.M.cooling.short.toLowerCase()} cooled` : ''}. CPO switches run in the GB300 and Vera Rubin halls; ${was.accel.short} halls use pluggable optics.`;
   }
   // a rebuild in place (a new scenario) never touches the veil: it may be holding a transition's level name
   if (!travel && !swap && !same) veil.textContent = `Building ${SCENES()[i].title.toLowerCase()}…`;
@@ -1612,6 +1638,7 @@ export async function go(i, fromId, { force = false, keepCamera = false, fromSho
   } else veil.classList.add('off');
   busy = false;
   emit('scene', i);
+  if (say) notice(say);
   idlePreload = setTimeout(() => {
     const connection = navigator.connection;
     if (busy || ui.scene !== i || document.hidden || connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || '') || i >= 5) return;

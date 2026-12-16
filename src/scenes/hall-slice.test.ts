@@ -109,10 +109,28 @@ describe('the hall CPO switch\'s counts come from cpo-switch.js and agree with t
     expect(C.mpoRows * C.mpoCols).toBe(C.mpo);
     expect(side.engineLayout()).toHaveLength(C.enginesPerPackage);
   });
-  it('the hall scene reports and draws those counts', () => {
-    const b = hall.build(opts()), C = cpo.CPO_SWITCH, d = b.scene.userData.cpoComparison;
-    expect(d.mpoConnectors).toBe(C.mpo); expect(d.laserModules).toBe(C.els); expect(d.cappedCoolantPorts).toBe(C.udq4);
-  }, 60000);
+  // 12/16/2026 (Reed; research/cpo-hall-placement-2026-12-15.md): CPO switches stand in service in one spine rack of the
+  // GB300 and Vera Rubin halls, in place of that rack's two pluggable Q3400s, and nowhere in the GB200 and H100 halls
+  for (const [scenario, inHall] of [[{ accel: 'gb300' }, true], [{ accel: 'rubin', power: 'dc800' }, true], [{}, false], [{ accel: 'h100', cooling: 'air' }, false]] as Array<[any, boolean]>) {
+    it(`${scenario.accel ?? 'gb200'}: ${inHall ? 'one spine rack of two CPO switches, in service, drawing those counts' : 'no CPO switch in the hall'}`, () => {
+      const b = hall.build(opts(scenario)), d = b.scene.userData.cpoSwitch, C = cpo.CPO_SWITCH, R = cpo.CPO_RACK;
+      expect(cpo.cpoInHall(compute({ ...DEFAULT_SCENARIO, ...scenario }).accel.id)).toBe(inHall);
+      if (!inHall) { expect(d).toBeNull(); return; }
+      expect(d.inService).toBe(true); expect(d.rack).toBe(R.spineIndex); expect(d.switches).toBe(R.switches);
+      expect(d.perSwitch).toEqual({ mpoConnectors: C.mpo, laserModules: C.els, coolantCouplings: C.udq4 });
+      expect(d.drawn).toEqual({ switches: R.switches, mpoAdapters: R.switches * C.mpo, laserModules: R.switches * C.els });
+      expect(d.watts).toBe(R.switches * 3950);
+      // fed as its neighbours are: a tap-off on the spine busway and a drop to its roof
+      expect(d.power).toEqual([[d.x, 3.5, 10.25], [d.x, 2.3, 10.25]]);
+      // cooled: a supply and a return between a front-row coolant unit's roof and its own rear roof
+      expect(d.coolant.supply[0][1]).toBe(2.28); expect(d.coolant.supply.at(-1)[2]).toBeLessThan(d.z);
+      expect(d.coolant.ret[0][2]).toBeLessThan(d.z); expect(d.coolant.ret.at(-1)[1]).toBe(2.28);
+      // fibered: the front row's leaf uplink lands on its face, and its own patch link leaves it for the frames
+      const routes = b.scene.userData.hallFiber.routes, onFace = (p: number[]) => Math.abs(p[0] - d.x) < .3 && p[2] > d.z + .55 && p[2] < d.z + .8;
+      expect(routes.filter((r: any) => r.kind === 'leaf-to-spine' && onFace(r.end))).toHaveLength(1);
+      expect(routes.filter((r: any) => r.kind === 'spine-to-patch' && onFace(r.start))).toHaveLength(1);
+    }, 60000);
+  }
   it('the CPO cards quote the same switch', () => {
     const C = content(compute(DEFAULT_SCENARIO)), cpoParts = JSON.stringify([C.PARTS, C.PARTS_DATA, C.PARTS_HEAT]);
     expect(cpoParts).toContain(`The switch’s ${cpo.CPO_SWITCH.els} serve its four packages.`);

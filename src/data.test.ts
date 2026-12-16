@@ -91,10 +91,18 @@ describe('audit fixes: card wording stays corrected', () => {
     expect(p.body).toMatch(/round trip/i);
   });
 
-  it('item 11: the CPO card reads as a labeled comparison, not deployed hardware', () => {
-    const p = part(nvl, 'PARTS_DATA', 'hall', 'cpo');
-    expect(p.body).toMatch(/not deploy|comparison|schematic stand-in/i);
-    expect(p.body).not.toMatch(/New switches put the optical engines/); // the old, unqualified framing
+  // item 11, revised 12/16/2026 (Reed): the GB200 and H100 halls draw no CPO switch, so they carry no CPO card; the GB300 and
+  // Vera Rubin halls run one spine rack of CPO switches in service, and their cards say who runs it and on what basis
+  it('item 11: a CPO card only where the hall has CPO switches, saying what is in service and on whose word', () => {
+    for (const C of [nvl, h100]) for (const group of ['PARTS', 'PARTS_DATA', 'PARTS_HEAT']) expect(part(C, group, 'hall', 'cpo'), group).toBeUndefined();
+    for (const accel of ['gb300', 'rubin']) {
+      const C = content(compute({ meterMW: 100, accel, power: 'ac415', cooling: 'liquid' } as any)) as any, p = part(C, 'PARTS_DATA', 'hall', 'cpo');
+      expect(p.kicker).toMatch(/in service/i);
+      expect(p.body).not.toMatch(/not deploy|comparison|stand-in|set apart/i);
+      expect(p.body).toMatch(accel === 'gb300' ? /Lambda.*10,000 GPUs/ : /SN6810-LD/);
+      expect(p.body).not.toMatch(/New switches put the optical engines/); // the old, unqualified framing
+      for (const group of ['PARTS', 'PARTS_HEAT']) expect(part(C, group, 'hall', 'cpo'), `${accel} ${group}`).toBeTruthy();
+    }
   });
 
   it('item 18h: the TPU card names copper inside a cube and OCS between cubes, not "light instead"', () => {

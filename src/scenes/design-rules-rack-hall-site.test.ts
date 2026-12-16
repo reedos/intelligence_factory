@@ -98,6 +98,31 @@ describe('data hall: pathways, power and cooling follow the overhead plan', () =
       expect(secondary.some((rail: number[][]) => Math.abs(rail[1][2] - z) < 1e-9 && drop[0][0] >= rail[1][0] && drop[0][0] <= rail[2][0])).toBe(true);
     }
   });
+  it('the CPO rack\'s coolant branch runs square, over head height, under the busways and clear of the facility drops', () => {
+    for (const scenario of [{ accel: 'gb300' }, { accel: 'rubin', power: 'dc800' }]) {
+      const b = hall.build(opts(scenario)), P = b.scene.userData.hallPlan, C = b.scene.userData.hallCoolant, d = b.scene.userData.cpoSwitch, r = d.coolant.radius;
+      expect(C.network).toHaveLength(2);
+      const front = P.rows.at(-1), seg = (path: number[][]) => path.slice(1).map((q, i) => [path[i], q]);
+      for (const path of C.network) {
+        // from the roof of a coolant unit in the front row to the CPO rack's rear roof
+        expect(path[0][1]).toBe(2.28); expect(Math.abs(path[0][2] - front.z)).toBeLessThan(.6);
+        expect(path.at(-1)[1]).toBe(2.28); expect(Math.abs(path.at(-1)[0] - d.x)).toBeLessThan(.3); expect(Math.sign(path.at(-1)[2] - d.z)).toBe(-1);
+        for (const [p, q] of seg(path)) expect(p.filter((v, k) => Math.abs(v - q[k]) > 1e-9)).toHaveLength(1);   // every run along one axis
+        for (const p of path.slice(1, -1)) { expect(p[1] + r).toBeLessThan(P.busY - P.busHalfHeight - .1); expect(p[1] - r).toBeGreaterThan(2.5); }
+        // more than 30 mm of air to every facility-water drop (radius 0.07 m)
+        let near = Infinity;
+        for (const [[x, top, z], [, bottom]] of C.facilityDrops) for (const [p, q] of seg(path)) for (let t = 0; t <= 1; t += .01) {
+          const s = p.map((v, k) => v + (q[k] - v) * t);
+          if (s[1] + r > bottom && s[1] - r < top) near = Math.min(near, Math.hypot(s[0] - x, s[2] - z));
+        }
+        expect(near - .07 - r).toBeGreaterThan(.03);
+      }
+      // supply and return never touch
+      const [S, R] = C.network, sample = (path: number[][]) => seg(path).flatMap(([p, q]) => Array.from({ length: 51 }, (_, i) => p.map((c, k) => c + (q[k] - c) * i / 50)));
+      const rs = sample(R), gap = Math.min(...sample(S).map(a => Math.min(...rs.map(c => Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2])))));
+      expect(gap - 2 * r).toBeGreaterThan(.03);
+    }
+  }, 60000);
   it('fiber routes keep a gentle bend radius and never kink', () => {
     const b = hall.build(opts()), routes = b.scene.userData.hallFiber.routes;
     // Corners are drawn with a 75 mm radius where the run allows (managedRoute); the tightest jog at a switch face may

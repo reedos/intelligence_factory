@@ -15,7 +15,7 @@ import { OSFP } from './osfp-size.js';
 import { RACK } from './nvl72-layout.js';
 import { HALL_SLICE, hallSliceFor } from './hall-slice.js';
 import { paintNvlFace, paintH100Face } from './hall-rack-face.js';
-import { CPO_SWITCH } from './cpo-switch.js';
+import { CPO_SWITCH, CPO_RACK, cpoInHall } from './cpo-switch.js';
 import { hallMarks } from './electrical-marks.js';
 import { hallPipeMarks } from './cooling-marks.js';
 import { hallIds, cduPlates } from './site-signs.js';
@@ -229,52 +229,64 @@ export function build({ quality, model }) {
     networkPorts.set(`${cx}:${cz}`, ports); return ports;
   }
   // the co-packaged optics switch, drawn with the Quantum-X Photonics Q3450's published front-panel counts (cpo-switch.js):
-  // CPO_SWITCH.mpo MPO connectors, CPO_SWITCH.els removable external light-source (ELS) modules, CPO_SWITCH.udq4 UDQ4 liquid
-  // connections (lambda-q3450-unboxing). Adapter size is to scale (~13 x 8 mm); the arrangement is representative.
-  // The comparison switch as a chassis (12/03/2026, after the Unreal build's): it was one flat plate with the adapters,
-  // laser modules and couplings standing on it. A front-mounted 8U stack in the 19-inch width, bottom up: a 1U brush-strip
-  // cable pass-through, the 4U switch face (the 144 MPO adapters under the 18 laser modules, a management cluster at the
-  // left, a blank label strip), a 2U coolant panel with the four capped couplings, a 1U blanking panel; ears with captive
-  // screws either side. Counts are cpo-switch.js's; the arrangement follows no one product's drawing.
-  function cpoFace(cx, cz, fs) {
+  // CPO_SWITCH.mpo MPO ports fed by CPO_SWITCH.els removable external light-source (ELS) modules (lambda-q3450-unboxing).
+  // Adapter size is to scale (~13 x 8 mm); the arrangement is representative, and follows no one product's drawing.
+  // In service since 12/16/2026 (cpo-switch.js CPO_HALLS): the switch is 4U (nvidia-q34xx-manual, ordering information),
+  // and its four UDQ4 liquid couplings and its 48 V DC busbar input are on its rear panel (lambda-q3450-unboxing, the
+  // rear-panel caption), so its front carries the fiber and the lasers only. Every MPO port takes a cable; each column's
+  // eight cables dress down as one bundle into a 1U brush-strip pass-through under the switch. Ears with captive screws
+  // either side. Until 12/16 the hall drew one comparison switch, not deployed, as an 8U stack with a 2U coolant panel of
+  // four capped couplings on its front. Returns the ports a hall route can leave from (portDrop), one per corner column.
+  const mpoCable = MAT.black.clone(); mpoCable.name = 'MPO connector boot';
+  const mgmtCord = new THREE.MeshStandardMaterial({ color: 0x2f6fb5, roughness: .55, metalness: .05, name: 'Management patch cord (blue)' });
+  const cpoDrawn = { switches: 0, mpoAdapters: 0, laserModules: 0 };                        // what cpoFace drew, for scene.userData.cpoSwitch
+  function cpoFace(cx, cz, fs, yf) {
+    cpoDrawn.switches++;
     const faceZ = cz + fs * 0.6, plateZ = faceZ + fs * .018, frontZ = faceZ + fs * .033, U = .04445;
-    const y0 = 1.71 - 4 * U, unit = (a, b) => [y0 + (a + b) / 2 * U, (b - a) * U];           // a panel's center and height, in units from the stack's foot
-    N.box(.4826, 8 * U, .03, MAT.darkSteel, cx, 1.71, plateZ);                              // chassis body, 8U
-    const panel = (a, b, mat, proud = .002) => { const [y, h] = unit(a, b); N.box(.44, h - .0016, proud, mat, cx, y, frontZ + fs * proud / 2); return y; };
+    const yb = yf - 2.5 * U, fz = frontZ + fs * .003, colX = c => cx + (c - (CPO_SWITCH.mpoCols - 1) / 2) * .0225 + fs * .012;
+    N.box(.4826, 5 * U, .03, MAT.darkSteel, cx, yf - U / 2, plateZ);                        // chassis body over its 4U and the strip's 1U
     for (const s of [-1, 1]) {                                                              // rack ears, a captive screw at each unit's holes
-      N.box(.019, 8 * U - .002, .003, MAT.galv, cx + s * .2318, 1.71, frontZ + fs * .0015);
-      for (let u = 0; u < 8; u += 1) N.cylZ(.0035, .003, MAT.darkSteel, cx + s * .2318, y0 + (u + .5) * U, frontZ + fs * .0045, 8);
+      N.box(.019, 5 * U - .002, .003, MAT.galv, cx + s * .2318, yf - U / 2, frontZ + fs * .0015);
+      for (let u = 0; u < 5; u += 1) N.cylZ(.0035, .003, MAT.darkSteel, cx + s * .2318, yb - U / 2 + (u + .5) * U, frontZ + fs * .0045, 8);
     }
     // 1U brush-strip pass-through
-    const yb = panel(0, 1, MAT.darkSteel);
+    N.box(.44, U - .0016, .002, MAT.darkSteel, cx, yb, frontZ + fs * .001);
     N.box(.4, .016, .006, MAT.black, cx, yb, frontZ + fs * .005);
     for (let k = 0; k < 40; k++) N.box(.0016, .015, .002, MAT.rack, cx - .195 + k * .01, yb, frontZ + fs * .009);
     // 4U switch face
-    const yf = panel(1, 5, elsMetal, .003), fz = frontZ + fs * .003;
-    for (let r = 0; r < CPO_SWITCH.mpoRows; r++) for (let c = 0; c < CPO_SWITCH.mpoCols; c++) {   // the MPO adapters, 8 x 18
-      const x = cx + (c - (CPO_SWITCH.mpoCols - 1) / 2) * .0225 + fs * .012, y = yf - .068 + r * .0135;
-      N.box(.0135, .0085, .012, MAT.black, x, y, fz + fs * .006);
-      N.box(.005, .0022, .003, mpoBody, x, y + .0032, fz + fs * .0135);                    // coloured key
+    N.box(.44, 4 * U - .0016, .003, elsMetal, cx, yf, frontZ + fs * .0015);
+    const bundleZ = frontZ + fs * .052, ports = [];
+    for (let c = 0; c < CPO_SWITCH.mpoCols; c++) {
+      const x = colX(c);
+      for (let r = 0; r < CPO_SWITCH.mpoRows; r++) {                                         // the MPO adapters, 8 x 18, each with its cable in
+        const y = yf - .068 + r * .0135;
+        N.box(.0135, .0085, .012, MAT.black, x, y, fz + fs * .006); cpoDrawn.mpoAdapters++;
+        N.box(.011, .0065, .016, mpoBody, x, y, fz + fs * .02);                              // the plugged connector's shell (green, APC)
+        N.box(.007, .0052, .012, mpoCable, x, y, fz + fs * .034);                            // its boot
+        N.strut([x, y, fz + fs * .04], [x, y - .007, bundleZ], .0016, fiberJacket, 5);      // the cable, down into its column's bundle
+      }
+      const top = yf - .068 + (CPO_SWITCH.mpoRows - 1) * .0135 - .007;
+      N.strut([x, top, bundleZ], [x, yb + .004, bundleZ], .0042, fiberJacket, 6);            // the column's bundle, down to the strip
+      N.strut([x, yb + .004, bundleZ], [x, yb, frontZ + fs * .006], .0042, fiberJacket, 6);   // and through the brushes
     }
+    for (const c of [0, CPO_SWITCH.mpoCols - 1]) ports.push({ point: [colX(c), yb, bundleZ + fs * .004], f: fs, cx, i: ports.length, under: yb - U / 2 - .012, noBoot: true });
     for (let i = 0; i < CPO_SWITCH.els; i++) {                                              // the hot-swap ELS modules
       const x = cx + (i - (CPO_SWITCH.els - 1) / 2) * .0225 + fs * .012, y = yf + .056;
-      N.box(.019, .05, .02, elsMetal, x, y, fz + fs * .01);
+      N.box(.019, .05, .02, elsMetal, x, y, fz + fs * .01); cpoDrawn.laserModules++;
       N.box(.012, .006, .012, pullTabMat, x, y - .028, fz + fs * .026);                    // pull handle
       N.box(.004, .004, .004, glowMat('#ffb347', 1.3), x + .005, y + .018, fz + fs * .0215);
     }
-    // management cluster at the face's left (two RJ45, a USB, a status LED) and a blank label strip over it
+    // management cluster at the face's left (two RJ45, a USB, a status LED) and a blank label strip over it; the two
+    // RJ45 take their patch cords, which drop to the strip with the fiber
     for (const [dy, w] of [[-.03, .016], [-.008, .016], [.012, .012]]) N.box(w, .012, .004, MAT.black, cx - fs * .2, yf + dy, fz + fs * .002);
+    for (const dy of [-.03, -.008]) {
+      N.box(.012, .009, .014, mgmtCord, cx - fs * .2, yf + dy, fz + fs * .011);
+      N.strut([cx - fs * .2, yf + dy, fz + fs * .018], [cx - fs * .2 - fs * .004 * (dy < -.01 ? 1 : -1), yb + .004, bundleZ], .0022, mgmtCord, 5);
+    }
     N.box(.004, .004, .003, glowMat('#5cf29a', 1.1), cx - fs * .2, yf + .03, fz + fs * .0015);
     N.box(.03, .012, .001, MAT.white, cx - fs * .2, yf + .07, fz + fs * .0005);
-    // 2U coolant panel. The comparison chassis is not deployed: four capped UDQ4-style couplings (two supply, two
-    // return), with no floor hoses or fiber drop into the live fabric.
-    const yc = panel(5, 7, MAT.darkSteel);
-    for (const [dx, mat] of [[-.165, MAT.pipeBlue], [-.115, MAT.pipeBlue], [.115, MAT.pipeRed], [.165, MAT.pipeRed]]) {
-      N.cylZ(.024, .004, MAT.galv, cx + dx, yc, frontZ + fs * .004, 16);                   // bulkhead flange
-      N.cylZ(.019, .03, mat, cx + dx, yc, frontZ + fs * .017, 12);
-      N.cylZ(.015, .012, MAT.darkSteel, cx + dx, yc, frontZ + fs * .038, 12);              // dust cap
-    }
-    panel(7, 8, MAT.darkSteel);                                                             // 1U blanking panel
+    portLedItems.push({ p: [cx - fs * .2, yf + .03, fz + fs * .003], color: '#5cf29a', rate: .6 });   // status LED, blinking as the pluggable chassis' do
+    return ports;
   }
   // Physical jackets and particles use one route definition. Network and rack
   // drops rise beside the face, then pass over the raceway rim before landing.
@@ -304,7 +316,7 @@ export function build({ quality, model }) {
   }
   function portDrop(port,rowZ) {
     const [x,y,z]=port.point,fs=port.f;
-    N.box(.012,.008,.02,mpoBody,x,y,z+fs*.01);                                       // connector boot
+    if(!port.noBoot)N.box(.012,.008,.02,mpoBody,x,y,z+fs*.01);                       // connector boot (a CPO port's cable is drawn plugged in already)
     if(port.cx===undefined)return [[x,y,z+fs*.026],[x,y,z+fs*.12],[x,HALL_RUNWAY.entryY,z+fs*.12],
       [x,HALL_RUNWAY.entryY,rowZ],[x,HALL_RUNWAY.cableY,rowZ]];
     // Jumpers drop below the chassis, dress sideways to the vertical cable manager at the nearer rack edge, then rise there,
@@ -778,17 +790,17 @@ export function build({ quality, model }) {
     N.box(1.3,.04,.3,runwayMat,rowX0-.65,4.3,z);
     N.box(.45,.04,.3,runwayMat,rowX1+.225,4.3,z);
   });
-  // network spine racks along the front
-  // ten pluggable spine switches, then the CPO comparison unit set apart past the end of the row: a fabric that
-  // adopts CPO uses it in place of pluggable switches, so it must not read as one mixed into the row
+  // network spine racks along the front: ten racks. In the GB300 and Vera Rubin halls one of them is a CPO rack in service
+  // (12/16/2026, cpo-switch.js CPO_HALLS and CPO_RACK): two Quantum-X Photonics Q3450-LD switches in place of the two
+  // Quantum-X800 Q3400s its neighbours hold, the same 144 ports of 800G a switch, fed, cooled and fibered like the rest.
+  // The H100 and GB200 halls run pluggable optics only. Until 12/16 every hall drew an eleventh, comparison CPO switch
+  // set apart past the end of the row, connected to nothing.
   const netItems = []; for (let i = 0; i < 10; i++) netItems.push({ x: rowX0 + 2 + i * 0.62, z: 10.5, f: 1 });
-  netItems.push({ x: rowX0 + 2 + 9 * 0.62 + 1.2, z: 10.5, f: 1 });
   instanced(0.6, 2.3, 1.2, TEX.net, 0x131519, netItems);
-  // spine faceplates: pluggable OSFP; the unit apart is the CPO switch (liquid-cooled, MPO direct on the chassis)
-  const CPO_I = 10;
-  scene.userData.cpoComparison={deployed:false,fiberDrops:0,cappedCoolantPorts:CPO_SWITCH.udq4,mpoConnectors:CPO_SWITCH.mpo,laserModules:CPO_SWITCH.els};
+  const CPO_I = cpoInHall(model.accel.id) && !air ? CPO_RACK.spineIndex : -1;
+  const U_ = .04445, cpoFaces = [1.71 - 4 * U_ + 3 * U_, 1.71 - 4 * U_ + 3 * U_ - 5 * U_].slice(0, CPO_RACK.switches);   // the top switch where the comparison one stood, the second 5U under it
   netItems.forEach((it, i) => {
-    if (i === CPO_I) { cpoFace(it.x, it.z, it.f); }
+    if (i === CPO_I) networkPorts.set(`${it.x}:${it.z}`, cpoFaces.flatMap(yf => cpoFace(it.x, it.z, it.f, yf)));
     else { pluggableFace(it.x, it.z, it.f, { forms: bigSwitch ? ['q3400', 'q3400'] : ['qm9700', 'qm9700', 'qm9700', 'qm9700'], y0: 1.52 }); }   // chassis per rack representative
   });
   // Extend the IT distribution to deployed network racks as well as compute.
@@ -802,29 +814,21 @@ export function build({ quality, model }) {
     networkFeeds.push({ kind, points });
   }
   // the spine racks' busway, end-fed from the A trunk like the rack runs (a feeder in its own ladder, then a drop)
-  const lastSpineX = netItems[CPO_I - 1].x;
+  const lastSpineX = netItems.at(-1).x;
   ladder([A_TRUNK_X, TRUNK_Y, spineBusZ], [-9.5, TRUNK_Y, spineBusZ], .3);
   networkPowerRoute([[-9.5, TRUNK_Y, spineBusZ], [-9.5, 3.5, spineBusZ], [lastSpineX, 3.5, spineBusZ]], .07, 'busway');
-  netItems.slice(0, CPO_I).forEach(it => {
+  netItems.forEach(it => {                              // the CPO rack too: its switches take 48 V DC from the rack's busbar
     tapOff(it.x, spineBusZ, 'TAPOFF');
     networkPowerRoute([[it.x, 3.5, spineBusZ], [it.x, 2.3, spineBusZ]], .018, 'spine-drop');
   });
   scene.userData.networkPowerFeeds = networkFeeds;
-  // this one switch stands apart from the pluggable row for comparison, not as a claim that the spine
-  // actually mixes both — the tag keeps it from reading as deployed hardware or a ledger change.
-  // kept small: the 'cpo' hotspot camera is close enough that a sprite sized like the rack-top
-  // stage numbers below would fill the frame and hide the very chassis it is meant to label
-  // The comparison hotspot is a fitted view of the faceplate itself (0.47 x 0.34 m), so the 144 MPO adapters,
-  // 18 laser modules and 4 capped couplings fill the frame; the pin sits on the MPO field. The tag above
-  // the chassis and the data layer's rack-top replica labels stay outside this frame.
-  const cpoAt = netItems[CPO_I], cpoFront = cpoAt.z + cpoAt.f * .64;
-  // The camera looks down on it about 25 degrees, so pins of parts far behind it (the hot aisle, the busway)
-  // project above the frame instead of onto the faceplate.
-  const cpoSpot = { pos: [cpoAt.x + .08, 1.64, cpoFront + cpoAt.f * .03],
-    view: { pos: [cpoAt.x - .12, 2.27, cpoFront + cpoAt.f * 1.2], target: [cpoAt.x, 1.71, cpoFront], detailSize: [.5, .36, .06] } };
-  const cpoTag = textSprite('CPO alternative · disconnected', '#8fe4ff', 0.065);
-  cpoTag.position.set(netItems[CPO_I].x, 2.42, netItems[CPO_I].z + netItems[CPO_I].f * 0.85);
-  scene.add(cpoTag);
+  // The CPO hotspot is a fitted view of the two switch faces (0.5 x 0.48 m), so the 288 cabled MPO ports and the 36
+  // laser modules fill the frame; the pin sits on the top switch's MPO field. The camera looks down on it about 25
+  // degrees, so pins of parts far behind it (the hot aisle, the busway) project above the frame instead of onto the faces.
+  const cpoAt = CPO_I >= 0 ? netItems[CPO_I] : null, cpoFront = cpoAt && cpoAt.z + cpoAt.f * .64;
+  const cpoSpot = cpoAt && { pos: [cpoAt.x + .08, 1.64, cpoFront + cpoAt.f * .03],
+    view: { pos: [cpoAt.x - .14, 2.2, cpoFront + cpoAt.f * 1.5], target: [cpoAt.x, 1.53, cpoFront], detailSize: [.5, .48, .06] } };
+  const cpoHot = cpoSpot ? { cpo: cpoSpot } : {};
   N.box(.3,.04,.6,runwayMat,rowX0-1.3,4.3,10.2);
   // fiber distribution frames: every fabric link is patched here, between the spine row and the cross-hall sleeve
   const odfTex = canvasTex(256, 512, (g, w, h) => {
@@ -874,7 +878,7 @@ export function build({ quality, model }) {
   }
   pluggableFace(ctrlFirst.x, ctrlFirst.z, ctrlFirst.f, { forms: ['tor'], y0: 2.06 }); // small ToR management switch, representative
   // Power to the storage and management racks (12/03/2026: they had none). The spine racks' busway carries on east past
-  // the comparison switch and turns to run over these six racks' rear quarter (as a compute row's A busway does); each
+  // the last spine rack and turns to run over these six racks' rear quarter (as a compute row's A busway does); each
   // rack takes one tap-off and one cord to its roof, as a spine rack does. Representative, like the other network feeds.
   const svcBusZ = svcZ - HALL_PLAN.busRear, svcTurnX = storageX0 - .6, svcRacks = [...storageMx, ...controlMx];
   networkPowerRoute([[lastSpineX, 3.5, spineBusZ], [svcTurnX, 3.5, spineBusZ], [svcTurnX, 3.5, svcBusZ], [svcRacks.at(-1).x, 3.5, svcBusZ]], .07, 'busway');
@@ -945,13 +949,14 @@ export function build({ quality, model }) {
         'rack-to-leaf',{count:10,particles:i%(quality.mobile?8:4)===0||i===10,audit});
       route.rack={x:k.x,z:k.z,f:k.f};
     });
-    const leaf=portDrop(ports.at(-1),z),spineRack=netItems[r],spinePort=networkPorts.get(`${spineRack.x}:10.5`)[0];
+    // the front row's leaf links to the CPO rack where the hall has one, so it carries live traffic like the rest
+    const leaf=portDrop(ports.at(-1),z),spineRack=netItems[CPO_I>=0&&r===rowZs.length-1?CPO_I:r],spinePort=networkPorts.get(`${spineRack.x}:10.5`)[0];
     const spine=portDrop(spinePort,10.5);
     fiberPath([...leaf,[leafX,HALL_RUNWAY.cableY,z],[leafX,HALL_RUNWAY.cableY,10.5],
       [spine.at(-1)[0],HALL_RUNWAY.cableY,10.5],...spine.slice(0,-1).reverse()],'leaf-to-spine',{count:14,size:.06});
   });
   // Spine patching and storage/control use the same continuous overhead plan.
-  netItems.slice(0,CPO_I).forEach((it,i)=>{
+  netItems.forEach((it,i)=>{
     const start=portDrop(networkPorts.get(`${it.x}:${it.z}`).at(-1),it.z),od=odfItems[i%odfItems.length];
     const px=od.x+(i<odfItems.length?-.12:.12),end=[px,2.17,od.z+.32];
     N.box(.08,.06,.04,mpoBody,...end);
@@ -983,7 +988,7 @@ export function build({ quality, model }) {
   // facility water: insulated headers along the back wall, drops to every CDU
   const hdrY = 6.2;
   const facilitySupplyX=X0+2,facilityReturnX=X0+2.8,headerEndX=rowX1+3;
-  const coolantAudit={facility:[],secondary:[],rackDrops:[],facilityDrops:[],representative:true};
+  const coolantAudit={facility:[],secondary:[],rackDrops:[],facilityDrops:[],network:[],representative:true};
   // facility water drops into the front of each CDU (HALL_PLAN), clear of the fiber runway and the busway
   const fwZ = c => c.z + c.f * HALL_PLAN.facilityFront;
   const coolantPipe=(pts,mat,r=.035,kind='secondary')=>{for(let i=1;i<pts.length;i++)N.strut(pts[i-1],pts[i],r,mat,8);coolantAudit[kind].push(pts);};
@@ -1104,6 +1109,50 @@ export function build({ quality, model }) {
       }
     }
   });
+  // The CPO rack's coolant (12/16/2026). Its two Q3450-LD switches are liquid-cooled through UDQ4 couplings on their rear
+  // (lambda-q3450-unboxing); a rack manifold, not drawn, gathers them to one supply and one return on the rack's rear roof,
+  // where a compute rack's two manifolds rise (HALL_PLAN). A DN25 branch of the nearest front-row coolant unit's rack loop
+  // crosses the cold aisle to them at 2.78 m, over head height and under the busways (3.43 m), and hangs from the retained
+  // ceiling frame's front crossbeam (z 7.6, underside 7.06 m; drawn below). The pair needs 8.6 L/min, 4.3 L/min a switch
+  // (nvidia-q34xx-manual 3.14.3): about 0.26 m/s in DN25. Routing and pipe size are representative (ASSUMPTIONS['hall-cpo-coolant']).
+  const cpoLoop = (() => {
+    if (CPO_I < 0) return null;
+    const it = netItems[CPO_I], f = it.f, y = 2.78, r = .017;
+    const cdu = cduMx.filter(c => c.z === rowZs.at(-1)).reduce((a, c) => (Math.abs(c.x - it.x) < Math.abs(a.x - it.x) ? c : a));
+    const zL = cdu.z + cdu.f * .2;                    // on the unit's roof, between its loop outlets (rear) and its facility ports (front)
+    const leg = (rx, rz, cx, jogZ) => {
+      if (Math.abs(cx - rx) < .01) cx = rx;            // a jog under a centimeter is no jog
+      const pts = [[cx, 2.28, zL], [cx, y, zL], [cx, y, jogZ], [rx, y, jogZ], [rx, y, rz], [rx, 2.28, rz]]
+        .filter((p, i, a) => i === 0 || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1], p[2] - a[i - 1][2]) > .001);
+      return pts.filter((p, i) => {                    // drop the corners a straight run leaves behind
+        if (i === 0 || i === pts.length - 1) return true;
+        const a = pts[i - 1], b = pts[i + 1], u = [p[0] - a[0], p[1] - a[1], p[2] - a[2]], v = [b[0] - p[0], b[1] - p[1], b[2] - p[2]];
+        return Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) > 1e-9;
+      });
+    };
+    // supply on the rack's left rear, return on its right, as the compute racks take theirs; each lands on the unit's roof
+    // outside the facility drops' pair, so neither crosses the other
+    const supply = leg(it.x - f * HALL_PLAN.tcsDropX, it.z - f * HALL_PLAN.tcsSupplyRear, cdu.x - .32, zL + cdu.f * .9);
+    const ret = leg(it.x + f * HALL_PLAN.tcsDropX, it.z - f * HALL_PLAN.tcsReturnRear, cdu.x, zL + cdu.f * .75);
+    for (const pts of [supply, ret]) {
+      for (let i = 1; i < pts.length; i++) {          // each run reaches a pipe radius past an inside corner, so the corners close
+        const a = new THREE.Vector3(...pts[i - 1]), b = new THREE.Vector3(...pts[i]), d = b.clone().sub(a).normalize();
+        if (i > 1) a.addScaledVector(d, -r);
+        if (i < pts.length - 1) b.addScaledVector(d, r);
+        N.strut(a.toArray(), b.toArray(), r, MAT.pipeSteel, 10);
+      }
+      for (const p of [pts[0], pts.at(-1)]) N.cyl(.032, .04, MAT.alu, p[0], 2.315, p[2], 10);   // quick-disconnect collars, representative
+      coolantAudit.network.push(pts);
+    }
+    // one trapeze under the crossbeam: two threaded rods, a channel under both pipes, a clamp on each
+    const hz = 7.6, hTop = 7.15 - .09, xs = [supply.at(-1)[0], ret.at(-1)[0]], xa = Math.min(...xs) - .1, xb = Math.max(...xs) + .1;
+    N.box(xb - xa + .05, .03, .04, MAT.galv, (xa + xb) / 2, y - r - .015, hz);
+    for (const x of [xa, xb]) N.strut([x, y - r - .03, hz], [x, hTop, hz], .008, MAT.galv, 6);
+    for (const x of xs) N.cylZ(r + .005, .025, MAT.galv, x, y, hz, 10);
+    flows.push(flow(supply, 'cool', { count: 4, speed: 1.2, size: 0.04, k: 1.6, trail: false }));
+    flows.push(flow([...ret].reverse(), 'warm', { count: 4, speed: 1.2, size: 0.04, k: 1.6, trail: false }));
+    return { supply, ret: [...ret].reverse(), cdu: { x: cdu.x, z: cdu.z }, y, radius: r };
+  })();
   flows.push(flow([[X0 + 2, hdrY, -16.4], [rowX1 + 2, hdrY, -16.4]], 'cool', { count: 24, speed: 3, size: 0.12, k: 1.6, trail: false }));
   flows.push(flow([[rowX1 + 2, hdrY - 0.7, -16.4], [facilityReturnX, hdrY - 0.7, -16.4]], 'warm', { count: 24, speed: 3, size: 0.12, k: 1.6, trail: false }));
   // ---------- heat layer ----------
@@ -1129,6 +1178,8 @@ export function build({ quality, model }) {
       heatFlows.push(water(flow([[x1, TCS.y, zR], [x0 + CW / 2 + .18, TCS.y, zR]], 'warm', { count: 6, speed: 1.2, size: 0.1, k: 1.5, trail: false })));
     }
   });
+  // the CPO switches' 7.9 kW rides the same water: a branch of the rack loop, so a stream of the hall's water, drawn lighter
+  if (cpoLoop) for (const [cls, pts] of [['cool', cpoLoop.supply], ['warm', cpoLoop.ret]]) heatFlows.push(water(flow(pts, cls, { count: 2, speed: 1.2, size: 0.07, k: 1.5, trail: false })));
   // hot air: along each contained aisle, out the end, through the fan wall, back cool (none from all-liquid racks)
   if (heatWeight(airW, waterW)) for (let p = 0; p < 3; p++) {
     const zc = (rowZs[p * 2] + rowZs[p * 2 + 1]) / 2;
@@ -1161,6 +1212,11 @@ export function build({ quality, model }) {
   scene.add(par);
   buildBreakout({ model, scene, layer: par, leafX, rowZs, ports: networkPorts.get(`${leafX}:${rowZs[1]}`), racks: rackMx.filter(k => k.z === rowZs[1]), quality, rackDz: RDZ });
   scene.userData.hallCoolant=coolantAudit;
+  // the hall's CPO rack as drawn, for the tests (null where the hall runs pluggable optics only, cpo-switch.js CPO_HALLS)
+  scene.userData.cpoSwitch = cpoAt ? { inService: true, rack: CPO_I, x: cpoAt.x, z: cpoAt.z, switches: CPO_RACK.switches, watts: CPO_RACK.switches * CPO_RACK.switchW,
+    perSwitch: { mpoConnectors: CPO_SWITCH.mpo, laserModules: CPO_SWITCH.els, coolantCouplings: CPO_SWITCH.udq4 }, drawn: { ...cpoDrawn },
+    coolant: cpoLoop, power: networkFeeds.find(f => f.kind === 'spine-drop' && Math.abs(f.points[0][0] - cpoAt.x) < 1e-9)?.points ?? null,
+    leafRow: rowZs.length - 1 } : null;
   // the overhead plan the design-rule tests check (design-rules-rack-hall-site.test.ts)
   scene.userData.hallPlan = { ...HALL_PLAN, rackDepth: rackD, busY: BUS.y, busHalfDepth: BUS.w / 2, busHalfHeight: BUS.h / 2, runwayY: HALL_RUNWAY.floorY, runwayHalfWidth: .15, tcsY: TCS.y, tcsRadius: TCS.r5, busRuns: runs.length,
     rowX0, rowX1, rows: rowZs.map((z, r) => ({ z, f: facing[r], busZ: busZOf(r), busZB: busZBOf(r), runwayZ: z, ...(air ? {} : { tcsSupplyZ: tcsZ(r).supply, tcsReturnZ: tcsZ(r).ret }) })) };
@@ -1411,7 +1467,7 @@ export function build({ quality, model }) {
   const perUnit = rackMx.length * model.rack.kw * 1000 / Math.max(1, cduMx.length);
   cduMx.forEach((c, i) => PD.push({ id: `${air ? 'inrow' : 'cdu'}-${i}`, part: air ? 'inrow' : 'cdu', watts: perUnit * (air ? FAC.fans : FAC.cduPump * model.accel.liquidShare), at: [c.x, onFloor, c.z], size: [CW - 0.02, coolerD] }));
   wallFans.forEach((f, i) => PD.push({ id: `fanwall-${i}`, part: 'fanwall', watts: FAC.fans * airW / wallFans.length, at: [X1 - 1.62, f.p[1], f.p[2]], size: [1.3, 1.3], normal: [-1, 0, 0], fill: 0.04 }));
-  netItems.forEach((it, i) => PD.push({ id: i === CPO_I ? 'cpo-switch' : `spine-${i}`, part: i === CPO_I ? 'cpo' : 'network', watts: i === CPO_I ? 3950 /* NVIDIA's Q3450 figure, the CPO card's */ : (bigSwitch ? 2 : 4) * switchW, at: [it.x, onFloor, it.z], size: [0.6, 1.2] }));
+  netItems.forEach((it, i) => PD.push({ id: i === CPO_I ? 'cpo-switch' : `spine-${i}`, part: i === CPO_I ? 'cpo' : 'network', watts: i === CPO_I ? CPO_RACK.switches * CPO_RACK.switchW /* NVIDIA's Q3450 figure, the CPO card's */ : (bigSwitch ? 2 : 4) * switchW, at: [it.x, onFloor, it.z], size: [0.6, 1.2] }));
   rowZs.forEach((z, r) => PD.push({ id: `leaf-${r}`, part: 'network', watts: (bigSwitch ? 1 : 2) * switchW, at: [leafX, onFloor, z], size: [0.6, 1.2] }));
 
   // what this level drew, counted off the built scene (hall-slice.test.ts holds it to HALL_SLICE, which data.js words the cards from)
@@ -1441,7 +1497,7 @@ export function build({ quality, model }) {
     ...(quality.mobile ? { cameraByMode: { data: { portrait: { pos: [-5.6, 60.94, 33], target: [-5.6, 3.94, 0] } } } } : {}),
     hotspots: {
       optics: opticsSpot,
-      cpo: cpoSpot,
+      ...cpoHot,
       // from the north-west, clear of the outer column's bus ducts that cross south of it
       unitsub: { pos: [heroUs.x, 3.3, heroUs.z], view: { pos: [heroUs.x - 6.6, 5.0, heroUs.z - 6.4], target: [heroUs.x + 1.2, 1.3, heroUs.z] } },
       // the power room's parts on its front lineup, seen over the front wall (cut at 1 m)
@@ -1458,7 +1514,7 @@ export function build({ quality, model }) {
     },
     dataFlows, heatFlows, layers: { data: par },
     heatHotspots: {
-      cpo: cpoSpot,
+      ...cpoHot,
       [air ? 'inrow' : 'cdu']: cduSpot,
       fwater: { pos: [4, 6.8, -16.4], view: { pos: [2, 7, -6], target: [4, 5.8, -16.4] } },
       // Heat keeps the long one-point view down the contained aisle toward the fan wall, over the end doors, so the
@@ -1485,7 +1541,7 @@ export function build({ quality, model }) {
       spine: { pos: [rowX0 + 4, 2.7, 10.5], view: { pos: [rowX0 + 5, 5, 18], target: [rowX0 + 5, 1.2, 10.5] } },
       runways: { pos: [rowX1 + 0.45, 4.7, 4], view: { pos: [rowX1 - 6, 8, 12], target: [rowX1, 4, 2] } },
       optics: opticsSpot,
-      cpo: cpoSpot,
+      ...cpoHot,
       racks: { pos: [front[18].x, 2.6, rowZs[5]], view: { pos: [front[18].x + 1.6, 3.5, 12], target: [front[18].x, 1.25, rowZs[5]] } },
     },
     // bloom stays a small bump over the family default (0.5) for mood; threshold stays near the family

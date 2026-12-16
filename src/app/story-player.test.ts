@@ -93,11 +93,14 @@ describe('Every-part chip keys resolve through claimByKey (finding 4)', () => {
 });
 
 describe('The optics-cutaway figure lands on the CPO stop (finding 4)', () => {
+  // the hall's CPO stop exists where the hall holds CPO switches, GB300 and Vera Rubin (12/16/2026); the GB200 hall has none
   it('the hall CPO part carries figure: "optics-cutaway" in the data layer, and only in the data layer', () => {
-    const dataHall = (layer(M0, 'data', 2) as any[]).find(b => b.link.part === 'cpo');
+    const M3 = compute({ meterMW: 100, accel: 'gb300', power: 'ac415', cooling: 'liquid' });
+    const dataHall = (layer(M3, 'data', 2) as any[]).find(b => b.link.part === 'cpo');
     expect(dataHall?.figure).toBe('optics-cutaway');
-    const powerLevels = layer(M0, 'power') as any[];
+    const powerLevels = layer(M3, 'power') as any[];
     expect(powerLevels.some(b => b.figure)).toBe(false);   // the figure is data-layer only; power/heat cards don't carry it
+    expect((layer(M0, 'data', 2) as any[]).some(b => b.link.part === 'cpo')).toBe(false);
   });
 });
 

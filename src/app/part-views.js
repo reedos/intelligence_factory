@@ -17,7 +17,7 @@ export const OWN_VIEWS = [
   { level: 'hall', layer: 'data', part: 'uplinks', ops: { turn_left: -15 }, why: 'the pin sat under the button stack' },
   { level: 'hall', layer: 'heat', part: 'fire', ops: { orbit: 12, tilt_down: 8 }, why: 'with the roof and upper walls in place the view ended at a wall; swung round so the hall shows beside the partition' },
   { level: 'hall', layer: 'data', part: 'odf', ops: { orbit: 70 }, why: 'with the roof and upper walls in place the view ended at a wall; swung round to look along the fiber frames (Reed, 11/14/2026)' },
-  { level: 'hall', part: 'cpo', ops: { advance: -0.08 }, why: 'the co-packaged-optics switch is an 8U stack standing proud of the rack front' },
+  { level: 'hall', part: 'cpo', ops: { advance: -0.08 }, why: 'the two CPO switches in the spine rack carry their MPO cable bundles about 9 cm proud of the rack front, past the fitted box (until 12/16/2026 it was the comparison switch, an 8U stack standing 8 cm proud)' },
   { level: 'hall', part: 'control', pos: [12.2, 2.6, 16.4], target: [10.2, 1.5, 12.3], why: 'the fitted view stands 7 m off and 5 m up, so the two management racks were a small dark block over empty floor; a three-quarter look at their fronts from 4.7 m' },
   // campus
   { level: 'campus', part: 'fiber', ops: { aim: 'pin', dolly: 0.31 }, why: 'the hand-hole was 0.6 % of the view from 42 m' },
