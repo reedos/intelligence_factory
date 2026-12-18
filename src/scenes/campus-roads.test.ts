@@ -45,7 +45,7 @@ describe('campus circulation topology',()=>{
    for(const [path,halfLength,halfWidth] of [...p.carPaths.map(path=>[path,2.4,1.1] as const),...p.truckPaths.map(path=>[path,5.8,1.45] as const)])for(let i=1;i<path.length;i++)for(let t=0;t<=1;t+=.05){
     const x=path[i-1][0]*(1-t)+path[i][0]*t,z=path[i-1][2]*(1-t)+path[i][2]*t;
     const vx=path[i][0]-path[i-1][0],vz=path[i][2]-path[i-1][2],length=Math.hypot(vx,vz),ux=vx/length,uz=vz/length;
-    for(const front of [-halfLength,-halfLength/2,0,halfLength/2,halfLength])for(const side of [-halfWidth,0,halfWidth])expect(p.rects.some(r=>containsPlan(r,x+front*ux-side*uz,z+front*uz+side*ux)),`vehicle envelope leaves pavement at ${x},${z}`).toBe(true);
+    for(const front of [-halfLength,-halfLength/2,0,halfLength/2,halfLength])for(const side of [-halfWidth,0,halfWidth])expect(p.paved(x+front*ux-side*uz,z+front*uz+side*ux),`vehicle envelope leaves pavement at ${x},${z}`).toBe(true);
     // Straight road portions consistently use right-hand traffic; curved
     // junction samples are covered by the swept-body test above.
     if(length>30){
@@ -61,5 +61,48 @@ describe('campus circulation topology',()=>{
     expect(p.segments.some(s=>s.id.startsWith('expansion avenue')&&Math.abs(s.a[0]-hall.x)<=hall.len/2+30),'hall lacks service access').toBe(true);
    }
   }
+ });
+ it('rounds every corner: a bend keeps its width, and the laid paving is exactly the plan',()=>{
+  for(const options of variants){
+   const p=campusRoadPlan(options as any);
+   // every bend is one quarter ring about one center, a road's width from the inner return to the outer kerb
+   expect(p.bends.length,`${options.name}: bends`).toBeGreaterThanOrEqual(6);
+   for(const b of p.bends){expect(b.rx-b.ri).toBeCloseTo(b.wx,6);expect(b.rz-b.ri).toBeCloseTo(b.wz,6);expect(b.ri).toBeGreaterThanOrEqual(0);}
+   // kerb returns where campus roads meet, wider ones at the public road; nothing wider than its plan value
+   expect(p.fillets.length,`${options.name}: kerb returns`).toBeGreaterThan(12);
+   for(const f of p.fillets){expect(f.r).toBeGreaterThanOrEqual(.6);expect(f.r).toBeLessThanOrEqual(12);}
+   // the slabs keep clear of every cut corner; the triangles that pave those corners all have area
+   const boxes=[...p.rounds,...p.bends].map((c:any)=>({x0:Math.min(c.x,c.cx),x1:Math.max(c.x,c.cx),z0:Math.min(c.z,c.cz),z1:Math.max(c.z,c.cz)}));
+   for(const t of p.tiles)for(const b of boxes)expect(overlap(t,b),`${options.name}: a slab lies under a rounded corner`).toBe(false);
+   const area=(t:number[])=>Math.abs((t[2]-t[0])*(t[5]-t[1])-(t[3]-t[1])*(t[4]-t[0]))/2;
+   for(const t of p.tris)expect(area(t)).toBeGreaterThan(1e-4);
+   // slabs and triangles together are the paved area, to within the chord of an arc (points drawn across the compound)
+   const sign=(t:number[],x:number,z:number,i:number,j:number)=>(t[j]-t[i])*(z-t[i+1])-(t[j+1]-t[i+1])*(x-t[i]);
+   const inTri=(t:number[],x:number,z:number)=>{const a=sign(t,x,z,0,2),b=sign(t,x,z,2,4),c=sign(t,x,z,4,0);return (a>=0&&b>=0&&c>=0)||(a<=0&&b<=0&&c<=0);};
+   const laid=(x:number,z:number)=>p.tiles.some((r:any)=>containsPlan(r,x,z))||p.tris.some((t:number[])=>inTri(t,x,z));
+   let seed=97;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+   const dx=(options as any).dx||0,dzS=(options as any).dzS||0,dzN=(options as any).dzN||0;
+   let wrong=0;
+   for(let i=0;i<12000;i++){
+    const x=-480+rnd()*(960+dx),z=-300+dzN+rnd()*(720+dzS-dzN);
+    if(p.paved(x,z,-.08)&&!laid(x,z))wrong++;
+    if(!p.paved(x,z,.08)&&laid(x,z))wrong++;
+   }
+   expect(wrong,`${options.name}: laid paving differs from the plan`).toBe(0);
+   // kerb arcs lie on the paving's edge, and no straight kerb runs through a rounded corner
+   for(const arc of p.curbArcs)for(const [x,z] of arc.pts)expect(p.paved(x,z,.02)&&!p.paved(x,z,-.02),`${options.name}: kerb arc off the edge at ${x},${z}`).toBe(true);
+   for(const e of p.curbs){const x=(e[0]+e[2])/2,z=(e[1]+e[3])/2;expect(p.paved(x,z,.02)&&!p.paved(x,z,-.02),`${options.name}: kerb off the edge at ${x},${z}`).toBe(true);}
+   // paint stays on the asphalt
+   for(const m of p.paint)expect(p.paved(m.x,m.z,-.3),`${options.name}: ${m.kind} off the road`).toBe(true);
+  }
+ });
+ it('runs the spine straight to the substation gate',()=>{
+  const p=campusRoadPlan({gensets:20} as any);
+  expect(p.segments.some((s:any)=>s.id==='substation approach')).toBe(false);
+  const spine=p.segments.find((s:any)=>s.id==='main spine')!,gate=p.segments.find((s:any)=>s.id==='substation gate')!;
+  expect(spine.a).toEqual([-445,-55]);expect(gate.a).toEqual([-445,-55]);expect(gate.b).toEqual([-445,-65]);
+  // the gate's own mouth stays open (no kerb across it), and the road is kerbed on both sides up to it
+  expect(p.curbs.some((e:number[])=>e[1]===-65&&e[3]===-65)).toBe(false);
+  expect(p.paved(-445,-64.9)).toBe(true);expect(p.paved(-445,-66)).toBe(false);
  });
 });

@@ -1,10 +1,25 @@
-import { SiteBuilder as Builder, preloadSiteConstruction, finalizeSiteGeometry, hasSiteConstruction } from './site-blender-construction.js';
+import { SiteBuilder as Builder, preloadSiteConstruction, finalizeSiteGeometry, hasSiteConstruction, siteConstructionGeometry } from './site-blender-construction.js';
 // Architectural concept around the scenario's existing engineering layout.
 // Units are metres. These facades, planting and canopies are illustrative;
 // they do not add generation, cooling capacity, buildings or utility connections.
 import { THREE, MAT, mtx, canvasTex, glowMat, surfaceDetail } from '../kit.js';
 import { rbox } from '../fx.js';
 import { campusWoodland } from './campus-landscape.js';
+import { campusLandscapePlan, groundMesh } from './campus-landscape-plan.js';
+
+// A planted ground shape (BED_n, MOUND_n): the Blender module, or the same mesh from the plan's own numbers when the
+// construction library is not loaded.
+const nativeGround = new Map();
+function groundGeometry(kind, shape) {
+  const name = `${kind}_${shape}`;
+  if (hasSiteConstruction()) return siteConstructionGeometry(name);
+  if (!nativeGround.has(name)) {
+    const { vertices, faces } = groundMesh(kind, shape), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(vertices.flat(), 3)); g.setIndex(faces.flat()); g.computeVertexNormals();
+    nativeGround.set(name, g);
+  }
+  return nativeGround.get(name);
+}
 
 export function campusMaterials() {
   const metal = (color, roughness, metalness) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -137,35 +152,12 @@ export function addCampusArchitecture({ scene, hallList, hallX0, hallX1, extra, 
 
   // Low planted areas occupy unused pedestrian space; they stop short of roads,
   // fiber entrances, battery pads, generator yards, and hall service faces.
-  const gardens = [
-    { x: 10, z: sZ(216), w: 138, d: 16 },
-    { x: 157, z: sZ(183), w: 115, d: 66 },
-    { x: -175, z: 72, w: 55, d: 105 },
-    { x: -480, z: 130, w: 160, d: 170 },
-  ];
-  const treeMx = [];
-  for (const garden of gardens) {
-    B.slab(garden.w + 1.2, 0.24, garden.d + 1.2, M.paving, garden.x, 0.15, garden.z);
-    B.slab(garden.w, 0.12, garden.d, M.planted, garden.x, 0.4, garden.z);
-    const step = quality.mobile ? 16 : 12;
-    for (let x = garden.x - garden.w / 2 + 7; x < garden.x + garden.w / 2 - 5; x += step) {
-      for (const z of [garden.z - garden.d / 2 + 7, garden.z + garden.d / 2 - 7]) treeMx.push(mtx(x + Math.sin(x * .5), 0.5, z + Math.cos(x) * 1.5, x * 0.13, 0.55 + (Math.sin(x) + 1) * 0.12));
-    }
-  }
-  // Terraced planting in the large west garden. Paved paths and planted bands
-  // make this a landscape, with clear circulation rather than rows on a rectangle.
-  for (let i = 0; i < 4; i++) {
-    const x = -535 + i * 36;
-    B.slab(3.6, 0.13, 151, M.paving, x, 0.52, 130);
-    B.slab(24, 0.35, 10, M.planted, x + 17, 0.52, 88 + (i % 2) * 45);
-    for (const z of [64, 110, 156, 202]) {
-      B.slab(0.25, 1.1, 0.25, M.bronze, x - 2.2, 0.55, z);
-      F.box(0.3, 0.14, 0.3, M.fixture, x - 2.2, 1.65, z);
-    }
-  }
-  // Sculpted planted berms provide foreground depth, below sightlines into yards.
-  const berm = new THREE.SphereGeometry(1, quality.mobile ? 12 : 20, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-  for (const [x, z, sx, sy, sz] of [[145, sZ(183), 34, 1.9, 18], [-175, 65, 16, 1.6, 29]]) B.add(berm, M.planted, x, 0.52, z, 0, 0, 0, sx, sy, sz);
+  // Lawns with a soft outline and a slight crown, low mounds that run out to nothing and trees in loose groups
+  // (campus-landscape-plan.js): no slab, no paving frame and no straight edge. The shapes are the Blender-authored
+  // BED_n and MOUND_n modules, scaled and turned onto the plan's places.
+  const land = campusLandscapePlan({ S: sZ });
+  for (const p of [...land.beds, ...land.mounds]) B.add(groundGeometry(p.kind, p.shape), M.planted, p.x, p.y, p.z, 0, p.ry, 0, p.w / 2, p.h, p.d / 2);
+  const treeMx = land.trees.map(t => mtx(t.x, t.y, t.z, t.ry, t.s));
   // A pedestrian strip and warm bollards along the front garden.
   B.slab(140, 0.1, 3, M.paving, 10, 0.16, sZ(230));
   for (let x = -55; x < 80; x += 14) {
@@ -178,8 +170,8 @@ export function addCampusArchitecture({ scene, hallList, hallX0, hallX1, extra, 
   const updateGardens = campusWoodland(scene, treeMx, quality);
   scene.userData.campusArchitecture = {
     representative: true, detailedHalls: halls, additionalHallCount: extra,
-    gardens, roofFeatureMaxY: roofY,
-    roads: [{ x0: -400, x1: eX(360), z0: -63, z1: -47 }, { x0: -118, x1: -102, z0: -75, z1: sZ(255) }, { x0: eX(254), x1: eX(270), z0: -185, z1: 65 }],
+    gardens: land.plots, landscape: land, roofFeatureMaxY: roofY,
+    roads: [{ x0: -452, x1: eX(360), z0: -63, z1: -47 }, { x0: -118, x1: -102, z0: -75, z1: sZ(255) }, { x0: eX(254), x1: eX(270), z0: -185, z1: 65 }],
   };
   return updateGardens;
 }

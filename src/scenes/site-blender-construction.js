@@ -9,7 +9,7 @@ let source,pending;
 const geometries=new Map();
 export function preloadSiteConstruction(){
  if(source)return Promise.resolve(source);
- return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/site-construction.glb?v=4`).then(g=>{
+ return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/site-construction.glb?v=5`).then(g=>{
   source=g.scene;source.updateMatrixWorld(true);
   source.traverse(o=>{if(!o.isMesh)return;const geo=o.geometry.clone().applyMatrix4(o.matrixWorld);geo.userData.blender={asset:'site-construction',module:o.name};geometries.set(o.name,geo);});
   const faces=['PX','NX','PY','NY','PZ','NZ'].map(n=>{const g=geometries.get(`FACE_${n}`);return g.index?g.toNonIndexed():g.clone();});

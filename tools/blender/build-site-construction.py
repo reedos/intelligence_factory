@@ -65,12 +65,45 @@ for j in range(rows+1):
 for j in range(rows):
  for i in range(N):n=j*N+i;nn=j*N+(i+1)%N;f.append((n,nn,nn+N,n+N))
 custom('DOME',v,f)
+# ---- campus ground, 12/18/2026: rounded paving and planted ground with no straight edge ----
+# The road plan (src/scenes/campus-road-plan.js) rounds every corner of the paving and hands the curved parts over as
+# triangles (a bend's quarter ring, a kerb return, a rounded end). TRI is the one piece they are all laid from: a right
+# triangle with corners at the viewer's (x, z) = (0, 0), (1, 0), (0, 1), one unit thick and centered like BOX. The
+# viewer maps it onto each triangle of the plan with one matrix (campus-roads.js), as it scales BOX onto a slab.
+v=[(0,0,.5),(1,0,.5),(0,-1,.5),(0,0,-.5),(1,0,-.5),(0,-1,-.5)]          # viewer (x, z) -> Blender (x, -z)
+f=[(0,2,1),(3,4,5),(0,1,4,3),(1,2,5,4),(2,0,3,5)]
+custom('TRI',v,f)
+# Planted ground. BED_n: a lawn with a soft, uneven outline and a slight crown, in place of a rectangular planted
+# slab; MOUND_n: a low berm that runs out to nothing at its rim (level at the rim and at the top), in place of a
+# half ball. Both fill a 2 x 2 square, stand one unit tall, and carry a skirt below the rim so no edge floats.
+def outline(n,power,wave,phase):
+ pts=[]
+ for k in range(n):
+  a=k/n*math.tau;c,s=math.cos(a),math.sin(a)
+  w=1+sum(amp*math.sin(m*a+ph) for (m,amp),ph in zip(wave,phase))
+  pts.append((math.copysign(abs(c)**(2/power),c)*w,math.copysign(abs(s)**(2/power),s)*w))
+ mx=max(abs(p[0]) for p in pts);mz=max(abs(p[1]) for p in pts)
+ return [(x/mx,z/mz) for x,z in pts]
+def ground(name,n,rings,power,wave,phase,height):
+ rim=outline(n,power,wave,phase);v=[(0,0,height(0))];f=[]
+ for r in rings:
+  for x,z in rim:v.append((x*r,-z*r,height(r)))
+ for x,z in rim:v.append((x,-z,-.35))
+ for k in range(n):f.append((0,1+k,1+(k+1)%n))
+ for j in range(len(rings)):
+  for k in range(n):a=1+j*n+k;b=1+j*n+(k+1)%n;f.append((a,a+n,b+n,b))
+ o=custom(name,v,f);o.data.polygons.foreach_set('use_smooth',[True]*len(o.data.polygons));return o
+WAVE=[(3,.07),(5,.045),(7,.03)]
+for i,phase in enumerate([(.4,1.9,3.1),(2.3,.2,4.4),(4.6,3.3,.9)]):
+ ground(f'BED_{i}',96,[.25,.5,.7,.85,.94,1],2.6,WAVE,phase,lambda r:1-r*r)
+for i,phase in enumerate([(1.1,2.6,.3),(3.7,.8,5.2)]):
+ ground(f'MOUND_{i}',72,[i/12 for i in range(1,13)],2.0,[(2,.06),(3,.08),(5,.04)],phase,lambda r:math.cos(r*math.pi/2)**2)
 # Recalculate consistently outward normals, smooth curved modules.
 import bmesh
 for o in S.objects:
  if o.type!='MESH':continue
  bm=bmesh.new();bm.from_mesh(o.data);bmesh.ops.recalc_face_normals(bm,faces=bm.faces);bm.to_mesh(o.data);bm.free()
- if o.name in ['SPHERE','DOME','COOLING_TOWER']:
+ if o.name in ['SPHERE','DOME','COOLING_TOWER'] or o.name.startswith(('BED_','MOUND_')):
   for p in o.data.polygons:p.use_smooth=True
  # turned modules: smooth sides, flat caps (a cap's normal is along the axis), so glTF keeps a crisp rim
  if o.name.startswith('CYLINDER') or o.name in ['TAPERED_CYLINDER','CONE','TUBE']:
