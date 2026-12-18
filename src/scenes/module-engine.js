@@ -69,15 +69,23 @@ function segmentDistanceSq(p, a, b) {
   return dx * dx + dy * dy + dz * dz;
 }
 
-/** Which engine (1 or 2) a piece belongs to: the engine of the nearest route to a few of its vertices. */
+/**
+ * Which engine (1 or 2) a piece belongs to: the engine of the route nearest to the piece as a whole, by the sum of a few
+ * of its vertices' distances. One vertex beside a route that only crosses the piece must not decide it: the LPO
+ * layout's runs into the line bus cross the DSP layout's host bank on the same layer (12/18/2026).
+ */
 function nearestEngine(points, routes) {
   let best = Infinity, engine = 1;
-  for (const p of points) for (const r of routes) {
+  for (const r of routes) {
     const pts = r.points;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const d = segmentDistanceSq(p, pts[i], pts[i + 1]);
-      if (d < best) { best = d; engine = r.engine; }
+    let sum = 0;
+    for (const p of points) {
+      let d = Infinity;
+      for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, segmentDistanceSq(p, pts[i], pts[i + 1]));
+      sum += Math.sqrt(d);
+      if (sum >= best) break;
     }
+    if (sum < best) { best = sum; engine = r.engine; }
   }
   return engine;
 }

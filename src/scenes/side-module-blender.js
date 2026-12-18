@@ -33,7 +33,7 @@ const PIN_OFFSET = {
 const key = name => name.replace(/[\s_]+/g, ' ').trim().toLowerCase();
 const cm = point => point.map(value => value * CM);
 
-export function preload(url = `${import.meta.env?.BASE_URL || '/'}models/osfp-module-runtime.glb?v=kit1210`) {
+export function preload(url = `${import.meta.env?.BASE_URL || '/'}models/osfp-module-runtime.glb?v=pairs1218`) {
   if (cached) return Promise.resolve(cached);
   if (!pending) pending = gltfLoader().loadAsync(url).then(gltf => {
     cached = gltf;

@@ -25,7 +25,7 @@ function canvasDocument() {
   } };
 }
 
-type Piece = { n: number; z: number };
+type Piece = { n: number; z: number; x0: number; x1: number };
 /** The separate solid pieces of a mesh: triangles joined through shared (welded) vertices. */
 export function pieces(mesh: THREE.Mesh): Piece[] {
   const g = mesh.geometry, pos = g.attributes.position, idx = g.index;
@@ -42,12 +42,12 @@ export function pieces(mesh: THREE.Mesh): Piece[] {
     const a = idx ? idx.getX(3 * t) : 3 * t, b = idx ? idx.getX(3 * t + 1) : 3 * t + 1, c = idx ? idx.getX(3 * t + 2) : 3 * t + 2;
     parent[find(b)] = find(a); parent[find(c)] = find(a);
   }
-  const groups = new Map<number, { n: number; z: number }>();
+  const groups = new Map<number, Piece>();
   for (let i = 0; i < pos.count; i++) {
-    const r = find(i), e = groups.get(r) ?? { n: 0, z: 0 };
-    e.n++; e.z += pos.getZ(i); groups.set(r, e);
+    const r = find(i), e = groups.get(r) ?? { n: 0, z: 0, x0: Infinity, x1: -Infinity };
+    e.n++; e.z += pos.getZ(i); e.x0 = Math.min(e.x0, pos.getX(i)); e.x1 = Math.max(e.x1, pos.getX(i)); groups.set(r, e);
   }
-  return [...groups.values()].map(e => ({ n: e.n, z: e.z / e.n }));
+  return [...groups.values()].map(e => ({ ...e, z: e.z / e.n }));
 }
 
 export const STAGES = {
@@ -150,6 +150,71 @@ describe('module lanes: every stage draws one cell per lane', () => {
   });
 });
 
+// Each pair reads as a pair (Reed, 12/18/2026: "for the 1.6T 8x200G module, there should be 8 diff pairs in each
+// direction, not 4"). The asset held eight pairs each way, but the two traces of a pair lay 0.144 mm apart with the next
+// pair's trace 0.10 mm (host bank) or 0.17 mm (line bus) on, and on each fan-out's diagonal a pair's two traces closed
+// into one line: eight lines a direction, which reads as four pairs. tools/respace-module-pairs.mjs sets one spacing a
+// pair, held through every bend, with every neighbouring pair clearly further off.
+type Route = { name: string; points: number[][] };
+const TRACES = 'PART_DSP_TRACES 06 | Copper circuitry', LPO_TRACES = 'LPO_BYPASS 06 | Copper circuitry';
+/** The traces of a copper mesh that cross the plane x: [transmit (+z), receive (-z)]. */
+const crossing = (mesh: THREE.Mesh, x: number) => { const p = pieces(mesh).filter(q => q.x0 < x && q.x1 > x); return [p.filter(q => q.z > 0).length, p.filter(q => q.z < 0).length]; };
+function segmentGap(a: number[], b: number[], c: number[], d: number[]) {   // least distance between segments ab and cd
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), C = new THREE.Vector3(...c), D = new THREE.Vector3(...d);
+  const u = B.clone().sub(A), v = D.clone().sub(C), w = A.clone().sub(C), uu = u.dot(u), uv = u.dot(v), vv = v.dot(v), uw = u.dot(w), vw = v.dot(w), den = uu * vv - uv * uv;
+  let s = den > 1e-18 ? THREE.MathUtils.clamp((uv * vw - vv * uw) / den, 0, 1) : 0, t = THREE.MathUtils.clamp((uv * s + vw) / vv, 0, 1);
+  s = THREE.MathUtils.clamp((uv * t - uw) / uu, 0, 1);
+  return A.add(u.multiplyScalar(s)).distanceTo(C.add(v.multiplyScalar(t)));
+}
+const routeGap = (a: Route, b: Route) => { let g = Infinity; for (let i = 1; i < a.points.length; i++) for (let j = 1; j < b.points.length; j++) g = Math.min(g, segmentGap(a.points[i - 1], a.points[i], b.points[j - 1], b.points[j])); return g; };
+/** A route's run on the board's top layer after its via at the bank (the whole of a line-side route). */
+const topRun = (r: Route): Route => ({ name: r.name, points: r.points.filter(p => p[1] > .0027 && p[0] > -.0443) });
+
+describe('module lanes: eight pairs each way that read as pairs', () => {
+  const route = (name: string) => topRun((meta.routes as Route[]).find(r => r.name === name)!);
+  const FAMILIES = ['host', 'engine', 'LPO'];
+  it('draws sixteen traces a direction across the host bank and the line bus: eight pairs, both conductors', () => {
+    expect(crossing(meshNamed(TRACES)!, -.042)).toEqual([16, 16]);     // host bank, between its vias and the DSP
+    expect(crossing(meshNamed(TRACES)!, -.010)).toEqual([16, 16]);     // line bus, past the power stage
+    expect(crossing(meshNamed(TRACES)!, .007)).toEqual([16, 16]);      // into the driver and the TIA
+    expect(crossing(meshNamed(LPO_TRACES)!, -.010)).toEqual([16, 16]); // the LPO layout's bus
+  });
+  it('keeps one spacing between the two traces of a pair, through every bend', () => {
+    const spacing = meta.pairs.spacingMm / 1000;
+    expect(spacing).toBeCloseTo(.00013, 9);
+    for (const family of FAMILIES) for (const d of ['TX', 'RX']) for (let i = 0; i < 8; i++) {
+      const a = route(`${d} ${family} copper ${i} -1`), b = route(`${d} ${family} copper ${i} 1`);
+      expect(a.points.length, a.name).toBe(b.points.length);
+      for (let k = 1; k < a.points.length; k++) {
+        // the two conductors' segments are parallel and one spacing apart, on the diagonals as on the straights
+        const [p, q, r, s] = [a.points[k - 1], a.points[k], b.points[k - 1], b.points[k]];
+        const dir = (m: number[], n: number[]) => new THREE.Vector3(n[0] - m[0], 0, n[2] - m[2]).normalize();
+        expect(dir(p, q).dot(dir(r, s)), `${a.name} segment ${k} parallel`).toBeCloseTo(1, 9);
+        const normal = new THREE.Vector3(-dir(p, q).z, 0, dir(p, q).x);
+        expect(Math.abs(new THREE.Vector3(r[0] - p[0], 0, r[2] - p[2]).dot(normal)), `${a.name} segment ${k} spacing`).toBeCloseTo(spacing, 8);
+      }
+    }
+  });
+  it('keeps every neighbouring pair at least 0.2 mm off: further than a pair is wide, so no two pairs read as one', () => {
+    let least = Infinity;
+    for (const family of FAMILIES) for (const d of ['TX', 'RX']) for (let i = 0; i < 7; i++) for (const s of [-1, 1]) for (const t of [-1, 1]) {
+      const gap = routeGap(route(`${d} ${family} copper ${i} ${s}`), route(`${d} ${family} copper ${i + 1} ${t}`));
+      expect(gap, `${d} ${family} ${i}/${i + 1}`).toBeGreaterThan(.0002);
+      least = Math.min(least, gap);
+    }
+    expect(least).toBeGreaterThan(1.5 * meta.pairs.spacingMm / 1000);
+    // transmit and receive stay two groups: the nearest traces of the two directions are further apart again
+    for (const family of FAMILIES) expect(routeGap(route(`TX ${family} copper 7 -1`), route(`RX ${family} copper 0 1`)), family).toBeGreaterThan(.0005);
+  });
+  it('fans out to the driver and the TIA at 45 degrees with the pairs kept apart on the diagonal', () => {
+    for (const d of ['TX', 'RX']) for (let i = 0; i < 8; i++) {
+      const r = route(`${d} engine copper ${i} -1`).points, [, turn, land] = r;
+      expect(Math.abs(land[2] - turn[2]), `${d} ${i}`).toBeCloseTo(land[0] - turn[0], 9);          // 45 degrees
+      if (i) { const prev = route(`${d} engine copper ${i - 1} 1`).points; expect(segmentGap(turn, land, prev[1], prev[2]), `${d} ${i} diagonal`).toBeGreaterThan(.0003); }
+    }
+  });
+});
+
 // The NIC side (Reed, 10/03/2026): GB200's single-port 400G DR4 and GB300's single-port 800G DR4 are ONE DR4 engine of
 // the same asset (scenes/module-engine.js): the second engine's cells, modulators, photodiodes, lasers, pads, fibers and
 // connector are gone, so every stage counts four per direction (two lasers) where the switch side counts eight (four).
@@ -169,6 +234,11 @@ describe('module lanes, NIC side: one DR4 engine, four per direction', () => {
     let faces = 0, receptacles = 0;
     nic.scene.traverse((o: any) => { if (o.isMesh && o.visible && /^part mpo 13 /.test(norm(o.name))) faces += pieces(o).length; if (o.visible && /^mpo receptacle \d$/.test(norm(o.name))) receptacles++; });
     expect(faces).toBe(4); expect(receptacles).toBe(1);
+  });
+  it('draws eight traces a direction, four pairs, in the single engine\'s copper (the twin-port draws sixteen)', () => {
+    const find = (name: string) => { let m: THREE.Mesh | undefined; nic.scene.traverse((o: any) => { if (o.isMesh && norm(o.name) === norm(name)) m = o; }); return m!; };
+    for (const x of [-.042, -.010, .007]) expect(crossing(find(TRACES), x), `x ${x}`).toEqual([8, 8]);
+    expect(crossing(find(LPO_TRACES), -.010)).toEqual([8, 8]);
   });
   it('keeps only engine 1 in the pieces of the lane meshes: four distinct lane rows each', () => {
     const rows = (name: string) => { let m: any; nic.scene.traverse((o: any) => { if (o.isMesh && norm(o.name) === norm(name)) m = o; }); return new Set(pieces(m).map(p => Math.round(p.z * 1e5))).size; };

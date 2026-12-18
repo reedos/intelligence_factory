@@ -734,8 +734,13 @@ describe('twin-port authored module correction', () => {
       }
       // One contiguous bank: uniform lane pitch, including lanes four and five.
       const zs = Array.from({length:8}, (_, i) => metadata.routes.find(r => r.name === `${direction} host copper ${i} -1`)!.points.at(-1)![2]);
-      // the host pairs run straight from the breakout into the DSP (design review 10/01/2026): the bank's 0.24 mm pitch
-      for (let i=1;i<8;i++) expect(zs[i-1]-zs[i]).toBeCloseTo(.00024, 8);
+      // the host pairs run straight from the breakout into the DSP (design review 10/01/2026): the bank's pitch, 0.60 mm
+      // since 12/18/2026 (tools/respace-module-pairs.mjs; it was 0.24 mm, tighter than a pair's own 0.144 mm spacing left room for)
+      for (let i=1;i<8;i++) expect(Math.abs(zs[i-1]-zs[i])).toBeCloseTo(.0006, 8);
+      // and in the order of the contacts, lane 0 outermost, so no pair crosses another in the breakout (the receive
+      // pairs crossed all seven others until 12/18/2026)
+      const pads = Array.from({length:8}, (_, i) => metadata.routes.find(r => r.name === `${direction} host copper ${i} -1`)!.points[0][2]);
+      for (let i=1;i<8;i++) { expect((zs[i-1]-zs[i])*side).toBeGreaterThan(0); expect((pads[i-1]-pads[i])*side).toBeGreaterThanOrEqual(0); }
     }
   });
   it('maps each vertical ferrule to the MSA dual-MPO channel orientation with physically separated fiber crossings', () => {

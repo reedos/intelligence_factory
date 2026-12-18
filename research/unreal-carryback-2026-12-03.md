@@ -1402,3 +1402,49 @@ carry over (`if_unreal_59`, `Docs/HD-LOG.md`).
 
 Checked: type check; 1,907 unit tests; claims audit 0 problems; flow audit of level 7 0 defects; the production build;
 frame time on the closed Broadcom-style view (p95 about 1.9 ms). Stills: `research/unreal-carryback-review/cpo_1213/`.
+
+## 53. Campus ground, the map's campus models, and the module's copper pairs (12/18/2026)
+
+Reed, 12/18/2026, on the Unreal build: "The map view 3d models are poor quality and the campus view has too many sharp
+edges and overall body looking things that shouldn't be so boxy like the grass edges, some roads don't particularly
+make a lot of sense"; then "our osfp trace counts need to make sense. Like for the 1.6T 8x200G module, there should be
+8 diff pairs in each direction, not 4 (electrical)". All three start here, because both builds draw from this plan.
+
+- **Campus ground** (`46c06b0`): rounded kerbs and bends in place of square junction aprons, the doubled-back battery
+  spur gone, lawns with an uneven outline and a slight crown in place of raised rectangular slabs, trees in loose
+  groups. The commit message has the list.
+- **Map view** (`29521d5`): each campus's halls and yard equipment are small authored models (`MINI_*` in
+  `across-infrastructure.glb`), not unit boxes; equipment in a grid is widened only as far as its neighbour.
+- **Module, level 6** (`tools/respace-module-pairs.mjs`, run on `osfp-module-runtime.glb`, loader `?v=pairs1218`). The
+  asset always held eight differential pairs each way, both conductors of each (16 + 16 traces on the host side and
+  again on the line side). They could not be counted. The two traces of a pair lay 0.144 mm apart, and the next pair's
+  trace only 0.10 mm (host bank) or 0.17 mm (line bus) further on, so sixteen traces read as evenly spaced or paired
+  the wrong way; and in each fan-out the two traces of a pair were shifted along z only, so on the diagonal they closed
+  into one line. Into the driver and the TIA that gave eight lines a direction, which an engineer reads as four pairs.
+  Now:
+  - one pair geometry everywhere, 0.13 mm between the two traces' centres (0.056 mm traces as before), held through
+    every bend by true parallels;
+  - host bank at the DSP on a 0.60 mm pitch (was 0.24) and in the order of the contacts, so no pair crosses another in
+    the breakout (the receive pairs crossed all seven others, each on its own layer);
+  - line bus past the power stage on a 0.365 mm pitch (was 0.316), its outer trace 1.08 mm from the inductors (the
+    10/01 design review's 1 mm rule still holds);
+  - 45 degree fan-outs to the driver and TIA that end together on the 0.79 mm lane pitch, so neighbours stay 0.43 mm
+    apart on the diagonal;
+  - the LPO layout takes the same bank pitch and 45 degree runs into the bus. Its receive pairs still cross in the
+    breakout: without a DSP, host lane n must reach TIA channel n, and the TIA's channels are drawn in the opposite
+    order to the contacts. Un-crossing them means renumbering the receive lanes at the TIA and re-routing the receive
+    fibers; not done.
+  - Each layout's bank vias are drawn with its own copper (the two layouts' banks differ on receive); the vias at the
+    contacts are shared as before.
+  The NIC-side single-port module is one engine of the same drawing, so it shows four pairs each way. Its engine
+  filter (`module-engine.js`) matched each piece to the route nearest any one of its vertices; where the LPO layout's
+  runs cross the DSP layout's bank it kept three wrong transmit traces and dropped three receive ones (the new count
+  test found it). It now matches by the piece as a whole.
+  What a viewer still cannot see from above: at the contacts each direction has four pairs on each face of the card,
+  as the OSFP pin list puts them; the breakout window shows the other face's pairs coming up through the board.
+  The pulses still ride one conductor of each pair, from its contact, as before.
+
+Checked: type check; 1,922 unit tests (five new in `module-lanes.test.ts`: sixteen traces a direction across the bank,
+the bus and the fan-out, eight on the NIC side; one spacing a pair through every bend; every neighbouring pair over
+0.2 mm off; 45 degree fan-outs); flow gate on level 6, 9 scenarios, 0 defects. Stills, before and after, in the
+session scratchpad (not kept in the repo). Unreal build: `if_unreal_59`, `Docs/HD-LOG.md`, 12/18.
