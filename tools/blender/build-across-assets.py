@@ -18,7 +18,8 @@ dark=mat('Graphite recess',(.035,.055,.075),.4,.4)
 steel=mat('Brushed structural steel',(.3,.38,.45),.75,.34)
 concrete=mat('Satin concrete',(.38,.40,.42),.05,.72)
 glass=mat('Photovoltaic glazing',(.015,.07,.12),.55,.22)
-names=['MAP_SURFACE','GAS_PLANT','NUCLEAR_PLANT','WIND_MAST','WIND_ROTOR','SOLAR_ROW','SOLAR_SKID','SOLAR_ROAD','GRID_PYLON','HUT_SITE','TERMINAL_TRIM','GRID_SUBSTATION','COAL_PLANT','MAP_CAMPUS','MAP_HUT','MAP_TERMINAL']
+names=['MAP_SURFACE','GAS_PLANT','NUCLEAR_PLANT','WIND_MAST','WIND_ROTOR','SOLAR_ROW','SOLAR_SKID','SOLAR_ROAD','GRID_PYLON','HUT_SITE','TERMINAL_TRIM','GRID_SUBSTATION','COAL_PLANT','MAP_CAMPUS','MAP_HUT','MAP_TERMINAL',
+ 'MINI_HALL','MINI_BAY','MINI_OFFICE','MINI_TOWER','MINI_TANK','MINI_XFMR','MINI_EHOUSE','MINI_BUS','MINI_PLANT','MINI_GENSET','MINI_FUEL','MINI_BESS']
 groups={}
 for n in names:
  g=bpy.data.objects.new(n,None);S.collection.objects.link(g);groups[n]=g
@@ -379,6 +380,142 @@ def map_symbols():
  termGold=mat('Terminal gold fixture',(1,.83,.36),0,.5,4)
  box('Terminal fixture',(0,4.03,3.24),(7,.12,.12),termGold,g,.02)
 map_symbols()
+# Campus miniature modules, 12/18/2026. The map draws each campus as a shrunken copy of its own level
+# (src/scenes/across.js from campus-layout.js): the halls in their real count and places, the substation, the
+# cooling yard, the generators, fuel and batteries. Those were plain boxes. Each kind is now a small model, authored
+# here at the size the map draws it at (across.js: heights raised, and small equipment widened as far as the next
+# piece in its row or grid allows, its GROW table), then squeezed by its group into a unit box (x and z from -.5 to
+# .5, y from 0 to 1), so the map places it with one matrix and it stretches to each scenario's own size. Cooling
+# tower cells are drawn touching, as one bank with a fan stack a cell. A hall is one MINI_HALL body plus a
+# MINI_BAY per 25 m of its length (pilaster, wall panel and a row of rooftop units), so a 70 m hall and a 500 m hall
+# keep the same detail size. Representative shapes, not one vendor's equipment; a few hundred triangles a piece at
+# most, and faintly self-lit so they read on the night map.
+def mini_campus():
+ import bmesh
+ roof=mat('Mini pale roof',(.78,.81,.83),.15,.5,.14)
+ wall=mat('Mini graphite wall',(.085,.11,.14),.45,.42,.03)
+ case=mat('Mini equipment casing',(.72,.76,.78),.25,.48,.06)
+ gear=mat('Mini rooftop plant',(.3,.37,.44),.55,.4,.05)
+ galv=mat('Mini galvanized steel',(.42,.48,.52),.75,.38,.05)
+ recess=mat('Mini dark recess',(.025,.035,.045),.2,.65)
+ base=mat('Mini concrete base',(.36,.38,.4),.05,.75,.04)
+ tank=mat('Mini transformer tank',(.2,.25,.3),.5,.42,.04)
+ tan=mat('Mini generator enclosure',(.6,.55,.45),.3,.5,.08)
+ warm=mat('Mini warm window light',(1,.8,.55),0,.4,1.6)
+ def solid(n,v,f,m,g,bevel=0,segs=1,crease=.7):
+  # faces turned outward; edges sharper than `crease` (radians) stay crisp, the rest shade round
+  me=bpy.data.meshes.new(n);me.from_pydata([pt(p) for p in v],[],f);me.update()
+  bm=bmesh.new();bm.from_mesh(me);bmesh.ops.recalc_face_normals(bm,faces=bm.faces)
+  for q in bm.faces:q.smooth=True
+  for e in bm.edges:e.smooth=bool(bevel) or not(len(e.link_faces)==2 and e.calc_face_angle()>crease)
+  bm.to_mesh(me);bm.free()
+  o=bpy.data.objects.new(n,me);S.collection.objects.link(o);o.parent=groups[g];me.materials.append(m)
+  if bevel:
+   q=o.modifiers.new('Manufactured radius','BEVEL');q.width=bevel;q.segments=segs
+   o.modifiers.new('Weighted normals','WEIGHTED_NORMAL')
+  return o
+ def bx(n,c,d,m,g,b=0,segs=1):
+  v=[(c[0]+x*d[0]/2,c[1]+y*d[1]/2,c[2]+z*d[2]/2) for z in [-1,1] for y in [-1,1] for x in [-1,1]]
+  return solid(n,v,[(0,4,6,2),(1,3,7,5),(0,1,5,4),(2,6,7,3),(0,2,3,1),(4,5,7,6)],m,g,b,segs)
+ def turn(n,prof,m,g,at=(0,0,0),axis='y',seg=16,caps=(True,True)):
+  # a turned part: prof lists (distance along the axis, radius) from one end to the other; caps close the ends
+  def P(a,c,s):return{'y':(at[0]+c,at[1]+a,at[2]+s),'x':(at[0]+a,at[1]+c,at[2]+s),'z':(at[0]+c,at[1]+s,at[2]+a)}[axis]
+  v=[P(a,r*math.cos(k*math.tau/seg),r*math.sin(k*math.tau/seg)) for a,r in prof for k in range(seg)]
+  f=[(j*seg+k,(j+1)*seg+k,(j+1)*seg+(k+1)%seg,j*seg+(k+1)%seg) for j in range(len(prof)-1) for k in range(seg)]
+  if caps[0]:f.append(tuple(range(seg)))
+  if caps[1]:f.append(tuple((len(prof)-1)*seg+k for k in range(seg)))
+  return solid(n,v,f,m,g)
+ def unit(g,w,h,d):groups[g].scale=(1/w,1/d,1/h)   # Blender axes: x, depth, height
+ # data hall body, drawn at 300 x 68 x 130: plinth, dark walls under a pale roof slab with a parapet, and a warm
+ # clerestory band under each eave. The parapet's top is the unit box's top, where across.js lays its lit roof edges.
+ g='MINI_HALL';unit(g,300,68,130)
+ bx('Hall plinth',(0,1.5,0),(298,3,128),base,g)
+ bx('Hall walls',(0,32,0),(294,60,124),wall,g,1.6,2)
+ bx('Hall roof slab',(0,64,0),(300,4,130),roof,g,.9,1)
+ for sz in [-1,1]:
+  bx('Hall parapet',(0,67,sz*64),(300,2,2),roof,g)
+  bx('Hall clerestory',(0,55,sz*62.1),(286,3.5,.5),warm,g)
+ for sx in [-1,1]:bx('Hall parapet end',(sx*149,67,0),(2,2,126),roof,g)
+ # one 25 m bay of a hall: a pilaster between two pale wall panels on each long face, six rooftop units across the roof
+ g='MINI_BAY';unit(g,25,68,130)
+ for sz in [-1,1]:
+  bx('Bay pilaster',(0,32,sz*62.8),(2.6,58,1.6),roof,g)
+  for sx in [-1,1]:bx('Bay wall panel',(sx*7.1,24,sz*62.15),(9.6,34,.5),case,g)
+ for z in [-50,-30,-10,10,30,50]:
+  bx('Rooftop unit',(0,69,z),(19,6,13),gear,g)
+  bx('Rooftop unit fan deck',(0,72.15,z),(15.5,.4,9.6),recess,g)
+ # the office block at a hall's west end, drawn at 24 x 38 x 56: a rounded pale volume with a lit glazing band
+ g='MINI_OFFICE';unit(g,24,38,56)
+ bx('Office block',(0,17,0),(23,34,56),case,g,3.2,2)
+ bx('Office roof cap',(1,36,0),(19,4,50),roof,g,.8,1)
+ bx('Office glazing',(-11.6,19,0),(.5,8,44),warm,g)
+ bx('Office entrance',(-11.65,6,0),(.5,9,9),recess,g)
+ # one cell of a cooling tower bank, 12 x 27.5 x 15 (the cells stand 12 m apart, so the casings meet): basin, casing
+ # with an air inlet on each long face, fan stack and fan
+ g='MINI_TOWER';unit(g,12,27.5,15)
+ bx('Tower basin',(0,.8,0),(12,1.6,15),base,g)
+ bx('Tower casing',(0,9.6,0),(12,16,14.2),case,g,.3,1)
+ for sz in [-1,1]:bx('Tower air inlet',(0,5,sz*7.16),(10.2,4.6,.3),recess,g)
+ turn('Tower fan stack',[(17.6,5.1),(20.6,4.55),(24,4.65),(27.5,5.3)],case,g,seg=12,caps=(False,False))
+ turn('Tower fan',[(26.9,5.0),(27,5.0)],recess,g,seg=12,caps=(False,True))
+ turn('Tower fan hub',[(27,1.0),(27.5,.8)],galv,g,seg=6,caps=(False,True))
+ # storage tank, 31.2 x 30 x 31.2: shell, low cone roof, a rim ring and a vent
+ g='MINI_TANK';unit(g,31.2,30,31.2)
+ turn('Tank shell',[(0,15.2),(24,15.2),(28.6,2.4),(29,2.1)],case,g,seg=32,caps=(False,True))
+ turn('Tank rim',[(23,15.55),(24.8,15.55)],galv,g,seg=32,caps=(False,False))
+ turn('Tank vent',[(28.8,1.2),(30,1.2)],galv,g,seg=8,caps=(False,True))
+ # main power transformer, 24 x 40 x 33: bund, tank, a radiator bank each side, conservator, three bushings
+ g='MINI_XFMR';unit(g,24,40,33)
+ bx('Transformer bund',(0,1.2,0),(24,2.4,33),base,g)
+ bx('Transformer tank',(0,13.4,0),(13,22,19),tank,g,1,1)
+ for sz in [-1,1]:bx('Transformer radiators',(0,12.4,sz*13),(11,17,5.6),galv,g,.5,1)
+ turn('Transformer conservator',[(-9,2.6),(9,2.6)],galv,g,at=(-2.6,28.2,0),axis='z',seg=10)
+ for z in [-5.5,0,5.5]:turn('Transformer bushing',[(24.4,1.7),(32,1.15),(39.8,.75)],case,g,at=(3.2,0,z),seg=6,caps=(False,True))
+ # e-house (prefabricated switchgear building), 8 x 17 x 34: skid, enclosure, roof, two rooftop units, lit doors
+ g='MINI_EHOUSE';unit(g,8,17,34)
+ bx('E-house skid',(0,.7,0),(8,1.4,34),galv,g)
+ bx('E-house enclosure',(0,7.9,0),(7.4,13,33.4),case,g,.5,1)
+ bx('E-house roof',(0,14.9,0),(8,1,34),roof,g)
+ for z in [-9,9]:
+  bx('E-house rooftop unit',(0,16.2,z),(4.4,1.6,5.5),gear,g)
+  bx('E-house door',(3.76,6,z+3),(.2,8,3.2),recess,g)
+  bx('E-house door light',(3.8,10.8,z+3),(.25,.6,3.2),warm,g)
+ # substation bus, 26 x 40 x 150: five gantry portals carrying three bus tubes on post insulators
+ g='MINI_BUS';unit(g,26,40,150)
+ for z in [-72,-36,0,36,72]:
+  for sx in [-1,1]:bx('Bus gantry column',(sx*12,19,z),(1.8,38,1.8),galv,g)
+  bx('Bus gantry beam',(0,38.9,z),(26,2.2,2.2),galv,g)
+  for x in [-6.5,0,6.5]:bx('Bus post insulator',(x,34.1,z),(1.1,7.4,1.1),case,g)
+ for x in [-6.5,0,6.5]:turn('Bus tube',[(-74,.8),(74,.8)],roof,g,at=(x,29.8,0),axis='z',seg=6)
+ # chiller plant, 60 x 44 x 18: a hall with a louvre band on each long face and six chillers on its roof
+ g='MINI_PLANT';unit(g,60,44,18)
+ bx('Plant hall',(0,17,0),(60,34,18),case,g,1,1)
+ for sz in [-1,1]:bx('Plant louvre band',(0,11,sz*9.05),(54,7,.4),recess,g)
+ for i in range(6):
+  bx('Plant chiller',(-25+i*10,38,0),(8,8,14),gear,g,.5,1)
+  bx('Plant chiller fan deck',(-25+i*10,42.2,0),(6.4,.4,11.4),recess,g)
+ # standby generator, 19.5 x 10.8 x 6.7: base tank, enclosure, radiator end, intake louvres, silencer and exhaust
+ g='MINI_GENSET';unit(g,19.5,10.8,6.7)
+ bx('Genset base tank',(0,.75,0),(19.5,1.5,6.7),galv,g)
+ bx('Genset enclosure',(0,4.65,0),(18.9,6.3,6.3),tan,g,.3,1)
+ bx('Genset radiator end',(9.5,4.65,0),(.15,4.8,5),recess,g)
+ for sz in [-1,1]:bx('Genset intake louvre',(-4.8,4.8,sz*3.2),(5.6,3.2,.15),recess,g)
+ turn('Genset silencer',[(-2.8,.95),(2.8,.95)],galv,g,at=(2.2,8.75,0),axis='x',seg=8)
+ turn('Genset exhaust',[(8.4,.5),(10.8,.5)],galv,g,at=(6.3,0,0),seg=6,caps=(False,True))
+ # fuel tank, 5.9 x 7.5 x 21: a horizontal dished-end tank on three saddles, manway and vent
+ g='MINI_FUEL';unit(g,5.9,7.5,21)
+ for z in [-7,0,7]:bx('Fuel tank saddle',(0,1.1,z),(5,2.2,1.1),base,g)
+ turn('Fuel tank',[(-10.5,1.6),(-10.05,2.35),(-9.3,2.8),(9.3,2.8),(10.05,2.35),(10.5,1.6)],case,g,at=(0,4.4,0),axis='z',seg=12)
+ turn('Fuel tank manway',[(6.9,.6),(7.5,.6)],galv,g,at=(0,0,-4.6),seg=6,caps=(False,True))
+ turn('Fuel tank vent',[(6.9,.22),(7.5,.22)],galv,g,at=(0,0,5.4),seg=5,caps=(False,True))
+ # battery container, 8.1 x 5.25 x 4.8: container on a base, door seams on one long face, cooling unit and vent on top
+ g='MINI_BESS';unit(g,8.1,5.25,4.8)
+ bx('Battery base',(0,.125,0),(7.9,.25,4.5),galv,g)
+ bx('Battery container',(0,2.35,0),(8.1,4.2,4.8),case,g,.22,1)
+ for x in [-2,2]:bx('Battery door seam',(x,2.35,2.41),(.12,3.4,.06),recess,g)
+ bx('Battery cooling unit',(-2.8,4.85,0),(1.9,.8,3.4),gear,g)
+ bx('Battery vent',(1.4,4.55,0),(3.6,.2,2.8),recess,g)
+mini_campus()
 # Bake modifiers, merge by semantic asset/material, then write reusable assets.
 for o in list(S.objects):
  if o.type=='MESH':

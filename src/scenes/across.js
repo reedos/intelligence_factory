@@ -244,9 +244,13 @@ export function build({ quality, model, state = {} }) {
   // from): the halls in their real count and arrangement, the substation yard, main transformers and e-houses to the
   // west, the cooling towers or chiller plant, the generator, fuel and battery yards, all on a dark ground pad with the
   // campus's own spine and loop roads, and the dusk lighting the campus level has (lit hall edges and apron, road
-  // lamps). Everything is plain unit boxes in two instanced meshes plus one lit strip mesh across every campus on
-  // screen, so a 5 GW campus costs a few draw calls. The footprint is exaggerated to the old icon's box so it reads at
-  // this zoom (ASSUMPTIONS across-campus-miniature): the shape is scenario-accurate, the size is not to the km scale.
+  // lamps). The ground, roads and pads are plain unit boxes in one instanced mesh, the lights one lit strip mesh,
+  // and each building and machine an authored module (MINI_*, tools/blender/build-across-assets.py: a hall body and
+  // its bays, office block, cooling tower, tank, transformer, e-house, bus gantries, chiller plant, generator, fuel
+  // tank, battery container), instanced across every campus on screen with the matrix its box took, so a 5 GW campus
+  // still costs a few dozen draw calls. Before the asset file loads they are the plain boxes they were. The footprint
+  // is exaggerated to the old icon's box so it reads at this zoom (ASSUMPTIONS across-campus-miniature): the shape is
+  // scenario-accurate, the size is not to the km scale.
   const iconRoof = new THREE.MeshStandardMaterial({ color: 0x58687b, roughness: .42, metalness: .55 });
   const iconTrim = new THREE.MeshStandardMaterial({ color: 0xa5b6c4, roughness: .32, metalness: .7 });
   const halos = [], campusSymbols = [];
@@ -264,6 +268,15 @@ export function build({ quality, model, state = {} }) {
   const yardBox = (x, z, w, d, h, hex, y = 0) => { y += yo; yardMx.push(new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z)); yardCol.push(new THREE.Color(hex)); };
   const litBox = (x, z, w, d, h, col, y = 0) => { litMx.push(new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y + yo, z)); litCol.push(col); };
   const YARD = { pad: 0x80858a, bus: 0xc9d0d4, xfmr: 0x4a5560, ehouse: 0xe4e8ea, tower: 0xd5dadd, tank: 0xe4e8ea, plant: 0xe4e8ea, genset: 0xb3a58c, fuel: 0xeef0f0, bess: 0xdfe4e6 };
+  // the authored module per yard kind, and every module's placements (a unit box each: x and z from -.5 to .5, y from 0 to 1)
+  const MINI = { bus: 'MINI_BUS', xfmr: 'MINI_XFMR', ehouse: 'MINI_EHOUSE', tower: 'MINI_TOWER', tank: 'MINI_TANK', plant: 'MINI_PLANT', genset: 'MINI_GENSET', fuel: 'MINI_FUEL', bess: 'MINI_BESS' };
+  const miniMx = {}, mini = (name, x, y, z, w, h, d) => (miniMx[name] ||= []).push(new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z));
+  const BAY = 25, BUS_W = 26, OFFICE = { w: 24, d: 56 / 130, h: .56 };   // meters of hall per bay; the bus drawn as gantries this wide; the office block against the hall
+  // how much larger than life the equipment that stands in rows and grids is drawn: [width, depth, height] times its
+  // real size. Width and depth stop where the next piece starts (campus-layout.js: tower cells 12 m apart in rows 15 m
+  // apart, so a row is one bank; tanks 33 m; generators 21 x 8 m; fuel tanks 7 x 23 m; batteries 9 x 13 m), so no two
+  // run into each other, and the height keeps each piece near its own proportions.
+  const GROW = { tower: [12 / 11, 15 / 11, 2.5], tank: [1.2, 1.2, 2.5], genset: [1.3, 1.6, 2], fuel: [1.6, 1.15, 1.5], bess: [1.25, 1.5, 1.75] };
   const campus = ([x, z], main, watts, id, campusModel) => {
     const k = main ? 1 : 0.85;
     // the power layer's glow (src/power-glow.js): each campus hugged by its meter power, the heat streams' watts
@@ -310,6 +323,12 @@ export function build({ quality, model, state = {} }) {
     campusHallCells(F).forEach((c, ci) => {
       const w = c.len * sc, d = c.depth * sc, h = c.height * sc * VX, cx = toX(c.x), cz = toZ(c.z);   // each building kind at its own size (engine.ts BUILDINGS)
       hallMx.push(new THREE.Matrix4().makeScale(w, h, d).setPosition(cx, .16, cz));
+      if (authored) {
+        const nb = Math.max(2, Math.round(c.len / BAY)), bayW = w / nb;
+        for (let i = 0; i < nb; i++) mini('MINI_BAY', cx + (i + .5 - nb / 2) * bayW, .16, cz, bayW, h, d);
+        // the detailed halls' office block, in the strip the bounds keep west of them (campusBounds: hallX0 - 28)
+        if (ci < F.nHalls) mini('MINI_OFFICE', cx - w / 2 - OFFICE.w * sc / 2, .16, cz, OFFICE.w * sc, h * OFFICE.h, d * OFFICE.d);
+      }
       if (ci < F.nHalls) litBox(cx, cz, w * 1.1, d * 1.35, .05, glow.clone().multiplyScalar(.9), .3);                    // the apron glow
       for (const e of [-1, 1]) litBox(cx, cz + e * d * .5, w, .3 * k, .3 * k, glow.clone().multiplyScalar(ci < F.nHalls ? 2 : .9), h + .02);      // lit roof edges
     });
@@ -318,7 +337,11 @@ export function build({ quality, model, state = {} }) {
     for (const it of campusYardItems(F, L)) {
       const w = it.kind === 'pad' || it.kind === 'plant' || it.kind === 'ehouse' || it.kind === 'bus' ? it.w * sc : Math.max(it.w * sc * E, .18 * k);
       const d = it.kind === 'pad' || it.kind === 'plant' || it.kind === 'ehouse' || it.kind === 'bus' ? it.d * sc : Math.max(it.d * sc * E, .18 * k);
-      yardBox(toX(it.x), toZ(it.z), w, d, it.kind === 'pad' ? it.h * sc * VX : Math.max(it.h * sc * VX * (it.kind === 'xfmr' ? 1 : .8), .1 * k), YARD[it.kind], it.kind === 'pad' ? .17 : .5);
+      const h = it.kind === 'pad' ? it.h * sc * VX : Math.max(it.h * sc * VX * (it.kind === 'xfmr' ? 1 : .8), .1 * k);
+      const grow = authored && GROW[it.kind];                         // the modules stand on their pads
+      if (grow) mini(MINI[it.kind], toX(it.x), .3 + yo, toZ(it.z), it.w * sc * grow[0], it.h * sc * grow[2], it.d * sc * grow[1]);
+      else if (authored && MINI[it.kind]) mini(MINI[it.kind], toX(it.x), .3 + yo, toZ(it.z), it.kind === 'bus' ? Math.max(w, BUS_W * sc) : w, h, d);
+      else yardBox(toX(it.x), toZ(it.z), w, d, h, YARD[it.kind], it.kind === 'pad' ? .17 : .5);
     }
   };
   campus(H, true, model.meterMW * 1e6, 'home', model);
@@ -333,9 +356,11 @@ export function build({ quality, model, state = {} }) {
       mats.forEach((mm, i) => { m.setMatrixAt(i, mm); if (cols) m.setColorAt(i, cols[i]); });
       m.castShadow = m.receiveShadow = false; m.frustumCulled = false; return m;
     };
-    const group = new THREE.Group(); group.name = 'Mini campus halls';
-    group.add(mk('Mini hall roofs', new THREE.MeshLambertMaterial({ color: 0xf0f3f5, emissive: 0x4c535a }), hallMx));
+    // the halls: the authored body, one instance a hall (its first mesh carries the layout the tests read), or the plain roofs
+    const group = authored ? acrossAssetInstances('MINI_HALL', hallMx) : new THREE.Group(); group.name = 'Mini campus halls';
+    if (!authored) group.add(mk('Mini hall roofs', new THREE.MeshLambertMaterial({ color: 0xf0f3f5, emissive: 0x4c535a }), hallMx));
     scene.add(group);
+    for (const [name, mats] of Object.entries(miniMx)) scene.add(acrossAssetInstances(name, mats));
     const yards = mk('Mini campus yards', new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x24282c }), yardMx, yardCol); yards.name = 'Mini campus yards';
     const lit = mk('Mini campus lights', new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), litMx, litCol);
     scene.add(yards, lit);

@@ -5,7 +5,7 @@ import { palette } from './campus-palette.js';
 let source, pending;
 export function preloadAcrossAssets() {
   if (source) return Promise.resolve();
-  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/across-infrastructure.glb?v=9`)
+  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/across-infrastructure.glb?v=10`)
     .then(g => { source = g.scene; source.updateMatrixWorld(true); })
     .catch(e => { pending = null; throw e; });
 }
