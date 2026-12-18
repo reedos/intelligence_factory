@@ -1,6 +1,8 @@
 // The pluggable module's copper, re-spaced so every one of its eight differential pairs a direction reads as a pair
 // (Reed, 12/18/2026: "for the 1.6T 8x200G module, there should be 8 diff pairs in each direction, not 4"):
-//   node tools/respace-module-pairs.mjs [check]
+//   node tools/respace-module-pairs.mjs [check] [<copy>.glb]
+// (a .glb path names another copy of the asset to treat the same way: the Unreal build keeps one, 10/31/2026, in
+// Tools/blender_hd/site/references, and builds its module pieces and board picture from it)
 // The asset always held eight pairs each way, both conductors of each. They were drawn so that the count could not be
 // read: the two traces of a pair lay 0.144 mm apart and the next pair's trace 0.10 mm (host bank) or 0.17 mm (line bus)
 // further on, so sixteen traces looked evenly spaced or paired the wrong way, and in each fan-out the two traces of a
@@ -29,7 +31,7 @@
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 
-const TARGET = 'public/models/osfp-module-runtime.glb', CHECK = process.argv.includes('check');
+const TARGET = process.argv.slice(2).find(a => a.endsWith('.glb')) || 'public/models/osfp-module-runtime.glb', CHECK = process.argv.includes('check');
 const PAIRS = {
   half: 0.000065,           // half the spacing of a pair's two traces (centre to centre 0.13 mm)
   trace: 0.000028,          // a trace's half width (the tube's radius), as authored

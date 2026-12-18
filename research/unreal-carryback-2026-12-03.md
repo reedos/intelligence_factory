@@ -1448,3 +1448,18 @@ Checked: type check; 1,922 unit tests (five new in `module-lanes.test.ts`: sixte
 the bus and the fan-out, eight on the NIC side; one spacing a pair through every bend; every neighbouring pair over
 0.2 mm off; 45 degree fan-outs); flow gate on level 6, 9 scenarios, 0 defects. Stills, before and after, in the
 session scratchpad (not kept in the repo). Unreal build: `if_unreal_59`, `Docs/HD-LOG.md`, 12/18.
+
+Carried to the Unreal build the same day (its commit `ac4c30e`, level 6 on all four maps). The tool now takes the
+path of another copy of the asset (`node tools/respace-module-pairs.mjs <copy>.glb`): the Unreal build keeps a 10/31
+copy and builds its module pieces and board picture from it, and a fresh copy would renumber its pieces (the parts
+kit came later). 96 of that copy's 168 routes moved; its routes now equal this asset's.
+
+A correction to the host bank line above, counted on the routes while checking the Unreal stills: pairs from
+different contact positions no longer cross, but the two pairs that start stacked at one contact position (the top
+and the bottom face of the card) still pass over each other on their two layers on the way to neighbouring places in
+the bank. In plan that is 24 places where one trace passes over another, none on one layer; the old layout had 112.
+Left as it is; put to Reed as an option.
+
+One thing the Unreal work showed about the flows: this site's pulses for the LPO layout are built whether or not the
+layout is shown (`route.variant === 'lpo'`), and the Unreal bake had always carried them. Its bake of level 6 now
+leaves them out (`Tools/export/export-level.mjs` there).
