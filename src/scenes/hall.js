@@ -3,7 +3,8 @@ import { attachFlowRibbons } from '../flow-ribbons.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { SiteBuilder as Builder, preloadSiteConstruction, finalizeSiteGeometry, hasSiteConstruction } from './site-blender-construction.js';
 // Scene 2: power room & data hall, drawn as a section cut. Units are meters.
-import { THREE, MAT, mtx, flow, laneFlow, insulator, canvasTex, sky, person, glowMat, textSprite, spinners } from '../kit.js';
+import { THREE, MAT, mtx, flow, laneFlow, insulator, canvasTex, sky, person, glowMat, textSprite, spinners, surfaceDetail } from '../kit.js';
+import { panelFinish, SHELL_WALL, SHELL_DECK } from './panel-finish.js';
 import { preloadCampusCatalog, hasCampusCatalog, campusCatalogBuilder, campusCatalogRotor, campusCatalogInstances } from './campus-blender-catalog.js';
 import { preloadHallFinish, hasHallFinish, hallFinishInstances } from './hall-blender-finish.js';
 import { buildBreakout, multimodeTabKeys } from './hall-breakout.js';
@@ -1380,7 +1381,11 @@ export function build({ quality, model }) {
   // Member sizes are representative.
   {
     const SH = new Builder(), eave = WALL_H, gB = eave - 0.9, pB = eave - 0.25, xc = (X0 + X1) / 2;
-    const up = (w, d, x, z, y0 = CUT_H + 0.02) => SH.box(w, eave - y0, d, MAT.wall, x, (eave + y0) / 2, z);
+    // the walls and the deck in the wall's own colour and grain, with the surface finish (panel-finish.js, 12/19/2026):
+    // on the walls each liner panel its own tone and sheen between joints, on the deck a ribbed profile
+    const like = o => panelFinish(surfaceDetail(new THREE.MeshStandardMaterial({ color: MAT.wall.color, roughness: MAT.wall.roughness, metalness: MAT.wall.metalness }), { meters: 2, amount: 0.07, roughness: 0.08 }), o);
+    const shellWall = like(SHELL_WALL), shellDeck = like(SHELL_DECK);
+    const up = (w, d, x, z, y0 = CUT_H + 0.02) => SH.box(w, eave - y0, d, shellWall, x, (eave + y0) / 2, z);
     up(0.3, Z1 - Z0, X0 - 0.15, 0); up(0.3, Z1 - Z0, X1 + 0.15, 0);                    // west and east walls
     up(0.3, 14, PART, Z0 + 7); up(0.3, 12, PART, Z1 - 6);                             // the partition either side of its opening
     up(0.3, Z1 - Z0 - 26, PART, (Z0 + 14 + Z1 - 12) / 2, CUT_H + 1.4);                // and its head over the opening
@@ -1392,8 +1397,8 @@ export function build({ quality, model }) {
       for (const y of [gB + 0.012, pB - 0.012]) SH.box(0.22, 0.024, Z1 - Z0, MAT.galv, x, y, 0);
     }
     for (let z = Z0 + 1.2; z < Z1; z += 2.4) { const x0 = z < -14.1 ? X0 + 4.5 : X0; SH.box(X1 - x0, 0.25, 0.1, MAT.galv, (x0 + X1) / 2, pB + 0.125, z); }
-    SH.box(X1 - X0 + 0.6, 0.1, Z1 + 0.3 + 14.1, MAT.wall, xc, eave + 0.05, (Z1 + 0.3 - 14.1) / 2);
-    SH.box(X1 + 0.3 - (X0 + 4.02), 0.1, -14.1 - (Z0 - 0.3), MAT.wall, (X1 + 0.3 + X0 + 4.02) / 2, eave + 0.05, (-14.1 + Z0 - 0.3) / 2);
+    SH.box(X1 - X0 + 0.6, 0.1, Z1 + 0.3 + 14.1, shellDeck, xc, eave + 0.05, (Z1 + 0.3 - 14.1) / 2);
+    SH.box(X1 + 0.3 - (X0 + 4.02), 0.1, -14.1 - (Z0 - 0.3), shellDeck, (X1 + 0.3 + X0 + 4.02) / 2, eave + 0.05, (-14.1 + Z0 - 0.3) / 2);
     const shell = SH.build({ cast: false, receive: false }); shell.name = 'Hall building above the cutaway'; shell.visible = false;
     shell.traverse(o => { o.userData.sectionShell = true; });
     scene.add(shell);

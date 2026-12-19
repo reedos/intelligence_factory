@@ -4,6 +4,7 @@ import { SiteBuilder as Builder, preloadSiteConstruction, finalizeSiteGeometry, 
 // they do not add generation, cooling capacity, buildings or utility connections.
 import { THREE, MAT, mtx, canvasTex, glowMat, surfaceDetail } from '../kit.js';
 import { rbox } from '../fx.js';
+import { panelFinish, HALL_PAD } from './panel-finish.js';
 import { campusWoodland } from './campus-landscape.js';
 import { campusLandscapePlan, groundMesh } from './campus-landscape-plan.js';
 
@@ -28,7 +29,8 @@ export function campusMaterials() {
     fin: metal(0xd5e1e3, 0.29, 0.55),
     bronze: metal(0xaf8d60, 0.35, 0.65),
     recess: metal(0x182b35, 0.68, 0.15),
-    paving: surfaceDetail(metal(0x66777b, 0.86, 0), { meters: 2, amount: .18, roughness: .16 }),
+    // the pads around the halls: saw-cut joints every 4.5 m (panel-finish.js)
+    paving: panelFinish(surfaceDetail(metal(0x66777b, 0.86, 0), { meters: 2, amount: .18, roughness: .16 }), HALL_PAD),
     planted: metal(0x304e43, 1, 0),
     foliage: metal(0x426f59, 0.96, 0),
     foliageLight: metal(0x6a8770, 0.96, 0),

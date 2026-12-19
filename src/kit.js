@@ -148,6 +148,8 @@ function withDetail(mat, tex, meters, amt, rough) {
   mat.customProgramCacheKey = () => `detail-${tex.uuid}-${meters}-${amt}-${rough}`;
   return mat;
 }
+// the detail tiles themselves, for a shader that lays one at a size of its own (scenes/panel-finish.js: the drift)
+export const detailTexture = pattern => NOISE[pattern] || NOISE.grain;
 // Scene-local materials can share the world-scale detail shader without changing MAT.
 export function surfaceDetail(mat, { meters = 1, amount = 0.15, roughness = 0.1, pattern = 'grain' } = {}) {
   return withDetail(mat, NOISE[pattern] || NOISE.grain, meters, amount, roughness);

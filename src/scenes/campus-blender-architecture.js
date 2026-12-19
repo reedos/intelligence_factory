@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { gltfLoader } from './gltf-loader.js';
 import { Builder } from '../kit.js';
 import { palette } from './campus-palette.js';
+import { panelFinish, tagFinish, hallFacade, HALL_FINISHES } from './panel-finish.js';
 let source, pending;
 export function preloadCampusArchitecture() {
   if (source) return Promise.resolve(source);
@@ -11,7 +12,8 @@ export function preloadCampusArchitecture() {
 export const hasCampusArchitecture = () => !!source;
 // The authored building kinds (tools/blender/build-campus-architecture.py, 10/31/2026): HALL is the single-story ≈100 MW
 // hall at 340 × 13.5 × 130 m, HALL2 the two-story ≈450 MW building at 500 × 18 × 140 m (engine.ts BUILDINGS).
-const KIND = { single: { name: 'HALL', len: 340, depth: 130 }, double: { name: 'HALL2', len: 500, depth: 140 } };
+const KIND = { single: { name: 'HALL', len: 340, depth: 130, height: 13.5 }, double: { name: 'HALL2', len: 500, depth: 140, height: 18 } };
+const HEIGHT = Object.fromEntries(Object.values(KIND).map(k => [k.name, k.height]));
 const kindOf = building => KIND[building?.id] || KIND.single;
 // One assembly (HALL, HALL2 or OFFICE) as palette-merged geometry in its own frame: the same meshes and finishes, drawn in
 // one call per shading instead of one per finish.
@@ -24,7 +26,12 @@ function assembly(name, materials) {
     if (!materials.has(m)) materials.set(m, m.clone());
     B.addM(o.geometry, materials.get(m), inv.clone().multiply(o.matrixWorld));
   });
+  // a hall's wall panels, roof membrane and plinth take the surface finish (panel-finish.js). The palette folds them
+  // into one material with the rest, so each part says on its vertices how much of it it takes, before the fold.
+  const finished = name in HEIGHT;
+  if (finished) for (const [mat, parts] of B.parts) for (const g of parts) tagFinish(g, HALL_FINISHES[mat.name] || 0);
   palette(B);
+  if (finished) for (const mat of B.parts.keys()) if (mat.userData.ifxPalette || mat.name in HALL_FINISHES) panelFinish(mat, hallFacade(HEIGHT[name]));
   const out = [];
   for (const [mat, geo] of B.geometries()) { geo.userData.blender = { asset: 'campus-architecture', part: name }; out.push([mat, geo]); }
   return out;

@@ -1514,3 +1514,46 @@ Two faults of its own came out on the way, neither of them the site's:
 
 Deployed to reedos.dev/intelligence_factory the same evening (Reed: yes to the deploy; no re-filming yet, so the five
 Unreal clips on the page still show the build as it was).
+
+## 55. The halls' surface finish, from the Unreal build (12/19/2026)
+
+Reed, 12/18: "Now what can you do to improve texture quality", then a trial on the Unreal build's GB300 hall; 12/19
+"go for it" to rolling it out there and building the same finish here. The hall's wall panels, its roof deck inside
+and the pads around it were each one even colour and sheen.
+
+What draws now (`src/scenes/panel-finish.js`, a shader patch in world space that goes on after whatever patch a
+material already has):
+
+- **Outside, the halls' walls** (the graphite panels and, at two thirds strength, the pearl cladding): joints every
+  6 m along and 1.2 m up, each panel between them its own small step of tone and sheen, a slow drift, faint rain
+  streaks under the wall's top and a dust band at its foot. The roof membrane and the plinth take the drift only.
+  The hall's finishes are folded into one palette material, so each part says on its vertices how much of the finish
+  it takes (`ifxFinish`, set before the fold in `campus-blender-architecture.js`); the office is left as it was.
+- **The pads round the halls** (`paving` in `campus-architecture.js`): saw-cut joints every 4.5 m and a small step of
+  tone from bay to bay.
+- **Inside the hall, the building above the cutaway** (`hall.js`): the walls above 3.2 m in panels every 3 m with
+  joints at 2.3 m rises, and the roof deck ribbed every 0.2 m. They were the shared `MAT.wall`; they are two
+  materials of their own now, in its colour and grain, so no other wall changes.
+
+The numbers and rules are the Unreal build's (`Tools/if_build/if_surface_fx.py`, `ue_if_surface_finish.py`): the same
+module, cell hash and heights, so a given panel is the lighter or the darker one in both. Left out here because they
+are under a pixel from where the site's cameras stand: the screw heads along the inside joints and the paint's orange
+peel. The cabinets' paint is not carried either; it made no visible change in the Unreal stills. The yards' slabs
+keep the shared `MAT.concrete` and get no joints. Nothing changes from the air or in the level's own views at their
+default distance: a joint thinner than a pixel is drawn by the share of the pixel it covers, and a panel under two
+pixels loses its step, so a far wall neither shimmers nor goes blotchy.
+
+No new asset: the drift lays the kit's grain tile large, and the weather tile (streaks, dust, a fine grain) is drawn
+on a canvas the first time a shader asks for it. The campus draws the same meshes as before; inside the hall the
+building above the cutaway is two draws where it was one, while it shows.
+
+Checked: type check; unit tests, 1,932 pass in 78 files; six new ones in `panel-finish.test.ts` (the hooks in
+three's standard shader, alone, after the kit's detail and after a palette; a moved hook throws; the finishes named
+are materials the hall model has; the weather tile). Screenshots on the GPU before and after, 1920 x 1080, no shader
+errors: the wall at walking height and face on, the pad, from the air, the inside wall and the roof deck (pairs in
+`worth-knowing/review/if-1219/finish-rollout/`).
+
+Unreal build (`if_unreal_59`, its commit `80134a3`, `Docs/HD-LOG.md`, 12/19): the outside toned down by about a
+third from the trial and the finish on all 16 campus maps and the four halls, with two rebuild-chain steps.
+
+Not deployed (it waits on Reed's word), and the five Unreal clips on the page were not re-filmed.
