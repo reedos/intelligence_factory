@@ -1499,4 +1499,18 @@ Checked: type check; 1,925 unit tests (three new: no road round an empty plot or
 the car park, every vehicle path closed; one pass-over for each stacked position and none on one layer, in both
 layouts; both directions in contact order through copper, bond wires, waveguides and fibers); claims audit 0 problems;
 flow gate on level 6, 15 scenarios, 0 defects; production build. The street poles are the same set on all 16 campus
-maps before and after. Stills in the session scratchpad. Unreal build: `if_unreal_59`, `Docs/HD-LOG.md`, 12/18.
+maps before and after. Stills in the session scratchpad.
+
+Unreal build (`if_unreal_59`, its commit 791798e, `Docs/HD-LOG.md`, 12/18 evening): the three roads on its 16 campus
+maps and the map's campus miniature, the breakout and the receive fibers on its four module maps, and the card line.
+Two faults of its own came out on the way, neither of them the site's:
+
+- its board top showed the painted traces only, because Nanite's automatic position grid was coarser than a trace is
+  thick. With an explicit grid on the module's pieces it shows the 3D copper and the gold contacts as the site does;
+- the export of 10/31 had frozen the site's four cars and two trucks into every campus map where they stood at time
+  0, and the build's own moving traffic was added on top, so each campus showed the vehicles twice. Two of the frozen
+  ones were left standing on the grass of the south loop. They are out of all 16 maps. A future export should leave
+  the mover groups out (`campus.js` `moverGroups`); the exporter in the Unreal repo skips only flows and glow today.
+
+Deployed to reedos.dev/intelligence_factory the same evening (Reed: yes to the deploy; no re-filming yet, so the five
+Unreal clips on the page still show the build as it was).
