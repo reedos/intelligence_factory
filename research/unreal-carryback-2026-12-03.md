@@ -1491,8 +1491,9 @@ Reed's answers the same evening to the options section 53 left open: "Yes to All
   points of each receive fiber (each point's x kept, since the shell's length map set it). The receive optical paths
   are a new mesh in the asset (`RX optical paths`). The DSP layout's line-side copper is the same sixteen traces under
   new lane names. On the NIC-side single-port module the four receive lanes are now the outer four at the TIA.
-- **Card line** (`data.js`, the edge connector's card): "High-speed pairs by face: 8 pairs each way, 4 on each face
-  of the card", from the OSFP MSA's pin list (Table 15-2), which `side-geometry.js` already follows.
+- **Card line** (`data.js`, the edge connector's card in the power and the data view): "High-speed pairs by face:
+  8 pairs each way, 4 on each face of the card", from the OSFP MSA's pin list (Table 15-2), which
+  `side-geometry.js` already follows.
 
 Checked: type check; 1,925 unit tests (three new: no road round an empty plot or a small pad and none of its own to
 the car park, every vehicle path closed; one pass-over for each stacked position and none on one layer, in both
