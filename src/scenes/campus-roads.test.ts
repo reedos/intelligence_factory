@@ -1,6 +1,8 @@
 import {describe,it,expect} from 'vitest';
 import {campusRoadPlan,containsPlan} from './campus-road-plan.js';
-const variants=[{name:'default',gensets:20},{name:'short hall',nHalls:1,hallX1:40,gensets:4},{name:'Colossus 2',extra:25,perCol:5,cols:5,batteryYard:true},{name:'future campus',extra:58,perCol:7,cols:9,batteryYard:true},{name:'large campus',extra:90,perCol:9,cols:10,batteryYard:true},
+const variants=[{name:'default',gensets:20},{name:'short hall',nHalls:1,hallX1:40,gensets:4},
+ // one hall at 100 MW, with the second generator block south of the spine (campus-layout.js, GB300 at 100 MW)
+ {name:'100 MW, one hall',nHalls:1,hallX1:268,gensets:40,dx:38,dzN:-48,hallZ:[-190,80]},{name:'Colossus 2',extra:25,perCol:5,cols:5,batteryYard:true},{name:'future campus',extra:58,perCol:7,cols:9,batteryYard:true},{name:'large campus',extra:90,perCol:9,cols:10,batteryYard:true},
  // the compound grown round option C's buildings (campus-layout.js): 340 x 130 m halls at 1 GW, 500 x 140 m two-story buildings at 5 GW
  {name:'1 GW, single-story halls',extra:7,perCol:3,cols:3,gensets:400,hallX1:310,dx:80,dzN:-48,dzS:48,hallZ:[-190,80],grid:{xPitch:400,zPitch:160,avenue0:670,len:340,depth:130}},
  {name:'5 GW, two-story buildings',extra:8,perCol:3,cols:3,gensets:2000,hallX1:470,dx:240,dzN:-72,dzS:72,hallZ:[-195,85],grid:{xPitch:560,zPitch:170,avenue0:830,len:500,depth:140}}];
@@ -35,8 +37,8 @@ describe('campus circulation topology',()=>{
     const paint={x0:m.x-m.w/2,x1:m.x+m.w/2,z0:m.z-m.d/2,z1:m.z+m.d/2};
     for(let i=0;i<p.segments.length;i++)if(!!(p.segments[i].b[0]-p.segments[i].a[0])!==horizontal)expect(overlap(paint,p.rects[i]),'paint enters a crossroad').toBe(false);
    }
-   // Both the parking entrance and the main four-way junction have no curb barrier.
-   for(const [x,z]of [[-80,170+((options as any).dzS||0)],[-110,-55],[262+((options as any).dx||0),-55]])expect(p.curbs.some(e=>on([x,z],{a:[e[0],e[1]],b:[e[2],e[3]]}))).toBe(false);
+   // Both the car park's side on the entrance road and the main junction have no curb barrier.
+   for(const [x,z]of [[-103,170+((options as any).dzS||0)],[-110,-55],[262+((options as any).dx||0),-55]])expect(p.curbs.some(e=>on([x,z],{a:[e[0],e[1]],b:[e[2],e[3]]}))).toBe(false);
   }
  });
  it('keeps vehicle loops entirely paved and expansion streets outside hall envelopes',()=>{
@@ -66,7 +68,7 @@ describe('campus circulation topology',()=>{
   for(const options of variants){
    const p=campusRoadPlan(options as any);
    // every bend is one quarter ring about one center, a road's width from the inner return to the outer kerb
-   expect(p.bends.length,`${options.name}: bends`).toBeGreaterThanOrEqual(6);
+   expect(p.bends.length,`${options.name}: bends`).toBeGreaterThanOrEqual(5);
    for(const b of p.bends){expect(b.rx-b.ri).toBeCloseTo(b.wx,6);expect(b.rz-b.ri).toBeCloseTo(b.wz,6);expect(b.ri).toBeGreaterThanOrEqual(0);}
    // kerb returns where campus roads meet, wider ones at the public road; nothing wider than its plan value
    expect(p.fillets.length,`${options.name}: kerb returns`).toBeGreaterThan(12);
@@ -94,6 +96,30 @@ describe('campus circulation topology',()=>{
    for(const e of p.curbs){const x=(e[0]+e[2])/2,z=(e[1]+e[3])/2;expect(p.paved(x,z,.02)&&!p.paved(x,z,-.02),`${options.name}: kerb off the edge at ${x},${z}`).toBe(true);}
    // paint stays on the asphalt
    for(const m of p.paint)expect(p.paved(m.x,m.z,-.3),`${options.name}: ${m.kind} off the road`).toBe(true);
+  }
+ });
+ it('lays no road round an empty plot or a small pad, and none of its own to the car park',()=>{
+  for(const options of variants){
+   const p=campusRoadPlan(options as any),o=options as any,ids=p.segments.map((s:any)=>s.id),dx=o.dx||0,dzS=o.dzS||0;
+   // the battery pad: one road from the spine that turns in at the pad's gate
+   expect(ids.filter((id:string)=>id.startsWith('battery')),o.name).toEqual(['battery pad road','battery pad entry']);
+   expect(p.bends.some((b:any)=>b.x===-367&&b.z===82),`${o.name}: the road turns in at the battery pad`).toBe(true);
+   expect(p.paved(-250,60),`${o.name}: paving east of the battery pad`).toBe(false);
+   // the loop south of the spine only where a second hall stands inside it
+   const two=(o.nHalls??2)>1,east=p.segments.find((s:any)=>s.id==='east service loop')!;
+   expect(ids.includes('south service loop'),o.name).toBe(two);
+   expect(east.a,o.name).toEqual([262+dx,two?130+dzS:o.gensets>20?38:-55]);
+   if(!two){
+    expect(p.paved(100,130),`${o.name}: paving round the empty plot`).toBe(false);
+    // with a south generator yard the east road runs on to its gate and turns in; without one it stops at the spine
+    expect(p.paved(262+dx,20),o.name).toBe(o.gensets>20);
+    if(o.gensets>20)expect(p.bends.some((b:any)=>b.x===255+dx&&b.z===44),`${o.name}: the road turns in at the generator yard`).toBe(true);
+   }
+   // the car park opens onto the entrance road: no road of its own, and paving from the road's kerb to the bays
+   expect(ids.includes('parking entrance'),o.name).toBe(false);
+   for(const x of [-103.5,-95,-81])for(const dz of [142,170,198])expect(p.paved(x,dz+dzS),`${o.name}: car park forecourt at ${x},${dz}`).toBe(true);
+   // every vehicle path is a closed loop
+   for(const path of [...p.carPaths,...p.truckPaths])expect(path.at(-1),o.name).toEqual(path[0]);
   }
  });
  it('runs the spine straight to the substation gate',()=>{

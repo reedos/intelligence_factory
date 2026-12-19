@@ -17,16 +17,18 @@ export function campusRoadPlan({extra=0,perCol=2,cols=0,hallX1=230,nHalls=2,batt
  // the spine runs on west past the battery loop to end at the substation's gate (12/18/2026; until then a spur left
  // the battery loop 25 m south of the spine and doubled back to the gate)
  add('main spine',[-445,-55],[E(450),-55]);
- add('south service loop',[-110,S(130)],[E(262),S(130)]);
- add('east service loop',[E(262),S(130)],[E(262),N(-235)]);
+ // The loop south of the spine goes round the second hall. A campus with one hall has no road there (12/18/2026; until
+ // then the loop ran round the empty plot): the east road stops at the spine, or runs on as far as the south generator
+ // yard's gate where the campus has one, and turns in.
+ const lone=nHalls<2,southYard=gensets>20;
+ if(!lone)add('south service loop',[-110,S(130)],[E(262),S(130)]);
+ add('east service loop',[E(262),lone?(southYard?38:-55):S(130)],[E(262),N(-235)]);
  add('north plant loop',[E(262),N(-235)],[E(450),N(-235)]);
  add('outer plant loop',[E(450),N(-235)],[E(450),-55]);
- add('battery west loop',[-360,-55],[-360,120],14);
- add('battery south loop',[-360,120],[-250,120],14);
- add('battery east loop',[-250,120],[-250,-55],14);
+ // one road from the spine to the battery pad, turning in at its gate (12/18/2026; until then a loop ran round the pad)
+ add('battery pad road',[-360,-55],[-360,77],14);
  add('substation gate',[-445,-55],[-445,-65],12);terminal('substation gate',[-445,-65],'yard');
  add('battery pad entry',[-360,77],[-345,77],10);terminal('battery pad',[-345,77],'yard');
- add('parking entrance',[-110,S(170)],[65,S(170)],12);terminal('parking aisle',[65,S(170)],'parking');
  for(const cz of hallZ.slice(0,nHalls)){
   add(`hall loading ${cz}`,[E(262),cz-12],[hallX1+8,cz-12],14);
   terminal(`hall loading ${cz}`,[hallX1+8,cz-12],'dock');
@@ -70,8 +72,9 @@ export function campusRoadPlan({extra=0,perCol=2,cols=0,hallX1=230,nHalls=2,batt
   if(junctions.some(p=>p.x===x&&p.z===z))continue;
   junctions.push({x,z,width:[h.width,v.width]});
  }
- // Parking is part of the paved union, so its entrance cannot be sealed by curb.
- const lot={id:'parking lot',x0:-80,x1:80,z0:S(140),z1:S(200)};rects.push(lot);
+ // Parking is part of the paved union, so its entrance cannot be sealed by curb. The car park opens onto the entrance
+ // road along its west side (12/18/2026; until then it stood 23 m off the road at the end of a short road of its own).
+ const lot={id:'parking lot',x0:-103,x1:80,z0:S(140),z1:S(200)};rects.push(lot);
  const xs=[...new Set(rects.flatMap(r=>[r.x0,r.x1]))].sort((a,b)=>a-b),zs=[...new Set(rects.flatMap(r=>[r.z0,r.z1]))].sort((a,b)=>a-b);
  const filled=zs.slice(0,-1).map((z,j)=>xs.slice(0,-1).map((x,i)=>rects.some(r=>containsPlan(r,(x+xs[i+1])/2,(z+zs[j+1])/2))));
  // ---- rounded corners ----
@@ -250,8 +253,17 @@ export function campusRoadPlan({extra=0,perCol=2,cols=0,hallX1=230,nHalls=2,batt
    for(let k=0;k<=10;k++){const t=k/10;out.push([start[0]*(1-t)**2+2*b[0]*t*(1-t)+end[0]*t*t,b[1],start[2]*(1-t)**2+2*b[2]*t*(1-t)+end[2]*t*t]);}
   });out.push([...out[0]]);return out;
  };
- const carPaths=[[[ -106,.28,-51],[E(258),.28,-51],[E(258),.28,S(126)],[-106,.28,S(126)],[-106,.28,-51]],[[E(258),.28,-51],[E(454),.28,-51],[E(454),.28,N(-239)],[E(258),.28,N(-239)],[E(258),.28,-51]]].map(p=>rounded(p,8));
- const truckPaths=[[[ -356,.32,-51],[E(258),.32,-51],[E(258),.32,S(126)],[-106,.32,S(126)],[-106,.32,-59],[-254,.32,-59],[-254,.32,116],[-356,.32,116],[-356,.32,-51]]].map(p=>rounded(p,10));
+ // Every loop keeps to the right. Round the plant loop the cars run on the outer lanes. With two halls a second car
+ // loop runs round the south hall on the inner lanes and the trucks round it the other way; with one hall the second
+ // car comes up from the car park's forecourt, goes round the plant loop on the inner lanes and back, and the trucks
+ // keep to the plant loop's inner lanes (12/18/2026; until then the trucks ran round the battery pad's loop as well).
+ const y=.28,ty=.32,plantOut=[[E(258),y,-51],[E(454),y,-51],[E(454),y,N(-239)],[E(258),y,N(-239)],[E(258),y,-51]];
+ const carPaths=[lone
+  ?[[-106,y,S(155)],[-106,y,-51],[E(266),y,-51],[E(266),y,N(-231)],[E(446),y,N(-231)],[E(446),y,-59],[-114,y,-59],[-114,y,S(185)],[-88,y,S(185)],[-88,y,S(155)],[-106,y,S(155)]]
+  :[[-106,y,-51],[E(258),y,-51],[E(258),y,S(126)],[-106,y,S(126)],[-106,y,-51]],plantOut].map(p=>rounded(p,8));
+ const truckPaths=[lone
+  ?[[E(266),ty,-59],[E(266),ty,N(-231)],[E(446),ty,N(-231)],[E(446),ty,-59],[E(266),ty,-59]]
+  :[[E(266),ty,-59],[-114,ty,-59],[-114,ty,S(134)],[E(266),ty,S(134)],[E(266),ty,-59]]].map(p=>rounded(p,10));
  // ---- paint at the junctions ----
  // A bend carries its center dashes round on the arc midway between its kerbs; a T junction gets a stop bar across
  // the approach lane of the road that ends. Representative, as the dashes.
@@ -268,5 +280,9 @@ export function campusRoadPlan({extra=0,perCol=2,cols=0,hallX1=230,nHalls=2,batt
   const hx=-dx,hz=-dz,rx=-hz,rz=hx,back=cross/2+3.2;
   paint.push({kind:'stop bar',x:J.x+dx*back+rx*w/4,z:J.z+dz*back+rz*w/4,w:dx?.5:w/2-.7,d:dx?w/2-.7:.5,ry:0});
  }
- return {representative:true,segments,destinations,junctions,rects,tiles,tris,rounds,fillets,bends:bendPieces,paved,curbs,curbArcs,markings,paint,expanded,carPaths,truckPaths};
+ // Where a road met these roads until 12/18/2026 (the battery pad's loop, the car park's own road, the loop round a
+ // lone hall's empty plot). The street lighting keeps its gaps there (campus.js): the lamps stand as they stood, in
+ // this build and in the Unreal one, whose lights are set from the lamps already in its maps.
+ const lightGaps=[{x:-250,z:-55},{x:-110,z:S(170)},...(lone?[{x:-110,z:S(130)}]:[])];
+ return {representative:true,segments,destinations,junctions,lightGaps,rects,tiles,tris,rounds,fillets,bends:bendPieces,paved,curbs,curbArcs,markings,paint,expanded,carPaths,truckPaths};
 }

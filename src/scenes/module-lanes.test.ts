@@ -204,7 +204,56 @@ describe('module lanes: eight pairs each way that read as pairs', () => {
     }
     expect(least).toBeGreaterThan(1.5 * meta.pairs.spacingMm / 1000);
     // transmit and receive stay two groups: the nearest traces of the two directions are further apart again
-    for (const family of FAMILIES) expect(routeGap(route(`TX ${family} copper 7 -1`), route(`RX ${family} copper 0 1`)), family).toBeGreaterThan(.0005);
+    for (const family of FAMILIES) expect(routeGap(route(`TX ${family} copper 7 -1`), route(`RX ${family} copper 7 1`)), family).toBeGreaterThan(.0005);
+  });
+  // Later on 12/18/2026 (Reed's yes to two options). The receive lanes ran lane 0 innermost at the TIA, the opposite of
+  // their contacts; with no DSP between them, host lane n must reach TIA channel n, so the LPO layout's receive pairs
+  // crossed all seven others in the breakout. Both directions now keep the order of their contacts to the driver and the
+  // TIA, and the crossing is made in the glass. The two pairs stacked at one contact position (top and bottom face of the
+  // card) still pass over each other, once (three times until the bottom pair's heel stepped the other way).
+  const all = () => meta.routes as Route[], named = (name: string) => all().find(r => r.name === name)!;
+  it('lets no pair cross another in either layout: only the two pairs stacked at one contact position pass, once, on two layers', () => {
+    // do two plan segments (x, z) properly cross? (ends that only touch do not count: stacked contacts share their start)
+    const side = (p: number[], q: number[], r: number[]) => Math.sign((q[0] - p[0]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[0] - p[0]));
+    const cross = (p: number[], q: number[], r: number[], s: number[]) => side(p, q, r) * side(p, q, s) < 0 && side(r, s, p) * side(r, s, q) < 0;
+    for (const family of ['host', 'LPO']) {
+      const list = all().filter(r => new RegExp(`^(TX|RX) ${family} copper \\d+ -?1$`).test(r.name)), found: string[] = [];
+      expect(list.length, family).toBe(32);
+      for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) {
+        const [A, B] = [list[a], list[b]].map(r => r.name.split(' copper ')[0].split(' ')[0] + ' ' + r.name.split(' copper ')[1].split(' ')[0]);
+        if (A === B) continue;   // a pair's own two traces: the spacing test above
+        for (let i = 1; i < list[a].points.length; i++) for (let j = 1; j < list[b].points.length; j++) {
+          const [p, q, r, s] = [list[a].points[i - 1], list[a].points[i], list[b].points[j - 1], list[b].points[j]];
+          if (!cross(p, q, r, s)) continue;
+          expect(Math.abs(p[1] - r[1]), `${list[a].name} over ${list[b].name}: on one layer`).toBeGreaterThan(.00005);
+          found.push([A, B].sort().join(' over '));
+        }
+      }
+      expect(found.sort(), family).toEqual([0, 2, 4, 6].map(k => `RX ${k} over RX ${k + 1}`).concat([0, 2, 4, 6].map(k => `TX ${k} over TX ${k + 1}`)));
+    }
+  });
+  it('runs both directions in the order of their contacts, lane 1 outermost: copper, bond wires, waveguides and fibers', () => {
+    const centre = (d: string, family: string, i: number, k: number) => (named(`${d} ${family} copper ${i} -1`).points.at(k)![2] + named(`${d} ${family} copper ${i} 1`).points.at(k)![2]) / 2;
+    for (const d of ['TX', 'RX']) for (let i = 1; i < 8; i++) {
+      const out = d === 'TX' ? 1 : -1, inward = (family: string, k: number) => expect(out * centre(d, family, i, k), `${d} ${family} lane ${i}`).toBeLessThan(out * centre(d, family, i - 1, k) - .0003);
+      // at the contacts lanes 2k and 2k + 1 share a position (the two faces of the card); from the bank on each lane is further in
+      expect(out * centre(d, 'host', i, 0)).toBeLessThan(out * centre(d, 'host', i - 1, 0) + 1e-9);
+      inward('host', -1); inward('engine', 0); inward('engine', -1); inward('LPO', -1);
+      expect(centre(d, 'LPO', i, -1), `${d} lane ${i}: both layouts end on one lane`).toBeCloseTo(centre(d, 'engine', i, -1), 9);
+    }
+    for (let i = 0; i < 8; i++) {
+      const num = String(i + 1).padStart(2, '0'), z = centre('RX', 'engine', i, -1);
+      for (const p of [...named(`TIA bond ${i + 1}`).points, ...named(`RX ${num} waveguide`).points]) expect(p[2], `receive lane ${i + 1}`).toBeCloseTo(z, 8);
+      const fiber = named(`RX glass fiber ${num}`).points;
+      expect(fiber[0][2]).toBeCloseTo(z, 8);
+      // each fiber still ends at its own engine's connector (engine 1, lanes 1-4, on +z)
+      expect(fiber.at(-1)![2]).toBeCloseTo(i < 4 ? .005 : -.005, 6);
+    }
+    // engine 1's four receive fibers cross over engine 2's on the way to their connector, and keep clear of them
+    let least = Infinity;
+    for (let i = 0; i < 4; i++) for (let j = 4; j < 8; j++) least = Math.min(least, routeGap(named(`RX glass fiber 0${i + 1}`), named(`RX glass fiber 0${j + 1}`)));
+    expect(least).toBeGreaterThan(.0003);
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) expect(routeGap(named(`RX glass fiber 0${i + 1}`), named(`TX glass fiber 0${j + 1}`)), `RX ${i + 1} / TX ${j + 1}`).toBeGreaterThan(.0003);
   });
   it('fans out to the driver and the TIA at 45 degrees with the pairs kept apart on the diagonal', () => {
     for (const d of ['TX', 'RX']) for (let i = 0; i < 8; i++) {

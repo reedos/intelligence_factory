@@ -1463,3 +1463,39 @@ Left as it is; put to Reed as an option.
 One thing the Unreal work showed about the flows: this site's pulses for the LPO layout are built whether or not the
 layout is shown (`route.variant === 'lpo'`), and the Unreal bake had always carried them. Its bake of level 6 now
 leaves them out (`Tools/export/export-level.mjs` there).
+
+## 54. Three roads out, the breakout's pass-overs from 24 to 8, the LPO receive pairs un-crossed (12/18/2026, evening)
+
+Reed's answers the same evening to the options section 53 left open: "Yes to All, no need to refilm yet".
+
+- **Roads that did little** (`campus-road-plan.js`):
+  - the loop round the battery pad is one road from the spine that turns in at the pad's gate (`battery pad road`,
+    `battery pad entry`);
+  - the loop south of the spine goes round the second hall, so a campus with one hall has no road there. The east
+    service road stops at the south generator yard (one hall, more than 20 gensets) or starts at the spine (10 MW);
+  - the car park's own stub is gone: the lot's forecourt reaches the entrance road (`parking lot` x0 -103, was -80).
+  The cars and trucks drive closed right-hand loops on what is left (`carPaths`, `truckPaths`; on a one-hall campus
+  the cars' round includes the car park). The street lamps stay where they stood: `lightGaps` keeps the three gaps
+  the old junctions made, because the Unreal build's lamps are several systems placed from the lamps already in its
+  maps. Segments: 13 on a one-hall campus with a south yard, 12 at 10 MW, 24 with two halls. On a two-hall campus the
+  3 m of grass between the south loop and the car park now runs through to the entrance road.
+- **Breakout** (`tools/respace-module-pairs.mjs`, asset rewritten, loader `?v=pairs1218b`). The two pairs stacked at
+  one contact position go to neighbouring places in the bank. The bottom-face pair now jogs 0.2 mm at the heel toward
+  its own place before it drops to its layer, so the two pass over each other once (one trace over one trace) and not
+  three times. In plan: 8 pass-overs in each layout, one for each stacked position, none on one layer (was 24).
+- **LPO receive pairs**. Receive lane n now sits at the TIA in the order of the contacts, lane 1 outermost, as the
+  transmit lanes always did. So the LPO layout's receive pairs run straight to the TIA as its transmit pairs run to
+  the driver, and the crossing moves to where a real module has it, the fibers: engine 1's four receive fibers pass
+  over engine 2's on the way to connector 1 (0.385 mm clear; 0.524 mm from the transmit fibers; the highest point is
+  unchanged). Moved with the lanes: the receive bond wires, the receive waveguides on the photonic chip and the 25
+  points of each receive fiber (each point's x kept, since the shell's length map set it). The receive optical paths
+  are a new mesh in the asset (`RX optical paths`). The DSP layout's line-side copper is the same sixteen traces under
+  new lane names. On the NIC-side single-port module the four receive lanes are now the outer four at the TIA.
+- **Card line** (`data.js`, the edge connector's card): "High-speed pairs by face: 8 pairs each way, 4 on each face
+  of the card", from the OSFP MSA's pin list (Table 15-2), which `side-geometry.js` already follows.
+
+Checked: type check; 1,925 unit tests (three new: no road round an empty plot or a small pad and none of its own to
+the car park, every vehicle path closed; one pass-over for each stacked position and none on one layer, in both
+layouts; both directions in contact order through copper, bond wires, waveguides and fibers); claims audit 0 problems;
+flow gate on level 6, 15 scenarios, 0 defects; production build. The street poles are the same set on all 16 campus
+maps before and after. Stills in the session scratchpad. Unreal build: `if_unreal_59`, `Docs/HD-LOG.md`, 12/18.

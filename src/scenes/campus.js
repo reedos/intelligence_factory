@@ -845,7 +845,7 @@ export function build({ quality, model }) {
   const streetLightPoles=[];
   const streetPole=(x,z,height,width,spill)=>{
     // Include pole radius plus a half-metre clearance, including apron edges.
-    if(roadPlan.rects.some(r=>containsPlan(r,x,z,.62))||roadPlan.junctions.some(j=>Math.abs(j.x-x)<14&&Math.abs(j.z-z)<14))return;
+    if(roadPlan.rects.some(r=>containsPlan(r,x,z,.62))||[...roadPlan.junctions,...roadPlan.lightGaps].some(j=>Math.abs(j.x-x)<14&&Math.abs(j.z-z)<14))return;
     N.cyl(.12,height,MAT.galv,x,height/2,z,6);
     lampItems.push({p:[x,height-.1,z],w:width,...(spill?{spill}:{})});
     streetLightPoles.push({x,z,radius:.12});
