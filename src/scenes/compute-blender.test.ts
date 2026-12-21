@@ -296,10 +296,11 @@ describe('generation-specific compute hardware',()=>{
   // chip.js packageStack and compute-blender.js packageStack (12/03/2026: the Unreal build's assembled opening)
   const chipI=kinds.indexOf('chip');
   for(const id of ids){
-   const b=wrappers[chipI].build(options(id)),S=b.scene.userData.packageStack,P=b.presentation;
+   const opts:any=options(id),b=wrappers[chipI].build(opts),S=b.scene.userData.packageStack,P=b.presentation;
    expect(S.map((l:any)=>l.id)).toEqual(['substrate','bumps','interposer','dies','lid']);
    for(let i=1;i<S.length;i++){expect(S[i].cut).toBeGreaterThan(S[i-1].cut);expect(S[i].drop).toBeGreaterThan(S[i-1].drop);}
    expect(P.startClosed).toBe(true);expect(P.explode).toBe(1);expect(P.hidePins).toBe(false);
+   expect(P.openOnPick).toBe(false);expect(P.ridePins).toBe(true);
    let hardware:any;b.scene.traverse((o:any)=>{if(/complete .*hardware/i.test(o.name||'')&&!hardware)hardware=o;});
    const box=new THREE.Box3(),v=new THREE.Vector3();
    const tops=()=>{b.scene.updateMatrixWorld(true);const hi=S.map(()=>-Infinity),lo=S.map(()=>Infinity);let all=-Infinity;
@@ -307,12 +308,30 @@ describe('generation-specific compute hardware',()=>{
      if(!shown||!hw)return;box.setFromObject(o);const mats=Array.isArray(o.material)?o.material:[o.material];if(mats.some((m:any)=>m.userData?.ifxCoverSurface==='ihs'))return;all=Math.max(all,box.max.y);});
     return all;};
    const open=tops();const rest=new Map<any,number>();b.scene.traverse((o:any)=>rest.set(o,o.position.y));
+   const openPins={balls:b.hotspots.balls.pos[1],cpo:b.dataHotspots.cpo.pos[1],interposer:b.hotspots.interposer.pos[1],dies:b.hotspots.dies.pos[1],hbm:b.hotspots.hbm.pos[1],tokens:b.hotspots.tokens.pos[1],tim:b.heatHotspots.tim.pos[1]};
+   const openViews={dies:b.hotspots.dies.view.target[1],tokens:b.hotspots.tokens.view.focus[1],tim:b.heatHotspots.tim.view.target[1]};
+   opts.state.tokenMath=true;const openMathFocus=b.hotspots.tokens.view.focus[1];opts.state.tokenMath=false;
    P.setExplode(0,{immediate:true});
-   expect(P.hidePins).toBe(true);
-   const dies=S[3],closed=tops();
+   expect(P.hidePins).toBe(false);
+   const [sub,,inter,dies,lid]=S,closed=tops();
    // apart, the dies and stacks end about 3.4 cm up; closed, the package (board, balls, substrate, bumps, interposer, dies) is under 1 cm
    expect(open).toBeGreaterThan(3);expect(closed).toBeCloseTo(open-dies.drop,2);expect(closed).toBeLessThan(1);
+   // pins and part views ride their layers down while closed; tokens (and Show the math) ride the dies, never the lid
+   expect(b.hotspots.balls.pos[1]).toBeCloseTo(openPins.balls,6);
+   expect(b.dataHotspots.cpo.pos[1]).toBeCloseTo(openPins.cpo-sub.drop,6);
+   expect(b.hotspots.interposer.pos[1]).toBeCloseTo(openPins.interposer-inter.drop,6);
+   expect(b.hotspots.dies.pos[1]).toBeCloseTo(openPins.dies-dies.drop,6);
+   expect(b.hotspots.hbm.pos[1]).toBeCloseTo(openPins.hbm-dies.drop,6);
+   expect(b.hotspots.tokens.pos[1]).toBeCloseTo(openPins.tokens-dies.drop,6);
+   expect(b.heatHotspots.tim.pos[1]).toBeCloseTo(openPins.tim-lid.drop,6);
+   expect(b.hotspots.dies.view.target[1]).toBeCloseTo(openViews.dies-dies.drop,6);
+   expect(b.hotspots.tokens.view.focus[1]).toBeCloseTo(openViews.tokens-dies.drop,6);
+   expect(b.heatHotspots.tim.view.target[1]).toBeCloseTo(openViews.tim-lid.drop,6);
+   opts.state.tokenMath=true;expect(b.hotspots.tokens.view.focus[1]).toBeCloseTo(openMathFocus-dies.drop,6);opts.state.tokenMath=false;
    P.setExplode(1,{immediate:true});
+   expect(b.hotspots.dies.pos[1]).toBeCloseTo(openPins.dies,6);
+   expect(b.hotspots.tokens.view.focus[1]).toBeCloseTo(openViews.tokens,6);
+   opts.state.tokenMath=true;expect(b.hotspots.tokens.view.focus[1]).toBeCloseTo(openMathFocus,6);opts.state.tokenMath=false;
    b.scene.traverse((o:any)=>{if(rest.has(o))expect(o.position.y).toBeCloseTo(rest.get(o)!,9);});
    expect(b.scene.userData.packageStackBuilt.movers).toBeGreaterThan(10);
   }

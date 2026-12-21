@@ -161,7 +161,7 @@ export function installTokenMath({ scene, state, quality, hotspot, liveHbm, hbmT
       root.visible = on;
       if (!on) { stepT = STEP_S; return; }
       if (cam) panel.quaternion.copy(cam.quaternion);
-      panel.updateMatrixWorld(true);
+      root.updateMatrixWorld(true);
       const decoding = s.phase === 'reasoning' || s.phase === 'answer';
       stepT += dt;
       if (stepT >= STEP_S) { const tok = newestToken(cycle, s); if (tok && decoding && tok.seq !== lastSeq) startStep(tok); else stepT = STEP_S; }
@@ -180,7 +180,7 @@ export function installTokenMath({ scene, state, quality, hotspot, liveHbm, hbmT
       // W: out of the HBM stacks, up into the tile, lit by x as the sweep passes, then drained
       for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
         const n = i * N + j, delay = (j * 0.055 + i * 0.012), f = idle ? 1 : smooth((inU - delay) / 0.62);
-        const from = panel.worldToLocal(tmp.copy(hbmWorld[src[n]]));
+        const from = panel.worldToLocal(root.localToWorld(tmp.copy(hbmWorld[src[n]])));
         const tx = colX(j), ty = rowY(i), lift = Math.sin(f * Math.PI) * 0.9;
         o.position.set(from.x + (tx - from.x) * f, from.y + (ty - from.y) * f + lift, from.z * (1 - f) + 0.005);
         o.scale.setScalar(0.35 + 0.65 * f); o.updateMatrix(); ws.setMatrixAt(n, o.matrix);
@@ -208,7 +208,7 @@ export function installTokenMath({ scene, state, quality, hotspot, liveHbm, hbmT
       dieGlowMat.opacity = sweeping ? 0.18 + 0.06 * Math.sin(t * 12) : idle ? 0 : 0.08 * (1 - drain);
       // tether: from the die center to the bottom of the y column
       const p = tetherGeo.attributes.position;
-      tmp.set(yColX, rowY(N - 1) - CELL / 2, 0); panel.localToWorld(tmp);
+      tmp.set(yColX, rowY(N - 1) - CELL / 2, 0); root.worldToLocal(panel.localToWorld(tmp));
       p.setXYZ(0, 0, dieY + 0.08, 0); p.setXYZ(1, tmp.x, tmp.y, tmp.z); p.needsUpdate = true;
       tether.material.opacity = idle ? 0.15 : 0.5;
     },

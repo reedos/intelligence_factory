@@ -841,7 +841,7 @@ function closeForOpening(b) {
   if (p.explode !== 0 || p.amount !== 0) { p.setExplode(0, { immediate: true }); renderer.shadowMap.needsUpdate = true; }
   return true;
 }
-const openingCamera = b => opensClosed && b?.presentation?.startClosed && b.presentation.explode === 0 ? { ...overviewCamera(b), ...b.presentation.assembledCamera } : overviewCamera(b);
+const openingCamera = b => b?.presentation?.assembledCamera && b.presentation.explode < 0.5 ? { ...overviewCamera(b), ...b.presentation.assembledCamera } : overviewCamera(b);
 export function setCampusView(name) {
   const c = built[ui.scene]?.cinematography?.views[name]; if (!c) return;
   emit('user-camera');
@@ -1329,7 +1329,7 @@ function buildPanel(i) {
     el.setAttribute('aria-label', p.title);
     el.addEventListener('click', () => select(p.id, true));
     pinsEl.appendChild(el);
-    return { el, id: p.id, pos: V(hs[p.id].pos), mapNamed: !!hs[p.id].mapNamed, rides: hs[p.id].rides, y0: hs[p.id].pos[1] };
+    return { el, id: p.id, pos: V(hs[p.id].pos), mapNamed: !!hs[p.id].mapNamed, rides: hs[p.id].rides, y0: hs[p.id].pos[1], hs: hs[p.id] };
   });
   // Heat motion is drawn on one log rule (src/heat.js): the legend says so, so the compression is not hidden.
   // data-k lets a swatch carry a pattern as well as a hue (styles.css: water dashed, medium and high voltage thicker);
@@ -1354,8 +1354,7 @@ export function select(id, fly) {
   const parts = partsFor(ui.scene), p = parts.find(q => q.id === id); if (!p) return;
   if (built[ui.scene]?.inspection) built[ui.scene].inspection.currentView = '';
   // Picking a part puts the cooling cover away and opens closed hardware, where the part lies under them. A level whose
-  // parts show with the covers on keeps them as the reader left them (the co-packaged optics package: Reed, 12/12/2026,
-  // "it should not auto remove the covers of the package").
+  // parts show closed keeps the hardware as the reader left it (co-packaged optics and the GPU package: openOnPick: false).
   const presentation = built[ui.scene]?.presentation, keepCovers = presentation?.openOnPick === false;
   if (ui.mode !== 'heat' && !keepCovers) built[ui.scene]?.inspection?.setCovers?.(false);
   if (presentation && !keepCovers && (presentation.amount !== 1 || presentation.explode !== 1)) {
@@ -1408,8 +1407,7 @@ export function setModuleExplode(value, { frame: reframe = true } = {}) {
   b.presentation.setExplode(value, { immediate: reduced });
   renderer.shadowMap.needsUpdate = true;
   if (reframe) {
-    const c = value < 0.5 ? b.presentation.assembledCamera : b.camera;
-    const opening = cameraPreset(c);
+    const opening = cameraPreset(openingCamera(b));
     flyTo(opening.pos, opening.target, reduced ? 0.01 : 1.4);
   }
   emit('module-presentation');
@@ -1696,7 +1694,9 @@ export async function show({ scene, mode, part }, { scroll = true, still = () =>
     deselect();
     built[scene].inspection?.setView?.('diagram');
     if (built[scene].inspection) built[scene].inspection.currentView = 'diagram';
-    if (!closeForOpening(built[scene])) built[scene].presentation?.setExplode(1, { immediate: true });
+    if (built[scene].presentation?.openOnPick !== false) {
+      if (!closeForOpening(built[scene])) built[scene].presentation?.setExplode(1, { immediate: true });
+    }
     renderer.shadowMap.needsUpdate = true;
     emit('module-presentation');
     emit('campus-presentation');
@@ -1902,6 +1902,7 @@ function loop(ts) {
   for (const f of flowsFor(b)) f.update(t, projection);
   if (b.update(t, dt) === true) renderer.shadowMap.needsUpdate = true;
   if (b.cooling) for (const pn of pins) if (pn.rides === 'cooling') pn.pos.y = pn.y0 + b.cooling.height;   // the plates' pin rides the layer
+  if (b.presentation?.ridePins) for (const pn of pins) pn.pos.set(...pn.hs.pos);                          // the package's pins ride their layers
   b.powerGlow?.update(t, ui.mode);
   stepTween(dt);
   controls.update();

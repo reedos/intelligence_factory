@@ -284,10 +284,9 @@ function build(kind, native, options) {
 // The GPU package's closed view. The level and its model draw the package apart: board and balls, substrate, C4 bumps,
 // interposer, dies and stacks, and (in Heat) the spreader, each a clear gap above the last. Here every piece of hardware
 // is put with its layer by its height (chip.js packageStack: a cut in each gap), a mesh that holds parts of two layers
-// is divided between them, and closing lowers each layer by its own drop until the stack sits as built. What is not
-// hardware (flows, schematic overlays, captions, token effects) belongs to the open view and waits while closed, as do
-// the pins. Returns nothing: it gives the level a `presentation` (stage.js: opens closed, opens on a pick, V and the
-// Open package button).
+// is divided between them, and closing lowers each layer by its own drop until the stack sits as built. Flows, schematic
+// overlays, token effects, pins and part views ride their layers too, so the level opens closed and picking a part
+// keeps the package closed or open as the reader left it (openOnPick: false; V and Open/Close package toggle it).
 function packageStack(built, hardware, covers) {
   const stack = built.scene.userData.packageStack, scene = built.scene;
   const layerAt = y => { let k = -1; for (let i = 0; i < stack.length; i++) if (y >= stack[i].cut) k = i; return k; };
@@ -357,10 +356,41 @@ function packageStack(built, hardware, covers) {
     rideRoutes(shut);
     seeThrough?.(shut);
   };
+  // Pins and part views ride their layers (as the Unreal build's PinOff and PinGoal do): picking a part leaves the
+  // package as the reader set it (openOnPick: false) and frames the part where it sits. Tokens ride the dies, as their
+  // sprites and anchor do.
+  const shiftPt = (p, dy) => (p ? [p[0], p[1] - dy, p[2]] : p);
+  const shiftView = (v, dy) => (!v || !dy ? v : {
+    ...v,
+    pos: shiftPt(v.pos, dy), target: shiftPt(v.target, dy),
+    ...(v.focus ? { focus: shiftPt(v.focus, dy) } : {}),
+    ...(v.portrait ? { portrait: shiftView(v.portrait, dy) } : {}),
+  });
+  const ridden = new WeakSet();
+  for (const map of [built.hotspots, built.dataHotspots, built.heatHotspots]) {
+    if (!map) continue;
+    for (const [id, h] of Object.entries(map)) {
+      if (!h || ridden.has(h)) continue;
+      ridden.add(h);
+      const layer = id === 'tokens' ? dieLayer : layerAt(h.pos[1]);
+      const layerDrop = layer >= 0 ? stack[layer].drop : 0;
+      if (!layerDrop) continue;
+      const basePos = [...h.pos];
+      const viewDesc = Object.getOwnPropertyDescriptor(h, 'view');
+      const readView = viewDesc?.get ? () => viewDesc.get.call(h) : () => viewDesc?.value;
+      Object.defineProperty(h, 'pos', {
+        configurable: true, enumerable: true,
+        get() { const dy = layerDrop * (1 - amount); return dy ? [basePos[0], basePos[1] - dy, basePos[2]] : basePos; },
+      });
+      if (viewDesc) Object.defineProperty(h, 'view', {
+        configurable: true, enumerable: true,
+        get() { return shiftView(readView(), layerDrop * (1 - target)); },
+      });
+    }
+  }
   built.presentation = {
-    startClosed: true, toggle: true, label: 'package',
+    startClosed: true, toggle: true, label: 'package', hidePins: false, openOnPick: false, ridePins: true,
     get explode() { return target; }, get amount() { return amount; },
-    get hidePins() { return amount !== 1 || target !== 1; },
     setExplode(value, { immediate = false } = {}) {
       if (!Number.isFinite(value)) return;
       target = Math.max(0, Math.min(1, value)); from = amount; time = 0;
