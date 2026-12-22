@@ -4,7 +4,7 @@ then node tools/compress-models.mjs public/models/people-hall.glb public/models/
 
 The clothes are the Unreal build's own (Tools/outfit_build.py there: cut, draped and posed by its tools), taken in the pose of
 each person's clip and reduced to a few thousand triangles, with the folds kept in the shading normals and the occlusion in
-the vertex colours. Head and hands are plain shapes made here, with no face, hair or skin colour: no MetaHuman geometry is on the site.
+the vertex colours. Head, hair and hands are simple shapes made here, light skinned with few features: no MetaHuman geometry is on the site.
 One mesh and one material a figure; the colour is per vertex. Origin between the feet at the floor, facing +X as movers() drives."""
 import bpy, bmesh, sys, math, pathlib, gzip, json
 import numpy as np
@@ -17,20 +17,18 @@ exec((UE/'Tools/blender_hd/outfit/clip.py').read_text())
 srgb=lambda h: tuple(((int(h[i:i+2],16)/255+.055)/1.055)**2.4 if int(h[i:i+2],16)>10 else int(h[i:i+2],16)/3294.6 for i in (1,3,5))
 # colours by eye from the Unreal looks (ue_if_outfit.py LOOKS), lifted a little: the site's hall is lit dimmer
 FIG={
- 'HALL_WALK':  dict(who='Tech6',kit='staff',shirt='#6a7350',trousers='#655a4e'),
- 'HALL_TABLET':dict(who='Tech3',kit='staff',shirt='#8d7f62',trousers='#474c54'),
- 'HALL_LOOK':  dict(who='Tech5',kit='staff',shirt='#7d93a8',trousers='#505258'),
- 'HALL_TABLET2':dict(who='Tech2',kit='staff',shirt='#85888c',trousers='#414752'),
- 'HALL_WALK2': dict(who='Tech7',kit='staff',shirt='#55595f',trousers='#3e434b'),
- 'HALL_RACK':  dict(who='Tech1',kit='staff',shirt='#3c4d68',trousers='#42454b'),
- 'HALL_RACK2': dict(who='Tech4',kit='staff',shirt='#52677d',trousers='#655a4e'),
- 'SITE_WALK':  dict(who='Walk2',kit='site',shirt='#8d7f62',trousers='#525760'),
- 'SITE_WALK2': dict(who='Walk1',kit='site',shirt='#52677d',trousers='#505258'),
- 'SITE_STAND': dict(who='Walk2',kit='site',pose='Tech5',arms='own',shirt='#52677d',trousers='#474c54'),
- 'SITE_STAND2':dict(who='Walk3',kit='site',pose='Tech3',arms='own',shirt='#3c4d68',trousers='#655a4e'),
+ 'HALL_WALK':  dict(who='Tech6',kit='staff',shirt='#6a7350',trousers='#655a4e',skin='#e0b698',hair='#4a3526',cut='short',cap='#2b3340'),
+ 'HALL_TABLET':dict(who='Tech3',kit='staff',shirt='#8d7f62',trousers='#474c54',skin='#e4bea2',hair='#5a4230',cut='short',cap='#3b4148'),
+ 'HALL_LOOK':  dict(who='Tech5',kit='staff',shirt='#7d93a8',trousers='#505258',skin='#e2ba9e',hair='#6a5a4c',cut='short',cap='#2f3b50'),
+ 'HALL_TABLET2':dict(who='Tech2',kit='staff',shirt='#85888c',trousers='#414752',skin='#e6c2a8',hair='#6b4c34',cut='tail',cap='#2f3b50'),
+ 'HALL_WALK2': dict(who='Tech7',kit='staff',shirt='#55595f',trousers='#3e434b',skin='#e4bea2',hair='#7a5c3e',cut='tail',cap='#3a3d42'),
+ 'HALL_RACK':  dict(who='Tech1',kit='staff',shirt='#3c4d68',trousers='#42454b',skin='#e0b698',hair='#4a3526',cut='short',cap='#5b6066'),
+ 'HALL_RACK2': dict(who='Tech4',kit='staff',shirt='#52677d',trousers='#655a4e',skin='#e6c2a8',hair='#55402e',cut='tail',cap='#3b4148'),
+ 'SITE_WALK':  dict(who='Walk2',kit='site',shirt='#8d7f62',trousers='#525760',skin='#e0b698',hair='#4a3526',cut='short'),
+ 'SITE_WALK2': dict(who='Walk1',kit='site',shirt='#52677d',trousers='#505258',skin='#e6c2a8',hair='#7a5c3e',cut='tail'),
+ 'SITE_STAND': dict(who='Walk2',kit='site',pose='Tech5',arms='own',shirt='#52677d',trousers='#474c54',skin='#e2ba9e',hair='#5a4230',cut='short'),
+ 'SITE_STAND2':dict(who='Walk3',kit='site',pose='Tech3',arms='own',shirt='#3c4d68',trousers='#655a4e',skin='#e4bea2',hair='#6b4c34',cut='tail'),
 }
-# one plain head and one neutral gray for everybody: a figure is there for scale and use, not as a particular person
-SKIN=O.get('skin','#85888b')
 KEEP={'Trousers':1500,'Shirt':2300,'Vest':1500,'Boots':700,'Sole':260,'Hat':420,'Gloves':700,'Glasses':0,'Badge':0,'Case':40,'Screen':8,'Tape':360,'Trim':300,'Knit':120,'Photo':0,'Band':0,'Metal':40,'Skin':0}
 FIXED={'Vest':'#b9c63a','Boots':'#3a2f26','Sole':'#1b1a19','Hat':'#dcdad2','Gloves':'#26282b','Glasses':'#1c1d1f','Badge':'#d6d6d2','Case':'#1d1f22','Screen':'#3b5870','Tape':'#b9bdc0','Trim':'#222327','Knit':'#6c6f73','Metal':'#9a9a9c','Photo':'#8a7a70','Band':'#33507a'}
 def capsule(a,b,r0,r1=None):
@@ -58,9 +56,30 @@ def thin(o,tris):
         bpy.context.view_layer.objects.active=o; m=o.modifiers.new('d','DECIMATE'); m.ratio=tris/n; m.use_collapse_triangulate=True
         dg=bpy.context.evaluated_depsgraph_get(); o.data=bpy.data.meshes.new_from_object(o.evaluated_get(dg)); o.modifiers.clear()
     o['src']=src; return o
+SKULL,FACE=ell((0,.012,.034),(.075,.094,.090)),ell((0,-.028,-.040),(.057,.066,.076))
 def head(X):
-    """a plain head round the origin (between the ears), facing -y: no face, ears or hair"""
-    return smin(ell((0,.010,.028),(.079,.094,.090))(X),ell((0,-.022,-.040),(.060,.068,.074))(X),.05)
+    """a simple head round the origin (between the ears), facing -y: a soft brow, nose, chin and ears, and no more face than that"""
+    d=smin(SKULL(X),FACE(X),.035)
+    for f,k in ((ell((0,-.064,-.092),(.028,.026,.022)),.03),(capsule((-.028,-.084,.012),(.028,-.084,.012),.012),.02),(capsule((0,-.094,.002),(0,-.105,-.034),.0075,.0115),.014),
+                (ell((.076,.012,-.008),(.009,.016,.028)),.008),(ell((-.076,.012,-.008),(.009,.016,.028)),.008)): d=smin(d,f(X),k)
+    for q in (1,-1): d=-smin(-d,ell((q*.030,-.108,-.006),(.018,.012,.011))(X),.018)
+    return d
+def hair(cut):
+    """a plain head of hair on it: short, or tied back"""
+    def f(X):
+        base=smin(SKULL(X),ell((0,.030,-.030),(.062,.068,.070))(X),.03)-(.006+.005*np.clip((X[:,2]-.02)/.07,0,1))
+        line=np.where(X[:,1]<-.02,.062-.35*np.clip(np.abs(X[:,0])-.045,0,1),np.interp(X[:,1],[-.02,-.004,.026,.05,.12],[.034,-.004,.004,-.036,-.052])); d=np.maximum(base,line-X[:,2])
+        if cut=='tail': d=smin(d,smin(ell((0,.115,.010),(.026,.030,.028))(X),capsule((0,.125,0),(0,.118,-.13),.022,.010)(X),.02),.012)
+        return d
+    return mesh_of(f,(-.10,-.13,-.16),(.10,.17,.15),.004,'hair',420)
+def cap():
+    """a plain work cap, low on the brow, with a curved peak that shades the face; no badge or lettering"""
+    crown=ell((0,.012,.036),(.090,.110,.103))
+    def f(X):
+        x,y,z=X[:,0],X[:,1],X[:,2]; d=np.maximum(crown(X),np.interp(y,[-.10,.0,.11],[.030,.020,.002])-z)
+        top=.034-7.5*x*x-.22*np.clip(-.085-y,0,1); r=np.hypot(x/.072,(y+.088)/.082); peak=np.maximum(np.maximum((r-1)*.072,np.abs(z-top)-.0028),y+.060)
+        return smin(d,peak,.014)
+    return mesh_of(f,(-.11,-.19,-.03),(.11,.14,.16),.0025,'cap',620)
 def hand(sg):
     """a relaxed bare hand: wrist at the origin, fingers down -z, palm toward the thigh (-x for the left)"""
     s=sg; f=[(capsule((0,0,.035),(0,0,-.01),.026,.025),.02),(ell((0,-.004,-.055),(.016,.040,.050)),.02)]
@@ -114,11 +133,13 @@ def build(name,F):
     J=lambda b,o=(0,0,0): M[0][bi[b]]@(HEAD[bi[b]]+np.array(o))+M[1][bi[b]]
     T,o=M[0][bi['head']],J('head',(0,front+.118-HEAD[bi['head']][1],top-.126-HEAD[bi['head']][2]))      # the middle of the head, posed
     a,b,c=J('neck_01',(0,.006,-.035)),J('neck_02',(0,.004,0)),J('head',(0,.010,.02)); fa,fb=capsule(a,b,.058,.055),capsule(b,c,.055,.053)      # the neck bends between the shoulders and the head, one skin with it
-    P_=np.array([a,b,c,o]); parts.append((mesh_of(lambda X:smin(head((X-o)@T),smin(fa(X),fb(X),.02),.035),P_.min(0)-.15,P_.max(0)+.15,.004,'head',900),SKIN,None,None))
+    P_=np.array([a,b,c,o]); parts.append((mesh_of(lambda X:smin(head((X-o)@T),smin(fa(X),fb(X),.02),.035),P_.min(0)-.15,P_.max(0)+.15,.004,'head',1100),F['skin'],None,None))
+    put(hair(F['cut']),'head',Matrix.Translation(Vector((o-J('head'))@T)),F['hair'])
+    if F['kit']=='staff': put(cap(),'head',Matrix.Translation(Vector((o-J('head'))@T)),F['cap'])
     if F['kit']=='staff':
         for s,sg in (('_l',1),('_r',-1)):
             a,b=HEAD[bi['lowerarm'+s]],HEAD[bi['hand'+s]]; k=HEAD[bi['middle_metacarpal'+s if 'middle_metacarpal'+s in bi else 'middle_01'+s]]; th=HEAD[bi['thumb_01'+s]]
-            z=-(HEAD[bi['middle_01'+s]]-b); z/=np.linalg.norm(z); y=-(th-b); y-=z*(y@z); y/=np.linalg.norm(y); x=np.cross(y,z); put(hand(sg),'hand'+s,Matrix(np.array([x,y,z]).T.tolist()).to_4x4(),SKIN)
+            z=-(HEAD[bi['middle_01'+s]]-b); z/=np.linalg.norm(z); y=-(th-b); y-=z*(y@z); y/=np.linalg.norm(y); x=np.cross(y,z); put(hand(sg),'hand'+s,Matrix(np.array([x,y,z]).T.tolist()).to_4x4(),F['skin'])
     # one mesh: normals and occlusion from the full-size parts, colour per vertex
     V=[];N=[];C=[];T=[]
     for o,colour,YY,a in parts:
