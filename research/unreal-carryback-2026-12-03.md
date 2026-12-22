@@ -1557,3 +1557,41 @@ Unreal build (`if_unreal_59`, its commit `80134a3`, `Docs/HD-LOG.md`, 12/19): th
 third from the trial and the finish on all 16 campus maps and the four halls, with two rebuild-chain steps.
 
 Not deployed (it waits on Reed's word), and the five Unreal clips on the page were not re-filmed.
+
+## 56. The people: draped work clothes from the Unreal build, plain in the hall (12/22/2026)
+
+Reed asked for better-looking people, and whether yellow vests are right for data center workers. In a running hall
+they mostly are not (sources in the Unreal build's `Docs/HD-LOG.md`, 12/22), and he said yes to plain work clothes
+indoors, with vests, hard hats and gloves kept for the people outside.
+
+What draws now:
+
+- **Eleven figures** in two files, `public/models/people-hall.glb` (0.54 MB) and `people-site.glb` (0.46 MB), so a
+  level loads only its own people. `src/scenes/people.js` loads and places them. They replace the figures built from
+  cylinders and boxes, which stay in the code as the fallback (`person` in `kit.js`, now with a plain-clothes form).
+- **The clothes are the Unreal build's own**, cut, draped and posed by its tools (`Tools/outfit_build.py` there), then
+  reduced to under 10,000 triangles a figure: the folds are kept in the normals and the shade between them in the vertex
+  colors. One mesh and one material a figure. `tools/blender/build-people.py` builds them. Heads, hair and hands are plain
+  shapes made here: no MetaHuman geometry is on the site.
+- **In the hall**, two walk the aisles, two read a tablet in the power rooms, two work at a rack's front and one
+  reaches up over a cabinet. **On the campus**, a crew of three at a transformer, two at an e-house door, two
+  talking on the grass by hall A and the walkers, all in vests, hard hats and gloves.
+
+Placing them, with real shoes to look at, showed old mistakes:
+
+- The hall's people stood on the slab, 17 cm inside the finished floor. They stand on the floor.
+- One of the transformer crew stood 15 cm inside the containment slab, and the two east of hall A 8 cm in the grass.
+- The campus walkers kept one height over all ground: 11 cm deep in the car park, 8 cm above the grass. One path went
+  through a parked car, the other through the office's glass into its lobby. The paths follow the ground now, pass
+  between two cars and turn back at the office's edge.
+
+Cost: about 1 percent more triangles in each level (campus 5.63 to 5.71 million, hall 4.03 to 4.07 million on a desktop).
+
+Checked: type check; unit tests; the new ones in `people.test.ts` (feet on the floor, life size, one mesh, colors,
+the triangle limit). Every figure's feet against the ground under them, in four scenarios for the walkers. Screenshots
+on the GPU, live site against this branch, 1920 x 1080: aisle, rack front, power room, cabinet, transformer yard and
+walkers; the hall with Vera Rubin and H100 racks; both levels at phone size. No page errors.
+
+The figures do not move their legs: as before, the walkers glide in one stride.
+
+Not deployed (it waits on Reed's word). The five Unreal clips on the page still show the old people.

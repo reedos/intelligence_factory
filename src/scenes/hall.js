@@ -7,8 +7,9 @@ import { THREE, MAT, mtx, flow, laneFlow, insulator, canvasTex, sky, person, glo
 import { panelFinish, SHELL_WALL, SHELL_DECK } from './panel-finish.js';
 import { preloadCampusCatalog, hasCampusCatalog, campusCatalogBuilder, campusCatalogRotor, campusCatalogInstances } from './campus-blender-catalog.js';
 import { preloadHallFinish, hasHallFinish, hallFinishInstances } from './hall-blender-finish.js';
+import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people.js';
 import { buildBreakout, multimodeTabKeys } from './hall-breakout.js';
-export const preload=()=>Promise.all([preloadCampusCatalog(),preloadSiteConstruction(),preloadHallFinish()]);
+export const preload=()=>Promise.all([preloadCampusCatalog(),preloadSiteConstruction(),preloadHallFinish(),preloadPeople('hall')]);
 import { rbox, bundle, blinkers, lamps, plumes, movers, floorMirror } from '../fx.js';
 import { printDecals, textTexture, printTexture, SANS } from './print-kit.js';
 import { switchLabel, labelLines } from './lid-labels.js';
@@ -1341,11 +1342,11 @@ export function build({ quality, model }) {
   scene.add(rackLeds.mesh);
 
   // people walking the aisles (in addition to the standing figures below)
-  const walkers = quality.mobile
-    ? [[[rowX0 - 1, 0, -6.4], [rowX1 + 1, 0, -6.4], [rowX0 - 1, 0, -6.4]]]
-    : [[[rowX0 - 1, 0, -6.4], [rowX1 + 1, 0, -6.4], [rowX0 - 1, 0, -6.4]], [[rowX1 + 1, 0, 0.2], [rowX0 - 1, 0, 0.2], [rowX1 + 1, 0, 0.2]]];
-  const strollers = movers(b => hasCampusCatalog()?campusCatalogBuilder('WALKER',b):person(b, 0, 0, 0), walkers, { speed: 1.1 });
-  scene.add(strollers.group);
+  // on the finished floor (the tile joints at 0.17 m), not the slab under it
+  const FLOOR = 0.17, walkers = [[[rowX0 - 1, FLOOR, -6.4], [rowX1 + 1, FLOOR, -6.4], [rowX0 - 1, FLOOR, -6.4]], [[rowX1 + 1, FLOOR, 0.2], [rowX0 - 1, FLOOR, 0.2], [rowX1 + 1, FLOOR, 0.2]]].slice(0, quality.mobile ? 1 : 2);
+  const walking = walkers.map((path, i) => movers(hasPeople('hall') ? personBuild(['HALL_WALK', 'HALL_WALK2'][i]) : b => person(b, 0, 0, 0, 0, null), [path], { speed: 1.1, first: i }));
+  const strollers = { update: t => walking.forEach(w => w.update(t)) };
+  walking.forEach(w => scene.add(w.group));
 
   // faint warm air rising in the hot aisles: purely atmospheric, additive and subtle
   const plumeEmitters = [];
@@ -1366,11 +1367,10 @@ export function build({ quality, model }) {
   if (quality.reflections) scene.add(floorMirror(X1 - X0 - 1, Z1 - Z0 - 1, { x: (X0 + X1) / 2, y: 0.155, z: 0, res: 0.4, strength: 0.16, blur: 0.56, tint: '#9aaaba' }));
 
   // light fixtures over the aisles: standing figures for scale
-  // Standing scale figures use the same muted technician as the walkers (campus WALKER asset), so the
-  // level shows one human style instead of a lime block figure beside the most detailed cabinets.
-  const standing = [[-27, blocks[1].front + .7, 0.3], [-29.5, blocks[6].front + .7, 2.4], [rowX0 + 6, -6.4, 0.4], [rowX0 + 14, 0.2, 2.6], [rowX0 + 3.5, 8.6, -0.6]];
-  if (hasCampusCatalog()) scene.add(campusCatalogBuilder('WALKER').instance(standing.map(([x, z, ry]) => mtx(x, 0, z, ry))));
-  else { const vest = new THREE.MeshStandardMaterial({ color: 0x6f7a4a, roughness: .85 }); standing.forEach(([x, z, ry]) => person(N, x, z, ry, 0, vest)); }
+  // Technicians at work in plain clothes, as in the Unreal build: two with a tablet in the power rooms, two at a rack's
+  // front, one checking the cables over a cabinet. ry is the way they face, turned from +z.
+  const standing = [['HALL_TABLET2', -27, blocks[1].front + .7, 0.3], ['HALL_TABLET', -29.5, blocks[6].front + .7, 2.4], ['HALL_RACK', rowX0 + 6, -5.6, 0.4], ['HALL_RACK2', rowX0 + 14, -0.6, 2.6], ['HALL_LOOK', rowX0 + 3.5, 8.85, -0.1]];
+  standing.forEach(([who, x, z, ry]) => { if (hasPeople('hall')) scene.add(peopleInstances(who, [mtx(x, FLOOR, z, ry - Math.PI / 2)])); else person(N, x, z, ry, FLOOR, null); });
 
   // ---------- the building above the cutaway (12/04/2026, after the Unreal build's hall shell) ----------
   // The hall is drawn as a section: three walls cut low and no roof, so from outside and above everything is in view. From

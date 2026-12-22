@@ -144,13 +144,13 @@ export function plumes(emitters, { perEmitter = 24, size = 1, grow = 3, life = 6
 
 // ---------- movers: vehicles and people along paths ----------
 // build(B) draws one assembly at the origin facing +x. paths: arrays of [x, y, z]; each mover loops its path.
-export function movers(build, paths, { speed = 5, perPath = 1 } = {}) {
+export function movers(build, paths, { speed = 5, perPath = 1, first = 0 } = {}) {      // first: where this group's paths start in a set split over several groups
   const B = new Builder(); build(B);
   const geos = B.geometries(), list = [];
   paths.forEach((pts, pi) => {
     const segs = []; let L = 0;
     for (let i = 1; i < pts.length; i++) { const a = new THREE.Vector3(...pts[i - 1]), b = new THREE.Vector3(...pts[i]); segs.push({ a, b, l0: L, len: a.distanceTo(b) }); L += a.distanceTo(b); }
-    for (let k = 0; k < perPath; k++) list.push({ segs, L, off: (k / perPath + pi * 0.37) % 1 });
+    for (let k = 0; k < perPath; k++) list.push({ segs, L, off: (k / perPath + (pi + first) * 0.37) % 1 });
   });
   const g = new THREE.Group(), meshes = [];
   for (const [mat, geo] of geos) { const m = new THREE.InstancedMesh(geo, mat, list.length); m.castShadow = true; m.receiveShadow = true; m.userData.flowAuditIgnore = 'moving'; meshes.push(m); g.add(m); }   // traffic passes over a buried route; it is not one (tools/flow-audit.mjs)

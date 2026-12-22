@@ -9,6 +9,7 @@ import { campusMaterials, addCampusArchitecture } from './campus-architecture.js
 import { campusHorizon, campusLightPools, campusTreeBelt } from './campus-atmosphere.js';
 import { campusWoodland, campusFarTrees, campusMeadow, campusContactShade } from './campus-landscape.js';
 import { preloadCampusArchitecture, hasCampusArchitecture, addBlenderCampusArchitecture, addBlenderCampusExpansion } from './campus-blender-architecture.js';
+import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people.js';
 import { preloadCampusCatalog, campusCatalogInstances, campusCatalogRotor, campusCatalogBuilder } from './campus-blender-catalog.js';
 import { palette } from './campus-palette.js';
 import { addLineTerminalCutaway } from './dwdm-terminal.js';
@@ -18,7 +19,7 @@ import { preloadCampusTransformer, hasCampusTransformer, campusTransformerInstan
 import { campusFootprint, campusHallCells, yardCounts, gensetSlots, fuelTankSlots, FUEL_MANIFOLD_X } from './campus-layout.js';
 import { tagHeat, balanceHeat, heatIntensity, PART_W } from '../heat.js';
 import { ledgerW } from '../power-glow.js';
-export const preload = () => Promise.all([preloadCampusArchitecture(), preloadCampusCatalog(), preloadSiteConstruction(), preloadCampusTransformer()]);
+export const preload = () => Promise.all([preloadCampusArchitecture(), preloadCampusCatalog(), preloadSiteConstruction(), preloadCampusTransformer(), preloadPeople('site')]);
 
 export function build({ quality, model }) {
   const L = model.layout, warm = model.cooling.id === 'warm';
@@ -876,10 +877,12 @@ export function build({ quality, model }) {
   }
   // scale cues in the yard: a crew of three at a transformer's operating cabinet and two at an e-house door,
   // standing on the gravel (top at 0.4 m) rather than in a diagonal row
-  [[-410.2, -100.6, -1.9], [-409.6, -102.4, -1.2], [-411.4, -98.6, -2.6]].forEach(([x, z, ry]) => person(N, x, z, ry, 0.4));
-  [[-384.8, -168.2, -2.2], [-385.6, -166.6, 0.6]].forEach(([x, z, ry]) => person(N, x, z, ry, 0.4));
-  // two walking the apron east of hall A, between its unit substations and the spine road
-  person(N, hallX1 + 18, -84, 1.2); person(N, hallX1 + 20, -83, 2.2);
+  // Hi-vis vests, hard hats and gloves out here: people near vehicles and high voltage (people.js).
+  const crew = [['SITE_STAND', -410.2, -100.6, -1.9], ['SITE_STAND2', -409.6, -102.4, -1.2], ['SITE_STAND', -411.4, -98.6, -2.6], ['SITE_STAND2', -384.8, -168.2, -2.2], ['SITE_STAND', -385.6, -166.6, 0.6]].map(([who, x, z, ry]) => [who, x, z, ry, x < -411 ? 0.55 : 0.4]);   // 0.55: on the transformer's containment slab
+  // two talking on the grass east of hall A (0.08: the meadow's top), between its unit substations and the spine road
+  crew.push(['SITE_STAND', hallX1 + 18, -84, 1.2, 0.08], ['SITE_STAND2', hallX1 + 19.4, -83.3, -2, 0.08]);
+  if (hasPeople('site')) for (const who of new Set(crew.map(c => c[0]))) scene.add(peopleInstances(who, crew.filter(c => c[0] === who).map(([, x, z, ry, y]) => mtx(x, y, z, ry - Math.PI / 2))));
+  else crew.forEach(([, x, z, ry, y]) => person(N, x, z, ry, y));
   // Clusters and a far ring 550 m to 2 km out; a phone keeps only the near belt and the south row.
   const treeMx = quality.mobile ? [] : treeMatrices(rnd, {
     clusters: 9, perCluster: 48, distant: 190,
@@ -912,11 +915,14 @@ export function build({ quality, model }) {
   // owned builder geometry so the truck travels cab-first, not trailer-first.
   const forwardTruck=B=>{truckBuild(B);for(const parts of B.parts.values())for(const g of parts)g.rotateY(Math.PI);palette(B);};
   moverGroups.push(movers(forwardTruck,roadPlan.truckPaths,{speed:6.5,perPath:quality.mobile?1:2}));
+  // On the ground they cross: the car park's paving (0.27), the meadow (0.08), the forecourt (0.19). Between two parked
+  // cars, and out to the edge of the office's plinth rather than through it.
+  const outAndBack = line => [...line, ...line.slice(0, -1).reverse()];
   const walkPaths = [
-    [[-30, 0.16, 178], [-30, 0.16, 202], [-64, 0.16, 202], [-64, 0.16, 226], [-96, 0.16, 226], [-64, 0.16, 226], [-64, 0.16, 202], [-30, 0.16, 202], [-30, 0.16, 178]].map(([x, y, z]) => [x, y, sZ(z)]),
-    [[hallX0 - 20, 0.16, hallCentersZ[0] + 40], [hallX0 - 1, 0.16, hallCentersZ[0] + 26], [hallX0 - 20, 0.16, hallCentersZ[0] + 40]],
+    outAndBack([[-29, 0.27, 178], [-29, 0.27, 200], [-29, 0.08, 200.3], [-29, 0.08, 202], [-64, 0.08, 202], [-64, 0.08, 226], [-96, 0.08, 226]].map(([x, y, z]) => [x, y, sZ(z)])),
+    outAndBack([[hallX0 - 20, 0.19, hallCentersZ[0] + 40], [hallX0 - 9.5, 0.19, hallCentersZ[0] + 32.26]]),
   ];
-  moverGroups.push(movers(B => palette(walkerBuild(B) ?? B), walkPaths, { speed: 1.3, perPath: quality.mobile ? 1 : 2 }));
+  walkPaths.forEach((path, i) => moverGroups.push(movers(hasPeople('site') ? personBuild(['SITE_WALK', 'SITE_WALK2'][i]) : B => palette(walkerBuild(B) ?? B), [path], { speed: 1.3, perPath: quality.mobile ? 1 : 2, first: i })));
   moverGroups.forEach(m => scene.add(m.group));
 
   // vapor plumes off the cooling-tower fans, visible in every layer (not just the heat overlay);

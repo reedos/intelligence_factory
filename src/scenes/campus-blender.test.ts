@@ -17,11 +17,11 @@ beforeAll(async()=>{
  const opts={quality:{mobile:true,shadows:false},model:compute(DEFAULT_SCENARIO)};
  native=campus.build(opts);hall=await import('./hall.js');nativeHall=hall.build(opts);
  const assets=new Map();
- for(const name of ['campus-architecture','campus-catalog','site-construction','hall-finish','campus-transformer']){
+ for(const name of ['campus-architecture','campus-catalog','site-construction','hall-finish','campus-transformer','people-hall','people-site']){
   const b=readFileSync(new URL(`../../public/models/${name}.glb`,import.meta.url));
   assets.set(name,await gltfLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),''));
  }
- vi.spyOn(GLTFLoader.prototype,'loadAsync').mockImplementation(async url=>assets.get(url.includes('campus-architecture')?'campus-architecture':url.includes('site-construction')?'site-construction':url.includes('hall-finish')?'hall-finish':url.includes('campus-transformer')?'campus-transformer':'campus-catalog'));
+ vi.spyOn(GLTFLoader.prototype,'loadAsync').mockImplementation(async url=>assets.get(url.includes('campus-architecture')?'campus-architecture':url.includes('site-construction')?'site-construction':url.includes('hall-finish')?'hall-finish':url.includes('campus-transformer')?'campus-transformer':url.includes('people-hall')?'people-hall':url.includes('people-site')?'people-site':'campus-catalog'));
  await campus.preload();built=campus.build(opts);await hall.preload();builtHall=hall.build(opts);
 },20000);
 afterAll(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});

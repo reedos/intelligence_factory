@@ -672,7 +672,7 @@ const PERSON = {
   vest: std(0xb7c43c, 0.6), band: std(0x9ea3a6, 0.35, 0.3), hat: std(0xe6e3d8, 0.45),
 };
 const _taper = new THREE.CylinderGeometry(1.3 / 1.85, 1, 1, 10, 1);
-export function person(b, x, z, ry = 0, y0 = 0, vest = PERSON.vest) {
+export function person(b, x, z, ry = 0, y0 = 0, vest = PERSON.vest) {      // vest null: plain work clothes, bare head
   const c = Math.cos(ry), s = Math.sin(ry);
   const P = (dx, y, dz) => [x + dx * c + dz * s, y0 + y, z - dx * s + dz * c];
   const limb = (a, e, r, m) => b.strut(P(...a), P(...e), r, m, 8);
@@ -688,12 +688,14 @@ export function person(b, x, z, ry = 0, y0 = 0, vest = PERSON.vest) {
   b.box(0.34, 0.16, 0.2, PERSON.trousers, ...P(0, 0.92, 0), ry);
   // torso: a flattened taper, wide at the shoulders; the vest is a slightly larger shell over it
   b.add(_taper, PERSON.shirt, ...P(0, 1.21, 0), Math.PI, -ry, 0, 0.215, 0.56, 0.13);
-  b.add(_taper, vest, ...P(0, 1.25, 0), Math.PI, -ry, 0, 0.228, 0.44, 0.142);
-  b.add(_taper, PERSON.band, ...P(0, 1.12, 0), Math.PI, -ry, 0, 0.215, 0.05, 0.14);
+  if (vest) {
+    b.add(_taper, vest, ...P(0, 1.25, 0), Math.PI, -ry, 0, 0.228, 0.44, 0.142);
+    b.add(_taper, PERSON.band, ...P(0, 1.12, 0), Math.PI, -ry, 0, 0.215, 0.05, 0.14);
+  }
   b.cyl(0.048, 0.1, MAT.skin, ...P(0, 1.52, 0), 8);
   b.add(new THREE.SphereGeometry(0.1, 12, 10), MAT.skin, ...P(0, 1.63, 0), 0, ry, 0, 1, 1.15, 1.05);
-  b.add(new THREE.SphereGeometry(0.125, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), PERSON.hat, ...P(0, 1.675, 0.005), 0, ry, 0, 1, 0.8, 1.08);
-  b.cyl(0.155, 0.016, PERSON.hat, ...P(0, 1.68, 0.02), 14);
+  b.add(new THREE.SphereGeometry(0.125, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), vest ? PERSON.hat : PERSON.boots, ...P(0, vest ? 1.675 : 1.66, vest ? 0.005 : -0.012), 0, ry, 0, 1, 0.8, 1.08);
+  if (vest) b.cyl(0.155, 0.016, PERSON.hat, ...P(0, 1.68, 0.02), 14);
   return b;
 }
 
