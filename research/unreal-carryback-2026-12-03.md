@@ -1566,13 +1566,16 @@ indoors, with vests, hard hats and gloves kept for the people outside.
 
 What draws now:
 
-- **Eleven figures** in two files, `public/models/people-hall.glb` (0.54 MB) and `people-site.glb` (0.46 MB), so a
+- **Eleven figures** in two files, `public/models/people-hall.glb` (0.49 MB) and `people-site.glb` (0.44 MB), so a
   level loads only its own people. `src/scenes/people.js` loads and places them. They replace the figures built from
   cylinders and boxes, which stay in the code as the fallback (`person` in `kit.js`, now with a plain-clothes form).
 - **The clothes are the Unreal build's own**, cut, draped and posed by its tools (`Tools/outfit_build.py` there), then
   reduced to under 10,000 triangles a figure: the folds are kept in the normals and the shade between them in the vertex
-  colors. One mesh and one material a figure. `tools/blender/build-people.py` builds them. Heads, hair and hands are plain
+  colors. One mesh and one material a figure. `tools/blender/build-people.py` builds them. Heads and hands are plain
   shapes made here: no MetaHuman geometry is on the site.
+- **Nobody in particular.** One plain head for everyone, with no face, ears or hair, and one neutral gray for heads and
+  hands; no glasses or ID badges. The first version had faces, hair and skin colors, all of them medium to dark, which
+  the dim halls darkened further. Reed asked why they all looked black and for less descriptive people (12/22).
 - **In the hall**, two walk the aisles, two read a tablet in the power rooms, two work at a rack's front and one
   reaches up over a cabinet. **On the campus**, a crew of three at a transformer, two at an e-house door, two
   talking on the grass by hall A and the walkers, all in vests, hard hats and gloves.
