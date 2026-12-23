@@ -86,6 +86,11 @@ function leafyMaterial(time, reduced) {
           float plate = treeNoise(barkAt * vec3(.45, 2.2, .45) + 7.3);
           diffuseColor.rgb *= mix(1.0, mix(.5, 1.0, furrow) * mix(.72, 1.0, crack) * mix(.85, 1.12, plate) / ${BARK.mean.toFixed(3)}, barkSeen);
         }`);
+    // the hooks are three's own chunk names: a three update that moved one would leave the trees without their leaf
+    // fill, bark or wind and say nothing (the ground does the same check, campus-ground.js)
+    const V = shader.vertexShader, F = shader.fragmentShader;
+    if (!V.includes('vTreeAt = position;') || (wind && !V.includes('float bend')) || !F.includes('float leafBehind') || !F.includes('normal = normalize( vNormal );'))
+      throw new Error('campus trees: shader hooks moved');
   };
   mat.customProgramCacheKey = () => `campus-tree-leafy-v3-${reduced ? 'still' : 'wind'}`;
   return mat;
@@ -226,6 +231,9 @@ export function campusTrees(scene, quality = {}) {
         const changed = set.count || set.meshes[0].count;
         for (const mesh of set.meshes) {
           mesh.count = set.count;
+          // a mesh with no trees is hidden, not left to draw nothing: the renderer still set up its program, uniforms
+          // and vertex arrays in every pass (138 of them a frame at the opening view, measured 12/23/2026)
+          mesh.visible = set.count > 0;
           // every tree of the set, whatever the camera sees: 8 m of crown radius and 13 m of height at scale 1
           if (set.count) { set.box.getBoundingSphere(mesh.boundingSphere); mesh.boundingSphere.radius += 10 * set.reach; }
         }

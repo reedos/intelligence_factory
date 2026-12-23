@@ -319,6 +319,11 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
   mesh.receiveShadow = cast;                    // the real shadow map masks the painted shadows
   mesh.userData.printed = true;                 // a decal flush on surfaces that already count (stage.js clearance, site geometry)
   mesh.userData.flowAuditIgnore = 'ground shade';
+  // If this three.js no longer has the line the shade's shader replaces, the material would stay three's plain shadow
+  // material with the multiply blend still on: a black rectangle under every car, person and pole. Then nothing is
+  // drawn at all, here or over the blades.
+  const fits = !!groundingShaders(THREE.ShaderLib.shadow.vertexShader, THREE.ShaderLib.shadow.fragmentShader);
+  mesh.visible = fits; mesh.userData.groundingFits = fits;
   // The same pieces once more, on the grass blades' pixels. It is drawn only while the blades are, and only into a
   // picture that keeps a stencil: without one the test would pass everywhere and the ground would be shaded twice.
   let over = null;
@@ -334,7 +339,7 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
     const before = scene.onBeforeRender;
     scene.onBeforeRender = function (renderer, s, camera, target, ...rest) {
       before.call(this, renderer, s, camera, target, ...rest);   // the blades' own hook comes first: it says whether they are drawn
-      over.visible = blades.visible && !!(target ? target.stencilBuffer : renderer?.getContextAttributes?.()?.stencil);
+      over.visible = fits && blades.visible && !!(target ? target.stencilBuffer : renderer?.getContextAttributes?.()?.stencil);
     };
   }
   // people's heights, from the figures placed (people.js names them by asset); 1.8 m for the kit's stand-in

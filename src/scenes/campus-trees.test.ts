@@ -136,7 +136,7 @@ describe('campus trees by distance from the camera', () => {
     expect(counts(system)).toEqual({ cat: 0, near: all.filter(d => d < near).length, mid: all.filter(d => d >= near && d < mid).length, far: all.filter(d => d >= mid).length });
     expect(Object.values(counts(system)).reduce((s, v) => s + v, 0)).toBe(system.trees.length);
     // every part mesh of a set draws the same trees, from shared instance buffers
-    for (const set of system.sets) for (const mesh of set.meshes) { expect(mesh.count).toBe(set.count); expect(mesh.instanceMatrix).toBe(set.matrix); expect(mesh.visible).toBe(true); }
+    for (const set of system.sets) for (const mesh of set.meshes) { expect(mesh.count).toBe(set.count); expect(mesh.instanceMatrix).toBe(set.matrix); expect(mesh.visible).toBe(set.count > 0); /* an empty mesh is hidden (12/23/2026) */ }
     // each add() is a planting with its own meshes, so a view that holds none of its trees culls it
     expect(new Set(system.sets.map((q: any) => q.planting)).size).toBe(2);
     for (const q of system.sets) expect(q.group).toBe(q.planting);   // here the first planting casts and the second does not
@@ -198,6 +198,43 @@ describe('campus trees by distance from the camera', () => {
     expect(counts(system)).toEqual({ near: 0, mid: 0, cat: 0, far: 12 });
     system.setTier(TIERS[0]); camera.position.set(0, 6, 0); camera.updateMatrixWorld(true); system.follow(camera);
     expect(counts(system).near).toBe(4); expect(counts(system).cat).toBe(0);
+  });
+  it('hides a mesh that holds no trees, so the renderer does not set it up for nothing', () => {
+    const scene = new THREE.Scene(), system = landscape.campusTrees(scene, {}).add(row(0, 50, 400, 3000), { cast: true }).add(row(100, 3000), { cast: false }).build();
+    const check = (when: string) => { for (const set of system.sets) for (const mesh of set.meshes) expect(mesh.visible, `${mesh.name} ${when}`).toBe(mesh.count > 0); };
+    check('before the first frame');
+    expect(system.sets.some((s: any) => s.meshes[0].visible)).toBe(true);
+    expect(system.sets.some((s: any) => !s.meshes[0].visible)).toBe(true);
+    system.pack(eye(0)); check('beside a tree');
+    system.setTier(TIERS[2]); system.pack(eye(0)); check('at tier 2');
+    expect(system.sets.filter((s: any) => s.level === 'near' || s.level === 'mid').every((s: any) => s.meshes.every((m: any) => !m.visible))).toBe(true);
+    system.setTier(TIERS[0]); system.pack(eye(0)); check('back at tier 0');
+    expect(system.sets.filter((s: any) => s.level === 'cat').every((s: any) => s.meshes.every((m: any) => !m.visible))).toBe(true);
+  });
+  it('finds its hooks in three’s own shaders: the leaf and bark patch in the standard shader, the wind in the depth shader', () => {
+    const physical = () => ({ uniforms: {} as any, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader });
+    const depth = () => ({ uniforms: {} as any, vertexShader: THREE.ShaderLib.depth.vertexShader, fragmentShader: THREE.ShaderLib.depth.fragmentShader });
+    for (const quality of [{}, { reduced: true }]) {
+      const system = landscape.campusTrees(new THREE.Scene(), quality).add(row(0), { cast: true }).build();
+      const leaves = system.sets.find((s: any) => s.level === 'near').meshes[0];
+      const shader = physical(); leaves.material.onBeforeCompile(shader);
+      for (const line of ['vTreeAt = position;', 'length(instanceMatrix[0].xyz)']) expect(shader.vertexShader).toContain(line);
+      for (const line of ['normal = normalize( vNormal );', 'float leafBehind', 'float treeNoise(', 'vMapUv.x > .96 && barkSeen > 0.0', 'diffuseColor.a *= 1.0 + .3']) expect(shader.fragmentShader).toContain(line);
+      expect(shader.vertexShader.includes('uGroveTime')).toBe(!(quality as any).reduced);
+      if (!(quality as any).reduced) {
+        const cast = depth(); leaves.customDepthMaterial.onBeforeCompile(cast);
+        for (const line of ['uniform float uGroveTime;', 'float bend = smoothstep(2.5, 12.0, transformed.y);', 'float stir']) expect(cast.vertexShader).toContain(line);
+        // the catalog tree's wind, on the tiers that keep it
+        const ball = landscape.campusTrees(new THREE.Scene(), { mobile: true }).add(row(0), { cast: true }).build().sets.find((s: any) => s.level === 'cat');
+        const crown = ball.meshes.find((m: any) => m.material.onBeforeCompile.toString().includes('uGroveTime') || m.customDepthMaterial);
+        if (crown) { const c = physical(); crown.material.onBeforeCompile(c); expect(c.vertexShader).toContain('float bend'); }
+      }
+    }
+    // and it says so when a hook is gone
+    const system = landscape.campusTrees(new THREE.Scene(), {}).add(row(0), { cast: true }).build();
+    const leaves = system.sets.find((s: any) => s.level === 'near').meshes[0], moved = physical();
+    moved.fragmentShader = moved.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment_renamed>');
+    expect(() => leaves.material.onBeforeCompile(moved)).toThrow('shader hooks moved');
   });
   it('gives a phone no leafy levels at all', () => {
     const scene = new THREE.Scene(), system = landscape.campusTrees(scene, { mobile: true }).add(row(0, 50, 3000), { cast: true }).add(row(100, 3000), { cast: false }).build();

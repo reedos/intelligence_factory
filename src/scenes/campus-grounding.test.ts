@@ -166,6 +166,24 @@ describe('the shade material', () => {
   it('says so when it does not', () => {
     expect(groundingShaders('void main() {}', 'void main() {}')).toBeNull();
   });
+  it('draws nothing at all if the patch no longer fits, rather than a black rectangle under everything', () => {
+    // three's plain shadow material is black, and the blend multiplies the picture by it
+    const lib = THREE.ShaderLib.shadow, was = lib.fragmentShader;
+    const build = () => {
+      const scene = new THREE.Scene(), sun = lights(scene); scene.add(flat(4000, 4000, 0, 0, 0));
+      const blades = new THREE.Mesh(new THREE.BufferGeometry(), Object.assign(lit(), { stencilWrite: true, stencilRef: 1 }));
+      const shade = campusGrounding(scene, { quality: {}, sun, poles: [{ p: [5, 8, 5], w: 1 }], blades }) as Shade & { over: THREE.Mesh };
+      (scene.onBeforeRender as unknown as (...a: unknown[]) => void)(null, scene, new THREE.PerspectiveCamera(), { stencilBuffer: true });
+      return shade;
+    };
+    const good = build();
+    expect([good.mesh.visible, good.over.visible, good.mesh.userData.groundingFits]).toEqual([true, true, true]);
+    try {
+      lib.fragmentShader = was.replace('opacity * ( 1.0 - getShadowMask() )', 'opacity * shadowShare()');
+      const bad = build();
+      expect([bad.mesh.visible, bad.over.visible, bad.mesh.userData.groundingFits]).toEqual([false, false, false]);
+    } finally { lib.fragmentShader = was; }
+  });
   it('multiplies the picture, writes no depth, adds no light and stays out of the audits', () => {
     const scene = new THREE.Scene(), { mesh } = campusGrounding(scene, { sun: lights(scene) }) as Shade;
     const m = mesh.material as THREE.ShadowMaterial;
