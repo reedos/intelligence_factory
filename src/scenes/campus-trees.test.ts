@@ -171,8 +171,8 @@ describe('campus trees by distance from the camera', () => {
     expect(counts(system).near).toBe(4);
     system.setTier(TIERS[2]); system.follow(camera);
     expect(system.fine).toBe(false);
-    // all nine compound trees, wherever the camera is, and the outside tree it stands 200 m from
-    expect(counts(system)).toEqual({ near: 0, mid: 0, cat: 10, far: 2 });
+    // all nine compound trees and none of the three outside, wherever the camera is
+    expect(counts(system)).toEqual({ near: 0, mid: 0, cat: 9, far: 3 });
     camera.position.set(9000, 6, 0); camera.updateMatrixWorld(true); system.follow(camera);
     expect(counts(system)).toEqual({ near: 0, mid: 0, cat: 9, far: 3 });
     system.setTier(TIERS[3]); system.follow(camera); expect(system.fine).toBe(false);
@@ -187,7 +187,7 @@ describe('campus trees by distance from the camera', () => {
     expect(system.sets.some((s: any) => s.level === 'near' || s.level === 'mid')).toBe(false);
     system.setTier(TIERS[0]); system.pack({ x: 0, y: 6, z: 0 });
     expect(system.fine).toBe(false);
-    expect(counts(system)).toEqual({ cat: 4, far: 1 });
+    expect(counts(system)).toEqual({ cat: 3, far: 2 });
   });
   it('stops the wind for reduced motion', () => {
     const still = landscape.campusTrees(new THREE.Scene(), { reduced: true }).add(row(0), { cast: true }).build();

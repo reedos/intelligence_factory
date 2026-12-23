@@ -89,10 +89,10 @@ class Mesh:
         return ob
 
 
-def branch_path(start, direction, length, droop, rng, n=6):
+def branch_path(start, direction, length, droop, rng, n=6, wander=.18):
     pts, p, d = [start], start.copy(), unit(direction)
     for _ in range(n):
-        d = unit(d + v3(rng.uniform(-.18, .18), rng.uniform(-.18, .18), rng.uniform(-.1, .1) - droop * .08))
+        d = unit(d + v3(rng.uniform(-wander, wander), rng.uniform(-wander, wander), rng.uniform(-.1, .1) - droop * .08))
         p = p + d * (length / n)
         pts.append(p.copy())
     return pts
@@ -100,7 +100,9 @@ def branch_path(start, direction, length, droop, rng, n=6):
 
 def skeleton(trunk_h, crown_r, top, mains, spread, up, rng):
     """Trunk, limbs by level, and the clumps: each branch's own twig ends, which carry one mass of leaves."""
-    trunk = branch_path(v3(0, 0, 0), v3(rng.uniform(-.05, .05), rng.uniform(-.05, .05), 1), trunk_h + 1.5, 0, rng, 8)
+    # a trunk wanders less than a limb and rights itself (droop below zero), so no tree leans as if it were falling
+    trunk = branch_path(v3(0, 0, 0), v3(rng.uniform(-.05, .05), rng.uniform(-.05, .05), 1), trunk_h + 1.5, -1.5, rng, 8, .1)
+    print('LEAN degrees', round(math.degrees(math.atan2(math.hypot(trunk[-1][0], trunk[-1][1]), trunk[-1][2])), 1), flush=True)
     limbs, clumps = [], []
 
     def grow(start, d, length, radius, level, clump):
@@ -269,10 +271,10 @@ def build(name, material, trunk_h, crown_r, top, mains, spread, up, seed, lobes)
     m.tube([v3(0, 0, -.3), trunk[4] * v3(.5, .5, 1), centre * v3(.6, .6, .75)], [.4, .26, .14], 4, crng, BARK * .95)
     owner, centres = kmeans(CLOUD, lobes, crng)
     T = np.array(tints) * ATLAS['lum']
-    lobe(m, centre - v3(0, 0, .3), np.percentile(np.abs(CLOUD - centre), 80, axis=0) * .95, T.mean(0) * .86, crng, centre, 6, 4)
+    lobe(m, centre - v3(0, 0, .3), np.percentile(np.abs(CLOUD - centre), 80, axis=0) * 1.02, T.mean(0) * .86, crng, centre, 6, 4)
     for i in range(lobes):
         pts = CLOUD[owner == i]
-        radii = np.maximum(np.percentile(np.abs(pts - centres[i]), 95, axis=0) * 1.05, (1.5, 1.5, 1.3))
+        radii = np.maximum(np.percentile(np.abs(pts - centres[i]), 95, axis=0) * 1.16, (1.7, 1.7, 1.45))
         lobe(m, centres[i], radii, T[owner == i].mean(0) * (.93, 1.02, 1.12)[i % 3], crng, centre)
     objs.append(m.object(f'{name}_L2', material))
     for o in objs: print('TREE', o.name, 'triangles', o['triangles'], 'height', round(max(p[2] for p in CLOUD) + .5, 2), flush=True)
