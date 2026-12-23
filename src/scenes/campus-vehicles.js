@@ -17,7 +17,8 @@
 // meshes are therefore kept whole (the ground shade of campus-grounding.js reads them too) and are skipped in the
 // colour pass only: their instance count is set to zero just before they are drawn there and put back just after,
 // which three.js treats as nothing to draw. The vehicles still shown as the catalog's are drawn by a second mesh of
-// the same geometry and material that holds only those (`far`).
+// the same geometry and material that holds only those (`far`). When none is near, as from the air, the source meshes
+// draw them all themselves and nothing of this file is in the frame.
 import * as THREE from 'three';
 import { TIERS } from '../app/render-quality.js';
 import { hasCampusVehicles, campusVehicleGeometry, VEHICLE_STYLES } from './campus-blender-vehicles.js';
@@ -165,7 +166,8 @@ export function campusVehicles(scene, { quality = {}, parked = null, cars = null
         set.n++;
       }
       for (const set of [...sets, ...fars]) {
-        const shown = fine ? set.n : 0;
+        set.whole = !fine || set.n === set.total;                       // none of them is near: the source mesh draws them itself
+        const shown = set.whole && set.level === 'far' ? 0 : fine ? set.n : 0;
         for (const mesh of set.meshes) {
           mesh.count = shown; mesh.visible = shown > 0;
           if (!shown) continue;
@@ -188,13 +190,13 @@ export function campusVehicles(scene, { quality = {}, parked = null, cars = null
     const meshes = sourcesOf(holder); if (!meshes.length) return null;
     const count = meshes[0].count, matrix = new THREE.InstancedBufferAttribute(new Float32Array(count * 16), 16); matrix.setUsage(THREE.DynamicDrawUsage);
     const tinted = meshes.some(m => m.instanceColor), color = tinted ? new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(1), 3) : null;
-    const set = { level: 'far', matrix, color, n: 0, reach, meshes: meshes.map(src => {
+    const set = { level: 'far', total: count, whole: true, matrix, color, n: 0, reach, meshes: meshes.map(src => {
       const mesh = new THREE.InstancedMesh(src.geometry, src.material, count);
       mesh.instanceMatrix = matrix; if (src.instanceColor) mesh.instanceColor = color;
       mesh.castShadow = false; mesh.receiveShadow = src.receiveShadow; mesh.count = 0; mesh.visible = false; mesh.boundingSphere = new THREE.Sphere();
       mesh.name = `${holder.name || 'Campus traffic'}, beyond the near vehicles`; mesh.userData.flowAuditIgnore = src.userData.flowAuditIgnore; mesh.userData.vehicleLevel = 'far';
       let held = -1;
-      src.onBeforeRender = () => { if (fine) { held = src.count; src.count = 0; } };
+      src.onBeforeRender = () => { if (!set.whole) { held = src.count; src.count = 0; } };
       src.onAfterRender = () => { if (held >= 0) { src.count = held; held = -1; } };
       group.add(mesh); return mesh;
     }) };

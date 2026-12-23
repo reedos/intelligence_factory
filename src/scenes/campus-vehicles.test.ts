@@ -82,8 +82,8 @@ describe('campus vehicles by distance', () => {
     expect([count(system, 'near'), count(system, 'mid'), count(system, 'far')]).toEqual([3, 1, 1]);     // one parked, one moving, the truck; one parked; one parked
     system.pack(new THREE.Vector3(600, 270, 740));
     expect([count(system, 'near'), count(system, 'mid')]).toEqual([0, 0]);
-    expect(count(system, 'far')).toBe(5);
-    expect(system.sets.every((s: any) => s.meshes.every((m: any) => !m.visible))).toBe(true);           // nothing extra is even prepared
+    expect(system.fars.every((s: any) => s.whole)).toBe(true);                                          // today's own meshes draw every one of them
+    expect([...system.sets, ...system.fars].every((s: any) => s.meshes.every((m: any) => !m.visible))).toBe(true);      // and nothing extra is even prepared
   });
   it('changes level only past a margin', () => {
     const { system } = lot({}, [at(0)], [], []), { near, margin } = vehicles.VEHICLE_LOD;
@@ -107,6 +107,7 @@ describe('campus vehicles by distance', () => {
     expect(mesh.count).toBe(2); expect(mesh.castShadow).toBe(true);
     mesh.onBeforeRender(); expect(mesh.count).toBe(0);
     mesh.onAfterRender(); expect(mesh.count).toBe(2);
+    system.pack(eye(900)); mesh.onBeforeRender(); expect(mesh.count).toBe(2); mesh.onAfterRender(); system.pack(eye(0));   // from the air it draws itself
     expect(system.sets.every((s: any) => s.meshes.every((m: any) => !m.castShadow))).toBe(true);
     system.setTier(TIERS[2]);                                                                            // a coarse tier: as before, no copies
     mesh.onBeforeRender(); expect(mesh.count).toBe(2);
