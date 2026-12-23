@@ -7,6 +7,7 @@ import { rbox } from '../fx.js';
 import { panelFinish, HALL_PAD } from './panel-finish.js';
 import { campusTrees } from './campus-landscape.js';
 import { campusLandscapePlan, groundMesh } from './campus-landscape-plan.js';
+import { groundMaterial } from './campus-ground.js';
 
 // A planted ground shape (BED_n, MOUND_n): the Blender module, or the same mesh from the plan's own numbers when the
 // construction library is not loaded.
@@ -22,7 +23,7 @@ function groundGeometry(kind, shape) {
   return nativeGround.get(name);
 }
 
-export function campusMaterials() {
+export function campusMaterials({ mobile = false } = {}) {
   const metal = (color, roughness, metalness) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
   return {
     panel: metal(0x344753, 0.48, 0.45),
@@ -31,7 +32,8 @@ export function campusMaterials() {
     recess: metal(0x182b35, 0.68, 0.15),
     // the pads around the halls: saw-cut joints every 4.5 m (panel-finish.js)
     paving: panelFinish(surfaceDetail(metal(0x66777b, 0.86, 0), { meters: 2, amount: .18, roughness: .16 }), HALL_PAD),
-    planted: metal(0x304e43, 1, 0),
+    // lawns and mounds: mown grass, in world space (campus-ground.js)
+    planted: groundMaterial(metal(0x304e43, 1, 0), { kind: 'lawn', mobile }),
     foliage: metal(0x426f59, 0.96, 0),
     foliageLight: metal(0x6a8770, 0.96, 0),
     roof: metal(0x889b9f, 0.73, 0.12),

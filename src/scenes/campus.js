@@ -7,8 +7,9 @@ import { terrainTexture, clouds, treeMatrices, carBuild, parkedCarBuild, truckBu
 import { campusRoadPlan, addCampusRoads, containsPlan } from './campus-roads.js';
 import { campusMaterials, addCampusArchitecture } from './campus-architecture.js';
 import { campusHorizon, campusLightPools, campusTreeBelt, campusSkyDome, CAMPUS_KEY_LIGHT } from './campus-atmosphere.js';
-import { campusTrees, campusMeadow, campusContactShade } from './campus-landscape.js';
+import { campusTrees, campusContactShade } from './campus-landscape.js';
 import { campusGrounding } from './campus-grounding.js';
+import { campusGround } from './campus-ground.js';
 import { preloadCampusArchitecture, hasCampusArchitecture, addBlenderCampusArchitecture, addBlenderCampusExpansion } from './campus-blender-architecture.js';
 import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people.js';
 import { preloadCampusTrees } from './campus-blender-trees.js';
@@ -67,7 +68,7 @@ export function build({ quality, model }) {
   const flows = [], dataFlows = [], heatFlows = [];
   const moverGroups = [], plumeUpdates = [];
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const architectureMaterials = campusMaterials();
+  const architectureMaterials = campusMaterials({ mobile: quality.mobile });
   const asphalt = surfaceDetail(MAT.asphalt.clone(), { meters: 3.5, amount: .26, roughness: .14 });
   const S = new Builder();         // static, shadowed
   const N = new Builder();         // small parts, no shadow casting
@@ -77,10 +78,8 @@ export function build({ quality, model }) {
   // ---------- ground, roads, pads ----------
   // surrounding terrain: crop-field patchwork under the campus itself, so the graded pad reads
   // as carved out of real farmland rather than floating on a flat dark plate
-  const terrainMat = new THREE.MeshStandardMaterial({ map: terrainTexture(), roughness: 0.97 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), terrainMat);
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  campusMeadow(scene);
+  // The terrain plane and the feathered meadow over the compound, with the grass shader (campus-ground.js).
+  const groundCover = campusGround(scene, { terrainMap: terrainTexture(), mobile: quality.mobile });
   addCampusRoads(scene,roadPlan,asphalt);
 
   // perimeter fence: posts and top rail
@@ -1087,8 +1086,8 @@ export function build({ quality, model }) {
   campusMarks(scene, model, { mptX, mptZ, ehouses: [[-378, -178], [-378, -122]] });
   campusSigns(scene, { halls: hallList, hallX0, hallX1, fibers: [fiberA, fiberB], height: hallH });
   attachFlowRibbons(built, { width: 2.4, glow: 5.8, brightness: 2.65, mobile: quality.mobile });
-  // the leafy trees are for render tiers 0 and 1 (campus-landscape.js)
-  const tierBefore = built.setRenderTier;
-  built.setRenderTier = tier => { tierBefore?.(tier); campusGrove.setTier(tier); };
+  // Render tiers, in a fixed order: the grass blades near a low camera (campus-ground.js), then the leafy trees
+  // (campus-landscape.js). Both are for the two best tiers. Add a new follower to this one function.
+  built.setRenderTier = tier => { groundCover.setRenderTier(tier); campusGrove.setTier(tier); };
   return built;
 }
