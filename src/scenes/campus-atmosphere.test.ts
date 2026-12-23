@@ -311,13 +311,13 @@ describe('the pools of light under the site\u2019s lamps', () => {
     expect([mesh.material.blending, mesh.material.opacity, mesh.material.depthWrite]).toEqual([THREE.AdditiveBlending, 0.4, false]);
     expect(LIGHT_POOLS.opacity).toBe(0.4);
     // a desktop from the air: the same glow, and the second drawing is not drawn at all
-    const desk = new THREE.Scene(), pools = campusLightPools(desk, fixtures);
+    const desk = new THREE.Scene(), pools: any = campusLightPools(desk, fixtures);
     for (const y of [LIGHT_POOLS.air[1], 274, 900]) { at(pools.mesh, y); expect(pools.mesh.material.opacity).toBe(0.4); expect(pools.lit.parent.visible).toBe(false); expect(pools.lit.material.opacity).toBe(0); }
     expect(LIGHT_POOLS.air[1]).toBeLessThan(100);
   });
   it('light the ground\u2019s own colour for a camera near the ground: lit grass stays green, lit asphalt stays asphalt', async () => {
     const { campusLightPools, LIGHT_POOLS } = await import('./campus-atmosphere.js');
-    const scene = new THREE.Scene(), { mesh, lit } = campusLightPools(scene, fixtures), m = lit.material;
+    const scene = new THREE.Scene(), { mesh, lit }: any = campusLightPools(scene, fixtures), m = lit.material;
     expect(lit.name).toBe('Warm light on the ground under site fixtures');
     // the picture times (1 + pool): a multiply that only ever brightens, and writes no depth
     expect([m.blending, m.blendSrc, m.blendDst, m.blendEquation]).toEqual([THREE.CustomBlending, THREE.DstColorFactor, THREE.OneFactor, THREE.AddEquation]);
