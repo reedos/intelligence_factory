@@ -150,7 +150,7 @@ describe('the campus ground (campus-ground.js)', () => {
     expect(s.vertexShader).toContain('transformed = grVert'); expect(s.vertexShader).toContain(`smoothstep(${R.low.toFixed(4)}, ${R.high.toFixed(4)}, cameraPosition.y)`);
     expect(s.fragmentShader).toContain('vGrBlade.x'); expect(s.fragmentShader).toContain('normal = normalize(vNormal);');
     expect(s.uniforms.uGrTerrain.value).toBe(map);
-    expect(b.material.customProgramCacheKey()).toBe('campus-ground-2-blade-full');
+    expect(b.material.customProgramCacheKey()).toBe('campus-ground-3-blade-full');
     // a phone has none, and can still be told a tier
     const phone = G.campusGround(new THREE.Scene(), { terrainMap: map, mobile: true });
     expect(phone.blades).toBeNull(); expect(() => phone.setRenderTier(TIERS[0])).not.toThrow();
@@ -195,6 +195,44 @@ describe('the campus ground (campus-ground.js)', () => {
     expect(compiled(b.material).uniforms.uGrTime).toBe(s.uniforms.uGrTime);
     const phone = G.campusGround(new THREE.Scene(), { terrainMap: new THREE.Texture(), mobile: true });
     expect(() => phone.update(1)).not.toThrow();
+  });
+  it('stands the blades on the lawns and mounds too, short and even, from a map of how high those stand', async () => {
+    const { campusLandscapePlan } = await import('./campus-landscape-plan.js');
+    const plan = campusLandscapePlan(), L = G.lawnHeights(plan), R = G.GROUND.ring;
+    expect(G.lawnHeights(campusLandscapePlan())).toBe(L);                     // one picture per plan, kept
+    expect(L.texel).toBeLessThanOrEqual(1); expect(L.nx).toBeLessThanOrEqual(1024); expect(L.nz).toBeLessThanOrEqual(1024);
+    expect(L.texture.image.width).toBe(L.nx); expect(L.texture.image.height).toBe(L.nz);
+    expect(L.texture.type).toBe(THREE.HalfFloatType); expect(L.texture.generateMipmaps).toBe(false);
+    // read as the card reads it (between four texels): it follows the plan's own surface wherever that is lawn
+    const read = (x: number, z: number) => {
+      const u = (x - L.x0) / L.texel - 0.5, v = (z - L.z0) / L.texel - 0.5, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+      const at = (a: number, b: number) => L.heights[Math.min(L.nz - 1, Math.max(0, b)) * L.nx + Math.min(L.nx - 1, Math.max(0, a))];
+      return (at(i, j) * (1 - fu) + at(i + 1, j) * fu) * (1 - fv) + (at(i, j + 1) * (1 - fu) + at(i + 1, j + 1) * fu) * fv;
+    };
+    let seed = 11, worst = 0, lawn = 0; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let k = 0; k < 40000; k++) {
+      const x = L.x0 + rnd() * L.w, z = L.z0 + rnd() * L.d, h = plan.surface(x, z);
+      if (h < G.GROUND.rim[1]) continue;
+      lawn++; worst = Math.max(worst, Math.abs(read(x, z) - h));
+    }
+    expect(lawn).toBeGreaterThan(2000);
+    expect(worst).toBeLessThan(0.03);            // a blade's root is within 3 cm of the lawn it stands on
+    expect(read(L.x0 + 0.4, L.z0 + 0.4)).toBe(0);                              // and nothing stands where there is no lawn
+    const none = G.lawnHeights(); expect([none.nx, none.nz, none.heights[0]]).toEqual([1, 1, 0]);
+    // the card reads it, stands on whichever is higher, and is short there
+    const g = G.campusGround(new THREE.Scene(), { terrainMap: new THREE.Texture(), lawns: plan });
+    const s = compiled(g.blades.material);
+    expect(s.uniforms.uGrLawn.value).toBe(L.texture);
+    expect(s.uniforms.uGrLawnStep.value).toBe(L.texel);
+    expect(s.vertexShader).toContain('float grLH = textureLod(uGrLawn, grLuv, 0.0).r;');
+    expect(s.vertexShader).toContain('float grY0 = max(0.0800 * grAlpha, grLH);');
+    expect(s.vertexShader).toContain(`${R.lawn.toFixed(4)} * (0.7 + 0.3 * grR1), grLawn)`);
+    expect(R.lawn).toBeLessThan(R.height); expect(R.lawnTip).toBeGreaterThanOrEqual(R.lawn);
+    // and takes the lawn's colour and stripes there, with no bare soil
+    expect(s.fragmentShader).toContain('float gLawn = smoothstep(0.0800, 0.1700, vGrPos.y);');
+    expect(s.fragmentShader).toContain('// mowing stripes');
+    expect(s.fragmentShader).toContain('* (1.0 - gLawn);');
+    expect(compiled(G.groundMaterial(new THREE.MeshStandardMaterial(), { kind: 'meadow' })).fragmentShader).not.toContain('// mowing stripes');
   });
   it('keeps whatever a scene already did before each render', () => {
     const scene = new THREE.Scene(); let calls = 0; scene.onBeforeRender = () => { calls++; };

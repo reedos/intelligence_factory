@@ -11,6 +11,7 @@ import { campusTrees, campusContactShade } from './campus-landscape.js';
 import { campusGrounding } from './campus-grounding.js';
 import { campusGround, groundTiles } from './campus-ground.js';
 import { pavingMaterial, pavingTile } from './campus-paving.js';
+import { campusLandscapePlan } from './campus-landscape-plan.js';
 import { preloadCampusArchitecture, hasCampusArchitecture, addBlenderCampusArchitecture, addBlenderCampusExpansion } from './campus-blender-architecture.js';
 import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people.js';
 import { preloadCampusTrees } from './campus-blender-trees.js';
@@ -87,7 +88,7 @@ export function build({ quality, model }) {
   // surrounding terrain: crop-field patchwork under the campus itself, so the graded pad reads
   // as carved out of real farmland rather than floating on a flat dark plate
   // The terrain plane and the feathered meadow over the compound, with the grass shader (campus-ground.js).
-  const groundCover = campusGround(scene, { terrainMap: terrainTexture(), mobile: quality.mobile });
+  const groundCover = campusGround(scene, { terrainMap: terrainTexture(), mobile: quality.mobile, lawns: quality.mobile ? null : campusLandscapePlan({ S: sZ }) });
   addCampusRoads(scene,roadPlan,asphalt);
 
   // perimeter fence: posts and top rail
