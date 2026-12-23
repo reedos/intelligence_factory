@@ -183,7 +183,9 @@ export function joinPolygons(parts, eps = 1e-4) {
     }
     return null;
   };
-  const list = parts.slice();
+  // a cut can leave the same point twice: once is enough, and a side of no length is no side to join along
+  const once = p => { const o = []; for (let i = 0, n = p.length; i < n; i += 2) if (!same(p, i, p, (i + 2) % n)) o.push(p[i], p[i + 1]); return o; };
+  const list = parts.map(once).filter(p => p.length >= 6);
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const one = joined(list[i], list[j]); if (one) { list[i] = one; list.splice(j, 1); j = i; } }
   return list;
 }

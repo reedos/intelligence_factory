@@ -125,6 +125,16 @@ describe('cutting one flat shape out of another', () => {
     expect(joinPolygons([[0, 0, 4, 0, 4, 4, 0, 4], [4, 0, 8, 0, 8, 2, 4, 2]]).length).toBe(2);        // no whole edge in common
     expect(joinPolygons([[0, 0, 4, 0, 4, 4, 0, 4], [4, 0, 9, 1, 9, 9, 4, 4]]).length).toBe(2);        // together they would turn in
   });
+  it('loses none of a slab when it is cut round a row of painted lines and put back together', () => {
+    let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let k = 0; k < 300; k++) {
+      let parts = [[0, 0, 10, 0, 10, 10], [0, 0, 10, 10, 0, 10]];
+      for (let c = 0; c < 4; c++) { const x = rnd() * 9, z = rnd() * 9, w = .1 + rnd() * .3, d = 2 + rnd() * 4; for (const t of [[x, z, x + w, z, x + w, z + d], [x, z, x + w, z + d, x, z + d]]) parts = parts.flatMap(p => polygonWithout(p, t)); }
+      const total = (list: number[][]) => list.reduce((sum, p) => sum + area(p), 0), joined = joinPolygons(parts);
+      expect(total(joined)).toBeCloseTo(total(parts), 3); expect(joined.length).toBeLessThanOrEqual(parts.length);
+      for (const p of joined) for (let i = 0, n = p.length; i < n; i += 2) { const q = (i + 2) % n, r = (i + 4) % n; expect((p[q] - p[i]) * (p[r + 1] - p[q + 1]) - (p[q + 1] - p[i + 1]) * (p[r] - p[q])).toBeGreaterThan(-1e-3); }   // still convex
+    }
+  });
   it('leaves a shape alone when the other does not reach it', () => {
     expect(polygonWithout(square, [5, 0, 9, 0, 9, 4])).toEqual([square]);
     expect(polygonWithout(square, [4, 0, 8, 0, 8, 4])).toEqual([square]);       // sharing an edge is not overlapping
