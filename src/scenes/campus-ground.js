@@ -17,7 +17,9 @@
 // from the air keeps its tone, and nothing shimmers. The stripes, which are worked out, fade by the pixel's size.
 // Phones get the patches only: two lookups, no relief, no blades.
 // Near a low camera, on a desktop at the two best render tiers, the meadow also grows: a quarter of a million blades
-// that follow the camera (grassBlades below), each the colour of the ground under its root.
+// that follow the camera (grassBlades below), each the colour of the ground under its root. The blades are drawn after
+// every other solid thing and mark their pixels in the stencil, so the shade and soft shadows painted on the ground
+// under people, cars and poles can be painted over the blades too (campus-grounding.js).
 import * as THREE from 'three';
 import { TEX } from '../app/render-quality.js';
 import { hasSiteConstruction, siteConstructionGeometry } from './site-blender-construction.js';
@@ -52,7 +54,8 @@ export const GROUND = {
   // the cap is `capOff`: a bigger campus lays the pads of its further halls on the terrain east of the meadow, their
   // tops at 0.15 (measured 12/22/2026 on every chip generation, 300 MW, 1 GW, 5 GW and the battery and chiller sites).
   ring: { tiles: [9, 26], count: [88000, 160000], ahead: 0.42, height: 0.1, cap: 0.165, capOff: 0.13, width: [0.011, 0.021],
-    low: 7, high: 12, tone: [0.86, 1.2] },
+    low: 7, high: 12, tone: [0.86, 1.2],
+    mark: 1, order: 20 },        // the stencil value a blade's pixel carries; the blades' place among the solid things (last)
 };
 
 const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -334,6 +337,11 @@ export function grassBlades(scene, { terrainMap, picture }) {
   mesh.name = 'Campus grass blades'; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false;
   mesh.raycast = () => {};
   mesh.visible = false;
+  // What is painted on the ground (the shade under people, cars and poles) stops at a blade, which stands in front of
+  // it. So a blade's pixel is marked, and that paint is laid once more on the marked pixels. Last of the solid things:
+  // nothing solid drawn later can then stand on a marked pixel.
+  Object.assign(mat, { stencilWrite: true, stencilRef: R.mark, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+  mesh.renderOrder = R.order;
   // The soft focus and the contact darkening read the ground's depth, not the blades': those passes draw with a
   // material of their own, which would leave every blade a metre-wide triangle at the origin. They hide whatever is
   // marked an overlay (hardware-depth.js) and then render, which runs the hook below; so the mark is on a holder the

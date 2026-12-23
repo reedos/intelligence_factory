@@ -21,6 +21,10 @@
 // show: the map's two or three texels of a person showed as a faint dithered block beside the painted figure. From
 // farther off (the opening view) they cast into it as they always have.
 // Phones get the contact shade alone: their build has no sun shadows for a painted one to agree with.
+// The grass blades near a low camera (campus-ground.js) are solid and stand in front of the ground the pieces are
+// painted on, so the pieces stop at them: a blade inside a shadow stayed as bright as open grass, brighter still in a
+// lamp's pool, and hid the shadow. The blades mark their pixels in the stencil, and the same pieces are drawn once more
+// over those pixels alone with no depth test, so a blade takes exactly the shade of the ground seen past it.
 import { THREE, Builder } from '../kit.js';
 import { parkedCarBuild } from './campus-detail.js';
 
@@ -49,7 +53,7 @@ export function groundSurfaces(scene, { top = 1.2, minArea = 0.01, cell = 8 } = 
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), box = new THREE.Box3();
   scene.updateMatrixWorld(true);
   scene.traverse(o => {
-    if (!o.isMesh || o.isInstancedMesh || o.userData.printed || !o.geometry?.attributes?.position) return;
+    if (!o.isMesh || o.isInstancedMesh || o.geometry?.isInstancedBufferGeometry || o.userData.printed || !o.geometry?.attributes?.position) return;
     for (let q = o; q; q = q.parent) if (!q.visible) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     if (!mats.some(m => m && (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial))) return;
@@ -207,8 +211,8 @@ export function groundingShaders(vertexShader, fragmentShader) {
     fragmentShader: fragmentShader.replace('#include <common>', `#include <common>${FRAGMENT_PARS}`).replace(SHADOW_LINE, FRAGMENT_MAIN),
   };
 }
-function groundingMaterial() {
-  const uniforms = { uFade: { value: new THREE.Vector2(...GROUNDING.fade) }, uSunShare: { value: new THREE.Vector3(.33, .49, .67) }, uContact: { value: new THREE.Vector3(.05, .06, .08) } };
+// `uniforms`: another grounding material's, to draw the same shade with (the pass over the grass blades)
+function groundingMaterial(uniforms = { uFade: { value: new THREE.Vector2(...GROUNDING.fade) }, uSunShare: { value: new THREE.Vector3(.33, .49, .67) }, uContact: { value: new THREE.Vector3(.05, .06, .08) } }) {
   const mat = new THREE.ShadowMaterial({ depthWrite: false, fog: false, toneMapped: false });
   // multiply: the frame keeps (1 - shade) of what is already there, channel by channel
   Object.assign(mat, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
@@ -301,8 +305,9 @@ class Pieces {
 //   parked       Matrix4[] of the parked cars (campus-detail.js parkedCarBuild)
 //   crew         [who, x, z, ry, y] of the standing people, as campus.js places them
 //   poles        the lamps that stand on a pole: { p: [x, y of the lamp, z], w: the fitting's width }
-/** @param {THREE.Scene} scene @param {{ quality?: any, sun?: any, moverGroups?: any[], parked?: any[], crew?: any[], poles?: any[] }} [options] */
-export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], parked = [], crew = [], poles = [] } = {}) {
+//   blades       the grass blades' mesh (campus-ground.js), if this build grows them: it marks its pixels in the stencil
+/** @param {THREE.Scene} scene @param {{ quality?: any, sun?: any, moverGroups?: any[], parked?: any[], crew?: any[], poles?: any[], blades?: any }} [options] */
+export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], parked = [], crew = [], poles = [], blades = null } = {}) {
   const G = GROUNDING, mobile = !!quality.mobile;
   const reach = sun?.isDirectionalLight ? shadowReach(sun) : null, cast = !!reach && !mobile && sun.castShadow;
   const material = groundingMaterial();
@@ -313,6 +318,22 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
   mesh.receiveShadow = cast;                    // the real shadow map masks the painted shadows
   mesh.userData.printed = true;                 // a decal flush on surfaces that already count (stage.js clearance, site geometry)
   mesh.userData.flowAuditIgnore = 'ground shade';
+  // The same pieces once more, on the grass blades' pixels. It is drawn only while the blades are, and only into a
+  // picture that keeps a stencil: without one the test would pass everywhere and the ground would be shaded twice.
+  let over = null;
+  if (blades?.isMesh && blades.material?.stencilWrite) {
+    const again = groundingMaterial(material.userData.grounding);
+    Object.assign(again, { depthTest: false, polygonOffset: false, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: blades.material.stencilRef, stencilWriteMask: 0 });
+    over = new THREE.Mesh(mesh.geometry, again);
+    over.name = 'Ground shade over the grass blades';
+    over.renderOrder = mesh.renderOrder + 0.01; over.frustumCulled = false; over.receiveShadow = cast; over.visible = false;
+    over.userData.printed = true; over.userData.flowAuditIgnore = 'ground shade';
+    const before = scene.onBeforeRender;
+    scene.onBeforeRender = function (renderer, s, camera, target, ...rest) {
+      before.call(this, renderer, s, camera, target, ...rest);   // the blades' own hook comes first: it says whether they are drawn
+      over.visible = blades.visible && !!(target ? target.stencilBuffer : renderer?.getContextAttributes?.()?.stencil);
+    };
+  }
   // people's heights, from the figures placed (people.js names them by asset); 1.8 m for the kit's stand-in
   const figures = new Map(), standing = new Set(crew.map(c => c[0])), people = [];   // people: the meshes of everyone with a painted shadow
   scene.traverse(o => {
@@ -410,7 +431,7 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
     g.setAttribute('aDims', new THREE.Float32BufferAttribute(P.dims, 4));
     g.setIndex(P.index);
     g.attributes.position.setUsage(THREE.DynamicDrawUsage);
-    mesh.geometry.dispose(); mesh.geometry = g;
+    mesh.geometry.dispose(); mesh.geometry = g; if (over) over.geometry = g;
     moving = { start, count: P.count - start };
     mesh.userData.grounding = { pieces: { parked: parked.length, crew: crew.length, poles: poles.length, movers: movers.reduce((n, M) => n + M.slots.length, 0) }, cast, triangles: P.index.length / 3, surfaces: ground?.count ?? 0 };
   }
@@ -444,6 +465,6 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
     lastT = t;
   };
   moverGroups.push({ group: mesh, update });
-  scene.add(mesh);
-  return { mesh, update };
+  scene.add(mesh); if (over) scene.add(over);
+  return { mesh, update, over };
 }

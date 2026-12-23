@@ -930,7 +930,8 @@ export function build({ quality, model }) {
   moverGroups.forEach(m => scene.add(m.group));
   // what stands on the ground gets a shade under it and, people and poles, a soft shadow (campus-grounding.js). Every
   // lamp above 4.5 m stands on a pole; the halls' door lamps hang on the wall. It joins moverGroups to follow them.
-  campusGrounding(scene, { quality, sun, moverGroups, parked: carMx, crew, poles: lampItems.filter(l => l.p[1] > 4.5) });
+  // The grass blades stand in front of that shade: it is told of them, and lays itself over them too.
+  campusGrounding(scene, { quality, sun, moverGroups, parked: carMx, crew, poles: lampItems.filter(l => l.p[1] > 4.5), blades: groundCover.blades });
 
   // vapor plumes off the cooling-tower fans, visible in every layer (not just the heat overlay);
   // a phone skips this heavy, fully-transparent overdraw in favor of the fans and the flow lines alone

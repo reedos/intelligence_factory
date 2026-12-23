@@ -471,7 +471,9 @@ let finishes = [], dofs = [], aos = [];
 function getComposer(i) {
   if (!composers[i]) {
     // multisampled: thin struts, cables and fins stay clean instead of stair-stepping (phones keep the frame rate)
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: mobile ? 0 : tierOf(i).msaa });
+    // a stencil with it: the campus's grass blades mark their pixels there, so the shade painted on the ground under
+    // them can be laid over them as well (campus-grounding.js); no other level uses it
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: mobile ? 0 : tierOf(i).msaa, stencilBuffer: true });
     const b = getScene(i), c = new EffectComposer(renderer, rt);
     c.addPass(new RenderPass(b.scene, camera));
     const L = lookOf(i);

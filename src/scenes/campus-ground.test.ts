@@ -125,6 +125,10 @@ describe('the campus ground (campus-ground.js)', () => {
     expect(b.material.isMeshStandardMaterial).toBe(true); expect(b.material.userData.campusGround.kind).toBe('blade');
     expect(b.receiveShadow).toBe(true); expect(b.castShadow).toBe(false); expect(b.frustumCulled).toBe(false);
     const hits: any[] = []; b.raycast(new THREE.Raycaster(), hits); expect(hits).toEqual([]);
+    // 12/23/2026 (the merge with the grounding package): drawn last of the solid things, each pixel marked in the
+    // stencil, so the shade painted on the ground under people and poles can be laid over the blades too
+    expect([b.material.stencilWrite, b.material.stencilRef, b.material.stencilFunc, b.material.stencilZPass]).toEqual([true, R.mark, THREE.AlwaysStencilFunc, THREE.ReplaceStencilOp]);
+    expect(b.renderOrder).toBeGreaterThan(1);                                // signs and decals on equipment are at 1
     // under the contact shade round the halls (0.17 m) and the paving (0.19 m), so neither needs a mask
     expect(R.cap).toBeLessThan(0.17); expect(R.cap).toBeGreaterThan(G.GROUND.meadow.y);
     expect(R.capOff).toBeLessThan(0.15);                                     // a bigger campus's further pads, off the meadow

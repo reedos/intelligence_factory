@@ -56,6 +56,36 @@ describe('authored Blender campus replaces geometry without changing the enginee
   expect(blades.geometry).toBe(geo);expect(geo.userData.blender).toEqual({asset:'site-construction',module:'PLANE'});expect(geo.index?.count).toBe(3);
   expect(s.userData.blenderCoverage.physicalMeshes).toBe(1);expect(s.userData.blenderCoverage.unconverted).toEqual([]);
  });
+ // 12/23/2026, the merge of the four ground-level packages. The grass blades, the trees and the shade each hook
+ // scene.onBeforeRender, and the blades and the trees each follow the render tier: every one must still run.
+ it('runs every ground-level hook before a render, in a fixed order, and tells the blades and the trees the tier',async()=>{
+  const {TIERS}=await import('../app/render-quality.js');
+  const desk=campus.build({quality:{mobile:false,shadows:true},model:compute(DEFAULT_SCENARIO)}),scene=desk.scene;
+  const blades=scene.getObjectByName('Campus grass blades'),over=scene.getObjectByName('Ground shade over the grass blades'),shade=scene.getObjectByName('Ground contact shade and soft shadows');
+  expect(blades).toBeDefined();expect(over).toBeDefined();expect(shade).toBeDefined();
+  expect(over.material.stencilRef).toBe(blades.material.stencilRef);
+  const leafy=()=>{let n=0;scene.traverse((o:any)=>{if(o.userData.treeLevel==='near')n+=o.count;});return n;};
+  const camera=new THREE.PerspectiveCamera();
+  const render=(x:number,y:number,z:number)=>{camera.position.set(x,y,z);camera.updateMatrixWorld(true);scene.onBeforeRender(null,scene,camera,{stencilBuffer:true});};
+  expect(blades.visible).toBe(false);expect(leafy()).toBe(0);
+  desk.setRenderTier(TIERS[0]);render(128,1.8,212);                       // the shared "trees" camera, on the east lawn
+  // blades shown (ground), leafy trees picked round the camera (trees), then the shade laid over the blades (grounding)
+  expect(blades.visible).toBe(true);expect(leafy()).toBeGreaterThan(0);expect(over.visible).toBe(true);
+  // a coarse tier: no blades, no leafy trees, no second shade
+  desk.setRenderTier(TIERS[2]);render(128,1.8,212);
+  expect(blades.visible).toBe(false);expect(leafy()).toBe(0);expect(over.visible).toBe(false);
+  desk.setRenderTier(TIERS[1]);render(128,1.8,212);
+  expect(blades.visible).toBe(true);expect(leafy()).toBeGreaterThan(0);expect(over.visible).toBe(true);
+  // from the air: no blades, so no second shade; the nearest trees are far off
+  render(599,274,737);
+  expect(blades.visible).toBe(false);expect(over.visible).toBe(false);expect(leafy()).toBe(0);
+  // the shade reads the ground with the grass and the trees in: the meadow at 0.08 m, and no blade or tree as ground
+  desk.update(0,1/60);
+  const pos=shade.geometry.attributes.position,kind=shade.geometry.attributes.aShape,heights=new Set<number>();
+  for(let i=0;i<pos.count;i++)if(kind.getX(i)===1)heights.add(+pos.getY(i).toFixed(3));
+  expect(heights.has(0.095)).toBe(true);                                   // a standing person's shadow on the meadow, 15 mm up
+  expect(over.geometry).toBe(shade.geometry);
+ },30000);
  it('keeps streetlight poles and their clearance outside road and junction paving',()=>{
   const plan=built.scene.userData.campusRoads;
   expect(plan.streetLightPoles.length).toBeGreaterThan(15);

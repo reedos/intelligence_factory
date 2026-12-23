@@ -92,6 +92,17 @@ describe('the ground as built', () => {
   it('leaves out what is not ground: decals, printed and hidden meshes, slopes, undersides, roofs, instanced parts', () => {
     for (const x of [40, 50, 60, 70, 80, 90, 100]) expect(ground.at(x, 0), `x ${x}`).toBeCloseTo(0, 6);
   });
+  // 12/23/2026 (the merge with the ground package): the grass blades are one stood-up triangle drawn a quarter of a
+  // million times by a plain Mesh. As stored it lies flat at the origin, and must not be read as a piece of ground.
+  it('does not take the grass blades for ground', () => {
+    const s = new THREE.Scene(); s.add(flat(50, 50, 0, 0, 0));
+    const blades = new THREE.InstancedBufferGeometry(), plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0.5, 0);
+    for (const k of ['position', 'normal', 'uv']) blades.setAttribute(k, plane.getAttribute(k));
+    blades.setIndex(plane.getIndex()); blades.instanceCount = 3;
+    s.add(new THREE.Mesh(blades, lit()));
+    const read = groundSurfaces(s);
+    expect(read.count).toBe(2); expect(read.at(0, 0)).toBeCloseTo(0, 6);
+  });
   it('lists the surfaces under a box, and says which of them hide nothing', () => {
     const heights = (x0: number, z0: number, x1: number, z1: number) => ground.over(x0, z0, x1, z1).map(s => Math.abs(+s.h.toFixed(2))).sort((a, b) => a - b);
     expect(heights(300, 300, 301, 301)).toEqual([0, 0]);                      // the terrain's two triangles, wherever asked
@@ -233,6 +244,39 @@ describe('what stands on the ground', () => {
       const over = piecesOver(shade.mesh, 2, dir[0] * s, dir[1] * s);
       expect(over.filter(y => Math.abs(y - 0.27 - GROUNDING.lift) < 1e-5).length, `s ${s.toFixed(2)}`).toBe(1);
     }
+  });
+  // 12/23/2026 (the merge with the ground package): the grass blades are solid and stand in front of the ground the
+  // shade is painted on, so the shade stopped at them and a blade in a shadow stayed as bright as open grass. The
+  // blades mark their pixels in the stencil and the same pieces are drawn once more on those pixels.
+  it('lays the same shade over the grass blades, on the pixels they mark and nowhere else', () => {
+    const scene = new THREE.Scene(), sun = lights(scene); scene.add(flat(4000, 4000, 0, 0, 0));
+    let earlier = 0; scene.onBeforeRender = () => { earlier++; };
+    const blades = new THREE.Mesh(new THREE.BufferGeometry(), Object.assign(lit(), { stencilWrite: true, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp })); blades.visible = false;
+    const shade = campusGrounding(scene, { quality: {}, sun, crew: [['nobody', 0, 0, 0, 0]], poles: [{ p: [5, 8, 5], w: 1 }], blades }) as Shade & { over: THREE.Mesh };
+    const over = shade.over, again = over.material as THREE.ShadowMaterial, base = shade.mesh.material as THREE.ShadowMaterial;
+    expect(over.name).toBe('Ground shade over the grass blades'); expect(scene.children).toContain(over);
+    // the same shapes and tones, by the same program
+    expect(again.userData.grounding).toBe(base.userData.grounding); expect(again.customProgramCacheKey()).toBe(base.customProgramCacheKey());
+    expect(again.blending).toBe(THREE.CustomBlending); expect(again.blendDst).toBe(THREE.SrcColorFactor);
+    // on a marked pixel, whatever stands behind it: it asks the stencil and not the depth, and writes neither
+    expect([again.stencilWrite, again.stencilFunc, again.stencilRef, again.stencilWriteMask, again.depthTest, again.depthWrite]).toEqual([true, THREE.EqualStencilFunc, 1, 0, false, false]);
+    expect(base.stencilWrite).toBe(false); expect(base.depthTest).toBe(true);
+    expect(over.renderOrder).toBeGreaterThan(shade.mesh.renderOrder); expect(over.renderOrder).toBeLessThan(1);   // straight after the ground's shade, under the flows
+    expect(over.userData.printed).toBe(true); expect(over.userData.flowAuditIgnore).toBeTruthy();
+    shade.update(0); expect(over.geometry).toBe(shade.mesh.geometry);
+    // drawn while the blades are, and only into a picture that keeps a stencil: without one the test passes everywhere
+    // and the ground would be shaded twice
+    const camera = new THREE.PerspectiveCamera(), hook = scene.onBeforeRender as unknown as (...a: unknown[]) => void;
+    const drawn = (shown: boolean, target: unknown, renderer: unknown = null) => { blades.visible = shown; hook(renderer, scene, camera, target); return over.visible; };
+    expect(over.visible).toBe(false);
+    expect(drawn(true, { stencilBuffer: true })).toBe(true);
+    expect(drawn(false, { stencilBuffer: true })).toBe(false);
+    expect(drawn(true, { stencilBuffer: false })).toBe(false);
+    expect(drawn(true, null, { getContextAttributes: () => ({ stencil: false }) })).toBe(false);
+    expect(drawn(true, null, { getContextAttributes: () => ({ stencil: true }) })).toBe(true);
+    expect(earlier).toBe(5);                                              // what the scene already did before a render still runs
+    // no blades (a phone's build): no second pass
+    expect((site().shade as Shade & { over: unknown }).over).toBeNull();
   });
   it('takes the people out of the sun\'s shadow map while the camera is near enough to see their painted shadows', () => {
     const people = (mobile: boolean) => {
