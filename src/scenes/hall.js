@@ -1513,7 +1513,8 @@ export function build({ quality, model }) {
   for (const [form, placements] of facePrints) printDecals(scene, { texture: faceTexture(form), size: [.438, SWITCH_FORMS[form].h - .002],
     placements, lift: .0002, name: `Switch face print ${form}`, material: { roughness: .6 } });
   // Rack labels and the hall's name over the back-wall pipework (site-signs.js).
-  hallIds(scene, { rackMx, rowZs, rowX0, d: rackD, wall: { p: [-4, 6.98, Z0 + .03] } });
+  // on the baked front the label lies back on the cabinet's top bar; over the painted face's relief it stands clear of it
+  hallIds(scene, { rackMx, rowZs, rowX0, d: rackD, wall: { p: [-4, 6.98, Z0 + .03] }, proud: rackFrontMaps(model.accel.id, quality) ? .017 : .045 });
   if (!air) cduPlates(scene, { cduMx });
   // Nameplates, voltage stencils and hazard signs on the power gear (electrical-marks.js).
   hallMarks(scene, model, { units: blocks.map(b => b.us), lineups: blocks.map(b => ({ k: b.k, x0: slotX.swgr.x0, w: slotX.swgr.w, n: slotX.swgr.n, zFront: b.front })),
