@@ -203,11 +203,11 @@ export function campusSkyDome({ top = '#081a3b', mid = '#254675', horizon = '#9b
         float lift = up + 0.012 * sin(bearing * 3.0 + 1.3) + 0.008 * sin(bearing * 7.0 + 0.4);
         vec2 q = vec2(bearing * 0.477465, lift * 7.0);
         vec2 gx = vec2((d.x * dFdx(d.z) - d.z * dFdx(d.x)) / len2 * 0.477465, dFdx(lift) * 7.0), gy = vec2((d.x * dFdy(d.z) - d.z * dFdy(d.x)) / len2 * 0.477465, dFdy(lift) * 7.0);
-        float n = textureGrad(noise, q + vec2(time * 0.0007, 0.0), gx, gy).r;
+        float n = textureGrad(noise, q + vec2(time * 0.0003, 0.0), gx, gy).r;
         #ifdef SKY_LITE
           n = 0.5 + (n - 0.5) * 0.66;   // one layer spreads wider than two mixed: pulled in, so a phone's sky is no cloudier
         #else
-          n = 0.7 * n + 0.3 * textureGrad(noise, q * vec2(2.333333, 1.9) + vec2(0.37 - time * 0.0011, 0.11), gx * vec2(2.333333, 1.9), gy * vec2(2.333333, 1.9)).r;
+          n = 0.7 * n + 0.3 * textureGrad(noise, q * vec2(2.333333, 1.9) + vec2(0.37 - time * 0.0005, 0.11), gx * vec2(2.333333, 1.9), gy * vec2(2.333333, 1.9)).r;
         #endif
         float cover = smoothstep(0.56, 0.8, n) * smoothstep(0.012, 0.05, up) * (1.0 - smoothstep(0.22, 0.5, up));
         vec3 cloud = mix(cloudShade, cloudLit, wide);
@@ -227,7 +227,8 @@ export function campusSkyDome({ top = '#081a3b', mid = '#254675', horizon = '#9b
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 16), mat);
   m.name = 'Campus sky'; m.renderOrder = -1; m.frustumCulled = false;
-  // the cloud's slow drift; the caller leaves it alone under reduced motion, and the sky holds still
+  // the cloud's slow drift (about a pixel a second on a desktop screen, the two layers against each other); the
+  // caller leaves it alone under reduced motion, and the sky holds still
   m.userData.drift = t => { mat.uniforms.time.value = t; };
   return m;
 }
