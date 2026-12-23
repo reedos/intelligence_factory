@@ -144,12 +144,17 @@ export function build({ quality, model }) {
   // Relit 12/22/2026 with the same eight lights (LIGHT below). The fittings carry more: the rear fixtures five and four
   // times what they gave, the two aisle rails twelve times, hung at the strip lamps' height over the lamps' whole run.
   // The hemisphere and the key went up as well (0.67 and 1.65 before), since over half of the opening frame is the dark
-  // stage and the hall has to carry the frame's brightness. The key stops at 2.0: above that the polished pipes on the
-  // back wall bloom to white. The fill stays at 0.48: it stands low in the south-east, and more of it is a white glare
-  // on the containment's glazed roof for any camera that looks its way (the rack uplinks' view). What the hemisphere
-  // cannot know, that an aisle between two rows gets less of the room's light than open floor, the floor's own light
-  // map supplies (hall-floor.js).
-  const LIGHT = { hemisphere: 1.2, key: 2.0, fill: 0.48, edge: 0.5, rearHall: 16, rearRoom: 14, rail: 26 };
+  // stage and the hall has to carry the frame's brightness. The key stops at 1.8. Above 2.0 the polished pipes on the
+  // back wall bloom to white from the opening view, and a camera that looks back toward the key (from the back wall,
+  // over the rows) sees its highlight on every polished pipe: the DGX H100 hall has the most pipe overhead, and from
+  // there it had six times the blown pixels of before the relight with the key at 2.0. The key's direction is what
+  // makes that (below), so 1.8 only eases it. The edge light went down from 0.5 to 0.32: the white cabinet roofs now
+  // sit close under white, and its glint on them, seen from the front-left over the DGX H100 rows, had grown from a
+  // thin streak to a blown patch 25 times the size. The fill stays at 0.48: it stands low in the south-east, and more
+  // of it is a white glare on the containment's glazed roof for any camera that looks its way (the rack uplinks'
+  // view). What the hemisphere cannot know, that an aisle between two rows gets less of the room's light than open
+  // floor, the floor's own light map supplies (hall-floor.js).
+  const LIGHT = { hemisphere: 1.2, key: 1.8, fill: 0.48, edge: 0.32, rearHall: 16, rearRoom: 14, rail: 26 };
   scene.add(new THREE.HemisphereLight(0xaabed1, 0x20262b, LIGHT.hemisphere));
   const key = new THREE.DirectionalLight(0xe4edff, LIGHT.key);
   // The key comes in more across the rows and a little lower than it did (it stood at -40, 60, 45): a row's shadow now
