@@ -212,10 +212,10 @@ describe('what stands on the ground', () => {
   }
   it('gives every person, car, truck and pole one shade, and people and poles a shadow', () => {
     const { shade, moverGroups } = site();
-    expect(moverGroups.at(-1)!.group).toBe(shade.mesh);                   // it moves after the movers it follows
+    expect(moverGroups.at(-1)!.group).toBe(shade.mesh.parent);                   // it moves after the movers it follows
     shade.update(0);
     const n = numbers(shade.mesh);
-    expect(n.pieces).toEqual({ parked: 1, crew: 1, poles: 1, movers: 4 });
+    expect(n.pieces).toEqual({ parked: 1, crew: 1, poles: 1, movers: 4, feet: 0 });
     expect(n.cast).toBe(true);
     expect(n.surfaces).toBe(6);
     expect(n.cast).toBe(true);
@@ -277,8 +277,13 @@ describe('what stands on the ground', () => {
     expect(again.userData.grounding).toBe(base.userData.grounding); expect(again.customProgramCacheKey()).toBe(base.customProgramCacheKey());
     expect(again.blending).toBe(THREE.CustomBlending); expect(again.blendDst).toBe(THREE.SrcColorFactor);
     // on a marked pixel, and writes neither the stencil nor the depth
-    expect([again.stencilWrite, again.stencilFunc, again.stencilRef, again.stencilWriteMask, again.depthWrite]).toEqual([true, THREE.EqualStencilFunc, 1, 0, false]);
-    expect(base.stencilWrite).toBe(false); expect(base.depthTest).toBe(true);
+    expect([again.stencilWrite, again.stencilFunc, again.stencilRef, again.depthWrite]).toEqual([true, THREE.EqualStencilFunc, 1, false]);
+    expect(base.depthTest).toBe(true);
+    // 12/23/2026 (the second round): both turn one bit of the stencil and pass only where it is not turned yet, so a
+    // pixel takes the shade once however many pieces lie on it. The blades' own bit is asked for and never changed.
+    expect([base.stencilWrite, base.stencilFunc, base.stencilRef, base.stencilFuncMask]).toEqual([true, THREE.EqualStencilFunc, 0, 2]);
+    expect(again.stencilFuncMask).toBe(1 | 2);
+    for (const m of [base, again]) expect([m.stencilZPass, m.stencilWriteMask, m.stencilZFail, m.stencilFail]).toEqual([THREE.InvertStencilOp, 2, THREE.KeepStencilOp, THREE.KeepStencilOp]);
     // Each piece once on a blade's pixel: the first drawing takes it where the piece is in front of the blade (its foot),
     // this one where it is behind, by the opposite depth test at the same offset. With no depth test here the feet of
     // the blades inside a pole's shadow were shaded twice and showed as dark specks (the merge's kerb picture).
@@ -310,19 +315,19 @@ describe('what stands on the ground', () => {
       scene.add(standing, other);
       const walkers = movers([0.5, 1.8, 0.4], [[-30, 0.27, 20]]), cars = movers([4.4, 1.6, 2.1], [[-60, 0.28, 0]]);
       for (const m of [walkers, cars]) (m.group.children[0] as THREE.Mesh).castShadow = true;
-      const { mesh } = campusGrounding(scene, { quality: { mobile }, sun, moverGroups: [cars, walkers], crew: [['SITE_STAND', 0, 0, 0, 0]] }) as Shade;
+      campusGrounding(scene, { quality: { mobile }, sun, moverGroups: [cars, walkers], crew: [['SITE_STAND', 0, 0, 0, 0]] });
       const camera = new THREE.PerspectiveCamera(), renderer = { shadowMap: { needsUpdate: false } };
       return (x: number, y: number, z: number) => {
         camera.position.set(x, y, z); camera.updateMatrixWorld(); renderer.shadowMap.needsUpdate = false;
-        (mesh.onBeforeRender as unknown as (...a: unknown[]) => void)(renderer, scene, camera);
+        (scene.onBeforeRender as unknown as (...a: unknown[]) => void)(renderer, scene, camera, {});
         return [[standing, walkers.group.children[0], cars.group.children[0], other].map(o => o.castShadow), renderer.shadowMap.needsUpdate];
       };
     };
     const desktop = people(false);
     expect(desktop(600, 274, 737)).toEqual([[true, true, true, true], false]);       // the opening view: as it always was
-    expect(desktop(5, 1.8, 5)).toEqual([[false, false, true, true], true]);           // standing beside them: the map is drawn again without them
-    expect(desktop(6, 1.8, 5)).toEqual([[false, false, true, true], false]);
-    expect(desktop(-30 + GROUNDING.fade[1] - 40, 2, 20)).toEqual([[false, false, true, true], false]);   // far from the crew, near a walker
+    expect(desktop(5, 1.8, 5)).toEqual([[false, false, false, true], true]);          // standing beside them: the map is drawn again without them, nor the car
+    expect(desktop(6, 1.8, 5)).toEqual([[false, false, false, true], false]);
+    expect(desktop(-30 + GROUNDING.fade[1] - 40, 2, 20)).toEqual([[false, false, true, true], true]);    // far from the crew, near a walker; the car is past where its painted shadow is whole
     expect(desktop(600, 274, 737)).toEqual([[true, true, true, true], true]);
     const phone = people(true);
     expect(phone(5, 1.8, 5)).toEqual([[true, true, true, true], false]);              // no painted shadows there, nothing to stand in for
@@ -354,7 +359,8 @@ describe('what stands on the ground', () => {
     const n = numbers(shade.mesh);
     expect(n.cast).toBe(false);
     expect(n.triangles).toBe(7 * 2);
-    expect(vertices(shade.mesh, 1).length + vertices(shade.mesh, 2).length).toBe(0);
+    expect(vertices(shade.mesh, 1).length + vertices(shade.mesh, 2).length + vertices(shade.mesh, 3).length).toBe(0);
+    expect((shade.mesh.material as THREE.Material).stencilWrite).toBe(false);   // a phone's picture keeps no stencil
     expect(shade.mesh.receiveShadow).toBe(false);
   });
   it('is drawn only near the camera: gone well short of the opening view', () => {
