@@ -29,7 +29,7 @@ describe('the hall floor\'s light map (hall-floor.js)', () => {
   it('pools the light under a lit fitting, less under a dimmed one, none far from any', () => {
     const lit = at(map, -3, 0).pool, dim = at(map, 0, 0).pool, far = at(map, 9, 6).pool;
     expect(lit).toBeGreaterThan(0.6); expect(lit).toBeLessThanOrEqual(POOL_RANGE);
-    expect(dim).toBeLessThan(lit); expect(dim).toBeGreaterThan(0.2);            // the dimmed fitting, and its neighbours' spill
+    expect(dim).toBeLessThan(lit); expect(dim).toBeGreaterThan(0.2);            // the dimmed fitting, and its neighbors' spill
     expect(far).toBe(0);
   });
   it('keeps the lamps\' light out from behind a row of cabinets', () => {

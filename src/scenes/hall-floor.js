@@ -29,10 +29,10 @@ import * as THREE from 'three';
 export const FLOOR = Object.freeze({
   tile: 0.6,                    // m
   joint: 0.005,                 // m (the Unreal build's joint is 4.2 mm)
-  jointTone: 0.42,              // the colour's factor in a joint
+  jointTone: 0.42,              // the color's factor in a joint
   tone: 0.04, sheen: 0.035,     // each tile: how far its tone and its roughness step either way
   tilt: 0.003,                  // and how far it lies out of level (radians)
-  color: 0x86888a,              // the tiles: a neutral pale grey
+  color: 0x86888a,              // the tiles: a neutral pale gray
   roughness: 0.2, metalness: 0,
   plain: { color: 0x343e49, roughness: 0.3, metalness: 0.2 },   // the power room's slab, as it was
   pool: [0.86, 0.93, 1.0],      // the lamps' light on the floor (linear, a cool white) ...
@@ -53,7 +53,7 @@ const lin = hex => { const c = new THREE.Color(hex); return [c.r, c.g, c.b].map(
 
 // ---------- the light map ----------
 // Pure numbers, no canvas: it builds wherever the hall does (the tests build the hall with a stub document).
-//   rect      [x0, z0, x1, z1] of the slab, metres
+//   rect      [x0, z0, x1, z1] of the slab, meters
 //   size      [w, h] texels (x along w)
 //   lampY, floorY
 //   lamps     [{ x, z, len, pool }]: strip fittings along x
@@ -75,7 +75,7 @@ const boxBlur = (src, dst, n, stride, lines, lineStride, r, edge) => {
     }
   }
 };
-// a soft spread of radius r metres either way (two box passes each way: a tent), the slab's edge counted as `edge`
+// a soft spread of radius r meters either way (two box passes each way: a tent), the slab's edge counted as `edge`
 function spread(src, W, H, sx, sz, r, edge, tmp, out) {
   const rx = Math.max(1, Math.round(r / sx)), rz = Math.max(1, Math.round(r / sz));
   boxBlur(src, tmp, W, 1, H, W, rx, edge); boxBlur(tmp, out, W, 1, H, W, rx, edge);
@@ -84,7 +84,7 @@ function spread(src, W, H, sx, sz, r, edge, tmp, out) {
 }
 export function floorLightMap({ rect, size = [512, 512], lampY, floorY, lamps = [], blockers = [], feet = [], pods = [], finish = FLOOR }) {
   const [x0, z0, x1, z1] = rect, [W, H] = size, sx = (x1 - x0) / W, sz = (z1 - z0) / H;
-  // the lamps' light, on a coarser grid of its own (it changes over metres), then laid into the map
+  // the lamps' light, on a coarser grid of its own (it changes over meters), then laid into the map
   const CW = 128, CH = 128, cx = (x1 - x0) / CW, cz = (z1 - z0) / CH, coarse = new Float32Array(CW * CH);
   const h = lampY - floorY, h2 = h * h, REACH = 7.5, PARTS = 3;
   for (const lamp of lamps) {

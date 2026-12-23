@@ -165,7 +165,7 @@ export function build({ quality, model }) {
 
   const flows = [], dataFlows = [], heatFlows = [];
   const S = new Builder(), N = new Builder();
-  // One glowing material for each colour and strength (12/22/2026). kit.js's glowMat makes a new one on every call and
+  // One glowing material for each color and strength (12/22/2026). kit.js's glowMat makes a new one on every call and
   // the builders merge by material, so each status light was a mesh of its own: 36 of them, drawn in three passes a
   // frame. Nothing changes one of these after it is made (the layers switch groups, not materials).
   const glows = new Map();
@@ -175,8 +175,8 @@ export function build({ quality, model }) {
   // gets { p, inside, fine }: the camera's position, whether it stands inside the hall's footprint, and whether the
   // frame rate affords fine detail (render tiers 0 to 2; phones start below them).
   const viewWatch = [], viewState = { p: null, inside: false, fine: !quality.mobile };
-  // the overlays' shares at eye level (set at the end of build): full effect below `full` metres of camera height, none
-  // from `none` up, and none within `edge` metres of the walls' line, so walking in does not step
+  // the overlays' shares at eye level (set at the end of build): full effect below `full` meters of camera height, none
+  // from `none` up, and none within `edge` meters of the walls' line, so walking in does not step
   const EYE = { full: 2.5, none: 2.9, edge: 1.5, floorGlow: 0.4, pulse: 0.5, dash: [0.5, 0.6], halo: [0.3, 0.6] };   // [opacity, width]
   const X0 = -35, X1 = 25, Z0 = -18, Z1 = 18, WALL_H = 7.5, PART = -12;
 
@@ -1421,11 +1421,10 @@ export function build({ quality, model }) {
       pods: [0, 1, 2].map(p => [rowX0, rowZs[p * 2] + half, rowX1, rowZs[p * 2 + 1] - half]) });
   }
 
-  // The polished floor's reflection, a hair above the slab, desktop only: by the angle and tile by tile on the data
-  // hall's tiles, even over the power room's slab as it was (hall-floor.js tileMirror)
-  // The floor's mirror, with the tiles (hall-floor.js tileMirror): on the tiles it reflects by the angle and not in a
-  // joint; the power room's side as before. It leaves out the layers' own graphics (the route lines, the pulses, the
-  // power glow, the data layer's labels), which a polished floor showed as coloured smears; the hardware stays.
+  // The floor's mirror, a hair above the slab, desktop only (hall-floor.js tileMirror): on the data hall's tiles it
+  // reflects by the angle, tile by tile and not in a joint; over the power room's slab it is as it was. It leaves out
+  // the layers' own graphics (the route lines, the pulses, the power glow, the data layer's labels), which a polished
+  // floor showed as colored smears; the hardware stays.
   if (quality.reflections) scene.add(tileMirror(floorMirror(X1 - X0 - 1, Z1 - Z0 - 1, { x: (X0 + X1) / 2, y: 0.155, z: 0, res: 0.4, strength: 0.16, blur: 0.56, tint: '#9aaaba' }), { part: PART,
     without: () => [built.flowRibbons?.root, built.powerGlow?.mesh, ...par.children.filter(o => o.isSprite), ...[flows, dataFlows, heatFlows].flat().map(f => f.group)] }));
 
@@ -1647,7 +1646,7 @@ export function build({ quality, model }) {
   // Overlays at eye level (12/22/2026). The power layer's floor glow, the pulses and the route lines are tuned for the
   // overview, where they are the explanation. To a camera standing in an aisle they filled the frame: an orange band
   // along every row's foot, a wall of lime lines where the far racks' routes close up (a line keeps its width on
-  // screen however far off it is), pulses the bloom swelled. So below EYE.full metres inside the hall each is held to
+  // screen however far off it is), pulses the bloom swelled. So below EYE.full meters inside the hall each is held to
   // a share of its strength, and has all of it again by EYE.none; outside the hall and from above nothing changes.
   // Routes, counts and places are not touched: only how bright a pulse is and how wide and solid a line is drawn.
   {
