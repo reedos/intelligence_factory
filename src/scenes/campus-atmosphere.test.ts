@@ -159,13 +159,34 @@ describe('the campus sky', () => {
     const sky = campusSkyDome(), u = sky.material.uniforms;
     expect(u.top.value.getHexString()).toBe('081a3b'); expect(u.mid.value.getHexString()).toBe('254675'); expect(u.hor.value.getHexString()).toBe('9b807a');
     // the gradient's rule is the shared sky's (kit.js): horizon to mid by 0.18, mid to top by 0.7
-    expect(sky.material.fragmentShader).toContain('mix(hor, mid, smoothstep(0.0, 0.18, up))');
-    expect(sky.material.fragmentShader).toContain('mix(c, top, smoothstep(0.18, 0.7, up))');
+    expect(sky.material.fragmentShader).toContain('mix(hor, mid, smoothstep(0.0, 0.18, g))');
+    expect(sky.material.fragmentShader).toContain('mix(c, top, smoothstep(0.18, 0.7, g))');
     const [x, , z] = CAMPUS_KEY_LIGHT, l = Math.hypot(x, z);
     expect(u.sun.value.x).toBeCloseTo(x / l, 6); expect(u.sun.value.y).toBeCloseTo(z / l, 6);
     expect(u.sun.value.x).toBeLessThan(0); expect(u.sun.value.y).toBeGreaterThan(0);   // toward -x and +z
     // warm: more red than blue
     expect(u.glow.value.r).toBeGreaterThan(u.glow.value.b * 3);
+  });
+  it('climbs its gradient with the camera, as the old dome on the ground did, so the opening view keeps its tone', () => {
+    // The old dome stood at the origin: a level sight line from a camera y meters up met it at height y, where the
+    // gradient was y / radius of the way up. The new one is painted by view direction, so it adds that share itself.
+    const sky = campusSkyDome({ radius: 5000 }), f = sky.material.fragmentShader;
+    expect(sky.material.uniforms.domeR.value).toBe(5000);
+    expect(campusSkyDome({ radius: 9000 }).material.uniforms.domeR.value).toBe(9000);
+    expect(f).toContain('float g = up + clamp(cameraPosition.y / domeR, 0.0, 0.3)');
+    // only the gradient climbs: the glow, the cloud and the stars stay tied to the real horizon
+    expect(f).toContain('exp(-up * 12.0)'); expect(f).toContain('exp(-up * 18.0)');
+    expect(f).toContain('smoothstep(0.012, 0.05, up)');
+  });
+  it('keeps the glow a low accent, not a wash over the sky', () => {
+    // With a wide wash of .26 falling off at exp(-7.5 up) the whole western sky went pink and the opening view
+    // changed tone (12/22/2026). Six degrees up (up = 0.1) the wash now adds under 5 percent of the glow color.
+    const u = campusSkyDome().material.uniforms;
+    expect(u.glowK.value.x).toBeLessThanOrEqual(.14);
+    expect(u.glowK.value.x * Math.exp(-.1 * 12)).toBeLessThan(.05);
+    expect(u.glowK.value.y).toBeGreaterThan(u.glowK.value.x);   // the core, close to the light's bearing, leads
+    // the lit cloud is a muted rose, not a saturated salmon: its red is under two and a half times its blue
+    expect(u.cloudLit.value.r).toBeLessThan(u.cloudLit.value.b * 2.5);
   });
   it('never reaches the campus look\'s bloom threshold', () => {
     const u = campusSkyDome().material.uniforms;
@@ -226,6 +247,51 @@ describe('the campus sky', () => {
   });
 });
 
+describe('the far ground beyond the last ridge is lost in the haze of the sky', () => {
+  const build = (opts: any = {}) => { const scene = new THREE.Scene(), sky = campusSkyDome({ mobile: !!opts.mobile }); const mesh = campusHorizon(scene, { reach: 0, sky, ...opts }); return { scene, sky, mesh, veil: mesh.userData.veil }; };
+  it('lays one flat sheet in the paint of the sky from behind the last crest to the square edge of the ground', () => {
+    for (const mobile of [false, true]) {
+      const { scene, sky, mesh, veil } = build({ mobile }), plan = mesh.userData.horizon, p = veil.geometry.attributes.position;
+      expect(scene.getObjectByName('Far ground lost in haze')).toBe(veil);
+      expect(scene.children).toHaveLength(2);                       // the ridges and the sheet: one draw each
+      expect(veil.geometry.index.count / 3).toBe(192);
+      const far = plan.ridges[plan.ridges.length - 1]; let near = Infinity, reachX = 0, reachZ = 0;
+      for (let i = 0; i < p.count; i++) {
+        expect(p.getY(i)).toBe(3);                                  // clear of the ground plane at y 0 and of the roads on it
+        near = Math.min(near, Math.hypot(p.getX(i), p.getZ(i))); reachX = Math.max(reachX, Math.abs(p.getX(i))); reachZ = Math.max(reachZ, Math.abs(p.getZ(i)));
+      }
+      // it starts behind the farthest crest (never in front of a ridge) and inside that ridge's back slope
+      expect(near).toBeGreaterThan(plan.radius + far.crest + far.wander);
+      expect(near).toBeLessThan(plan.radius + far.back);
+      // it ends at the ground's edge (campus.js: a 9,000 m square): no wider, so the level's width is unchanged
+      expect(reachX).toBeCloseTo(4500, 3); expect(reachZ).toBeCloseTo(4500, 3);
+      // the four corners of the ground are covered
+      const corners = new Set<string>(); for (let i = 0; i < p.count; i++) if (Math.abs(Math.abs(p.getX(i)) - 4500) < .01 && Math.abs(Math.abs(p.getZ(i)) - 4500) < .01) corners.add(`${Math.sign(p.getX(i))},${Math.sign(p.getZ(i))}`);
+      expect(corners.size).toBe(4);
+      // the sky's shader and the sky's own uniform values, read by the direction from the camera to the surface
+      const m = veil.material, s = sky.material;
+      expect(m.fragmentShader).toBe(s.fragmentShader);
+      for (const k of Object.keys(s.uniforms)) expect(m.uniforms[k], k).toBe(s.uniforms[k]);
+      expect(!!m.defines.SKY_LITE).toBe(mobile);
+      expect(m.vertexShader).toContain('w.xyz - cameraPosition');
+      expect(m.fog).toBe(false); expect(m.depthWrite).toBe(true); expect(m.side).toBe(THREE.DoubleSide);
+      // it wins the depth test against the ground just under it at any distance
+      expect(m.polygonOffset).toBe(true); expect(m.polygonOffsetUnits).toBeLessThan(0);
+      // a decal on the ground: the clearance map and the provenance pass leave it out, and it casts no shadow
+      expect(veil.userData.printed).toBe(true); expect(veil.castShadow).toBe(false);
+      expect(m.isMeshStandardMaterial).toBeFalsy();
+    }
+  });
+  it('is left out where the ridges stand beyond the square of the ground, and when no sky is given', () => {
+    expect(build({ reach: 6000 }).veil).toBeUndefined();            // ring radius 7,800: nothing of the square lies beyond it
+    const scene = new THREE.Scene(); expect(campusHorizon(scene, { reach: 0 }).userData.veil).toBeUndefined();
+    expect(scene.children).toHaveLength(1);
+    // on a ring that crosses the square only the corners are covered, and nothing reaches past the square or the ridges' own outer edge
+    const { veil, mesh } = build({ reach: 2600 }), p = veil.geometry.attributes.position, edge = mesh.userData.horizon.outer;
+    for (let i = 0; i < p.count; i++) { expect(Math.abs(p.getX(i))).toBeLessThanOrEqual(edge); expect(Math.abs(p.getZ(i))).toBeLessThanOrEqual(edge); }
+  });
+});
+
 describe('the campus builds its sky and horizon', () => {
   const cases = () => [
     ['default', compute(DEFAULT_SCENARIO)],
@@ -238,6 +304,10 @@ describe('the campus builds its sky and horizon', () => {
       expect(sky.geometry.type, name).toBe('SphereGeometry');
       expect(!!sky.material.defines.SKY_LITE).toBe(mobile);
       expect(hills.material.isMeshBasicMaterial).toBe(true);
+      // the sheet over the far ground is in the scene wherever the ground's square reaches past the last ridge
+      const veil = scene.getObjectByName('Far ground lost in haze');
+      expect(veil, name).toBe(hills.userData.veil);
+      if (veil) expect(veil.material.uniforms.land).toBe(sky.material.uniforms.land);
       // the opening camera is inside the sky's radius and its far plane reaches past the farthest ridge
       const camera = new THREE.Vector3().fromArray(b.camera.pos);
       expect(camera.length(), name).toBeLessThan(sky.geometry.parameters.radius);

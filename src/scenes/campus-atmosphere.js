@@ -73,7 +73,7 @@ export function campusHorizonPlan({ reach = 0, mobile = false } = {}) {
     corridor: { x: -1, z: -150 / (radius - 550), half: 70 },
   };
 }
-export function campusHorizon(scene, { reach, mobile = false, sun = CAMPUS_KEY_LIGHT }) {
+export function campusHorizon(scene, { reach, mobile = false, sun = CAMPUS_KEY_LIGHT, sky = null, ground = 4500 }) {
   const plan = campusHorizonPlan({ reach, mobile }), { radius, k } = plan;
   const vertices = [], colors = [], indices = [];
   const hazeCool = new THREE.Color(0x66688a), hazeWarm = new THREE.Color(0x957a80), c = new THREE.Color(), hz = new THREE.Color();
@@ -130,6 +130,27 @@ export function campusHorizon(scene, { reach, mobile = false, sun = CAMPUS_KEY_L
   geo.setIndex(indices);
   const hills = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }));
   hills.name = 'Illustrative distant ridgeline'; hills.userData.horizon = plan; scene.add(hills);
+  // Past the last ridge the ground runs on to its square edge (campus.js: 9 km across, half of it is `ground`). A
+  // camera high enough to see over the ridges saw that far corner, fogged dark, as a sliver or a wedge standing on
+  // the pale hills: the phone's opening view is one. A flat sheet in the sky's own paint lies over it, so beyond the
+  // last ridge the land is lost in the same haze the sky has below the horizon. It stays inside the ground's
+  // square (a wider thing would change what the stage counts as the level's width) and is marked as a decal on the
+  // ground, so the camera's clearance map leaves it out as it does the ground.
+  if (sky?.userData.paint) {
+    const far = plan.ridges[plan.ridges.length - 1], r0 = radius + far.crest + far.wander + 30, N = 96, at = [], faces = [];
+    let cover = 0;
+    for (let i = 0; i <= N; i++) {
+      const a = i / N * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), r1 = Math.max(r0, ground / Math.max(Math.abs(x), Math.abs(z)));
+      at.push(x * r0, 3, z * r0, x * r1, 3, z * r1); cover = Math.max(cover, r1 - r0);
+      if (i < N) faces.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
+    }
+    if (cover > 1) {
+      const sheet = new THREE.BufferGeometry();
+      sheet.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); sheet.setIndex(faces);
+      const veil = new THREE.Mesh(sheet, sky.userData.paint());
+      veil.name = 'Far ground lost in haze'; veil.userData.printed = true; scene.add(veil); hills.userData.veil = veil;
+    }
+  }
   return hills;
 }
 
@@ -173,15 +194,15 @@ export function campusSkyDome({ top = '#081a3b', mid = '#254675', horizon = '#9b
     uniforms: {
       top: { value: new THREE.Color(top) }, mid: { value: new THREE.Color(mid) }, hor: { value: new THREE.Color(horizon) },
       glow: { value: new THREE.Color('#ff9a5c') }, haze: { value: new THREE.Color(0x66688a) }, land: { value: new THREE.Color(fog) },
-      cloudLit: { value: new THREE.Color('#e39d88') }, cloudShade: { value: new THREE.Color('#6a6788') },
+      cloudLit: { value: new THREE.Color('#c9988f') }, cloudShade: { value: new THREE.Color('#6a6788') },
       // the glow's wide wash and its core, as shares of the glow color
-      sun: { value: sunXZ }, glowK: { value: new THREE.Vector2(.26, .42) },
-      time: { value: 0 }, noise: { value: skyNoise() },
+      sun: { value: sunXZ }, glowK: { value: new THREE.Vector2(.12, .36) },
+      time: { value: 0 }, noise: { value: skyNoise() }, domeR: { value: radius },
     },
     // the dome is drawn round the camera wherever its mesh stands, so the camera can never fly out of it
     vertexShader: 'varying vec3 vDir; void main(){ vDir = mat3(modelMatrix) * position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * vDir, 1.0); }',
     fragmentShader: `
-      uniform vec3 top, mid, hor, glow, haze, land, cloudLit, cloudShade; uniform vec2 sun, glowK; uniform float time; uniform sampler2D noise;
+      uniform vec3 top, mid, hor, glow, haze, land, cloudLit, cloudShade; uniform vec2 sun, glowK; uniform float time, domeR; uniform sampler2D noise;
       varying vec3 vDir;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main(){
@@ -189,10 +210,14 @@ export function campusSkyDome({ top = '#081a3b', mid = '#254675', horizon = '#9b
         // angle of a zero vector): one undefined pixel in the sky would spread through the bloom and black the frame.
         vec3 d = normalize(vDir); float h = d.y, up = max(h, 0.0), len2 = max(dot(d.xz, d.xz), 1e-6);
         float toward = clamp(0.5 + 0.5 * dot(d.xz, sun) * inversesqrt(len2), 0.0, 1.0);   // 1 looking at the light's side, 0 away from it
-        vec3 c = mix(hor, mid, smoothstep(0.0, 0.18, up)); c = mix(c, top, smoothstep(0.18, 0.7, up));
-        // the light's side: a wide warm wash and a tighter core, both hugging the horizon
+        // The gradient climbs with the camera, as it did on the old dome, which stood on the ground: from the opening
+        // view (274 m up) the band above the ridges is already on its way to blue. Left out, that view turns pink.
+        float g = up + clamp(cameraPosition.y / domeR, 0.0, 0.3);
+        vec3 c = mix(hor, mid, smoothstep(0.0, 0.18, g)); c = mix(c, top, smoothstep(0.18, 0.7, g));
+        // the light's side: a faint warm wash and a tighter core, both hugging the horizon (the blue hour stays the
+        // sky's main color on every side; a wider or taller glow turned the whole west pink)
         float wide = toward * toward * toward, core = pow(toward, 12.0);
-        c += glow * (glowK.x * wide * exp(-up * 7.5) + glowK.y * core * exp(-up * 16.0));
+        c += glow * (glowK.x * wide * exp(-up * 12.0) + glowK.y * core * exp(-up * 18.0));
         // the far side: the earth's shadow, a cooler and darker band low down
         float away = (1.0 - toward) * (1.0 - toward);
         c *= mix(vec3(1.0), vec3(0.74, 0.80, 0.97), away * exp(-up * 9.0) * 0.7);
@@ -214,7 +239,7 @@ export function campusSkyDome({ top = '#081a3b', mid = '#254675', horizon = '#9b
           cover *= 0.7;   // a phone held upright shows twice the height of sky: the same bands would lead the picture
         #endif
         vec3 cloud = mix(cloudShade, cloudLit, wide);
-        c = mix(c, cloud, cover * (0.22 + 0.13 * wide));
+        c = mix(c, cloud, cover * (0.2 + 0.05 * wide));
         #ifndef SKY_LITE
           // a few faint stars, high on the dark side; never smaller than a pixel, so they do not flicker in an orbit
           vec2 sp = d.xz / (1.0 + up) * 64.0, cell = floor(sp), f = fract(sp);
@@ -233,6 +258,14 @@ export function campusSkyDome({ top = '#081a3b', mid = '#254675', horizon = '#9b
   // the cloud's slow drift (about a pixel a second on a desktop screen, the two layers against each other); the
   // caller leaves it alone under reduced motion, and the sky holds still
   m.userData.drift = t => { mat.uniforms.time.value = t; };
+  // The same paint for a surface that should be lost in the sky (campusHorizon lays one over the far ground): the
+  // same shader and the same uniform values, read by the direction from the camera to the surface. It wins the
+  // depth test against the ground it lies just above at any distance (polygon offset).
+  m.userData.paint = () => new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, fog: false, defines: { ...mat.defines }, uniforms: Object.fromEntries(Object.entries(mat.uniforms)),
+    vertexShader: 'varying vec3 vDir; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vDir = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: mat.fragmentShader, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -32,
+  });
   return m;
 }
 

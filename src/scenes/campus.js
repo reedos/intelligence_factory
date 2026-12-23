@@ -37,7 +37,7 @@ export function build({ quality, model }) {
   scene.fog = new THREE.Fog(0x243a55, extra?span*3:1900, extra?span*5:6500);
   // The campus's own sky and its layered horizon (campus-atmosphere.js): both take their warm side from the key light.
   const campusSky=campusSkyDome({ top:'#081a3b', mid:'#254675', horizon:'#9b807a', radius:extra?span*3.4:5000, sun:CAMPUS_KEY_LIGHT, mobile:quality.mobile, fog:scene.fog.color });scene.add(campusSky);
-  campusHorizon(scene, { reach, mobile:quality.mobile, sun:CAMPUS_KEY_LIGHT });
+  campusHorizon(scene, { reach, mobile:quality.mobile, sun:CAMPUS_KEY_LIGHT, sky:campusSky });
 
   // Cool sky fill with a warm low sun. Separate building faces through lighting,
   // without letting haze or color grading obscure equipment and route overlays.
