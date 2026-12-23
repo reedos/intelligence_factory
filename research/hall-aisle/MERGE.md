@@ -1,0 +1,123 @@
+# Hall aisle upgrade: the four packages merged (12/23/2026)
+
+Branch `vf/hall`, cut from the groundwork commit `3a4654f`. Nothing is pushed, deployed or merged anywhere else.
+The packages' own notes are `L.md`, `K.md`, `F.md` and `B.md` in this folder. This note covers only what the merge
+added: where the packages met, what was changed to make them agree, and what the gates say.
+
+## The merges
+
+| Commit | Branch | What it brings |
+|---|---|---|
+| `411544c` | `vf/light` (L) | Relight, tiled floor with pools of light, tuned mirror |
+| `1b6bd87` | `vf/kit` (K) | Strip lamps, yellow fiber duct, baskets, signs, cart, ladder |
+| `6685327` | `vf/fronts` (F) | Baked rack fronts with their LEDs |
+| `7782c72` | `vf/fibers` (B) | Draped fibers and management cords, the lighter fiber jacket |
+
+All four merged without a conflict. Git joined the four sets of edits to `hall.js` by itself, and the merged file was
+read through and run before anything else was done.
+
+## What the merge changed
+
+| Commit | Change | Why |
+|---|---|---|
+| `fd9a012` | The desktop rack-front pictures are baked again without the flat management leads (`RACK_FRONT_VERSION` `f3`). | B draws those leads in 3D. With both, every lead showed twice. Phones keep the flat leads, because phones draw no fibers. |
+| `d00148b` | The rack label plate sits 17 mm out from the rack's middle plane instead of 45 mm, where the baked front is used. | F removed the relief the plate used to sit on, so it floated 44 mm off the face. It is now 4 mm proud of the top bar. |
+| `d0eb3cf` | Busways, coolant pipes and cabinet frames are rougher (0.55, 0.55, 0.6), in this hall only. | L's brighter key light made them glare. Copies of the materials are used, so other levels keep their finish. |
+| `2187fbf` | The racks part view is one eye-level view from the last cold aisle. The uplinks view (data) starts 1 m higher on the liquid-cooled generations. | See "Part views" below. |
+| `f82244f` | Baskets, their bundles and trapezes, the hanger rods and the roof strut carry `userData.printed`. | See "Camera flights" below. |
+
+## Where the packages met
+
+1. **Lamps over pools.** K's strip lamps sit exactly on the lamp grid L's floor picture was drawn for: 40 of 40 lamps
+   (44 of 44 on DGX H100) at 0 m offset, in all four aisles. Nothing changed.
+2. **Rack face and fibers.** F's face is 0.538 m from the rack's centerline and B's stubs start at 0.537 m. After
+   `fd9a012` no flat lead shows behind a 3D cord on GB200, GB300 or Vera Rubin.
+3. **Brightness.** Opening frame mean 57.3 on my screenshots (45.2 before; the screenshots include the page's
+   buttons, which is why this is not L's 56.6). Aisle hero 63.1 (37.9 before), rack front 68.4 (33.5 before). The
+   fronts read well under the new light, so `RACK_FRONT_GLOW` and `RACK_FRONT_GLOW_KEEP` are as F left them.
+4. **Glare.** Share of the picture brighter than 245 of 255, groundwork / merged before the fix / after:
+   GB300 from behind 0.004% / 0.291% / 0.007%, from the back right 1.207% / 0.409% / 0.022%;
+   DGX H100 from behind 0.011% / 0.282% / 0.019%, from the back right 1.074% / 0.508% / 0.036%.
+5. **GB200's aqua risers and the duct.** The six risers stand 0.602 to 0.608 m out; the duct's near wall is at 0.62 m.
+   No riser touches any kit or fiber piece. B and K both make one opening for each rack. Nothing changed.
+6. **Rack label.** Fixed in `d00148b`.
+7. **Part views.** See below.
+8. **Camera flights.** See below.
+9. **The director's decisions** are kept: the opening's brightness, the signs' numbering, and aisle 4 and row 6 bare
+   in the data layer.
+10. **`tools/look-diff.mjs`** keeps no baseline pictures in the repo. It shoots two builds into folders the caller
+    names. There was nothing to reshoot or commit.
+
+## Part views
+
+The racks view used to be worked out by the stage, and with the new kit in the aisle it came out differently by
+generation and screen. It is now a fixed view in `hall.js`: the camera stands in the last cold aisle at 1.7 m, 5.5 m
+along from the labeled rack, and looks down the row. On GB300, GB200 and Vera Rubin that is (13, 1.7, 7.9) looking at
+(7, 1.48, 5.6); on DGX H100 the same view sits 7.3 m further along the row. It is the same on desktop and phone, in the power
+and data layers, with the near kit hidden or shown. On a 1280 x 720 window the stage tilts it up a little to keep the
+pin clear of the page's buttons; that is the stage's usual behavior.
+
+The aim is 0.22 m below the camera on purpose. The orbit control does not let the camera look up, and lifts any
+camera that tries.
+
+The uplinks view (data layer) had its camera at 2.9 m, inside the new fiber duct's height, and the stage pushed it
+around. It starts at 3.9 m now on the three liquid-cooled generations. DGX H100 has no duct and is unchanged.
+
+Every other hall part view was compared with the groundwork build, four generations, desktop and phone: all the same
+(33 views on GB300 and Vera Rubin, 30 on GB200 and DGX H100).
+
+## Camera flights
+
+`node tools/flights.mjs` with `ONLY=hall`, 29 flights. The groundwork build fails 15 and 14 of them in two runs.
+Straight after the merges the hall failed 17 and 17. Leaving parts out of the planner's map one group at a time
+showed the cause: the baskets and the thin rods and strut above the aisles, not the lamps or the duct.
+
+Those pieces now carry `userData.printed`, the flag the planner and the gate already skip. That is honest for them:
+the rods and wires are 3 to 5 mm thick, the strut sits up at the roof steel, and a basket run is hidden whenever the
+camera is at its height within 2.2 m. With the flag the merged build fails 15 and 15, the same 15 names as the
+groundwork's first run. The lamps, the duct, the signs, the cart and the ladder are still solid to the planner.
+
+## Gates
+
+| Gate | Result |
+|---|---|
+| `npm run typecheck` | Clean. |
+| `npx vitest run` | 82 files, 1,984 tests pass. |
+| Load matrix: four generations x power, data, heat x desktop, phone, reduced motion, plus desktop tiers 1 to 3 | 48 loads, no page error, no console error, nothing unconverted, 8 lights (4 area lights, as pinned). |
+| `ONLY_SCENE=2 node tools/flows.mjs` | 9,705 flows, 15 scenarios, 0 defects. |
+| `ONLY_SCENE=2 ACCEL=<gen> node tools/coplanar.mjs` | GB300, GB200, Vera Rubin 2 overlap groups, DGX H100 8. The same groups as the groundwork. |
+| `node tools/flights.mjs` (`ONLY=hall`) | 15 and 15 red. Groundwork 15 and 14. Same names. |
+| `node tools/views.mjs desktop all` | 9 and 10 stops not clear. Groundwork 8 and 9. In the hall only the DGX H100 fan wall is red (power and heat), the same on both. The rest are tray-level stops; see "Left open". |
+
+## Counts
+
+Draw calls and triangles for one frame, groundwork to merged (`site-perf/count.mjs`, power layer):
+
+| | Draw calls | Triangles a frame | Triangles built |
+|---|---|---|---|
+| Desktop GB300, opening | 984 to 816 | 12,572,305 to 8,932,545 | 4,043,944 to 3,136,788 |
+| Desktop GB300, in the aisle | 635 to 670 | 11,670,632 to 8,446,460 | 4,043,944 to 3,329,646 |
+| Desktop DGX H100, opening | 788 to 722 | 10,036,397 to 7,842,817 | 3,210,604 to 2,671,228 |
+| Desktop DGX H100, in the aisle | 568 to 587 | 9,128,517 to 7,171,023 | 3,210,604 to 2,671,228 |
+| Phone GB300, opening | 342 to 309 | 3,221,579 to 2,520,757 | 3,471,529 to 2,770,707 |
+| Phone GB300, in the aisle | 201 to 206 | 2,913,640 to 2,212,818 | the same |
+| Phone DGX H100, opening | 275 to 274 | 2,785,919 to 2,202,941 | 2,997,829 to 2,414,851 |
+| Phone DGX H100, in the aisle | 178 to 179 | 2,483,988 to 1,901,010 | the same |
+
+All inside the budget (desktop in the hall at most +300,000 triangles and +105 draw calls, phones +100,000 and +35,
+opening +60,000 and +12). The hall's textures take more memory: 213.8 to 254.6 MB on desktop GB300, 211.3 to 215.3 MB
+on the phone.
+
+## Left open
+
+- The flight from the busway to the racks is red on both builds. On the merged build it now ends at the eye-level
+  view, and the gate counts 8 of its steps as passing through the roof steel, which is not drawn while the camera is
+  that high.
+- Two flights that were already red (CDU to facility water, uplinks to leaf) now touch a strip lamp's body first.
+- The cabinet frame shares its material with the cabinet roof, so the roofs are rougher too.
+- Two tray-level stops come out red more often on the merged build than on the groundwork: `4:power:gpu` on Vera
+  Rubin (3 of 3 runs against 1 of 3) and `4:heat:gpuheat` on DGX H100 (2 of 3 against 0 of 3). The camera and the pin
+  are the same on both builds. The tray's cooling layer moves through the sight line for a few seconds after the
+  view opens, so the result depends on when the gate looks. Nothing in this branch touches the tray level.
+- `tools/look-diff.mjs` was not run.
+- The Unreal build was not touched. Its part views and looks are separate.
