@@ -347,10 +347,109 @@ The opening view against `b17f612`: the whole frame is within 0.5 percent, and 6
 
 ### Still open
 
-- **Sun glare on the car park roof.** From the north-west, about 40 to 60 m up, the roof of the car park canopy
-  throws a very large white flare. `b17f612` and the live site do the same. It is not from this round.
-- **The 34.5 kV ribbon** reads as an orange sheet at standing height. Left for the repair round.
-- **Concrete in full shade** is a smooth bluish sheet, and the edge of the substation yard that faces away from its
-  lamps is dark.
-- **Moving cars** are all white this round. The far car is still the old box car, so its shape changes at 221 to 259 m.
-- **Tier 2** keeps the old cars and no grass blades, as planned.
+See "After the reviews of round 2" below. It closes the sun glare, the orange sheet and the blue concrete that stood
+here, and lists what is left.
+
+## After the reviews of round 2 (12/23/2026)
+
+Three reviews: realism 6.7 of 10, what a visitor relied on 5, the code 5.5. Each finding was tried first. This part
+says what changed, corrects the note above, and lists what is left.
+
+### What changed
+
+- **Steel vanished after a change of chip or size.** The lamp light was added a second time to a copy of the steel
+  that already had it, and the shader failed. Water tanks, lamp posts, fence and gate posts went. A copy now starts
+  from the material as it was, and the lamp code will not go in twice. Tests cover it.
+- **Orange sheet along the 34.5 kV routes.** It was the feeder's wide tube, not the ribbon's glow. Below 10 m of
+  camera height the tube keeps a tenth of its strength and the glow on the paving 35 percent. Both are whole from
+  25 m up and on phones. The line and its pulses are untouched.
+- **Car park bays.** They were nearly black under a row of lights. The strips light a wider area and add a soft light
+  to the ground. White paint and grass take none of the soft light. The entrance lights of the operations building
+  light what is near them.
+- **Trees.** Near the ground the leaves lose the blue sheen and are darker, so they match the grass.
+- **Headlights** light the road in front of each moving car and truck, and the tail lamps throw a faint red. One draw.
+- **White flares.** The sun's glint on a wall corner or the car park roof burst into a white ball. It now has a
+  ceiling within the wear's range (whole at 70 m, gone by 300 m).
+- **Paving.** Asphalt and concrete have slow stains and a few sealed cracks near the ground. Concrete in shade is
+  gray, not blue.
+- **Fuel tanks.** Their shells came from the file inside out, so they shaded themselves in slanted bands. They are
+  turned the right way when the file loads.
+- **Road and stall lines** had brown sides and read as planks. The sides now take light as the top does.
+- **Glass on the operations building.** A nearer, darker row of trees stands in front of the reflected hills, and the
+  outline no longer breaks into spikes at the far end.
+- **Fence rails** past 45 m are lighter, so they show again in the switchgear view.
+- **Phones** do not look for the feet of buildings any more. Their counts near the ground are the base's exactly.
+- **Tier 3 and below** go without the shade at the foot of things, the worn paving and the shade's own extra pass.
+
+### Corrections to this note
+
+- A phone has no shade at the foot of walls. The table above still counts it.
+- The twelve loads above were all fresh pages, so they could not show the vanishing steel. A second list now changes
+  the scenario on an open page and then flies down.
+
+### Counts
+
+| View | Desktop | Round 1 | Phone | Round 1 |
+|---|---|---|---|---|
+| opening | 289 / 12,482,946 | 288 / 12,484,476 | 172 / 4,444,372 | 173 / 4,444,606 |
+| meadow | 143 / 5,101,655 | 137 / 5,251,743 | 92 / 1,478,408 | the same |
+| gate | 183 / 7,151,592 | 174 / 7,382,701 | 122 / 3,381,434 | the same |
+| trees | 164 / 7,367,470 | 156 / 7,539,451 | 113 / 3,714,412 | the same |
+| helicopter, 60 m | 274 / 11,843,261 | 269 / 12,125,834 | 124 / 3,574,132 | the same |
+
+### Frame time
+
+GPU milliseconds, now less round 1, taken in turns in one browser, 8 rounds (6 for tiers 2 and 3). A video render used the
+same card, 97 percent busy. The second pair of columns is the quickest fifth of the frames, which is steadier.
+
+| View | Middle value | Lowest to highest | Quickest fifth | Lowest to highest |
+|---|---|---|---|---|
+| opening | +0.08 | -2.25 to 4.06 | +0.04 | -0.01 to 0.07 |
+| meadow | +0.21 | 0.03 to 0.25 | +0.05 | 0.04 to 0.06 |
+| gate | +0.12 | 0.05 to 0.28 | +0.10 | 0.08 to 0.12 |
+| trees | +0.15 | 0.10 to 0.17 | +0.11 | 0.09 to 0.15 |
+| car park | +0.16 | 0.12 to 0.23 | +0.16 | 0.12 to 0.16 |
+| office | +0.19 | 0.13 to 0.34 | +0.17 | 0.15 to 0.20 |
+| phone, opening | +0.01 | 0.00 to 0.01 | +0.01 | 0.00 to 0.02 |
+| phone, meadow | 0.00 | 0.00 to 0.01 | 0.00 | 0.00 to 0.00 |
+| phone, gate | 0.00 | -0.01 to 0.01 | 0.00 | 0.00 to 0.00 |
+| tier 3, opening | +0.09 | -0.30 to 0.38 | -0.02 | -0.03 to -0.01 |
+| tier 3, gate | +0.01 | -0.09 to 0.03 | +0.02 | 0.02 to 0.03 |
+| tier 3, foot of the hall | +0.03 | -0.14 to 0.05 | +0.05 | 0.03 to 0.05 |
+| tier 3, car park | +0.02 | -0.01 to 0.03 | +0.02 | 0.01 to 0.03 |
+| tier 2, opening | -0.23 | -3.44 to -0.03 | -0.06 | -0.08 to -0.05 |
+| tier 2, gate | -0.01 | -0.07 to 0.15 | -0.03 | -0.05 to -0.03 |
+
+So tier 3 near the ground is still 0.02 to 0.05 ms slower than round 1, on 0.65. In one run at tier 2 the car park
+took 38 ms a frame for six rounds. Five more runs, three of them the same views in the same order, gave 1.3 to 1.5 ms,
+the same as round 1. The cause was not found; the busy card is the likely one.
+
+Time outside the card, side by side in one browser, read 0.3 to 0.7 ms more in most views and about 1 ms more in the
+car park. With one page in a browser at a time, a phone's opening view was no slower than round 1's (1.6 against 1.8 ms
+a frame), and the desktop's readings overlap.
+
+### Checks
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | pass |
+| `npx vitest run` | pass: 90 files, 2,125 tests |
+| `tools/flows.mjs` (campus, GPU) | pass: 610 flows, 15 scenarios, 0 defects |
+| `tools/coplanar.mjs` (campus, GB300) | pass: the one group at height 0 that round 1 also prints |
+| `tools/pin-collisions.mjs desktop` | pass: 213 states, 0 failures |
+| `tools/views.mjs desktop all` | exits 1: 9 stops, all on levels 2 and 4 (10 on round 1). None on the campus |
+| `tools/govern.mjs watch 1 power` | holds tier 0 at 60 frames a second |
+| twelve fresh loads | no errors, nothing uncovered |
+| change of chip, size, cooling, and four in a row, then fly down | no errors, no broken shader |
+
+The opening view of every chip and layer is within 0.4 percent of round 1 in tone, with the same labels in the same places.
+
+### Still open
+
+- **Wheels sparkle** a little in a slow slide. Rougher spokes were tried and did not lower it, so that was taken out.
+- **The fuel tanks' weld lines** are still about a pixel wide from far off.
+- **The entry box** of the operations building shows the same reflection as the wall behind it, and its door is black.
+- **No tire tracks, repair patches or oil spots** on the paving.
+- **The lamp table** is sent once for each shader, not once a frame. The vehicle file still loads before the level opens.
+- **Moving cars** are all white. The far car is still the box car. Tier 2 keeps the old cars and has no grass blades.
+- **The substation yard's edge** that faces away from its lamps is dark.
