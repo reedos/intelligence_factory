@@ -1,6 +1,6 @@
 # Round 2, package A: light and shade near the ground
 
-Branch `vf/c2-light`, cut from `vf/campus` at 43b2d11. Built to 0c7dc49, then checked and repaired by a second person
+Branch `vf/c2-light`, cut from `vf/campus` at 43b2d11. Built to 0c7dc49, then checked and repaired by a second agent
 to c878068. 12/23/2026. Numbers below are from the repaired code.
 
 ## What is new
@@ -25,13 +25,13 @@ to c878068. 12/23/2026. Numbers below are from the repaired code.
 - **Orange sparks on the car park's stall lines.** White paint in a pool went past the glow threshold. Pale ground now
   takes less of the pool.
 - **The pools had gone dim, not only cooler**: the road under a lamp lost about 40% of its light, the grass 60%. The
-  strength was raised. They are now close to as bright as base and still cooler.
+  strength was raised. They are now about a fifth dimmer than base and cooler.
 - **A hard dark patch at the transformer crew's feet**, from shade buried under gravel. What is covered is now cut away.
 - **The shade picture was never freed** when the level was rebuilt. It is now.
 - **mw=5000 was over the shade budget** (29,493 triangles). Pieces that share an edge are joined: now 9,887.
 - **Opening the level took about a second longer on a first visit** (longest frame 3.6 to 4.4 s on base, 4.5 to 6.2 s
   here), all of it compiling the longer shaders. They are now made in the background once the camera is below 120 m,
-  and the lamp light fades up when they are ready: about 1.4 s after a straight cut to the ground, sooner in a flight.
+  and the lamp light fades up when they are ready: about 1.4 s after a straight cut to the ground (a flight down was not timed).
   The compile time while opening is now the same as base.
 
 ## Edits to shared files
