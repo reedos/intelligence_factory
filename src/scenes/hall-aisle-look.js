@@ -26,7 +26,7 @@ export const AISLE_TONE = Object.freeze({
 export const FRONT_LOOK = Object.freeze({
   desktop: Object.freeze({ low: 0.78, high: 1.70, top: 0.60, side: 0.42, gap: 0.9, post: 0.20, warm: 0.88, dark: 0.55, lit: 1.20, rack: 0.36, tray: 0.36, lip: 0.42, halo: 0.34 }),
   // a phone's picture is half the size and has no occlusion map: gentler, so the trays still read on a small screen
-  phone: Object.freeze({ low: 0.80, high: 1.60, top: 0.75, side: 0.45, gap: 0, post: 0.35, warm: 0.6, dark: 0.60, lit: 1.12, rack: 0.24, tray: 0.2, lip: 0.4, halo: 0 }),
+  phone: Object.freeze({ low: 0.80, high: 1.76, top: 0.75, side: 0.52, gap: 0, post: 0.35, warm: 0.6, dark: 0.60, lit: 1.12, rack: 0.24, tray: 0.2, lip: 0.4, halo: 0 }),
 });
 
 const f = v => { const s = (+v).toFixed(5); return s.includes('.') ? s : `${s}.0`; };

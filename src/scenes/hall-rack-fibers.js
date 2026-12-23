@@ -26,7 +26,7 @@ import { THREE, mtx } from '../kit.js';
 import { gltfLoader } from './gltf-loader.js';
 import { FIBER_SET, FIBER_TRIANGLES, FIBER_DRESS, FIBER_VARIANTS, RACK_FRONT } from './hall-rack-fiber-plan.js';
 
-const FILE_VERSION = 13;                      // bump when build-hall-rack-fibers.py rewrites the files
+const FILE_VERSION = 14;                      // bump when build-hall-rack-fibers.py rewrites the files
 const FILES = { nvl: 'hall-racks', rubin: 'hall-racks-rubin' };
 const sets = {}, pending = {};
 

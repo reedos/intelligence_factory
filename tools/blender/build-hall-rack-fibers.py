@@ -54,7 +54,7 @@ smooth = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(max(0, min(1, (v - a) /
 def shade(p):
     """How much light a strand has at p: least at the back of the ribbon, where the other strands stand in front of it,
     all of it at the ribbon's front and on a loop; and a little less toward the floor, away from the lamps."""
-    back = .42 + .58 * smooth(FRAME['body'] - .001, FRAME['bar'][0] - .003, p[2]) if abs(p[0]) > FRAME['x0'] - .004 else 1
+    back = .50 + .50 * smooth(FRAME['body'] - .001, FRAME['bar'][0] - .003, p[2]) if abs(p[0]) > FRAME['x0'] - .004 else 1
     return back * (.84 + .16 * smooth(.35, 1.55, p[1]))
 
 # ---- small vector helpers on tuples ----

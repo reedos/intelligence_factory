@@ -67,7 +67,7 @@ export const RACK_FRONT = Object.freeze({
 //            pale boot from `bootZ`, then the strand; `reach` is the farthest any loop may stand from the centerline.
 //            `loop`, by set: how thick a loop is drawn, on how many sides, through how many points, and how deep it sags.
 //            A loop is drawn thicker than the strand it becomes in the ribbon (`strandR`), as the Unreal aisle's are: at a
-//            true 3 mm the four leads of a GB300 tray were hairs from the aisle. Vera Rubin has twice as many, so less so
+//            true 3 mm the four leads of a GB300 tray were hairs from the aisle
 //   ribbon   each edge's flat bundle: one column a compute tray, the lowest tray outermost (a strand then reaches its
 //            column across columns still empty at that height), a tray's leads one behind another from `z`
 //   frame    the black cable manager at each edge: a body from the cabinet's front to just behind the ribbon, and
@@ -97,7 +97,7 @@ export const RACK_FRONT = Object.freeze({
 //            one blue block, which the image leaves out
 export const FIBER_DRESS = Object.freeze({
   lead: Object.freeze({ start: RACK.D / 2 + 0.002, bootZ: RACK.D / 2 + 0.038, bootLength: 0.020, bootR: 0.0045, bootTipR: 0.0036, strandR: 0.0019, reach: 0.662, long: 0.14,
-    loop: Object.freeze({ nvl: Object.freeze({ r: 0.0029, sides: 4, points: 11, sag: Object.freeze([0.038, 0.100]) }), rubin: Object.freeze({ r: 0.0024, sides: 3, points: 9, sag: Object.freeze([0.030, 0.085]) }) }) }),
+    loop: Object.freeze({ nvl: Object.freeze({ r: 0.0029, sides: 4, points: 11, sag: Object.freeze([0.038, 0.100]) }), rubin: Object.freeze({ r: 0.0033, sides: 3, points: 9, sag: Object.freeze([0.034, 0.096]) }) }) }),
   ribbon: Object.freeze({ x0: 0.2805, x1: 0.2415, z: RACK.D / 2 + 0.077, zPitch: 0.0027, top: 2.1425 }),
   frame: Object.freeze({ x0: 0.2375, x1: 0.288, y0: 0.47, y1: 2.172, body: RACK.D / 2 + 0.073, fin: Object.freeze({ x: 0.2835, z: RACK.D / 2 + 0.118 }), bar: Object.freeze([RACK.D / 2 + 0.0895, RACK.D / 2 + 0.106]), finger: 0.009, pitch: 3 * U }),
   strip: Object.freeze({ y: 2.150, plate: Object.freeze({ y0: 2.128, y1: 2.172, z0: RACK.D / 2 + 0.0728, z1: RACK.D / 2 + 0.0745 }),
