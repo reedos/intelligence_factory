@@ -7,15 +7,26 @@ import { THREE, canvasTex, mtx } from '../kit.js';
 // to wet sand. A lamp does not add a colour to the ground, it lights the ground's own colour. So for a camera near
 // the ground (desktop) most of the glow gives way to a second drawing of the same pools that multiplies what is
 // under them: lit grass stays green and keeps its dark roots, lit asphalt stays asphalt.
+// Near the ground the pools' tint is also a third cooler (12/23/2026): the paint is a deep amber, right for a glow
+// seen from the air, and at a pace from the pole it turned grey asphalt orange. Above `cool[1]` nothing is changed.
+// The lit strips under the car park canopies and the arrival portal had no pool. They light the cars and posts beside
+// them now (campus-lamplight.js), so the paving under them is lit too: one more drawing, near the ground only, of a
+// long pool under each strip. It is not there from the air, on a phone, or below the two best render tiers.
 export const LIGHT_POOLS = {
   opacity: 0.4,              // the glow from the air (and on a phone, at every height)
   air: [15, 70],             // camera heights (m): below the first the pools light the ground, above the second they glow
   glowNearGround: 0.22,      // the share of the glow kept near the ground
   gain: [3.6, 3.5, 3.1],     // times the pool picture's own warm colour and strength: about 3 times the light at the
                              // middle of a pool, red more than blue
+  cool: [15, 40],            // camera heights (m): the cooler tint below the first, the pools as they were from the second up
+  gainCool: [3.3, 3.55, 3.95],   // the same light, a third less amber: what the gain is below cool[0]
+  glowCool: [0.86, 1, 1.3],      // and the tint the kept share of the glow takes there
+  strip: { across: 15, past: 6, ground: 0.32, share: 0.7 },   // a strip's pool: its width, how far it runs past each end, its height (m), its strength beside a lamp's
 };
 const smooth = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-export function campusLightPools(scene, fixtures, { mobile = false } = {}) {
+// `strips`: lit strips as campus-lamplight.js reads them ({ a, run }); `near`: () => 0..1, how much of the lamp light
+// the camera gets where it stands (0 from the air). Both left out, the pools are the lamps' alone.
+export function campusLightPools(scene, fixtures, { mobile = false, strips = [], near = null } = {}) {
   const P = LIGHT_POOLS;
   const tex = canvasTex(128, 128, (g, w, h) => {
     const fade = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
@@ -36,11 +47,12 @@ export function campusLightPools(scene, fixtures, { mobile = false } = {}) {
     o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
   });
   scene.add(mesh);
-  if (mobile) return { mesh, lit: null };
+  if (mobile) return { mesh, lit: null, strips: null };
   // the same pools, lighting what is under them: the picture times (1 + pool)
-  const gain = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, premultipliedAlpha: true,
+  const lighting = () => new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, premultipliedAlpha: true,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor,
     blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+  const gain = lighting();
   gain.color.setRGB(...P.gain);
   const lit = new THREE.InstancedMesh(geo, gain, fixtures.length);
   lit.instanceMatrix = mesh.instanceMatrix;
@@ -48,13 +60,32 @@ export function campusLightPools(scene, fixtures, { mobile = false } = {}) {
   // in a holder, so the stage's depth passes (which hide and show the meshes themselves) never undo the choice below
   const holder = new THREE.Group(); holder.name = 'Site fixture light near the ground'; holder.add(lit); holder.visible = false;
   scene.add(holder);
+  // A strip's pool: the round pool's own picture, its middle column drawn out along the strip and half a pool at each end.
+  let bars = null, barHolder = null;
+  if (strips.length && near) {
+    const S = P.strip, at = [], uv = [], index = [];
+    for (const { a, run } of strips) {
+      const len = Math.hypot(run[0], run[2]) || 1, ux = run[0] / len, uz = run[2] / len, n = at.length / 3, half = S.across / 2;
+      [[-S.past, 0], [0, .5], [len, .5], [len + S.past, 1]].forEach(([s, u]) => { for (const side of [-1, 1]) { at.push(a[0] + ux * s - uz * side * half, S.ground, a[2] + uz * s + ux * side * half); uv.push(u, (side + 1) / 2); } });
+      for (let k = 0; k < 3; k++) { const q = n + k * 2; index.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(index);
+    bars = new THREE.Mesh(g, lighting()); bars.material.side = THREE.DoubleSide;
+    bars.name = 'Warm light on the ground under lit strips'; bars.userData.printed = true;
+    barHolder = new THREE.Group(); barHolder.name = 'Lit strip light near the ground'; barHolder.add(bars); barHolder.visible = false;
+    scene.add(barHolder);
+  }
   mesh.onBeforeRender = (_renderer, _scene, camera) => {
-    const air = smooth(camera.position.y, P.air[0], P.air[1]);
+    const air = smooth(camera.position.y, P.air[0], P.air[1]), warm = smooth(camera.position.y, P.cool[0], P.cool[1]);
     mat.opacity = P.opacity * (P.glowNearGround + (1 - P.glowNearGround) * air);
+    mat.color.setRGB(P.glowCool[0] + (1 - P.glowCool[0]) * warm, P.glowCool[1] + (1 - P.glowCool[1]) * warm, P.glowCool[2] + (1 - P.glowCool[2]) * warm);
     gain.opacity = 1 - air;
+    gain.color.setRGB(P.gainCool[0] + (P.gain[0] - P.gainCool[0]) * warm, P.gainCool[1] + (P.gain[1] - P.gainCool[1]) * warm, P.gainCool[2] + (P.gain[2] - P.gainCool[2]) * warm);
     holder.visible = air < 1;      // from the next frame: nothing is drawn for it from the air
+    if (bars) { const k = near(); bars.material.opacity = k * P.strip.share; bars.material.color.copy(gain.color); barHolder.visible = k > 0; }
   };
-  return { mesh, lit };
+  return { mesh, lit, strips: bars };
 }
 
 // The key light's place (campus.js sets the shadow-casting "sun" there). The sky's glow and the ridges' warm side

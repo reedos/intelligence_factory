@@ -337,6 +337,25 @@ describe('the pools of light under the site\u2019s lamps', () => {
     withHardwareDepth(scene, () => undefined);
     expect(lit.parent.visible).toBe(false); expect(lit.visible).toBe(true); expect(mesh.visible).toBe(true);
   });
+  // 12/23/2026 (the second round): asphalt right under a lamp was close to orange at 1 m
+  it('are about a third less amber near the ground, and exactly as they were from 40 m up', async () => {
+    const { campusLightPools, LIGHT_POOLS } = await import('./campus-atmosphere.js');
+    const { mesh, lit }: any = campusLightPools(new THREE.Scene(), fixtures), warmth = () => lit.material.color.r / lit.material.color.b;
+    at(mesh, 40); const warm = warmth();
+    expect(lit.material.color.toArray().map((v: number) => +v.toFixed(6))).toEqual(LIGHT_POOLS.gain); expect(mesh.material.color.toArray()).toEqual([1, 1, 1]);
+    at(mesh, 1.7);
+    expect(warmth() / warm).toBeLessThan(.75); expect(warmth() / warm).toBeGreaterThan(.6);
+    const light = (c: number[]) => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+    expect(light(lit.material.color.toArray()) / light(LIGHT_POOLS.gain)).toBeCloseTo(1, 1);      // cooler, not dimmer
+  });
+  it('lie under the lit strips too, near the ground and nowhere else', async () => {
+    const { campusLightPools } = await import('./campus-atmosphere.js');
+    let near = 0; const scene = new THREE.Scene(), { mesh, strips }: any = campusLightPools(scene, fixtures, { strips: [{ a: [0, 5, 0], run: [30, 0, 0] }], near: () => near } as any);
+    at(mesh, 274); expect(strips.parent.visible).toBe(false);
+    near = 1; at(mesh, 1.7); expect(strips.parent.visible).toBe(true); expect(strips.material.opacity).toBeGreaterThan(0);
+    strips.geometry.computeBoundingBox(); const b = strips.geometry.boundingBox;
+    expect(b.min.x).toBeLessThan(0); expect(b.max.x).toBeGreaterThan(30); expect(b.max.y).toBeLessThan(.5);
+  });
 });
 
 describe('the campus builds its sky and horizon', () => {

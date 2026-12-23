@@ -1,0 +1,81 @@
+import { describe, it, expect } from 'vitest';
+import * as THREE from 'three';
+import { lampShader, lampShaderFits, lampSources, stripSources, lampTable, campusLampLight, lampUniforms, LAMP_LIGHT } from './campus-lamplight.js';
+import { nearGroundStrength, softFocusStrength } from '../app/soft-focus.js';
+
+const lamp = (x: number, z: number, y = 5) => ({ p: [x, y, z], w: 1 });
+const camera = (at: number[], to: number[]) => { const c = new THREE.PerspectiveCamera(); c.position.set(at[0], at[1], at[2]); c.lookAt(to[0], to[1], to[2]); c.updateMatrixWorld(true); return c; };
+const hooks = (s: THREE.Scene, c: THREE.Camera) => { (s.onBeforeRender as any)(null, s, c, null); return () => (s.onAfterRender as any)(null, s, c); };
+
+describe('how near the ground a camera is', () => {
+  it('is all there at eye level and nothing from the air, at the opening view, or wherever the soft focus has begun', () => {
+    expect(nearGroundStrength(20, 1.8)).toBe(1);
+    expect(nearGroundStrength(1061, 274)).toBe(0);
+    for (const h of [25, 30, 60]) expect(nearGroundStrength(20, h)).toBe(0);
+    for (const d of [150, 300]) expect(nearGroundStrength(d, 2)).toBe(0);
+    for (let d = 0; d < 700; d += 20) for (let h = 0; h < 120; h += 4) if (softFocusStrength(d, h) > 0) expect(nearGroundStrength(d, h)).toBe(0);
+  });
+});
+
+describe('the lamp term', () => {
+  it('fits the standard shader of the three.js installed, and says so when it does not', () => {
+    expect(lampShaderFits()).toBe(true);
+    const lit = lampShader(THREE.ShaderLib.physical.fragmentShader)!;
+    expect(lit).toContain('RE_Direct( directLight, geometryPosition'); expect(lit).toContain('uLampA[ 8 ]');
+    expect(lampShader('void main() {}')).toBeNull();
+  });
+  it('reads the lit strips off the fixtures and joins the ones that lie end to end', () => {
+    const box = (w: number, d: number, x: number, z: number) => new THREE.BoxGeometry(w, .1, d).translate(x, 5, z);
+    const parts = [box(8, .2, 0, 0), box(8, .2, 11, 0), box(8, .2, 60, 0), box(.3, .3, 0, 9)], g = new THREE.BufferGeometry(), at: number[] = [];
+    for (const p of parts) at.push(...p.toNonIndexed().getAttribute('position').array);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    const strips = stripSources(new THREE.Mesh(g)).sort((a, b) => a.a[0] - b.a[0]);
+    expect(strips.map(s => [Math.round(s.a[0]), Math.round(s.run[0])])).toEqual([[-4, 19], [56, 8]]);
+    expect(strips.every(s => s.power < 0)).toBe(true);
+  });
+  it('keeps the nearest lamps, each fading out before another takes its place', () => {
+    const sources = lampSources(Array.from({ length: 30 }, (_, i) => lamp(i * 20, 0)));
+    let last: Map<unknown, number> | null = null;
+    for (let x = 100; x < 200; x += 1) {
+      const table = lampTable(sources, camera([x, 1.8, 6], [x + 10, 1, 6])), now = new Map<unknown, number>(table.map((e: any) => [e.s, e.share]));
+      expect(table.length).toBe(LAMP_LIGHT.slots); expect(table[0].share).toBe(1);
+      if (last) for (const [s, share] of new Map([...last, ...now])) expect(Math.abs((now.get(s) ?? 0) - (last.get(s) ?? 0)), String(share)).toBeLessThan(.3);   // a step of one meter
+      last = now;
+    }
+  });
+});
+
+describe('the campus with lamp light', () => {
+  const site = (quality = {}) => {
+    const scene = new THREE.Scene(), plain = new THREE.MeshStandardMaterial(), basic = new THREE.MeshBasicMaterial(), ground = new THREE.MeshStandardMaterial();
+    ground.userData.campusGround = true;
+    for (const m of [plain, basic, ground]) scene.add(new THREE.Mesh(new THREE.BoxGeometry(), m));
+    return { scene, plain, basic, ground, light: campusLampLight(scene, { quality, lamps: [lamp(0, 0), lamp(30, 0)] }) as any };
+  };
+  it('adds no light, changes no shader for any other scene, and does nothing from the air', () => {
+    const { scene, plain, basic, ground, light } = site(), eye = camera([5, 1.8, 5], [0, 1, 0]), before = plain.customProgramCacheKey();
+    let lights = 0; scene.traverse(o => { if ((o as any).isLight) lights++; }); expect(lights).toBe(0);
+    light.near(1);
+    const done = hooks(scene, eye);
+    expect(light.lit).toBe(1);                                              // the plain one: not the unlit one, not the ground
+    expect(lampUniforms.uLampOn.value).toBe(1); expect(lampUniforms.uLampB.value[0].w).toBeGreaterThan(0);
+    expect(plain.customProgramCacheKey()).toBe(`${before}|campus-lamps-1`);
+    const shader = { uniforms: {} as any, fragmentShader: THREE.ShaderLib.physical.fragmentShader, vertexShader: '' };
+    plain.onBeforeCompile(shader as any, null as any);
+    expect(shader.fragmentShader).toContain('uLampTint'); expect(shader.uniforms.uLampOn).toBe(lampUniforms.uLampOn);
+    expect(ground.onBeforeCompile).toBe(new THREE.MeshStandardMaterial().onBeforeCompile); expect(basic.customProgramCacheKey()).toBe(new THREE.MeshBasicMaterial().customProgramCacheKey());
+    done();
+    // another level drawing the same material: its program, its text, and no light
+    expect(plain.customProgramCacheKey()).toBe(before); expect(lampUniforms.uLampOn.value).toBe(0);
+    const other = { uniforms: {}, fragmentShader: THREE.ShaderLib.physical.fragmentShader, vertexShader: '' }; plain.onBeforeCompile(other as any, null as any);
+    expect(other.fragmentShader).toBe(THREE.ShaderLib.physical.fragmentShader);
+    light.near(nearGroundStrength(1061, 274)); hooks(scene, eye); expect(lampUniforms.uLampOn.value).toBe(0);
+  });
+  it('is for the two best render tiers of a desktop: a phone\'s materials are not touched', () => {
+    const { scene, light } = site(); light.near(1);
+    light.setTier({ dof: false }); hooks(scene, camera([5, 1.8, 5], [0, 1, 0])); expect(light.strength()).toBe(0); expect(lampUniforms.uLampOn.value).toBe(0);
+    light.setTier({ dof: true }); expect(light.strength()).toBe(1);
+    const phone = site({ mobile: true }), was = phone.scene.onBeforeRender, key = phone.plain.customProgramCacheKey();
+    phone.light.near(1); expect(phone.light.strength()).toBe(0); expect(phone.scene.onBeforeRender).toBe(was); expect(phone.plain.customProgramCacheKey()).toBe(key);
+  });
+});

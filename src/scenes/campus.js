@@ -9,6 +9,7 @@ import { campusMaterials, addCampusArchitecture } from './campus-architecture.js
 import { campusHorizon, campusLightPools, campusTreeBelt, campusSkyDome, CAMPUS_KEY_LIGHT } from './campus-atmosphere.js';
 import { campusTrees, campusContactShade } from './campus-landscape.js';
 import { campusGrounding } from './campus-grounding.js';
+import { campusLampLight } from './campus-lamplight.js';
 import { campusGround, groundTiles } from './campus-ground.js';
 import { pavingMaterial, pavingTile } from './campus-paving.js';
 import { campusLandscapePlan } from './campus-landscape-plan.js';
@@ -902,7 +903,9 @@ export function build({ quality, model }) {
   }
   hallCentersZ.forEach(cz => lampItems.push({ p: [hallX0 - 1, 3.6, cz + 26], w: 1.0 }, { p: [hallX0 - 1, 3.6, cz - 26], w: 1.0 }));
   scene.add(lamps(lampItems, { color: '#ffdcad', k: 2.6, halo: 2.4, haloOpacity: 0.22 }));
-  campusLightPools(scene, lampItems, { mobile: quality.mobile });
+  // the same lamps, and the lit strips under the canopies, light what stands near them (campus-lamplight.js): desktop, near the ground
+  const lampLight = campusLampLight(scene, { quality, lamps: lampItems, fixtures: architectureMaterials.fixture });
+  campusLightPools(scene, lampItems, { mobile: quality.mobile, strips: lampLight.strips, near: lampLight.strength });
   if (!quality.mobile) for (const z of [-227, -73]) {
     const light = new THREE.PointLight(0xffd39a, 1800, 150, 2);
     light.position.set(-455, 13.5, z); scene.add(light);
@@ -1119,6 +1122,7 @@ export function build({ quality, model }) {
   attachFlowRibbons(built, { width: 2.4, glow: 5.8, brightness: 2.65, mobile: quality.mobile });
   // Render tiers, in a fixed order: the grass blades near a low camera (campus-ground.js), then the leafy trees
   // (campus-landscape.js). Both are for the two best tiers. Add a new follower to this one function.
-  built.setRenderTier = tier => { groundCover.setRenderTier(tier); campusGrove.setTier(tier); };
+  built.setRenderTier = tier => { groundCover.setRenderTier(tier); campusGrove.setTier(tier); lampLight.setTier(tier); };
+  built.nearGround = lampLight.near;   // from the stage each frame: how near the ground the camera is (soft-focus.js)
   return built;
 }
