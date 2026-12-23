@@ -68,7 +68,7 @@ export function patchFenceShader(shader) {
 }
 
 export function fenceFabric() {
-  const mat = new THREE.MeshStandardMaterial({ color: FENCE.color, roughness: 0.62, metalness: 0.55, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+  const mat = new THREE.MeshStandardMaterial({ color: FENCE.color, roughness: 0.62, metalness: 0.55, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });   // one flat sheet: no need for a pass a side
   mat.name = 'Fence chain-link fabric';
   mat.onBeforeCompile = shader => { patchFenceShader(shader); };
   mat.customProgramCacheKey = () => 'campus-fence-fabric-v2';
@@ -89,13 +89,15 @@ export function patchRailShader(shader, on) {
 }
 // The fence's two materials and the switch between them. A phone gets the plain steel and no fabric.
 export function campusFence(steel, { mobile = false } = {}) {
-  if (mobile) return { fabric: null, rail: steel, setTier() {} };
+  if (mobile) return { fabric: null, rail: steel, placed: group => group, setTier() {} };
   const on = { value: 1 }, fabric = fenceFabric(), rail = ownCopy(steel), before = rail.onBeforeCompile, keyBefore = rail.customProgramCacheKey;
   rail.name = 'Fence rails';
   rail.onBeforeCompile = function (shader, renderer) { before.call(this, shader, renderer); patchRailShader(shader, on); };
   rail.customProgramCacheKey = function () { return `${keyBefore.call(this)}|campus-fence-rail-v1`; };
   return {
     fabric, rail,
+    // the soft focus skips the rails when it reads the depth from the air (6 cm bars, 700 m away): one draw less
+    placed(group) { for (const mesh of group.children) if (mesh.material === rail) { mesh.name = 'Fence rails'; mesh.userData.runtimeOverlay = true; } else if (mesh.material === fabric) mesh.name = 'Fence chain-link'; return group; },
     setTier(tier) { const index = TIERS.indexOf(tier), want = index < 0 || index <= 2; fabric.visible = want; on.value = want ? 1 : 0; },
   };
 }

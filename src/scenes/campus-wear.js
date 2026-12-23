@@ -43,8 +43,8 @@ const DEFAULTS = {
   dustColor: [0.30, 0.27, 0.22], grimeColor: [0.085, 0.078, 0.066], soilColor: [0.13, 0.112, 0.088],
 };
 
-const HELPERS = `
-float wearHash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
+const HASH = '\nfloat wearHash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }';
+const HELPERS = `${HASH}
 vec2 wearCover(vec2 d, vec2 a, float w, vec2 s) {
   vec2 m = clamp((min(d + 0.5 * a, vec2(0.5 * w)) - max(d - 0.5 * a, vec2(-0.5 * w))) / a, 0.0, 1.0);
   return mix(m, vec2(w) / s, clamp(a / s * 4.0 - 1.0, 0.0, 1.0));
@@ -56,27 +56,26 @@ function body(o, palette) {
   return `
     float wearRough = 0.0; float wearDull = 0.0;
     float wearNear = 1.0 - smoothstep(uWearRange.x, uWearRange.y, length(vViewPosition));
-    vec3 wearN = normalize(vWearN); vec3 wearA = abs(wearN);
-    vec3 wearO = ${own ? 'vWearOrigin' : 'vec3(0.0, uWearFoot, 0.0)'};
-    vec3 wearP = vWearAt - wearO;
-    float wearSeed = ${own ? 'wearHash(floor(wearO.xz * 8.0 + 0.5))' : '0.5'};
+    vec3 wearN = normalize(inverseTransformDirection(normalize(vNormal), viewMatrix)); vec3 wearA = abs(wearN);
+    vec3 wearP = vWearP.xyz${own ? '' : ' - vec3(0.0, uWearFoot, 0.0)'};
+    float wearSeed = ${own ? 'vWearP.w' : '0.5'};
     float wearU = wearA.x > wearA.z ? wearP.z : wearP.x;
     vec2 wearUd = vec2(dFdx(wearU), dFdy(wearU));
     float wearRise = uWearA.y; vec2 wearRun2 = uWearC.zw;${tanks ? `
     // a water tank's shell: measured round its own axis, so the pattern wraps it
-    vec2 wearT0 = vWearAt.xz - uWearT.xy, wearT1 = vWearAt.xz - uWearT.zw;
+    vec2 wearT0 = vWearP.xz - uWearT.xy, wearT1 = vWearP.xz - uWearT.zw;
     float wearWhich = step(dot(wearT1, wearT1), dot(wearT0, wearT0));
     vec2 wearTc = mix(wearT0, wearT1, wearWhich);
     float wearTank = step(length(wearTc), uWearE.w + 0.8);
     vec2 wearTt = normalize(wearTc + vec2(1e-4, 0.0)); wearTt = vec2(-wearTt.y, wearTt.x);
     wearU = mix(wearU, atan(wearTc.y, wearTc.x) * uWearE.w, wearTank);
-    wearUd = mix(wearUd, vec2(dot(dFdx(vWearAt.xz), wearTt), dot(dFdy(vWearAt.xz), wearTt)), wearTank);
+    wearUd = mix(wearUd, vec2(dot(dFdx(vWearP.xz), wearTt), dot(dFdy(vWearP.xz), wearTt)), wearTank);
     wearSeed = mix(wearSeed, 0.2 + 0.55 * wearWhich, wearTank);
     wearRise = mix(wearRise, uWearG.x, wearTank); wearRun2 = mix(wearRun2, uWearG.yz, wearTank);` : ''}
     float wearVert = 1.0 - smoothstep(0.45, 0.7, wearA.y);
     vec2 wearQ = mix(wearP.xz, vec2(wearU, wearP.y), wearVert) + wearSeed * 23.0;
     vec2 wearQx = mix(dFdx(wearP.xz), vec2(wearUd.x, dFdx(wearP.y)), wearVert), wearQy = mix(dFdy(wearP.xz), vec2(wearUd.y, dFdy(wearP.y)), wearVert);
-    float wearPx = max(length(fwidth(vWearAt)), 1e-5);
+    float wearPx = max(length(fwidth(vWearP.xyz)), 1e-5);
     float wearCurve = length(fwidth(wearN)) / wearPx;
     if (wearNear > 0.0) {
       // the pictures are read a little soft (gradients widened): a speck one pixel wide would crawl as the camera moves
@@ -89,7 +88,7 @@ function body(o, palette) {
       float wearRing = floor(wearP.y / wearM.y);
       vec2 wearG = vec2(wearU + wearRing * 0.37 * wearM.x, wearP.y) / wearM; vec2 wearCell = floor(wearG);
       vec2 wearDj = (0.5 - abs(fract(wearG) - 0.5)) * wearM;
-      vec2 wearGp = max(vec2(length(wearUd), length(vec2(dFdx(wearP.y), dFdy(wearP.y)))), vec2(1e-5));
+      vec2 wearGp = max(vec2(length(wearUd), length(vec2(wearQx.y, wearQy.y))), vec2(1e-5));
       vec2 wearJ = wearCover(wearDj, wearGp, uWearF.x, wearM);
       float wearOn = wearTank * wearVert * wearK;
       float wearSeam = max(wearJ.x, wearJ.y) * wearOn;
@@ -140,17 +139,19 @@ export function patchWearShader(shader, o, range) {
     U.uWearT = { value: new THREE.Vector4(T.at[0][0], T.at[0][1], T.at[1][0], T.at[1][1]) };
   }
   U.uWearDust = { value: new THREE.Vector3(...o.dustColor) }; U.uWearGrime = { value: new THREE.Vector3(...o.grimeColor) }; U.uWearSoil = { value: new THREE.Vector3(...o.soilColor) };
-  // the unit's origin is flat (one value for the whole triangle): interpolated, it differs in its last bits from pixel
-  // to pixel, and the seed hashed from it turned every surface to a fine stipple
-  const pars = 'varying vec3 vWearAt;\nvarying vec3 vWearN;\nflat varying vec3 vWearOrigin;';
+  // One varying: the place (from the unit's own origin on an instanced unit, in the world on merged geometry) and the
+  // unit's seed. The seed is worked out here, once a vertex: hashed in the fragment from an interpolated origin it
+  // differed in its last bits from pixel to pixel and turned every surface to a stipple, and a `flat` origin made the
+  // Windows driver layer (ANGLE) run a geometry shader over every triangle: 1 ms a frame at the opening view.
+  const own = o.foot === null, pars = 'varying vec4 vWearP;';
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', `#include <common>\n${pars}`)
+    .replace('#include <common>', `#include <common>\n${pars}${own ? HASH : ''}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
-      vec4 wearp = vec4(transformed, 1.0); vec3 wearn = objectNormal; vec3 wearo = vec3(0.0);
+      vec4 wearp = vec4(transformed, 1.0); vec4 wearo = vec4(0.0, 0.0, 0.0, 1.0);
       #ifdef USE_INSTANCING
-        wearp = instanceMatrix * wearp; wearn = mat3(instanceMatrix) * wearn; wearo = instanceMatrix[3].xyz;
+        wearp = instanceMatrix * wearp; wearo = instanceMatrix[3];
       #endif
-      vWearAt = (modelMatrix * wearp).xyz; vWearN = normalize(mat3(modelMatrix) * wearn); vWearOrigin = (modelMatrix * vec4(wearo, 1.0)).xyz;`);
+      wearo = modelMatrix * wearo; vWearP = vec4((modelMatrix * wearp).xyz${own ? ' - wearo.xyz, wearHash(floor(wearo.xz * 8.0 + 0.5))' : ', 0.0'});`);
   const F = shader.fragmentShader;
   // a palette material (campus-palette.js) has already replaced the roughness chunk with its own line
   const rough = F.includes('#include <roughnessmap_fragment>') ? '#include <roughnessmap_fragment>' : 'float roughnessFactor = vIfxRM.x;';
@@ -163,7 +164,7 @@ export function patchWearShader(shader, o, range) {
     .replace(rough, `${rough}\n    roughnessFactor = clamp(roughnessFactor + wearRough, 0.04, 1.0);`)
     .replace(metal, `${metal}\n    metalnessFactor *= 1.0 - 0.85 * wearDull;`);   // dirt is not metal
   const V = shader.vertexShader, G = shader.fragmentShader;
-  if (!V.includes('vWearAt = (modelMatrix') || !G.includes('float wearNear') || !G.includes('roughnessFactor + wearRough') || !G.includes('0.85 * wearDull')) throw new Error('campus wear: shader hooks moved');
+  if (!V.includes('vWearP = vec4((modelMatrix') || !G.includes('float wearNear') || !G.includes('roughnessFactor + wearRough') || !G.includes('0.85 * wearDull')) throw new Error('campus wear: shader hooks moved');
   return shader;
 }
 // Puts the wear on a material, after any shader patch it already carries. `range` is the uniform the finish reads its
@@ -173,7 +174,7 @@ export function wearFinish(mat, options, range) {
   // only what changes the shader's text is in the key: the numbers are uniforms
   const key = `${o.foot === null ? 'unit' : 'world'}${o.tanks ? '-tanks' : ''}`;
   mat.onBeforeCompile = function (shader, renderer) { before.call(this, shader, renderer); patchWearShader(shader, o, range); };
-  mat.customProgramCacheKey = function () { return `${keyBefore.call(this)}|campus-wear-1-${key}`; };
+  mat.customProgramCacheKey = function () { return `${keyBefore.call(this)}|campus-wear-2-${key}`; };
   mat.userData = { ...mat.userData, campusWear: o };
   return mat;
 }

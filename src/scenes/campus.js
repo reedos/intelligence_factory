@@ -990,7 +990,7 @@ export function build({ quality, model }) {
 
   wear.builders([S, N], MAT, { tanks: towerRows.length ? F.tankX.map(x => [x, nZ(-280)]) : null });
   scene.add(palette(S).build({ cast: true, receive: true }));
-  scene.add(palette(N).build({ cast: false, receive: true }));
+  scene.add(fencing.placed(palette(N).build({ cast: false, receive: true })));
   flows.forEach(f => scene.add(f.group));
   dataFlows.forEach(f => scene.add(f.group));
   // the heat-export tie-in is an illustration of a connection this campus does not have: drawn, not scaled
