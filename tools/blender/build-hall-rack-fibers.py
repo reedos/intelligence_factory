@@ -49,7 +49,13 @@ TILE = (192, 624)                                             # one variant's sh
 lin = lambda c: c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4
 rgb = lambda h: tuple(lin(((h >> s) & 255) / 255) for s in (16, 8, 0))
 JACKET, SHELL, STEEL, BLUE = rgb(REF['jacket']), rgb(REF['shell']), rgb(REF['steel']), rgb(REF['cord'])
-BOOT, BLACK = (.50, .50, .48), (.012, .012, .014)
+BOOT, BLACK = (.62, .62, .59), (.022, .022, .024)
+smooth = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(max(0, min(1, (v - a) / (b - a))))
+def shade(p):
+    """How much light a strand has at p: least at the back of the ribbon, where the other strands stand in front of it,
+    all of it at the ribbon's front and on a loop; and a little less toward the floor, away from the lamps."""
+    back = .42 + .58 * smooth(FRAME['body'] - .001, FRAME['bar'][0] - .003, p[2]) if abs(p[0]) > FRAME['x0'] - .004 else 1
+    return back * (.84 + .16 * smooth(.35, 1.55, p[1]))
 
 # ---- small vector helpers on tuples ----
 add = lambda a, b: (a[0] + b[0], a[1] + b[1], a[2] + b[2])
@@ -68,7 +74,7 @@ class Mesh:
     """One variant: positions in the rack's frame (x right as seen from the aisle, y up, z toward the aisle)."""
     def __init__(self): self.v, self.n, self.c, self.f = [], [], [], []
 
-    def tube(self, pts, radii, cols, roll=0.0, sides=3):
+    def tube(self, pts, radii, cols, roll=0.0, sides=3, light=None):
         """A strand along pts. radii: one a point. cols: one a segment; where it changes the ring is doubled, so the
         color changes at the ring and not along a segment. The frame is carried from ring to ring."""
         tan = [unit(sub(pts[min(i + 1, len(pts) - 1)], pts[max(i - 1, 0)])) for i in range(len(pts))]
@@ -82,7 +88,7 @@ class Mesh:
             ids = []
             for col in use:
                 ids.append(len(self.v))
-                for d in ring: self.v.append(add(p, mul(d, radii[i]))); self.n.append(d); self.c.append(col)
+                for d in ring: self.v.append(add(p, mul(d, radii[i]))); self.n.append(d); self.c.append(mul(col, light(p)) if light else col)
             rings.append(ids)
         for i in range(len(pts) - 1):
             a, b = rings[i][-1], rings[i + 1][0]
@@ -111,10 +117,9 @@ def frame(M, finger_y):
     for s in (-1, 1):
         lo, hi = sorted((s * x0, s * x1))
         M.box((lo, FRAME['y0'], FRONT['cabinet'] + .001), (hi, FRAME['y1'], FRAME['body']), BLACK)                     # body
-        a0, a1 = sorted((s * (x1 - FRAME['arm']), s * x1))
-        for y in finger_y:
-            M.box((a0, y - FRAME['finger'] / 2, FRAME['body'] - .0004), (a1, y + FRAME['finger'] / 2, FRAME['bar'][0] + .0004), BLACK)   # arm
-            M.box((lo, y - FRAME['finger'] / 2, FRAME['bar'][0]), (hi, y + FRAME['finger'] / 2, FRAME['bar'][1]), BLACK)  # bar
+        a0, a1 = sorted((s * FRAME['fin']['x'], s * x1)); b0, b1 = sorted((s * x0, s * (FRAME['fin']['x'] + .0004)))
+        M.box((a0, FRAME['y0'], FRAME['body'] - .0004), (a1, FRAME['y1'], FRAME['fin']['z']), BLACK)                    # fin
+        for y in finger_y: M.box((b0, y - FRAME['finger'] / 2, FRAME['bar'][0]), (b1, y + FRAME['finger'] / 2, FRAME['bar'][1]), BLACK)  # finger
         M.box((lo, P['y0'], P['z0']), (hi, P['y1'], P['z1']), STEEL)                                                   # the strip's plate
         g0, g1 = sorted((s * G['x0'], s * G['x1']))
         M.box((g0, STRIP['y'] - G['h'] / 2, G['z0']), (g1, STRIP['y'] + G['h'] / 2, G['z1']), SHELL)                    # its row of shells
@@ -128,28 +133,33 @@ def cords(M, plan, rng, strand, rise=True):
     assert len(jacks) <= H['columns'] * H['deep']
     for k, j in enumerate(jacks):
         hx, hz = H['x'] + (k // H['deep']) * H['xPitch'], H['z'] + (k % H['deep']) * H['zPitch']
-        band = y_of[j['row']] + half - CORD['band']; tone = rng.uniform(.9, 1.08)
+        band = y_of[j['row']] + half - CORD['band']; tone = rng.uniform(.72, 1.1)
         # out of the jack, then a soft droop to the tray's top edge at `flat`, level from there over the pull to the harness
         x0, x1 = j['x'] + .004, CORD['flat']; y0, sag, bow = j['y'], rng.uniform(*CORD['sag'][j['kind']]), rng.uniform(*CORD['bow'])
         hang = [(x0 + (x1 - x0) * t, y0 + (band - y0) * t - sag * 4 * t * (1 - t), CORD['bootZ'] + .002 + (hz - CORD['bootZ'] - .002) * t + bow * 4 * t * (1 - t)) for t in (.10, .30, .50, .70, .88)]
         pts = [(j['x'], j['y'], LEAD['start']), (j['x'], j['y'], CORD['bootZ'])] + hang + [(x1, band, hz), (hx, band, hz),
                (hx, plan['harnessTop'] - .004, hz), (hx - .012, plan['harnessTop'] + .004, FRONT['cabinet'] + .004)]
         n = len(pts) if rise else len(pts) - 2
-        M.tube(pts[:n], ([CORD['bootR'], CORD['bootR']] + [CORD['r']] * 9)[:n], [tuple(c * tone for c in BLUE)] * (n - 1), roll=rng.uniform(0, math.tau))
+        M.tube(pts[:n], ([CORD['bootR'], CORD['bootR']] + [CORD['r']] * 9)[:n], [tuple(c * tone for c in BLUE)] * (n - 1), roll=rng.uniform(0, math.tau), light=lambda p: .74 + .26 * smooth(.35, 1.55, p[1]))
         met += [(pts[i], pts[i + 1], CORD['r'] + strand + .0009) for i in range(len(pts) - 3)]
     return met
 
 
 def far(plan):
     """What a far rack carries behind its image, which has no depth: the two sides of each cable manager (black to the
-    body's front, the ribbon's yellow from there to the image's plane) and the management harness as one block (its
-    front and its inner side; it thins toward the lowest tray, as the cords join it one by one)."""
+    body's front; on the inner side the ribbon's yellow from there to the image's plane, dark at its back), the fin that
+    stands past the ribbon on the outer side, and the management harness as one block (its front and its inner side; it
+    thins toward the lowest tray, as the cords join it one by one)."""
     M = Mesh(); zc = CARD['z'] - .0005; z0 = FRONT['cabinet'] + .001; H = CORD['harness']; half = plan['U'] / 2
     yb = min(r['y'] for r in plan['rows'] if r['kind'] == 'compute') - half
     for s in (-1, 1):
-        for x, nx in ((s * FRAME['x0'], -s), (s * FRAME['x1'], s)):
-            for (ya, yt, za, zb), col in (((FRAME['y0'], FRAME['y1'], z0, FRAME['body']), BLACK), ((yb, RIBBON['top'], FRAME['body'], zc), JACKET)):
-                M.quad([(x, ya, za), (x, yt, za), (x, yt, zb), (x, ya, zb)] if nx > 0 else [(x, ya, zb), (x, yt, zb), (x, yt, za), (x, ya, za)], (nx, 0, 0), col)
+        fin = FRAME['fin']; xf0, xf1 = sorted((s * fin['x'], s * FRAME['x1']))
+        for x, nx, ya, yt, za, zb, col in ((s * FRAME['x0'], -s, FRAME['y0'], FRAME['y1'], z0, FRAME['body'], BLACK), (s * FRAME['x0'], -s, yb, RIBBON['top'], FRAME['body'], zc, JACKET),
+                                           (s * FRAME['x1'], s, FRAME['y0'], FRAME['y1'], z0, fin['z'], BLACK), (s * fin['x'], -s, FRAME['y0'], FRAME['y1'], FRAME['body'], fin['z'], BLACK)):
+            M.quad([(x, ya, za), (x, yt, za), (x, yt, zb), (x, ya, zb)] if nx > 0 else [(x, ya, zb), (x, yt, zb), (x, yt, za), (x, ya, za)], (nx, 0, 0), col)
+            if col is JACKET:
+                for i in range(-4, 0): M.c[i] = mul(JACKET, .92 * shade((x, *M.v[i][1:])))
+        M.quad([(xf0, FRAME['y0'], fin['z']), (xf1, FRAME['y0'], fin['z']), (xf1, FRAME['y1'], fin['z']), (xf0, FRAME['y1'], fin['z'])], (0, 0, 1), BLACK)
     y_of = {r['i']: r['y'] for r in plan['rows']}
     bands = sorted(y_of[j['row']] + half - CORD['band'] for j in plan['jacks'])      # where each cord joins, bottom up
     r = CORD['r']; xi, xo = H['x'] - r, H['x'] + (H['columns'] - 1) * H['xPitch'] + r; zb, zf = H['z'] - r, H['z'] + (H['deep'] - 1) * H['zPitch'] + r
@@ -157,7 +167,7 @@ def far(plan):
     M.quad([(xo - 2 * r, yl, zf), (xo, yl, zf), (xo, yt, zf), (xi, yt, zf)], (0, 0, 1), BLUE)                    # front: one column wide at its foot
     M.quad([(xi, yl, zf), (xi, ym, zf), (xi, ym, zb), (xi, yl, zf - 2 * r)], (-1, 0, 0), BLUE)                   # inner side: one cord deep at its foot
     M.quad([(xi, ym, zf), (xi, yt, zf), (xi, yt, zb), (xi, ym, zb)], (-1, 0, 0), BLUE)
-    assert max(p[2] for p in M.v) < CARD['z'] and min(p[2] for p in M.v) > FRONT['cabinet']
+    assert max(p[2] for p in M.v) < FRAME['fin']['z'] + 1e-6 and min(p[2] for p in M.v) > FRONT['cabinet']
     return M
 
 
@@ -197,6 +207,7 @@ def variant(name, plan, seed, image=False):
         return any(seg_dist(p, a, b) < rr for a, b, rr in boots)
     leads = {}
     for port in plan['ports']: leads.setdefault((port['row'], 1 if port['x'] > 0 else -1), []).append(port)
+    bundle = {-1: rng.uniform(.90, 1.04), 1: rng.uniform(.90, 1.04)}                # one bundle a shade off the next
     stats = {'leads': 0, 'tries': 0, 'worst': 0, 'unclear': 0}
     for s in (-1, 1):
         # every connector on this side, and the boots as they are placed: a loop passes none of them
@@ -212,7 +223,7 @@ def variant(name, plan, seed, image=False):
                 best = None
                 for attempt in range(400):
                     wide = 1 + attempt / 80                                       # a port hemmed in gets steeper and odder loops as tries run out
-                    sag = rng.uniform(*LOOP['sag']) * rng.uniform(.85, 1.25); reach = rng.uniform(.018, .046) * rng.uniform(.85, 1.2)
+                    sag = rng.uniform(*LOOP['sag']) * (rng.uniform(1.25, 1.6) if rng.random() < LEAD['long'] and attempt < 60 else rng.uniform(.8, 1.2)); reach = rng.uniform(.018, .046) * rng.uniform(.85, 1.2)
                     turn = rng.uniform(.08, .40) * rng.uniform(.7, 1.3); lift = rng.uniform(.014, .05)
                     d = unit((turn, -rng.uniform(.10, .45) * wide if rng.random() < .85 else rng.uniform(.05, .3) * wide, 1))
                     b1 = add(s0, mul(d, LEAD['bootLength'])); e = (cu, y0 + lift, cz)
@@ -235,11 +246,11 @@ def variant(name, plan, seed, image=False):
                             if dd > far: far, at = dd, k
                     if at is None: break
                     keep = sorted(keep + [at])
-                tone = rng.uniform(.86, 1.08); yellow = tuple(c * tone for c in JACKET); wear = rng.uniform(.92, 1.06); pale = tuple(c * wear for c in BOOT)
+                tone = rng.uniform(.80, 1.14) * bundle[s]; warm = rng.uniform(.95, 1.03); yellow = (JACKET[0] * tone, JACKET[1] * tone * warm, JACKET[2] * tone); wear = rng.uniform(.92, 1.06); pale = tuple(c * wear for c in BOOT)
                 pts = [(u0, y0, LEAD['start']), s0] + [dense[k] for k in keep] + [(e[0], RIBBON['top'], e[2])]
                 radii = [RB, RB, LEAD['bootTipR']] + [thin(k) for k in keep[1:]] + [RR]
-                cols = [pale, pale] + [yellow] * (len(keep) - 1) + [yellow]
-                M.tube([(s * p[0], p[1], p[2]) for p in pts], radii, cols, roll=rng.uniform(0, math.tau), sides=LOOP['sides'])
+                cols = [BLACK, pale] + [yellow] * (len(keep) - 1) + [yellow]
+                M.tube([(s * p[0], p[1], p[2]) for p in pts], radii, cols, roll=rng.uniform(0, math.tau), sides=LOOP['sides'], light=shade)
     over = max(p[1] - (CEILING['y'] - CEILING['slope'] * (p[2] - CEILING['z0'])) for p in M.v)
     assert over <= 0, f'{name}: {over * 1000:.1f} mm over the line the parallelism bands are seen across'
     return M, stats

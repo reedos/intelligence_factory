@@ -23,6 +23,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gltfLoader } from './gltf-loader.js';
 import { FIBER_JACKET } from './fiber-routing.js';
 import { printTexture, printDecals, SANS } from './print-kit.js';
+import { AISLE_TONE } from './hall-aisle-look.js';
 import { fittingXs, signXs, riserOf, signText, frontZ } from './hall-aisle-plan.js';
 
 let source, pending;
@@ -99,7 +100,7 @@ function instances(name, matrices, M, { steps, offPlan = false } = {}) {
 // one finish, and the laptop's screen as another that glows: twelve meshes for 2,000 triangles were 48 draws a frame
 // (a mesh is drawn for the shadow, the mirror, the view and the occlusion pass).
 const PAINT = { Aluminium: 0x8d939a };                        // painted, the bare metal would go white: this is how it reads in the aisle
-function painted(name, at, M, steps) {
+function painted(name, at, M, steps, colorOf = () => null) {
   const asset = source.getObjectByName(name); if (!asset) throw new Error(`Missing aisle kit part ${name}`);
   const lit = [], glowing = [], c = new THREE.Color();
   asset.traverse(o => {
@@ -109,6 +110,8 @@ function painted(name, at, M, steps) {
     if (PAINT[o.material.name] !== undefined) c.set(PAINT[o.material.name]); else c.copy(material.color);
     const n = g.attributes.position.count, rgb = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) c.toArray(rgb, i * 3);
+    // a part may paint some of its triangles otherwise (three corners each, in the part's own frame)
+    for (let i = 0; i < n; i += 3) { const own = colorOf(o.material.name, g.attributes.position, i); if (own != null) { own_.set(own); for (let k = 0; k < 3; k++) own_.toArray(rgb, (i + k) * 3); } }
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
     g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
     (material.isMeshBasicMaterial ? glowing : lit).push(g);
@@ -122,6 +125,11 @@ function painted(name, at, M, steps) {
   }
   return group;
 }
+const own_ = new THREE.Color();
+// the ladder's side rails (build-hall-aisle.py: 0.24 m from its middle at the floor, 0.05 m nearer at the top) are orange
+// fiberglass, its treads bare aluminium; the case on the cart is a red toolbox
+const ladderColor = (name, p, i) => { const s = Math.sign(p.getX(i)); for (let k = i; k < i + 3; k++) if (s * p.getX(k) < .24 - .05 * p.getY(k) / 1.45 - .035) return null; return name === 'Aluminium' ? AISLE_TONE.ladder : null; };
+const cartColor = name => name === 'Tool case' ? AISLE_TONE.toolbox : null;
 const _q = new THREE.Quaternion(), HALF_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 const scaled = (x, y, z, sx, sy, sz) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q, new THREE.Vector3(sx, sy, sz));
 const rod = (x, y0, z, y1, r) => scaled(x, y0, z, r, y1 - y0, r);                       // KIT_ROD: a unit prism from y 0 to 1
@@ -176,8 +184,17 @@ function signTexture(text) {
 /** ctx: see the call in hall.js. `far` is drawn from every view; `near` only for a camera inside the hall (viewWatch). */
 export function addAisleKit(ctx) {
   if (!hasAisleKit()) return;
-  const { scene, far, near, viewWatch, view, labels, quality, plan, aisles, rowZs, facing, rowX0, rowX1, RW, perGroup, RDZ, rackMx, cduMx, leafX, FLOOR, model, air, standing } = ctx;
+  const { scene, look, far, near, viewWatch, view, labels, quality, plan, aisles, rowZs, facing, rowX0, rowX1, RW, perGroup, RDZ, rackMx, cduMx, leafX, FLOOR, model, air, standing } = ctx;
   const phone = !!quality.mobile, h100 = model.accel.id === 'h100', M = materials(), steps = stepper();
+  if (look) {
+    for (const k of ['Yellow fiber duct', 'Yellow fiber duct outlet']) look.tint(M[k], { color: AISLE_TONE.duct, emissive: AISLE_TONE.ductGlow, emissiveIntensity: .07 });
+    look.tint(M['Management blue'], { color: AISLE_TONE.bundle });
+    // the hung pieces are lit from above: a duct's side falls off toward its lower corner, a bundle sinks into its basket,
+    // a sign is a little brighter under its rail
+    for (const k of ['Yellow fiber duct', 'Yellow fiber duct outlet']) look.grade(M[k], { y0: 0, y1: .095, low: .5 });
+    for (const k of ['Cable black', 'Management blue']) look.grade(M[k], { y0: 0, y1: .07, low: .3 });
+    look.grade(M['Sign face'], { y0: -.17, y1: .12, low: .55 });
+  }
   const put = (group, name, matrices, options) => { if (matrices.length) group.add(instances(name, matrices, M, { steps, ...options })); };
   const rods = [], lampRods = [], bars = [], hungAt = [], aisleTag = a => `aisle:${a.n}`, rowTag = r => `row:${r}`, hungTag = r => `hung:${r}`;
 
@@ -328,11 +345,11 @@ export function addAisleKit(ctx) {
     const a2 = aisles.find(a => a.n === 2), tech = standing.find(s => s[0] === 'HALL_RACK');
     if (a2 && tech) {
       const side = Math.sign(tech[2] - a2.z) || 1;
-      near.add(painted('AISLE_CART', mtx(tech[1] + 1.25, FLOOR, a2.z + side * .85, side > 0 ? 0 : Math.PI), M, steps));
+      near.add(painted('AISLE_CART', mtx(tech[1] + 1.25, FLOOR, a2.z + side * .85, side > 0 ? 0 : Math.PI), M, steps, cartColor));
       const row = a2.rows.find(r => Math.sign(rowZs[r] - a2.z) === -side), units = cduMx.filter(c => c.z === rowZs[row]);
       if (units.length) {
         const u = units.reduce((p, q) => (Math.abs(q.x - (tech[1] + 6.8)) < Math.abs(p.x - (tech[1] + 6.8)) ? q : p));
-        near.add(painted('AISLE_LADDER', mtx(u.x - .06, FLOOR, u.z + u.f * .93, side > 0 ? -1.64 : -1.5), M, steps));
+        near.add(painted('AISLE_LADDER', mtx(u.x - .06, FLOOR, u.z + u.f * .93, side > 0 ? -1.64 : -1.5), M, steps, ladderColor));
       }
     }
 

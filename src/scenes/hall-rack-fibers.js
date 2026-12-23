@@ -26,7 +26,7 @@ import { THREE, mtx } from '../kit.js';
 import { gltfLoader } from './gltf-loader.js';
 import { FIBER_SET, FIBER_TRIANGLES, FIBER_DRESS, FIBER_VARIANTS, RACK_FRONT } from './hall-rack-fiber-plan.js';
 
-const FILE_VERSION = 9;                      // bump when build-hall-rack-fibers.py rewrites the files
+const FILE_VERSION = 13;                      // bump when build-hall-rack-fibers.py rewrites the files
 const FILES = { nvl: 'hall-racks', rubin: 'hall-racks-rubin' };
 const sets = {}, pending = {};
 
@@ -83,7 +83,7 @@ export function addRackFibers(ctx) {
   const set = sets[FIBER_SET[model?.accel?.id]];
   if (!set || !near || !viewWatch || quality?.mobile !== false || !racks?.length) return;
   const group = new THREE.Group(); group.name = 'Fibers dressed on the rack fronts'; near.add(group);
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.1 });
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 });   // a jacket's soft PVC, not a gloss
   material.name = 'Optical fiber jacket';     // as hall.js names its jacket; this one carries its colors on the vertices
   const place = k => mtx(k.x, 0, k.z, k.f > 0 ? 0 : Math.PI);
   // which variant a rack takes: the generator's order, rack by rack as hall.js stands them
@@ -91,6 +91,7 @@ export function addRackFibers(ctx) {
   const perRack = Math.max(...set.variants.map(v => v.triangles)), most = Math.max(1, Math.min(racks.length, Math.floor(FIBER_TRIANGLES / perRack)));
   const strands = set.variants.map((v, n) => {
     const mesh = dressing(viewPassOnly(new THREE.InstancedMesh(v.geometry, material, most)));
+    mesh.setColorAt(0, new THREE.Color(1, 1, 1));      // the shader is built with it, before the first pick
     mesh.count = 0; mesh.castShadow = false; mesh.receiveShadow = true; mesh.name = `Blender rack fibers ${FIBER_VARIANTS[n]}`; mesh.userData.blenderAsset = v.geometry.userData.blender.part;
     group.add(mesh); return mesh;
   });
@@ -118,12 +119,13 @@ export function addRackFibers(ctx) {
     };
     paint.customProgramCacheKey = () => 'hall-rack-fiber-card-2';
     cards = dressing(viewPassOnly(new THREE.InstancedMesh(plane, paint, racks.length)));
+    cards.setColorAt(0, new THREE.Color(1, 1, 1));
     cards.count = 0; cards.castShadow = cards.receiveShadow = false; cards.renderOrder = 1; cards.name = 'Rack fibers, far racks (image)';
     group.add(cards);
     // what the image cannot show from along the aisle, on the same racks: drawn from the image's own instances
     if (set.far) {
       sides = dressing(viewPassOnly(new THREE.InstancedMesh(set.far, material, racks.length)));
-      sides.instanceMatrix = cards.instanceMatrix;
+      sides.instanceMatrix = cards.instanceMatrix; sides.instanceColor = cards.instanceColor;
       sides.count = 0; sides.castShadow = false; sides.receiveShadow = true; sides.name = 'Blender far-rack fiber sides'; sides.userData.blenderAsset = set.far.userData.blender.part;
       group.add(sides);
     }
@@ -149,6 +151,8 @@ export function addRackFibers(ctx) {
   // second at most (a camera in flight passes a rack in a frame or two), and written to the instances only when the
   // choice has changed ----
   const at = new THREE.Vector3(Infinity, 0, 0), looked = new THREE.Vector3(), look = new THREE.Vector3(), order = racks.map((_, i) => i), dist = new Float32Array(racks.length);
+  // each rack's dressing a shade of its own, so that a run of racks is not one yellow
+  const tones = racks.map((_, i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453, t = 0.86 + 0.2 * (s - Math.floor(s)); return new THREE.Color(t, t * (0.97 + 0.05 * ((i * 7) % 5) / 4), t); });
   const placed = racks.map(place), carries = new Uint8Array(racks.length), carried = new Uint8Array(racks.length).fill(2);
   const frustum = new THREE.Frustum(), clip = new THREE.Matrix4(), box = new THREE.Box3();
   const REPICK_MS = 120, OUTSIDE = 1e3, HIDDEN = 1e6;
@@ -187,11 +191,11 @@ export function addRackFibers(ctx) {
     const n = strands.map(() => 0); let far = 0;
     for (const i of order) {
       const v = variantOf(i);
-      if (carries[i]) strands[v].setMatrixAt(n[v]++, placed[i]);
-      else if (cards) { cards.setMatrixAt(far, placed[i]); cards.geometry.attributes.aTile.setX(far++, v); }
+      if (carries[i]) { strands[v].setColorAt(n[v], tones[i]); strands[v].setMatrixAt(n[v]++, placed[i]); }
+      else if (cards) { cards.setColorAt(far, tones[i]); cards.setMatrixAt(far, placed[i]); cards.geometry.attributes.aTile.setX(far++, v); }
     }
-    strands.forEach((m, v) => { m.count = n[v]; m.instanceMatrix.needsUpdate = true; });
-    if (cards) { cards.count = far; cards.instanceMatrix.needsUpdate = true; cards.geometry.attributes.aTile.needsUpdate = true; }
+    strands.forEach((m, v) => { m.count = n[v]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+    if (cards) { cards.count = far; cards.instanceMatrix.needsUpdate = true; if (cards.instanceColor) cards.instanceColor.needsUpdate = true; cards.geometry.attributes.aTile.needsUpdate = true; }
     if (sides) sides.count = far;
   }
   viewWatch.push(v => {

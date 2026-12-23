@@ -12,6 +12,7 @@ import { buildBreakout, multimodeTabKeys } from './hall-breakout.js';
 import { AISLE_KIT, coldAisles, fittingXs } from './hall-aisle-plan.js';
 import { hallFloor, tileMirror } from './hall-floor.js';
 import { preloadAisleKit, addAisleKit } from './hall-aisle-kit.js';
+import { aisleLook, AISLE_TONE } from './hall-aisle-look.js';
 import { preloadRackFronts, rackFrontMaps, rackFrontLedSpots, rackFrontLedSize } from './hall-rack-fronts.js';
 import { preloadRackFibers, addRackFibers } from './hall-rack-fibers.js';
 // options: { model, quality } from the stage; the tests call preload() bare
@@ -23,7 +24,7 @@ import { switchLabel, labelLines } from './lid-labels.js';
 import { OSFP } from './osfp-size.js';
 import { RACK } from './nvl72-layout.js';
 import { HALL_SLICE, hallSliceFor } from './hall-slice.js';
-import { paintNvlFace, paintH100Face } from './hall-rack-face.js';
+import { paintNvlFace, paintH100Face, FACE, FACE_H100 } from './hall-rack-face.js';
 import { CPO_SWITCH, CPO_RACK, cpoInHall } from './cpo-switch.js';
 import { hallMarks } from './electrical-marks.js';
 import { hallPipeMarks } from './cooling-marks.js';
@@ -200,6 +201,8 @@ function buildHall({ quality, model }) {
     v.eye = v.inside ? (1 - ramp(p.y, EYE.full, EYE.none)) * ramp(Math.min(p.x - PART, X1 - p.x, p.z - Z0, Z1 - p.z), 0, EYE.edge) : 0;
   });
 
+  const look = aisleLook(viewWatch, quality);             // what an aisle visitor sees and the opening view does not (hall-aisle-look.js)
+
   // ---------- network faceplates: pluggable OSFP modules, or one CPO switch with on-chassis MPO + ELS ----------
   // Sources: research/interconnect-sources.md section 2 (Scale-out): DSP pluggables ~17 W (800G DR8) to ~25-30 W
   // (1.6T); LPO saves ~40-50%; NVIDIA Quantum-X/Spectrum-X Photonics (CPO) is 4x fewer lasers via external laser
@@ -229,7 +232,7 @@ function buildHall({ quality, model }) {
   const dropCable = MAT.black.clone(); dropCable.name = 'Rack drop cable';
   const guideRing = moduleMetal.clone(); guideRing.name = 'Fiber guide ring'; guideRing.roughness = GLARE.ring;   // satin: at 0.28 one flared white in the close view of a front
   const patchTerm = MAT.darkSteel.clone(); patchTerm.name = 'Fiber patch termination';   // a fiber passes through its connector
-  const fiberJacket = new THREE.MeshStandardMaterial({ color: FIBER_JACKET, roughness: 0.5, metalness: 0.1 }); fiberJacket.name = 'Optical fiber jacket';   // the flows ride inside it (tools/flow-audit.mjs conduit)
+  const fiberJacket = new THREE.MeshStandardMaterial({ color: FIBER_JACKET, roughness: 0.5, metalness: 0.1 }); fiberJacket.name = 'Optical fiber jacket'; look.tint(fiberJacket, { color: AISLE_TONE.jacket }); look.tint(guideRing, { color: AISLE_TONE.ring });   // the flows ride inside it (tools/flow-audit.mjs conduit)
   const networkPorts = new Map(), fiberRoutes = [];
   let tanTabs = new Set();                             // multimode modules (hall-breakout.js) carry their own tan pull tab
   const portLedItems = [];                              // link LEDs on the switch ports (the racks keep ledItems)
@@ -300,7 +303,7 @@ function buildHall({ quality, model }) {
   // either side. Until 12/16 the hall drew one comparison switch, not deployed, as an 8U stack with a 2U coolant panel of
   // four capped couplings on its front. Returns the ports a hall route can leave from (portDrop), one per corner column.
   const mpoCable = MAT.black.clone(); mpoCable.name = 'MPO connector boot';
-  const mgmtCord = new THREE.MeshStandardMaterial({ color: 0x2f6fb5, roughness: .55, metalness: .05, name: 'Management patch cord (blue)' });
+  const mgmtCord = new THREE.MeshStandardMaterial({ color: 0x2f6fb5, roughness: .55, metalness: .05, name: 'Management patch cord (blue)' }); look.tint(mgmtCord, { color: AISLE_TONE.cord });
   const cpoDrawn = { switches: 0, mpoAdapters: 0, laserModules: 0 };                        // what cpoFace drew, for scene.userData.cpoSwitch
   function cpoFace(cx, cz, fs, yf) {
     cpoDrawn.switches++;
@@ -626,11 +629,13 @@ function buildHall({ quality, model }) {
     // the cabinets' own front, baked from the rack level (hall-rack-fronts.js), where it has landed; else the painted face
     const baked = tex === TEX.rack ? rackFrontMaps(model.accel.id, quality) : null;
     const front = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.43, metalness: 0.3, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.12, ...baked });
+    if (baked) look.rackFront(front, { face: nvl ? FACE : FACE_H100, h100: !nvl, gen: model.accel.id });
     const side = new THREE.MeshStandardMaterial({ color: sideColor, roughness: 0.34, metalness: 0.55 });
     const trim = new THREE.MeshStandardMaterial({ color: 0x69747b, roughness: 0.31, metalness: 0.72 });
     const enclosure = hasCampusCatalog() ? campusCatalogBuilder('HALL_RACK') : new Builder();
     // the cabinet's frame and roof, rougher in the hall (GLARE above); the builder holds its own copies of the catalog's materials
-    if (hasCampusCatalog()) for (const m of enclosure.parts.keys()) if (m.name === 'Mechanical brushed steel') m.roughness = Math.max(m.roughness, GLARE.cabinet);
+    if (hasCampusCatalog()) for (const m of enclosure.parts.keys()) if (m.name === 'Mechanical brushed steel') { m.roughness = Math.max(m.roughness, GLARE.cabinet); if (tex === TEX.rack) look.tint(m, { color: AISLE_TONE.frame }); }
+    if (hasCampusCatalog() && tex === TEX.rack) for (const m of enclosure.parts.keys()) if (/bronze/i.test(m.name)) look.tint(m, { color: AISLE_TONE.latch });
     if (!hasCampusCatalog()) {
     rbox(enclosure, w, h, d, side, 0, h / 2, 0, { r: 0.025 });
     for (const x of [-w / 2 + .026, w / 2 - .026]) {
@@ -1499,7 +1504,7 @@ function buildHall({ quality, model }) {
   scene.add(aisleFar, aisleNear, aisleFibers);
   const FIBERS_TOP = 8;
   viewWatch.push(v => { const desk = !quality.mobile && v.inside; aisleNear.visible = desk && v.p.y < v.nearTop; aisleFibers.visible = desk && v.p.y < FIBERS_TOP; });
-  const aisleCtx = { scene, far: aisleFar, near: aisleNear, viewWatch, view: viewState, labels: stageLabels, quality, model, nvl, air, plan: AISLE_KIT, aisles: coldAisles(rowZs, facing),
+  const aisleCtx = { scene, look, far: aisleFar, near: aisleNear, viewWatch, view: viewState, labels: stageLabels, quality, model, nvl, air, plan: AISLE_KIT, aisles: coldAisles(rowZs, facing),
     rowZs, facing, rowX0, rowX1, groups, perGroup, RW, CW, GAP, groupW, rackD, RDZ, rackMx, cduMx, leafX, FLOOR_TOP, FLOOR,
     X0, X1, Z0, Z1, WALL_H, standing, walkers };
   // Dressing: whatever goes wrong in it, the hall stands without it. Thrown out of the build it would leave a visitor

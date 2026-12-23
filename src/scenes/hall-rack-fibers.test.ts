@@ -11,7 +11,7 @@ import { NVL_FRONT } from './nvl-tray-layout.js';
 import { modulePorts } from './lid-labels.js';
 import { MGMT_ROWS, jackOf } from './rack-mgmt-plan.js';
 import {
-  FIBER_SET, FIBER_VARIANTS, FIBER_TRIANGLES, FIBER_FAR_TRIANGLES, FIBER_JACKET_HEX, FIBER_RACKS, FIBER_DRESS, RACK_FRONT, RUBIN_CAGES, APC_SHELL_HEX, STRIP_STEEL_HEX, MGMT_CORD_HEX,
+  FIBER_SET, FIBER_VARIANTS, FIBER_TRIANGLES, FIBER_FAR_TRIANGLES, FIBER_JACKET_HEX, AISLE_JACKET_HEX, AISLE_CORD_HEX, FIBER_RACKS, FIBER_DRESS, RACK_FRONT, RUBIN_CAGES, APC_SHELL_HEX, STRIP_STEEL_HEX, MGMT_CORD_HEX,
   rackFiberPlan, rackFiberReference,
 } from './hall-rack-fiber-plan.js';
 
@@ -22,6 +22,7 @@ const round = (v: unknown): unknown => typeof v === 'number' ? +v.toFixed(6) : A
 const FILES: Record<string, string> = { nvl: 'hall-racks', rubin: 'hall-racks-rubin' };
 const LEADS: Record<string, number> = { nvl: 72, rubin: 144 };
 const lin = (c: number) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+const BLACK = [0.022, 0.022, 0.024];                                   // the managers and the connectors' bodies
 const rgb = (hex: number) => [16, 8, 0].map(s => lin(((hex >> s) & 255) / 255));
 
 describe('the rack-front fiber plan', () => {
@@ -63,6 +64,14 @@ describe('the rack-front fiber plan', () => {
     expect(H.x + (H.columns - 1) * H.xPitch + FIBER_DRESS.cord.r).toBeLessThan(FIBER_DRESS.frame.x0);
     expect(H.z - FIBER_DRESS.cord.r).toBeGreaterThan(RACK_FRONT.relief.lipZ);
     expect(H.z + (H.deep - 1) * H.zPitch + FIBER_DRESS.cord.r).toBeLessThan(RACK_FRONT.breakout.z - RACK_FRONT.breakout.r);
+  });
+
+  it('draws the jackets in the shades of the aisle, still the yellow and the blue the site keys', () => {
+    const hsl = (hex: number) => new THREE.Color(hex).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+    const warm = hsl(AISLE_JACKET_HEX), site = hsl(FIBER_JACKET_HEX), cord = hsl(AISLE_CORD_HEX), blue = hsl(MGMT_CORD_HEX);
+    expect(warm.h * 360).toBeGreaterThan(38); expect(warm.h * 360).toBeLessThan(site.h * 360); expect(warm.s).toBeGreaterThan(0.5);
+    expect(Math.abs(cord.h - blue.h) * 360).toBeLessThan(15); expect(cord.l).toBeLessThan(blue.l);
+    expect(rackFiberReference().jacket).toBe(AISLE_JACKET_HEX); expect(rackFiberReference().cord).toBe(AISLE_CORD_HEX);
   });
 
   it('repeats the numbers it cannot import, exactly', () => {
@@ -165,7 +174,8 @@ describe('the rack-front fiber files', () => {
     });
 
     it(`${set}: yellow strands, pale boots, blue management cords, black managers, the patch strip's steel and green; no aqua`, () => {
-      const jacket = rgb(FIBER_JACKET_HEX), shell = rgb(APC_SHELL_HEX), steel = rgb(STRIP_STEEL_HEX), cord = rgb(MGMT_CORD_HEX);
+      // the aisle's shades of the two jackets, strand by strand, and darker where a strand lies behind the others or low on the rack
+      const jacket = rgb(AISLE_JACKET_HEX), shell = rgb(APC_SHELL_HEX), steel = rgb(STRIP_STEEL_HEX), cord = rgb(AISLE_CORD_HEX);
       for (const mesh of sets[set]) {
         const col = mesh.geometry.attributes.color; expect(col, mesh.name).toBeDefined();
         const seen = { yellow: 0, pale: 0, blue: 0, black: 0, shell: 0, steel: 0 };
@@ -173,10 +183,10 @@ describe('the rack-front fiber files', () => {
           const r = col.getX(i), g = col.getY(i), b = col.getZ(i);
           const like = (c: number[], tol: number) => Math.abs(r - c[0]) < tol && Math.abs(g - c[1]) < tol && Math.abs(b - c[2]) < tol;
           const tone = r / jacket[0];
-          if (tone > 0.84 && tone < 1.1 && Math.abs(g - jacket[1] * tone) < 0.02 && Math.abs(b - jacket[2] * tone) < 0.02) seen.yellow++;
-          else if (r > 0.42 && r < 0.56 && Math.abs(r - g) < 0.02 && r - b > 0 && r - b < 0.05) seen.pale++;
-          else if (b / cord[2] > 0.88 && b / cord[2] < 1.1 && Math.abs(r - cord[0] * b / cord[2]) < 0.01 && Math.abs(g - cord[1] * b / cord[2]) < 0.015) seen.blue++;
-          else if (like([0.012, 0.012, 0.014], 0.006)) seen.black++;
+          if (like(BLACK, 0.0062)) seen.black++;
+          else if (tone > 0.22 && tone < 1.22 && Math.abs(g / (jacket[1] * tone) - 0.99) < 0.07 && Math.abs(b - jacket[2] * tone) < 0.02) seen.yellow++;
+          else if (r > 0.46 && r < 0.68 && Math.abs(r - g) < 0.02 && r - b > 0 && r - b < 0.05) seen.pale++;
+          else if (b / cord[2] > 0.5 && b / cord[2] < 1.12 && Math.abs(r - cord[0] * b / cord[2]) < 0.01 && Math.abs(g - cord[1] * b / cord[2]) < 0.015) seen.blue++;
           else if (like(shell, 0.02)) seen.shell++;
           else if (like(steel, 0.01)) seen.steel++;
           else throw new Error(`${mesh.name}: vertex ${i} has a color that is none of the dressing's (${r.toFixed(3)}, ${g.toFixed(3)}, ${b.toFixed(3)})`);
@@ -196,18 +206,21 @@ describe('the rack-front fiber files', () => {
       // the image stands at the ribbons' front, behind the managers' bars, and the sides behind the image
       expect(C.z).toBeGreaterThan(R.z + 3.5 * R.zPitch + FIBER_DRESS.lead.strandR); expect(C.z).toBeLessThanOrEqual(F.bar[0] + 1e-9);
       const box = new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position as THREE.BufferAttribute).applyMatrix4(mesh.matrixWorld);
-      expect(box.min.z).toBeGreaterThan(RACK_FRONT.cabinet); expect(box.max.z).toBeLessThan(C.z);
+      expect(box.min.z).toBeGreaterThan(RACK_FRONT.cabinet); 
+      // all but the fin, which parts one rack's yellow from the next one's and stands past the image
+      expect(box.max.z).toBeCloseTo(F.fin.z, 5); expect(F.fin.z).toBeGreaterThan(F.bar[1]); expect(F.fin.z).toBeLessThan(RACK_FRONT.riser.out);
       expect(box.min.x).toBeCloseTo(-F.x1, 5); expect(box.max.x).toBeCloseTo(F.x1, 5);
       expect(box.min.y).toBeGreaterThanOrEqual(F.y0 - 1e-6); expect(box.max.y).toBeLessThanOrEqual(F.y1 + 1e-6);
       // black manager, yellow ribbon, blue harness: each there, nothing else
       const col = mesh.geometry.attributes.color, pos = mesh.geometry.attributes.position, seen = { yellow: 0, blue: 0, black: 0 };
-      const jacket = rgb(FIBER_JACKET_HEX), cord = rgb(MGMT_CORD_HEX), p = new THREE.Vector3();
+      const jacket = rgb(AISLE_JACKET_HEX), cord = rgb(AISLE_CORD_HEX), p = new THREE.Vector3();
       for (let i = 0; i < col.count; i++) {
         const like = (c: number[], tol: number) => Math.abs(col.getX(i) - c[0]) < tol && Math.abs(col.getY(i) - c[1]) < tol && Math.abs(col.getZ(i) - c[2]) < tol;
         p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
-        if (like(jacket, 0.01)) seen.yellow++;
+        const tone = col.getX(i) / jacket[0];
+        if (tone > 0.3 && tone < 0.95 && like(jacket.map(c => c * tone), 0.01)) seen.yellow++;
         else if (like(cord, 0.01)) { seen.blue++; expect(p.x, 'the harness stands between the right-hand pulls and the cable manager at that edge').toBeGreaterThan(RACK_FRONT.relief.pullX[1]); expect(p.x).toBeLessThan(F.x0); expect(p.z).toBeLessThan(H.z + H.deep * H.zPitch); }
-        else if (like([0.012, 0.012, 0.014], 0.006)) seen.black++;
+        else if (like(BLACK, 0.004)) seen.black++;
         else throw new Error(`${mesh.name}: vertex ${i} has a color that is none of the dressing's`);
       }
       for (const [name, n] of Object.entries(seen)) expect(n, `${mesh.name} ${name}`).toBeGreaterThan(0);
