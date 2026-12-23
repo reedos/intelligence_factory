@@ -203,6 +203,8 @@ function buildHall({ quality, model }) {
     flows: { pulse: 0.8, dash: [0.7, 0.8, 1], halo: [0.4, 0.8, 1] },
     dataFlows: { pulse: 0.7, dash: [1, 1.1, 0.43], halo: [0.6, 1.1, 0.5], over: 0.05, at: 6 },
     heatFlows: { pulse: 1, dash: [1, 1.6, 0.9], halo: [1.5, 1.6, 1], over: 0.13, at: 14 },
+    // a phone's lines are a pixel or two wide from the overview and the pale tiles took a third of their contrast: in the
+    // data and the heat layer the tiles go dark there (hall-floor.js tone)
     heatBack: 0.5, heatFloor: 0.35,      // the heat layer's cooled air runs over the floor: the floor stays darker under it
     racks: 0.85, reach: [1.2, 2.6],      // the racks' own part view keeps this much of the glow and the pulses: they are what it is about
     glowAbove: 1.25 };                   // and from above the glow is stronger: the floor it lies on is a lighter gray than the slab it was tuned on
@@ -1764,6 +1766,7 @@ function buildHall({ quality, model }) {
       quiet.value = picked ? k : 0;
       back?.(cooled[0].group.visible ? ease(k, EYE.heatBack) : 0);
       floor.eye(heat ? k * EYE.heatFloor : k);
+      if (quality.mobile) floor.tone(picked ? 1 - k : 0);
       if (k === was && racks === wasRacks) return;
       was = k; wasRacks = racks;
       for (const [m, to] of pulses) m.gain.value = ease(k, Math.max(to, lerp(to, EYE.racks, racks)));
