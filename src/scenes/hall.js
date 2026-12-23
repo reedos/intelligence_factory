@@ -201,7 +201,16 @@ export function build({ quality, model }) {
   // multimode on single-mode cords. The green is the one hall-breakout.js already uses for its APC shells.
   const mpoBody = new THREE.MeshStandardMaterial({ color: 0x3fae4a, roughness: 0.45, metalness: 0.05, name: 'MPO-12/APC shell (green), single-mode' });
   const elsMetal = new THREE.MeshStandardMaterial({ color: 0xbcc2c9, roughness: 0.3, metalness: 0.7 });
-  const busway = MAT.alu.clone(); busway.name = 'Busway and bus duct';           // the IT power flows ride inside it
+  // Glare (12/23/2026). The relit key stands in the south, so a camera over the rows that looks back toward it saw the
+  // key's mirror image on every glossy level surface: a white haze over the cabinet roofs and the busways, a hard glint
+  // along the overhead pipes (the DGX H100 hall has the most of them). Counted on the picture, the frame's share over
+  // 245 of 255 from behind the rows was 0.29 % on both halls, against 0.004 % and 0.011 % before the relight. These
+  // three finishes are rougher in this hall only: the busway's (its own copy of the aluminium already), the coolant
+  // pipes' (a copy of the kit's pipe steel, which the tray level also uses and keeps) and the cabinets' frame and roof
+  // (instanced() below: the catalog's steel, copied for each call). Mill-finish and painted parts, not polished ones.
+  const GLARE = { busway: 0.55, pipe: 0.55, cabinet: 0.6 };
+  const busway = MAT.alu.clone(); busway.name = 'Busway and bus duct'; busway.roughness = GLARE.busway;   // the IT power flows ride inside it
+  const pipeSteel = MAT.pipeSteel.clone(); pipeSteel.roughness = GLARE.pipe;
   const dropCable = MAT.black.clone(); dropCable.name = 'Rack drop cable';
   const guideRing = moduleMetal.clone(); guideRing.name = 'Fiber guide ring';
   const patchTerm = MAT.darkSteel.clone(); patchTerm.name = 'Fiber patch termination';   // a fiber passes through its connector
@@ -605,6 +614,8 @@ export function build({ quality, model }) {
     const side = new THREE.MeshStandardMaterial({ color: sideColor, roughness: 0.34, metalness: 0.55 });
     const trim = new THREE.MeshStandardMaterial({ color: 0x69747b, roughness: 0.31, metalness: 0.72 });
     const enclosure = hasCampusCatalog() ? campusCatalogBuilder('HALL_RACK') : new Builder();
+    // the cabinet's frame and roof, rougher in the hall (GLARE above); the builder holds its own copies of the catalog's materials
+    if (hasCampusCatalog()) for (const m of enclosure.parts.keys()) if (m.name === 'Mechanical brushed steel') m.roughness = Math.max(m.roughness, GLARE.cabinet);
     if (!hasCampusCatalog()) {
     rbox(enclosure, w, h, d, side, 0, h / 2, 0, { r: 0.025 });
     for (const x of [-w / 2 + .026, w / 2 - .026]) {
@@ -1058,15 +1069,15 @@ export function build({ quality, model }) {
     };
     const rH = .26, eH = 3 * rH, rD = .07, eD = 3 * rD;
     // supply: header west end turns up into its riser
-    bend([X0 + 2, hdrY, -16.4], [-1, 0, 0], [0, 1, 0], rH, MAT.pipeSteel);
-    run([X0 + 2 + eH, hdrY, -16.4], [headerEndX, hdrY, -16.4], rH, MAT.pipeSteel);
-    run([X0 + 2, hdrY + eH, -16.4], [X0 + 2, 8.9, -16.4], rH, MAT.pipeSteel);
+    bend([X0 + 2, hdrY, -16.4], [-1, 0, 0], [0, 1, 0], rH, pipeSteel);
+    run([X0 + 2 + eH, hdrY, -16.4], [headerEndX, hdrY, -16.4], rH, pipeSteel);
+    run([X0 + 2, hdrY + eH, -16.4], [X0 + 2, 8.9, -16.4], rH, pipeSteel);
     // return: header, a jog toward the room, then its riser
-    run([X0 + 2.8 + eH, hdrY - .7, -16.4], [headerEndX, hdrY - .7, -16.4], rH, MAT.pipeSteel);
-    bend([X0 + 2.8, hdrY - .7, -16.4], [-1, 0, 0], [0, 0, 1], rH, MAT.pipeSteel);
-    run([X0 + 2.8, hdrY - .7, -16.4 + eH], [X0 + 2.8, hdrY - .7, returnRiserZ - eH], rH, MAT.pipeSteel);
-    bend([X0 + 2.8, hdrY - .7, returnRiserZ], [0, 0, 1], [0, 1, 0], rH, MAT.pipeSteel);
-    run([X0 + 2.8, hdrY - .7 + eH, returnRiserZ], [X0 + 2.8, 8.9, returnRiserZ], rH, MAT.pipeSteel);
+    run([X0 + 2.8 + eH, hdrY - .7, -16.4], [headerEndX, hdrY - .7, -16.4], rH, pipeSteel);
+    bend([X0 + 2.8, hdrY - .7, -16.4], [-1, 0, 0], [0, 0, 1], rH, pipeSteel);
+    run([X0 + 2.8, hdrY - .7, -16.4 + eH], [X0 + 2.8, hdrY - .7, returnRiserZ - eH], rH, pipeSteel);
+    bend([X0 + 2.8, hdrY - .7, returnRiserZ], [0, 0, 1], [0, 1, 0], rH, pipeSteel);
+    run([X0 + 2.8, hdrY - .7 + eH, returnRiserZ], [X0 + 2.8, 8.9, returnRiserZ], rH, pipeSteel);
     for (let x = X0 + 6; x < headerEndX - 1; x += 6) for (const y of [hdrY, hdrY - .7]) flanges.push(place(frame([1, 0, 0]), [x, y, -16.4], rH, rH, rH));
     // trapeze hangers: two rods from under the wall crown, a strut under each header, a band on each pipe
     for (let x = X0 + 4.5; x < headerEndX - .5; x += 3) {
@@ -1078,7 +1089,7 @@ export function build({ quality, model }) {
     const columns = new Map(); cduMx.forEach(c => { const k = c.x.toFixed(3); if (!columns.has(k)) columns.set(k, []); columns.get(k).push(c); });
     for (const list of columns.values()) {
       const far = list.reduce((a, b) => (fwZ(b) > fwZ(a) ? b : a));
-      for (const [dx, y, mat, side, valveDrop] of [[-.15, hdrY, MAT.pipeSteel, -1, .6], [.15, hdrY - .7, MAT.pipeSteel, 1, .6]]) {
+      for (const [dx, y, mat, side, valveDrop] of [[-.15, hdrY, pipeSteel, -1, .6], [.15, hdrY - .7, pipeSteel, 1, .6]]) {
         const x = far.x + dx;
         flanges.push(place(frame([0, 0, 1]), [x, y, -16.4 + rH + .01], rD, rD, rD));
         run([x, y, -16.4], [x, y, fwZ(far) - eD], rD, mat);
@@ -1109,13 +1120,13 @@ export function build({ quality, model }) {
     N.box(3.2, .02, curbL, cutTop, X0 + 2.4, beamTop + .005 + .23, curbZc);
     for (const [x, z] of [[X0 + 2, -16.4], [X0 + 2.8, returnRiserZ]]) N.cyl(.34, .14, MAT.galv, x, beamTop + .31, z, 24);
   } else {
-    S.cylX(0.26, headerEndX-facilitySupplyX, MAT.pipeSteel, (headerEndX+facilitySupplyX)/2, hdrY, -16.4, 16);
-    S.cylX(0.26, headerEndX-facilityReturnX, MAT.pipeSteel, (headerEndX+facilityReturnX)/2, hdrY-.7, -16.4, 16);
+    S.cylX(0.26, headerEndX-facilitySupplyX, pipeSteel, (headerEndX+facilitySupplyX)/2, hdrY, -16.4, 16);
+    S.cylX(0.26, headerEndX-facilityReturnX, pipeSteel, (headerEndX+facilityReturnX)/2, hdrY-.7, -16.4, 16);
     for (let x = rowX0 - 9; x < rowX1 + 3; x += 5) N.strut([x, hdrY + 0.2, -16.4], [x, WALL_H - 0.9, -16.4], 0.03, MAT.darkSteel, 4);
     cduMx.forEach(c => {
       const z = fwZ(c);
-      N.strut([c.x - 0.15, hdrY, -16.4], [c.x - 0.15, hdrY, z], 0.07, MAT.pipeSteel, 8); N.strut([c.x - 0.15, hdrY, z], [c.x - 0.15, 2.3, z], 0.07, MAT.pipeSteel, 8);
-      N.strut([c.x + 0.15, hdrY - 0.7, -16.4], [c.x + 0.15, hdrY - 0.7, z], 0.07, MAT.pipeSteel, 8); N.strut([c.x + 0.15, hdrY - 0.7, z], [c.x + 0.15, 2.3, z], 0.07, MAT.pipeSteel, 8);
+      N.strut([c.x - 0.15, hdrY, -16.4], [c.x - 0.15, hdrY, z], 0.07, pipeSteel, 8); N.strut([c.x - 0.15, hdrY, z], [c.x - 0.15, 2.3, z], 0.07, pipeSteel, 8);
+      N.strut([c.x + 0.15, hdrY - 0.7, -16.4], [c.x + 0.15, hdrY - 0.7, z], 0.07, pipeSteel, 8); N.strut([c.x + 0.15, hdrY - 0.7, z], [c.x + 0.15, 2.3, z], 0.07, pipeSteel, 8);
       for (const dx of [-.15, .15]) coolantAudit.facilityDrops.push([[c.x + dx, dx < 0 ? hdrY : hdrY - .7, z], [c.x + dx, 2.3, z]]);
       N.cylZ(0.12, 0.08, MAT.orange, c.x - 0.15, hdrY - 0.35, z, 12);                      // valve handwheel
     });
@@ -1133,7 +1144,7 @@ export function build({ quality, model }) {
       // Two isolated secondary circuits exit the CDU; every rack has paired
       // drops. Facility water terminates separately on the CDU top, at its front.
       const cx=x0+CW/2;
-      for(const [lzz,dx,side,mat] of [[zS,-.18,-1,MAT.pipeSteel],[zR,.18,1,MAT.pipeSteel]]){
+      for(const [lzz,dx,side,mat] of [[zS,-.18,-1,pipeSteel],[zR,.18,1,pipeSteel]]){
         // NPS 5 up out of the CDU and over the first four racks, a reducer, NPS 4 over the last four
         const xm=x0+CW+perGroup/2*RW;
         N.strut([cx+dx,2.3,lzz],[cx+dx,TCS.y,lzz],TCS.r5,mat,12);N.strut([cx+dx,TCS.y,lzz],[xm,TCS.y,lzz],TCS.r5,mat,12);
@@ -1182,7 +1193,7 @@ export function build({ quality, model }) {
         const a = new THREE.Vector3(...pts[i - 1]), b = new THREE.Vector3(...pts[i]), d = b.clone().sub(a).normalize();
         if (i > 1) a.addScaledVector(d, -r);
         if (i < pts.length - 1) b.addScaledVector(d, r);
-        N.strut(a.toArray(), b.toArray(), r, MAT.pipeSteel, 10);
+        N.strut(a.toArray(), b.toArray(), r, pipeSteel, 10);
       }
       for (const p of [pts[0], pts.at(-1)]) N.cyl(.032, .04, MAT.alu, p[0], 2.315, p[2], 10);   // quick-disconnect collars, representative
       coolantAudit.network.push(pts);
@@ -1264,7 +1275,7 @@ export function build({ quality, model }) {
   scene.userData.hallPlan = { ...HALL_PLAN, rackDepth: rackD, busY: BUS.y, busHalfDepth: BUS.w / 2, busHalfHeight: BUS.h / 2, runwayY: HALL_RUNWAY.floorY, runwayHalfWidth: .15, tcsY: TCS.y, tcsRadius: TCS.r5, busRuns: runs.length,
     rowX0, rowX1, rows: rowZs.map((z, r) => ({ z, f: facing[r], busZ: busZOf(r), busZB: busZBOf(r), runwayZ: z, ...(air ? {} : { tcsSupplyZ: tcsZ(r).supply, tcsReturnZ: tcsZ(r).ret }) })) };
   // headers leave through the roof to the facility cooling plant
-  if (!hasHallFinish()) { S.cyl(0.26, 3, MAT.pipeSteel, X0 + 2, hdrY + 1.4, -16.4, 16); S.cylZ(0.26, 1.6, MAT.pipeSteel, X0 + 2.8, hdrY - .7, -15.6, 16); S.cyl(0.26, 3.6, MAT.pipeSteel, X0 + 2.8, hdrY + 1.1, returnRiserZ, 16); }
+  if (!hasHallFinish()) { S.cyl(0.26, 3, pipeSteel, X0 + 2, hdrY + 1.4, -16.4, 16); S.cylZ(0.26, 1.6, pipeSteel, X0 + 2.8, hdrY - .7, -15.6, 16); S.cyl(0.26, 3.6, pipeSteel, X0 + 2.8, hdrY + 1.1, returnRiserZ, 16); }
 
   // ---------- lighting fixtures, activity and finishing detail ----------
   // ceiling fixtures: warm pools over the power room, cool white rows over the data hall aisles
