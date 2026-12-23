@@ -38,8 +38,10 @@ export const GROUND = {
   meadowColor: [48, 67, 58],     // the meadow's own colour, sRGB bytes (its picture adds a slow wave of +-5)
   // The blades near a low camera. Two squares of them move with the camera, a dense one inside a wide one; each blade
   // is one triangle. `cap` is the height no tip passes: the paving's top is at 0.19 m everywhere and the contact shade
-  // round the halls lies at 0.17, so blades that stop below both need no map of where the paving is.
-  ring: { tiles: [9, 26], count: [88000, 160000], ahead: 0.42, height: 0.1, cap: 0.165, width: [0.011, 0.021],
+  // round the halls lies at 0.17, so blades that stop below both need no map of where the paving is. Off the meadow
+  // the cap is `capOff`: a bigger campus lays the pads of its further halls on the terrain east of the meadow, their
+  // tops at 0.15 (measured 12/22/2026 on every chip generation, 300 MW, 1 GW, 5 GW and the battery and chiller sites).
+  ring: { tiles: [9, 26], count: [88000, 160000], ahead: 0.42, height: 0.1, cap: 0.165, capOff: 0.13, width: [0.011, 0.021],
     low: 7, high: 12, tone: [0.86, 1.2] },
 };
 
@@ -276,7 +278,7 @@ function bladeVertex() {
       float grY0 = ${f(M.y)} * grAlpha;
       float grH = ${f(R.height)} * (0.5 + 0.5 * grR1) * (0.65 + 0.7 * grA.r) * grEdge * (1.0 - smoothstep(0.72, 0.8, grBare))
         * (1.0 - smoothstep(${f(R.low)}, ${f(R.high)}, cameraPosition.y));
-      grH = min(grH, ${f(R.cap)} - grY0);
+      grH = min(grH, mix(${f(R.capOff)}, ${f(R.cap)}, grAlpha) - grY0);
       vec3 grRoot = vec3(grXZ.x, grY0, grXZ.y);
       float grUp = 1.0 - uv.y;                          // 0 at the root's two corners, 1 at the tip
       float grSide = (uv.x - 0.5) * (1.0 - grUp);       // the tip is a point

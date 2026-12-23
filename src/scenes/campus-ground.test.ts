@@ -105,6 +105,7 @@ describe('the campus ground (campus-ground.js)', () => {
     const hits: any[] = []; b.raycast(new THREE.Raycaster(), hits); expect(hits).toEqual([]);
     // under the contact shade round the halls (0.17 m) and the paving (0.19 m), so neither needs a mask
     expect(R.cap).toBeLessThan(0.17); expect(R.cap).toBeGreaterThan(G.GROUND.meadow.y);
+    expect(R.capOff).toBeLessThan(0.15);                                     // a bigger campus's further pads, off the meadow
     // drawn only for a low camera: the opening view and every view from the air pay nothing for it
     const camera = new THREE.PerspectiveCamera();
     const drawn = (y: number) => { camera.position.set(0, y, 0); (scene.onBeforeRender as any)(null, scene, camera); return b.visible; };
