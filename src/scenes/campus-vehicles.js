@@ -71,6 +71,9 @@ export function vehicleMaterial() {
       .replace('#include <project_vertex>', '#include <project_vertex>\nvOwn = position;\nmat4 own = modelMatrix * instanceMatrix;\nvSight = (vec4((own * vec4(position, 1.0)).xyz - cameraPosition, 0.0) * own).xyz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `varying vec4 vFinish;\nvarying vec3 vGlow;\nvarying vec3 vOwn;\nvarying vec3 vSight;\n${PANE}\nvoid main() {`)
+      // the shadow filter turns its five taps by a different angle in every pixel; on smooth paint that shows as a mesh of
+      // dots, so here the taps stand still and a canopy's edge crosses a bonnet as a plain soft edge
+      .replace('#include <shadowmap_pars_fragment>', THREE.ShaderChunk.shadowmap_pars_fragment.replaceAll('interleavedGradientNoise( gl_FragCoord.xy ) * PI2', '0.7'))
       .replace('vec3 totalEmissiveRadiance = emissive;', 'bool pane = vFinish.w > 1.5;\nvec3 totalEmissiveRadiance = pane ? vec3(0.0) : vGlow;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.x;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;')
@@ -105,10 +108,10 @@ export function vehicleMaterial() {
         }`)
       // the low sun's glint on paint and glass stays under the bloom's threshold (stage look: 1.4); only a lit lamp blooms
       .replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight - totalEmissiveRadiance, vec3(1.1)) + totalEmissiveRadiance;\n#include <opaque_fragment>');
-    for (const mark of ['aGlow * aPaint.w', 'vec3(0.0) : vGlow;', 'vSight = (vec4', 'vFinish.x;', 'vFinish.y;', 'clearcoat * vFinish.w;', 'cabinView(vOwn', 'radiance = dusk(radiance)', 'vec3(1.1)) + totalEmissiveRadiance'])
+    for (const mark of ['aGlow * aPaint.w', 'vec3(0.0) : vGlow;', 'vSight = (vec4', 'float phi = 0.7;', 'vFinish.x;', 'vFinish.y;', 'clearcoat * vFinish.w;', 'cabinView(vOwn', 'radiance = dusk(radiance)', 'vec3(1.1)) + totalEmissiveRadiance'])
       if (!(shader.vertexShader + shader.fragmentShader).includes(mark)) throw new Error('campus vehicles: shader hooks moved');
   };
-  m.customProgramCacheKey = () => 'ifx-campus-vehicles-v3';
+  m.customProgramCacheKey = () => 'ifx-campus-vehicles-v4';
   return m;
 }
 

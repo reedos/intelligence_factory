@@ -386,7 +386,7 @@ class Face:
         shares = [1, .5, 0] if lod else [1, .93, .82, .66, .45, .22, 0]
         rows = [[self.pt(self.car.sec(self.x, v)[1], self.car.sec(self.x, v)[2] * s) for v in vs] for s in shares]
         for r, v in enumerate(vs): rows[0][r] = self.car.sec(self.x, v)          # the skin's own last points: no gap
-        A.grid(rows, lambda i, j: 'trim' if vs[j] >= 5 or (self.car.sp.valance and vs[j] >= 4.72) else 'paint', flip=self.end < 0)
+        A.grid(rows, lambda i, j: 'trim' if self.car.sp.valance and vs[j] >= 4.72 else 'paint', flip=self.end < 0)
     def band(self, A, key, z0, z1, low, high, nz, ny, off):
         """a piece of the panel from z0 to z1 (z1 None: out to the edge) between two heights, each a pair (at z0, at z1)"""
         P = []
@@ -396,6 +396,13 @@ class Face:
                 y = lerp(lerp(*high, t), lerp(*low, t), j / ny); z = lerp(z0, self.half(y) if z1 is None else z1, t); row.append(self.pt(y, z, off))
             P.append(row)
         A.grid(P, key, flip=self.end > 0)
+    def inlet_half(self, y, y0, y1, m0, m1, r=.06):
+        """how far an intake reaches from the centre line at height y: it follows the panel's own edge at a margin, corners rounded"""
+        t = (y - y0) / (y1 - y0); q = max(0, abs(2 * t - 1) - .5) / .5
+        return self.half(y) - lerp(m0, m1, t) - r * (1 - math.sqrt(max(0, 1 - q * q)))
+    def inlet(self, A, key, y0, y1, m0, m1, nz, ny, off):
+        ys = [lerp(y0, y1, j / ny) for j in range(ny + 1)]; ends = [self.inlet_half(y, y0, y1, m0, m1) for y in ys]
+        A.grid([[self.pt(y, z * i / nz, off) for y, z in zip(ys, ends)] for i in range(nz + 1)], key, flip=self.end < 0)
 
 def lamp(A, C, end, spec, lod):
     """one corner's lamp: a dark housing, its cover, and the units inside. spec: z0 where it starts on the face, reach along
@@ -406,29 +413,33 @@ def lamp(A, C, end, spec, lod):
     def both(key, f0, f1, off, grow=0, nz=6, start=0, stop=1):
         """a strip of the lamp between fractions f0 (bottom) and f1 (top) of its height, over the face and round the flank"""
         at = lambda p, f: lerp(p[0], p[1], f) + grow * (1 if f > .5 else -1); r = reach * stop + grow
-        zs = lerp(z0 - grow, F.half(sum(b) / 2), start); nv = 1 if lod else 2
+        zs = lerp(z0 - grow, F.half(sum(b) / 2), start); nv = 1 if lod else 3
         F.band(A, key, zs, None, (lerp(at(a, f0), at(b, f0), start), at(b, f0)), (lerp(at(a, f1), at(b, f1), start), at(b, f1)), nz, nv, off)
         C.band(A, key, end, r, (at(b, f0), lerp(at(b, f0), at(c, f0), stop)), (at(b, f1), lerp(at(b, f1), at(c, f1), stop)), nv, off)
     if lod: both(cover, 0, 1, .008, nz=1); both(unit, .1, .42, .014, nz=1, start=.1, stop=.6); return
-    both('trim', 0, 1, .002, .010); both(cover, 0, 1, .0045)
-    both(unit, .08, .22, .007, stop=.8)                                                   # the thin running lamp along the foot
+    both('trim', 0, 1, .004, .010); both(cover, 0, 1, .007)              # clear of the skin's own facets, or slivers of it show
+    both(unit, .08, .22, .010, stop=.8)                                                   # the thin running lamp along the foot
     if end > 0:                                                                            # two dipped-beam units on the face
         for f in (.3, .68):
             zc = lerp(z0, F.half(sum(b) / 2), f); yc = lerp(sum(a) / 2, sum(b) / 2, f) + (b[1] - b[0]) * .14; h = (b[1] - b[0]) * .26; w = min(.05, h * 1.5)
-            F.band(A, 'trim', zc - w - .008, zc + w + .008, (yc - h - .006,) * 2, (yc + h + .006,) * 2, 2, 1, .006)
-            F.band(A, 'head', zc - w, zc + w, (yc - h,) * 2, (yc + h,) * 2, 2, 1, .0085)
+            F.band(A, 'trim', zc - w - .008, zc + w + .008, (yc - h - .006,) * 2, (yc + h + .006,) * 2, 2, 1, .009)
+            F.band(A, 'head', zc - w, zc + w, (yc - h,) * 2, (yc + h,) * 2, 2, 1, .0115)
 
 def build_car(name, sp, lod):
     A = Asm(name); C = Car(sp, lod); C.body(A)
     nose, tail = C.nose, C.tail; F, B = C.front, C.back; pickup, saloon = sp.kind == 'pickup', sp.kind == 'saloon'
     for xw in (sp.xf, sp.xr):
         car_wheel(A, (xw, sp.R, C.width(xw) - .018 - sp.tw / 2), sp.R, sp.tw, sp.rim, lod, sp.spokes)
+        # the wheel well's inner wall: without it a low camera looks over the tyre, through the car and out at the other side
+        zi = C.width(xw) - .018 - sp.tw - .05; yr = C.rocker(xw)
+        A.poly('dark', [(xw - sp.Ra, yr, zi), (xw + sp.Ra, yr, zi)] + [(xw + sp.Ra * math.cos(math.pi * q / 8), sp.R + (sp.Ra + .02) * math.sin(math.pi * q / 8), zi) for q in range(9)], (0, 0, 1))
     lamp(A, C, 1, sp.headlamp, lod); lamp(A, C, -1, sp.taillamp, lod)
     flat = lambda face, key, z0, z1, y0, y1, nz, off: face.band(A, key, z0, z1, (y0, y0), (y1, y1), nz, 1 if lod or y1 - y0 < .05 else 4, off)
     n = 1 if lod else 5; k = 3 if lod else 1
     # ---- the nose
     hz = sp.headlamp[0]; ha = sp.headlamp[2]
     if pickup:
+        A.box('trim', (sp.xr - sp.Ra - .03, sp.bed[3] - .01, .60), (sp.xr + sp.Ra + .03, sp.R + sp.Ra + .02, .86), 'yZ')   # the wheel housing in the bed
         flat(F, 'trim', 0, hz - .02, .74, ha[1] + .01, n, .003 * k)                                        # grille
         if not lod:
             for q in range(4): flat(F, 'steel', 0, hz - .04, .775 + q * .062, .795 + q * .062, n, .016)
@@ -441,10 +452,10 @@ def build_car(name, sp, lod):
     else:
         flat(F, 'trim', 0, hz - .02, ha[0] + .012, ha[1] - .008, n, .0035 * k)                               # the slim dark band between the lamps
         lo = F.y0 + (.055 if saloon else .075)
-        wide = F.half(lo + .1) - (.055 if saloon else .16)
-        flat(F, 'trim', 0, wide, lo, lo + (.105 if saloon else .13), n, .006 * k)               # lower intake
+        hi = lo + (.115 if saloon else .13); m0, m1 = (.05, .10) if saloon else (.10, .17)
+        F.inlet(A, 'trim', lo, hi, m0, m1, n, 2 if lod else 8, .006 * k)                                      # lower intake
         if not lod:
-            for q in range(3): flat(F, 'dark', 0, wide - .03, lo + .018 + q * .03, lo + .028 + q * .03, n, .013)
+            for q in range(3): ya = lo + .024 + q * .03; flat(F, 'dark', 0, F.inlet_half(ya, lo, hi, m0, m1) - .03, ya, ya + .010, n, .013)
             flat(F, 'steel', 0, hz - .04, (ha[0] + ha[1]) / 2 - .004, (ha[0] + ha[1]) / 2 + .004, n, .0075)
     # ---- the tail
     tz = sp.taillamp[0]; ta = sp.taillamp[2]
