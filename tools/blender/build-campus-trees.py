@@ -9,14 +9,16 @@ low-branched (TREE2); 10 to 13 m tall at scale 1 (the site plants them at 0.6 to
 
 Each species is written at three levels, cut from one skeleton and one cloud of leaf sprays so they agree in outline:
   _L0  near the camera: trunk, limbs, branches and twigs as tubes, and 1,500 to 2,000 leaf cards
-  _L1  middle distance: trunk and main limbs, and every sixth card, larger, from the same clumps
-  _L2  far: a trunk, a crown core and a ring of lobes fitted to the same leaf cloud, under 200 triangles, no cards
+  _L1  middle distance: trunk and main limbs, and every sixth card, larger, from the same clumps, in the tone of the
+       clump's open cards (the near tree's buried cards are mostly hidden, so their mean would draw it darker)
+  _L2  far: a trunk, a crown core and a ring of lobes fitted to the same leaf cloud, under 200 triangles, no cards,
+       sized and toned to the middle tree
 A leaf card is one quad that shows a spray of leaves from the atlas src/scenes/campus-tree-atlas.js draws (four sprays
 and an opaque strip for the bark); the UVs here follow that file's layout (ATLAS below). One mesh and one material a
 tree, so a tree is one draw. COLOR_0 carries the colour: this site's three foliage greens (the catalog's Foliage 0-2),
 one mix per clump, a small shift per card, darker where other foliage stands between a card and the sky; bark in a
-grey brown with furrows as streaks. Shading normals are not the cards' own: they point out of the card's clump and out
-of the crown, so a clump lights as a rounded mass rather than as flakes.
+grey brown, streaked (the site's shader draws the furrows). Shading normals are not the cards' own: they point out of
+the card's clump and out of the crown, so a clump lights as a rounded mass rather than as flakes.
 Metres, Z up here, Y up in the files; the origin is at the ground under the trunk."""
 import bpy, sys, math, random, pathlib
 import numpy as np
@@ -34,6 +36,8 @@ LIFT = 1.15   # the cards' colour over the catalog greens, for what the crown's 
 # the atlas (src/scenes/campus-tree-atlas.js): 2 x 2 spray cells across the first 31/32 of the width, bark in the last strip
 ATLAS = dict(cell_w=31 / 64, cell_h=.5, bark_uv=(63 / 64, .5), lum=.544)   # lum: a spray's mean brightness where it is opaque
 CARDS_L0, CARD_L0, CARD_L1, L1_EVERY = 34, (.78, 1.12), 2.25, 6      # cards per square metre of clump radius; card size; L1 size and thinning
+L1_IN, L1_SHADE = .8, 70   # an L1 card stands this far out from its clump's middle, in the tone of the more open cards round it (a percentile)
+L2_REACH, L2_TONE = 1.1, 1.05   # the far tree's lobes against the leaf cloud they are fitted to, so it fills and lights as the middle tree does
 
 v3 = lambda x, y, z: np.array((x, y, z), float)
 unit = lambda a: a / max(np.linalg.norm(a), 1e-9)
@@ -170,8 +174,10 @@ def exposure(points, centre, cloud):
     return 1 - smooth(.3, .92, rank)
 
 
-def card(mesh, s, size, centre, rng, shade):
-    """One spray: a quad whose face looks out of its clump, the spray's stem at the bottom middle of its atlas cell."""
+def card(mesh, s, size, centre, rng, shade, lit=None):
+    """One spray: a quad whose face looks out of its clump, the spray's stem at the bottom middle of its atlas cell.
+    lit = (point, spread): take the shading normals as if the card stood at that point and were `spread` of its size
+    (the middle tree's large cards, drawn in toward their clump, light as the near tree's small ones on its rim do)."""
     q, c = s['q'], s['c']
     out = unit(.65 * s['u'] + .35 * unit(q - centre))
     n = unit(out + v3(rng.uniform(-.8, .8), rng.uniform(-.8, .8), rng.uniform(-.6, .8)))
@@ -186,7 +192,8 @@ def card(mesh, s, size, centre, rng, shade):
     for a, b in ((-.5, 0), (.5, 0), (.5, 1), (-.5, 1)):
         p = base + d2 * size * a + d1 * size * b
         # the shading normal: out of the clump and out of the crown, with a little of the card's own facing
-        ns = unit(.38 * unit(p - c) + .44 * unit(p - centre) + .18 * n + v3(0, 0, .08))
+        at = p if lit is None else lit[0] + (p - q) * lit[1]
+        ns = unit(.38 * unit(at - c) + .44 * unit(at - centre) + .18 * n + v3(0, 0, .08))
         uu = (.5 - a) if flip else (a + .5)
         mesh.vert(p, ns, tint * (.9 + .14 * b), (u0 + uu * ATLAS['cell_w'], v0 + b * ATLAS['cell_h']))
     k = len(mesh.P)
@@ -253,7 +260,8 @@ def build(name, material, trunk_h, crown_r, top, mains, spread, up, seed, lobes)
     tints = [card(m, s, crng.uniform(*CARD_L0), centre, crng, shade[i]) for i, s in enumerate(cloud)]
     objs.append(m.object(f'{name}_L0', material))
 
-    # L1: every few cards of each clump, larger and drawn in toward the clump so the outline stays where it was
+    # L1: every few cards of each clump, larger and drawn in a little toward the clump so the outline stays where it
+    # was; lit as the near tree's card at that place is (the normals are taken at the near card's size)
     m, crng = Mesh(), random.Random(seed + 2)
     m.tube(every_other(trunk_pts), every_other(trunk_r), 5, crng, BARK * .92)
     for pts, radius, level in limbs:
@@ -261,8 +269,8 @@ def build(name, material, trunk_h, crown_r, top, mains, spread, up, seed, lobes)
     for i, s in enumerate(cloud):
         if s['k'] % L1_EVERY != 0: continue
         near = np.linalg.norm(CLOUD - s['q'], axis=1) < 1.3
-        t = dict(s); t['q'] = s['c'] + (s['q'] - s['c']) * .62
-        card(m, t, CARD_L1 * crng.uniform(.88, 1.1), centre, crng, float(shade[near].mean()))
+        t = dict(s); t['q'] = s['c'] + (s['q'] - s['c']) * L1_IN
+        card(m, t, CARD_L1 * crng.uniform(.88, 1.1), centre, crng, float(np.percentile(shade[near], L1_SHADE)), lit=(s['q'], sum(CARD_L0) / 2 / CARD_L1))
     objs.append(m.object(f'{name}_L1', material))
 
     # L2: a core and a ring of lobes fitted to the leaf cloud, in the cloud's own mean colours, so the far tree fills
@@ -271,11 +279,11 @@ def build(name, material, trunk_h, crown_r, top, mains, spread, up, seed, lobes)
     m.tube([v3(0, 0, -.3), trunk[4] * v3(.5, .5, 1), centre * v3(.6, .6, .75)], [.4, .26, .14], 4, crng, BARK * .95)
     owner, centres = kmeans(CLOUD, lobes, crng)
     T = np.array(tints) * ATLAS['lum']
-    lobe(m, centre - v3(0, 0, .3), np.percentile(np.abs(CLOUD - centre), 80, axis=0) * 1.02, T.mean(0) * .86, crng, centre, 6, 4)
+    lobe(m, centre - v3(0, 0, .3), np.percentile(np.abs(CLOUD - centre), 80, axis=0) * 1.02 * L2_REACH, T.mean(0) * .86 * L2_TONE, crng, centre, 6, 4)
     for i in range(lobes):
         pts = CLOUD[owner == i]
-        radii = np.maximum(np.percentile(np.abs(pts - centres[i]), 95, axis=0) * 1.16, (1.7, 1.7, 1.45))
-        lobe(m, centres[i], radii, T[owner == i].mean(0) * (.93, 1.02, 1.12)[i % 3], crng, centre)
+        radii = np.maximum(np.percentile(np.abs(pts - centres[i]), 95, axis=0) * 1.16, (1.7, 1.7, 1.45)) * L2_REACH
+        lobe(m, centres[i], radii, T[owner == i].mean(0) * (.93, 1.02, 1.12)[i % 3] * L2_TONE, crng, centre)
     objs.append(m.object(f'{name}_L2', material))
     for o in objs: print('TREE', o.name, 'triangles', o['triangles'], 'height', round(max(p[2] for p in CLOUD) + .5, 2), flush=True)
     return objs

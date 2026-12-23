@@ -86,6 +86,21 @@ describe('campus tree files', () => {
       expect(bark).toBeGreaterThan(20); expect(leaf).toBeGreaterThan(bark);
     }
   });
+  it('tone the three levels alike, so a tree does not change brightness as it changes level', () => {
+    // The near tree shows its open cards; the cards buried in the crown are mostly hidden. The middle tree keeps one
+    // card in six and must take the tone of the open ones (the plain mean of a clump, buried cards and all, drew it
+    // 6 to 16 percent darker than the near tree on the sunlit side). The far tree has no atlas, so its colour carries
+    // the atlas's mean brightness too.
+    const leafGreen = (g: any) => { const uv = g.attributes.uv, c = g.attributes.color; let sum = 0, n = 0; for (let i = 0; i < c.count; i++) if (uv.getX(i) < .96) { sum += c.getY(i); n++; } return sum / n; };
+    const crownGreen = (g: any) => { const p = g.attributes.position, c = g.attributes.color; let sum = 0, n = 0; for (let i = 0; i < c.count; i++) if (p.getY(i) > 4) { sum += c.getY(i); n++; } return sum / n; };
+    for (let variant = 0; variant < 3; variant++) {
+      const [near, mid, far] = [0, 1, 2].map(level => files.campusTreeGeometry(variant, level));
+      const open = leafGreen(mid) / leafGreen(near);
+      expect(open, `TREE_${SPECIES[variant]} middle over near`).toBeGreaterThan(1.06); expect(open).toBeLessThan(1.25);
+      const lobes = crownGreen(far) / (leafGreen(near) * .544);   // .544: the atlas mean the generator bakes in (its ATLAS lum)
+      expect(lobes, `TREE_${SPECIES[variant]} far over near`).toBeGreaterThan(.94); expect(lobes).toBeLessThan(1.2);
+    }
+  });
   it('face the far crown outward (it is drawn one-sided)', () => {
     const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), m = new THREE.Vector3(), face = new THREE.Vector3();
     for (let variant = 0; variant < 3; variant++) {
