@@ -8,13 +8,18 @@
 // copper management cords; the rest is galvanized, aluminium, grey, black and white.
 //
 // `far` is drawn from every view: the lamps, the duct's body and the brackets that carry it, the coolant units' doors.
-// `near` only for a camera standing in the hall on a desktop: wires and rods, the duct's outlets, baskets, signs, cart
-// and ladder. A phone gets the lamps and the duct on its brackets alone (no couplers, no doors).
+// `near` only for a camera standing in the hall on a desktop: the duct's outlets, signs, cart and ladder, and while the
+// frame rate affords fine detail (ctx.fine: render tiers 0 to 2) the wire baskets with all that hangs them. The lamps'
+// own wires and struts show with a camera in the hall at any height a part view stands at (ctx.v.inside, below 12 m), so
+// no lamp is seen hanging on nothing. A phone gets the lamps, their wires and the duct on its brackets (no couplers, no
+// doors).
 //
-// Three things make a piece step aside (it is drawn at nothing until it may come back): a floating label of the hall
-// showing behind it; for a lamp, the camera standing within a meter of it; for a row's basket run, the camera hovering
-// above it close by. See `stepper` and the end of addAisleKit.
+// Four things make a piece step aside, by degrees and not in one frame: a floating label of the hall showing behind it;
+// for a lamp, the camera coming within a meter of it; for a row's basket run, the camera hovering above it close by; and
+// for all of `near`, the camera rising to the height where the group is no longer drawn. See `stepper` and the end of
+// addAisleKit.
 import { THREE, MAT, mtx } from '../kit.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gltfLoader } from './gltf-loader.js';
 import { FIBER_JACKET } from './fiber-routing.js';
 import { printTexture, printDecals, SANS } from './print-kit.js';
@@ -24,27 +29,32 @@ let source, pending;
 export const hasAisleKit = () => !!source;
 export function preloadAisleKit() {
   if (source) return Promise.resolve(source);
-  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/hall-aisle.glb?v=5`).then(g => { source = g.scene; source.updateMatrixWorld(true); return source; }).catch(e => { pending = undefined; throw e; });
+  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/hall-aisle.glb?v=6`).then(g => { source = g.scene; source.updateMatrixWorld(true); return source; }).catch(e => { pending = undefined; throw e; });
 }
 
 // Sizes the parts were drawn to (build-hall-aisle.py); a plan that asks for another size is met by scale where a part
 // allows it and by leaving the piece out where it does not.
-const DUCT_YELLOW = 0xb5911f, DUCT_LIT = 0x8d7118;       // the plan's duct yellow, and the 78 % of it that is lit
+// The duct's yellow, and the 78 % of it that is lit: a step duller than the fiber's jacket, and paler than the plan's first
+// #b5911f, which read as a deep mustard where the Unreal aisle's duct is a sunlit cream yellow (12/23/2026).
+const DUCT_YELLOW = 0xc4a240, DUCT_LIT = 0x998034;
 const RAIL_ZS = [-6.4, .2];                                   // hall.js lightZs: the two aisles the old light rails hang over
 const DRAWN = { lamp: [2.3, .072], rackPitch: .6, ductDrop: .32, notch: [-.11, -.05], cabinetTop: 2.3 };
 
 // The kit's materials, by the names the GLB gives its meshes. The galvanized and aluminium parts take the hall's own.
 function materials() {
   const std = (name, color, roughness, metalness = 0, extra = {}) => Object.assign(new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra }), { name });
+  // the kit's own aluminium is satin: the hall's bare one flared white along a sign's top rail and on the ladder
+  const painted = (name, Kind, extra) => new Kind({ vertexColors: true, name, ...extra });
+  const alu = MAT.alu.clone(); alu.name = 'Aisle kit aluminium, satin'; alu.roughness = .6;
   const glow = (name, css, k) => Object.assign(new THREE.MeshBasicMaterial({ color: new THREE.Color(css).multiplyScalar(k) }), { name });
   return {
-    Aluminium: MAT.alu, Galvanized: MAT.galv,
+    Aluminium: alu, Galvanized: MAT.galv,
     // the lamp's channel is satin, not the hall's bare aluminium: that mirrors the rail light right above it white
     'Lamp body': std('Strip lamp body', 0x9a9fa5, .6, .25), 'Lamp diffuser': glow('Strip lamp diffuser (glow only)', '#eef3ff', 1.3),
     // 'fiber' in these two names is what lets tools/flow-audit.mjs count the duct as a conduit; the risers pass through
     // real bays in it all the same. The hall is lit from above only, and the duct is seen mostly from below: a quarter
     // of its yellow is its own, so its underside reads as shaded yellow sheet and not as a black slab (lit, the two add
-    // up to the plan's #b5911f, a step duller than the fiber's jacket).
+    // up to DUCT_YELLOW).
     'Yellow fiber duct': std('Yellow fiber duct', DUCT_LIT, .5, 0, { emissive: DUCT_YELLOW, emissiveIntensity: .26 }),
     'Yellow fiber duct outlet': std('Yellow fiber duct outlet', DUCT_LIT, .5, 0, { emissive: DUCT_YELLOW, emissiveIntensity: .26, side: THREE.DoubleSide }),
     'Cable black': std('Cord bundle, black', 0x1d1d1f, .62), 'Management blue': std('Management cord bundle', 0x2f6fb5, .55),
@@ -55,6 +65,7 @@ function materials() {
     'Laptop keys': std('Laptop keys', 0x17181a, .7), 'Laptop screen': glow('Laptop screen', '#273f4b', 1.1), 'Laptop text': glow('Laptop text', '#c9d3da', .9),
     'Tool case': std('Tool case', 0x2a2c30, .6, .1), Carton: std('Carton', 0xa9aaac, .8),
     'Optical fiber jacket': std('Optical fiber jacket', FIBER_JACKET, .5, .1),
+    Painted: painted('Aisle cart and ladder', THREE.MeshStandardMaterial, { roughness: .55, metalness: .1 }), 'Painted glow': painted('Laptop screen (glow only)', THREE.MeshBasicMaterial),
   };
 }
 
@@ -65,7 +76,7 @@ function materials() {
 // 5 mm), the strut at the roof steel, and the basket runs, which step aside for a camera at their height (rule 3
 // below). With them in the planner's map they filled the band between the rack roofs and the busways over every row,
 // and three flights that had a clear path lost it (12/23/2026, research/hall-aisle/MERGE.md).
-function instances(name, matrices, M, { cast = false, receive = true, steps, offPlan = false } = {}) {
+function instances(name, matrices, M, { steps, offPlan = false } = {}) {
   const asset = source.getObjectByName(name); if (!asset) throw new Error(`Missing aisle kit part ${name}`);
   const group = new THREE.Group(); group.name = `Blender hall aisle ${name}`; group.userData.blenderAsset = name;
   asset.traverse(o => {
@@ -77,29 +88,68 @@ function instances(name, matrices, M, { cast = false, receive = true, steps, off
     const m = new THREE.InstancedMesh(geometry, material, matrices.length);
     matrices.forEach((mx, i) => m.setMatrixAt(i, mx));
     m.computeBoundingBox(); m.computeBoundingSphere();          // with every piece at home: culling keeps these bounds
-    if (steps) matrices.forEach((mx, i) => { if (mx.tags) steps.add(mx.tags, m, i, mx); });
-    m.castShadow = cast; m.receiveShadow = receive; m.name = `${name} ${o.material.name}`;
+    if (steps) matrices.forEach((mx, i) => { if (mx.tags) steps.add(mx.tags, m, i, mx, mx.whole); });
+    m.castShadow = false; m.receiveShadow = true; m.name = `${name} ${o.material.name}`;
     if (offPlan) m.userData.printed = true;
     group.add(m);
   });
+  return group;
+}
+// Two parts of many small painted pieces, the cart and the ladder, drawn as one mesh with its colors on the vertices and
+// one finish, and the laptop's screen as another that glows: twelve meshes for 2,000 triangles were 48 draws a frame
+// (a mesh is drawn for the shadow, the mirror, the view and the occlusion pass).
+const PAINT = { Aluminium: 0x8d939a };                        // painted, the bare metal would go white: this is how it reads in the aisle
+function painted(name, at, M, steps) {
+  const asset = source.getObjectByName(name); if (!asset) throw new Error(`Missing aisle kit part ${name}`);
+  const lit = [], glowing = [], c = new THREE.Color();
+  asset.traverse(o => {
+    if (!o.isMesh) return;
+    const material = M[o.material.name]; if (!material) throw new Error(`Aisle kit part ${name} has no material for ${o.material.name}`);
+    const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld);
+    if (PAINT[o.material.name] !== undefined) c.set(PAINT[o.material.name]); else c.copy(material.color);
+    const n = g.attributes.position.count, rgb = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) c.toArray(rgb, i * 3);
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    (material.isMeshBasicMaterial ? glowing : lit).push(g);
+  });
+  const group = new THREE.Group(); group.name = `Blender hall aisle ${name}`; group.userData.blenderAsset = name;
+  for (const [list, key] of [[lit, 'Painted'], [glowing, 'Painted glow']]) {
+    if (!list.length) continue;
+    const geometry = mergeGeometries(list); geometry.userData.blender = { asset: 'hall-aisle', part: name };
+    const m = new THREE.InstancedMesh(geometry, M[key], 1); m.setMatrixAt(0, at); m.computeBoundingBox(); m.computeBoundingSphere();
+    m.name = `${name} ${key}`; m.castShadow = m.receiveShadow = list === lit; steps.add(['near'], m, 0, at, true); group.add(m);
+  }
   return group;
 }
 const _q = new THREE.Quaternion(), HALF_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 const scaled = (x, y, z, sx, sy, sz) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q, new THREE.Vector3(sx, sy, sz));
 const rod = (x, y0, z, y1, r) => scaled(x, y0, z, r, y1 - y0, r);                       // KIT_ROD: a unit prism from y 0 to 1
 const tag = (matrix, ...tags) => Object.assign(matrix, { tags });
+const whole = matrix => Object.assign(matrix, { whole: true });
 
-// Pieces that can step aside, by tag ('aisle:4', 'row:5', 'lamp:2:3'). A piece away is drawn a millionth of its size at
-// its own place, so its mesh keeps its bounds and its draw call; one named by two tags comes back when both let go.
-function stepper() {
-  const byTag = new Map(), away = new THREE.Matrix4(), at = new THREE.Vector3();
+// Pieces that can step aside, by tag ('aisle:4', 'row:5', 'lamp:2:3', 'near'), each by a share from 0 (at home) to 1
+// (away). A piece on its way out thins toward its own line and keeps its length (a run of baskets, a lamp), or shrinks
+// toward its own place where it is a thing of its own (`whole`: a sign, the cart); away, it is drawn a millionth of its
+// size there, so its mesh keeps its bounds and its draw call. One named by several tags goes by the largest share.
+export function stepper() {
+  const byTag = new Map(), m = new THREE.Matrix4(), by = new THREE.Matrix4(), at = new THREE.Vector3();
   const apply = e => {
-    if (e.home) { e.mesh.setMatrixAt(e.i, e.off ? away.makeScale(1e-6, 1e-6, 1e-6).setPosition(at.setFromMatrixPosition(e.home)) : e.home); e.mesh.instanceMatrix.needsUpdate = true; }
-    else e.mesh.visible = !e.off;
+    const k = e.tags.reduce((n, t) => Math.max(n, t.share), 0); if (k === e.off) return; e.off = k;
+    if (!e.home) { e.mesh.visible = k < 1; return; }
+    if (k >= 1) m.makeScale(1e-6, 1e-6, 1e-6).setPosition(at.setFromMatrixPosition(e.home));
+    else m.copy(e.home).multiply(by.makeScale(e.whole ? 1 - k : 1, 1 - k, 1 - k));
+    e.mesh.setMatrixAt(e.i, m); e.mesh.instanceMatrix.needsUpdate = true;
   };
   return {
-    add(tags, mesh, i, home) { const e = { mesh, i, home, off: 0 }; for (const t of tags) { if (!byTag.has(t)) byTag.set(t, { away: false, list: [] }); byTag.get(t).list.push(e); } },
-    set(name, away) { const t = byTag.get(name); if (!t || t.away === away) return; t.away = away; for (const e of t.list) { e.off += away ? 1 : -1; apply(e); } },
+    add(tags, mesh, i, home, whole = false) {
+      const e = { mesh, i, home, whole, off: 0, tags: [] };
+      for (const t of tags) { if (!byTag.has(t)) byTag.set(t, { share: 0, list: [] }); const on = byTag.get(t); on.list.push(e); e.tags.push(on); }
+    },
+    set(name, away) {
+      const t = byTag.get(name), share = Math.round(Math.min(1, Math.max(0, +away)) * 50) / 50; if (!t || t.share === share) return;   // fifty steps: a still camera writes nothing
+      t.share = share; for (const e of t.list) apply(e);
+    },
   };
 }
 
@@ -126,10 +176,10 @@ function signTexture(text) {
 /** ctx: see the call in hall.js. `far` is drawn from every view; `near` only for a camera inside the hall (viewWatch). */
 export function addAisleKit(ctx) {
   if (!hasAisleKit()) return;
-  const { scene, far, near, viewWatch, quality, plan, aisles, rowZs, facing, rowX0, rowX1, RW, perGroup, RDZ, rackMx, cduMx, leafX, FLOOR, model, air, standing } = ctx;
+  const { scene, far, near, viewWatch, view, labels, quality, plan, aisles, rowZs, facing, rowX0, rowX1, RW, perGroup, RDZ, rackMx, cduMx, leafX, FLOOR, model, air, standing } = ctx;
   const phone = !!quality.mobile, h100 = model.accel.id === 'h100', M = materials(), steps = stepper();
   const put = (group, name, matrices, options) => { if (matrices.length) group.add(instances(name, matrices, M, { steps, ...options })); };
-  const rods = [], bars = [], hungAt = [], aisleTag = a => `aisle:${a.n}`, rowTag = r => `row:${r}`, hungTag = r => `hung:${r}`;
+  const rods = [], lampRods = [], bars = [], hungAt = [], aisleTag = a => `aisle:${a.n}`, rowTag = r => `row:${r}`, hungTag = r => `hung:${r}`;
 
   // ---------- what crosses overhead, for anything hung from the roof steel ----------
   // The facility branch mains run across the rows at 5.5 and 6.2 m, a pair over each column of coolant units, as far as
@@ -161,7 +211,7 @@ export function addAisleKit(ctx) {
   const lampGroup = instances('AISLE_LAMP', lamps, M, { steps });
   lampGroup.traverse(o => { if (o.isInstancedMesh && o.material === M['Lamp diffuser']) { const c = new THREE.Color(); bright.forEach((k, i) => o.setColorAt(i, c.setScalar(k))); o.instanceColor.needsUpdate = true; } });
   far.add(lampGroup);
-  if (!phone) {
+  {
     // Two wires a lamp, each to the first thing above it. Over aisles 2 and 3 that is the old light rail (hall.js:
     // 3.25 m lengths every 3.6 m from rowX0 + .3, housing underside 6.495 m): a wire under a length of it ends in the
     // housing; one that falls in the gap between two lengths ends on the feed strip that runs along their tops
@@ -174,10 +224,15 @@ export function addAisleKit(ctx) {
       const xs = fittingXs(rowX0, rowX1), railed = RAIL_ZS.some(z => Math.abs(z - a.z) < .05), strutTop = F.wireTop;
       xs.forEach((f, k) => { for (const s of [-1, 1]) {
         const v = clearX(f.x + s * .85, [a.z], railed ? 7.1 : strutTop, .003, u => Math.abs(u - f.x) < F.length / 2 - .1);   // stays on its lamp
-        if (v !== null) rods.push(tag(rod(v, F.y + F.width - .004, a.z, railed ? railTop(v) : strutTop - .02, .003), aisleTag(a), `lamp:${a.n}:${k}`));
+        if (v !== null) lampRods.push(tag(rod(v, F.y + F.width - .004, a.z, railed ? railTop(v) : strutTop - .02, .003), aisleTag(a), `lamp:${a.n}:${k}`));
       } });
       if (!railed) bars.push(tag(scaled((xs[0].x + xs.at(-1).x) / 2, strutTop - .0205, a.z, xs.at(-1).x - xs[0].x + F.length + .3, .041, .041), aisleTag(a)));
     }
+    // Drawn wherever a camera is near enough to see that a lamp needs them: the part views that stand at 6 to 10 m (the
+    // fan wall, the facility water) look across lamps. From the opening view, 60 m off, a 6 mm wire is a tenth of a pixel.
+    const hang = new THREE.Group(); hang.name = 'Hall aisle lamp hangers'; hang.visible = false; far.add(hang);
+    put(hang, 'KIT_ROD', lampRods, { offPlan: true }); put(hang, 'KIT_BAR', bars, { offPlan: true });
+    viewWatch.push(v => { hang.visible = v.inside && v.p.y < 12; });
   }
 
   // ---------- yellow fiber duct (the racks that take their fiber at the front) ----------
@@ -198,7 +253,9 @@ export function addAisleKit(ctx) {
       const g = i % perGroup;                                    // a bracket off every second roof, and off each group's last
       if (g === perGroup - 1 || (g % 2 === 0 && g < perGroup - 2)) duct.bracket.push(mine(mtx(k.x, R.y, dz, ry)));
     });
-    // a coupler every length of duct, moved off any riser's bay it would land on
+    // a coupler closes each end of the run: it stands proud of the duct all round but at the rack side, a lipped cap
+    for (const x of [start + .041, end - .041]) duct.joint.push(mine(mtx(x, R.y, dz, ry)));
+    // and one every length of duct, moved off any riser's bay it would land on
     for (let x = start + R.piece; x < end - .3; x += R.piece) {
       const near = risers.reduce((p, q) => (Math.abs(q.x - x) < Math.abs(p.x - x) ? q : p));
       duct.joint.push(mine(mtx(Math.abs(x - near.x) < .11 ? near.x - .11 : x, R.y, dz, ry)));
@@ -223,49 +280,58 @@ export function addAisleKit(ctx) {
   function addNear() {
     put(near, 'DUCT_OUTLET', duct.outlet);
 
-    // wire baskets: one run over each row's side of its aisle, hung on trapezes whose rods rise to the roof steel
-    const B = plan.basket, baskets = [], trapezes = [];
+    // Wire baskets: one run over each row's side of its aisle, from over the row's first unit to the leaf rack, hung on
+    // trapezes whose rods rise to the roof steel. At each end the cords turn down out of the basket to the roof of the
+    // cabinet below it (until 12/23/2026 a run went on 3 m past the row and its cords were cut off flat in the air).
+    // The runs and all that hangs them are in a group of their own, drawn while the frame rate affords fine detail.
+    const hung = new THREE.Group(); hung.name = 'Hall aisle baskets and hangers'; near.add(hung);
+    viewWatch.push(v => { hung.visible = v.fine; });
+    const B = plan.basket, baskets = [], trapezes = [], drops = { A: [], B: [] };
+    const x0 = rowX0 - B.lead, x1 = leafX + .1, pieces = Math.max(1, Math.round((x1 - x0) / B.piece)), step = (x1 - x0) / pieces;
     rowZs.forEach((_, r) => {
-      const z = frontZ(rowZs, facing, r, B.off), run = { name: hungTag(r), x0: rowX0 - B.lead, x1: rowX0 - B.lead, y: B.y, z };
-      for (let x = rowX0 - B.lead; x < rowX1 - B.piece / 2; x += B.piece) {
-        const cx = x + B.piece / 2; baskets.push(tag(mtx(cx, B.y, z), rowTag(r), hungTag(r))); run.x1 = x + B.piece;
+      const z = frontZ(rowZs, facing, r, B.off), names = [rowTag(r), hungTag(r), 'near'], f = facing[r];
+      for (let n = 0; n < pieces; n++) {
+        const cx = x0 + (n + .5) * step; baskets.push(tag(scaled(cx, B.y, z, step / B.piece, 1, 1), ...names));
         for (const dx of [-.75, .75]) {
           const tx = clearX(cx + dx, [z - .2, z + .2], F.wireTop); if (tx === null) continue;
-          trapezes.push(tag(mtx(tx, B.y, z), rowTag(r), hungTag(r))); for (const s of [-1, 1]) rods.push(tag(rod(tx, B.y - .05, z + s * .2, F.wireTop, .005), rowTag(r), hungTag(r)));
+          trapezes.push(tag(mtx(tx, B.y, z), ...names)); for (const s of [-1, 1]) rods.push(tag(rod(tx, B.y - .05, z + s * .2, F.wireTop, .005), ...names));
         }
       }
-      hungAt.push(run);
+      // BASKET_DROP_A falls from a west end toward -z; _B is its mirror: a row that faces the other way turns them round
+      const west = tag(mtx(x0, B.y, z, f > 0 ? 0 : Math.PI), ...names), east = tag(mtx(x1, B.y, z, f > 0 ? 0 : Math.PI), ...names);
+      drops[f > 0 ? 'A' : 'B'].push(west); drops[f > 0 ? 'B' : 'A'].push(east);
+      hungAt.push({ name: hungTag(r), x0, x1, y: B.y, z });
     });
-    for (const [part, at] of [['BASKET', baskets], ['BASKET_BUNDLES', baskets], ['BASKET_TRAPEZE', trapezes]]) put(near, part, at, { offPlan: true });
+    for (const [part, at] of [['BASKET', baskets], ['BASKET_BUNDLES', baskets], ['BASKET_TRAPEZE', trapezes], ['BASKET_DROP_A', drops.A], ['BASKET_DROP_B', drops.B]]) put(hung, part, at, { offPlan: true });
 
     // aisle signs: a blade across the aisle on two wires, lettered on both faces
-    const G = plan.sign, signs = [];
+    const G = plan.sign, signs = [], signRods = [];
     for (const a of aisles) {
       const placements = [];
       for (const x0 of signXs(rowX0, rowX1)) {
         const x = clearX(x0, [a.z - .38, a.z + .38], F.wireTop, .003); if (x === null) continue;
-        signs.push(tag(mtx(x, G.y, a.z), aisleTag(a)));
-        for (const s of [-1, 1]) { rods.push(tag(rod(x, G.y + .16, a.z + s * .38, F.wireTop, .003), aisleTag(a))); placements.push({ p: [x + s * G.thick / 2, G.y, a.z], n: [s, 0, 0] }); }
+        signs.push(whole(tag(mtx(x, G.y, a.z), aisleTag(a), 'near')));
+        for (const s of [-1, 1]) { signRods.push(tag(rod(x, G.y + .16, a.z + s * .38, F.wireTop, .003), aisleTag(a), 'near')); placements.push({ p: [x + s * G.thick / 2, G.y, a.z], n: [s, 0, 0] }); }
       }
       const lettering = printDecals(near, { texture: signTexture(signText(a)), size: [G.width - .04, (G.width - .04) * 320 / 1024], placements, lift: .0008, name: `Aisle sign lettering ${a.n}`, material: { roughness: .6, emissive: 0xe5e6e7, emissiveIntensity: .22 } });
-      if (lettering) steps.add([aisleTag(a)], lettering);
+      if (lettering) placements.forEach((_, i) => { const m = new THREE.Matrix4(); lettering.getMatrixAt(i, m); steps.add([aisleTag(a), 'near'], lettering, i, m, true); });
     }
-    put(near, 'AISLE_SIGN', signs);
+    put(near, 'AISLE_SIGN', signs); put(near, 'KIT_ROD', signRods, { offPlan: true });
 
     // a cart and a ladder in the second aisle: the cart beside the technician at the rack front, clear of the walker's
     // line down the middle; the ladder at a coolant unit across the aisle, under its valves
     const a2 = aisles.find(a => a.n === 2), tech = standing.find(s => s[0] === 'HALL_RACK');
     if (a2 && tech) {
       const side = Math.sign(tech[2] - a2.z) || 1;
-      put(near, 'AISLE_CART', [mtx(tech[1] + 1.25, FLOOR, a2.z + side * .85, side > 0 ? 0 : Math.PI)], { cast: true });
+      near.add(painted('AISLE_CART', mtx(tech[1] + 1.25, FLOOR, a2.z + side * .85, side > 0 ? 0 : Math.PI), M, steps));
       const row = a2.rows.find(r => Math.sign(rowZs[r] - a2.z) === -side), units = cduMx.filter(c => c.z === rowZs[row]);
       if (units.length) {
         const u = units.reduce((p, q) => (Math.abs(q.x - (tech[1] + 6.8)) < Math.abs(p.x - (tech[1] + 6.8)) ? q : p));
-        put(near, 'AISLE_LADDER', [mtx(u.x - .06, FLOOR, u.z + u.f * .93, side > 0 ? -1.64 : -1.5)], { cast: true });
+        near.add(painted('AISLE_LADDER', mtx(u.x - .06, FLOOR, u.z + u.f * .93, side > 0 ? -1.64 : -1.5), M, steps));
       }
     }
 
-    put(near, 'KIT_ROD', rods, { offPlan: true }); put(near, 'KIT_BAR', bars, { offPlan: true });
+    put(hung, 'KIT_ROD', rods, { offPlan: true });
   }
 
   // ---------- stepping aside ----------
@@ -273,15 +339,17 @@ export function addAisleKit(ctx) {
   //    2.6 to 3.4 m up, and that layer's part views and the opening view look at them across the last aisle: its lamps
   //    lie on those sight lines, and the front row's duct and basket stand in front of the labels from the floor. While
   //    a label shows, the kit of its aisle and of its row is not drawn (the whole run, not a gap in it). Found by looking
-  //    for drawn text sprites, so it follows the labels if hall.js moves them.
+  //    for drawn text sprites, so it follows the labels if hall.js moves them. hall.js takes its labels away from a camera
+  //    at eye level (`labels.share`), and the kit comes back by the same share.
   // 2. A lamp within a meter of the camera. It would lie across the frame as a slab: the rack uplinks' part view stands
-  //    0.67 m from one, at its height. A lamp hangs alone, so one missing leaves no cut end.
+  //    0.67 m from one, at its height. A lamp hangs alone, so one missing leaves no cut end. Its wires go with it.
   // 3. A row's basket run, with its cords, trapezes and rods, under a camera that hovers within 2.2 m of it at the
   //    baskets' height or above (no one's eye level: the part views that look down on a row's roofs from beside it, the
   //    rack uplinks' among them, which looked through a basket at the roofs it is about). The whole run goes, as a
   //    cutaway does; from the floor nothing changes.
+  // 4. All of `near` as the camera rises the last half meter to the height where hall.js stops drawing it (view.nearTop).
   function stepAside() {
-    const aside = new Map(), at = new THREE.Vector3();
+    const aside = new Map(), at = new THREE.Vector3(), ramp = THREE.MathUtils.smoothstep;
     scene.traverse(o => {
       if (!o.isSprite || o.material.blending !== THREE.NormalBlending || !o.material.map?.isCanvasTexture) return;
       o.getWorldPosition(at); if (at.y < 2.2 || at.y > 4.2) return;
@@ -290,15 +358,16 @@ export function addAisleKit(ctx) {
       for (const n of names) { if (!aside.has(n)) aside.set(n, []); aside.get(n).push(chain); }
     });
     viewWatch.push(v => {
-      for (const [name, chains] of aside) steps.set(name, chains.some(c => c.every(o => o.visible)));
+      for (const [name, chains] of aside) steps.set(name, chains.some(c => c.every(o => o.visible)) ? labels?.share ?? 1 : 0);
       for (const l of lampAt) {
-        const dx = Math.max(l.x0 - v.p.x, 0, v.p.x - l.x1), d2 = dx * dx + (v.p.y - l.y) ** 2 + (v.p.z - l.z) ** 2;
-        if (d2 < 1) steps.set(l.name, true); else if (d2 > 1.44) steps.set(l.name, false);
+        const dx = Math.max(l.x0 - v.p.x, 0, v.p.x - l.x1), d = Math.sqrt(dx * dx + (v.p.y - l.y) ** 2 + (v.p.z - l.z) ** 2);
+        steps.set(l.name, 1 - ramp(d, 1, 1.5));
       }
       for (const h of hungAt) {
         const d = Math.hypot(Math.max(h.x0 - v.p.x, 0, v.p.x - h.x1), v.p.z - h.z), up = v.p.y - h.y;
-        if (up > -.15 && d < 2.2) steps.set(h.name, true); else if (up < -.35 || d > 2.6) steps.set(h.name, false);
+        steps.set(h.name, ramp(up, -.4, -.05) * (1 - ramp(d, 2.2, 2.8)));
       }
+      if (view?.nearTop) steps.set('near', ramp(v.p.y, view.nearTop - .5, view.nearTop));
     });
   }
 }

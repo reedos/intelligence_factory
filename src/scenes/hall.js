@@ -15,9 +15,10 @@ import { preloadAisleKit, addAisleKit } from './hall-aisle-kit.js';
 import { preloadRackFronts, rackFrontMaps, rackFrontLedSpots, rackFrontLedSize } from './hall-rack-fronts.js';
 import { preloadRackFibers, addRackFibers } from './hall-rack-fibers.js';
 // options: { model, quality } from the stage; the tests call preload() bare
-export const preload=options=>Promise.all([preloadCampusCatalog(),preloadSiteConstruction(),preloadHallFinish(),preloadPeople('hall'),preloadAisleKit(options),preloadRackFronts(options),preloadRackFibers(options)]);
+// The aisles' kit is dressing: if its file does not come, the hall opens without it and the next visit asks again.
+export const preload=options=>Promise.all([preloadCampusCatalog(),preloadSiteConstruction(),preloadHallFinish(),preloadPeople('hall'),preloadAisleKit(options).catch(()=>null),preloadRackFronts(options),preloadRackFibers(options)]);
 import { rbox, bundle, blinkers, lamps, plumes, movers, floorMirror } from '../fx.js';
-import { printDecals, textTexture, printTexture, SANS } from './print-kit.js';
+import { printDecals, textTexture, printTexture, limitPrints, SANS } from './print-kit.js';
 import { switchLabel, labelLines } from './lid-labels.js';
 import { OSFP } from './osfp-size.js';
 import { RACK } from './nvl72-layout.js';
@@ -134,7 +135,13 @@ function uprightFaceUVs(scene) {
     uv.needsUpdate = true;
   });
 }
-export function build({ quality, model }) {
+/** A phone's picture is at most 1.5 times its screen's width, so its printed marks are drawn at half the size: the hall's
+ *  rack labels, switch faces and pipe marks alone took 105 MB of a phone's memory at a desktop's (12/23/2026). */
+export function build(options) {
+  const restore = limitPrints(options.quality?.mobile ? 2048 : Infinity);
+  try { return buildHall(options); } finally { restore(); }
+}
+function buildHall({ quality, model }) {
   const dc = model.power.id === 'dc800', air = model.cooling.id === 'air', nvl = model.accel.gpusPerRack === 72;
   const itV = dc ? 'hvdc' : 'lv';
   const scene = new THREE.Scene();
@@ -179,11 +186,19 @@ export function build({ quality, model }) {
   // are at eye level. Each asks through this one list, run from scene.onBeforeRender (set below the shell). A watcher
   // gets { p, inside, fine }: the camera's position, whether it stands inside the hall's footprint, and whether the
   // frame rate affords fine detail (render tiers 0 to 2; phones start below them).
-  const viewWatch = [], viewState = { p: null, inside: false, fine: !quality.mobile };
+  // `eye` is how far the camera is an aisle visitor's: 1 below EYE.full meters over the data hall's floor, 0 from EYE.none
+  // up, outside the hall and in the power room. `nearTop` is the height under which the aisles' fine detail is drawn.
+  const viewWatch = [], viewState = { p: null, inside: false, fine: !quality.mobile, eye: 0, nearTop: 5.9 };
   // the overlays' shares at eye level (set at the end of build): full effect below `full` meters of camera height, none
   // from `none` up, and none within `edge` meters of the walls' line, so walking in does not step
-  const EYE = { full: 2.5, none: 2.9, edge: 1.5, floorGlow: 0.4, pulse: 0.5, dash: [0.5, 0.6], halo: [0.3, 0.6] };   // [opacity, width]
+  const EYE = { full: 2.5, none: 2.9, edge: 1.5, floorGlow: 0.17, pulse: 0.5, dash: [0.5, 0.6], halo: [0.3, 0.6],   // [opacity, width]
+    racks: 0.85, reach: [1.2, 2.6],      // the racks' own part view keeps this much of the glow and the pulses: they are what it is about
+    glowAbove: 1.25 };                   // and from above the glow is stronger: the floor it lies on is a lighter gray than the slab it was tuned on
   const X0 = -35, X1 = 25, Z0 = -18, Z1 = 18, WALL_H = 7.5, PART = -12;
+  viewWatch.push(v => {
+    const p = v.p, ramp = THREE.MathUtils.smoothstep;
+    v.eye = v.inside ? (1 - ramp(p.y, EYE.full, EYE.none)) * ramp(Math.min(p.x - PART, X1 - p.x, p.z - Z0, Z1 - p.z), 0, EYE.edge) : 0;
+  });
 
   // ---------- network faceplates: pluggable OSFP modules, or one CPO switch with on-chassis MPO + ELS ----------
   // Sources: research/interconnect-sources.md section 2 (Scale-out): DSP pluggables ~17 W (800G DR8) to ~25-30 W
@@ -208,11 +223,11 @@ export function build({ quality, model }) {
   // three finishes are rougher in this hall only: the busway's (its own copy of the aluminium already), the coolant
   // pipes' (a copy of the kit's pipe steel, which the tray level also uses and keeps) and the cabinets' frame and roof
   // (instanced() below: the catalog's steel, copied for each call). Mill-finish and painted parts, not polished ones.
-  const GLARE = { busway: 0.55, pipe: 0.55, cabinet: 0.6 };
+  const GLARE = { busway: 0.55, pipe: 0.55, pipeSky: 0.6, cabinet: 0.6, ring: 0.6 };
   const busway = MAT.alu.clone(); busway.name = 'Busway and bus duct'; busway.roughness = GLARE.busway;   // the IT power flows ride inside it
-  const pipeSteel = MAT.pipeSteel.clone(); pipeSteel.roughness = GLARE.pipe;
+  const pipeSteel = MAT.pipeSteel.clone(); pipeSteel.roughness = GLARE.pipe; pipeSteel.envMapIntensity = GLARE.pipeSky;   // under the bloom's threshold from the riser's view, where the mains glowed along their length
   const dropCable = MAT.black.clone(); dropCable.name = 'Rack drop cable';
-  const guideRing = moduleMetal.clone(); guideRing.name = 'Fiber guide ring';
+  const guideRing = moduleMetal.clone(); guideRing.name = 'Fiber guide ring'; guideRing.roughness = GLARE.ring;   // satin: at 0.28 one flared white in the close view of a front
   const patchTerm = MAT.darkSteel.clone(); patchTerm.name = 'Fiber patch termination';   // a fiber passes through its connector
   const fiberJacket = new THREE.MeshStandardMaterial({ color: FIBER_JACKET, roughness: 0.5, metalness: 0.1 }); fiberJacket.name = 'Optical fiber jacket';   // the flows ride inside it (tools/flow-audit.mjs conduit)
   const networkPorts = new Map(), fiberRoutes = [];
@@ -1239,6 +1254,7 @@ export function build({ quality, model }) {
     const zc = (rowZs[p * 2] + rowZs[p * 2 + 1]) / 2;
     for (const y of [0.8, 1.5, 2.1]) heatFlows.push(hallAir(flow([[rowX0 + 1, y, zc], [rowX1 + 1.2, y + 0.4, zc], [X1 - 1.8, y + 1.2, zc]], 'air', { count: 16, speed: 2.2, size: 0.13, k: 1.5, opacity: 0.9, trail: false })));
     heatFlows.push(hallAir(flow([[X1 - 2.2, 0.7, zc + 3.3], [rowX0 + 2, 0.5, zc + 3.3]], 'cool', { count: 14, speed: 2.0, size: 0.12, k: 2.0, opacity: 0.6, trail: false })));
+    heatFlows.at(-1).group.userData.cooledAirReturn = { z: zc + 3.3 };
   }
   balanceHeat(heatFlows);
   // A separate panel port exits through the sleeve into the cross-hall duct.
@@ -1260,9 +1276,17 @@ export function build({ quality, model }) {
     });
   });
   tints.forEach((list, c) => { const m = new THREE.InstancedMesh(tintGeo, stageMats[c], list.length); list.forEach((mx, n) => m.setMatrixAt(n, mx)); par.add(m); });
+  // The stage numbers and replica names are for the views from above. To a camera at eye level they stand one behind
+  // another down the row, each over the next one's number, so there they fade out (`stageLabels.share`; the aisle kit,
+  // which steps aside for them, comes back by the same share).
+  const stageLabels = { share: 1, sprites: [] };
   const front = rackMx.filter(k => k.z === rowZs[5]);
-  ['1', '2', '3', '4'].forEach((t, i) => { const s = textSprite(t, stageCol[i], 0.28); s.position.set(front[i].x, 2.75, rowZs[5] + 0.6); par.add(s); });
-  for (let g = 0; g < 4; g++) { const s = textSprite(`replica ${g + 1}`, g ? '#a6f35a' : '#e8ecf2', 0.3); s.position.set((front[g * 4 + 1].x + front[g * 4 + 2].x) / 2, 3.25, rowZs[5] + 0.6); par.add(s); }
+  ['1', '2', '3', '4'].forEach((t, i) => { const s = textSprite(t, stageCol[i], 0.28); s.position.set(front[i].x, 2.75, rowZs[5] + 0.6); par.add(s); stageLabels.sprites.push(s); });
+  for (let g = 0; g < 4; g++) { const s = textSprite(`replica ${g + 1}`, g ? '#a6f35a' : '#e8ecf2', 0.3); s.position.set((front[g * 4 + 1].x + front[g * 4 + 2].x) / 2, 3.25, rowZs[5] + 0.6); par.add(s); stageLabels.sprites.push(s); }
+  viewWatch.push(v => {
+    const share = 1 - v.eye; if (share === stageLabels.share) return;
+    stageLabels.share = share; for (const s of stageLabels.sprites) { s.visible = share > 0.02; s.material.opacity = share; }
+  });
   scene.add(par);
   buildBreakout({ model, scene, layer: par, leafX, rowZs, ports: networkPorts.get(`${leafX}:${rowZs[1]}`), racks: rackMx.filter(k => k.z === rowZs[1]), quality, rackDz: RDZ });
   scene.userData.hallCoolant=coolantAudit;
@@ -1385,17 +1409,18 @@ export function build({ quality, model }) {
 
   // rack-front status LEDs, blinking at their own rate; modest count, fewer on phones. Each covers one of the lit green
   // LEDs the baked front shows (rackFrontLedSpots, found by the bake in its own glow map: a storage sled's light pipe, an
-  // NVLink tray's link LED, a server's power LED), just proud of the face plane (rackD / 2 + .003 from the row's
-  // centerline) and no larger than it takes to cover that LED, so it is the front's own LED that blinks. The glow map
+  // NVLink tray's link LED, a server's power LED), just proud of the face plane (`facePlane` past the cabinet's
+  // front) and no larger than it takes to cover that LED, so it is the front's own LED that blinks. The glow map
   // lights the rest steady.
   const perRackLed = quality.mobile ? 1 : 3;
+  const facePlane = hasHallFinish() && !quality.mobile && !rackFrontMaps(model.accel.id, quality) ? .032 : .003;   // instanced(): the painted face stands farther out on a desktop
   const ledItems = [], ledSpots = rackFrontLedSpots(model.accel.id), ledSize = rackFrontLedSize(model.accel.id, quality);
   rackMx.forEach((k, i) => {
     if ((quality.mobile && i % 2) || !ledSpots.length) return;
     for (let j = 0; j < perRackLed; j++) {
       const spot = ledSpots[(i * 7 + j * (ledSpots.length > 8 ? 11 : 1)) % ledSpots.length];
       ledItems.push({
-        p: [k.x + k.f * spot.x, spot.y, k.z + k.f * (rackD / 2 + .004 + ledSize / 2)],
+        p: [k.x + k.f * spot.x, spot.y, k.z + k.f * (rackD / 2 + facePlane + .001 + ledSize / 2)],
         color: (i * 3 + j) % 11 === 0 ? '#ff5a5a' : '#5cf29a',
         rate: 0.25 + ((i * 13 + j * 5) % 10) / 10 * 1.3, duty: 0.5,
       });
@@ -1449,8 +1474,12 @@ export function build({ quality, model }) {
   // reflects by the angle, tile by tile and not in a joint; over the power room's slab it is as it was. It leaves out
   // the layers' own graphics (the route lines, the pulses, the power glow, the data layer's labels), which a polished
   // floor showed as colored smears; the hardware stays.
-  if (quality.reflections) scene.add(tileMirror(floorMirror(X1 - X0 - 1, Z1 - Z0 - 1, { x: (X0 + X1) / 2, y: 0.155, z: 0, res: 0.4, strength: 0.16, blur: 0.56, tint: '#9aaaba' }), { part: PART,
-    without: () => [built.flowRibbons?.root, built.powerGlow?.mesh, ...par.children.filter(o => o.isSprite), ...[flows, dataFlows, heatFlows].flat().map(f => f.group)] }));
+  if (quality.reflections) {
+    const mirror = floorMirror(X1 - X0 - 1, Z1 - Z0 - 1, { x: (X0 + X1) / 2, y: 0.155, z: 0, res: 0.4, strength: 0.16, blur: 0.56, tint: '#9aaaba' });
+    try { tileMirror(mirror, { part: PART, without: () => [built.flowRibbons?.root, built.powerGlow?.mesh, ...par.children.filter(o => o.isSprite), ...[flows, dataFlows, heatFlows].flat().map(f => f.group)] }); }
+    catch (e) { console.error('The hall floor mirrors evenly, without its tiles:', e); }
+    scene.add(mirror);
+  }
 
   // light fixtures over the aisles: standing figures for scale
   // Technicians at work in plain clothes, as in the Unreal build: two with a tablet in the power rooms, two at a rack's
@@ -1459,18 +1488,28 @@ export function build({ quality, model }) {
   standing.forEach(([who, x, z, ry]) => { if (hasPeople('hall')) scene.add(peopleInstances(who, [mtx(x, FLOOR, z, ry - Math.PI / 2)])); else person(N, x, z, ry, FLOOR, null); });
 
   // ---------- the cold aisles' dressing (12/22/2026, after the Unreal build's aisle) ----------
-  // Two groups. `far` is drawn from every view: what reads from the overview (the yellow duct, the lamps' glow). `near`
-  // holds what only a camera standing in the hall can make out (hangers, basket wires, fibers on the rack fronts, the
-  // cart): it shows inside the footprint below the roof steel while the frame rate affords it, like the shell above.
-  const aisleFar = new THREE.Group(), aisleNear = new THREE.Group();
+  // Three groups. `far` is drawn from every view: what reads from the overview (the yellow duct, the lamps' glow). `near`
+  // holds what only a camera standing in the hall can make out (signs, baskets, the cart): it shows inside the footprint
+  // below the roof steel, on a desktop. The fibers on the rack fronts show a little higher (their image stays on the
+  // fronts, so a front does not go bare as the camera rises past the strands' height). A desktop whose frame rate drops
+  // keeps the aisle and sheds the heavy part of it: the baskets, and the strands in place of their image.
+  const aisleFar = new THREE.Group(), aisleNear = new THREE.Group(), aisleFibers = new THREE.Group();
   aisleFar.name = 'Hall aisle dressing'; aisleNear.name = 'Hall aisle dressing, near views only'; aisleNear.visible = false;
-  scene.add(aisleFar, aisleNear);
-  viewWatch.push(v => { aisleNear.visible = v.fine && v.inside && v.p.y < WALL_H - 1.6; });
-  const aisleCtx = { scene, far: aisleFar, near: aisleNear, viewWatch, quality, model, nvl, air, plan: AISLE_KIT, aisles: coldAisles(rowZs, facing),
+  aisleFibers.name = 'Hall aisle fibers, views from inside only'; aisleFibers.visible = false;
+  scene.add(aisleFar, aisleNear, aisleFibers);
+  const FIBERS_TOP = 8;
+  viewWatch.push(v => { const desk = !quality.mobile && v.inside; aisleNear.visible = desk && v.p.y < v.nearTop; aisleFibers.visible = desk && v.p.y < FIBERS_TOP; });
+  const aisleCtx = { scene, far: aisleFar, near: aisleNear, viewWatch, view: viewState, labels: stageLabels, quality, model, nvl, air, plan: AISLE_KIT, aisles: coldAisles(rowZs, facing),
     rowZs, facing, rowX0, rowX1, groups, perGroup, RW, CW, GAP, groupW, rackD, RDZ, rackMx, cduMx, leafX, FLOOR_TOP, FLOOR,
     X0, X1, Z0, Z1, WALL_H, standing, walkers };
-  addAisleKit(aisleCtx);
-  addRackFibers(aisleCtx);
+  // Dressing: whatever goes wrong in it, the hall stands without it. Thrown out of the build it would leave a visitor
+  // on the level's title screen with no way to another level.
+  const dress = (what, groups, add) => {
+    const watching = viewWatch.length;
+    try { add(); } catch (e) { console.error(`The hall opens without its ${what}:`, e); viewWatch.length = watching; for (const g of groups) g.clear(); }
+  };
+  dress('aisle kit', [aisleFar, aisleNear], () => addAisleKit(aisleCtx));
+  dress('rack fibers', [aisleFibers], () => addRackFibers({ ...aisleCtx, near: aisleFibers, top: FIBERS_TOP }));
 
   // ---------- the building above the cutaway (12/04/2026, after the Unreal build's hall shell) ----------
   // The hall is drawn as a section: three walls cut low and no roof, so from outside and above everything is in view. From
@@ -1507,9 +1546,12 @@ export function build({ quality, model }) {
     viewWatch.push(v => { shell.visible = v.p.y < gB - 0.7 && v.inside; });
     scene.userData.sectionShell = { eave, shownInside: [X0, Z0, X1, Z1], representative: true };
   }
-  // the view's camera decides (the floor mirror's camera is under the floor and is not asked)
+  // The view's camera decides. The floor mirror's camera is under the floor and is not asked. Nor is a pass that draws the
+  // whole scene in one material (ambient occlusion, depth of field): the stage hides the labels for those passes
+  // (hardware-depth.js), and the kit that steps aside for a label came back in them, so the picture carried the shade
+  // of lamps and duct it did not show. Those passes, and the next frame's mirror, see what the view decided.
   scene.onBeforeRender = (renderer, _scene, camera) => {
-    const p = camera.position; if (p.y < 0.2) return;
+    const p = camera.position; if (p.y < 0.2 || scene.overrideMaterial) return;
     viewState.p = p; viewState.inside = p.x > X0 && p.x < X1 && p.z > Z0 && p.z < Z1;
     for (const watch of viewWatch) watch(viewState);
   };
@@ -1547,8 +1589,9 @@ export function build({ quality, model }) {
   // pinned rack. Until 12/23/2026 the view stood 3.5 m up and 7 m out, and the stage lifted it to 5.2 m to see the pin
   // over the hung trays, so it looked down on the roofs. From here the line to the pin runs between the cabinet roofs
   // and the fiber duct, clear with the aisle's near pieces shown or hidden, so desktop and phone get the same place.
-  // The aim sits 0.22 m under the camera: the orbit's limit (stage.js) would lift a camera that looked up.
-  const racksSpot = { pos: [front[18].x, 2.6, rowZs[5]], view: { pos: [front[18].x + 5.5, 1.7, rowZs[5] + 2.9], target: [front[18].x - .5, 1.48, rowZs[5] + .6] } };
+  // The aim sits 0.47 m under the camera: low enough to keep the glow at the cabinets' feet in the frame (the power each
+  // rack draws is what the view is about), and the orbit's limit (stage.js) would lift a camera that looked up.
+  const racksSpot = { pos: [front[18].x, 2.6, rowZs[5]], view: { pos: [front[18].x + 5.5, 1.7, rowZs[5] + 2.9], target: [front[18].x - .5, 1.23, rowZs[5] + .6] } };
   // The switch faces are true size: a lid label is 19 x 9.5 mm and a cage number 3.2 mm tall. These two part views
   // stand close (about 0.35 m on a desktop, 0.26 m on a phone, whose view is narrower), looking down ~38 degrees so
   // both the printed lids and the numbers on the face above each cage read; the stage lets the orbit come this close
@@ -1593,6 +1636,7 @@ export function build({ quality, model }) {
   const heroSw = slotX.swgr.x0 + slotX.swgr.n * slotX.swgr.w / 2, heroBatt = slotX.batt.x0 + slotX.batt.n * slotX.batt.w / 2, heroUps = slotX.ups.x0 + slotX.ups.n * slotX.ups.w / 2;
   const built = {
     scene, flows, powerDraw: PD,
+    warmHidden: true,                                      // stage.js builds the aisles' shader programs before a camera gets there
     // Desktop overview sits ~15% closer than before so the hall fills the frame. Every variant below keeps
     // its original pos-minus-target offset (so the opening frame is unchanged) but orbits around the hall's
     // actual bounding-box centre (measured with tools/orbit-center.mjs: [-5.6, 3.94, 0], mesh union excluding
@@ -1681,23 +1725,33 @@ export function build({ quality, model }) {
   // along every row's foot, a wall of lime lines where the far racks' routes close up (a line keeps its width on
   // screen however far off it is), pulses the bloom swelled. So below EYE.full meters inside the hall each is held to
   // a share of its strength, and has all of it again by EYE.none; outside the hall, in the power room and from above
-  // nothing changes.
+  // nothing changes, but that the floor glow is a quarter stronger from above, on a floor lighter than it was tuned on.
+  // The racks' own part view, which stands at eye level, keeps most of their strength.
   // Routes, counts and places are not touched: only how bright a pulse is and how wide and solid a line is drawn.
   {
-    const all = [flows, dataFlows, heatFlows].flat(), ease = (k, to) => 1 + (to - 1) * k;
+    const all = [flows, dataFlows, heatFlows].flat(), ease = (k, to) => 1 + (to - 1) * k, ramp = THREE.MathUtils.smoothstep, lerp = THREE.MathUtils.lerp;
     const lines = built.flowRibbons.batches.flatMap(b => b.group.children.map(line => ({ m: line.material, opacity: line.material.opacity, width: line.material.linewidth, to: line.material.dashed ? EYE.dash : EYE.halo })));
-    let was = -1, wrote = NaN, tierBoost = 1;
+    const racksAt = new THREE.Vector3(...racksSpot.view.pos);
+    // The heat layer's cooled air runs back down the middle of three cold aisles, 0.6 m over the floor: pale blue lines
+    // that the lighter floor washed out from the opening view. The floor goes dark behind them, in that layer only.
+    const cooled = heatFlows.filter(f => f.group.userData.cooledAirReturn);
+    const back = cooled.length ? floor.routes({ zs: cooled.map(f => f.group.userData.cooledAirReturn.z), y: 0.6, x0: rowX0 + 2, x1: X1 - 2.2 }) : null;
+    let was = -1, wasRacks = -1, wrote = NaN, tierBoost = 1;
     viewWatch.push(v => {
-      // the data hall only, east of the partition: in the power room the floor and its overlays are as they were
-      const p = v.p, k = v.inside ? (1 - THREE.MathUtils.smoothstep(p.y, EYE.full, EYE.none)) * THREE.MathUtils.smoothstep(Math.min(p.x - PART, X1 - p.x, p.z - Z0, Z1 - p.z), 0, EYE.edge) : 0;
+      const p = v.p, k = v.eye, racks = k > 0 ? 1 - ramp(p.distanceTo(racksAt), ...EYE.reach) : 0;
       // the floor glow's strength belongs to the render tier too (power-glow.js setTier): what is found there that this
       // did not write is the tier's value
       const boost = built.powerGlow?.mesh.material.uniforms.uBoost;
-      if (boost) { if (boost.value !== wrote) tierBoost = boost.value; boost.value = wrote = tierBoost * ease(k, EYE.floorGlow); }
-      if (k === was) return;
-      was = k;
-      for (const f of all) f.mesh.material.gain.value = ease(k, EYE.pulse);
-      for (const l of lines) { l.m.opacity = l.opacity * ease(k, l.to[0]); l.m.linewidth = l.width * ease(k, l.to[1]); }
+      if (boost) {
+        if (boost.value !== wrote) tierBoost = boost.value;
+        boost.value = wrote = tierBoost * ease(k, lerp(EYE.floorGlow, EYE.racks, racks)) * lerp(1, EYE.glowAbove, ramp(p.y, EYE.full, EYE.none));
+      }
+      back?.(cooled[0].group.visible ? 1 - k : 0);
+      if (k === was && racks === wasRacks) return;
+      was = k; wasRacks = racks;
+      floor.eye(k);
+      for (const f of all) f.mesh.material.gain.value = ease(k, lerp(EYE.pulse, EYE.racks, racks));
+      for (const l of lines) { l.m.opacity = l.opacity * ease(k, lerp(l.to[0], EYE.racks, racks)); l.m.linewidth = l.width * ease(k, l.to[1]); }
     });
     scene.userData.eyeLevelOverlays = EYE;
   }

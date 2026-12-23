@@ -22,8 +22,9 @@
 // tileMirror() gives the hall's floor mirror (fx.js floorMirror, desktop tier 0) the same tiles: it reflects by the
 // angle instead of evenly, each tile shows the picture a little shifted, and a joint shows none.
 //
-// The hooks are three's own chunk names: patchFloorShader() throws if a three update moves one, instead of leaving
-// the floor plain without a word (the pattern of panel-finish.js).
+// The hooks are three's own chunk names: patchFloorShader() throws if a three update moves one, which fails the unit
+// test (the pattern of panel-finish.js). In the page hallFloor() catches it, says so once in the console and leaves the
+// floor plain: thrown inside the render call it left a visitor on the level's title screen for good.
 import * as THREE from 'three';
 
 export const FLOOR = Object.freeze({
@@ -50,6 +51,11 @@ export const FLOOR = Object.freeze({
   shadeM: [0.12, 0.45, 1.5],    // the dark edge at the foot, the third the aisle between two rows as a whole
   pod: 0.3,                     // a contained hot aisle: this much less of the room's light
   shadeDirect: 0.45, shadeSpec: 0.7,   // how much of the shade the lights with a direction, and the reflections, take
+  eye: [1.5, 1.34, 1.22],       // the tiles to a camera at eye level: lighter and without the blue the hall's sky light and
+                                // the lamps give them (the Unreal aisle's floor is a neutral gray of about 125 of 255). From
+                                // the overview the floor keeps its tone, which the layers' overlays need.
+  route: { width: 0.38, dark: 0.68 },   // the backing behind a layer's lines over the floor (routes() below): how far it
+                                // reaches either side of the line, and how much of the floor's light it takes at the line
 });
 
 const f = v => Number(v).toFixed(4);
@@ -178,7 +184,7 @@ export function patchFloorShader(shader, s) {
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>
 varying vec3 vHfPos; varying float vHfUp;
-uniform sampler2D uHfMap; uniform vec4 uHfRect; uniform vec4 uHfAisle[${n}]; uniform vec4 uHfLamp; uniform vec3 uHfPool; uniform vec3 uHfGlow;${HELPERS}`)
+uniform sampler2D uHfMap; uniform vec4 uHfRect; uniform vec4 uHfAisle[${n}]; uniform vec4 uHfLamp; uniform vec3 uHfPool; uniform vec3 uHfGlow; uniform float uHfEye; uniform vec4 uHfRoute;${HELPERS}`)
     // the two rails' light is in the map, with the cabinets' shade: the floor takes the rear fixtures' only
     .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
 #if NUM_RECT_AREA_LIGHTS > 0
@@ -236,11 +242,25 @@ void hfRectArea( const in RectAreaLight rectAreaLight, const in vec3 geometryPos
       }
       float hfFresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(hfN, hfV), 0.0, 1.0), 5.0);
       reflectedLight.indirectSpecular += uHfGlow * (hfFresnel * hfRow * hfLine * hfHall * (1.0 - hfJoint) * smoothstep(0.02, 0.05, hfR.y));
-    }`);
+    }`)
+    // last, on the lit floor as a whole: its tone at eye level, and the backing behind the lines a layer draws over it
+    .replace('#include <opaque_fragment>', `
+    outgoingLight *= mix(vec3(1.0), vec3(${o.eye.map(f).join(', ')}), uHfEye * hfHall);
+    if (uHfRoute.x > 0.0) {
+      // where the line of sight to this point of the floor crosses the lines' height: the backing lies behind the line
+      // as the camera sees it, from wherever it looks
+      vec3 hfTo = cameraPosition - vHfPos;
+      vec2 hfAt = vHfPos.xz + hfTo.xz * ((uHfRoute.y - vHfPos.y) / max(hfTo.y, 0.1));
+      float hfBack = 0.0;
+      for (int a = 0; a < ${n}; a++) hfBack = max(hfBack, uHfAisle[a].w * exp(-pow((hfAt.y - uHfAisle[a].x) / ${f(o.route.width)}, 2.0)));
+      hfBack *= smoothstep(uHfRoute.z - 0.6, uHfRoute.z, hfAt.x) * (1.0 - smoothstep(uHfRoute.w, uHfRoute.w + 0.6, hfAt.x));
+      outgoingLight *= 1.0 - uHfRoute.x * hfBack * hfHall;
+    }
+    #include <opaque_fragment>`);
   const V = shader.vertexShader, G = shader.fragmentShader;
   if (!V.includes('vHfPos = (modelMatrix') || !G.includes('uniform sampler2D uHfMap') || !G.includes('#define RE_Direct_RectArea hfRectArea')
     || !G.includes('float hfTop = step') || !G.includes('* hfSeen + hfJoint * 0.5') || !G.includes('metalnessFactor = mix(')
-    || !G.includes('vec3(hfTilt.x, 0.0, hfTilt.y)') || !G.includes('vec4 hfMap = texture2D')) throw new Error('hall floor: shader hooks moved');
+    || !G.includes('vec3(hfTilt.x, 0.0, hfTilt.y)') || !G.includes('vec4 hfMap = texture2D') || !G.includes('uHfEye * hfHall')) throw new Error('hall floor: shader hooks moved');
   return shader;
 }
 
@@ -254,11 +274,16 @@ export function hallFloor({ rect, part, mobile = false, finish = FLOOR } = {}) {
       uHfMap: { value: blank }, uHfRect: { value: new THREE.Vector4(x0, z0, 1 / (x1 - x0), 1 / (z1 - z0)) },
       uHfAisle: { value: [new THREE.Vector4(0, 1, 0, 0)] }, uHfLamp: { value: new THREE.Vector4(0, 1, 1, 0) },
       uHfPool: { value: new THREE.Vector3() }, uHfGlow: { value: new THREE.Vector3() },
+      uHfEye: { value: 0 }, uHfRoute: { value: new THREE.Vector4(0, 0, 0, 0) },
     },
   };
   const material = new THREE.MeshStandardMaterial({ color: finish.color, roughness: finish.roughness, metalness: finish.metalness, envMapIntensity: 0.85 });
   material.name = 'Hall floor';
-  material.onBeforeCompile = shader => { patchFloorShader(shader, s); };
+  material.onBeforeCompile = shader => {
+    const { vertexShader, fragmentShader } = shader;
+    try { patchFloorShader(shader, s); }
+    catch (e) { Object.assign(shader, { vertexShader, fragmentShader }); if (!s.plain) console.error('The hall floor is drawn plain:', e); s.plain = true; }
+  };
   material.customProgramCacheKey = () => `hall-floor-${s.aisles.length}-${part}-${s.lampY}-${JSON.stringify(finish)}`;
   material.userData.hallFloor = s;
   let texture = blank;
@@ -282,6 +307,15 @@ export function hallFloor({ rect, part, mobile = false, finish = FLOOR } = {}) {
       material.needsUpdate = true;
       return map;
     },
+    /** How much of its eye-level tone the floor shows: 0 from the overview, 1 to a camera standing in an aisle. */
+    eye(share) { s.uniforms.uHfEye.value = share; },
+    /** The layer's lines that run over the floor down an aisle's middle: a dark backing behind them, as the camera sees
+     *  them. zs: the lines' z (each an aisle's own); y: their height; x0, x1: their ends. Off until `share` is set. */
+    routes({ zs, y, x0, x1 }) {
+      const R = s.uniforms.uHfRoute.value; R.set(0, y, x0, x1);
+      for (const a of s.uniforms.uHfAisle.value) a.w = zs.some(z => Math.abs(z - a.x) < 0.3) ? 1 : 0;
+      return share => { R.x = share * finish.route.dark; };
+    },
     dispose() { if (texture !== blank) texture.dispose(); blank.dispose(); },
   };
 }
@@ -292,6 +326,8 @@ export function hallFloor({ rect, part, mobile = false, finish = FLOOR } = {}) {
  *  mirrored the route lines and the pulses as smears); they are asked for once, at the first frame. */
 export function tileMirror(mirror, { part, near = 0.06, far = 0.5, finish = FLOOR, without = null } = {}) {
   const m = mirror.material;
+  // asked before anything is changed, so that a caller who catches this still has the mirror it came with
+  if (!m.vertexShader.includes('varying vec3 vW') || !m.uniforms.uStrength || !m.uniforms.uBlur) throw new Error('hall floor: the floor mirror changed');
   m.fragmentShader = `uniform vec3 color; uniform sampler2D tDiffuse; uniform float uStrength; uniform float uBlur; varying vec4 vUv; varying vec3 vW;${HELPERS}
     void main() {
       float hfHall = step(${f(part)}, vW.x);
@@ -310,7 +346,6 @@ export function tileMirror(mirror, { part, near = 0.06, far = 0.5, finish = FLOO
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`;
-  if (!m.vertexShader.includes('varying vec3 vW') || !m.uniforms.uStrength || !m.uniforms.uBlur) throw new Error('hall floor: the floor mirror changed');
   m.needsUpdate = true;
   mirror.userData.tiles = true;
   if (without) {

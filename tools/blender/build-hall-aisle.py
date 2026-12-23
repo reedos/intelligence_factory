@@ -158,12 +158,21 @@ def duct_rack(A, sx):
         n = len(o); ends = [i for i in range(n) if o[i][0] == o[(i + 1) % n][0] and abs(o[i][0]) == .3]
         prism_y(A, YD, o, y0, y1, top=top, skip=ends)       # open ends: the modules butt
 duct_rack('DUCT_RACK_A', 1); duct_rack('DUCT_RACK_B', -1)
+# the lid's molded crown: a raised middle with sloped shoulders, the length of the piece. It keeps clear of the riser's
+# bay (its rack-side foot is 16 mm in front of it), so one section serves every piece; without it the duct read as a plain box
+# beam from above. CROWN: how far it stands over the lid.
+CROWN = .012
+def crown(A, x0, x1):
+    o = [(ZA + OV - .010, H + LID), (ZA + OV - .028, H + LID + CROWN), (NZ + .030, H + LID + CROWN), (NZ + .016, H + LID)]
+    for (za, ya), (zb, yb) in zip(o, o[1:]): face(A, YD, oriented([(x0, ya, za), (x1, ya, za), (x1, yb, zb), (x0, yb, zb)], (0, 1, (za + zb) / 2 - .05 if ya != yb else 0)))
+crown('DUCT_RACK_A', -.3, .3); crown('DUCT_RACK_B', -.3, .3)
 # the plain run between rack groups and at the two ends: one meter from x 0 to 1, stretched to length by the viewer
 box('DUCT_PLAIN', YD, (.5, H / 2, (ZA + ZR) / 2), (1, H, ZA - ZR), skip='Y')
 box('DUCT_PLAIN', YD, (.5, H + LID / 2, (ZA + OV + ZR) / 2), (1, LID, ZA + OV - ZR))
+crown('DUCT_PLAIN', 0, 1)
 # a coupler where two lengths of duct meet: a band over the lid, down the aisle side and under, stopping flush at the
-# rack-side wall (no face there: it would lie in the wall's own plane)
-box('DUCT_JOINT', YD, (0, (H + LID) / 2, (ZA + OV + .007 + ZR) / 2), (.09, H + LID + .012, ZA + OV + .007 - ZR), skip='z')
+# rack-side wall (no face there: it would lie in the wall's own plane). The same piece closes a run's two ends.
+box('DUCT_JOINT', YD, (0, (H + LID + CROWN - .002) / 2, (ZA + OV + .007 + ZR) / 2), (.09, H + LID + CROWN + .010, ZA + OV + .007 - ZR), skip='z')
 
 # the outlet under a riser's bay: a small spout, wide at the duct and narrowing round the fiber, thin sheet seen from
 # both sides (the viewer draws this material two-sided). Open above and below. Origin: on the riser, at the duct's
@@ -199,19 +208,34 @@ for k in range(30):
 A = 'BASKET_TRAPEZE'
 box(A, GV, (0, -.0285, 0), (.041, .041, .46))
 for s in (-1, 1): cyl(A, GV, (0, -.063, s * .2), (0, -.049, s * .2), .011, n=6, caps='a')
-# the cords it carries, tied every 0.6 m: copper management cords in the site's blue, and black. A bundle is a lobed
-# tube, so it reads as cords laid together; the pieces tile end to end.
+# The cords it carries, tied every 0.6 m: copper management cords in the site's blue, and black. A bundle is five cords
+# laid side by side and over each other, each wandering a little within it (a smooth tube read as a pipe, and blue pipe is
+# supply water on this site). Every cord ends a piece where it began it, so the pieces tile end to end.
 A = 'BASKET_BUNDLES'
-def bundle(m, z, R, lobes=6):
-    P = part(A, m); n = 2 * lobes; y = .003 + R
-    ids = [(put(P, (-L / 2, y + math.cos(TAU * k / n) * R * (1 if k % 2 == 0 else .84), z + math.sin(TAU * k / n) * R * (1 if k % 2 == 0 else .84))),
-            put(P, (L / 2, y + math.cos(TAU * k / n) * R * (1 if k % 2 == 0 else .84), z + math.sin(TAU * k / n) * R * (1 if k % 2 == 0 else .84)))) for k in range(n)]
-    for k in range(n): (a0, a1), (b0, b1) = ids[k], ids[(k + 1) % n]; P['f'].append((a0, b0, b1, a1))
-    for x, order in ((-L / 2, reversed(range(n))), (L / 2, range(n))):
-        face(A, m, [(x, y + math.cos(TAU * k / n) * R * (1 if k % 2 == 0 else .84), z + math.sin(TAU * k / n) * R * (1 if k % 2 == 0 else .84)) for k in order])
-    for k in range(5):
-        x = -1.2 + .6 * k; cyl(A, 'Cable black', (x - .009, y, z), (x + .009, y, z), R * 1.05, n=8, caps='')
-for m, z, R in (('Cable black', -.105, .034), ('Management blue', -.035, .024), ('Cable black', .035, .034), ('Management blue', .107, .028)): bundle(m, z, R)
+BUNDLES = (('Cable black', -.105, .034), ('Management blue', -.035, .024), ('Cable black', .035, .034), ('Management blue', .107, .026))
+LAY = ((-.62, -.55), (.62, -.55), (0, -.50), (-.34, .42), (.38, .40))        # the five cords' places in a bundle, in its radii (across, up)
+rnd = random.Random(23)
+for m, z, R in BUNDLES:
+    for (u, v) in LAY:
+        ph, amp, n = rnd.uniform(0, TAU), R * rnd.uniform(.16, .30), 4
+        pts = []
+        for i in range(n + 1):
+            t = i / n; w = math.sin(TAU * t + ph) - math.sin(ph); q = math.sin(2 * TAU * t + ph) - math.sin(ph)
+            pts.append((-L / 2 + L * t, .003 + R * (1 + v * .62) + amp * .4 * q, z + R * u + amp * w))
+        tube(A, m, pts, R * .42, n=3)
+    for k in range(5): x = -1.2 + .6 * k; cyl(A, 'Cable black', (x - .008, .003 + R, z), (x + .008, .003 + R, z), R * 1.16, n=6, caps='')
+# where a run ends: the same cords turn down out of the basket and across to the roof of the cabinet below it, through a
+# black grommet there. Origin: the run's end, on the wire floor; the basket goes on toward +x. _A falls toward -z (the
+# row, for one that faces +z), _B is its mirror in z. ROOF: the cabinet roofs (2.3 m) under the wire floor (3.12 m).
+ROOF = -.82
+for A, sz in (('BASKET_DROP_A', 1), ('BASKET_DROP_B', -1)):
+    for m, z, R in BUNDLES:
+        z *= sz
+        for j, (u, v) in enumerate(LAY):
+            y, w, e = .003 + R * (1 + v * .62), z + R * u, .012 * (j - 2)
+            tube(A, m, [(.0, y, w), (-.05 + e, y + .002, w), (-.105 + e, y - .045, w - .01 * sz), (-.12 + e, -.20 + e, w * .9 - .08 * sz), (-.04 + e, -.44, w * .7 - .30 * sz),
+                        (.14 + e * .5, -.64, w * .5 - .50 * sz), (.25 + e * .4, -.735, w * .42 - .60 * sz), (.28 + e * .3, ROOF + .012, w * .4 - .62 * sz)], R * .40, n=4)
+    box(A, 'Cable black', (.28, ROOF + .009, -.62 * sz), (.10, .016, .14), skip='y')
 
 # ---- aisle sign: a dark blade across the aisle between two aluminium rails. Origin: the center of the face. The
 # lettering is printed on both faces by the viewer (sign.width 0.92, .height 0.30, .thick 0.022).

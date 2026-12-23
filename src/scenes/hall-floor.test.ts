@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
 import * as floorModule from './hall-floor.js';
 import * as planModule from './hall-aisle-plan.js';
@@ -72,6 +72,18 @@ describe('the hall floor\'s shader (hall-floor.js)', () => {
   it('stops, rather than draw a plain floor, when a hook is gone', () => {
     const s = fresh(); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '');
     expect(() => patchFloorShader(s, floor.state)).toThrow(/shader hooks moved/);
+  });
+  it('draws the slab plain, and says so once, when the standard shader has moved under it', () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => undefined), f = hallFloor({ rect: [-35, -18, 25, 18], part: -12 });
+    for (let i = 0; i < 2; i++) { const s = fresh(); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', ''); const was = { ...s }; f.material.onBeforeCompile(s, null); expect(s.fragmentShader).toBe(was.fragmentShader); expect(s.vertexShader).toBe(was.vertexShader); }
+    expect(said).toHaveBeenCalledTimes(1); said.mockRestore();
+  });
+  it('takes the eye-level tone and the backing of a layer by degrees, off until asked for', () => {
+    const f = hallFloor({ rect: [-35, -18, 25, 18], part: -12 }), U = f.state.uniforms;
+    f.light({ fitting: AISLE_KIT.fitting, lampXs: fittingXs(-7.2, 17.0), aisles, floorY: 0.15, blockers: [], feet: [], pods: [] });
+    expect(U.uHfEye.value).toBe(0); f.eye(.5); expect(U.uHfEye.value).toBe(.5);
+    const back = f.routes({ zs: [aisles[1].z], y: .6, x0: -7, x1: 20 }); expect(U.uHfRoute.value.x).toBe(0); expect(U.uHfAisle.value.map((v: any) => v.w)).toEqual([0, 1, 0, 0]);
+    back(1); expect(U.uHfRoute.value.x).toBe(FLOOR.route.dark); back(0); expect(U.uHfRoute.value.x).toBe(0);
   });
   it('carries a lamp line for each cold aisle and one program per layout', () => {
     expect(floor.state.aisles.length).toBe(4);

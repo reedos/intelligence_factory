@@ -14,8 +14,9 @@ export const AISLE_KIT = Object.freeze({
   // suspended linear LED fitting: an aluminium channel 72 mm square, the diffuser on its lower face (y is that face);
   // `lead` is how far the first fitting's center stands before the row's start, `pitch` the spacing of centers
   fitting: Object.freeze({ y: 3.52, length: 2.3, width: 0.072, pitch: 2.9, lead: 1.3, wireTop: 6.6 }),
-  // wire basket for the copper bundles (management cords), one run over each row's side of its aisle; y is the wire floor
-  basket: Object.freeze({ off: 1.06, y: 3.12, width: 0.30, height: 0.105, piece: 3.0, lead: 3.0 }),
+  // wire basket for the copper bundles (management cords), one run over each row's side of its aisle; y is
+  // the wire floor, `lead` how far the run starts before the row (its cords turn down there, to the first unit's roof)
+  basket: Object.freeze({ off: 1.06, y: 3.12, width: 0.30, height: 0.105, piece: 3.0, lead: 0.2 }),
   // yellow fiber duct along the rack fronts; y is its underside. The rack's own fiber riser (hall.js rackDrop) stands
   // 0.70 + RDZ from the centerline, inside the duct's rack-side half, so the duct has an outlet at every riser.
   raceway: Object.freeze({ off: 0.73, y: 2.62, width: 0.24, height: 0.10, piece: 2.0 }),
