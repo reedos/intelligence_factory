@@ -60,7 +60,12 @@ function materials() {
 
 // One instanced mesh per material of a part. The meshes keep their index and, where the material has a map, their UVs
 // (a builder would drop both); every geometry carries the provenance tag the coverage check reads.
-function instances(name, matrices, M, { cast = false, receive = true, steps } = {}) {
+// `offPlan` leaves a part out of the stage's flight planner and of the flights gate (both skip `userData.printed`, the
+// printed decals' flag). It is for the hung pieces a camera cannot be seen to fly through: the wires and rods (3 to
+// 5 mm), the strut at the roof steel, and the basket runs, which step aside for a camera at their height (rule 3
+// below). With them in the planner's map they filled the band between the rack roofs and the busways over every row,
+// and three flights that had a clear path lost it (12/23/2026, research/hall-aisle/MERGE.md).
+function instances(name, matrices, M, { cast = false, receive = true, steps, offPlan = false } = {}) {
   const asset = source.getObjectByName(name); if (!asset) throw new Error(`Missing aisle kit part ${name}`);
   const group = new THREE.Group(); group.name = `Blender hall aisle ${name}`; group.userData.blenderAsset = name;
   asset.traverse(o => {
@@ -74,6 +79,7 @@ function instances(name, matrices, M, { cast = false, receive = true, steps } = 
     m.computeBoundingBox(); m.computeBoundingSphere();          // with every piece at home: culling keeps these bounds
     if (steps) matrices.forEach((mx, i) => { if (mx.tags) steps.add(mx.tags, m, i, mx); });
     m.castShadow = cast; m.receiveShadow = receive; m.name = `${name} ${o.material.name}`;
+    if (offPlan) m.userData.printed = true;
     group.add(m);
   });
   return group;
@@ -230,7 +236,7 @@ export function addAisleKit(ctx) {
       }
       hungAt.push(run);
     });
-    put(near, 'BASKET', baskets); put(near, 'BASKET_BUNDLES', baskets); put(near, 'BASKET_TRAPEZE', trapezes);
+    for (const [part, at] of [['BASKET', baskets], ['BASKET_BUNDLES', baskets], ['BASKET_TRAPEZE', trapezes]]) put(near, part, at, { offPlan: true });
 
     // aisle signs: a blade across the aisle on two wires, lettered on both faces
     const G = plan.sign, signs = [];
@@ -259,7 +265,7 @@ export function addAisleKit(ctx) {
       }
     }
 
-    put(near, 'KIT_ROD', rods); put(near, 'KIT_BAR', bars);
+    put(near, 'KIT_ROD', rods, { offPlan: true }); put(near, 'KIT_BAR', bars, { offPlan: true });
   }
 
   // ---------- stepping aside ----------
