@@ -9,8 +9,11 @@ What it makes, per set of racks (`nvl`: GB200 and GB300, four leads a compute tr
                                          (a steel plate and a row of green APC shells) beside the rack's label, and
                                          the blue management cord of every compute and switch tray, from its jack
                                          to the harness at the right-hand edge and up it to the management switches
+                                         and `<SET>_far`, the few flat faces a far rack carries behind its image:
+                                         the sides of each manager and its ribbon, and the harness as one blue block
   public/models/hall-racks[-rubin].png   the same four variants seen square from the aisle, side by side, for the
-                                         racks too far away to be worth their triangles
+                                         racks too far away to be worth their triangles (without the harness's
+                                         rise, which `<SET>_far` stands there as a block)
 
 Nothing here is typed in: ports, rows and the places the hall already stands things on a rack's front come from
 tools/blender/references/hall-rack-fibers.json, which tools/blender/export-hall-rack-fibers.mjs writes from the rack
@@ -94,6 +97,11 @@ class Mesh:
             for p in quad: self.v.append(p); self.n.append(nrm); self.c.append(col)
             self.f.append((i, i + 1, i + 2, i + 3))
 
+    def quad(self, pts, nrm, col):
+        i = len(self.v)
+        for p in pts: self.v.append(p); self.n.append(nrm); self.c.append(col)
+        self.f.append((i, i + 1, i + 2, i + 3))
+
     def triangles(self): return sum(len(f) - 2 for f in self.f)
 
 
@@ -112,8 +120,9 @@ def frame(M, finger_y):
         M.box((g0, STRIP['y'] - G['h'] / 2, G['z0']), (g1, STRIP['y'] + G['h'] / 2, G['z1']), SHELL)                    # its row of shells
 
 
-def cords(M, plan, rng):
-    """One management cord a tray. Returns what a fiber loop may meet: each cord's stub, rise and run, as capsules."""
+def cords(M, plan, rng, rise=True):
+    """One management cord a tray. Returns what a fiber loop may meet: each cord's stub, rise and run, as capsules.
+    rise=False leaves out each cord's rise up the harness (the far racks' image: `far` stands a block there)."""
     H = CORD['harness']; half = plan['U'] / 2; y_of = {r['i']: r['y'] for r in plan['rows']}; met = []
     jacks = sorted(plan['jacks'], key=lambda j: -j['row'])                     # the top tray first: the innermost column, at its back
     assert len(jacks) <= H['columns'] * H['deep']
@@ -122,12 +131,34 @@ def cords(M, plan, rng):
         band = y_of[j['row']] + half - CORD['band']; tone = rng.uniform(.9, 1.08)
         pts = [(j['x'], j['y'], LEAD['start']), (j['x'], j['y'], CORD['bootZ']), (j['x'] + max(.008, min(.02, band - j['y'])), band, hz), (hx, band, hz),
                (hx, plan['harnessTop'] - .004, hz), (hx - .012, plan['harnessTop'] + .004, FRONT['cabinet'] + .004)]
-        M.tube(pts, [CORD['bootR'], CORD['bootR']] + [CORD['r']] * 4, [tuple(c * tone for c in BLUE)] * 5, roll=rng.uniform(0, math.tau))
+        n = len(pts) if rise else 4
+        M.tube(pts[:n], ([CORD['bootR'], CORD['bootR']] + [CORD['r']] * 4)[:n], [tuple(c * tone for c in BLUE)] * (n - 1), roll=rng.uniform(0, math.tau))
         met += [(pts[i], pts[i + 1], CORD['r'] + LEAD['strandR'] + .0009) for i in range(3)]
     return met
 
 
-def variant(name, plan, seed):
+def far(plan):
+    """What a far rack carries behind its image, which has no depth: the two sides of each cable manager (black to the
+    body's front, the ribbon's yellow from there to the image's plane) and the management harness as one block (its
+    front and its inner side; it thins toward the lowest tray, as the cords join it one by one)."""
+    M = Mesh(); zc = CARD['z'] - .0005; z0 = FRONT['cabinet'] + .001; H = CORD['harness']; half = plan['U'] / 2
+    yb = min(r['y'] for r in plan['rows'] if r['kind'] == 'compute') - half
+    for s in (-1, 1):
+        for x, nx in ((s * FRAME['x0'], -s), (s * FRAME['x1'], s)):
+            for (ya, yt, za, zb), col in (((FRAME['y0'], FRAME['y1'], z0, FRAME['body']), BLACK), ((yb, RIBBON['top'], FRAME['body'], zc), JACKET)):
+                M.quad([(x, ya, za), (x, yt, za), (x, yt, zb), (x, ya, zb)] if nx > 0 else [(x, ya, zb), (x, yt, zb), (x, yt, za), (x, ya, za)], (nx, 0, 0), col)
+    y_of = {r['i']: r['y'] for r in plan['rows']}
+    bands = sorted(y_of[j['row']] + half - CORD['band'] for j in plan['jacks'])      # where each cord joins, bottom up
+    r = CORD['r']; xi, xo = H['x'] - r, H['x'] + (H['columns'] - 1) * H['xPitch'] + r; zb, zf = H['z'] - r, H['z'] + (H['deep'] - 1) * H['zPitch'] + r
+    yl, ym, yt = bands[0], bands[min(H['deep'], len(bands)) - 1], plan['harnessTop'] - .004
+    M.quad([(xo - 2 * r, yl, zf), (xo, yl, zf), (xo, yt, zf), (xi, yt, zf)], (0, 0, 1), BLUE)                    # front: one column wide at its foot
+    M.quad([(xi, yl, zf), (xi, ym, zf), (xi, ym, zb), (xi, yl, zf - 2 * r)], (-1, 0, 0), BLUE)                   # inner side: one cord deep at its foot
+    M.quad([(xi, ym, zf), (xi, yt, zf), (xi, yt, zb), (xi, ym, zb)], (-1, 0, 0), BLUE)
+    assert max(p[2] for p in M.v) < CARD['z'] and min(p[2] for p in M.v) > FRONT['cabinet']
+    return M
+
+
+def variant(name, plan, seed, image=False):
     rng = random.Random(seed); M = Mesh()
     rows = plan['rows']; half = plan['U'] / 2
     compute = [r for r in rows if r['kind'] == 'compute']; tray = {r['i']: t for t, r in enumerate(compute)}
@@ -135,7 +166,7 @@ def variant(name, plan, seed):
     finger_y = []; y = compute[0]['y'] - half
     while y < STRIP['plate']['y0'] - .07: finger_y.append(round(y, 6)); y += FRAME['pitch']
     frame(M, finger_y)
-    met = cords(M, plan, rng); HN = CORD['harness']
+    met = cords(M, plan, rng, rise=not image); HN = CORD['harness']
     harness = (HN['x'] - CORD['r'], HN['z'] + (HN['deep'] - 1) * HN['zPitch'] + CORD['r'], plan['harnessTop'] + .01)   # its inner edge, its front, its top
     R, RB, m = LEAD['strandR'], LEAD['bootR'], LEAD['strandR'] + .0012
     col_x = lambda t: RIBBON['x0'] + (RIBBON['x1'] - RIBBON['x0']) * t / (len(compute) - 1)
@@ -230,29 +261,38 @@ assert ORDER[:8] == 'dbdcdbac', ORDER[:8]                       # the Unreal bui
 report = {'order': {v: ORDER.count(v) for v in REF['variants']}, 'sets': {}}
 OUT.mkdir(parents=True, exist_ok=True)
 
+def place(M, label, material):
+    """One mesh as an object in the scene, its colors on the vertices."""
+    me = bpy.data.meshes.new(label)
+    # glTF's Y-up export turns Blender (x, y, z) into the viewer's (x, z, -y): write the rack's (x, y, z) as (x, -z, y)
+    me.from_pydata([(p[0], -p[2], p[1]) for p in M.v], [], M.f); me.update()
+    me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); me.normals_split_custom_set_from_vertices([(n[0], -n[2], n[1]) for n in M.n])
+    a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.array([(*c, 1) for c in M.c], np.float32).ravel())
+    me.color_attributes.active_color = a; me.color_attributes.render_color_index = 0; me.materials.append(material)
+    o = bpy.data.objects.new(me.name, me); S.collection.objects.link(o); return o
+
+
 for name, plan in REF['sets'].items():
     if ONLY and name != ONLY: continue
     for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
     objects, rep = [], {}
     for v, seed in SEEDS.items():
         M, stats = variant(name, plan, seed)
-        me = bpy.data.meshes.new(f'{name.upper()}_{v}')
-        # glTF's Y-up export turns Blender (x, y, z) into the viewer's (x, z, -y): write the rack's (x, y, z) as (x, -z, y)
-        me.from_pydata([(p[0], -p[2], p[1]) for p in M.v], [], M.f); me.update()
-        me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); me.normals_split_custom_set_from_vertices([(n[0], -n[2], n[1]) for n in M.n])
-        a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.array([(*c, 1) for c in M.c], np.float32).ravel())
-        me.color_attributes.active_color = a; me.color_attributes.render_color_index = 0; me.materials.append(mat)
-        o = bpy.data.objects.new(me.name, me); S.collection.objects.link(o)
+        o = place(M, f'{name.upper()}_{v}', mat)
         o['ifxSet'] = name; o['ifxVariant'] = v; o['ifxTriangles'] = M.triangles(); o['ifxLeads'] = stats['leads']; o['ifxOrder'] = ORDER
         objects.append(o); rep[v] = {'triangles': M.triangles(), 'vertices': len(M.v), **stats}
+    K = far(plan); sides = place(K, f'{name.upper()}_far', mat); sides['ifxSet'] = name; sides['ifxTriangles'] = K.triangles()
+    rep['far'] = {'triangles': K.triangles(), 'vertices': len(K.v)}
     report['sets'][name] = rep
-    for o in bpy.data.objects: o.select_set(o in objects)
+    for o in bpy.data.objects: o.select_set(o in objects or o == sides)
     bpy.ops.export_scene.gltf(filepath=str(OUT / f'{FILES[name]}.glb'), use_selection=True, export_format='GLB', export_yup=True, export_apply=False,
                               export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_extras=True, export_animations=False)
     if not CARDS: continue
-    # ---- the far racks' image: the four variants side by side, seen square from the aisle, lit evenly from all round ----
+    # ---- the far racks' image: the four variants side by side, seen square from the aisle, lit evenly from all round.
+    # The same strands (the same seeds draw the same loops) without the harness's rise, which `far` stands as a block ----
     w, h = CARD['x1'] - CARD['x0'], CARD['y1'] - CARD['y0']
-    for o in objects: o.data.materials.clear(); o.data.materials.append(flat)
+    for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
+    objects = [place(variant(name, plan, seed, image=True)[0], f'{name.upper()}_{v}_image', flat) for v, seed in SEEDS.items()]
     for i, o in enumerate(objects): o.location = (i * w - CARD['x0'], 0, 0)       # variant i fills x from i w to (i + 1) w
     cam = bpy.data.objects.new('Card camera', bpy.data.cameras.new('Card camera')); S.collection.objects.link(cam); S.camera = cam
     cam.data.type = 'ORTHO'; cam.data.ortho_scale = 4 * w; cam.location = (2 * w, -3, (CARD['y0'] + CARD['y1']) / 2); cam.rotation_euler = (math.pi / 2, 0, 0)

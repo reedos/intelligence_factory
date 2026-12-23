@@ -25,6 +25,8 @@ import { modulePorts } from './lid-labels.js';
 export const FIBER_SET = Object.freeze({ gb200: 'nvl', gb300: 'nvl', rubin: 'rubin' });
 /** The four variants a file holds, and the triangle budget the nearest racks' strands share (hall-rack-fibers.js). */
 export const FIBER_VARIANTS = 'abcd', FIBER_TRIANGLES = 190000;
+/** The most triangles a far rack's sides may have (the image itself is two): 176 racks of them stay inside the fibers' share of a frame. */
+export const FIBER_FAR_TRIANGLES = 28;
 /** The strands' color: fiber-routing.js FIBER_JACKET, the hall's own jacket (that module needs the scene kit; the test compares the two). */
 export const FIBER_JACKET_HEX = 0xd3b940;
 /** The order hall.js stands its racks in (rackMx): rows, then groups, then racks, 192 in all. The generator draws one variant a rack in this order. */
@@ -76,7 +78,11 @@ export const RACK_FRONT = Object.freeze({
 //            manager, up it to the brush strip over the management switches. The top tray takes the innermost column
 //            and the back of it, as at the rack level, so no cord crosses another. The harness stays behind GB200's
 //            multimode risers (x + 0.232, from 0.6018)
-//   card     the far racks' image of the same fibers: its rectangle on the front
+//   card     the far racks' image of the same fibers: its rectangle on the front, and the plane it stands on (`z`:
+//            the front of the ribbons, behind the managers' bars). An image seen from along the aisle has no depth,
+//            so each far rack also carries a few flat faces behind that plane (`<SET>_far` in the file, at most
+//            FIBER_FAR_TRIANGLES): the two sides of each cable manager and its ribbon, and the management harness as
+//            one blue block, which the image leaves out
 export const FIBER_DRESS = Object.freeze({
   lead: Object.freeze({ start: RACK.D / 2 + 0.002, bootZ: RACK.D / 2 + 0.038, bootLength: 0.025, bootR: 0.0031, bootTipR: 0.0021, strandR: 0.0019, reach: 0.662 }),
   ribbon: Object.freeze({ x0: 0.2805, x1: 0.2415, z: RACK.D / 2 + 0.077, zPitch: 0.0027, top: 2.2265 }),
@@ -87,7 +93,7 @@ export const FIBER_DRESS = Object.freeze({
     harness: Object.freeze({ x: 0.2245, xPitch: 0.0044, z: RACK.D / 2 + 0.0425, zPitch: 0.0027, columns: 3, deep: 9 }) }),
   // y at most `y - slope (z - z0)`: the sight line from the aisle's eye to the foot of the parallelism bands, less 5 mm
   ceiling: Object.freeze({ y: 2.320, z0: 0.5, slope: (2.325 - 1.68) / 1.15 }),
-  card: Object.freeze({ x0: -0.296, x1: 0.296, y0: 0.40, y1: 0.40 + 0.592 * 624 / 192 }),
+  card: Object.freeze({ x0: -0.296, x1: 0.296, y0: 0.40, y1: 0.40 + 0.592 * 624 / 192, z: RACK.D / 2 + 0.0895 }),
 });
 /** The patch strip's shells: hall.js `MPO-12/APC shell (green), single-mode` (the test compares the two). */
 export const APC_SHELL_HEX = 0x3fae4a;

@@ -14,8 +14,10 @@
 // Drawn by distance, and only for a camera inside the hall (`ctx.near`, desktop only):
 //   - the racks nearest the camera, in front of it, carry the strands themselves: four authored variants of one rack
 //     (tools/blender/build-hall-rack-fibers.py), one instanced draw each, up to FIBER_TRIANGLES in all;
-//   - every other rack carries a flat image of the same strands, cut out by its alpha and held just proud of the
-//     front: one instanced draw for all of them.
+//   - every other rack carries a flat image of the same strands, cut out by its alpha and held at the ribbons' front:
+//     one instanced draw for all of them. An image has no depth, and most views run along an aisle, so those racks
+//     also carry the few flat faces the image cannot show (the file's `<SET>_far`: the sides of each cable manager and
+//     its ribbon, the management harness as one blue block): one more instanced draw, from the image's own instances.
 // Both are drawn in the view's own pass only: not in the floor's mirror, and not in the passes that redraw the scene
 // with one material (ambient occlusion, depth of field), where a 4 mm strand adds nothing. Those passes get one plain
 // box where each ribbon stands instead, so the ribbon is not shaded with the occlusion of the face behind it.
@@ -23,7 +25,7 @@ import { THREE, mtx } from '../kit.js';
 import { gltfLoader } from './gltf-loader.js';
 import { FIBER_SET, FIBER_TRIANGLES, FIBER_DRESS, FIBER_VARIANTS, RACK_FRONT } from './hall-rack-fiber-plan.js';
 
-const FILE_VERSION = 7;                      // bump when build-hall-rack-fibers.py rewrites the files
+const FILE_VERSION = 8;                      // bump when build-hall-rack-fibers.py rewrites the files
 const FILES = { nvl: 'hall-racks', rubin: 'hall-racks-rubin' };
 const sets = {}, pending = {};
 
@@ -52,7 +54,10 @@ export function preloadRackFibers(options) {
     // values too, and the shader makes them linear after it. Left to the GPU's own decoding, a strand that covers
     // half a pixel came out at under half its brightness, and a thinner one darker still.
     if (card) { card.colorSpace = THREE.NoColorSpace; card.anisotropy = 8; card.premultiplyAlpha = true; }
-    sets[set] = { variants, order: variants[0].order || '', card };
+    // the far racks' sides: a file without them still dresses its racks
+    const side = gltf.scene.getObjectByName(`${set.toUpperCase()}_far`); let far = null;
+    if (side?.isMesh) { far = side.geometry.clone().applyMatrix4(side.matrixWorld); far.userData.blender = { asset: FILES[set], part: side.name }; }
+    sets[set] = { variants, order: variants[0].order || '', card, far };
   }).catch(() => { delete pending[set]; });
 }
 
@@ -88,15 +93,11 @@ export function addRackFibers(ctx) {
     mesh.count = 0; mesh.castShadow = false; mesh.receiveShadow = true; mesh.name = `Blender rack fibers ${FIBER_VARIANTS[n]}`; mesh.userData.blenderAsset = v.geometry.userData.blender.part;
     group.add(mesh); return mesh;
   });
-  // the far racks' image. It stands in front of whatever the front carries: the face relief's pulls where hall.js draws
-  // them, else the face plane itself (found on the scene, so the image follows the face if it is laid elsewhere).
-  let cards = null;
+  // the far racks' image, on its own plane at the ribbons' front (the plan's `card.z`)
+  let cards = null, sides = null;
   if (set.card) {
-    let face = RACK_FRONT.face;
-    scene.traverse(o => { if (o.isInstancedMesh && o.geometry.type === 'PlaneGeometry' && o.count === racks.length) { o.geometry.computeBoundingBox(); face = o.geometry.boundingBox.max.z; } });
-    const relief = !!scene.getObjectByName('Blender hall finish NVL_FACE'), C = FIBER_DRESS.card;
-    const z = relief ? RACK_FRONT.relief.pullZ + 0.0035 : face + 0.012;
-    const plane = new THREE.PlaneGeometry(C.x1 - C.x0, C.y1 - C.y0); plane.translate((C.x0 + C.x1) / 2, (C.y0 + C.y1) / 2, z);
+    const C = FIBER_DRESS.card;
+    const plane = new THREE.PlaneGeometry(C.x1 - C.x0, C.y1 - C.y0); plane.translate((C.x0 + C.x1) / 2, (C.y0 + C.y1) / 2, C.z);
     const uv = plane.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) / FIBER_VARIANTS.length);
     plane.setAttribute('aTile', new THREE.InstancedBufferAttribute(new Float32Array(racks.length), 1));
     const paint = new THREE.MeshStandardMaterial({ map: set.card, transparent: true, depthWrite: false, alphaTest: 0.02, roughness: 0.6, metalness: 0,
@@ -118,6 +119,13 @@ export function addRackFibers(ctx) {
     cards = dressing(viewPassOnly(new THREE.InstancedMesh(plane, paint, racks.length)));
     cards.count = 0; cards.castShadow = cards.receiveShadow = false; cards.renderOrder = 1; cards.name = 'Rack fibers, far racks (image)';
     group.add(cards);
+    // what the image cannot show from along the aisle, on the same racks: drawn from the image's own instances
+    if (set.far) {
+      sides = dressing(viewPassOnly(new THREE.InstancedMesh(set.far, material, racks.length)));
+      sides.instanceMatrix = cards.instanceMatrix;
+      sides.count = 0; sides.castShadow = false; sides.receiveShadow = true; sides.name = 'Blender far-rack fiber sides'; sides.userData.blenderAsset = set.far.userData.blender.part;
+      group.add(sides);
+    }
   }
   // ---- the ribbons' stand-ins for the passes that redraw the scene with one material: a box where each rack's two
   // ribbons and their managers stand. Without them those passes see through to the face, and the pulls' corners
@@ -177,6 +185,7 @@ export function addRackFibers(ctx) {
     }
     strands.forEach((m, v) => { m.count = n[v]; m.instanceMatrix.needsUpdate = true; });
     if (cards) { cards.count = far; cards.instanceMatrix.needsUpdate = true; cards.geometry.attributes.aTile.needsUpdate = true; }
+    if (sides) sides.count = far;
   }
   viewWatch.push(v => {
     if (!near.visible || !v.p) return;
@@ -189,5 +198,5 @@ export function addRackFibers(ctx) {
     if (!again && now - pickedAt < REPICK_MS) return;
     pickedAt = now; pick(v.p);
   });
-  scene.userData.rackFibers = { set: FIBER_SET[model.accel.id], perRack, most, variants: FIBER_VARIANTS, image: !!cards, representative: true };
+  scene.userData.rackFibers = { set: FIBER_SET[model.accel.id], perRack, most, variants: FIBER_VARIANTS, image: !!cards, sides: !!sides, representative: true };
 }

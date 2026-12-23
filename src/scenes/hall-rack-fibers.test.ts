@@ -11,7 +11,7 @@ import { NVL_FRONT } from './nvl-tray-layout.js';
 import { modulePorts } from './lid-labels.js';
 import { MGMT_ROWS, jackOf } from './rack-mgmt-plan.js';
 import {
-  FIBER_SET, FIBER_VARIANTS, FIBER_TRIANGLES, FIBER_JACKET_HEX, FIBER_RACKS, FIBER_DRESS, RACK_FRONT, RUBIN_CAGES, APC_SHELL_HEX, STRIP_STEEL_HEX, MGMT_CORD_HEX,
+  FIBER_SET, FIBER_VARIANTS, FIBER_TRIANGLES, FIBER_FAR_TRIANGLES, FIBER_JACKET_HEX, FIBER_RACKS, FIBER_DRESS, RACK_FRONT, RUBIN_CAGES, APC_SHELL_HEX, STRIP_STEEL_HEX, MGMT_CORD_HEX,
   rackFiberPlan, rackFiberReference,
 } from './hall-rack-fiber-plan.js';
 
@@ -105,13 +105,14 @@ describe('the rack-front fiber plan', () => {
 });
 
 describe('the rack-front fiber files', () => {
-  const sets: Record<string, THREE.Mesh[]> = {};
+  const sets: Record<string, THREE.Mesh[]> = {}, far: Record<string, THREE.Mesh> = {};
   beforeAll(async () => {
     for (const [set, file] of Object.entries(FILES)) {
       const b = bytes(`../../public/models/${file}.glb`);
       const g = await gltfLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, '');
       g.scene.updateMatrixWorld(true);
       sets[set] = [...FIBER_VARIANTS].map(v => g.scene.getObjectByName(`${set.toUpperCase()}_${v}`) as THREE.Mesh);
+      far[set] = g.scene.getObjectByName(`${set.toUpperCase()}_far`) as THREE.Mesh;
     }
   });
 
@@ -183,6 +184,37 @@ describe('the rack-front fiber files', () => {
         for (const [name, n] of Object.entries(seen)) expect(n, `${mesh.name} ${name}`).toBeGreaterThan(0);
         expect(seen.shell, `${mesh.name}: one row of shells a ribbon`).toBe(2 * 24);
       }
+    });
+
+    it(`${set}: a far rack's sides are a few flat faces behind its image, in the dressing's own colors, and a frame stays inside the fibers' share`, () => {
+      const mesh = far[set], F = FIBER_DRESS.frame, C = FIBER_DRESS.card, R = FIBER_DRESS.ribbon, H = FIBER_DRESS.cord.harness;
+      expect(mesh?.isMesh).toBe(true);
+      const triangles = mesh.geometry.index!.count / 3;
+      expect(mesh.userData.ifxTriangles).toBe(triangles);
+      expect(triangles).toBeLessThanOrEqual(FIBER_FAR_TRIANGLES);
+      expect((mesh.material as THREE.Material).name).toBe('Optical fiber jacket');
+      // the image stands at the ribbons' front, behind the managers' bars, and the sides behind the image
+      expect(C.z).toBeGreaterThan(R.z + 3.5 * R.zPitch + FIBER_DRESS.lead.strandR); expect(C.z).toBeLessThanOrEqual(F.bar[0] + 1e-9);
+      const box = new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position as THREE.BufferAttribute).applyMatrix4(mesh.matrixWorld);
+      expect(box.min.z).toBeGreaterThan(RACK_FRONT.cabinet); expect(box.max.z).toBeLessThan(C.z);
+      expect(box.min.x).toBeCloseTo(-F.x1, 5); expect(box.max.x).toBeCloseTo(F.x1, 5);
+      expect(box.min.y).toBeGreaterThanOrEqual(F.y0 - 1e-6); expect(box.max.y).toBeLessThanOrEqual(F.y1 + 1e-6);
+      // black manager, yellow ribbon, blue harness: each there, nothing else
+      const col = mesh.geometry.attributes.color, pos = mesh.geometry.attributes.position, seen = { yellow: 0, blue: 0, black: 0 };
+      const jacket = rgb(FIBER_JACKET_HEX), cord = rgb(MGMT_CORD_HEX), p = new THREE.Vector3();
+      for (let i = 0; i < col.count; i++) {
+        const like = (c: number[], tol: number) => Math.abs(col.getX(i) - c[0]) < tol && Math.abs(col.getY(i) - c[1]) < tol && Math.abs(col.getZ(i) - c[2]) < tol;
+        p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+        if (like(jacket, 0.01)) seen.yellow++;
+        else if (like(cord, 0.01)) { seen.blue++; expect(p.x, 'the harness stands between the right-hand pulls and the cable manager at that edge').toBeGreaterThan(RACK_FRONT.relief.pullX[1]); expect(p.x).toBeLessThan(F.x0); expect(p.z).toBeLessThan(H.z + H.deep * H.zPitch); }
+        else if (like([0.012, 0.012, 0.014], 0.006)) seen.black++;
+        else throw new Error(`${mesh.name}: vertex ${i} has a color that is none of the dressing's`);
+      }
+      for (const [name, n] of Object.entries(seen)) expect(n, `${mesh.name} ${name}`).toBeGreaterThan(0);
+      // a whole frame, as the plan counts the fibers' share (200,000 triangles): the strands on the nearest racks, the image
+      // (two triangles) and the sides on every other rack, and the two stand-in boxes a rack the one-material passes draw
+      const perRack = Math.max(...sets[set].map(m => m.geometry.index!.count / 3)), most = Math.floor(FIBER_TRIANGLES / perRack);
+      expect(most * perRack + (FIBER_RACKS - most) * (2 + triangles) + FIBER_RACKS * 2 * 12).toBeLessThanOrEqual(200000);
     });
 
     it(`${set}: the far racks' image holds the four variants side by side, in the card's own shape`, () => {
