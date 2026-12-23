@@ -158,3 +158,32 @@ and GPU time are unchanged (0.59 ms at the opening view on both, the quicker fif
 - The tall grass stands on the meadow only. A bigger campus has halls beyond the meadow's east edge; the grass there
   is the short carpet.
 - The seed heads are small. From standing height they read as pale tips.
+
+## A second pair of eyes (12/23/2026)
+
+The package was checked again from the start: new pictures at 40-odd cameras on both servers, every gate, the counts,
+the timing and the code. The picture claims above hold. Three things were found and repaired (`889eaf0`):
+
+- **The paved map was never freed.** A scenario or chip change rebuilds the campus, and the stage frees the textures it
+  finds on each material. The map sat only inside the shader, so each switch left one megabyte on the card. The tall
+  grass's material now carries it. Six switches in a row, leaving the level and coming back, and tier 2 and back: the
+  texture count stays exactly one above the base's each time. A test pins it.
+- **Bare soil read mauve** when looking down at the meadow from two to five metres. It has its own light share now
+  (`sheenBare`) and reads as brown earth.
+- **Yard rock lost its stones up close.** The calming of the large stones was set for the old cell tile. With the new
+  tile the large stones are the 4 cm rock itself, so they keep about two thirds of their contrast near the eye
+  (they kept a third), and are read sharp within arm's reach. Gravel from standing height shows stones, not clods.
+  It also sparkles less than before: 1.81 and 2.00 at 0.5 and 1.7 m, against 2.16 and 2.19.
+
+**The opening view's GPU time is now settled.** The card was quieter. Six rounds, both servers in turn: base 1.60 ms
+(1.58 to 1.72), this build 1.63 (1.59 to 1.97), median difference +0.04; the quicker fifth 1.57 on both. That is
+inside the 0.3 ms allowed. Near the ground, by the quicker fifth, because other work filled the card in some rounds:
+meadow 0.91 and 0.92, gravel at a crouch 0.86 and 0.89, pad edge 1.26 and 1.28.
+
+**The opening view's picture.** With reduced motion on, 364 patches: two pictures of the base differ by more than
+3 percent on 19 of them (the moving flows and the parked help text), and base against this build on 20 and 33. The
+median patch differs by 0.06 to 0.2 percent.
+
+Counts are the same as in the table above, on the final code. The governor holds tier 0 at 60 frames a second.
+
+Still open, besides the list above: gravel at a crouch is right in size but soft, with no hard edges to a stone.
