@@ -250,26 +250,6 @@ export function campusTrees(scene, quality = {}) {
   return system;
 }
 
-// A feathered landscape boundary replaces the hard rectangular green platform.
-// Surface lies below roads and equipment pads; no utility geometry is displaced.
-export function campusMeadow(scene) {
-  const tex = canvasTex(512, 256, (g, w, h) => {
-    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
-      const edge = Math.min(x / 30, (w - x) / 30, y / 24, (h - y) / 24, 1);
-      const noise = Math.sin(x * .071 + y * .12) * Math.sin(y * .047 - x * .035);
-      const v = Math.round(48 + noise * 5);
-      g.fillStyle = `rgba(${v},${v + 19},${v + 10},${Math.max(0, edge)})`;
-      g.fillRect(x, y, 2, 2);
-    }
-  });
-  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-  const meadow = new THREE.Mesh(new THREE.PlaneGeometry(1160, 660), new THREE.MeshStandardMaterial({
-    map: tex, transparent: true, depthWrite: false, roughness: 1,
-  }));
-  meadow.rotation.x = -Math.PI / 2; meadow.position.set(-70, .08, -40); meadow.receiveShadow = true;
-  meadow.name = 'Feathered campus meadow'; scene.add(meadow);
-}
-
 // Soft ground contact only, not projected fake equipment or utility connections.
 export function campusContactShade(scene, rectangles) {
   const tex = canvasTex(64, 64, (g, w, h) => {

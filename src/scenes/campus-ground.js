@@ -23,7 +23,7 @@ import { TEX } from '../app/render-quality.js';
 import { hasSiteConstruction, siteConstructionGeometry } from './site-blender-construction.js';
 
 export const GROUND = {
-  meadow: { x: -70, y: 0.08, z: -40, w: 1160, d: 660, feather: [30 / 512, 24 / 256] },   // as campusMeadow drew it
+  meadow: { x: -70, y: 0.08, z: -40, w: 1160, d: 660, feather: [30 / 512, 24 / 256] },   // as the old canvas meadow was drawn
   patch: [31, 173, 6.3],         // metres a patch tile covers: clumps and relief, wide patches, bare spots
   blade: { meadow: [3.1, 8.3], lawn: [1.9, 5.1] },   // metres a blade tile covers, fine and coarse
   clump: 0.34, dry: [0.25, 0.09, -0.19],             // tone a clump shifts; what dry growth adds to each channel
@@ -143,7 +143,7 @@ export function bladePixels(n = 1024, seed = 1222) {
   const [sx, sz] = slopes(height, n, 0.17);
   return pack(n, [centered(tone, 0.2), centered(dry, 0.17), sx, sz]);
 }
-// The meadow's picture, pixel for pixel as campusMeadow (campus-landscape.js) drew it on a canvas: one green with a
+// The meadow's picture, pixel for pixel as the old meadow (campusMeadow, removed 12/23/2026) drew it on a canvas: one green with a
 // slow wave, fading to nothing at the quad's edge.
 export function meadowPixels(w = 512, h = 256) {
   const data = new Uint8Array(w * h * 4), [c0, c1, c2] = GROUND.meadowColor;

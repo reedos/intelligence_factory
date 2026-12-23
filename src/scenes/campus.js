@@ -1,9 +1,9 @@
 import { attachFlowRibbons } from '../flow-ribbons.js';
 import { SiteBuilder as Builder, preloadSiteConstruction, finalizeSiteGeometry, hasSiteConstruction } from './site-blender-construction.js';
 // Scene 1: grid & campus. Units are meters. x runs east, z runs south, y up.
-import { THREE, MAT, mtx, flow, insulator, latticeTower, catenary, wires, canvasTex, sky, person, glowMat, spinners, surfaceDetail, textSprite } from '../kit.js';
+import { THREE, MAT, mtx, flow, insulator, latticeTower, catenary, wires, canvasTex, person, glowMat, spinners, surfaceDetail, textSprite } from '../kit.js';
 import { rbox, lamps, plumes, movers } from '../fx.js';
-import { terrainTexture, clouds, treeMatrices, carBuild, parkedCarBuild, truckBuild, walkerBuild } from './campus-detail.js';
+import { terrainTexture, treeMatrices, carBuild, parkedCarBuild, truckBuild, walkerBuild } from './campus-detail.js';
 import { campusRoadPlan, addCampusRoads, containsPlan } from './campus-roads.js';
 import { campusMaterials, addCampusArchitecture } from './campus-architecture.js';
 import { campusHorizon, campusLightPools, campusTreeBelt, campusSkyDome, CAMPUS_KEY_LIGHT } from './campus-atmosphere.js';
