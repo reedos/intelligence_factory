@@ -79,13 +79,17 @@ export const GROUND = {
   ring: { tiles: [9, 26, 70], count: [70000, 94000, 28000], ahead: 0.42, height: 0.1, cap: 0.165, capOff: 0.13, width: [0.012, 0.023, 0.055],
     // On a lawn or a mound the same blades stand on its surface, short and even: `lawn` their height (m), `lawnTip`
     // the most a tip stands over the surface, `lawnWidth` their width as a share of a meadow blade's, `lawnLean` their
-    // lean likewise. `lawnTexel`: metres a texel of the map of the lawns' heights covers at its finest.
-    lawn: 0.05, lawnTip: 0.065, lawnWidth: 0.75, lawnLean: 0.45, lawnTexel: 0.75,
+    // lean likewise, `lawnTone` their tip's tone (near their root's: a mown lawn is a nap, not a bed of spikes).
+    // `lawnTexel`: metres a texel of the map of the lawns' heights covers at its finest.
+    lawn: 0.05, lawnTip: 0.065, lawnWidth: 0.5, lawnLean: 0.45, lawnTone: 1.08, lawnTexel: 0.75,
     low: 7, high: 12, tone: [0.86, 1.2], sway: 0.16, gust: [0.21, 0.13, 1.25], pixel: 0.0011, far: [18, 60], farTone: 0.6,
     // On open meadow the carpet stands taller: by `openGain` of itself, its tips no higher than `openCap` (m).
     // `root`: a blade's tone at its root from a low view (dark between the blades) and from above (where a dark root
     // reads as a shard on the lighter ground); between the two as the view's sine to the ground goes over `rootView`.
     openGain: 0.7, openCap: 0.3, root: [0.7, 0.86], rootView: [0.4, 0.85], rootFar: [14, 36],
+    // `slim`: a blade within the first distance of `slimFar` (m) is this share of its width, whole by the second. The
+    // widths are for covering ground a few metres off; at an arm's length two centimetres is a leek, not grass.
+    slim: 0.66, slimFar: [1, 7],
     mark: 1, order: 20 },        // the stencil value a blade's pixel carries; the blades' place among the solid things (last)
   // The taller grass of the open meadow: a second draw, two triangles a blade (a bent blade, not a spike), in two
   // squares that move with the camera as the carpet's do. `shapes`: a leaf that arches over, a narrow upright blade
@@ -340,7 +344,7 @@ export function patchGroundShader(shader, { kind = 'meadow', mobile = false, ter
     vec3 gLit = reflectedLight.directDiffuse / max(material.diffuseContribution, vec3(1e-5));
     float gShade = (1.0 - smoothstep(${f(GROUND.shadeLight[0])}, ${f(GROUND.shadeLight[1])}, gLit.r / max(gLit.b, 1e-5))) * (1.0 - smoothstep(${f(GROUND.shadeNear[0])}, ${f(GROUND.shadeNear[1])}, gFar));
     vec3 gWarm = mix(vec3(1.0), ${v3(GROUND.shade)}, gShade)${blade ? ` * (1.0 - ${f(GROUND.shadeTip)} * gShade * vGrBlade.w * clamp((vGrBlade.x - 0.85) * 4.0, 0.0, 1.0))` : ''};
-    gWarm *= mix(vec3(1.0), mix(${v3(GROUND.sheenGain)}, ${v3(GROUND.sheenLawn)}, gLawn), gEye);
+    gWarm *= mix(vec3(1.0), mix(${kind === 'lawn' ? v3(GROUND.sheenGain) : `mix(${v3(GROUND.sheenGain)}, vec3(${f(GROUND.sheenGain[1])}), gBare)`}, ${v3(GROUND.sheenLawn)}, gLawn), gEye);   // bare ground takes no green or red of it
     reflectedLight.directDiffuse *= gWarm; reflectedLight.indirectDiffuse *= gWarm;
     vec3 gSheen = mix(vec3(1.0), ${v3(GROUND.sheen)}, gEye);
     reflectedLight.directSpecular *= gSheen; reflectedLight.indirectSpecular *= gSheen;`);
@@ -471,12 +475,13 @@ function bladeVertex() {
       vec2 grAcross = normalize(mix(grDir, grFace * (dot(grDir, grFace) < 0.0 ? -1.0 : 1.0), 0.65));
       // never thinner than a pixel and a half: a blade far off is a wider, fainter thing rather than a flicker. A blade
       // that is going narrows as it shortens, so none is left lying in the meadow's own plane as a speck.
-      float grTrue = (aBlade.w < 0.5 ? ${f(R.width[0])} : aBlade.w < 1.5 ? ${f(R.width[1])} : ${f(R.width[2])}) * (0.7 + 0.6 * grR2) * mix(1.0, ${f(R.lawnWidth)}, grLawn);
+      float grTrue = (aBlade.w < 0.5 ? ${f(R.width[0])} : aBlade.w < 1.5 ? ${f(R.width[1])} : ${f(R.width[2])}) * (0.7 + 0.6 * grR2) * mix(1.0, ${f(R.lawnWidth)}, grLawn)
+        * mix(${f(R.slim)}, 1.0, smoothstep(${f(R.slimFar[0])}, ${f(R.slimFar[1])}, grFar));
       float grHeld = max(grTrue, ${f(R.pixel)} * grFar);
       float grW = grHeld * smoothstep(0.0, ${f(R.height * 0.3)}, grH);
       vec2 grLean = (grDir * 0.4 + vec2(0.62, 0.78) * 0.3 + vec2(0.86, 0.5) * (${f(R.sway)} * grSway)) * grH * mix(1.0, ${f(R.lawnLean)}, grLawn);
       vec3 grVert = grRoot + vec3(grAcross.x, 0.0, grAcross.y) * (grSide * grW) + vec3(grLean.x, grH, grLean.y) * grUp;
-      vGrBlade = vec4(mix(mix(grDark, ${f(R.tone[0])}, grLawn), ${f(R.tone[1])}, grUp), grAlpha, 0.88 + 0.24 * grR3, grTrue / grHeld * smoothstep(0.0, 0.6, grEdge) * (1.0 - ${f(R.farTone)} * smoothstep(${f(R.far[0])}, ${f(R.far[1])}, grFar)));
+      vGrBlade = vec4(mix(mix(grDark, ${f(R.tone[0])}, grLawn), mix(${f(R.tone[1])}, ${f(R.lawnTone)}, grLawn), grUp), grAlpha, 0.88 + 0.24 * grR3, grTrue / grHeld * smoothstep(0.0, 0.6, grEdge) * (1.0 - ${f(R.farTone)} * smoothstep(${f(R.far[0])}, ${f(R.far[1])}, grFar)));
       vGrTint = mix(grTint, vec3(1.0), grLawn);
       vGrTer = (grXZ / ${f(9000)} + 0.5) * uGrTerUv.xy + uGrTerUv.zw;
       #ifdef USE_MAP

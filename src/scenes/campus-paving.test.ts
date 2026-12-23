@@ -25,6 +25,13 @@ describe('the campus paving (campus-paving.js)', () => {
     let lo = 255, hi = 0; for (let i = 0; i < data.length; i += 4) { lo = Math.min(lo, data[i]); hi = Math.max(hi, data[i]); }
     expect(hi - lo).toBeGreaterThan(120);
   });
+  it('draws loose stones of many sizes, one over another, about 8 pixels across', () => {
+    // how far the tone keeps its likeness: down by half within a few pixels, gone by two stones' width, with no echo a
+    // grid of cells would leave at its own spacing
+    const n = 256, data = P.pavingPixels(n), like = (d: number) => { let s = 0, v = 0; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = data[(y * n + x) * 4] - 127.5; s += a * (data[(y * n + (x + d) % n) * 4] - 127.5); v += a * a; } return s / v; };
+    expect(like(1)).toBeGreaterThan(0.6); expect(like(4)).toBeLessThan(0.5); expect(like(16)).toBeLessThan(0.05);
+    for (const d of [8, 16, 24]) expect(Math.abs(like(d)), `${d} pixels apart`).toBeLessThan(0.1);
+  });
   it('draws a tile that wraps: no seam where one copy meets the next', () => {
     const n = 256, data = P.pavingPixels(n);
     for (const c of [0, 1]) {

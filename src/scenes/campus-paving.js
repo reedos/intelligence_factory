@@ -39,6 +39,7 @@ export const PAVING = {
   gravel: { stones: 2.7, tone: 0.62, relief: 0.95, mottle: 11.9, mottleTone: 0.14, rough: 0.06, lift: 0, calm: [0.35, 0.35], mid: [1.9, 0.46, 0.8], fine: [6.5, 0.46, 0.75] },
   concrete: { stones: 0.9, tone: 0.05, relief: 0.05, mottle: 5.3, mottleTone: 0.1, rough: 0.05, lift: 0, calm: [1, 1], mid: [3, 0.1, 0.14], fine: [8, 0.22, 0.3], broom: [2.6, 0.17, 0.14, 0.24] },
   near: [60, 160], low: [0.035, 0.2], eye: [8, 40],
+  soften: 0.5,      // mip levels the large stones are read blurrier by: ten metres off they sit at a pixel or two, and sparkled
   // metres from the eye: the fine size is whole within the first and gone by the second (`close`); the middle size (`mid`)
   close: [0.9, 2.6], middle: [2.5, 8],
   // the grain each material had before (kit.js DETAILS for gravel and concrete; campus.js for asphalt), kept under the new terms
@@ -99,7 +100,7 @@ export function patchPavingShader(shader, kind = 'asphalt') {
         float pvUp = smoothstep(0.6, 0.9, vDWNormal.y);
         dn = 0.5 + (dn - 0.5) * pvLow;
         diffuseColor.rgb *= 1.0 + (dn - 0.5) * ${amount};
-        vec4 pvA = texture2D(uPaving, vDWPos.xz / ${f(K.stones)});
+        vec4 pvA = texture2D(uPaving, vDWPos.xz / ${f(K.stones)}, ${f(P.soften)});
         vec4 pvB = texture2D(uPaving, vec2(0.8 * vDWPos.x + 0.6 * vDWPos.z, 0.8 * vDWPos.z - 0.6 * vDWPos.x) / ${f(K.mottle)} + vec2(0.37, 0.71));
         // up close: the large stones calm down and the same tile, smaller and turned, takes over
         float pvClose = 1.0 - smoothstep(${f(P.close[0])}, ${f(P.close[1])}, pvFar);
@@ -138,7 +139,7 @@ export function pavingMaterial(mat, kind = 'asphalt', { mobile = false, base = k
   pavingTile();                  // drawn now, with the level, rather than at the first frame
   const grain = mat.onBeforeCompile, key = mat.customProgramCacheKey;
   mat.onBeforeCompile = (shader, renderer) => { grain.call(mat, shader, renderer); patchPavingShader(shader, kind); };
-  mat.customProgramCacheKey = () => `${key.call(mat)}-campus-paving-3-${kind}`;
+  mat.customProgramCacheKey = () => `${key.call(mat)}-campus-paving-4-${kind}`;
   mat.userData = { ...mat.userData, campusPaving: kind };
   return mat;
 }

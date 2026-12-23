@@ -275,6 +275,9 @@ describe('the campus ground (campus-ground.js)', () => {
     // lawns stay short and even: the carpet's height on a lawn does not look at the map
     expect(compiled(b.material).vertexShader).toContain(`(1.0 + ${R.openGain.toFixed(4)} * grOpen) * (1.0 - smoothstep(0.72, 0.8, grBare)), ${R.lawn.toFixed(4)} * (0.7 + 0.3 * grR1), grLawn)`);
     expect(R.openCap).toBeLessThanOrEqual(0.3);
+    // slim at an arm's length, whole a few metres off; a lawn's blade thinner still and nearly one tone
+    expect(R.slim).toBeLessThan(0.75); expect(compiled(b.material).vertexShader).toContain(`mix(${R.slim.toFixed(4)}, 1.0, smoothstep(${R.slimFar[0].toFixed(4)}, ${R.slimFar[1].toFixed(4)}, grFar))`);
+    expect(R.lawnWidth).toBeLessThanOrEqual(0.5); expect(R.lawnTone).toBeLessThan(R.tone[1]);
     // darker at the root than at the tip, more so than the carpet; a few tints, not one family of tones
     expect(T.tone[0]).toBeLessThan(R.tone[0]); expect(T.tone[1]).toBeGreaterThan(1); expect(R.root[0]).toBeLessThan(R.root[1]);
     expect(T.tints).toHaveLength(3); expect(V).toContain('vGrTint = mix(grTint,');
