@@ -56,6 +56,49 @@ describe('authored Blender campus replaces geometry without changing the enginee
   expect(blades.geometry).toBe(geo);expect(geo.userData.blender).toEqual({asset:'site-construction',module:'PLANE'});expect(geo.index?.count).toBe(3);
   expect(s.userData.blenderCoverage.physicalMeshes).toBe(1);expect(s.userData.blenderCoverage.unconverted).toEqual([]);
  });
+ it('parks the catalog\u2019s car on a desktop, headlamps off, in muted paints; a phone keeps the box car',()=>{
+  const desk=campus.build({quality:{mobile:false,shadows:true},model:compute(DEFAULT_SCENARIO)});
+  const cars=desk.scene.getObjectByName('Parked cars'),boxes=built.scene.getObjectByName('Parked cars');
+  expect(cars).toBeDefined();expect(boxes).toBeDefined();
+  // the same stalls are taken on both
+  expect(cars.children[0].count).toBe(boxes.children[0].count);expect(cars.children[0].count).toBeGreaterThan(40);
+  let tris=0,boxTris=0;
+  for(const m of cars.children){
+   expect(m.geometry.userData.blender,m.name).toEqual({asset:'campus-catalog',part:'CAR'});
+   tris+=(m.geometry.index?m.geometry.index.count:m.geometry.attributes.position.count)/3;
+   // parked: nothing on the car is lit
+   const e=m.geometry.attributes.ifxEmissive;if(e)for(let i=0;i<e.count;i++)expect(e.getX(i)+e.getY(i)+e.getZ(i)).toBe(0);
+   if(m.material.emissive)expect(m.material.emissive.getHex()).toBe(0);
+  }
+  for(const m of boxes.children)boxTris+=(m.geometry.index?m.geometry.index.count:m.geometry.attributes.position.count)/3;
+  expect(boxTris).toBeLessThan(400);                        // the phone's car is the low-poly one, as before
+  expect(tris).toBeGreaterThan(boxTris);expect(tris).toBeLessThan(6000);
+  // each car its own paint: several different ones across the lot, none saturated
+  const painted=cars.children.find((m:any)=>m.instanceColor);expect(painted).toBeDefined();
+  const paints=new Set<string>(),c=new THREE.Color();
+  for(let i=0;i<painted.count;i++){painted.getColorAt(i,c);paints.add(c.getHexString());const hsl={h:0,s:0,l:0};c.getHSL(hsl);expect(hsl.s).toBeLessThan(.45);}
+  expect(paints.size).toBeGreaterThanOrEqual(5);
+  // every car stands on the car park's paving, along its stall, within the stall
+  const mx=new THREE.Matrix4();
+  for(let i=0;i<painted.count;i++){painted.getMatrixAt(i,mx);const e=mx.elements;expect(e[13]).toBeCloseTo(.27,6);expect(Math.abs(e[0])).toBeLessThan(.06);expect(Math.abs(Math.abs(e[2])-1)).toBeLessThan(.002);}
+ });
+ it('draws the meadow before every other see-through thing, so what lies on the grass shows from every side',()=>{
+  // The meadow writes no depth. Drawn after a glow, a pool, a shade or a route band lying on it, it painted them out,
+  // and which came first depended on the side the camera stood on: from the west and north the site hid the flow route
+  // bands, the flow beads and the heat-reuse skid that the opening view (from the south-east) has always shown.
+  for(const quality of [{mobile:false,shadows:true},{mobile:true,shadows:false}]){
+   const b=campus.build({quality,model:compute(DEFAULT_SCENARIO)}),meadow=b.scene.getObjectByName('Feathered campus meadow');
+   expect(meadow.material.depthWrite).toBe(false);
+   let checked=0;
+   b.scene.traverse((o:any)=>{
+    if(o===meadow||!(o.isMesh||o.isPoints||o.isLine||o.isSprite)||!o.material)return;
+    const mats=Array.isArray(o.material)?o.material:[o.material];
+    if(!mats.some((m:any)=>m.transparent))return;
+    checked++;expect(o.renderOrder,`${o.name||o.parent?.name||o.type} is drawn after the meadow`).toBeGreaterThan(meadow.renderOrder);
+   });
+   expect(checked).toBeGreaterThan(20);
+  }
+ });
  // 12/23/2026, the merge of the four ground-level packages. The grass blades, the trees and the shade each hook
  // scene.onBeforeRender, and the blades and the trees each follow the render tier: every one must still run.
  it('runs every ground-level hook before a render, in a fixed order, and tells the blades and the trees the tier',async()=>{

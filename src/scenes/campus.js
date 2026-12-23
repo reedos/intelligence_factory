@@ -10,6 +10,7 @@ import { campusHorizon, campusLightPools, campusTreeBelt, campusSkyDome, CAMPUS_
 import { campusTrees, campusContactShade } from './campus-landscape.js';
 import { campusGrounding } from './campus-grounding.js';
 import { campusGround } from './campus-ground.js';
+import { pavingMaterial } from './campus-paving.js';
 import { preloadCampusArchitecture, hasCampusArchitecture, addBlenderCampusArchitecture, addBlenderCampusExpansion } from './campus-blender-architecture.js';
 import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people.js';
 import { preloadCampusTrees } from './campus-blender-trees.js';
@@ -69,7 +70,9 @@ export function build({ quality, model }) {
   const moverGroups = [], plumeUpdates = [];
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const architectureMaterials = campusMaterials({ mobile: quality.mobile });
-  const asphalt = surfaceDetail(MAT.asphalt.clone(), { meters: 3.5, amount: .26, roughness: .14 });
+  // Roads and the gravel yards: the grain each had, and on a desktop stones and worn patches over it (campus-paving.js).
+  const asphalt = pavingMaterial(MAT.asphalt.clone(), 'asphalt', { mobile: quality.mobile });
+  const gravel = pavingMaterial(MAT.gravel.clone(), 'gravel', { mobile: quality.mobile });
   const S = new Builder();         // static, shadowed
   const N = new Builder();         // small parts, no shadow casting
   // a rounded box standing on y0, for equipment that should read as molded rather than milled
@@ -145,7 +148,7 @@ export function build({ quality, model }) {
   }
 
   // ---------- substation yard ----------
-  S.slab(210, 0.3, 170, MAT.gravel, -462, 0.1, -150);
+  S.slab(210, 0.3, 170, gravel, -462, 0.1, -150);
   fence(-567, -235, -357, -235); fence(-357, -235, -357, -65);
   fence(-357, -65, -439, -65); fence(-451, -65, -567, -65); fence(-567, -65, -567, -235);
   // The connected road plan meets the 12 m substation gate opening.
@@ -527,9 +530,9 @@ export function build({ quality, model }) {
 
   // ---------- generator yard and fuel (a campus whose operator names batteries as its backup has neither) ----------
   if (L.gensets) {
-    S.slab(94, 0.04, 50, MAT.gravel, eX(320), 0.15, -187);
-    if (L.gensets > 20) S.slab(94, 0.04, 50, MAT.gravel, eX(320), 0.15, 38);
-    S.slab(42, 0.04, 68, MAT.gravel, eX(397), 0.15, -103);
+    S.slab(94, 0.04, 50, gravel, eX(320), 0.15, -187);
+    if (L.gensets > 20) S.slab(94, 0.04, 50, gravel, eX(320), 0.15, 38);
+    S.slab(42, 0.04, 68, gravel, eX(397), 0.15, -103);
     // Standby sets at their published size (10/30/2026 hardware audit): a 14.0 x 3.6 x 4.1 m enclosure on a 0.9 m sub-base
     // tank (surplusrecord-cummins-dqkan-enclosed, surplusrecord-cummins-c3000d6eb), each with the campus's own 2.5 MVA
     // pad-mount (UNITSUB) beside it as its step-up transformer, 4.4 m between sets at the 8 m row pitch.
@@ -574,7 +577,7 @@ export function build({ quality, model }) {
 
   // ---------- battery storage yard ----------
   const bessBox = new Builder();
-  S.slab(80, 0.04, 72, MAT.gravel, -305, 0.15, 77);
+  S.slab(80, 0.04, 72, gravel, -305, 0.15, 77);
   bessBox.slab(6.5, 0.3, 3.2, MAT.concrete, 0, 0, 0);
   rslab(bessBox, 6.06, 2.6, 2.44, MAT.white, 0, 0.3, 0, 0, 0.05);
   for (let x = -2.8; x <= 2.8; x += 0.7) bessBox.slab(0.1, 2.5, 0.06, MAT.white, x, 0.35, 1.25);
@@ -584,7 +587,7 @@ export function build({ quality, model }) {
   for (let c = 0; c < 5; c++) for (let r = 0; r < 4; r++) if (bessMx.length < Y.bessBoxesDrawn) bessMx.push(mtx(-335 + c * 9, 0.15, 55 + r * 14));
   scene.add(authoredCampus ? campusCatalogInstances('BESS',bessMx) : bessBox.instance(bessMx));                  // the group itself: adding its meshes one by one skips every other one
   if (batteryYard) {
-    S.slab(145, 0.04, 124, MAT.gravel, eX(350), 0.15, -154);
+    S.slab(145, 0.04, 124, gravel, eX(350), 0.15, -154);
     // battery backup: the yard where the generators would stand is a battery field too, rows of containers with their
     // MV step-up transformers, drawn at a scale that reads (schematic: a 3.3 GWh pack is several hundred containers)
     const bigMx = [];
@@ -618,7 +621,7 @@ export function build({ quality, model }) {
   } });
   if (towerMx.length) scene.add(campusCatalogInstances('TOWER_CELL', towerMx, { cast: true }));
   const towerPadX0 = -2.5, towerPadX1 = F.makeupX + 12.5;
-  if (towerRows.length) S.slab(towerPadX1 - towerPadX0, 0.04, 55, MAT.gravel, (towerPadX0 + towerPadX1) / 2, 0.15, nZ(-280));
+  if (towerRows.length) S.slab(towerPadX1 - towerPadX0, 0.04, 55, gravel, (towerPadX0 + towerPadX1) / 2, 0.15, nZ(-280));
   if (warm && towerRows.length) {
     const a = trimToHallA();
     for (const [path, mat] of [[a.supply, MAT.pipeBlue], [a.ret, MAT.pipeRed]]) N.strut(path[0], path[1], 0.6, mat, 12);
@@ -723,7 +726,7 @@ export function build({ quality, model }) {
     D.cylZ(0.057, 1.3, ductMat, x, y, dbZ, 18);                                           // 4-inch conduit, cut ends proud of the concrete
     if (r < 2) D.cylZ(0.035, 1.32, cableMat, x, y, dbZ, 14);                                // one high-count cable per conduit; top row spare
   }
-  D.slab(1.6, 0.05, 2.6, MAT.gravel, dbX, dbY - 0.02, dbZ);                                   // trench floor
+  D.slab(1.6, 0.05, 2.6, gravel, dbX, dbY - 0.02, dbZ);                                   // trench floor
   // handhole a few meters on, where cables are spliced and slack is stored
   D.slab(1.4, 0.9, 1.1, MAT.concrete, dbX, dbY, dbZ + 4); D.slab(1.2, 0.02, 0.9, MAT.darkSteel, dbX, dbY + 0.9, dbZ + 4);
   if (nHalls > 1) dataGroup.add(palette(D).build({ cast: false }));
@@ -812,13 +815,34 @@ export function build({ quality, model }) {
 
   // ---------- parking, gatehouse, gate, lights, people, trees ----------
   // Parking pavement/entry curb are part of the connected road union.
-  for (let x = -76; x <= 76; x += 3.2) for (const z of [150, 160, 180, 190]) N.slab(0.12, 0.06, 4.6, MAT.paint, x, 0.27, sZ(z));
+  // Stall lines are paint: 2 cm proud, as the road markings are. (They stood 6 cm high and read as planks from eye level.)
+  for (let x = -76; x <= 76; x += 3.2) for (const z of [150, 160, 180, 190]) N.slab(0.12, 0.02, 4.6, MAT.paint, x, 0.27, sZ(z));
   // No separate full-length lot curb crossing its entrance.
-  // One generic low-poly car, instanced: the lot is a few pixels tall from every campus view.
-  const car = new Builder(); parkedCarBuild(car);
-  const carMx = [];
-  for (let x = -74; x <= 74; x += 3.2) for (const z of [155, 185]) if (rnd() < 0.62) { const m = mtx(x + 1.6, 0.27, sZ(z), Math.PI / 2); carMx.push(m); }
-  scene.add(car.instance(carMx));
+  // Parked cars. On a desktop they are the catalog's car, the one that drives the site roads, with its headlamps off,
+  // in a handful of muted paints, nosed in or backed in and not quite square in their stalls: from eye level the lot is
+  // the foreground of the office (until 12/23/2026 each was a box on a box with ten-sided wheels). A phone keeps that
+  // box car, about 200 triangles. Which stalls are taken is as it was (the same draws from rnd()).
+  const detailedCars = !quality.mobile && authoredCampus;
+  const car = new Builder();
+  if (detailedCars) {
+    campusCatalogBuilder('CAR', car);
+    for (const m of car.parts.keys()) if (m.emissive && m.emissiveIntensity > 0 && m.emissive.r + m.emissive.g + m.emissive.b > 0) m.emissive.set(0x000000);
+    palette(car);
+  } else parkedCarBuild(car);
+  const carMx = [], carPaint = [];
+  const PAINTS = [[.86, .87, .88], [.56, .59, .62], [.2, .22, .25], [.15, .2, .3], [.34, .16, .15], [.19, .25, .23], [.07, .07, .08], [.62, .6, .55]];
+  const stallHash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  for (let x = -74; x <= 74; x += 3.2) for (const z of [155, 185]) if (rnd() < 0.62) {
+    const n = carMx.length, back = detailedCars && stallHash(n) < .3 ? -1 : 1, j = detailedCars ? [stallHash(n + .31) - .5, stallHash(n + .57) - .5, stallHash(n + .83) - .5] : [0, 0, 0];
+    carMx.push(mtx(x + 1.6 + j[0] * .24, 0.27, sZ(z) + j[1] * .5, back * Math.PI / 2 + j[2] * .05));
+    carPaint.push(PAINTS[Math.floor(stallHash(n + .11) * PAINTS.length)]);
+  }
+  const parkedCars = car.instance(carMx); parkedCars.name = 'Parked cars';
+  if (detailedCars) {
+    const paint = new THREE.Color();
+    for (const mesh of parkedCars.children) if (mesh.material.vertexColors) carPaint.forEach((c, i) => mesh.setColorAt(i, paint.setRGB(c[0], c[1], c[2])));
+  }
+  scene.add(parkedCars);
   const gardenMotion = addCampusArchitecture({ scene, hallList, hallX0, hallX1, extra, quality, materials: architectureMaterials, authoredHall: authoredCampus, F });
   if (authoredCampus) addBlenderCampusArchitecture(scene, hallList, hallX0, hallX1, quality, F);
   if (authoredCampus) scene.add(campusCatalogInstances('GATEHOUSE', [mtx(-96, 0.15, sZ(232))], { cast: true }));
@@ -872,7 +896,7 @@ export function build({ quality, model }) {
   }
   hallCentersZ.forEach(cz => lampItems.push({ p: [hallX0 - 1, 3.6, cz + 26], w: 1.0 }, { p: [hallX0 - 1, 3.6, cz - 26], w: 1.0 }));
   scene.add(lamps(lampItems, { color: '#ffdcad', k: 2.6, halo: 2.4, haloOpacity: 0.22 }));
-  campusLightPools(scene, lampItems);
+  campusLightPools(scene, lampItems, { mobile: quality.mobile });
   if (!quality.mobile) for (const z of [-227, -73]) {
     const light = new THREE.PointLight(0xffd39a, 1800, 150, 2);
     light.position.set(-455, 13.5, z); scene.add(light);
@@ -1077,7 +1101,7 @@ export function build({ quality, model }) {
       if (sun.castShadow) sun.shadow.needsUpdate = true;
       woodlandMotion(t); gardenMotion(t);
       reuseGroup.visible = globalThis.document?.body?.dataset.mode === 'heat';
-      if (!quality.reduced) campusSky.userData.drift(t);
+      if (!quality.reduced) { campusSky.userData.drift(t); groundCover.update(t); }
       fans.update(t);
       moverGroups.forEach(m => m.update(t));
       plumeUpdates.forEach(u => u(t));
