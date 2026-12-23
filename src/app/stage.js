@@ -472,8 +472,9 @@ function getComposer(i) {
   if (!composers[i]) {
     // multisampled: thin struts, cables and fins stay clean instead of stair-stepping (phones keep the frame rate)
     // a stencil with it: the campus's grass blades mark their pixels there, so the shade painted on the ground under
-    // them can be laid over them as well (campus-grounding.js); no other level uses it
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: mobile ? 0 : tierOf(i).msaa, stencilBuffer: true });
+    // them can be laid over them as well (campus-grounding.js). Only the campus on a desktop grows blades, so only it
+    // gets one: every other level, and every phone, keeps the picture it had.
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: mobile ? 0 : tierOf(i).msaa, stencilBuffer: i === 1 && !mobile });
     const b = getScene(i), c = new EffectComposer(renderer, rt);
     c.addPass(new RenderPass(b.scene, camera));
     const L = lookOf(i);
