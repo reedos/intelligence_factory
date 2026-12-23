@@ -198,8 +198,10 @@ was changed.
 
 A fresh check of the package as built (`26cd48f`): its own pictures, counts and gate runs, the diff read against the
 plan's rules, and two fixes. Pictures are in `<VF>/after/K/check/` (the shared cameras, four generations, three
-layers, the phone, seven part views) and `<VF>/after/K/check/orbit/` (cameras the first pass did not use). Every one
-was taken or retaken after the fixes.
+layers, the phone, seven part views) and `<VF>/after/K/check/orbit/` (cameras the first pass did not use). The
+shared-camera set, the part views and the orbit views of the aisles, the signs and the rise were taken after the
+fixes; the close-ups (`orbit/c-*`) and `orbit/powerroom` date from just before them and show pieces the fixes did not
+move. The gate logs of this pass are in `<VF>/after/K/check/_logs/`.
 
 ### Changed
 
@@ -312,4 +314,4 @@ places; easing it is the planner's business (`stage.js`) or the director's call,
 ### Scratch
 
 The second pass added nothing to the folder. Its own scripts and trial pictures were in the session scratchpad
-(`<VF>/work-Kcheck/`) and are deleted, except the pictures named above.
+(`<VF>/work-Kcheck/`) and are deleted; the pictures and logs named above are kept.
