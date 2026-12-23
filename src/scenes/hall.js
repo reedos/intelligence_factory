@@ -275,11 +275,10 @@ export function build({ quality, model }) {
         N.box(.0135, .0085, .012, MAT.black, x, y, fz + fs * .006); cpoDrawn.mpoAdapters++;
         N.box(.011, .0065, .016, mpoBody, x, y, fz + fs * .02);                              // the plugged connector's shell (green, APC)
         N.box(.007, .0052, .012, mpoCable, x, y, fz + fs * .034);                            // its boot
-        N.strut([x, y, fz + fs * .04], [x, y - .007, bundleZ], .0016, fiberJacket, 5);      // the cable, down into its column's bundle
+        N.pipe([x, y, fz + fs * .04], [x, y - .007, bundleZ], .0016, fiberJacket, { sides: 5 });   // the cable, down into its column's bundle (an open sleeve: its ends are in the boot and the bundle)
       }
       const top = yf - .068 + (CPO_SWITCH.mpoRows - 1) * .0135 - .007;
-      N.strut([x, top, bundleZ], [x, yb + .004, bundleZ], .0042, fiberJacket, 6);            // the column's bundle, down to the strip
-      N.strut([x, yb + .004, bundleZ], [x, yb, frontZ + fs * .006], .0042, fiberJacket, 6);   // and through the brushes
+      N.pipeRoute([[x, top, bundleZ], [x, yb + .004, bundleZ], [x, yb, frontZ + fs * .006]], .0042, fiberJacket, { capEnd: false });   // the column's bundle, down to the strip and through the brushes (capped at its top; its foot is in the strip)
     }
     for (const c of [0, CPO_SWITCH.mpoCols - 1]) ports.push({ point: [colX(c), yb, bundleZ + fs * .004], f: fs, cx, i: ports.length, under: yb - U / 2 - .012, noBoot: true });
     for (let i = 0; i < CPO_SWITCH.els; i++) {                                              // the hot-swap ELS modules
@@ -304,7 +303,7 @@ export function build({ quality, model }) {
   // drops rise beside the face, then pass over the raceway rim before landing.
   function fiberPath(points,kind,{count=6,size=.035,particles=true,radius=.006,audit}={}) {
     const pts=managedRoute(points,.075);
-    for(let i=1;i<pts.length;i++)N.strut(pts[i-1],pts[i],radius,fiberJacket,6);
+    N.pipeRoute(pts,radius,fiberJacket);   // open sleeves end to end, capped at the route's two ends (site-blender-construction.js pipeRoute)
     const rackLink=kind==='rack-to-leaf';
     const f=flow(pts,'eth',{count:particles?count:0,speed:rackLink?2.4:1.6,size,k:1.4,trail:false,...(audit?{audit}:{})});
     f.group.userData.fiberRoute=kind;
