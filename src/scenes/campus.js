@@ -9,8 +9,8 @@ import { campusMaterials, addCampusArchitecture } from './campus-architecture.js
 import { campusHorizon, campusLightPools, campusTreeBelt, campusSkyDome, CAMPUS_KEY_LIGHT } from './campus-atmosphere.js';
 import { campusTrees, campusContactShade } from './campus-landscape.js';
 import { campusGrounding } from './campus-grounding.js';
-import { campusGround } from './campus-ground.js';
-import { pavingMaterial } from './campus-paving.js';
+import { campusGround, groundTiles } from './campus-ground.js';
+import { pavingMaterial, pavingTile } from './campus-paving.js';
 import { preloadCampusArchitecture, hasCampusArchitecture, addBlenderCampusArchitecture, addBlenderCampusExpansion } from './campus-blender-architecture.js';
 import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people.js';
 import { preloadCampusTrees } from './campus-blender-trees.js';
@@ -23,7 +23,12 @@ import { preloadCampusTransformer, hasCampusTransformer, campusTransformerInstan
 import { campusFootprint, campusHallCells, yardCounts, gensetSlots, fuelTankSlots, FUEL_MANIFOLD_X } from './campus-layout.js';
 import { tagHeat, balanceHeat, heatIntensity, PART_W } from '../heat.js';
 import { ledgerW } from '../power-glow.js';
-export const preload = ({ quality } = {}) => Promise.all([preloadCampusArchitecture(), preloadCampusCatalog(), preloadSiteConstruction(), preloadCampusTransformer(), preloadPeople('site'), preloadCampusTrees(quality)]);
+export const preload = ({ quality } = {}) => {
+  // The ground's and the paving's tiles are worked out here, while the files download, so the build that follows does
+  // not stop to draw them. Only when the caller says which device this is: a phone's tiles are not a desktop's.
+  if (quality) { groundTiles(!!quality.mobile); if (!quality.mobile) pavingTile(); }
+  return Promise.all([preloadCampusArchitecture(), preloadCampusCatalog(), preloadSiteConstruction(), preloadCampusTransformer(), preloadPeople('site'), preloadCampusTrees(quality)]);
+};
 
 export function build({ quality, model }) {
   const L = model.layout, warm = model.cooling.id === 'warm';

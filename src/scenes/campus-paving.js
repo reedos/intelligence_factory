@@ -104,6 +104,7 @@ export function pavingMaterial(mat, kind = 'asphalt', { mobile = false } = {}) {
   const B = PAVING.base[kind];
   surfaceDetail(mat, B);
   if (mobile) return mat;
+  pavingTile();                  // drawn now, with the level, rather than at the first frame
   const grain = mat.onBeforeCompile, key = mat.customProgramCacheKey;
   mat.onBeforeCompile = (shader, renderer) => { grain.call(mat, shader, renderer); patchPavingShader(shader, kind); };
   mat.customProgramCacheKey = () => `${key.call(mat)}-campus-paving-2-${kind}`;

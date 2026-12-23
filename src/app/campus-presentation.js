@@ -142,7 +142,8 @@ function sync() {
     ? 'Soft focus is off at this rendering quality.'
     // true wherever the camera stands: the blur fades out as it comes down to the ground (soft-focus.js)
     : info.enabled ? 'Gentle depth of field from the air, none near the ground; labels stay crisp.' : 'Full scene in focus.';
-  focusButton.title = extras.querySelector('#campus-focus-note').textContent;
+  // the tooltip a visitor sees keeps the words it had; the fuller sentence is the screen reader's note above
+  focusButton.title = info.available && info.enabled ? 'Gentle depth of field; labels stay crisp.' : extras.querySelector('#campus-focus-note').textContent;
 }
 extras.querySelectorAll('[data-campus-view]').forEach(button => button.addEventListener('click', () => setCampusView(button.dataset.campusView)));
 focusButton.addEventListener('click', () => { setCampusFocus(!campusFocusInfo().enabled); sync(); });
