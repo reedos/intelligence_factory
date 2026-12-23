@@ -508,7 +508,7 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
     for (const o of who.list) o.castShadow = !near;
     if (renderer?.shadowMap) renderer.shadowMap.needsUpdate = true;   // a map that is kept (lower tiers) is drawn once more
   };
-  let mask = null;
+  let mask = null, footless = false;
   // the picture is not in the scene's graph, so it goes when the shade's own material does (stage.js disposeScene)
   material.addEventListener('dispose', () => { if (!mask) return; mask.map.dispose(); mask.mesh.material.dispose(); mask = null; shared.uMask.value = null; shared.uMaskPx.value.z = 0; });
   const _size = new THREE.Vector2(), _clear = new THREE.Color();
@@ -541,7 +541,7 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
     holder.visible = near;
     if (over) over.visible = near && blades.visible && stencil;
     shared.uMaskPx.value.z = 0;
-    if (near && stencil && !mobile && renderer?.setRenderTarget && camera.isPerspectiveCamera) putTogether(renderer, camera, target);
+    if (near && stencil && !mobile && !footless && renderer?.setRenderTarget && camera.isPerspectiveCamera) putTogether(renderer, camera, target);
   };
 
   let ground = null, moving = null, shaped;
@@ -582,7 +582,7 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
   };
   // ---- the feet: the outline of everything solid that stands on the ground, a little work a frame until it is done
   // (nothing of it shows from the opening view, and reading every hall and yard at once would hold a frame up)
-  const feet = new Pieces(); let footWork = null, footCount = 0, footless = false, laidFootless = false;
+  const feet = new Pieces(); let footWork = null, footCount = 0, laidFootless = false;
   const footOf = (h, w, d) => {
     const F = G.foot, tall = Math.min(h, F.slim * Math.sqrt(Math.max(w, .05) * Math.max(d, .05))), k = Math.min(1, tall / 3);
     return { reach: Math.min(F.widest, F.width[0] + F.width[1] * tall ** F.width[2]), peak: F.peak[0] + (F.peak[1] - F.peak[0]) * k * (2 - k) };
@@ -737,8 +737,9 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
     for (const k of FOLLOWED) { const a = A[k]; a.clearUpdateRanges(); a.addUpdateRange(moving.start * a.itemSize, moving.count * a.itemSize); a.needsUpdate = true; }
   }
   build();
-  // render tiers 3 and up keep the shade under cars, people and poles, and go without the shade at the foot of things
-  const setTier = tier => { footless = TIERS.indexOf(tier) > 2; };
+  // Render tiers 3 and up keep the shade under cars, people and poles, and go without the shade at the foot of things. The
+  // few pieces left are laid straight on the ground, as on a phone: their own picture is a pass a slow machine can do without.
+  const setTier = tier => { footless = TIERS.indexOf(tier) > 2; if (!mobile) material.stencilWrite = !footless; };
   let whole = false, lastT = NaN;
   const update = t => {
     // the first frame: the scene is whole now (campus.js builds its slabs and roads after this was called), so read
