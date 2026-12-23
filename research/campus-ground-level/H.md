@@ -44,7 +44,8 @@ and the other levels still use it.
 - A few faint stars high on the dark side, never smaller than about a pixel so they do not flicker.
 - Below the horizon the dome fades to the fog color, so the ground's far edge has nothing bright behind it.
 - The dome is drawn round the camera, not round the campus center. See "A fault this fixed" below.
-- Phones get one noise read in place of two and no stars.
+- Phones get one noise read in place of two, no stars, and cloud at 70 percent of the desktop's strength:
+  a phone held upright shows about twice the height of sky, and the same bands led the picture there.
 
 **The sprite cloud is gone.** The bands in the sky do its job from every angle, and it was a flat card that
 showed as one from the side. The campus opening view draws one call fewer.
@@ -72,9 +73,24 @@ Counted with the package's counting script on the base GB300 campus, before (`3a
 Built triangles went from 5,711,364 to 5,729,124 on a desktop (+17,760) and from 4,634,020 to 4,640,580 on
 a phone (+6,560). A desktop frame gains about 35,520, twice the mesh, because the soft focus depth pass
 draws the ridges a second time. That is over the 20,000 the plan allowed the sky at eye level; it falls to
-17,760 wherever package S turns the depth pass off near the ground. No new draw call, no new light, one
-new small texture (the noise tile; on a desktop the texture count did not change, on a phone it went from
-61 to 62).
+17,760 wherever package S turns the depth pass off near the ground. No new draw call, no new light, and
+one new small texture, the noise tile. The renderer's texture count stayed at 69 on a desktop (the sprite
+cloud's texture went as the tile came); on a phone it read 61 before and 62, 60 and 62 on three runs
+after, so that count moves by one or two between runs and says little.
+
+## Checks on the last code commit (`942f3e3`), 12/22/2026
+
+- `npm run typecheck`: clean. `npx vitest run`: 80 files, 1,956 tests, all passed. 17 of them are new, in
+  `src/scenes/campus-atmosphere.test.ts`.
+- Coplanar gate (campus, GB300): one overlap group, `[mesh-2, Campus concept architecture]`, 165 square
+  meters at ground level. The unchanged site reports the same group, so it is not from this package.
+- Pin collisions, desktop: 213 states, 0 failures.
+- Flows, campus only: 15 scenarios, 0 flow defects, no page errors.
+- Views, desktop, every stop: 8 stops not clear, all inside the hall or the rack (levels 2 and 4), none on
+  the campus. The same 8 stops fail on the unchanged site at `3a4654f`.
+- A sweep of 49 cameras round the campus, from eye level to far out, on the base campus, the H100, Rubin
+  and GB200 builds, the 1 GW air-cooled campus, the 10 MW campus, the battery-backed site and the
+  six-hall campus, on desktop and phone sizes: no black or blown frame and no page error.
 
 ## A fault this fixed
 
@@ -114,7 +130,8 @@ so the camera cannot leave it. Checked on the six-hall campus
 - The ridges are low (about 2 degrees tall from the campus) because of the clearance rule above, and
   trees hide them from many eye-level cameras, the gate among them.
 - From the air the ridge feet meet the ground on a smooth circle, and from far outside a big campus the
-  ridges read as a pale ring. The edge of the 9,000 m ground square also shows there; that was so before.
+  ridges read as a pale ring on a square of ground with the sky's lower half round it (`big-far.png`).
+  The ground square's edge showed there before too; the black hole in the sky is what went.
 - With soft focus on, the opening view blurs the ridges into soft bands and the stars into faint dots.
   The eye-level pictures were judged with soft focus off, as the plan said.
 - `campus.js` still imports `sky` and `clouds`, now unused. They were left so the four packages' edits to
