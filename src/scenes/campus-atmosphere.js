@@ -53,19 +53,20 @@ const clamp01 = v => Math.min(1, Math.max(0, v));
 //     stand at y 0, and clear of the transmission corridor, whose last tower is at 2,740 m;
 //   - it is lower than 2 percent of its width, as the old ring was, so the stage still counts it with the
 //     surroundings and leaves it out of the camera's clearance map (stage.js, "the surroundings");
-//   - heights and radii grow with a bigger campus's ring, so the ridges keep their size on screen.
+//   - on a bigger campus the ring is farther out (reach + 1800) and the ridges stand in the same band round it;
+//     their heights grow with the ring (k), so they keep their size on screen and the same share of its width.
 export function campusHorizonPlan({ reach = 0, mobile = false } = {}) {
-  const radius = Math.max(3500, reach + 1800), k = radius / 3500, cut = mobile ? 2 : 1;
+  const radius = Math.max(3500, reach + 1800), k = (radius + 700) / 4200, cut = mobile ? 2 : 1;
   return {
     radius, k, inner: radius - 550, outer: radius + 700,
-    // foot, crest and back radii as offsets from the ring radius (meters x k); crest heights low..high (meters x k)
+    // foot, crest and back radii as offsets from the ring radius (meters); crest heights low..high (meters x k)
     ridges: [
       { seed: 9173, segments: 1200 / cut, foot: -540, crest: -270, wander: 40, back: -80, low: 24, high: 76,
-        octaves: [[5, 1], [9, .62], [17, .45], [31, .32], [59, .2], [113, .12], [223, .07]], body: 0x18262f, haze: .30 },
+        octaves: [[5, 1], [9, .62], [17, .45], [31, .34], [59, .27], [113, .2], [223, .13]], body: 0x18262f, haze: .30, footHaze: .3 },
       { seed: 5381, segments: 800 / cut, foot: -170, crest: 140, wander: 50, back: 350, low: 46, high: 112,
-        octaves: [[4, 1], [7, .6], [13, .45], [29, .28], [53, .17], [101, .1]], body: 0x2a3a52, haze: .52 },
+        octaves: [[4, 1], [7, .6], [13, .45], [29, .3], [53, .21], [101, .14], [199, .08]], body: 0x2a3a52, haze: .52, footHaze: .75 },
       { seed: 2203, segments: 600 / cut, foot: 260, crest: 560, wander: 50, back: 700, low: 78, high: 150,
-        octaves: [[3, 1], [5, .7], [11, .48], [23, .28], [47, .16], [89, .09]], body: 0x44506e, haze: .7 },
+        octaves: [[3, 1], [5, .7], [11, .48], [23, .3], [47, .19], [89, .11]], body: 0x44506e, haze: .7, footHaze: 1 },
     ],
     trees: { seed: 6701, segments: 2000 / cut, foot: -550, depth: 45, low: 6, high: 22, canopy: !mobile },
     // the transmission line leaves west along z = -150 (campus.js, towerZ): the tree line is cut where it passes
@@ -88,19 +89,19 @@ export function campusHorizon(scene, { reach, mobile = false, sun = CAMPUS_KEY_L
     const noise = ringNoise(R.seed), first = vertices.length / 3, body = new THREE.Color(R.body);
     const height = u => {
       // rolling ground with a few distinct hills: the broad octaves set where it is high, the fine ones roughen it
-      const t = clamp01(.5 + 1.25 * fbm(noise, u, R.octaves));
+      const t = clamp01(.5 + 1.4 * fbm(noise, u, R.octaves));
       return (R.low + (R.high - R.low) * t * t * (3 - 2 * t)) * k;
     };
     crests.push({ R, height });
     for (let i = 0; i <= R.segments; i++) {
       const u = i / R.segments, a = u * Math.PI * 2, y = height(u);
-      const crest = radius + (R.crest + R.wander * noise(u, 6, 3)) * k;
+      const crest = radius + R.crest + R.wander * noise(u, 6, 3);
       // the side toward the key light sits in warmer haze; woods and fields make the tone a little uneven
       hz.copy(hazeCool).lerp(hazeWarm, towardLight(Math.cos(a), Math.sin(a), sun) ** 2);
       const patch = 1 + .1 * noise(u, 37, 5);
-      put(a, radius + R.foot * k, -2, c.copy(body).lerp(hz, Math.min(1, R.haze * 1.45)));
+      put(a, radius + R.foot, -2, c.copy(body).lerp(hz, R.footHaze));
       put(a, crest, y, c.copy(body).multiplyScalar(patch).lerp(hz, R.haze * .35));
-      put(a, radius + R.back * k, -2, c.copy(body).multiplyScalar(.8).lerp(hz, R.haze * .5));
+      put(a, radius + R.back, -2, c.copy(body).multiplyScalar(.8).lerp(hz, R.haze * .5));
     }
     strip(first, 3, R.segments);
   }
@@ -109,16 +110,17 @@ export function campusHorizon(scene, { reach, mobile = false, sun = CAMPUS_KEY_L
   {
     const T = plan.trees, noise = ringNoise(T.seed), first = vertices.length / 3, rows = T.canopy ? 3 : 2;
     const dark = new THREE.Color(0x15262b), crown = new THREE.Color(0x1f3537), into = new THREE.Color(plan.ridges[0].body);
-    const foot = radius + T.foot * k, corridor = Math.atan2(plan.corridor.z, plan.corridor.x), gap = plan.corridor.half / foot;
+    const foot = radius + T.foot, corridor = Math.atan2(plan.corridor.z, plan.corridor.x), gap = plan.corridor.half / foot;
     const slope = u => crests[0].height(u) * T.depth / (plan.ridges[0].crest - plan.ridges[0].foot);   // the hillside's height behind the wood
     for (let i = 0; i <= T.segments; i++) {
       const u = i / T.segments, a = u * Math.PI * 2;
       let away = Math.abs(a - (corridor < 0 ? corridor + Math.PI * 2 : corridor)); away = Math.min(away, Math.PI * 2 - away);
       const woods = THREE.MathUtils.smoothstep(noise(u, 23, 1) + .6 * noise(u, 53, 2), -.12, .3) * THREE.MathUtils.smoothstep(away, gap, gap * 2.2);
-      const y = woods * (T.low + (T.high - T.low) * clamp01(.5 + .8 * noise(u, 61, 3) + .6 * noise(u, 139, 4) + .4 * noise(u, 331, 5)) + 3 * noise(u, T.segments / 4, 6) + 2 * noise(u, T.segments / 2, 7)) * k;
+      // between the woods the band goes under the ground (y -2), never flat on it: a face lying at y 0 would fight the ground plane for the same pixels
+      const y = woods * (T.low + (T.high - T.low) * clamp01(.5 + .8 * noise(u, 61, 3) + .6 * noise(u, 139, 4) + .4 * noise(u, 331, 5)) + 3 * noise(u, T.segments / 4, 6) + 2 * noise(u, T.segments / 2, 7)) - 2 * (1 - woods);
       put(a, foot, -2, dark);
-      put(a, foot + 4 * k, Math.max(-2, y), crown);
-      if (T.canopy) put(a, foot + T.depth * k, Math.max(-2, Math.min(y, slope(u) + 1)), c.copy(crown).lerp(into, .7));
+      put(a, foot + 4, Math.max(-2, y), crown);
+      if (T.canopy) put(a, foot + T.depth, Math.max(-2, Math.min(y, slope(u) + 1)), c.copy(crown).lerp(into, .7));
     }
     strip(first, rows, T.segments);
   }
@@ -160,8 +162,8 @@ function skyNoise() {
 // blue-hour colors and the same rule for blending them, plus what gives the light a source: a warm glow low on the
 // side the key light comes from, the cooler band of the earth's shadow opposite it, thin high cloud catching that
 // light, and a few faint stars on the dark side. Painted by view direction, so the horizon stays at eye level from
-// any height and the picture does not stretch as the camera crosses the dome; below the horizon it is the haze the
-// far ground fades into. Every term is well under the campus look's bloom threshold (1.4): the sky does not bloom.
+// any height and the picture does not stretch as the camera moves; below the horizon it is the haze the far ground
+// fades into. Every term is well under the campus look's bloom threshold (1.4): the sky does not bloom.
 // A phone gets the gradient, the glow and one soft cloud layer: no stars, and one noise read less.
 export function campusSkyDome({ top = '#081a3b', mid = '#254675', horizon = '#9b807a', radius = 5000, sun = CAMPUS_KEY_LIGHT, mobile = false, fog = 0x243a55 } = {}) {
   const sunXZ = new THREE.Vector2(sun[0], sun[2]).normalize();
@@ -172,43 +174,50 @@ export function campusSkyDome({ top = '#081a3b', mid = '#254675', horizon = '#9b
       top: { value: new THREE.Color(top) }, mid: { value: new THREE.Color(mid) }, hor: { value: new THREE.Color(horizon) },
       glow: { value: new THREE.Color('#ff9a5c') }, haze: { value: new THREE.Color(0x66688a) }, land: { value: new THREE.Color(fog) },
       cloudLit: { value: new THREE.Color('#f0a58c') }, cloudShade: { value: new THREE.Color('#6a6788') },
-      sun: { value: sunXZ },       time: { value: 0 }, noise: { value: skyNoise() },
+      // the glow's wide wash and its core, as shares of the glow color
+      sun: { value: sunXZ }, glowK: { value: new THREE.Vector2(.26, .42) },
+      time: { value: 0 }, noise: { value: skyNoise() },
     },
-    vertexShader: 'varying vec3 vDir; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vDir = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }',
+    // the dome is drawn round the camera wherever its mesh stands, so the camera can never fly out of it
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = mat3(modelMatrix) * position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * vDir, 1.0); }',
     fragmentShader: `
-      uniform vec3 top, mid, hor, glow, haze, land, cloudLit, cloudShade; uniform vec2 sun; uniform float time; uniform sampler2D noise;
+      uniform vec3 top, mid, hor, glow, haze, land, cloudLit, cloudShade; uniform vec2 sun, glowK; uniform float time; uniform sampler2D noise;
       varying vec3 vDir;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main(){
-        vec3 d = normalize(vDir); float h = d.y, up = max(h, 0.0);
-        float toward = 0.5 + 0.5 * dot(normalize(d.xz + vec2(1e-5)), sun);   // 1 looking at the light's side, 0 away from it
+        // Every term below is kept defined for any direction (no power of a negative, no division by nothing, no
+        // angle of a zero vector): one undefined pixel in the sky would spread through the bloom and black the frame.
+        vec3 d = normalize(vDir); float h = d.y, up = max(h, 0.0), len2 = max(dot(d.xz, d.xz), 1e-6);
+        float toward = clamp(0.5 + 0.5 * dot(d.xz, sun) * inversesqrt(len2), 0.0, 1.0);   // 1 looking at the light's side, 0 away from it
         vec3 c = mix(hor, mid, smoothstep(0.0, 0.18, up)); c = mix(c, top, smoothstep(0.18, 0.7, up));
         // the light's side: a wide warm wash and a tighter core, both hugging the horizon
         float wide = toward * toward * toward, core = pow(toward, 12.0);
-        c += glow * (0.26 * wide * exp(-up * 7.5) + 0.42 * core * exp(-up * 16.0));
+        c += glow * (glowK.x * wide * exp(-up * 7.5) + glowK.y * core * exp(-up * 16.0));
         // the far side: the earth's shadow, a cooler and darker band low down
         float away = (1.0 - toward) * (1.0 - toward);
         c *= mix(vec3(1.0), vec3(0.74, 0.80, 0.97), away * exp(-up * 9.0) * 0.7);
         // thin high cloud, in long bands that lie along the horizon and rise and fall a little: noise read by
         // compass bearing and height. The bearing jumps once round the circle, so the texture is told how fast it
         // really changes there (textureGrad), or that one column of pixels would blur.
-        float bearing = atan(d.z, d.x), len2 = max(dot(d.xz, d.xz), 1e-6);
+        float bearing = atan(d.z, abs(d.x) < 1e-5 ? 1e-5 : d.x);
         float lift = up + 0.012 * sin(bearing * 3.0 + 1.3) + 0.008 * sin(bearing * 7.0 + 0.4);
         vec2 q = vec2(bearing * 0.477465, lift * 7.0);
         vec2 gx = vec2((d.x * dFdx(d.z) - d.z * dFdx(d.x)) / len2 * 0.477465, dFdx(lift) * 7.0), gy = vec2((d.x * dFdy(d.z) - d.z * dFdy(d.x)) / len2 * 0.477465, dFdy(lift) * 7.0);
         float n = textureGrad(noise, q + vec2(time * 0.0007, 0.0), gx, gy).r;
-        #ifndef SKY_LITE
+        #ifdef SKY_LITE
+          n = 0.5 + (n - 0.5) * 0.66;   // one layer spreads wider than two mixed: pulled in, so a phone's sky is no cloudier
+        #else
           n = 0.7 * n + 0.3 * textureGrad(noise, q * vec2(2.333333, 1.9) + vec2(0.37 - time * 0.0011, 0.11), gx * vec2(2.333333, 1.9), gy * vec2(2.333333, 1.9)).r;
         #endif
         float cover = smoothstep(0.56, 0.8, n) * smoothstep(0.012, 0.05, up) * (1.0 - smoothstep(0.22, 0.5, up));
         vec3 cloud = mix(cloudShade, cloudLit, wide);
-        c = mix(c, cloud, cover * (0.26 + 0.2 * wide));
+        c = mix(c, cloud, cover * (0.24 + 0.17 * wide));
         #ifndef SKY_LITE
           // a few faint stars, high on the dark side; never smaller than a pixel, so they do not flicker in an orbit
           vec2 sp = d.xz / (1.0 + up) * 64.0, cell = floor(sp), f = fract(sp);
           float pick = hash(cell), px = max(fwidth(sp.x), fwidth(sp.y)), r = max(0.03, px * 1.15);
           vec2 at = 0.2 + 0.6 * vec2(hash(cell + 13.7), hash(cell + 71.3));
-          float star = step(0.955, pick) * smoothstep(r, r * 0.35, length(f - at)) * (0.25 + 0.75 * hash(cell + 5.1)) * min(1.0, 0.03 / r * 1.6);
+          float star = step(0.955, pick) * (1.0 - smoothstep(r * 0.35, r, length(f - at))) * (0.25 + 0.75 * hash(cell + 5.1)) * min(1.0, 0.03 / r * 1.6);
           c += vec3(0.78, 0.85, 1.0) * star * 0.42 * smoothstep(0.09, 0.28, up) * away * (1.0 - cover);
         #endif
         // below eye level: haze over the far ground, down to the fogged land's own color
@@ -217,7 +226,7 @@ export function campusSkyDome({ top = '#081a3b', mid = '#254675', horizon = '#9b
       }`,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 16), mat);
-  m.name = 'Campus sky'; m.renderOrder = -1;
+  m.name = 'Campus sky'; m.renderOrder = -1; m.frustumCulled = false;
   // the cloud's slow drift; the caller leaves it alone under reduced motion, and the sky holds still
   m.userData.drift = t => { mat.uniforms.time.value = t; };
   return m;

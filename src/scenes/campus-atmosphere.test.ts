@@ -1,0 +1,262 @@
+import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
+import * as THREE from 'three';
+import { compute, DEFAULT_SCENARIO } from '../model/engine';
+import { SITES } from '../model/sites';
+
+// kit.js draws its shared textures on a canvas as it loads: the modules come in once a stand-in document is up
+let campusHorizon: any, campusHorizonPlan: any, campusSkyDome: any, CAMPUS_KEY_LIGHT: number[], campus: any;
+beforeAll(async () => {
+  const noop = () => undefined;
+  const ctx = new Proxy({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), measureText: (t: string) => ({ width: t.length * 24 }), createLinearGradient: () => ({ addColorStop: noop }), createRadialGradient: () => ({ addColorStop: noop }) } as Record<string, unknown>, { get: (t, k) => k in t ? t[k as string] : noop, set: () => true });
+  vi.stubGlobal('document', { createElement: () => ({ width: 1, height: 1, getContext: () => ctx }) });
+  ({ campusHorizon, campusHorizonPlan, campusSkyDome, CAMPUS_KEY_LIGHT } = await import('./campus-atmosphere.js'));
+  campus = await import('./campus.js');
+}, 30000);
+afterAll(() => { vi.unstubAllGlobals(); });
+
+const luminance = (c: THREE.Color) => .2126 * c.r + .7152 * c.g + .0722 * c.b;
+const horizon = (opts: any = {}) => { const scene = new THREE.Scene(); const mesh = campusHorizon(scene, { reach: 0, ...opts }); return { scene, mesh, plan: mesh.userData.horizon }; };
+// the vertices of one strip of the mesh, in the order campusHorizon lays them down (ridges first, then the tree line)
+function strips(mesh: any) {
+  const plan = mesh.userData.horizon, p = mesh.geometry.attributes.position, c = mesh.geometry.attributes.color, out: any[] = []; let first = 0;
+  const read = (rows: number, segments: number) => {
+    const base = first, s: any = { rows, segments, at: (i: number, row: number) => new THREE.Vector3().fromBufferAttribute(p, base + i * rows + row), color: (i: number, row: number) => new THREE.Color().fromBufferAttribute(c, base + i * rows + row) };
+    first += (segments + 1) * rows; out.push(s); return s;
+  };
+  for (const R of plan.ridges) read(3, R.segments);
+  read(plan.trees.canopy ? 3 : 2, plan.trees.segments);
+  expect(first).toBe(p.count);
+  return out;
+}
+
+describe('the campus horizon: three ridge lines and a tree line in one unlit draw', () => {
+  it('keeps the name the stage, the tools and the provenance pass look for, and takes no light, shadow or fog', () => {
+    const { scene, mesh } = horizon();
+    expect(scene.getObjectByName('Illustrative distant ridgeline')).toBe(mesh);
+    expect(scene.children).toHaveLength(1);
+    expect(mesh.material.isMeshBasicMaterial).toBe(true);   // a painted backdrop: site-blender-construction.js counts lit meshes only
+    expect(mesh.material.fog).toBe(false);
+    expect(mesh.material.vertexColors).toBe(true);
+    expect(mesh.castShadow).toBe(false);
+  });
+  it('stands where the old ring stood: nothing inside its inner foot, nothing beyond its outer edge', () => {
+    for (const reach of [0, 1400, 2600, 4200]) {
+      const { mesh, plan } = horizon({ reach }), p = mesh.geometry.attributes.position;
+      expect(plan.radius).toBe(Math.max(3500, reach + 1800));
+      expect(plan.inner).toBe(plan.radius - 550); expect(plan.outer).toBe(plan.radius + 700);
+      let near = Infinity, far = 0;
+      for (let i = 0; i < p.count; i++) { const r = Math.hypot(p.getX(i), p.getZ(i)); near = Math.min(near, r); far = Math.max(far, r); }
+      expect(near).toBeGreaterThanOrEqual(plan.inner - .01);
+      expect(near, 'no relief inside 2 km: far trees, towers and the public road stand at y 0').toBeGreaterThan(2000);
+      expect(far).toBeLessThanOrEqual(plan.outer + .01);
+      // campus.js: the last transmission tower stands at x -2740
+      expect(near).toBeGreaterThan(2740 + 150);
+    }
+  });
+  it('is still flat and wide enough for the stage to count it with the surroundings (stage.js clearance map)', () => {
+    for (const reach of [0, 2600, 4200]) for (const mobile of [false, true]) {
+      const { mesh, plan } = horizon({ reach, mobile });
+      const size = new THREE.Box3().setFromObject(mesh).getSize(new THREE.Vector3()), across = Math.max(size.x, size.z);
+      expect(across).toBeCloseTo(plan.outer * 2, 0);          // as wide as the old ring, so the ground plane's standing is unchanged
+      expect(size.y).toBeLessThan(.02 * across);              // stage.js: size.y < 0.02 * across
+      expect(size.y).toBeGreaterThan(.012 * across);          // and not so low that the far ridge disappears
+    }
+  });
+  it('layers the ridges: each farther, higher, lighter and bluer than the one in front', () => {
+    const { mesh, plan } = horizon(), S = strips(mesh);
+    const stats = plan.ridges.map((R: any, n: number) => {
+      let radius = 0, height = 0, lum = 0, blue = 0, low = Infinity, high = 0;
+      for (let i = 0; i < R.segments; i++) {
+        const v = S[n].at(i, 1), c = S[n].color(i, 1);
+        radius += Math.hypot(v.x, v.z); height += v.y; lum += luminance(c); blue += c.b; expect(c.b).toBeGreaterThan(c.g); expect(c.b).toBeGreaterThan(c.r);   // blue leads on every ridge, the warm side too
+        low = Math.min(low, v.y); high = Math.max(high, v.y);
+        expect(S[n].at(i, 0).y).toBeLessThanOrEqual(0); expect(S[n].at(i, 2).y).toBeLessThanOrEqual(0);     // feet in the ground
+        expect(Math.hypot(S[n].at(i, 0).x, S[n].at(i, 0).z)).toBeLessThan(Math.hypot(v.x, v.z));           // foot, then crest, then back
+        expect(Math.hypot(S[n].at(i, 2).x, S[n].at(i, 2).z)).toBeGreaterThan(Math.hypot(v.x, v.z));
+        // paler toward the foot, where the valley haze lies
+        expect(luminance(S[n].color(i, 0))).toBeGreaterThan(luminance(c));
+      }
+      return { radius: radius / R.segments, height: height / R.segments, lum: lum / R.segments, blue: blue / R.segments, low, high };
+    });
+    expect(stats).toHaveLength(3);
+    for (let n = 1; n < 3; n++) {
+      expect(stats[n].radius).toBeGreaterThan(stats[n - 1].radius + 250);
+      expect(stats[n].height).toBeGreaterThan(stats[n - 1].height + 15);
+      expect(stats[n].lum).toBeGreaterThan(stats[n - 1].lum * 1.4);
+      expect(stats[n].blue).toBeGreaterThan(stats[n - 1].blue * 1.4);   // more blue in it, as well as more light
+    }
+    for (const s of stats) { expect(s.low).toBeGreaterThan(15); expect(s.high - s.low).toBeGreaterThan(30); }
+  });
+  it('gives every outline an irregular shape that closes on itself', () => {
+    const { mesh, plan } = horizon(), S = strips(mesh);
+    plan.ridges.forEach((R: any, n: number) => {
+      const y = Array.from({ length: R.segments + 1 }, (_, i) => S[n].at(i, 1).y);
+      expect(y[0]).toBeCloseTo(y[R.segments], 5);                                // no seam
+      let peaks = 0, steps = new Set<number>();
+      for (let i = 1; i < R.segments; i++) { if (y[i] > y[i - 1] && y[i] >= y[i + 1]) peaks++; steps.add(Math.round((y[i] - y[i - 1]) * 50)); }
+      // three sines (the old outline: 5, 11 and 23 cycles) have at most 23 crests; noise has many more, and no repeat
+      expect(peaks).toBeGreaterThan(40);
+      expect(steps.size).toBeGreaterThan(R.segments / 12);
+      // no spike: neighboring vertices differ by a small part of the ridge's height
+      for (let i = 1; i <= R.segments; i++) expect(Math.abs(y[i] - y[i - 1])).toBeLessThan((R.high - R.low) * .2);
+    });
+  });
+  it('draws a dark tree line at the foot of the nearest ridge, with open stretches and a gap for the transmission corridor', () => {
+    const { mesh, plan } = horizon(), S = strips(mesh), T = S[3], n = plan.trees.segments;
+    let wooded = 0, tallest = 0, darkest = 1;
+    for (let i = 0; i < n; i++) {
+      const top = T.at(i, 1), r = Math.hypot(top.x, top.z);
+      expect(r).toBeGreaterThanOrEqual(plan.inner); expect(r).toBeLessThan(plan.radius + plan.ridges[0].crest);
+      if (top.y > 3) { wooded++; darkest = Math.min(darkest, luminance(T.color(i, 1))); }
+      tallest = Math.max(tallest, top.y);
+      // the corridor: the line leaves west along z = -150
+      if (top.x < 0 && Math.abs(top.z + 150) < 60) expect(top.y, 'tree line cut for the transmission corridor').toBeLessThan(.5);
+    }
+    expect(wooded / n).toBeGreaterThan(.3); expect(wooded / n).toBeLessThan(.8);
+    expect(tallest).toBeGreaterThan(14); expect(tallest).toBeLessThan(32);
+    // darker than the hillside behind it reads at its foot, and green, not black
+    const tree = T.color(Math.floor(n / 3), 1);
+    expect(tree.g).toBeGreaterThan(tree.r);
+    expect(luminance(tree)).toBeLessThan(luminance(S[0].color(0, 0)));
+  });
+  it('lays no face flat on the ground plane (tools/coplanar.mjs: it would fight the ground for the same pixels)', () => {
+    for (const mobile of [false, true]) {
+      const { mesh } = horizon({ mobile }), p = mesh.geometry.attributes.position, ix = mesh.geometry.index;
+      let flat = 0;
+      for (let t = 0; t < ix.count; t += 3) if ([0, 1, 2].every(k => Math.abs(p.getY(ix.getX(t + k))) < .05)) flat++;
+      expect(flat).toBe(0);
+    }
+  });
+  it('stays inside the sky and horizon budget, with a lighter version for phones', () => {
+    const desktop = horizon().mesh.geometry.index.count / 3, phone = horizon({ mobile: true }).mesh.geometry.index.count / 3;
+    expect(desktop).toBeLessThanOrEqual(20000);   // build plan: sky and horizon at most +20,000 triangles
+    expect(phone).toBeLessThanOrEqual(8000);
+    expect(phone).toBeLessThan(desktop / 2);
+  });
+  it('is the same every time it is built', () => {
+    const a = horizon().mesh.geometry.attributes.position.array, b = horizon().mesh.geometry.attributes.position.array;
+    expect(Array.from(a.slice(0, 600))).toEqual(Array.from(b.slice(0, 600)));
+    expect(campusHorizonPlan({ reach: 0 })).toEqual(campusHorizonPlan({ reach: 0 }));
+  });
+});
+
+describe('the campus sky', () => {
+  it('stays a named sphere with a radius, behind everything, drawn round the camera', () => {
+    const sky = campusSkyDome({ radius: 6100 });
+    expect(sky.name).toBe('Campus sky');
+    expect(sky.geometry.type).toBe('SphereGeometry');
+    expect(sky.geometry.parameters.radius).toBe(6100);
+    expect(sky.renderOrder).toBe(-1);
+    expect(sky.frustumCulled).toBe(false);
+    expect(sky.material.side).toBe(THREE.BackSide);
+    expect(sky.material.depthWrite).toBe(false);
+    expect(sky.material.fog).toBe(false);
+    // the vertex shader takes directions only: the mesh's place does not matter, so the camera cannot leave the dome
+    expect(sky.material.vertexShader).toContain('mat3(viewMatrix)');
+    expect(sky.material.vertexShader).not.toContain('modelViewMatrix');
+  });
+  it('keeps the blue-hour gradient and puts the glow on the key light\'s side', () => {
+    const sky = campusSkyDome(), u = sky.material.uniforms;
+    expect(u.top.value.getHexString()).toBe('081a3b'); expect(u.mid.value.getHexString()).toBe('254675'); expect(u.hor.value.getHexString()).toBe('9b807a');
+    // the gradient's rule is the shared sky's (kit.js): horizon to mid by 0.18, mid to top by 0.7
+    expect(sky.material.fragmentShader).toContain('mix(hor, mid, smoothstep(0.0, 0.18, up))');
+    expect(sky.material.fragmentShader).toContain('mix(c, top, smoothstep(0.18, 0.7, up))');
+    const [x, , z] = CAMPUS_KEY_LIGHT, l = Math.hypot(x, z);
+    expect(u.sun.value.x).toBeCloseTo(x / l, 6); expect(u.sun.value.y).toBeCloseTo(z / l, 6);
+    expect(u.sun.value.x).toBeLessThan(0); expect(u.sun.value.y).toBeGreaterThan(0);   // toward -x and +z
+    // warm: more red than blue
+    expect(u.glow.value.r).toBeGreaterThan(u.glow.value.b * 3);
+  });
+  it('never reaches the campus look\'s bloom threshold', () => {
+    const u = campusSkyDome().material.uniforms;
+    // brightest sky: the horizon on the light's side, both glow terms at full strength; and the lit cloud
+    const peak = u.hor.value.clone().add(u.glow.value.clone().multiplyScalar(u.glowK.value.x + u.glowK.value.y));
+    expect(luminance(peak)).toBeLessThan(1.4 * .6);
+    expect(Math.max(peak.r, peak.g, peak.b)).toBeLessThan(1.4);
+    expect(luminance(u.cloudLit.value)).toBeLessThan(1.4 * .6);
+  });
+  it('guards every term that could be undefined (one bad pixel would spread through the bloom)', () => {
+    const f = campusSkyDome().material.fragmentShader;
+    expect(f).toContain('clamp(0.5 + 0.5 * dot(d.xz, sun) * inversesqrt(len2), 0.0, 1.0)');   // pow() below takes it
+    expect(f).toContain('max(dot(d.xz, d.xz), 1e-6)');
+    expect(f).toMatch(/atan\(d\.z, abs\(d\.x\) < 1e-5 \? 1e-5 : d\.x\)/);
+    // smoothstep with its edges the wrong way round is undefined: every call here has a lower first edge
+    for (const m of f.matchAll(/smoothstep\(([^,]+),([^,]+),/g)) {
+      const a = Number(m[1]), b = Number(m[2]);
+      if (!Number.isNaN(a) && !Number.isNaN(b)) expect(a, m[0]).toBeLessThan(b);
+    }
+  });
+  it('gives a phone the cheap version: no stars and one noise read', () => {
+    const phone = campusSkyDome({ mobile: true }), desktop = campusSkyDome();
+    expect(phone.material.defines.SKY_LITE).toBe(1); expect(desktop.material.defines.SKY_LITE).toBeUndefined();
+    const f = desktop.material.fragmentShader, lite = (src: string) => {
+      // what is left of the shader with SKY_LITE defined
+      const out: string[] = []; let keep = [true];
+      for (const line of src.split('\n')) {
+        const t = line.trim();
+        if (t.startsWith('#ifdef SKY_LITE')) keep.push(true); else if (t.startsWith('#ifndef SKY_LITE')) keep.push(false);
+        else if (t.startsWith('#else')) keep[keep.length - 1] = !keep[keep.length - 1]; else if (t.startsWith('#endif')) keep.pop();
+        else if (keep.every(Boolean)) out.push(line);
+      }
+      return out.join('\n');
+    };
+    expect(f.match(/textureGrad\(/g)).toHaveLength(2);
+    expect(lite(f).match(/textureGrad\(/g)).toHaveLength(1);
+    expect(f).toContain('star'); expect(lite(f)).not.toContain('star');
+    expect(lite(f)).not.toContain('fwidth');
+  });
+  it('makes its cloud from one small tile of its own noise, and drifts only when told to', () => {
+    const sky = campusSkyDome(), tex = sky.material.uniforms.noise.value;
+    expect(tex.isDataTexture).toBe(true);
+    expect(tex.image.width).toBe(128); expect(tex.image.height).toBe(128);
+    expect(tex.wrapS).toBe(THREE.RepeatWrapping); expect(tex.wrapT).toBe(THREE.RepeatWrapping);
+    const d = tex.image.data; let lo = 255, hi = 0, sum = 0; for (const v of d) { lo = Math.min(lo, v); hi = Math.max(hi, v); sum += v; }
+    expect(lo).toBe(0); expect(hi).toBe(255); expect(sum / d.length).toBeGreaterThan(90); expect(sum / d.length).toBeLessThan(165);
+    // it wraps: the last column is as close to the first as any neighbors are
+    let seam = 0, inner = 0; for (let y = 0; y < 128; y++) { seam += Math.abs(d[y * 128] - d[y * 128 + 127]); inner += Math.abs(d[y * 128 + 64] - d[y * 128 + 63]); }
+    expect(seam).toBeLessThan(inner * 3);
+    expect(campusSkyDome().material.uniforms.noise.value).toBe(tex);   // one texture for every sky built
+    expect(sky.material.uniforms.time.value).toBe(0);
+    sky.userData.drift(12.5); expect(sky.material.uniforms.time.value).toBe(12.5);
+    // the bands close round the compass: whole tiles in a full turn, for both layers
+    const k = 0.477465 * 2 * Math.PI; expect(k).toBeCloseTo(3, 4); expect(k * 2.333333).toBeCloseTo(7, 4);
+    expect(sky.material.fragmentShader).toContain('bearing * 0.477465'); expect(sky.material.fragmentShader).toContain('vec2(2.333333, 1.9)');
+  });
+});
+
+describe('the campus builds its sky and horizon', () => {
+  const cases = () => [
+    ['default', compute(DEFAULT_SCENARIO)],
+    ['a bigger campus', compute({ ...SITES.colossus2.scenario, site: 'colossus2', stage: 3 })],
+  ] as const;
+  it('on every campus size, for desktop and phone', () => {
+    for (const [name, model] of cases()) for (const mobile of [false, true]) {
+      const b = campus.build({ quality: { mobile, shadows: false }, model }), scene = b.scene;
+      const sky = scene.getObjectByName('Campus sky'), hills = scene.getObjectByName('Illustrative distant ridgeline');
+      expect(sky.geometry.type, name).toBe('SphereGeometry');
+      expect(!!sky.material.defines.SKY_LITE).toBe(mobile);
+      expect(hills.material.isMeshBasicMaterial).toBe(true);
+      // the opening camera is inside the sky's radius and its far plane reaches past the farthest ridge
+      const camera = new THREE.Vector3().fromArray(b.camera.pos);
+      expect(camera.length(), name).toBeLessThan(sky.geometry.parameters.radius);
+      expect(camera.length() + hills.userData.horizon.outer, name).toBeLessThan(b.camera.far);
+      // the glow and the shadows come from the same side
+      const key = scene.children.filter((o: any) => o.isDirectionalLight).sort((p: any, q: any) => q.intensity - p.intensity)[0];
+      expect(key.position.toArray()).toEqual(CAMPUS_KEY_LIGHT);
+      const side = new THREE.Vector2(key.position.x - key.target.position.x, key.position.z - key.target.position.z).normalize();
+      expect(side.dot(sky.material.uniforms.sun.value)).toBeGreaterThan(.99);
+      // the haze below the horizon is the scene's own fog color
+      expect(sky.material.uniforms.land.value.getHex()).toBe(scene.fog.color.getHex());
+      // the one sprite cloud is gone: the cloud is in the sky
+      let sprites = 0; scene.traverse((o: any) => { if (o.isSprite && o.material?.map && o.scale.x > 200) sprites++; });
+      expect(sprites).toBe(0);
+    }
+  });
+  it('drifts the cloud with the clock, and holds it still under reduced motion', () => {
+    const model = compute(DEFAULT_SCENARIO);
+    const moving = campus.build({ quality: { mobile: true, shadows: false }, model }), still = campus.build({ quality: { mobile: true, shadows: false, reduced: true }, model });
+    moving.update(40, 1 / 60); still.update(40, 1 / 60);
+    expect(moving.scene.getObjectByName('Campus sky').material.uniforms.time.value).toBe(40);
+    expect(still.scene.getObjectByName('Campus sky').material.uniforms.time.value).toBe(0);
+  });
+});
