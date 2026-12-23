@@ -20,3 +20,12 @@ export function softFocusStrength(distance, height, { near, far, low, high, cuto
   const k = Math.min(smooth(distance, near, far), smooth(height, low, high));
   return k < cutoff ? 0 : k;
 }
+
+// The other side of the same line: how much of the campus's lamp light (campus-lamplight.js) and of the long pools
+// under its lit strips a camera gets. All of it near the ground, none from the air, and none where the soft focus has
+// any strength: nothing at or above LOW of camera height or at or beyond NEAR of orbit distance, so the opening view
+// is drawn exactly as it was. Each fades as the soft focus does, the other way round, over the stretch below its mark.
+export const NEAR_GROUND = { height: [12, SOFT_FOCUS.low], distance: [90, SOFT_FOCUS.near] };
+export function nearGroundStrength(distance, height, { height: h, distance: d } = NEAR_GROUND) {
+  return (1 - smooth(height, h[0], h[1])) * (1 - smooth(distance, d[0], d[1]));
+}

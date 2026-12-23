@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // kit.js draws its noise textures on a canvas as it loads: a stand-in document first, then the module
 type Grounding = typeof import('./campus-grounding.js');
 let GROUNDING: Grounding['GROUNDING'], campusGrounding: Grounding['campusGrounding'], groundSurfaces: Grounding['groundSurfaces'],
-  groundingShaders: Grounding['groundingShaders'], shadowReach: Grounding['shadowReach'], sunShare: Grounding['sunShare'], polygonWithout: Grounding['polygonWithout'];
+  groundingShaders: Grounding['groundingShaders'], shadowReach: Grounding['shadowReach'], sunShare: Grounding['sunShare'], polygonWithout: Grounding['polygonWithout'], joinPolygons: Grounding['joinPolygons'];
 beforeAll(async () => {
   const noop = () => undefined;
   const context = new Proxy({
@@ -14,7 +14,7 @@ beforeAll(async () => {
     createRadialGradient: () => ({ addColorStop: noop }),
   } as Record<string, unknown>, { get: (target, key: string) => key in target ? target[key] : noop });
   vi.stubGlobal('document', { createElement: () => ({ width: 1, height: 1, getContext: () => context }) });
-  ({ GROUNDING, campusGrounding, groundSurfaces, groundingShaders, shadowReach, sunShare, polygonWithout } = await import('./campus-grounding.js'));
+  ({ GROUNDING, campusGrounding, groundSurfaces, groundingShaders, shadowReach, sunShare, polygonWithout, joinPolygons } = await import('./campus-grounding.js'));
 }, 20000);
 afterAll(() => { vi.unstubAllGlobals(); });
 
@@ -119,6 +119,22 @@ describe('the ground as built', () => {
 
 describe('cutting one flat shape out of another', () => {
   const square = [0, 0, 4, 0, 4, 4, 0, 4];
+  it('puts pieces back together where they share an edge and make one convex piece', () => {
+    expect(joinPolygons([[0, 0, 4, 0, 4, 4], [0, 0, 4, 4, 0, 4]]).map(p => [p.length / 2, area(p)])).toEqual([[4, 16]]);
+    expect(joinPolygons([[0, 0, 2, 0, 2, 4, 0, 4], [2, 0, 4, 0, 4, 4, 2, 4]]).map(p => [p.length / 2, area(p)])).toEqual([[4, 16]]);   // the points left mid-side go
+    expect(joinPolygons([[0, 0, 4, 0, 4, 4, 0, 4], [4, 0, 8, 0, 8, 2, 4, 2]]).length).toBe(2);        // no whole edge in common
+    expect(joinPolygons([[0, 0, 4, 0, 4, 4, 0, 4], [4, 0, 9, 1, 9, 9, 4, 4]]).length).toBe(2);        // together they would turn in
+  });
+  it('loses none of a slab when it is cut round a row of painted lines and put back together', () => {
+    let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let k = 0; k < 300; k++) {
+      let parts = [[0, 0, 10, 0, 10, 10], [0, 0, 10, 10, 0, 10]];
+      for (let c = 0; c < 4; c++) { const x = rnd() * 9, z = rnd() * 9, w = .1 + rnd() * .3, d = 2 + rnd() * 4; for (const t of [[x, z, x + w, z, x + w, z + d], [x, z, x + w, z + d, x, z + d]]) parts = parts.flatMap(p => polygonWithout(p, t)); }
+      const total = (list: number[][]) => list.reduce((sum, p) => sum + area(p), 0), joined = joinPolygons(parts);
+      expect(total(joined)).toBeCloseTo(total(parts), 3); expect(joined.length).toBeLessThanOrEqual(parts.length);
+      for (const p of joined) for (let i = 0, n = p.length; i < n; i += 2) { const q = (i + 2) % n, r = (i + 4) % n; expect((p[q] - p[i]) * (p[r + 1] - p[q + 1]) - (p[q + 1] - p[i + 1]) * (p[r] - p[q])).toBeGreaterThan(-1e-3); }   // still convex
+    }
+  });
   it('leaves a shape alone when the other does not reach it', () => {
     expect(polygonWithout(square, [5, 0, 9, 0, 9, 4])).toEqual([square]);
     expect(polygonWithout(square, [4, 0, 8, 0, 8, 4])).toEqual([square]);       // sharing an edge is not overlapping
@@ -212,10 +228,10 @@ describe('what stands on the ground', () => {
   }
   it('gives every person, car, truck and pole one shade, and people and poles a shadow', () => {
     const { shade, moverGroups } = site();
-    expect(moverGroups.at(-1)!.group).toBe(shade.mesh);                   // it moves after the movers it follows
+    expect(moverGroups.at(-1)!.group).toBe(shade.mesh.parent);                   // it moves after the movers it follows
     shade.update(0);
     const n = numbers(shade.mesh);
-    expect(n.pieces).toEqual({ parked: 1, crew: 1, poles: 1, movers: 4 });
+    expect(n.pieces).toEqual({ parked: 1, crew: 1, poles: 1, movers: 4, feet: 0 });
     expect(n.cast).toBe(true);
     expect(n.surfaces).toBe(6);
     expect(n.cast).toBe(true);
@@ -277,8 +293,13 @@ describe('what stands on the ground', () => {
     expect(again.userData.grounding).toBe(base.userData.grounding); expect(again.customProgramCacheKey()).toBe(base.customProgramCacheKey());
     expect(again.blending).toBe(THREE.CustomBlending); expect(again.blendDst).toBe(THREE.SrcColorFactor);
     // on a marked pixel, and writes neither the stencil nor the depth
-    expect([again.stencilWrite, again.stencilFunc, again.stencilRef, again.stencilWriteMask, again.depthWrite]).toEqual([true, THREE.EqualStencilFunc, 1, 0, false]);
-    expect(base.stencilWrite).toBe(false); expect(base.depthTest).toBe(true);
+    expect([again.stencilWrite, again.stencilFunc, again.stencilRef, again.depthWrite]).toEqual([true, THREE.EqualStencilFunc, 1, false]);
+    expect(base.depthTest).toBe(true);
+    // 12/23/2026 (the second round): both turn one bit of the stencil and pass only where it is not turned yet, so a
+    // pixel takes the shade once however many pieces lie on it. The blades' own bit is asked for and never changed.
+    expect([base.stencilWrite, base.stencilFunc, base.stencilRef, base.stencilFuncMask]).toEqual([true, THREE.EqualStencilFunc, 0, 2]);
+    expect(again.stencilFuncMask).toBe(1 | 2);
+    for (const m of [base, again]) expect([m.stencilZPass, m.stencilWriteMask, m.stencilZFail, m.stencilFail]).toEqual([THREE.InvertStencilOp, 2, THREE.KeepStencilOp, THREE.KeepStencilOp]);
     // Each piece once on a blade's pixel: the first drawing takes it where the piece is in front of the blade (its foot),
     // this one where it is behind, by the opposite depth test at the same offset. With no depth test here the feet of
     // the blades inside a pole's shadow were shaded twice and showed as dark specks (the merge's kerb picture).
@@ -310,19 +331,19 @@ describe('what stands on the ground', () => {
       scene.add(standing, other);
       const walkers = movers([0.5, 1.8, 0.4], [[-30, 0.27, 20]]), cars = movers([4.4, 1.6, 2.1], [[-60, 0.28, 0]]);
       for (const m of [walkers, cars]) (m.group.children[0] as THREE.Mesh).castShadow = true;
-      const { mesh } = campusGrounding(scene, { quality: { mobile }, sun, moverGroups: [cars, walkers], crew: [['SITE_STAND', 0, 0, 0, 0]] }) as Shade;
+      campusGrounding(scene, { quality: { mobile }, sun, moverGroups: [cars, walkers], crew: [['SITE_STAND', 0, 0, 0, 0]] });
       const camera = new THREE.PerspectiveCamera(), renderer = { shadowMap: { needsUpdate: false } };
       return (x: number, y: number, z: number) => {
         camera.position.set(x, y, z); camera.updateMatrixWorld(); renderer.shadowMap.needsUpdate = false;
-        (mesh.onBeforeRender as unknown as (...a: unknown[]) => void)(renderer, scene, camera);
+        (scene.onBeforeRender as unknown as (...a: unknown[]) => void)(renderer, scene, camera, {});
         return [[standing, walkers.group.children[0], cars.group.children[0], other].map(o => o.castShadow), renderer.shadowMap.needsUpdate];
       };
     };
     const desktop = people(false);
     expect(desktop(600, 274, 737)).toEqual([[true, true, true, true], false]);       // the opening view: as it always was
-    expect(desktop(5, 1.8, 5)).toEqual([[false, false, true, true], true]);           // standing beside them: the map is drawn again without them
-    expect(desktop(6, 1.8, 5)).toEqual([[false, false, true, true], false]);
-    expect(desktop(-30 + GROUNDING.fade[1] - 40, 2, 20)).toEqual([[false, false, true, true], false]);   // far from the crew, near a walker
+    expect(desktop(5, 1.8, 5)).toEqual([[false, false, false, true], true]);          // standing beside them: the map is drawn again without them, nor the car
+    expect(desktop(6, 1.8, 5)).toEqual([[false, false, false, true], false]);
+    expect(desktop(-30 + GROUNDING.fade[1] - 40, 2, 20)).toEqual([[false, false, true, true], true]);    // far from the crew, near a walker; the car is past where its painted shadow is whole
     expect(desktop(600, 274, 737)).toEqual([[true, true, true, true], true]);
     const phone = people(true);
     expect(phone(5, 1.8, 5)).toEqual([[true, true, true, true], false]);              // no painted shadows there, nothing to stand in for
@@ -349,12 +370,85 @@ describe('what stands on the ground', () => {
     // nothing stays where the walker was
     expect(vertices(shade.mesh, 1).filter(v => Math.abs(v.x + 30) < 1 && Math.abs(v.z - 20) < 0.3).length).toBe(0);
   });
+  // 12/23/2026 (the second round): halls, tanks and yard equipment met the ground with no darkening at the foot
+  describe('the feet of what stands there', () => {
+    const yard = (mobile = false) => {
+      const scene = new THREE.Scene(), sun = lights(scene, !mobile); scene.add(flat(4000, 4000, 0, 0, 0));
+      const solid = (g: THREE.BufferGeometry, x: number, y: number, z: number) => { const m = new THREE.Mesh(g, lit()); m.castShadow = true; m.position.set(x, y, z); scene.add(m); return m; };
+      solid(new THREE.BoxGeometry(40, 12, 20).translate(0, 6, 0), 0, 0, 0);                      // a hall
+      solid(new THREE.CylinderGeometry(2, 2, 5, 24).translate(0, 2.5, 0), 60, 0, 0);             // a tank
+      solid(new THREE.BoxGeometry(6, 2, 4), 100, 9, 0);                                          // on a roof: not on the ground
+      const skids = new THREE.InstancedMesh(new THREE.BoxGeometry(4, 2, 3).translate(0, 1, 0), lit(), 2); skids.castShadow = true;
+      skids.setMatrixAt(0, new THREE.Matrix4().makeRotationY(.5).setPosition(0, 0, 60)); skids.setMatrixAt(1, new THREE.Matrix4().makeTranslation(30, 0, 60)); scene.add(skids);
+      const shade = campusGrounding(scene, { quality: { mobile }, sun }) as Shade & { mesh: THREE.Mesh };
+      for (let i = 0; i < 50 && !(shade.mesh.userData.grounding as any).pieces.feet; i++) shade.update(i);
+      return { scene, shade };
+    };
+    it('get a shade along their outline, once round and not at all under what stands on nothing', () => {
+      const { shade } = yard(), feet = vertices(shade.mesh, 4);
+      expect((shade.mesh.userData.grounding as any).pieces.feet).toBe(4 + 1 + 1 + 1);   // the hall's four walls, the tank, and each skid in one piece
+      expect(feet.some(v => Math.abs(v.x - 100) < 8)).toBe(false);
+      for (const v of feet) expect(v.y).toBeCloseTo(GROUNDING.lift, 5);
+      for (const [x, z] of [[0, 10.5], [20.5, 0], [21, 11], [-20.4, -10.3]]) expect(piecesOver(shade.mesh, 4, x, z).length, `${x}, ${z}`).toBe(1);   // the walls' runs meet at the corners and do not overlap
+      expect(piecesOver(shade.mesh, 4, 0, 10 + GROUNDING.foot.widest + .2).length).toBe(0);
+      expect(piecesOver(shade.mesh, 4, 62.5, 0).length).toBe(1);
+    });
+    it('of a post sunk in the paving stays on the paving: nothing is laid on the ground beneath it', () => {
+      const scene = new THREE.Scene(), sun = lights(scene); scene.add(flat(4000, 4000, 0, 0, 0), flat(20, 20, 0, 0.27, 0));
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3, 0.28).translate(0, 1.5, 0), lit()); post.castShadow = true; post.position.y = 0.2; scene.add(post);
+      const hung = new THREE.Mesh(new THREE.BoxGeometry(2, 3, 2).translate(0, 1.5, 0), lit()); hung.castShadow = true; hung.position.set(6, 0.35, 0); scene.add(hung);   // 8 cm over the paving: its shade goes on under it
+      const shade = campusGrounding(scene, { quality: { mobile: false }, sun }) as Shade;
+      for (let i = 0; i < 50 && !(shade.mesh.userData.grounding as any).pieces.feet; i++) shade.update(i);
+      const feet = vertices(shade.mesh, 4); expect(feet.length).toBeGreaterThan(0);
+      for (const v of feet) expect(v.y).toBeCloseTo(0.27 + GROUNDING.lift, 5);
+      expect(piecesOver(shade.mesh, 4, 0.05, 0.1).map((y: number) => +y.toFixed(3))).toEqual([.285]);   // one piece, on the paving
+      expect(piecesOver(shade.mesh, 4, 6, 0.8).length).toBe(1);
+    });
+    it('are not looked for on lawns and mounds, nor laid on ground that lies under other ground', () => {
+      const scene = new THREE.Scene(), sun = lights(scene); scene.add(flat(4000, 4000, 0, 0, 0), flat(30, 30, 0, 0.4, 0));                   // gravel, 40 cm up
+      const block = (x: number, w: number, h: number, y: number, m = lit()) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, w).translate(0, h / 2, 0), m); o.castShadow = true; o.position.set(x, y, 0); scene.add(o); };
+      const lawn = lit(); lawn.userData.campusGround = { kind: 'lawn' };
+      block(60, 20, 2, -.4, lawn); block(0, 6, .55, 0); block(100, 3, 2, 0);                         // a mound; a slab that starts under the gravel; a box in the open
+      const shade = campusGrounding(scene, { quality: { mobile: false }, sun }) as Shade;
+      for (let i = 0; i < 50 && !(shade.mesh.userData.grounding as any).pieces.feet; i++) shade.update(i);
+      const feet = vertices(shade.mesh, 4); expect(feet.some(v => v.x > 95)).toBe(true);
+      expect(feet.filter(v => v.x > 40 && v.x < 80)).toEqual([]);
+      expect(feet.filter(v => Math.abs(v.x) < 12 && v.y < .4)).toEqual([]);
+    });
+    it('are far too near the ground to show from the opening view, and nothing is drawn there at all', () => {
+      const { scene, shade } = yard(), camera = new THREE.PerspectiveCamera(), hook = scene.onBeforeRender as unknown as (...a: unknown[]) => void;
+      const drawn = (x: number, y: number, z: number) => { camera.position.set(x, y, z); camera.updateMatrixWorld(); hook(null, scene, camera, { stencilBuffer: true }); return shade.mesh.parent!.visible; };
+      expect(drawn(0, 2, 30)).toBe(true); expect(drawn(0, 274, 560)).toBe(false);
+      expect(GROUNDING.fade[1] * GROUNDING.foot.far).toBeLessThan(500);     // the nearest foot of the default campus is 525 m from the opening camera
+    });
+  });
+  it('casts a shadow for every car and truck, turned and thrown with the vehicle', () => {
+    const { shade, cars } = site(); shade.update(0);
+    const box = (near: number) => { const v = vertices(shade.mesh, 3).filter(p => Math.abs(p.x - near) < 9); return [Math.min(...v.map(p => p.x)), Math.max(...v.map(p => p.x)), Math.min(...v.map(p => p.z)), Math.max(...v.map(p => p.z))]; };
+    const [x0, x1, z0, z1] = box(-60);                                    // the moving car at (-60, 0): thrown toward +x and -z
+    expect(x1 + 60).toBeGreaterThan(-60 - x0 + 1); expect(-z0).toBeGreaterThan(z1 + .8);
+    expect(vertices(shade.mesh, 3).some(p => Math.abs(p.x - 40) < 4 && Math.abs(p.z - 40) < 4)).toBe(true);   // the parked one
+    expect(vertices(shade.mesh, 3).some(p => Math.abs(p.x + 90) < 12)).toBe(true);                            // the truck
+    (cars.group.children[0] as THREE.InstancedMesh).setMatrixAt(0, new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(-60, 0.28, 0)); shade.update(1);
+    const [a0, a1, b0, b1] = box(-60);
+    expect(b1 - b0).toBeGreaterThan(z1 - z0); expect(a1 + 60).toBeGreaterThan(-60 - a0); expect(-b0).toBeGreaterThan(b1);   // turned: long the other way, thrown the same way
+  });
+  it('lets go of the picture the shade is put together in when the level is dropped', () => {
+    const { shade, scene } = site() as any; shade.update(0);
+    const targets: any[] = [], hook = scene.onBeforeRender as (...a: unknown[]) => void, camera = new THREE.PerspectiveCamera(); camera.position.set(0, 2, 10); camera.updateMatrixWorld();
+    const renderer = { shadowMap: {}, autoClear: true, getActiveCubeFace: () => 0, getActiveMipmapLevel: () => 0, getClearAlpha: () => 1, getClearColor: () => undefined, setClearColor: () => undefined, clear: () => undefined, render: () => undefined, setRenderTarget: (t: any) => { if (t?.texture) targets.push(t); } };
+    hook(renderer, scene, camera, { stencilBuffer: true, width: 800, height: 400 });
+    expect(targets.length).toBe(1); expect([targets[0].width, targets[0].height]).toEqual([400, 200]);
+    let gone = 0; targets[0].addEventListener('dispose', () => gone++);
+    (shade.mesh.material as THREE.Material).dispose(); expect(gone).toBe(1);
+  });
   it('gives phones the shade under things and no painted shadows', () => {
     const { shade } = site(true); shade.update(0);
     const n = numbers(shade.mesh);
     expect(n.cast).toBe(false);
     expect(n.triangles).toBe(7 * 2);
-    expect(vertices(shade.mesh, 1).length + vertices(shade.mesh, 2).length).toBe(0);
+    expect(vertices(shade.mesh, 1).length + vertices(shade.mesh, 2).length + vertices(shade.mesh, 3).length).toBe(0);
+    expect((shade.mesh.material as THREE.Material).stencilWrite).toBe(false);   // a phone's picture keeps no stencil
     expect(shade.mesh.receiveShadow).toBe(false);
   });
   it('is drawn only near the camera: gone well short of the opening view', () => {

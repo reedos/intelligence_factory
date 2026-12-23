@@ -9,6 +9,7 @@ import { campusMaterials, addCampusArchitecture } from './campus-architecture.js
 import { campusHorizon, campusLightPools, campusTreeBelt, campusSkyDome, CAMPUS_KEY_LIGHT } from './campus-atmosphere.js';
 import { campusTrees, campusContactShade } from './campus-landscape.js';
 import { campusGrounding } from './campus-grounding.js';
+import { campusLampLight } from './campus-lamplight.js';
 import { campusGround, groundTiles } from './campus-ground.js';
 import { pavingMaterial, pavingTile, campusConcrete } from './campus-paving.js';
 import { campusFence, fencePanel } from './campus-fence.js';
@@ -909,7 +910,9 @@ export function build({ quality, model }) {
   }
   hallCentersZ.forEach(cz => lampItems.push({ p: [hallX0 - 1, 3.6, cz + 26], w: 1.0 }, { p: [hallX0 - 1, 3.6, cz - 26], w: 1.0 }));
   scene.add(lamps(lampItems, { color: '#ffdcad', k: 2.6, halo: 2.4, haloOpacity: 0.22 }));
-  campusLightPools(scene, lampItems, { mobile: quality.mobile });
+  // the same lamps, and the lit strips under the canopies, light what stands near them (campus-lamplight.js): desktop, near the ground
+  const lampLight = campusLampLight(scene, { quality, lamps: lampItems, fixtures: architectureMaterials.fixture });
+  const lightPools = campusLightPools(scene, lampItems, { mobile: quality.mobile, strips: lampLight.strips, near: lampLight.strength });
   if (!quality.mobile) for (const z of [-227, -73]) {
     const light = new THREE.PointLight(0xffd39a, 1800, 150, 2);
     light.position.set(-455, 13.5, z); scene.add(light);
@@ -968,7 +971,7 @@ export function build({ quality, model }) {
   // what stands on the ground gets a shade under it and, people and poles, a soft shadow (campus-grounding.js). Every
   // lamp above 4.5 m stands on a pole; the halls' door lamps hang on the wall. It joins moverGroups to follow them.
   // The grass blades stand in front of that shade: it is told of them, and lays itself over them too.
-  campusGrounding(scene, { quality, sun, moverGroups, parked: carMx, crew, poles: lampItems.filter(l => l.p[1] > 4.5), blades: groundCover.blades });
+  campusGrounding(scene, { quality, sun, moverGroups, parked: carMx, crew, poles: lampItems.filter(l => l.p[1] > 4.5), blades: groundCover.blades, pools: lightPools });
 
   // vapor plumes off the cooling-tower fans, visible in every layer (not just the heat overlay);
   // a phone skips this heavy, fully-transparent overdraw in favor of the fans and the flow lines alone
@@ -1127,9 +1130,11 @@ export function build({ quality, model }) {
   campusSigns(scene, { halls: hallList, hallX0, hallX1, fibers: [fiberA, fiberB], height: hallH });
   attachFlowRibbons(built, { width: 2.4, glow: 5.8, brightness: 2.65, mobile: quality.mobile });
   campusConcrete(scene, { mobile: quality.mobile });   // kerbs and pads: the concrete's finish near the ground (campus-paving.js)
-  // Render tiers, in a fixed order: the grass blades near a low camera (campus-ground.js), then the leafy trees
-  // (campus-landscape.js), then the wear on the equipment and the walls (campus-wear.js) and the fence's chain-link (campus-fence.js). The
-  // blades and the near tree are for the two best tiers; the middle tree, the wear and the chain-link also for the third. Add a new follower to this one function.
-  built.setRenderTier = tier => { groundCover.setRenderTier(tier); campusGrove.setTier(tier); wear.setTier(tier); fencing.setTier(tier); };
+  // Render tiers: one function tells everything that hangs on them, in this order: the grass blades (campus-ground.js),
+  // the trees (campus-landscape.js), the wear (campus-wear.js), the chain-link (campus-fence.js), the lamps' light
+  // (campus-lamplight.js). The blades, the near tree, the lamp light are for the two
+  // best tiers; the middle tree, the wear and the chain-link for the third too. Add a new follower here, never beside it.
+  built.setRenderTier = tier => { groundCover.setRenderTier(tier); campusGrove.setTier(tier); wear.setTier(tier); fencing.setTier(tier); lampLight.setTier(tier); };
+  built.nearGround = lampLight.near;   // from the stage each frame: how near the ground the camera is (soft-focus.js)
   return built;
 }

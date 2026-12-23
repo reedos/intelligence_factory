@@ -10,7 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { HardwareBokehPass } from './hardware-bokeh.js';
-import { softFocusStrength } from './soft-focus.js';
+import { softFocusStrength, nearGroundStrength } from './soft-focus.js';
 import { DETAIL, setTextureAnisotropy } from '../kit.js';
 import { TIERS, qualityPressure, levelStencil } from './render-quality.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -796,6 +796,8 @@ function fitFrame(b, h) {
 const _fp = new THREE.Vector3();
 let campusSoftFocus = true, campusFocusStrength = 0;
 function focusDof() {
+  // the campus's lamp light is for a camera near the ground: the level is told how near this one is (soft-focus.js)
+  built[ui.scene]?.nearGround?.(nearGroundStrength(camera.position.distanceTo(controls.target), camera.position.y));
   const d = dofs[ui.scene]; if (!d) return;
   const campus = !!built[ui.scene]?.cinematography;
   const h = (cinema || campus) && ui.selected && hotspotsFor(ui.scene)[ui.selected];
