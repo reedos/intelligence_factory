@@ -421,7 +421,7 @@ same card, 97 percent busy. The second pair of columns is the quickest fifth of 
 | tier 2, gate | -0.01 | -0.07 to 0.15 | -0.03 | -0.05 to -0.03 |
 
 So tier 3 near the ground is still 0.02 to 0.05 ms slower than round 1, on 0.65. In one run at tier 2 the car park
-took 38 ms a frame for six rounds. Five more runs, three of them the same views in the same order, gave 1.3 to 1.5 ms,
+took 38 ms a frame for six rounds. Five more runs, four of them the same views in the same order, gave 1.3 to 1.5 ms,
 the same as round 1. The cause was not found; the busy card is the likely one.
 
 Time outside the card, side by side in one browser, read 0.3 to 0.7 ms more in most views and about 1 ms more in the
