@@ -134,27 +134,39 @@ export function addRackFibers(ctx) {
     blocks.frustumCulled = false; blocks.castShadow = blocks.receiveShadow = false;
     group.add(dressing(blocks));
   }
-  // ---- which racks carry strands: re-picked when the camera has moved or turned, a few times a second at most (a
-  // camera in flight passes a rack in a frame or two), and written to the instances only when the choice has changed ----
+  // ---- which racks carry strands: the nearest of those in the view's frame, then the nearest outside it (so a small
+  // turn brings strands into the frame, not the image). Re-picked when the camera has moved or turned, a few times a
+  // second at most (a camera in flight passes a rack in a frame or two), and written to the instances only when the
+  // choice has changed ----
   const at = new THREE.Vector3(Infinity, 0, 0), looked = new THREE.Vector3(), look = new THREE.Vector3(), order = racks.map((_, i) => i), dist = new Float32Array(racks.length);
   const placed = racks.map(place), carries = new Uint8Array(racks.length), carried = new Uint8Array(racks.length).fill(2);
-  const REPICK_MS = 120;
-  let seen = false, pickedAt = -Infinity;
+  const frustum = new THREE.Frustum(), clip = new THREE.Matrix4(), box = new THREE.Box3();
+  const REPICK_MS = 120, OUTSIDE = 1e3, HIDDEN = 1e6;
+  // the view's own camera, known once it has drawn the strands (the watch below is given its position, not the camera)
+  let eye = null, framed = false, pickedAt = -Infinity;
   const watcher = strands[0], before = watcher.onBeforeRender;
-  watcher.onBeforeRender = (renderer, s, camera, ...rest) => { if (camera.position.y >= 0.2 && !s.overrideMaterial) { camera.getWorldDirection(look); seen = true; } before(renderer, s, camera, ...rest); };
-  const FRONT_Z = RACK_FRONT.face, EYE = 1.3;
+  watcher.onBeforeRender = (renderer, s, camera, ...rest) => { if (camera.position.y >= 0.2 && !s.overrideMaterial) eye = camera; before(renderer, s, camera, ...rest); };
+  const FRONT_Z = RACK_FRONT.face, EYE = 1.3, HALF_W = RACK_FRONT.halfWidth, TOP = FIBER_DRESS.frame.y1, FOOT = FIBER_DRESS.card.y0;   // a front's middle height, and the box its dressing fits in
+  const sees = p => eye?.position === p;                     // this render is the view camera's: its matrices are current
   function pick(p) {
-    const lx = look.x, lz = look.z, flat = Math.hypot(lx, lz);
+    framed = sees(p);
+    if (framed) frustum.setFromProjectionMatrix(clip.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse), eye.coordinateSystem, eye.reversedDepth);
     for (let i = 0; i < racks.length; i++) {
-      const k = racks[i], dx = k.x - p.x, dz = k.z + k.f * FRONT_Z - p.z, d = Math.hypot(dx, dz, (EYE - p.y) * 0.5);
-      // a front the camera is behind, or one behind the viewer and more than a step away, is last in line
-      const hidden = (p.z - (k.z + k.f * FRONT_Z)) * k.f < 0.02 || (seen && flat > 0.2 && d > 1.6 && (dx * lx + dz * lz) / flat < -0.25 * d);
-      dist[i] = hidden ? 1e6 + d : d;
+      const k = racks[i], fz = k.z + k.f * FRONT_Z, d = Math.hypot(k.x - p.x, fz - p.z, (EYE - p.y) * 0.5);
+      // a front the camera is behind is never dressed in strands; one outside the frame (by more than a turn's width)
+      // comes after every front in it
+      if ((p.z - fz) * k.f < 0.02) { dist[i] = HIDDEN + d; continue; }
+      dist[i] = d;
+      if (framed) {
+        const m = 0.1 + 0.07 * d;               // a turn's width at that distance: the choice is made again every few degrees
+        box.min.set(k.x - HALF_W - m, FOOT, fz - 0.1 - m); box.max.set(k.x + HALF_W + m, TOP, fz + 0.1 + m);
+        if (!frustum.intersectsBox(box)) dist[i] = OUTSIDE + d;
+      }
     }
     order.sort((a, b) => dist[a] - dist[b]);
     at.copy(p); looked.copy(look);
     let same = true;
-    for (let rank = 0; rank < order.length; rank++) { const i = order[rank], c = rank < most && dist[i] < 1e6 ? 1 : 0; carries[i] = c; if (c !== carried[i]) same = false; }
+    for (let rank = 0; rank < order.length; rank++) { const i = order[rank], c = rank < most && dist[i] < HIDDEN ? 1 : 0; carries[i] = c; if (c !== carried[i]) same = false; }
     if (same) return;
     carried.set(carries);
     const n = strands.map(() => 0); let far = 0;
@@ -168,9 +180,13 @@ export function addRackFibers(ctx) {
   }
   viewWatch.push(v => {
     if (!near.visible || !v.p) return;
-    if (v.p.distanceToSquared(at) <= 0.0625 && looked.dot(look) >= 0.99) return;
+    const known = sees(v.p);
+    if (known) eye.getWorldDirection(look);
+    // the first pick is made before the camera is known (nothing here has been drawn yet): made again as soon as it is
+    const again = known && !framed;
+    if (!again && v.p.distanceToSquared(at) <= 0.0625 && looked.dot(look) >= 0.998) return;
     const now = performance.now();
-    if (now - pickedAt < REPICK_MS) return;
+    if (!again && now - pickedAt < REPICK_MS) return;
     pickedAt = now; pick(v.p);
   });
   scene.userData.rackFibers = { set: FIBER_SET[model.accel.id], perRack, most, variants: FIBER_VARIANTS, image: !!cards, representative: true };
