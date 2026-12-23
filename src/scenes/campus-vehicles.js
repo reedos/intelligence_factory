@@ -26,25 +26,88 @@ export const VEHICLE_LOD = { near: 34, mid: 240, truck: 300, margin: .08, step: 
 
 // One material for every finish: colour, roughness, metalness, clear coat and lamp glow come from the vertices
 // (campus-blender-vehicles.js), the paint colour and whether the lamps are lit from the instance (aPaint: rgb, lit).
+// Two things make it read as a car and not as a painted shape:
+//   the body mirrors the ground  the reflections are the sky's alone, so a door's lower half would shine like its upper
+//                                half. Where the reflected ray goes down it meets paving, and the reflection is dark.
+//   the windows show a cabin     each pane works out where the line of sight leaves the cabin: past the seats and out
+//                                through another window it shows the sky beyond, dimmed twice by the tint, else a dark
+//                                room with seat backs and headrests in it. No glass is transparent and nothing is added
+//                                to the scene: no sorting, no draw.
+const PANE = /* glsl */`
+float seat(vec3 p, vec3 d, vec3 c, vec3 r) {            // how much of a padded block of half size r lies on the line of sight
+  vec3 a = (c - r * sign(d) - p) / (abs(d) + 1e-5) * sign(d), b = (c + r * sign(d) - p) / (abs(d) + 1e-5) * sign(d);
+  float near = max(max(a.x, a.y), max(a.z, 0.0)), away = min(b.x, min(b.y, b.z));
+  return smoothstep(0.0, 0.05, away - near);
+}
+// The reflections come from the stage's stock dusk, amber all round the horizon; this campus's sky is mauve there.
+vec3 dusk(vec3 c) { return mix(c, dot(c, vec3(0.3, 0.6, 0.1)) * vec3(1.06, 0.93, 1.10), 0.72); }
+vec3 cabinView(vec3 p, vec3 d, vec3 box, float lining, out float open) {
+  vec3 lo = vec3(box.x, box.z - 0.55, -0.70), hi = vec3(box.y, lining, 0.70);
+  p = clamp(p, lo + 0.01, hi - 0.01);
+  vec3 far = (mix(lo, hi, step(0.0, d)) - p) / (abs(d) + 1e-5) * mix(vec3(-1.0), vec3(1.0), step(0.0, d));
+  float t = min(far.x, min(far.y, far.z)); vec3 q = p + d * t;
+  float side = smoothstep(box.z + 0.02, box.z + 0.06, q.y) * (1.0 - smoothstep(lining - 0.10, lining - 0.05, q.y));
+  float len = box.y - box.x, along = (q.x - box.x) / len;
+  // the far side's windows narrow toward both ends and have a pillar between them
+  if (far.z <= far.x) side *= smoothstep(0.03, 0.07, along - 0.25 * (q.y - box.z)) * (1.0 - smoothstep(0.90, 0.95, along + 0.9 * (q.y - box.z))) * smoothstep(0.018, 0.034, abs(along - 0.46));
+  open = far.y <= t ? 0.0 : side;
+  float s = 0.0;
+  for (int row = 0; row < 2; row++) for (int hand = 0; hand < 2; hand++) {
+    vec3 at = vec3(box.x + len * (row == 0 ? 0.47 : 0.13), box.z, hand == 0 ? 0.37 : -0.37);
+    s = max(s, max(seat(p, d, at + vec3(-0.03, 0.15, 0.0), vec3(0.045, 0.07, 0.12)), seat(p, d, at + vec3(0.02, -0.24, 0.0), vec3(0.07, 0.29, 0.23))));
+  }
+  open *= 1.0 - s;
+  return mix(vec3(0.006, 0.007, 0.009), vec3(0.020, 0.021, 0.025), s * clamp(1.0 - 0.6 * (box.z - q.y), 0.3, 1.0));
+}`;
 export function vehicleMaterial() {
-  const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: .4 });
+  const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: .16 });
   m.name = 'Campus vehicle finishes';
   m.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <color_pars_vertex>', '#include <color_pars_vertex>\nattribute vec4 aFinish;\nattribute vec3 aGlow;\nattribute vec4 aPaint;\nvarying vec4 vFinish;\nvarying vec3 vGlow;')
-      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= mix(vec3(1.0), aPaint.rgb, aFinish.z);\nvFinish = aFinish;\nvGlow = aGlow * aPaint.w;');
+      .replace('#include <color_pars_vertex>', '#include <color_pars_vertex>\nattribute vec4 aFinish;\nattribute vec3 aGlow;\nattribute vec4 aPaint;\nvarying vec4 vFinish;\nvarying vec3 vGlow;\nvarying vec3 vOwn;\nvarying vec3 vSight;')
+      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= mix(vec3(1.0), aPaint.rgb, aFinish.z);\nvFinish = aFinish;\nvGlow = aFinish.w > 1.5 ? aGlow : aGlow * aPaint.w;')
+      // the line of sight in the vehicle's own axes (an instance is only turned and moved)
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvOwn = position;\nmat4 own = modelMatrix * instanceMatrix;\nvSight = (vec4((own * vec4(position, 1.0)).xyz - cameraPosition, 0.0) * own).xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', 'varying vec4 vFinish;\nvarying vec3 vGlow;\nvoid main() {')
-      .replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vGlow;')
+      .replace('void main() {', `varying vec4 vFinish;\nvarying vec3 vGlow;\nvarying vec3 vOwn;\nvarying vec3 vSight;\n${PANE}\nvoid main() {`)
+      .replace('vec3 totalEmissiveRadiance = emissive;', 'bool pane = vFinish.w > 1.5;\nvec3 totalEmissiveRadiance = pane ? vec3(0.0) : vGlow;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.x;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;')
-      .replace('#include <lights_physical_fragment>', THREE.ShaderChunk.lights_physical_fragment.replace('material.clearcoat = clearcoat;', 'material.clearcoat = clearcoat * vFinish.w;'))
+      .replace('#include <lights_physical_fragment>', THREE.ShaderChunk.lights_physical_fragment.replace('material.clearcoat = clearcoat;', 'material.clearcoat = pane ? 0.0 : clearcoat * vFinish.w;'))
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+        #ifdef USE_ENVMAP
+        radiance = dusk(radiance); iblIrradiance = dusk(iblIrradiance);
+        #ifdef USE_CLEARCOAT
+        clearcoatRadiance = dusk(clearcoatRadiance);
+        #endif
+        #endif`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        {
+          vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), away = reflect(-geometryViewDir, normal);
+          float shut = smoothstep(0.05, 0.75, vOwn.y);                                      // near the paving, and turned to it, less of the sky is seen
+          float lookUp = dot(normal, up);
+          reflectedLight.indirectDiffuse *= mix(mix(0.38, 1.0, shut), 1.0, smoothstep(0.2, 0.9, lookUp));
+          float ground = mix(0.2, 1.0, smoothstep(-0.16, 0.10, dot(away, up)));
+          reflectedLight.indirectSpecular *= ground;
+          #ifdef USE_CLEARCOAT
+          clearcoatSpecularIndirect *= ground;
+          #endif
+          if (pane) {
+            float open; vec3 sight = normalize(vSight), inside = cabinView(vOwn, sight, vGlow, vFinish.w - 2.0, open);
+            #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )
+            vec3 beyond = dusk(textureCubeUV(envMap, envMapRotation * inverseTransformDirection(-geometryViewDir, viewMatrix), 0.4).rgb) * envMapIntensity * mix(0.35, 1.0, smoothstep(-0.12, 0.06, sight.y));
+            #else
+            vec3 beyond = vec3(0.06, 0.06, 0.08);
+            #endif
+            totalEmissiveRadiance += mix(inside, beyond * vec3(0.26, 0.28, 0.29), open);
+          }
+        }`)
       // the low sun's glint on paint and glass stays under the bloom's threshold (stage look: 1.4); only a lit lamp blooms
       .replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight - totalEmissiveRadiance, vec3(1.1)) + totalEmissiveRadiance;\n#include <opaque_fragment>');
-    for (const mark of ['aGlow * aPaint.w', '= vGlow;', 'vFinish.x;', 'vFinish.y;', 'clearcoat * vFinish.w;', 'vec3(1.1)) + totalEmissiveRadiance'])
+    for (const mark of ['aGlow * aPaint.w', 'vec3(0.0) : vGlow;', 'vSight = (vec4', 'vFinish.x;', 'vFinish.y;', 'clearcoat * vFinish.w;', 'cabinView(vOwn', 'radiance = dusk(radiance)', 'vec3(1.1)) + totalEmissiveRadiance'])
       if (!(shader.vertexShader + shader.fragmentShader).includes(mark)) throw new Error('campus vehicles: shader hooks moved');
   };
-  m.customProgramCacheKey = () => 'ifx-campus-vehicles-v2';
+  m.customProgramCacheKey = () => 'ifx-campus-vehicles-v3';
   return m;
 }
 

@@ -34,8 +34,12 @@ FINISH = {
     'tyre':   ('Vehicle tyre', (.012, .013, .015), 0, .85, 0),
     'alloy':  ('Vehicle alloy wheel', (.55, .57, .6), .9, .3, 0),
     'dark':   ('Vehicle underbody', (.008, .009, .01), 0, .9, 0),
-    'head':   ('Vehicle headlamp lens', (.62, .65, .7), .9, .1, 0),
-    'tail':   ('Vehicle tail lamp lens', (.35, .02, .02), .2, .2, 0),
+    'mirror': ('Vehicle mirror glass', (.1, .11, .13), .9, .1, 0),
+    'lens':   ('Vehicle headlamp cover', (.09, .1, .12), .9, .15, 0),     # the clear cover, over a dark housing
+    'head':   ('Vehicle headlamp unit', (.62, .65, .7), .9, .1, 0),       # what is lit behind it: small, so it glares as a lamp does
+    'tail':   ('Vehicle tail lamp lens', (.2, .012, .012), .2, .2, 0),
+    'brake':  ('Vehicle tail lamp unit', (.4, .03, .03), .2, .2, 0),
+    'disc':   ('Vehicle brake disc', (.3, .3, .31), .8, .4, 0),
     'amber':  ('Vehicle amber marker', (.6, .3, .03), .1, .3, 0),
     'plate':  ('Vehicle blank plate', (.6, .6, .58), 0, .5, 0),
     'bright': ('Vehicle bright trim', (.6, .62, .65), .9, .2, 0),
@@ -207,14 +211,17 @@ def car_wheel(A, c, R, w, rr, lod, spokes=5):
     A.lathe('tyre', [(0, -h), (R - .04, -h), (R - .012, -h + .02), (R, -h + .045), (R, h - .045), (R - .012, h - .02), (R - .04, h), (rr + .02, h - .002), (rr, h - .014)], c, n)
     A.lathe('alloy', [(rr, h - .014), (rr - .012, h - .008), (rr - .022, h - .02), (rr - .03, h - .10)], c, n)
     A.lathe('dark', [(rr - .03, h - .10), (0, h - .10)], c, n)
-    A.lathe('alloy', [(.062, h - .10), (.062, h - .058), (.048, h - .042), (0, h - .042)], c, 12)
-    for k in range(spokes):
-        a = 2 * math.pi * (k + .25) / spokes; ca, sa = math.cos(a), math.sin(a)
-        at = lambda r, s, d: (c[0] + r * ca - s * sa, c[1] + r * sa + s * ca, c[2] + d)
-        r0, r1, w0, w1, d0, d1, t = .05, rr - .024, .03, .045, h - .05, h - .024, .034
-        A.poly('alloy', [at(r0, -w0, d0), at(r1, -w1, d1), at(r1, w1, d1), at(r0, w0, d0)], (0, 0, 1))
-        for s in (-1, 1):
-            A.poly('alloy', [at(r0, s * w0, d0), at(r1, s * w1, d1), at(r1, s * w1, d1 - t), at(r0, s * w0, d0 - t)], (-s * sa, s * ca, 0))
+    A.lathe('disc', [(rr - .055, h - .098), (rr - .06, h - .092), (.085, h - .092), (.08, h - .098)], c, n)      # brake disc behind the spokes
+    A.lathe('alloy', [(.058, h - .10), (.058, h - .052), (.046, h - .04), (.03, h - .046), (0, h - .046)], c, 12)
+    for k in range(spokes):                                                                                   # each spoke is a pair, spread at the rim
+        for side in (-1, 1):
+            a = 2 * math.pi * (k + .25) / spokes; ca, sa = math.cos(a), math.sin(a)
+            at = lambda r, s, d: (c[0] + r * ca - s * sa, c[1] + r * sa + s * ca, c[2] + d)
+            r0, r1, d0, d1, t = .046, rr - .022, h - .05, h - .022, .03
+            spread = .24 * 5 / spokes; s0, s1 = side * .017, side * r1 * spread; w0, w1 = .014, .017
+            A.poly('alloy', [at(r0, s0 - w0, d0), at(r1, s1 - w1, d1), at(r1, s1 + w1, d1), at(r0, s0 + w0, d0)], (0, 0, 1))
+            for q in (-1, 1):
+                A.poly('alloy', [at(r0, s0 + q * w0, d0), at(r1, s1 + q * w1, d1), at(r1, s1 + q * w1, d1 - t), at(r0, s0 + q * w0, d0 - t)], (-q * sa, q * ca, 0))
 
 # ---------- a car ----------
 class Car:
@@ -231,6 +238,14 @@ class Car:
     def width(self, x):
         sp = self.sp
         return sp.W - (sp.W - sp.wn) * tipdrop(self.nose - x, sp.an, 2.4) - (sp.W - sp.wt) * tipdrop(x - self.tail, sp.at, 2.4)
+    def crease(self, x, t):
+        """the body side is not a plain bulge: a crease under the door handles, a hollow below it, a ledge at the sill"""
+        keys = [(0, 0), (.24, .016), (.48, -.006), (.72, -.008), (.86, .012), (1, 0)]
+        fade = min(1, min(abs(x - xw) for xw in (self.sp.xf, self.sp.xr)) / self.sp.Ra / 1.35) ** 2
+        fade *= smooth(0, .35, self.nose - x) * smooth(0, .25, x - self.tail)
+        for (a, p), (b, q) in zip(keys, keys[1:]):
+            if t <= b: return lerp(p, q, (t - a) / (b - a)) * fade * self.sp.sculpt
+        return 0
     def frame(self, x):
         k = round(x * 1e5)
         if k in self.cache: return self.cache[k]
@@ -261,7 +276,7 @@ class Car:
         elif b == 1: y, z = bez(f.P1, (f.P1[0], f.P2[1]), f.P2, t)
         elif b == 2: y, z = lerp(f.P2[0], f.P3[0], t), lerp(f.P2[1], f.P3[1], t)
         elif b == 3: y, z = bez(f.P3, (f.P3[0] - .004, f.P4[1] - .004), f.P4, t)
-        elif b == 4: y, z = lerp(f.P4[0], f.P5[0], t), lerp(f.P4[1], f.P5[1], t) + sp.bulge * math.sin(math.pi * t)
+        elif b == 4: y, z = lerp(f.P4[0], f.P5[0], t), lerp(f.P4[1], f.P5[1], t) + sp.bulge * math.sin(math.pi * t) + self.crease(x, t)
         elif b == 5: y, z = bez(f.P5, (f.P6[0] + .01, f.P5[1]), f.P6, t)
         else: y, z = f.P6[0], f.P6[1] * (1 - t)
         return (x, y, z)
@@ -269,21 +284,38 @@ class Car:
         e = 2e-3; x0 = max(self.tail, x - e); x1 = min(self.nose, x + e); v0 = max(0, v - .02); v1 = min(7, v + .02)
         return norm(cross(sub(self.sec(x, v1), self.sec(x, v0)), sub(self.sec(x1, v), self.sec(x0, v))))
     def patch(self, A, key, x0, x1, v0, v1, nx, nv, off):
-        """a piece of the skin lifted off it by `off`: a lamp, a shut line, a handle"""
-        P = []
+        """a piece of the skin lifted off it by `off`: a lamp, a shut line, a handle. nv 0: a row at every row of the skin"""
+        P = []; rows = [lerp(v0, v1, j / nv) for j in range(nv + 1)] if nv else [v0] + [v for v in self.ring() if v0 + .02 < v < v1 - .02] + [v1]
         for i in range(nx + 1):
             x = lerp(x0, x1, i / nx); row = []
+            for v in rows:
+                row.append(add(self.sec(x, v), mul(self.normal(x, v), off)))
+            P.append(row)
+        A.grid(P, key)
+    def at_y(self, x, y):
+        """the ring position on the flank whose height is y"""
+        lo, hi = 1.0, 5.9
+        for _ in range(30):
+            m = (lo + hi) / 2
+            if self.sec(x, m)[1] > y: lo = m
+            else: hi = m
+        return (lo + hi) / 2
+    def tips(self): return [0, .025, .1, .3] if self.lod else [0, .004, .012, .026, .046, .072, .105, .15, .21, .29, .39, .5, .62]
+    def band(self, A, key, end, reach, low, high, nv, off):
+        """a piece of the flank from the very end of the car, `reach` long, between two heights, each a pair (at the end, at
+        the reach). It has a column wherever the skin has a section, so it lies on the skin all the way round the corner."""
+        P = []; ds = [d for d in self.tips() if d < reach - .01] + [reach]
+        for d in (ds[::-1] if end > 0 else ds):
+            t = d / reach; x = self.nose - d if end > 0 else self.tail + d; row = []
             for j in range(nv + 1):
-                v = lerp(v0, v1, j / nv); row.append(add(self.sec(x, v), mul(self.normal(x, v), off)))
+                v = self.at_y(x, lerp(lerp(*high, t), lerp(*low, t), j / nv)); row.append(add(self.sec(x, v), mul(self.normal(x, v), off)))
             P.append(row)
         A.grid(P, key)
     def finish(self, x, v):
         sp = self.sp
         if v >= 6: return 'dark'
         if v >= 5: return 'trim' if sp.cladding or self.frame(x).inarch else 'paint'
-        if self.lod and 3 <= v < 4.2:                       # level 1: the corner lamps are cells of the skin
-            if x > self.nose - sp.headlamp[0]: return 'head'
-            if x < self.tail + sp.taillamp[0]: return 'tail'
+        if v > 4 and any(abs(abs(x - xw) - sp.Ra) < .0045 for xw in (sp.xf, sp.xr)): return 'trim'      # the step where an arch meets the sill faces along the car
         if v >= 4: return 'trim' if sp.cladding and v > 4.72 else 'paint'
         cabin = sp.xC < x < sp.xA
         if v >= 3: return 'trim' if cabin and v < 3.4 and not self.lod else 'paint'
@@ -297,14 +329,13 @@ class Car:
         return 'paint'
     def stations(self):
         sp = self.sp; lod = self.lod; xs = set()
-        tips = [0, .004, .012, .026, .046, .072, .105, .15, .21, .29, .39, .5, .62] if not lod else [0, .025, .1, .3]
+        tips = self.tips()
         for d in tips:
             if d <= max(sp.an, sp.dan) + .08: xs.add(self.nose - d)
             if d <= max(sp.at, sp.dat) + .08: xs.add(self.tail + d)
         if lod: xs.update(k[0] for k in sp.top)
         else:
             for line in (self.top, self.belt, self.rocker): xs.update(line.breaks(3))
-        xs.update((self.nose - sp.headlamp[0], self.tail + sp.taillamp[0]))
         n = 5 if lod else 16
         for xw in (sp.xf, sp.xr):
             xs.update(xw + sp.Ra * math.cos(math.pi * k / n) for k in range(n + 1)); xs.update((xw - sp.Ra - .004, xw + sp.Ra + .004))
@@ -323,7 +354,7 @@ class Car:
     def ring(self):
         sp = self.sp
         if self.lod: v = [0, .5, .92, 1, 2, 3, 4, 4.2, 5, 6, 7]
-        else: v = [0, .2, .4, .6, .78, .92, 1, 1.33, 1.67, 2, 2.5, 3, 3.4, 4, 4.24, 4.48, 4.72, 5, 5.5, 6, 7]
+        else: v = [0, .2, .4, .6, .78, .92, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.4, 4, 4.12, 4.24, 4.36, 4.48, 4.72, 4.86, 5, 5.5, 6, 7]
         if sp.cladding and self.lod: v.append(4.72)
         if sp.bed: v = [t for t in v if not (sp.bed[2] - .12 < t < 1)] + [sp.bed[2], sp.bed[2] + .02]
         return sorted(set(v))
@@ -331,76 +362,141 @@ class Car:
         xs = self.stations(); vs = self.ring()
         P = [[self.sec(x, v) for v in vs] for x in xs]
         A.grid(P, lambda i, j: self.finish((xs[i] + xs[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2))
-        A.poly('paint', [self.sec(self.nose, v) for v in vs], (1, 0, 0))
-        A.poly('paint', [self.sec(self.tail, v) for v in vs], (-1, 0, 0))
+        self.front, self.back = Face(self, 1), Face(self, -1)
+        for face in (self.front, self.back): face.body(A, vs, self.lod)
         return xs, vs
+
+class Face:
+    """the nose or the tail: a panel stretched over the end of the skin, a little domed, so it is never a flat cut.
+    Its points are (height, distance from the centre line)."""
+    def __init__(self, car, end):
+        self.car, self.end = car, end; self.x = car.nose if end > 0 else car.tail; self.dome = car.sp.dome[0 if end > 0 else 1]
+        ring = [car.sec(self.x, 1 + 5 * k / 100) for k in range(101)]; self.edge = [(p[1], p[2]) for p in ring]
+        self.y1, self.y0 = car.sec(self.x, 0)[1], ring[-1][1]
+    def half(self, y):
+        E = self.edge
+        if y >= E[0][0]: return E[0][1]
+        for (a, za), (b, zb) in zip(E, E[1:]):
+            if b <= y <= a: return za if a - b < 1e-9 else lerp(za, zb, (a - y) / (a - b))
+        return E[-1][1]
+    def pt(self, y, z, off=0):
+        s = min(1, z / max(1e-6, self.half(y))); u = max(-1, min(1, 2 * (y - self.y0) / (self.y1 - self.y0) - 1))
+        return (self.x + self.end * (self.dome * (1 - s * s) * (1 - abs(u) ** 2.6) + off), y, z)
+    def body(self, A, vs, lod):
+        shares = [1, .5, 0] if lod else [1, .93, .82, .66, .45, .22, 0]
+        rows = [[self.pt(self.car.sec(self.x, v)[1], self.car.sec(self.x, v)[2] * s) for v in vs] for s in shares]
+        for r, v in enumerate(vs): rows[0][r] = self.car.sec(self.x, v)          # the skin's own last points: no gap
+        A.grid(rows, lambda i, j: 'trim' if vs[j] >= 5 or (self.car.sp.valance and vs[j] >= 4.72) else 'paint', flip=self.end < 0)
+    def band(self, A, key, z0, z1, low, high, nz, ny, off):
+        """a piece of the panel from z0 to z1 (z1 None: out to the edge) between two heights, each a pair (at z0, at z1)"""
+        P = []
+        for i in range(nz + 1):
+            t = i / nz; row = []
+            for j in range(ny + 1):
+                y = lerp(lerp(*high, t), lerp(*low, t), j / ny); z = lerp(z0, self.half(y) if z1 is None else z1, t); row.append(self.pt(y, z, off))
+            P.append(row)
+        A.grid(P, key, flip=self.end > 0)
+
+def lamp(A, C, end, spec, lod):
+    """one corner's lamp: a dark housing, its cover, and the units inside. spec: z0 where it starts on the face, reach along
+    the flank, and three pairs of heights (low, high) at the start, the corner and the far end."""
+    F = C.front if end > 0 else C.back; n = end
+    z0, reach, a, b, c = spec
+    cover, unit = ('lens', 'head') if end > 0 else ('tail', 'brake')
+    def both(key, f0, f1, off, grow=0, nz=6, start=0, stop=1):
+        """a strip of the lamp between fractions f0 (bottom) and f1 (top) of its height, over the face and round the flank"""
+        at = lambda p, f: lerp(p[0], p[1], f) + grow * (1 if f > .5 else -1); r = reach * stop + grow
+        zs = lerp(z0 - grow, F.half(sum(b) / 2), start); nv = 1 if lod else 2
+        F.band(A, key, zs, None, (lerp(at(a, f0), at(b, f0), start), at(b, f0)), (lerp(at(a, f1), at(b, f1), start), at(b, f1)), nz, nv, off)
+        C.band(A, key, end, r, (at(b, f0), lerp(at(b, f0), at(c, f0), stop)), (at(b, f1), lerp(at(b, f1), at(c, f1), stop)), nv, off)
+    if lod: both(cover, 0, 1, .008, nz=1); both(unit, .1, .42, .014, nz=1, start=.1, stop=.6); return
+    both('trim', 0, 1, .002, .010); both(cover, 0, 1, .0045)
+    both(unit, .08, .22, .007, stop=.8)                                                   # the thin running lamp along the foot
+    if end > 0:                                                                            # two dipped-beam units on the face
+        for f in (.3, .68):
+            zc = lerp(z0, F.half(sum(b) / 2), f); yc = lerp(sum(a) / 2, sum(b) / 2, f) + (b[1] - b[0]) * .14; h = (b[1] - b[0]) * .26; w = min(.05, h * 1.5)
+            F.band(A, 'trim', zc - w - .008, zc + w + .008, (yc - h - .006,) * 2, (yc + h + .006,) * 2, 2, 1, .006)
+            F.band(A, 'head', zc - w, zc + w, (yc - h,) * 2, (yc + h,) * 2, 2, 1, .0085)
 
 def build_car(name, sp, lod):
     A = Asm(name); C = Car(sp, lod); C.body(A)
-    nose, tail = C.nose, C.tail; fn, ft = C.frame(nose), C.frame(tail)
+    nose, tail = C.nose, C.tail; F, B = C.front, C.back; pickup, saloon = sp.kind == 'pickup', sp.kind == 'saloon'
     for xw in (sp.xf, sp.xr):
         car_wheel(A, (xw, sp.R, C.width(xw) - .018 - sp.tw / 2), sp.R, sp.tw, sp.rim, lod, sp.spokes)
-    off = .012 if lod else .003
-    # ---- lamps: a strip round each corner on the skin, and a bar across the flat of the nose and the tail
-    capn = (fn.P6[0], fn.P1[0], fn.P1[1]); capt = (ft.P6[0], ft.P1[0], ft.P1[1])       # bottom, top, half width of the flat
-    hl, tl = sp.headlamp, sp.taillamp
-    if not lod:                                             # a dark housing a little larger than each lens, under it
-        C.patch(A, 'trim', nose - hl[0] - .012, nose - .04, hl[1] - .06, hl[2] + .03, 8, 3, .0015)
-        C.patch(A, 'head', nose - hl[0], nose - .05, hl[1], hl[2], 8, 3, off)
-        C.patch(A, 'trim', tail + .04, tail + tl[0] + .012, tl[1] - .06, tl[2] + .03, 8, 3, .0015)
-        C.patch(A, 'tail', tail + .05, tail + tl[0], tl[1], tl[2], 8, 3, off)
-    d = .012 if lod else .006
-    if sp.kind == 'pickup':
-        A.box('head', (nose - .002, capn[1] - .20, capn[2] - .20), (nose + d, capn[1] - .05, capn[2] - .015), 'x')
-        A.box('tail', (tail - d, capt[1] - .34, capt[2] - .13), (tail + .002, capt[1] - .05, capt[2] - .012), 'X')
+    lamp(A, C, 1, sp.headlamp, lod); lamp(A, C, -1, sp.taillamp, lod)
+    flat = lambda face, key, z0, z1, y0, y1, nz, off: face.band(A, key, z0, z1, (y0, y0), (y1, y1), nz, 1 if lod or y1 - y0 < .05 else 4, off)
+    n = 1 if lod else 5; k = 3 if lod else 1
+    # ---- the nose
+    hz = sp.headlamp[0]; ha = sp.headlamp[2]
+    if pickup:
+        flat(F, 'trim', 0, hz - .02, .74, ha[1] + .01, n, .003 * k)                                        # grille
+        if not lod:
+            for q in range(4): flat(F, 'steel', 0, hz - .04, .775 + q * .062, .795 + q * .062, n, .016)
+            flat(F, 'paint', 0, hz - .04, .875, .915, n, .02)                                               # the body-coloured bar across it
+        A.box('trim', (nose - .03, .47, 0), (nose + .085, .70, sp.wn - .03), 'z' if lod else 'zZ')          # bumper, its end cut back round the corner
+        if not lod:
+            A.grid([[(nose + .085, y, sp.wn - .03), (nose + .06, y, sp.wn + .04), (nose - .10, y, sp.wn + .085)] for y in (.47, .70)], 'trim', flip=True)
+            for y, up in ((.47, -1), (.70, 1)): A.poly('trim', [(nose - .1, y, sp.wn - .03), (nose + .085, y, sp.wn - .03), (nose + .06, y, sp.wn + .04), (nose - .1, y, sp.wn + .085)], (0, up, 0))
+            A.box('dark', (nose + .084, .52, 0), (nose + .088, .62, .42), 'xz'); A.box('lens', (nose + .084, .56, .58), (nose + .09, .62, .70), 'x')
     else:
-        A.box('head', (nose - .002, capn[1] - .115, .2), (nose + d, capn[1] - .025, capn[2] - .01), 'x')
-        if not lod:                                         # two lamp units behind the lens: a dark bezel, a bright reflector
-            for f in (.27, .73):
-                zc = lerp(.2, capn[2] - .01, f)
-                A.box('trim', (nose + d - .001, capn[1] - .103, zc - .055), (nose + d + .003, capn[1] - .037, zc + .055), 'x')
-                A.box('bright', (nose + d + .002, capn[1] - .09, zc - .034), (nose + d + .006, capn[1] - .05, zc + .034), 'x')
-        A.box('tail', (tail - d, capt[1] - .13, 0 if sp.kind == 'saloon' else .34), (tail + .002, capt[1] - .05, capt[2] - .01), 'Xz' if sp.kind == 'saloon' else 'X')
+        flat(F, 'trim', 0, hz - .02, ha[0] + .012, ha[1] - .008, n, .0035 * k)                               # the slim dark band between the lamps
+        lo = F.y0 + (.055 if saloon else .075)
+        flat(F, 'trim', 0, F.half(lo) - .16, lo, lo + (.105 if saloon else .13), n, .006 * k)               # lower intake
+        if not lod:
+            for q in range(3): flat(F, 'dark', 0, F.half(lo) - .18, lo + .018 + q * .03, lo + .028 + q * .03, n, .013)
+            flat(F, 'steel', 0, hz - .04, (ha[0] + ha[1]) / 2 - .004, (ha[0] + ha[1]) / 2 + .004, n, .0075)
+    # ---- the tail
+    tz = sp.taillamp[0]; ta = sp.taillamp[2]
+    if pickup:
+        if not lod:
+            flat(B, 'dark', 0, B.half(.9) - .115, .715, .723, n, .002)                                       # tailgate shut lines
+            flat(B, 'dark', B.half(.9) - .125, B.half(.9) - .117, .715, 1.15, 1, .002)
+            flat(B, 'trim', 0, .1, 1.02, 1.07, 1, .012); flat(B, 'brake', 0, .16, 1.125, 1.14, 1, .006)
+            A.box('plate', (tail - .116, .47, 0), (tail - .11, .57, .15), 'Xz')
+        A.box('trim', (tail - .11, .42, 0), (tail + .02, .60, B.half(.6) + .01), 'z')                         # step bumper
+    else:
+        flat(B, 'tail', 0 if saloon else .4, tz, ta[0] + (.02 if saloon else .01), ta[1] - .02, n, .003 * k)
+        if not lod:
+            if saloon: flat(B, 'brake', 0, tz + .01, ta[0] + .034, ta[0] + .044, n, .006)
+            yp = B.y0 + (.15 if saloon else .24)
+            flat(B, 'dark', 0, .29, yp - .012, yp + .125, 2, .0015); flat(B, 'plate', 0, .255, yp, yp + .112, 2, .004)       # a blank plate in its recess
+            flat(B, 'trim', 0, B.half(B.y0 + .06) - .08, B.y0 + .02, B.y0 + .1, n, .006)                     # dark valance
+            for z in (.5,): flat(B, 'brake', z - .04, z + .06, B.y0 + .055, B.y0 + .07, 1, .010)             # reflector
+    ym = C.frame(sp.xA - .05).yb
     if lod:
-        # the nose's dark intake and the mirror, as plain as they can be
-        A.box('trim', (nose - .002, capn[0] + .04, 0), (nose + .01, capn[1] - (.24 if sp.kind == 'pickup' else .11), capn[2] - (.22 if sp.kind == 'pickup' else .1)), 'xz')
-        ym = C.frame(sp.xA - .05).yb
-        A.box('paint', (sp.xA - .16, ym + .02, C.width(sp.xA) - .03), (sp.xA - .02, ym + .13, C.width(sp.xA) + .13), 'z')
+        A.box('paint', (sp.xA - .16, ym + .03, C.width(sp.xA) - .03), (sp.xA - .03, ym + .13, C.width(sp.xA) + .12), 'z')
         return A
-    # ---- the nose: intake, a blank plate
-    if sp.kind == 'pickup':
-        A.box('trim', (nose - .002, capn[0] + .16, 0), (nose + .008, capn[1] - .04, capn[2] - .22), 'xz')            # grille
-        for k in range(4): A.box('bright', (nose + .006, capn[0] + .2 + k * .075, 0), (nose + .014, capn[0] + .225 + k * .075, capn[2] - .24), 'xz')
-        A.box('trim', (nose - .01, capn[0] - .04, 0), (nose + .05, capn[0] + .12, capn[2] + .04), 'z')              # bumper
-        A.box('plate', (nose + .05, capn[0] + .0, 0), (nose + .056, capn[0] + .10, .15), 'xz')
-    else:
-        A.box('trim', (nose - .002, capn[1] - .115, 0), (nose + .005, capn[1] - .025, .2), 'xz')                     # the dark band between the lamps
-        A.box('trim', (nose - .002, capn[0] + .035, 0), (nose + .006, capn[0] + .17, capn[2] - .12), 'xz')           # lower intake
-        for k in range(3): A.box('dark', (nose + .005, capn[0] + .06 + k * .04, 0), (nose + .009, capn[0] + .072 + k * .04, capn[2] - .14), 'xz')
-    # ---- the tail: a blank plate in its recess, a dark valance
-    if sp.kind == 'pickup':
-        A.box('trim', (tail - .1, capt[0] - .1, 0), (tail + .01, capt[0] + .045, capt[2] + .03), 'z')                 # step bumper
-        A.box('plate', (tail - .106, capt[0] - .07, 0), (tail - .1, capt[0] + .03, .15), 'Xz')
-        A.box('dark', (tail - .004, capt[0] + .08, capt[2] - .16), (tail + .002, capt[1] - .03, capt[2] - .152), 'X')  # tailgate shut line
-        A.box('dark', (tail - .004, capt[0] + .08, 0), (tail + .002, capt[0] + .088, capt[2] - .152), 'Xz')
-        A.box('trim', (tail - .012, capt[1] - .16, 0), (tail + .002, capt[1] - .11, .09), 'Xz')                        # handle
-    else:
-        A.box('plate', (tail - .006, capt[0] + .16, 0), (tail + .002, capt[0] + .27, .26), 'Xz')
-        A.box('trim', (tail - .006, capt[0] + .02, 0), (tail + .002, capt[0] + .11, capt[2] - .1), 'Xz')
-    # ---- shut lines (level 0): the doors, the bonnet and the boot lid
-    for xd in sp.doors: C.patch(A, 'dark', xd - .004, xd + .004, 3.44, 5.7, 1, 10, .0018)
+    # ---- shut lines: the doors, the bonnet and the boot lid; a handle behind each door's leading edge, proud of a dark cup
+    for xd in sp.doors: C.patch(A, 'dark', xd - .004, xd + .004, 3.44, 5.7, 1, 0, .002)
     C.patch(A, 'dark', sp.xcowl + .04, nose - .2, 1.44, 1.56, 10, 1, .0018)
-    if sp.kind == 'saloon': C.patch(A, 'dark', tail + .13, sp.xdeck - .03, 1.44, 1.56, 6, 1, .0018)
-    for xd in sp.doors[1:]:                                                  # a handle on each door, just behind its leading shut line
-        C.patch(A, 'trim', xd + .07, xd + .25, 4.05, 4.13, 3, 1, .011)
+    if saloon: C.patch(A, 'dark', tail + .13, sp.xdeck - .03, 1.44, 1.56, 6, 1, .0018)
+    if sp.kind == 'suv': flat(B, 'dark', 0, B.half(.75) - .05, B.y0 + .19, B.y0 + .197, n, .002)
+    for xd in sp.doors[1:]:
+        C.patch(A, 'dark', xd + .065, xd + .225, 4.13, 4.18, 3, 1, .003); C.patch(A, 'paint', xd + .06, xd + .23, 4.08, 4.13, 4, 1, .014)
+    xq = (sp.xr + sp.Ra + .02) if pickup else sp.xr + .02                                                     # charge flap over the rear wheel, amber side marker at the nose
+    if not pickup:
+        for v0, v1, x0, x1 in ((3.55, 3.57, xq - .09, xq + .09), (4.2, 4.23, xq - .09, xq + .09), (3.55, 4.23, xq - .09, xq - .085), (3.55, 4.23, xq + .085, xq + .09)): C.patch(A, 'dark', x0, x1, v0, v1, 1, 2, .0018)
     # ---- mirror: a pod on a short arm at the foot of the windscreen pillar
-    xm = sp.xA - .09; fm = C.frame(xm); zm = fm.ws
-    A.blob('paint', (xm, fm.yb + .085, zm + .1), (.075, .062, .1), 10, 6)
-    A.box('glass', (xm - .078, fm.yb + .04, zm + .03), (xm - .07, fm.yb + .13, zm + .17), 'X')
-    A.bar('trim', (xm, fm.yb + .05, zm - .06), (xm, fm.yb + .06, zm + .05), .06, .035, 'ab')
+    xm = sp.xA - .11; fm = C.frame(xm); zm = fm.ws; big = 1.25 if pickup else 1
+    A.blob('paint', (xm, fm.yb + .095 * big, zm + .1), (.07, .062 * big, .105), 12, 8)
+    A.box('trim', (xm - .05, fm.yb + .045 * big, zm + .022), (xm - .03, fm.yb + .142 * big, zm + .182), 'X')
+    A.box('mirror', (xm - .054, fm.yb + .054 * big, zm + .032), (xm - .05, fm.yb + .134 * big, zm + .172), 'X')
+    A.bar('trim', (xm, fm.yb + .045, zm - .06), (xm - .01, fm.yb + .055, zm + .05), .07, .035, 'ab')
+    A.box('amber', (xm + .055, fm.yb + .085 * big, zm + .1), (xm + .066, fm.yb + .097 * big, zm + .175), 'x')
+    # ---- wipers parked at the foot of the windscreen, and what stands on the roof
+    lift = lambda x, v, o: add(C.sec(x, v), mul(C.normal(x, v), o))
+    for v0, v1 in ((.04, .5), (.52, .88)):
+        A.bar('trim', lift(sp.xcowl - .02, v0, .014), lift(sp.xcowl - .055, v1, .014), .018, .014)
+        A.bar('trim', lift(sp.xcowl + .03, (v0 + v1) / 2 + .1, .012), lift(sp.xcowl - .037, (v0 + v1) / 2, .022), .014, .012)
+    if not pickup:
+        xk = sp.xrh + .16; A.poly('trim', [(xk - .1, C.frame(xk - .1).yt - .002, .028), (xk + .1, C.frame(xk + .1).yt - .002, .012), (xk - .07, C.frame(xk).yt + .035, .004)], (0, .2, 1))
+        A.poly('trim', [(xk - .1, C.frame(xk - .1).yt - .002, 0), (xk - .1, C.frame(xk - .1).yt - .002, .028), (xk - .07, C.frame(xk).yt + .035, .004), (xk - .07, C.frame(xk).yt + .035, 0)], (-1, 0, 0))
+    else: C.patch(A, 'brake', -.262, -.25, 0, .16, 1, 2, .006)
     if sp.kind == 'suv':
         A.bar('trim', (sp.xrh + .25, C.frame(sp.xrh + .25).yt - .012, .56), (sp.xfh - .2, C.frame(sp.xfh - .2).yt - .012, .56), .035, .03)   # roof rail
         for xk in (sp.xrh + .3, -.7, sp.xfh - .25): A.box('trim', (xk - .04, C.frame(xk).yt - .05, .545), (xk + .04, C.frame(xk).yt - .02, .575))
+        A.box('paint', (sp.xrh - .09, C.frame(sp.xrh).yt - .02, 0), (sp.xrh + .06, C.frame(sp.xrh).yt + .008, .58), 'z')                   # the spoiler over the rear glass
+        A.box('brake', (sp.xrh - .094, C.frame(sp.xrh).yt - .012, 0), (sp.xrh - .088, C.frame(sp.xrh).yt + .0, .16), 'Xz')
     return A
 
 SALOON = NS(kind='saloon', W=.92, wn=.62, an=.6, wt=.68, at=.5, dn=.12, dan=.11, dt=.13, dat=.10,
@@ -409,21 +505,24 @@ SALOON = NS(kind='saloon', W=.92, wn=.62, an=.6, wt=.68, at=.5, dn=.12, dan=.11,
     rocker=[(-2.33, .38), (-2.19, .24, .08), (-1.85, .17, .1), (1.9, .17, .1), (2.20, .21, .06), (2.33, .30)],
     xf=1.42, xr=-1.33, R=.335, tw=.225, rim=.225, Ra=.395, spokes=5, rail=.05, crown=.03, tumble=.5, inset=.07, bulge=.012,
     xA=1.12, xC=-1.02, xcowl=1.20, xfh=.40, xrh=-.78, xdeck=-1.62, pillars=[.02], pillar=.045, doors=[1.03, .02, -.98],
-    headlamp=(.36, 3.0, 4.15), taillamp=(.32, 3.0, 4.2), cladding=False, bed=None)
+    headlamp=(.27, .46, (.545, .605), (.525, .612), (.71, .765)), taillamp=(.30, .34, (.66, .755), (.655, .765), (.77, .85)), cladding=False, bed=None,
+    dome=(.07, .035), sculpt=1, valance=False)
 SUV = NS(kind='suv', W=.93, wn=.64, an=.55, wt=.74, at=.35, dn=.13, dan=.12, dt=.10, dat=.06,
     top=[(-2.25, .95), (-2.14, 1.10, .04), (-1.74, 1.60, .08), (-.6, 1.66, .6), (.30, 1.615, .2), (1.14, 1.085, .08), (1.7, 1.03, .3), (2.25, .90)],
     belt=[(-2.25, .98), (-1.9, 1.08, .15), (-.6, 1.07, .2), (1.14, 1.03, .2), (1.8, .95, .2), (2.25, .84)],
     rocker=[(-2.25, .42), (-2.12, .30, .06), (-1.8, .21, .1), (1.85, .21, .1), (2.12, .26, .06), (2.25, .36)],
     xf=1.38, xr=-1.30, R=.36, tw=.235, rim=.235, Ra=.43, spokes=5, rail=.05, crown=.03, tumble=.42, inset=.07, bulge=.012,
     xA=1.06, xC=-1.62, xcowl=1.14, xfh=.30, xrh=-1.74, xdeck=-2.14, pillars=[-.05, -.98], pillar=.045, doors=[.97, -.05, -.95],
-    headlamp=(.34, 3.0, 4.12), taillamp=(.26, 3.0, 4.3), cladding=True, bed=None)
+    headlamp=(.33, .40, (.635, .715), (.61, .715), (.80, .875)), taillamp=(.46, .26, (.66, .80), (.65, .79), (.80, .93)), cladding=True, bed=None,
+    dome=(.06, .03), sculpt=.9, valance=True)
 PICKUP = NS(kind='pickup', W=.96, wn=.80, an=.28, wt=.91, at=.06, dn=.10, dan=.10, dt=.03, dat=.03,
     top=[(-2.60, 1.22), (-.305, 1.22), (-.30, 1.32), (-.285, 1.70), (-.27, 1.80), (.45, 1.82, .5), (1.05, 1.765, .2), (1.78, 1.24, .08), (2.3, 1.19, .3), (2.75, 1.08)],
     belt=[(-2.6, 1.17), (-.3, 1.17), (.2, 1.20, .2), (1.78, 1.17, .2), (2.3, 1.10, .2), (2.75, 1.0)],
     rocker=[(-2.60, .52), (-2.45, .40, .05), (-2.2, .32, .1), (2.25, .30, .1), (2.6, .36, .06), (2.75, .46)],
     xf=1.80, xr=-1.55, R=.39, tw=.255, rim=.24, Ra=.47, spokes=6, rail=.05, crown=.03, tumble=.36, inset=.06, bulge=.008,
     xA=1.70, xC=-.12, xcowl=1.78, xfh=1.05, xrh=-.285, xdeck=-.30, pillars=[.74], pillar=.05, doors=[1.6, .74, -.14],
-    headlamp=(.2, 3.0, 4.2), taillamp=(.05, 3.0, 4.3), cladding=True, bed=(-2.53, -.31, .88, .74))
+    headlamp=(.53, .22, (.80, .925), (.79, .925), (.86, .965)), taillamp=(.80, .10, (.80, 1.12), (.80, 1.12), (.82, 1.12)), cladding=True, bed=(-2.53, -.31, .88, .74),
+    dome=(.045, .01), sculpt=.7, valance=True)
 
 
 # ---------- the tractor and its box trailer ----------
@@ -438,14 +537,21 @@ class Cab:
          (-6.45, 1.05, 3.84, 1.265, .7), (-5.8, 1.05, 3.96, 1.26, .62), (-5.1, 1.05, 3.98, 1.26, .55), (-4.72, 1.05, 3.98, 1.26, .5)]
     SILL = 2.1; RB = .12
     def __init__(self): self.tail, self.nose = self.K[0][0], self.K[-1][0]      # "tail" and "nose" here are just the skin's two ends
+    def curve(self, x, i):
+        """column i of K at x, as one smooth line through the stations that never overshoots them"""
+        K = self.K; n = len(K); x = max(K[0][0], min(K[-1][0], x)); k = next(q for q in range(n - 1) if x <= K[q + 1][0])
+        sl = lambda q: (K[q + 1][i] - K[q][i]) / (K[q + 1][0] - K[q][0])
+        def m(q):
+            if q == 0: return sl(0)
+            if q == n - 1: return sl(n - 2)
+            a, b = sl(q - 1), sl(q); return 0 if a * b <= 0 else 2 * a * b / (a + b)
+        h = K[k + 1][0] - K[k][0]; t = (x - K[k][0]) / h
+        return ((2 * t ** 3 - 3 * t * t + 1) * K[k][i] + (t ** 3 - 2 * t * t + t) * h * m(k) + (3 * t * t - 2 * t ** 3) * K[k + 1][i] + (t ** 3 - t * t) * h * m(k + 1))
     def station(self, x):
-        K = self.K
+        K = self.K; y0 = K[-1][1]
         for a, b in zip(K, K[1:]):
-            if a[0] <= x <= b[0]:
-                t = (x - a[0]) / (b[0] - a[0]); t = t * t * (3 - 2 * t) * .35 + t * .65
-                y0, y1, hw, rt = (a[i] + (b[i] - a[i]) * t for i in range(1, 5))
-                return y0, y1, hw, min(rt, (y1 - y0) / 2 - .13, hw - .13)
-        y0, y1, hw, rt = K[-1][1:] if x > K[-1][0] else K[0][1:]
+            if a[0] <= x <= b[0]: y0 = lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0])); break
+        y1, hw, rt = (self.curve(x, i) for i in (2, 3, 4))
         return y0, y1, hw, min(rt, (y1 - y0) / 2 - .13, hw - .13)
     def sec(self, x, v):
         """bands: 0 roof, 1 roof corner, 2 side above the window sill, 3 side below it, 4 bottom corner, 5 floor"""
@@ -463,15 +569,17 @@ class Cab:
         return norm(cross(sub(self.sec(x, v1), self.sec(x, v0)), sub(self.sec(x1, v), self.sec(x0, v))))
     def finish(self, x, v):
         if v >= 5: return 'dark'
-        if -8.45 < x < -7.05 and v < 2: return 'glass'                       # the windscreen wraps round into the side
-        if -6.98 < x < -6.2 and 1.55 < v < 3: return 'glass'                 # the door window
+        if x > -5.12: return 'trim'                                          # the rubber wing that closes the gap to the trailer
+        if -8.45 < x < -7.05 and v < 1.36: return 'glass'                    # the windscreen, round to its pillar
+        if -8.0 < x < -6.24 and 1.6 < v < 3: return 'trim' if abs(x + 7.4) < .035 else 'glass'      # quarter light and door window
+        return 'cab'
         return 'cab'
     def body(self, A):
         xs = set(); x = self.K[0][0]
-        while x < self.K[-1][0] - 1e-6: xs.add(round(x, 4)); x += .04 if x < -8.9 else .14
-        xs.update((self.K[-1][0], -8.45, -7.05, -6.98, -6.2))
-        xs = sorted(xs); xs = [x for i, x in enumerate(xs) if i == 0 or x - xs[i - 1] > .012 or x in (-8.45, -7.05, -6.98, -6.2)]
-        vs = [0, .25, .5, .75, 1, 1.18, 1.36, 1.55, 1.7, 1.85, 2, 2.5, 3, 3.33, 3.67, 4, 4.5, 5, 6]
+        while x < self.K[-1][0] - 1e-6: xs.add(round(x, 4)); x += .04 if x < -8.9 else .12
+        keep = (-8.45, -8.0, -7.435, -7.365, -7.05, -6.24, -5.12); xs.update((self.K[-1][0], *keep))
+        xs = sorted(xs); xs = [x for i, x in enumerate(xs) if i == 0 or x - xs[i - 1] > .012 or x in keep]
+        vs = [0, .25, .5, .75, 1, 1.12, 1.24, 1.36, 1.48, 1.6, 1.72, 1.85, 2, 2.5, 3, 3.33, 3.67, 4, 4.5, 5, 6]
         P = [[self.sec(x, v) for v in vs] for x in xs]
         A.grid(P, lambda i, j: self.finish((xs[i] + xs[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2))
         A.poly('cab', [self.sec(xs[0], v) for v in vs], (-1, 0, 0))
@@ -508,22 +616,35 @@ def mudguard(A, x, R, z0, z1, a0=15, a1=165, n=10):
 
 def build_truck(name):
     A = Asm(name); C = Cab(); C.body(A)
-    # ---- cab: lamps, shut lines, a handle, steps, mirror, skirt
-    skin_patch(A, C, 'trim', -9.285, -9.195, 0, .97, 3, 8, .004)               # the dark band the light bar sits in
-    skin_patch(A, C, 'head', -9.262, -9.218, 0, .93, 2, 8, .008)               # full-width light bar
-    skin_patch(A, C, 'trim', -9.37, -9.27, 1.05, 2.0, 3, 5, .004)
-    skin_patch(A, C, 'head', -9.355, -9.285, 1.15, 1.9, 3, 5, .008)            # headlamp at the nose's corner
-    A.box('amber', (-9.33, .62, 1.13), (-9.27, .7, 1.2), 'z')                  # turn lamp
+    # ---- cab: lamps, grille, shut lines, a handle, steps, mirrors, skirt
+    pt = lambda x, v, o=0: add(C.sec(x, v), mul(C.normal(x, v), o))
+    skin_patch(A, C, 'trim', -9.40, -9.20, 0, .80, 6, 6, .004)                 # grille, up the slope of the nose
+    for k in range(6): skin_patch(A, C, 'steel', -9.392 + k * .03, -9.382 + k * .03, 0, .77, 1, 5, .012)
+    skin_patch(A, C, 'trim', -9.38, -9.10, .93, 2.02, 6, 7, .004)              # headlamp housing at the nose's corner, its cover, what is lit in it
+    skin_patch(A, C, 'lens', -9.365, -9.12, .98, 1.94, 6, 7, .008)
+    skin_patch(A, C, 'head', -9.355, -9.335, 1.0, 1.88, 1, 7, .012)
+    for v0, v1 in ((1.12, 1.4), (1.5, 1.78)): skin_patch(A, C, 'head', -9.30, -9.22, v0, v1, 2, 3, .012)
     A.box('trim', (-9.44, .43, 0), (-9.3, .56, 1.0), 'Xz')                     # bumper lip
-    for xd in (-7.02, -6.16): skin_patch(A, C, 'dark', xd - .005, xd + .005, 2.0, 3.98, 1, 6, .002)
-    skin_patch(A, C, 'dark', -7.02, -6.16, 3.975, 3.995, 4, 1, .002)
-    skin_patch(A, C, 'trim', -6.36, -6.2, 3.08, 3.13, 2, 1, .014)              # door handle
+    A.box('trim', (-9.426, .66, 0), (-9.41, .9, .62), 'Xz')                    # lower intake, fog lamps beside it
+    for k in range(3): A.box('dark', (-9.43, .7 + k * .06, 0), (-9.425, .72 + k * .06, .6), 'Xz')
+    A.box('trim', (-9.426, .68, .68), (-9.41, .84, .9), 'X'); A.box('lens', (-9.432, .70, .7), (-9.42, .82, .88), 'X')
+    skin_patch(A, C, 'amber', -9.3, -9.22, 3.35, 3.5, 1, 1, .006)              # side turn lamp
+    door = (-7.72, -6.16)
+    for xd in door: skin_patch(A, C, 'dark', xd - .006, xd + .006, 1.55, 3.98, 1, 9, .003)
+    skin_patch(A, C, 'dark', door[0], door[1], 3.97, 3.99, 6, 1, .003); skin_patch(A, C, 'dark', -8.42, -5.14, 3.36, 3.372, 12, 1, .003)      # foot of the door; the seam round the cab
+    skin_patch(A, C, 'dark', -6.44, -6.2, 3.06, 3.19, 2, 1, .003); skin_patch(A, C, 'trim', -6.45, -6.19, 3.09, 3.13, 2, 1, .03)              # door handle
+    skin_patch(A, C, 'dark', -5.96, -5.95, 1.0, 3.98, 1, 9, .003)              # where the sleeper's side panel begins, its little window, a locker door
+    skin_patch(A, C, 'trim', -5.8, -5.36, 2.1, 2.62, 2, 2, .004); skin_patch(A, C, 'glass', -5.77, -5.39, 2.16, 2.56, 2, 2, .008)
+    for x in (-5.82, -5.32): skin_patch(A, C, 'dark', x - .004, x + .004, 3.42, 3.9, 1, 2, .003)
+    for v in (3.42, 3.9): skin_patch(A, C, 'dark', -5.82, -5.32, v - .005, v + .005, 2, 1, .003)
     for y in (.48, .78): A.box('trim', (-6.95, y, 1.02), (-6.25, y + .05, 1.27))    # steps
-    A.box('cab', (-7.4, .55, 1.2), (-5.5, 1.06, 1.245), 'z')                   # side skirt
-    for k in range(5): A.box('amber', (-6.3 - .02, 3.86 + k * 0, k * .26 if k else 0), (-6.3 + .05, 3.9, k * .26 + .08 if k else .04), 'z' if not k else '')   # roof marker lamps
-    A.bar('trim', (-7.75, 2.55, 1.2), (-7.9, 2.62, 1.52), .05, .05, 'a')       # mirror arm
-    A.box('trim', (-7.99, 2.3, 1.46), (-7.9, 2.9, 1.66))                       # mirror head
-    A.box('glass', (-7.89, 2.33, 1.48), (-7.885, 2.87, 1.64), 'x')
+    A.box('cab', (-7.36, .52, 1.2), (-5.56, 1.06, 1.245), 'z')                 # side skirt, the steps let into it
+    for y in (.60, .82): A.box('dark', (-7.2, y, 1.24), (-6.45, y + .13, 1.249), 'z'); A.box('steel', (-7.2, y, 1.24), (-6.45, y + .022, 1.262), 'z')
+    for zv in (0, .42, .84): A.box('amber', *[tuple(pt(-6.3, zv)[q] + o[q] for q in range(3)) for o in ((-.05, -.02, -.05 if zv else 0), (.05, .035, .05))], 'y')      # roof marker lamps
+    for v0, v1 in ((.05, .62), (.66, 1.12)): A.bar('trim', pt(-8.43, v0, .02), pt(-8.36, v1, .02), .03, .02)      # wipers
+    A.bar('trim', (-7.84, 2.42, 1.2), (-7.98, 2.5, 1.5), .05, .05, 'a'); A.bar('trim', (-7.84, 2.86, 1.12), (-7.98, 2.84, 1.5), .04, .04, 'a')      # mirror arms
+    A.box('cab', (-8.08, 2.28, 1.44), (-7.96, 2.94, 1.68)); A.box('trim', (-7.962, 2.3, 1.45), (-7.945, 2.92, 1.67), 'x')                     # mirror head
+    A.box('mirror', (-7.947, 2.5, 1.47), (-7.942, 2.9, 1.65), 'x'); A.box('mirror', (-7.947, 2.32, 1.47), (-7.942, 2.47, 1.65), 'x')
     mudguard(A, -8.0, .6, .82, 1.26, 20, 160)                                  # over the steer wheel
     # ---- chassis behind the cab: frame, fifth wheel, the drive axles' guards and flaps
     A.box('trim', (-8.2, .8, 0), (-3.0, 1.1, .5), 'z')
