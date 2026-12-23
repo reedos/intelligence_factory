@@ -20,6 +20,8 @@ import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people
 import { preloadCampusTrees } from './campus-blender-trees.js';
 import { preloadCampusCatalog, campusCatalogInstances, campusCatalogRotor, campusCatalogBuilder } from './campus-blender-catalog.js';
 import { palette } from './campus-palette.js';
+import { preloadCampusVehicles } from './campus-blender-vehicles.js';
+import { campusVehicles } from './campus-vehicles.js';
 import { addLineTerminalCutaway } from './dwdm-terminal.js';
 import { campusMarks } from './electrical-marks.js';
 import { campusSigns } from './site-signs.js';
@@ -31,7 +33,7 @@ export const preload = ({ quality } = {}) => {
   // The ground's and the paving's tiles are worked out here, while the files download, so the build that follows does
   // not stop to draw them. Only when the caller says which device this is: a phone's tiles are not a desktop's.
   if (quality) { groundTiles(!!quality.mobile); if (!quality.mobile) pavingTile(); }
-  return Promise.all([preloadCampusArchitecture(), preloadCampusCatalog(), preloadSiteConstruction(), preloadCampusTransformer(), preloadPeople('site'), preloadCampusTrees(quality)]);
+  return Promise.all([preloadCampusArchitecture(), preloadCampusCatalog(), preloadSiteConstruction(), preloadCampusTransformer(), preloadPeople('site'), preloadCampusTrees(quality), preloadCampusVehicles(quality)]);
 };
 
 export function build({ quality, model }) {
@@ -954,11 +956,17 @@ export function build({ quality, model }) {
   ]);
 
   // ---------- activity: cars and a truck loop the site roads, a few people walk, clouds drift ----------
-  moverGroups.push(movers(B=>palette(carBuild(B)??B),roadPlan.carPaths,{speed:quality.mobile?9:11,perPath:quality.mobile?1:2}));
+  const carTraffic=movers(B=>palette(carBuild(B)??B),roadPlan.carPaths,{speed:quality.mobile?9:11,perPath:quality.mobile?1:2});
+  moverGroups.push(carTraffic);
   // Catalog truck cab faces -X; movers orients +X along travel. Rotate the
   // owned builder geometry so the truck travels cab-first, not trailer-first.
   const forwardTruck=B=>{truckBuild(B);for(const parts of B.parts.values())for(const g of parts)g.rotateY(Math.PI);palette(B);};
-  moverGroups.push(movers(forwardTruck,roadPlan.truckPaths,{speed:6.5,perPath:quality.mobile?1:2}));
+  const truckTraffic=movers(forwardTruck,roadPlan.truckPaths,{speed:6.5,perPath:quality.mobile?1:2});
+  moverGroups.push(truckTraffic);
+  // Near the camera, on a desktop: cars with glazing, lamps, arches and wheels, and the detailed truck (campus-vehicles.js).
+  // From the air, on a phone and on a coarse tier these three groups are drawn as they always were.
+  carTraffic.group.name='Moving cars';truckTraffic.group.name='Moving trucks';
+  const nearVehicles=campusVehicles(scene,{quality,parked:detailedCars?{group:parkedCars,matrices:carMx,paints:carPaint}:null,cars:authoredCampus?carTraffic:null,trucks:authoredCampus?truckTraffic:null});
   // On the ground they cross: the car park's paving (0.27), the meadow (0.08), the forecourt (0.19). Between two parked
   // cars, and out to the edge of the office's plinth rather than through it.
   const outAndBack = line => [...line, ...line.slice(0, -1).reverse()];
@@ -1132,9 +1140,10 @@ export function build({ quality, model }) {
   campusConcrete(scene, { mobile: quality.mobile });   // kerbs and pads: the concrete's finish near the ground (campus-paving.js)
   // Render tiers: one function tells everything that hangs on them, in this order: the grass blades (campus-ground.js),
   // the trees (campus-landscape.js), the wear (campus-wear.js), the chain-link (campus-fence.js), the lamps' light
-  // (campus-lamplight.js). The blades, the near tree, the lamp light are for the two
-  // best tiers; the middle tree, the wear and the chain-link for the third too. Add a new follower here, never beside it.
-  built.setRenderTier = tier => { groundCover.setRenderTier(tier); campusGrove.setTier(tier); wear.setTier(tier); fencing.setTier(tier); lampLight.setTier(tier); };
+  // (campus-lamplight.js) and the detailed cars and trucks (campus-vehicles.js). The blades, the near tree, the lamp
+  // light and the detailed vehicles are for the two best tiers; the middle tree, the wear and the chain-link for the
+  // third too. Add a new follower here, never beside it.
+  built.setRenderTier = tier => { groundCover.setRenderTier(tier); campusGrove.setTier(tier); wear.setTier(tier); fencing.setTier(tier); lampLight.setTier(tier); nearVehicles.setTier(tier); };
   built.nearGround = lampLight.near;   // from the stage each frame: how near the ground the camera is (soft-focus.js)
   return built;
 }
