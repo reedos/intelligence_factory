@@ -32,11 +32,15 @@ export const FLOOR = Object.freeze({
   jointTone: 0.42,              // the color's factor in a joint
   tone: 0.04, sheen: 0.035,     // each tile: how far its tone and its roughness step either way
   tilt: 0.003,                  // and how far it lies out of level (radians)
-  color: 0x86888a,              // the tiles: a neutral pale gray
+  color: 0x626467,              // the tiles: a neutral mid gray, between the Unreal tile (#4d4f51) and the pale gray this
+                                // began with (0x86888a). That one read 141 of 255 from the opening view, lighter than
+                                // anything in the Unreal overview, and the layers' additive overlays (the power glow
+                                // at every row's foot, the water routes on the floor) washed out on it.
   roughness: 0.2, metalness: 0,
   plain: { color: 0x343e49, roughness: 0.3, metalness: 0.2 },   // the power room's slab, as it was
   pool: [0.86, 0.93, 1.0],      // the lamps' light on the floor (linear, a cool white) ...
-  poolGain: 1.1,                // ... and its strength right under a lit fitting, as irradiance
+  poolGain: 2.2,                // ... and its strength right under a lit fitting, as irradiance. With the mid gray tile
+                                // the lamps carry the aisle (it was 1.1 on the pale one); open floor far from a lamp is darker.
   dim: 0.3,                     // a dimmed fitting's share of a lit one's light
   beam: 4,                      // how tight a fitting throws its light down: (cos of the angle off straight down)^(2 * beam)
   lampGlow: 22.0,               // a lit fitting's brightness in the floor's polish
@@ -140,7 +144,7 @@ export function floorLightMap({ rect, size = [512, 512], lampY, floorY, lamps = 
 // ---------- the shader ----------
 const HELPERS = `
 float hfHash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
-// the share of a pixel a line of width w covers: d the distance to its centre, a the pixel's size, s the spacing
+// the share of a pixel a line of width w covers: d the distance to its center, a the pixel's size, s the spacing
 vec2 hfCover(vec2 d, vec2 a, float w, vec2 s) {
   vec2 m = clamp((min(d + 0.5 * a, vec2(0.5 * w)) - max(d - 0.5 * a, vec2(-0.5 * w))) / a, 0.0, 1.0);
   return mix(m, vec2(w) / s, clamp(a / s * 4.0 - 1.0, 0.0, 1.0));

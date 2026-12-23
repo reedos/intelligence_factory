@@ -80,7 +80,7 @@ describe('the hall floor\'s shader (hall-floor.js)', () => {
     expect(floor.material.customProgramCacheKey()).toContain('hall-floor-4-');
     expect(hallFloor({ rect: [-35, -18, 25, 18], part: -12 }).material.customProgramCacheKey()).not.toBe(floor.material.customProgramCacheKey());
   });
-  it('is a pale neutral tile: no hue, and no map of its own to download', () => {
+  it('is a neutral tile: no hue, and no map of its own to download', () => {
     const c = new THREE.Color(FLOOR.color), hsl = { h: 0, s: 0, l: 0 }; c.getHSL(hsl, THREE.SRGBColorSpace);
     expect(hsl.s).toBeLessThan(0.05);
     expect(floor.material.map).toBeNull();
