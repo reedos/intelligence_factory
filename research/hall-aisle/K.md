@@ -2,6 +2,9 @@
 
 12/22/2026. Branch `vf/kit`, cut from the groundwork commit `3a4654f`. Nothing here is pushed or merged.
 
+Checked by a second pass on 12/23/2026, which changed two things (the duct's brackets, the west sign's place). The
+sections below are kept current; "Second pass" at the end says what was checked, changed and left.
+
 ## What the package is
 
 | File | What it is |
@@ -31,7 +34,7 @@ Sixteen parts, one mesh per material, each drawn once and instanced. Triangles a
 | `DUCT_PLAIN` | 22 | the lengths past coolant units and row ends | far |
 | `DUCT_JOINT` | 10 | a coupler every 2.0 m, moved off any riser's bay | far, not on phones |
 | `DUCT_OUTLET` | 8 | a small spout under each riser's bay | near |
-| `DUCT_BRACKET` | 34 | off every second cabinet roof and each group's last | near |
+| `DUCT_BRACKET` | 34 | off every second cabinet roof and each group's last | far (was near until the second pass) |
 | `BASKET` | 606 | 3.0 m lengths at `basket.off` 1.06 m, `basket.y` 3.12 m | near |
 | `BASKET_BUNDLES` | 496 | black cords and one management-blue bundle in each length | near |
 | `BASKET_TRAPEZE` | 44 | two a length, on two rods each to 6.6 m | near |
@@ -41,7 +44,7 @@ Sixteen parts, one mesh per material, each drawn once and instanced. Triangles a
 | `AISLE_LADDER` | 472 | aisle 2, at the coolant unit across from the cart | near |
 
 H100 gets lamps, baskets, signs, cart and ladder; no duct and no coolant unit doors. A phone gets the lamps and the
-duct's body only (no couplers, no doors, nothing from the near set).
+duct on its brackets only (no couplers, no doors, nothing from the near set).
 
 No light is added: the lamps' diffusers are a `MeshBasicMaterial`, no lamp is tagged `LUMINAIRE`, none sits in
 `Hall overhead light rails`. Checked in the page: four `RectAreaLight`s, two groups tagged `LUMINAIRE`.
@@ -85,11 +88,13 @@ anywhere, in geometry or in a texture. The only words are the signs', from `sign
 
 ## Numbers
 
-Kit alone (counted in the page, GB300 desktop): far 16,792 triangles in 9 draw calls (budget 60,000 and 10); near
-75,438 triangles in 26 draw calls (budget 120,000 and 45). GB200 and Vera Rubin are the same. H100: far 968 in 2,
-near 78,162 in 24. Phone GB300: far 9,604 in 5, near none. Phone H100: far 968 in 2.
+Kit alone (counted in the page, GB300 desktop), since the second pass moved the brackets: far 20,056 triangles in 10
+draw calls (budget 60,000 and 10); near 72,174 triangles in 25 draw calls (budget 120,000 and 45). GB200 and Vera
+Rubin are the same. H100: far 968 in 2, near 78,162 in 24. Phone GB300: far 12,868 in 6, near none. Phone H100: far
+968 in 2. (As first built: far 16,792 in 9, near 75,438 in 26, phone GB300 far 9,604 in 5.)
 
-Whole hall, `count.mjs` (draw calls and triangles a frame over every pass):
+Whole hall, `count.mjs` (draw calls and triangles a frame over every pass), as first built; the rows after the second
+pass are in its section at the end:
 
 | Form | Generation | View | Draw calls before | after | Triangles a frame before | after | Triangles built before | after |
 |---|---|---|---|---|---|---|---|---|
@@ -163,8 +168,8 @@ In `<VF>/after/K/`. Shared cameras from DESIGN section 4.
 
 ## Not finished, or not sure
 
-- **The near sign in `hero` is cut by the top of the frame.** The sign at x -3.3 hangs 4 m ahead of the camera at
-  2.86 m; the frame's top edge is below it. The far sign reads. Moving it is the plan's `signXs()`.
+- ~~The near sign in `hero` is cut by the top of the frame.~~ Settled in the second pass: the west sign hangs 5.95 m
+  in (`sign.inset` in `hall-aisle-plan.js`), and the whole blade is in the frame.
 - **Sign wording.** The signs use the site's numbers (`02 COLD AISLE, ROWS 2 | 3`). The Unreal build letters its
   aisles. An owner's call.
 - **Data layer, aisle 4 and row 6.** With the labels up, that aisle has no lamps or signs and that row no duct or
@@ -188,3 +193,123 @@ In `<VF>/after/K/`. Shared cameras from DESIGN section 4.
 rod), `tools/_kviews.mjs` (does the kit move a part view) and `tools/_kparts.mjs` (contact sheets of every part view,
 kit hidden and shown) are this package's. `tools/_pshot.mjs` was there before. Nothing outside the package's own files
 was changed.
+
+## Second pass, 12/23/2026
+
+A fresh check of the package as built (`26cd48f`): its own pictures, counts and gate runs, the diff read against the
+plan's rules, and two fixes. Pictures are in `<VF>/after/K/check/` (the shared cameras, four generations, three
+layers, the phone, seven part views) and `<VF>/after/K/check/orbit/` (cameras the first pass did not use). Every one
+was taken or retaken after the fixes.
+
+### Changed
+
+1. **The duct's brackets are drawn wherever the duct is** (`78fa775`). They were in `near`, which a phone, a desktop
+   on a render tier without multisampling and any camera above 5.9 m never draw, so there the duct hung 0.32 m over the cabinet roofs
+   on nothing (plain in the phone's `row6` and `hero`). The 96 brackets (3,264 triangles, one draw call) are now in
+   `far`. That puts `far` at its share's limit of 10 draw calls on a desktop.
+2. **The west sign of each aisle hangs 5.95 m in, not 3.9 m** (`5a0b202`): `sign.inset` in
+   `src/scenes/hall-aisle-plan.js`. From the `hero` camera only the sign's lower edge was in the frame; now the whole
+   blade is, 6.1 m ahead, in the gap between the third and fourth fittings, as the reference aisle's sign hangs. The
+   east sign stays at 4.0 m (`aisle3` already read it whole). **This file is outside the package's own list.** It is
+   the shared record of places; `signXs()` is read only by `hall-aisle-kit.js`, and no other `vf/` branch had
+   committed a change to the file when this was done, so it should merge clean. The signs' wires still clear what
+   crosses overhead (they go through `clearX`), and a box test of the moved signs against the rest of the kit finds
+   only their own wires.
+
+Nothing else in the repo was changed. The model was not rebuilt (`?v=5` stands).
+
+### Checked, and found as the notes above say
+
+- The branch's diff against `3a4654f` is the five files listed at the top (plus, now, the one line of the plan).
+- The committed model is what the committed script draws: rebuilt in a scratch folder with Blender 5.2, the script
+  gives the same 31 part-and-material meshes and the same 3,724 triangles; the model holds no image or texture.
+- Every kit instance's box against every other opaque triangle of the hall, four generations and both phone
+  paths: the only contacts are the intended ones (the doors over the units' own leaves and old handle, the risers
+  through the duct's bays, the lamp wires ending in the old rails' housings). The cart stands 0.61 m and the ladder
+  0.58 m from aisle 2's centerline.
+- Lights: the page's list of lights is the same eight objects as at `3a4654f`, four of them `RectAreaLight`s, and
+  two `LUMINAIRE` groups.
+- Outside the data hall nothing differs: pictures of the power room and the partition from this branch and from
+  the baseline server differ by one pixel, and by the moving flow pulses.
+- The signs read from both ends at their new place (`orbit/sign-w`, `orbit/sign-w-eastface`).
+- H100 has no duct and no dark doors; a phone has no near piece.
+- No part view's framing moves with the kit hidden, far only, or all shown (`tools/_kviews.mjs`: 33, 30, 30 and 33
+  views on gb300, h100, gb200 and rubin).
+
+### Numbers after the second pass
+
+`count.mjs desktop,phone gb300,h100 power opening,aisle` against 47444; "before" is `<VF>/before/counts.md`.
+
+| Form | Generation | View | Draw calls before | after | Triangles a frame before | after | Triangles built before | after | View pass before | after |
+|---|---|---|---|---|---|---|---|---|---|---|
+| desktop | gb300 | opening | 984 | 1,014 | 12,572,305 | 12,632,473 | 4,043,944 | 4,136,174 | 332 / 3,689k | 342 / 3,709k |
+| desktop | gb300 | aisle | 635 | 730 | 11,670,632 | 11,946,330 | 4,043,944 | 4,136,174 | 201 / 3,388k | 233 / 3,479k |
+| desktop | h100 | opening | 788 | 794 | 10,036,397 | 10,039,301 | 3,210,604 | 3,289,734 | 264 / 2,920k | 266 / 2,921k |
+| desktop | h100 | aisle | 568 | 636 | 9,128,517 | 9,364,915 | 3,210,604 | 3,289,734 | 176 / 2,617k | 199 / 2,695k |
+| phone | gb300 | opening | 342 | 348 | 3,221,579 | 3,234,447 | 3,471,529 | 3,484,397 | 326 / 3,222k | 332 / 3,234k |
+| phone | gb300 | aisle | 201 | 207 | 2,913,640 | 2,926,508 | 3,471,529 | 3,484,397 | 185 / 2,914k | 191 / 2,926k |
+| phone | h100 | opening | 275 | 277 | 2,785,919 | 2,786,887 | 2,997,829 | 2,998,797 | 259 / 2,786k | 261 / 2,787k |
+| phone | h100 | aisle | 178 | 180 | 2,483,988 | 2,484,956 | 2,997,829 | 2,998,797 | 162 / 2,484k | 164 / 2,485k |
+
+Against the budget (triangles built, and meshes drawn once a pass): desktop inside the hall +92,230 triangles and
++35 meshes of the upgrade's +300,000 and +105; the opening view +20,056 and +10 of +60,000 and +12; a phone +12,868
+and +6 of +100,000 and +35. Texture memory is as first built (desktop gb300 220.8 MB, h100 145.7 MB; phones
+unchanged from the baseline).
+
+### Gates, run again on `5a0b202`
+
+| Gate | Result |
+|---|---|
+| `npm run typecheck` | pass |
+| `npx vitest run` | pass: 79 files, 1,939 tests, 79 s on a quiet PC. Run while three browsers were also rendering, one file failed (`campus-blender.test.ts`: its 20 s `beforeAll` timed out); alone it passes in 57 s. A load problem of the test, not of the kit. |
+| Page errors | none: four generations on desktop, gb300 and h100 on the phone path, three layers on gb300 |
+| `blenderCoverage.unconverted` | `[]` on all six |
+| `ONLY_SCENE=2 node tools/flows.mjs` | pass: 9,705 flows, 0 inside, 0 off board, 0 floating, 15 scenarios, 0 flow defects |
+| `ACCEL=<gen> ONLY_SCENE=2 node tools/coplanar.mjs` | exit 0 on all four; the same 2 overlap groups (gb200, gb300, rubin) and 8 (h100) the baseline lists, none a kit part |
+| `node tools/views.mjs desktop all` | red, and red at the baseline: the same 8 stops as the first pass (six in scene 4, the H100 hall's fan wall twice). Baseline run again for `h100-air-1gw`: the same three stops. |
+| `ONLY=hall node tools/flights.mjs` | red, and red at the baseline: 17 of 29 on this branch, 15 of 29 at the baseline (one run each; a first baseline run crashed in the tool after 36 s). See below. |
+
+Flights, over the first pass's runs and these (two baseline runs, three of the branch). Two flights fail on the
+branch every time and never at the baseline: power containment→cdu (1 of 67 steps skims an unnamed mesh, 0.14 of 0.32
+clear) and data runways→optics (3 of 73 steps, 0.29 of 0.45). One fails at the baseline every time and never on the
+branch: data spine→storage. Power fwater→fanwall failed in two of the three branch runs. In power cdu→fwater and data
+uplinks→leaf, which fail both before and after, the first thing in the way is now a kit part (a strip lamp's body; a
+basket's cords). The planner reports "found no clear path" on these. Tried, and ruled out: with the 312 hanger rods
+and wires hidden from the planner and from the gate (a temporary flag, not committed), the same 17 flights fail with
+the same numbers, so the hairline hangers are not what closes the paths; the lamps, baskets and ducts are. The
+flights that cross rows above the cabinets have less clear air than before. That is the plan's kit at the plan's
+places; easing it is the planner's business (`stage.js`) or the director's call, not a move of one piece.
+
+### Found and left
+
+1. **`uplinks` part view (data) is more cluttered than before.** Row 3's duct crosses the lower third of the frame
+   as a broad yellow bar over the front edge of the tinted roofs. The pin, the risers and most of the roofs are
+   clear, and the risers do pass through the duct there, but it is a plainer picture than the one at `3a4654f`.
+   Hiding the duct for a hovering camera would be a worse pop than the baskets'. The view's camera is the hall's
+   (`hall.js` hotspot `uplinks`, 2.9 m asked, 3.39 m after the orbit's limit) and `part-views.js`: tried by hand, a
+   camera 0.5 m higher (`-1.2, 3.9, -7.0` to `4.5, 3.2, -4.9`) puts the duct lower and thinner and keeps the pin.
+2. **Orbiting up in an aisle pops the baskets.** Item 8 above says that from the floor nothing changes, which is
+   true, but a visitor who drags the view upward from eye level crosses 2.97 m with a basket run 0.74 m to either
+   side, and both runs vanish at once (`orbit/rise-2.90` against `orbit/rise-3.10`). A lamp within a meter does the
+   same. It reads as a cutaway, and the rule is what keeps the `uplinks` and `containment` views clear, so it stays;
+   a rule that also knew where the camera looks could spare the plain orbit, but `viewWatch` passes only its place.
+3. **The near set appears and goes at 5.9 m and at the hall's edge** (the groundwork's thresholds): signs, cart,
+   ladder, baskets and wires come and go together there (`orbit/rise-5.50` against `orbit/rise-6.10`).
+4. **Data layer, aisle 4 and row 6** are without their kit while the labels show, as the notes say. From the opening
+   view it does not show; at eye level in aisle 4 that aisle looks as it did before the package.
+5. **Flights**, above.
+6. **Closeness.** The pieces are all there and in the right places, and `hero`, `rack` and `row6` are plainly nearer
+   the reference stills than before. Up close the duct is a plain box (no molded lid or fingers) in a deeper yellow
+   than the reference's pale one (the plan's #b5911f), the lamps are thin bars, and the basket runs end open in the
+   west cross aisle.
+7. **Phone.** Lamps hang without wires (3 mm wires would be under a pixel there) and the coolant units keep their
+   old louvered fronts, so a phone and a desktop show different unit doors.
+8. **The ladder casts a shadow** though its rails are thin (DESIGN rule 9 keeps thin parts out of the shadow pass).
+   It stands still, so the shadow does not shimmer; without one it would look afloat. Left as built.
+9. **H100 and the shared `aisle3` camera.** That hall's rows are longer, so the camera stands inside the row and the
+   east sign is above its frame. The sign is at the plan's place; the camera is GB300's.
+
+### Scratch
+
+The second pass added nothing to the folder. Its own scripts and trial pictures were in the session scratchpad
+(`<VF>/work-Kcheck/`) and are deleted, except the pictures named above.
