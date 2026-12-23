@@ -173,7 +173,7 @@ export function campusSkyDome({ top = '#081a3b', mid = '#254675', horizon = '#9b
     uniforms: {
       top: { value: new THREE.Color(top) }, mid: { value: new THREE.Color(mid) }, hor: { value: new THREE.Color(horizon) },
       glow: { value: new THREE.Color('#ff9a5c') }, haze: { value: new THREE.Color(0x66688a) }, land: { value: new THREE.Color(fog) },
-      cloudLit: { value: new THREE.Color('#f0a58c') }, cloudShade: { value: new THREE.Color('#6a6788') },
+      cloudLit: { value: new THREE.Color('#e39d88') }, cloudShade: { value: new THREE.Color('#6a6788') },
       // the glow's wide wash and its core, as shares of the glow color
       sun: { value: sunXZ }, glowK: { value: new THREE.Vector2(.26, .42) },
       time: { value: 0 }, noise: { value: skyNoise() },
@@ -209,9 +209,9 @@ export function campusSkyDome({ top = '#081a3b', mid = '#254675', horizon = '#9b
         #else
           n = 0.7 * n + 0.3 * textureGrad(noise, q * vec2(2.333333, 1.9) + vec2(0.37 - time * 0.0005, 0.11), gx * vec2(2.333333, 1.9), gy * vec2(2.333333, 1.9)).r;
         #endif
-        float cover = smoothstep(0.56, 0.8, n) * smoothstep(0.012, 0.05, up) * (1.0 - smoothstep(0.22, 0.5, up));
+        float cover = smoothstep(0.58, 0.82, n) * smoothstep(0.012, 0.05, up) * (1.0 - smoothstep(0.22, 0.5, up));
         vec3 cloud = mix(cloudShade, cloudLit, wide);
-        c = mix(c, cloud, cover * (0.24 + 0.17 * wide));
+        c = mix(c, cloud, cover * (0.22 + 0.13 * wide));
         #ifndef SKY_LITE
           // a few faint stars, high on the dark side; never smaller than a pixel, so they do not flicker in an orbit
           vec2 sp = d.xz / (1.0 + up) * 64.0, cell = floor(sp), f = fract(sp);
