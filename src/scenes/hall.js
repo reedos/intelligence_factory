@@ -3,13 +3,14 @@ import { attachFlowRibbons } from '../flow-ribbons.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { SiteBuilder as Builder, preloadSiteConstruction, finalizeSiteGeometry, hasSiteConstruction } from './site-blender-construction.js';
 // Scene 2: power room & data hall, drawn as a section cut. Units are meters.
-import { THREE, MAT, mtx, flow, laneFlow, insulator, canvasTex, sky, person, glowMat, textSprite, spinners, surfaceDetail } from '../kit.js';
+import { THREE, MAT, mtx, flow, laneFlow, insulator, canvasTex, sky, person, glowMat as kitGlowMat, textSprite, spinners, surfaceDetail } from '../kit.js';
 import { panelFinish, SHELL_WALL, SHELL_DECK } from './panel-finish.js';
 import { preloadCampusCatalog, hasCampusCatalog, campusCatalogBuilder, campusCatalogRotor, campusCatalogInstances } from './campus-blender-catalog.js';
 import { preloadHallFinish, hasHallFinish, hallFinishInstances } from './hall-blender-finish.js';
 import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people.js';
 import { buildBreakout, multimodeTabKeys } from './hall-breakout.js';
-import { AISLE_KIT, coldAisles } from './hall-aisle-plan.js';
+import { AISLE_KIT, coldAisles, fittingXs } from './hall-aisle-plan.js';
+import { hallFloor, tileMirror } from './hall-floor.js';
 import { preloadAisleKit, addAisleKit } from './hall-aisle-kit.js';
 import { preloadRackFronts, rackFrontMaps } from './hall-rack-fronts.js';
 import { preloadRackFibers, addRackFibers } from './hall-rack-fibers.js';
@@ -140,23 +141,48 @@ export function build({ quality, model }) {
   scene.add(sky('#020305', '#05080d', '#0b111a', 800));
   // Architectural cutaway lighting: broad cool fill keeps cabinet construction legible;
   // the warm ceiling fixtures remain the visible light sources, without burying services in black.
-  scene.add(new THREE.HemisphereLight(0xaabed1, 0x20262b, 0.67));
-  const key = new THREE.DirectionalLight(0xe4edff, 1.65);
-  key.position.set(-40, 60, 45); key.target.position.set(0, 0, -2);
-  if (quality.shadows) { key.castShadow = true; key.shadow.mapSize.set(4096, 4096); Object.assign(key.shadow.camera, { left: -48, right: 48, top: 32, bottom: -32, near: 10, far: 180 }); key.shadow.bias = -0.0003; key.shadow.normalBias = 0.04; }
+  // Relit 12/22/2026 with the same eight lights (LIGHT below). The fittings carry more: the rear fixtures five and four
+  // times what they gave, the two aisle rails twelve times, hung at the strip lamps' height over the lamps' whole run.
+  // The hemisphere and the key went up as well (0.67 and 1.65 before), since over half of the opening frame is the dark
+  // stage and the hall has to carry the frame's brightness. The key stops at 1.8. Above 2.0 the polished pipes on the
+  // back wall bloom to white from the opening view, and a camera that looks back toward the key (from the back wall,
+  // over the rows) sees its highlight on every polished pipe: the DGX H100 hall has the most pipe overhead, and from
+  // there it had six times the blown pixels of before the relight with the key at 2.0. The key's direction is what
+  // makes that (below), so 1.8 only eases it. The edge light went down from 0.5 to 0.32: the white cabinet roofs now
+  // sit close under white, and its glint on them, seen from the front-left over the DGX H100 rows, had grown from a
+  // thin streak to a blown patch 25 times the size. The fill stays at 0.48: it stands low in the south-east, and more
+  // of it is a white glare on the containment's glazed roof for any camera that looks its way (the rack uplinks'
+  // view). What the hemisphere cannot know, that an aisle between two rows gets less of the room's light than open
+  // floor, the floor's own light map supplies (hall-floor.js).
+  const LIGHT = { hemisphere: 1.2, key: 1.8, fill: 0.48, edge: 0.32, rearHall: 16, rearRoom: 14, rail: 26 };
+  scene.add(new THREE.HemisphereLight(0xaabed1, 0x20262b, LIGHT.hemisphere));
+  const key = new THREE.DirectionalLight(0xe4edff, LIGHT.key);
+  // The key comes in more across the rows and a little lower than it did (it stood at -40, 60, 45): a row's shadow now
+  // reaches the foot of the next row, so no strip of it lies in a cold aisle, striped by the trays overhead. The
+  // aisles' floor is lit by their lamps; the key shapes the section from outside.
+  key.position.set(-28, 55, 60); key.target.position.set(0, 0, -2);
+  if (quality.shadows) { key.castShadow = true; key.shadow.mapSize.set(4096, 4096); Object.assign(key.shadow.camera, { left: -56, right: 48, top: 32, bottom: -32, near: 10, far: 180 }); key.shadow.bias = -0.0003; key.shadow.normalBias = 0.04; key.shadow.radius = 3; }
   scene.add(key, key.target);
-  const fill = new THREE.DirectionalLight(0xadc2d5, 0.48); fill.position.set(40, 18, 60); scene.add(fill);
+  const fill = new THREE.DirectionalLight(0xadc2d5, LIGHT.fill); fill.position.set(40, 18, 60); scene.add(fill);
   // Raised to ~40 deg: at the old ~15 deg its mirror angle matched the low close-up cameras (CDU, fan wall,
   // busway), so it painted a glare hotspot on flat cabinet tops, tray and floor.
-  const edgeLight=new THREE.DirectionalLight(0xffddba,.5);edgeLight.position.set(30,34,-30);edgeLight.target.position.set(4,1,0);scene.add(edgeLight,edgeLight.target);
+  const edgeLight=new THREE.DirectionalLight(0xffddba,LIGHT.edge);edgeLight.position.set(30,34,-30);edgeLight.target.position.set(4,1,0);scene.add(edgeLight,edgeLight.target);
 
   const flows = [], dataFlows = [], heatFlows = [];
   const S = new Builder(), N = new Builder();
+  // One glowing material for each color and strength (12/22/2026). kit.js's glowMat makes a new one on every call and
+  // the builders merge by material, so each status light was a mesh of its own: 36 of them, drawn in three passes a
+  // frame. Nothing changes one of these after it is made (the layers switch groups, not materials).
+  const glows = new Map();
+  const glowMat = (css, k = 1.4, opacity = 1) => { const id = `${css} ${k} ${opacity}`; if (!glows.has(id)) glows.set(id, kitGlowMat(css, k, opacity)); return glows.get(id); };
   // What the view's camera decides: the building above the cutaway, the aisles' fine detail, how strong the overlays
   // are at eye level. Each asks through this one list, run from scene.onBeforeRender (set below the shell). A watcher
   // gets { p, inside, fine }: the camera's position, whether it stands inside the hall's footprint, and whether the
   // frame rate affords fine detail (render tiers 0 to 2; phones start below them).
   const viewWatch = [], viewState = { p: null, inside: false, fine: !quality.mobile };
+  // the overlays' shares at eye level (set at the end of build): full effect below `full` meters of camera height, none
+  // from `none` up, and none within `edge` meters of the walls' line, so walking in does not step
+  const EYE = { full: 2.5, none: 2.9, edge: 1.5, floorGlow: 0.4, pulse: 0.5, dash: [0.5, 0.6], halo: [0.3, 0.6] };   // [opacity, width]
   const X0 = -35, X1 = 25, Z0 = -18, Z1 = 18, WALL_H = 7.5, PART = -12;
 
   // ---------- network faceplates: pluggable OSFP modules, or one CPO switch with on-chassis MPO + ELS ----------
@@ -372,8 +398,10 @@ export function build({ quality, model }) {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({color:0x05070a,roughness:.88,metalness:.02})); ground.name='Hall dark studio surround'; ground.rotation.x = -Math.PI / 2; ground.position.y = -0.35; ground.receiveShadow = true; scene.add(ground);   // below the site pad, never flush with it
   // the site pad reaches 22 m west of the wall, under the two columns of unit substations (power blocks below)
   S.slab(X1 - X0 + 32, 0.3, Z1 - Z0 + 14, new THREE.MeshStandardMaterial({color:0x131a22,roughness:.52,metalness:.15}), (X0 - 22 + X1 + 10) / 2, -0.3, 0);
-  const hallFloor=new THREE.MeshStandardMaterial({color:0x343e49,roughness:.3,metalness:.2,envMapIntensity:.85});
-  S.slab(X1 - X0, 0.35, Z1 - Z0, hallFloor, (X0 + X1) / 2, -0.2, 0);                 // floor slab
+  // the floor: pale tiles in the data hall, the plain slab in the power room, and on both the strip lamps' light and
+  // the cabinets' shade from one generated map (hall-floor.js; it gets the layout below, once the rows are placed)
+  const floor = hallFloor({ rect: [X0, Z0, X1, Z1], part: PART, mobile: quality.mobile });
+  S.slab(X1 - X0, 0.35, Z1 - Z0, floor.material, (X0 + X1) / 2, -0.2, 0);            // floor slab
   const cut = MAT.concrete, cutTop = glowMat('#d9dde2', 0.9);
   if(hasHallFinish())scene.add(hallFinishInstances('SERVICE_WALL',[mtx((X0+X1)/2,0,Z0-.15)]));
   else S.slab(X1 - X0 + 0.6, WALL_H, 0.3, MAT.wall, (X0 + X1) / 2, 0, Z0 - 0.15);          // back wall
@@ -1256,9 +1284,9 @@ export function build({ quality, model }) {
   // not a lux calculation or an asserted installed fixture inventory.
   if(hasHallFinish()) {
     RectAreaLightUniformsLib.init();
-    const hallLight=new THREE.RectAreaLight(0xdcecff,3.2,31,.3);
+    const hallLight=new THREE.RectAreaLight(0xdcecff,LIGHT.rearHall,31,.3);
     hallLight.name='Data hall rear fixture contribution';hallLight.position.set(5,6.85,-17.15);hallLight.lookAt(5,0,1);scene.add(hallLight);
-    const roomLight=new THREE.RectAreaLight(0xffdfb8,3.5,20,.3);
+    const roomLight=new THREE.RectAreaLight(0xffdfb8,LIGHT.rearRoom,20,.3);
     roomLight.name='Power room rear fixture contribution';roomLight.position.set(-25,6.85,-17.15);roomLight.lookAt(-25,0,-2);scene.add(roomLight);
     scene.userData.hallCutaway={roofRemoved:true,fixturesRetainedAtRear:true,actualAreaLights:2,engineeringServicesRetained:true};
   }
@@ -1298,9 +1326,13 @@ export function build({ quality, model }) {
     supportBuilder.strut([frameX[0],frameY+.11,z],[railStart+.3,frameY+.11,z],.018,MAT.black,6);
     supportBuilder.strut([railStart+.3,frameY+.11,z],[railStart+.3,railY+.055,z],.018,MAT.black,6);
     supportBuilder.box(railEnd-railStart,.025,.035,MAT.black,(railStart+railEnd)/2,railY+.07,z);
+    // The rail's light comes from where the aisle's strip lamps hang (hall-aisle-plan.js), over their whole run: it
+    // was at the rail, 3 m higher, and lit the rack tops more than the aisle. The floor takes its lamp light from its
+    // own map instead (hall-floor.js), with the cabinets' shade, which an area light cannot cast.
     RectAreaLightUniformsLib.init();
-    const light=new THREE.RectAreaLight(0xcfe4ff,2.2,railEnd-railStart,.14);
-    light.name=`Aisle light rail ${ri+1}`;light.position.set((railStart+railEnd)/2,railY-.075,z);light.lookAt((railStart+railEnd)/2,0,z);scene.add(light);
+    const lampXs=fittingXs(rowX0,rowX1),lampX0=lampXs[0].x-AISLE_KIT.fitting.length/2,lampX1=lampXs.at(-1).x+AISLE_KIT.fitting.length/2;
+    const light=new THREE.RectAreaLight(0xcfe4ff,LIGHT.rail,lampX1-lampX0,.14);
+    light.name=`Aisle light rail ${ri+1}`;light.position.set((lampX0+lampX1)/2,AISLE_KIT.fitting.y,z);light.lookAt((lampX0+lampX1)/2,0,z);scene.add(light);
   });
   // Feed descends the retained wall into a dedicated building-lighting box.
   supportBuilder.box(.35,.55,.14,MAT.darkSteel,frameX[0],2,-17.9);
@@ -1370,13 +1402,36 @@ export function build({ quality, model }) {
   const hotPlumes = plumes(plumeEmitters, { perEmitter: quality.mobile ? 8 : 16, size: 0.5, grow: 2.4, life: 5, rise: 0.35, drift: [0.15, 0, 0], spread: 0.5, color: '#ffb37a', opacity: heatIntensity(0.16, airW, Math.max(airW, waterW)), additive: true });
   scene.add(hotPlumes.points);
 
-  // polished-concrete floor tile joints
-  const tileTex = canvasTex(64, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(8,10,12,0.4)'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2); }, { repeat: [Math.round((X1 - X0) / 0.6), Math.round((Z1 - Z0) / 0.6)] });
-  const tiles = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0, Z1 - Z0), new THREE.MeshBasicMaterial({ map: tileTex, transparent: true, depthWrite: false, opacity: 0.9 }));
-  tiles.rotation.x = -Math.PI / 2; tiles.position.set((X0 + X1) / 2, 0.17, 0); scene.add(tiles);
+  // The floor's light and shade (hall-floor.js): the strip lamps over the four cold aisles, as hall-aisle-plan.js places
+  // them for the kit that hangs them; what stands in their light (the rows, the cabinets past them, the partition);
+  // and every footprint, for the shade at its foot. The tile joints are drawn in the floor's own material now (they
+  // were a sheet of lines 2 cm over the slab, one more draw in the view and one in the mirror).
+  {
+    const half = rackD / 2, lampXs = fittingXs(rowX0, rowX1), box = (x, z, w, d) => [x - w / 2, z - d / 2, x + w / 2, z + d / 2];
+    const rows = rowZs.map(z => [rowX0, z - half, rowX1, z + half]);
+    const stands = [...rowZs.map(z => box(leafX, z, .6, 1.2)), ...netItems.map(it => box(it.x, it.z, .6, 1.2)),
+      ...[...storageMx, ...controlMx].map(it => box(it.x, it.z, SW, 1.2)), ...odfItems.map(it => box(it.x, it.z, .88, .6))];
+    const lineups = blocks.flatMap(b => LINEUP.map(([kind, n, w, , d]) => [slotX[kind].x0, b.front - d, slotX[kind].x0 + n * w, b.front]));
+    const partition = [[PART - .15, Z0, PART + .15, Z0 + 14], [PART - .15, Z1 - 12, PART + .15, Z1]];
+    floor.light({ fitting: AISLE_KIT.fitting, lampXs, floorY: FLOOR_TOP,
+      // each aisle's lamps and the strip of floor that sees them: between its two rows' fronts, or from its one row's
+      // front out over the open floor on the other side
+      aisles: coldAisles(rowZs, facing).map(a => {
+        const fronts = a.rows.map(r => rowZs[r] + facing[r] * half), open = 2 * a.z - fronts[0] + Math.sign(a.z - fronts[0]) * 1.5;
+        const ends = a.rows.length === 2 ? fronts : [fronts[0], open];
+        return { z: a.z, from: Math.min(...ends), to: Math.max(...ends) };
+      }),
+      blockers: [...rows, ...stands].map(b => [...b, 2.3]).concat(partition.map(b => [...b, 99])),
+      feet: [...rackMx.map(k => box(k.x, k.z, RW, rackD)), ...cduMx.map(c => box(c.x, c.z, CW, coolerD)), ...stands, ...lineups, ...partition],
+      pods: [0, 1, 2].map(p => [rowX0, rowZs[p * 2] + half, rowX1, rowZs[p * 2 + 1] - half]) });
+  }
 
-  // polished-concrete floor reflection, a hair above the slab, desktop only
-  if (quality.reflections) scene.add(floorMirror(X1 - X0 - 1, Z1 - Z0 - 1, { x: (X0 + X1) / 2, y: 0.155, z: 0, res: 0.4, strength: 0.16, blur: 0.56, tint: '#9aaaba' }));
+  // The floor's mirror, a hair above the slab, desktop only (hall-floor.js tileMirror): on the data hall's tiles it
+  // reflects by the angle, tile by tile and not in a joint; over the power room's slab it is as it was. It leaves out
+  // the layers' own graphics (the route lines, the pulses, the power glow, the data layer's labels), which a polished
+  // floor showed as colored smears; the hardware stays.
+  if (quality.reflections) scene.add(tileMirror(floorMirror(X1 - X0 - 1, Z1 - Z0 - 1, { x: (X0 + X1) / 2, y: 0.155, z: 0, res: 0.4, strength: 0.16, blur: 0.56, tint: '#9aaaba' }), { part: PART,
+    without: () => [built.flowRibbons?.root, built.powerGlow?.mesh, ...par.children.filter(o => o.isSprite), ...[flows, dataFlows, heatFlows].flat().map(f => f.group)] }));
 
   // light fixtures over the aisles: standing figures for scale
   // Technicians at work in plain clothes, as in the Unreal build: two with a tablet in the power rooms, two at a rack's
@@ -1580,8 +1635,9 @@ export function build({ quality, model }) {
     // bloom stays a small bump over the family default (0.5) for mood; threshold stays near the family
     // default (1.0) rather than dropping, so ceiling fixtures and the shared dataFlow/heatFlow markers
     // don't clip into blown discs at close range (see fx.lamps' own k/halo tuning above for the fixtures)
-    look: { exposure: 1.0, bloom: 0.4, threshold: 1.15, ao: 0.42, env: 'indoor', envIntensity: 0.75, dof: true },
+    look: { exposure: 1.0, bloom: 0.4, threshold: 1.15, ao: 0.42, env: 'indoor', envIntensity: 0.85, dof: true },
     update(t) { fans.update(t); rackLeds.update(t); strollers.update(t); hotPlumes.update(t); leds.update(t); },
+    dispose() { floor.dispose(); },                         // the floor's light map is not on a material's own slot
     // the stage's quality governor (render-quality.js): fine aisle detail is for tiers 0 to 2, the ones that keep 4x antialiasing
     setRenderTier(t) { viewState.fine = !quality.mobile && t.msaa > 0; },
   };
@@ -1592,5 +1648,30 @@ export function build({ quality, model }) {
       pixels: quality.mobile ? 1 : 1.2, stretch: 2.2 });
   }
   attachFlowRibbons(built, { width: 2.2, glow: 4.4, brightness: 2.65, mobile: quality.mobile, layers: { dataFlows: { haloOpacity: .20 } } });
+  // Overlays at eye level (12/22/2026). The power layer's floor glow, the pulses and the route lines are tuned for the
+  // overview, where they are the explanation. To a camera standing in an aisle they filled the frame: an orange band
+  // along every row's foot, a wall of lime lines where the far racks' routes close up (a line keeps its width on
+  // screen however far off it is), pulses the bloom swelled. So below EYE.full meters inside the hall each is held to
+  // a share of its strength, and has all of it again by EYE.none; outside the hall, in the power room and from above
+  // nothing changes.
+  // Routes, counts and places are not touched: only how bright a pulse is and how wide and solid a line is drawn.
+  {
+    const all = [flows, dataFlows, heatFlows].flat(), ease = (k, to) => 1 + (to - 1) * k;
+    const lines = built.flowRibbons.batches.flatMap(b => b.group.children.map(line => ({ m: line.material, opacity: line.material.opacity, width: line.material.linewidth, to: line.material.dashed ? EYE.dash : EYE.halo })));
+    let was = -1, wrote = NaN, tierBoost = 1;
+    viewWatch.push(v => {
+      // the data hall only, east of the partition: in the power room the floor and its overlays are as they were
+      const p = v.p, k = v.inside ? (1 - THREE.MathUtils.smoothstep(p.y, EYE.full, EYE.none)) * THREE.MathUtils.smoothstep(Math.min(p.x - PART, X1 - p.x, p.z - Z0, Z1 - p.z), 0, EYE.edge) : 0;
+      // the floor glow's strength belongs to the render tier too (power-glow.js setTier): what is found there that this
+      // did not write is the tier's value
+      const boost = built.powerGlow?.mesh.material.uniforms.uBoost;
+      if (boost) { if (boost.value !== wrote) tierBoost = boost.value; boost.value = wrote = tierBoost * ease(k, EYE.floorGlow); }
+      if (k === was) return;
+      was = k;
+      for (const f of all) f.mesh.material.gain.value = ease(k, EYE.pulse);
+      for (const l of lines) { l.m.opacity = l.opacity * ease(k, l.to[0]); l.m.linewidth = l.width * ease(k, l.to[1]); }
+    });
+    scene.userData.eyeLevelOverlays = EYE;
+  }
   return built;
 }
