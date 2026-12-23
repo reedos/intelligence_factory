@@ -52,9 +52,12 @@ function leafyMaterial(time, reduced) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec2 leafTexel = vMapUv * ${TREE_ATLAS.size.toFixed(1)};
         vec2 leafDx = dFdx(leafTexel), leafDy = dFdy(leafTexel);
-        diffuseColor.a *= 1.0 + .3 * max(0.0, .5 * log2(max(dot(leafDx, leafDx), dot(leafDy, leafDy))));`);
+        diffuseColor.a *= 1.0 + .3 * max(0.0, .5 * log2(max(dot(leafDx, leafDx), dot(leafDy, leafDy))));
+        // a leaf on the crown's far side is seen from behind: the light comes through it, dimmer and greener
+        float leafBehind = smoothstep(.1, -.5, dot(normalize(vNormal), normalize(vViewPosition)));
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(.56, .7, .5), leafBehind);`);
   };
-  mat.customProgramCacheKey = () => `campus-tree-leafy-v1-${reduced ? 'still' : 'wind'}`;
+  mat.customProgramCacheKey = () => `campus-tree-leafy-v2-${reduced ? 'still' : 'wind'}`;
   return mat;
 }
 // the same vertex motion for the shadow pass (cards cast as whole quads: at a third of a metre a shadow texel, leaves do not show)
