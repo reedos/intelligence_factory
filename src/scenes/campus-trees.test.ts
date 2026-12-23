@@ -220,4 +220,23 @@ describe('campus trees by distance from the camera', () => {
     expect(leaves(moving).customDepthMaterial).toBeDefined();
     expect(leaves(moving).material.alphaTest).toBe(.5);
   });
+  it('draws bark on the trunk and limbs of the leafy levels, in metres on the ground, with or without the wind', () => {
+    const compiled = (mesh: any) => { const shader = { uniforms: {} as any, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <normal_fragment_begin>\n#include <map_fragment>' }; mesh.material.onBeforeCompile(shader); return shader; };
+    for (const quality of [{}, { reduced: true }]) {
+      const system = landscape.campusTrees(new THREE.Scene(), quality).add(row(0), { cast: true }).build();
+      for (const level of ['near', 'mid']) {
+        const shader = compiled(system.sets.find((s: any) => s.level === level).meshes[0]);
+        // where the point sits on the tree, times the tree's planted size
+        expect(shader.vertexShader).toContain('vTreeAt = position;'); expect(shader.vertexShader).toContain('length(instanceMatrix[0].xyz)');
+        // only on the atlas's bark strip, and faded out before the furrows are finer than a pixel
+        expect(shader.fragmentShader).toContain('vMapUv.x > .96 && barkSeen > 0.0'); expect(shader.fragmentShader).toContain('fwidth(barkAt.xz)');
+        expect(shader.fragmentShader.match(/float treeNoise\(/g)).toHaveLength(1);
+        // the bark stands still: it follows the tree, not the clock
+        expect(shader.fragmentShader).not.toContain('uGroveTime');
+      }
+      // the far tree and the phone's trees have no bark pattern to pay for
+      const far = system.sets.find((s: any) => s.level === 'far').meshes[0].material;
+      expect(far.map).toBeNull(); expect(far.onBeforeCompile.toString()).not.toContain('treeNoise');
+    }
+  });
 });

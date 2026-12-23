@@ -36,18 +36,40 @@ const windHook = (time, leaves) => shader => {
       float stir = step(uv.x, .96) * .028;   // the bark's UVs sit on the atlas's last strip
       transformed += normal * (sin(uGroveTime * 1.7 + dot(position, vec3(2.1, 1.7, 2.6)) + seed.x) * stir);` : ''}`);
 };
+// Bark, drawn in the shader from where a point sits on the tree (no image, and the bark's UVs are one point of the
+// atlas): dark furrows that run up the trunk, finer cracks between them, on plates of uneven tone. The pattern is in
+// metres on the ground, not in the tree's own size, so a tree planted at 2.5 times scale has more furrows, not wider
+// ones. They are a few centimetres wide, so they fade out as they shrink toward a pixel; the mean tone is 1, so a far
+// trunk is the colour it was without them (BARK.mean is the pattern's measured mean).
+const BARK = { around: 11, along: .9, mean: .745 };
+const barkNoise = `
+  varying vec3 vTreeAt;
+  float treeHash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float treeNoise(vec3 x) {
+    vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(treeHash(i), treeHash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(treeHash(i + vec3(0.0, 1.0, 0.0)), treeHash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+               mix(mix(treeHash(i + vec3(0.0, 0.0, 1.0)), treeHash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(treeHash(i + vec3(0.0, 1.0, 1.0)), treeHash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+  }`;
 // The leafy levels' one material. Leaf cards are cut out of the atlas by alpha (alpha to coverage where the frame is
-// multisampled, which it is on the tiers that draw these trees). Two changes to the standard shading:
+// multisampled, which it is on the tiers that draw these trees). Three changes to the standard shading:
 //  - a card is seen from both sides and its normal is the crown's, not the card's, so the back face must not flip it;
 //  - as a card shrinks on screen the atlas's small leaves average away and the crown would thin out, so the alpha is
-//    raised with the mip level the card is drawn at.
+//    raised with the mip level the card is drawn at;
+//  - the trunk and limbs get their bark (above).
 function leafyMaterial(time, reduced) {
   const mat = new THREE.MeshStandardMaterial({ map: campusTreeAtlas(), vertexColors: true, alphaTest: .5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: .9, metalness: 0 });
   mat.name = 'Tree leaves and bark';
   const wind = reduced ? null : windHook(time, true);
   mat.onBeforeCompile = shader => {
     wind?.(shader);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTreeAt;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vTreeAt = position;
+      #ifdef USE_INSTANCING
+        vTreeAt *= length(instanceMatrix[0].xyz);
+      #endif`);
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>${barkNoise}`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = normalize( vNormal );')
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec2 leafTexel = vMapUv * ${TREE_ATLAS.size.toFixed(1)};
@@ -55,9 +77,17 @@ function leafyMaterial(time, reduced) {
         diffuseColor.a *= 1.0 + .3 * max(0.0, .5 * log2(max(dot(leafDx, leafDx), dot(leafDy, leafDy))));
         // a leaf on the crown's far side is seen from behind: the light comes through it, dimmer and greener
         float leafBehind = smoothstep(.1, -.5, dot(normalize(vNormal), normalize(vViewPosition)));
-        diffuseColor.rgb *= mix(vec3(1.0), vec3(.56, .7, .5), leafBehind);`);
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(.56, .7, .5), leafBehind);
+        vec3 barkAt = vTreeAt * vec3(${BARK.around.toFixed(1)}, ${BARK.along.toFixed(1)}, ${BARK.around.toFixed(1)});
+        float barkSeen = 1.0 - smoothstep(.3, .9, length(fwidth(barkAt.xz)));
+        if (vMapUv.x > .96 && barkSeen > 0.0) {
+          float furrow = smoothstep(.02, .3, abs(2.0 * treeNoise(barkAt) - 1.0));
+          float crack = smoothstep(.0, .4, abs(2.0 * treeNoise(barkAt * vec3(2.3, 1.7, 2.3) + 3.1) - 1.0));
+          float plate = treeNoise(barkAt * vec3(.45, 2.2, .45) + 7.3);
+          diffuseColor.rgb *= mix(1.0, mix(.5, 1.0, furrow) * mix(.72, 1.0, crack) * mix(.85, 1.12, plate) / ${BARK.mean.toFixed(3)}, barkSeen);
+        }`);
   };
-  mat.customProgramCacheKey = () => `campus-tree-leafy-v2-${reduced ? 'still' : 'wind'}`;
+  mat.customProgramCacheKey = () => `campus-tree-leafy-v3-${reduced ? 'still' : 'wind'}`;
   return mat;
 }
 // the same vertex motion for the shadow pass (cards cast as whole quads: at a third of a metre a shadow texel, leaves do not show)
