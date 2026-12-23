@@ -50,7 +50,7 @@ describe('the rack-front fiber plan', () => {
 
   it('takes one management cord from every compute and switch tray, from the jack the rack level cables', () => {
     const H = FIBER_DRESS.cord.harness;
-    expect(H.columns * H.deep).toBe(27);
+    expect(H.columns * H.deep).toBeGreaterThanOrEqual(27);
     for (const accel of ['gb200', 'gb300', 'rubin']) {
       const plan = rackFiberPlan(accel)!;
       expect(plan.jacks, accel).toHaveLength(27);

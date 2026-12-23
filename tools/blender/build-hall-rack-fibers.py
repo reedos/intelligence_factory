@@ -20,7 +20,7 @@ tools/blender/references/hall-rack-fibers.json, which tools/blender/export-hall-
 level's own records. The method is the Unreal build's (Tools/blender_hd/aisle_fiber.py): each loop is a cubic drawn
 from random sag, reach, turn and lift, tried again until it clears what stands on the front; four seeds make four
 variants; a rack takes one its predecessor did not (the same rule and seed, written to the file as `ifxOrder`).
-Reduced for the web: three sides a strand, twelve points a loop (ten where a tray has eight leads), one segment
+Reduced for the web: three or four sides a strand, nine or eleven points a loop (the plan's `lead.loop`), one segment
 for a straight rise, no end caps.
 
 Run (Blender 5.2, CPU):
@@ -42,7 +42,7 @@ LEAD, RIBBON, FRAME, CARD, RISER, RELIEF, BREAK = DRESS['lead'], DRESS['ribbon']
 STRIP, CEILING, CORD = DRESS['strip'], DRESS['ceiling'], DRESS['cord']
 SEEDS = dict(zip(REF['variants'], (11, 23, 37, 59)))          # the Unreal generator's seeds
 FILES = {'nvl': 'hall-racks', 'rubin': 'hall-racks-rubin'}
-LOOP_POINTS = {'nvl': 12, 'rubin': 10}                        # points a loop is drawn with
+LOOPS = LEAD['loop']                                           # how each set's loops are drawn
 TILE = (192, 624)                                             # one variant's share of the image, pixels
 
 # ---- colors, linear (glTF vertex colors are linear) ----
@@ -120,7 +120,7 @@ def frame(M, finger_y):
         M.box((g0, STRIP['y'] - G['h'] / 2, G['z0']), (g1, STRIP['y'] + G['h'] / 2, G['z1']), SHELL)                    # its row of shells
 
 
-def cords(M, plan, rng, rise=True):
+def cords(M, plan, rng, strand, rise=True):
     """One management cord a tray. Returns what a fiber loop may meet: each cord's stub, rise and run, as capsules.
     rise=False leaves out each cord's rise up the harness (the far racks' image: `far` stands a block there)."""
     H = CORD['harness']; half = plan['U'] / 2; y_of = {r['i']: r['y'] for r in plan['rows']}; met = []
@@ -129,11 +129,14 @@ def cords(M, plan, rng, rise=True):
     for k, j in enumerate(jacks):
         hx, hz = H['x'] + (k // H['deep']) * H['xPitch'], H['z'] + (k % H['deep']) * H['zPitch']
         band = y_of[j['row']] + half - CORD['band']; tone = rng.uniform(.9, 1.08)
-        pts = [(j['x'], j['y'], LEAD['start']), (j['x'], j['y'], CORD['bootZ']), (j['x'] + max(.008, min(.02, band - j['y'])), band, hz), (hx, band, hz),
+        # out of the jack, then a soft droop to the tray's top edge at `flat`, level from there over the pull to the harness
+        x0, x1 = j['x'] + .004, CORD['flat']; y0, sag, bow = j['y'], rng.uniform(*CORD['sag'][j['kind']]), rng.uniform(*CORD['bow'])
+        hang = [(x0 + (x1 - x0) * t, y0 + (band - y0) * t - sag * 4 * t * (1 - t), CORD['bootZ'] + .002 + (hz - CORD['bootZ'] - .002) * t + bow * 4 * t * (1 - t)) for t in (.10, .30, .50, .70, .88)]
+        pts = [(j['x'], j['y'], LEAD['start']), (j['x'], j['y'], CORD['bootZ'])] + hang + [(x1, band, hz), (hx, band, hz),
                (hx, plan['harnessTop'] - .004, hz), (hx - .012, plan['harnessTop'] + .004, FRONT['cabinet'] + .004)]
-        n = len(pts) if rise else 4
-        M.tube(pts[:n], ([CORD['bootR'], CORD['bootR']] + [CORD['r']] * 4)[:n], [tuple(c * tone for c in BLUE)] * (n - 1), roll=rng.uniform(0, math.tau))
-        met += [(pts[i], pts[i + 1], CORD['r'] + LEAD['strandR'] + .0009) for i in range(3)]
+        n = len(pts) if rise else len(pts) - 2
+        M.tube(pts[:n], ([CORD['bootR'], CORD['bootR']] + [CORD['r']] * 9)[:n], [tuple(c * tone for c in BLUE)] * (n - 1), roll=rng.uniform(0, math.tau))
+        met += [(pts[i], pts[i + 1], CORD['r'] + strand + .0009) for i in range(len(pts) - 3)]
     return met
 
 
@@ -166,9 +169,11 @@ def variant(name, plan, seed, image=False):
     finger_y = []; y = compute[0]['y'] - half
     while y < STRIP['plate']['y0'] - .07: finger_y.append(round(y, 6)); y += FRAME['pitch']
     frame(M, finger_y)
-    met = cords(M, plan, rng, rise=not image); HN = CORD['harness']
+    LOOP = LOOPS[name]; R = LOOP['r']
+    met = cords(M, plan, rng, R, rise=not image); HN = CORD['harness']
     harness = (HN['x'] - CORD['r'], HN['z'] + (HN['deep'] - 1) * HN['zPitch'] + CORD['r'], plan['harnessTop'] + .01)   # its inner edge, its front, its top
-    R, RB, m = LEAD['strandR'], LEAD['bootR'], LEAD['strandR'] + .0012
+    RB, RR, m = LEAD['bootR'], LEAD['strandR'], R + .0012          # RR: the strand's own radius, which a loop thins to as it meets the ribbon
+    thin = lambda k: R + (RR - R) * max(0, (k - 22) / 10)           # a loop's radius at point k of its 33
     col_x = lambda t: RIBBON['x0'] + (RIBBON['x1'] - RIBBON['x0']) * t / (len(compute) - 1)
     # what a strand keeps clear of besides the manager, in edge-ward coordinates (u = x toward the strand's own edge);
     # the riser and the breakout stand at one edge only, but one set of strands serves racks facing either way
@@ -181,7 +186,7 @@ def variant(name, plan, seed, image=False):
                  ((BREAK['plugX'], BREAK['y'], BREAK['z']), (BREAK['x'], BREAK['y'], BREAK['z']), BREAK['r'] + m),
                  ((BREAK['x'], BREAK['y'], BREAK['z']), (BREAK['x'], RISER['top'], BREAK['z']), BREAK['r'] + m)]
     def blocked(u, y, z, limit, boots, r=m, side=1):
-        if z > LEAD['reach'] or u > limit: return True
+        if z > LEAD['reach'] or u > limit or y < CARD['y0'] + .012: return True
         if side > 0 and harness[0] - r < u < FRAME['x0'] and z < harness[1] + r and y < harness[2]: return True      # the management harness
         if RELIEF['pullX'][0] - r < u < RELIEF['pullX'][1] + r and z < RELIEF['pullZ'] + r and any(abs(y - py) < RELIEF['pullHalf'] + r for py in pulled): return True
         if u > FRAME['x0'] - r:                                                  # at the manager: in front of its body, behind its bars
@@ -207,13 +212,13 @@ def variant(name, plan, seed, image=False):
                 best = None
                 for attempt in range(400):
                     wide = 1 + attempt / 80                                       # a port hemmed in gets steeper and odder loops as tries run out
-                    sag = rng.uniform(.03, .075) * rng.uniform(.85, 1.25); reach = rng.uniform(.018, .046) * rng.uniform(.85, 1.2)
+                    sag = rng.uniform(*LOOP['sag']) * rng.uniform(.85, 1.25); reach = rng.uniform(.018, .046) * rng.uniform(.85, 1.2)
                     turn = rng.uniform(.08, .40) * rng.uniform(.7, 1.3); lift = rng.uniform(.014, .05)
                     d = unit((turn, -rng.uniform(.10, .45) * wide if rng.random() < .85 else rng.uniform(.05, .3) * wide, 1))
                     b1 = add(s0, mul(d, LEAD['bootLength'])); e = (cu, y0 + lift, cz)
                     p1 = add(add(b1, mul(d, reach)), (0, -sag * .35, 0)); p2 = add(e, (-rng.uniform(0, .008), -sag * rng.uniform(.9, 1.2), rng.uniform(0, .004)))
                     dense = [bez(b1, p1, p2, e, k / 32) for k in range(33)]
-                    bad = sum(blocked(*p, cu + .0015, near, side=s) for p in dense[1:-1]) + 4 * sum(blocked(*add(s0, mul(d, LEAD['bootLength'] * k / 4)), cu, near, RB + .001, s) for k in (2, 3, 4))
+                    bad = sum(blocked(*p, cu + .0015, near, r=thin(k) + .0012, side=s) for k, p in enumerate(dense) if 0 < k < 32) + 4 * sum(blocked(*add(s0, mul(d, LEAD['bootLength'] * k / 4)), cu, near, RB + .001, s) for k in (2, 3, 4))
                     bad += 8 * sum(p[2] < LEAD['bootZ'] + .004 for p in dense)   # a loop does not turn back into the face
                     if best is None or bad < best[0]: best = (bad, d, b1, dense, e)
                     if not bad: break
@@ -222,7 +227,7 @@ def variant(name, plan, seed, image=False):
                 boots.append((s0, b1, RB + R + .0008))
                 # the loop's points: start, end, then whichever dense point lies farthest from the line drawn so far
                 keep = [0, len(dense) - 1]
-                while len(keep) < LOOP_POINTS[name]:
+                while len(keep) < LOOP['points']:
                     far, at = -1, None
                     for a, b in zip(keep, keep[1:]):
                         for k in range(a + 1, b):
@@ -232,9 +237,9 @@ def variant(name, plan, seed, image=False):
                     keep = sorted(keep + [at])
                 tone = rng.uniform(.86, 1.08); yellow = tuple(c * tone for c in JACKET); wear = rng.uniform(.92, 1.06); pale = tuple(c * wear for c in BOOT)
                 pts = [(u0, y0, LEAD['start']), s0] + [dense[k] for k in keep] + [(e[0], RIBBON['top'], e[2])]
-                radii = [RB, RB, LEAD['bootTipR']] + [R] * (len(keep) - 1) + [R]
+                radii = [RB, RB, LEAD['bootTipR']] + [thin(k) for k in keep[1:]] + [RR]
                 cols = [pale, pale] + [yellow] * (len(keep) - 1) + [yellow]
-                M.tube([(s * p[0], p[1], p[2]) for p in pts], radii, cols, roll=rng.uniform(0, math.tau))
+                M.tube([(s * p[0], p[1], p[2]) for p in pts], radii, cols, roll=rng.uniform(0, math.tau), sides=LOOP['sides'])
     over = max(p[1] - (CEILING['y'] - CEILING['slope'] * (p[2] - CEILING['z0'])) for p in M.v)
     assert over <= 0, f'{name}: {over * 1000:.1f} mm over the line the parallelism bands are seen across'
     return M, stats

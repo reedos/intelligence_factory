@@ -60,21 +60,27 @@ export const RACK_FRONT = Object.freeze({
 
 // The dressing itself: one record the generator and the scene both read.
 //   lead     a connector's stub from the cabinet's own front (so it reaches the face wherever package F lays it), its
-//            pale boot from `bootZ`, then the strand; `reach` is the farthest any loop may stand from the centerline
+//            pale boot from `bootZ`, then the strand; `reach` is the farthest any loop may stand from the centerline.
+//            `loop`, by set: how thick a loop is drawn, on how many sides, through how many points, and how deep it sags.
+//            A loop is drawn thicker than the strand it becomes in the ribbon (`strandR`), as the Unreal aisle's are: at a
+//            true 3 mm the four leads of a GB300 tray were hairs from the aisle. Vera Rubin has twice as many, so less so
 //   ribbon   each edge's flat bundle: one column a compute tray, the lowest tray outermost (a strand then reaches its
 //            column across columns still empty at that height), a tray's leads one behind another from `z`
 //   frame    the black cable manager at each edge: a body from the cabinet's front to just behind the ribbon, and
 //            fingers every `pitch` (an arm at the outer edge, a bar across the ribbon's front)
 //   strip    the passive patch strip each ribbon ends in, as the rack level ends its leads in one (rack-optics.js: a
 //            green termination on a steel plate): a steel plate and the row of green APC shells, in the hall's own
-//            shell green. It stands beside the rack's label plate, not above the cabinet where the rack level has it:
+//            shell green. It stands just under the rack's label plate: beside it, the managers stood 9 cm proud at both ends
+//            of the plate and hid the label's first letters from along the aisle. Nor is it above the cabinet, where the
+//            rack level has it:
 //            `ceiling` is the line nothing here crosses, so that from the aisle (an eye at 1.68 m, 1.15 m from the
 //            fronts) the data layer's parallelism bands on the rack tops (hall.js, y 2.325 to 2.355, to 0.5 m from the
 //            centerline) are still seen over the dressing. hall.js draws one riser a rack, at one edge, past that
 //            edge's strip; the loom from the other edge's strip is not drawn.
 //   cord     the management cords (rack-mgmt-plan.js: one a compute or switch tray, 27 a rack, blue): from the tray's
-//            cabled jack, along the tray's top edge in front of its rolled lip and over its pull, to a harness three
-//            columns by nine deep (the rack level's own count) between the right-hand pulls and that edge's cable
+//            cabled jack, drooping by `sag` and standing out by `bow` on the way (more under a switch tray, which has no
+//            fiber boots to pass), level again from x `flat` over the tray's pull, to a harness of the rack level's own 27
+//            cords, four columns by seven deep and laid close, so that it reads as a narrow bundle from along the aisle, between the right-hand pulls and that edge's cable
 //            manager, up it to the brush strip over the management switches. The top tray takes the innermost column
 //            and the back of it, as at the rack level, so no cord crosses another. The harness stays behind GB200's
 //            multimode risers (x + 0.232, from 0.6018)
@@ -84,13 +90,15 @@ export const RACK_FRONT = Object.freeze({
 //            FIBER_FAR_TRIANGLES): the two sides of each cable manager and its ribbon, and the management harness as
 //            one blue block, which the image leaves out
 export const FIBER_DRESS = Object.freeze({
-  lead: Object.freeze({ start: RACK.D / 2 + 0.002, bootZ: RACK.D / 2 + 0.038, bootLength: 0.025, bootR: 0.0031, bootTipR: 0.0021, strandR: 0.0019, reach: 0.662 }),
-  ribbon: Object.freeze({ x0: 0.2805, x1: 0.2415, z: RACK.D / 2 + 0.077, zPitch: 0.0027, top: 2.2265 }),
-  frame: Object.freeze({ x0: 0.2375, x1: 0.288, y0: 0.47, y1: 2.256, body: RACK.D / 2 + 0.073, arm: 0.0035, bar: Object.freeze([RACK.D / 2 + 0.0895, RACK.D / 2 + 0.093]), finger: 0.009, pitch: 3 * U }),
-  strip: Object.freeze({ y: 2.234, plate: Object.freeze({ y0: 2.212, y1: 2.256, z0: RACK.D / 2 + 0.0728, z1: RACK.D / 2 + 0.0745 }),
+  lead: Object.freeze({ start: RACK.D / 2 + 0.002, bootZ: RACK.D / 2 + 0.038, bootLength: 0.020, bootR: 0.0045, bootTipR: 0.0036, strandR: 0.0019, reach: 0.662,
+    loop: Object.freeze({ nvl: Object.freeze({ r: 0.0029, sides: 4, points: 11, sag: Object.freeze([0.045, 0.095]) }), rubin: Object.freeze({ r: 0.0024, sides: 3, points: 9, sag: Object.freeze([0.035, 0.080]) }) }) }),
+  ribbon: Object.freeze({ x0: 0.2805, x1: 0.2415, z: RACK.D / 2 + 0.077, zPitch: 0.0027, top: 2.1425 }),
+  frame: Object.freeze({ x0: 0.2375, x1: 0.288, y0: 0.47, y1: 2.172, body: RACK.D / 2 + 0.073, arm: 0.0035, bar: Object.freeze([RACK.D / 2 + 0.0895, RACK.D / 2 + 0.093]), finger: 0.009, pitch: 3 * U }),
+  strip: Object.freeze({ y: 2.150, plate: Object.freeze({ y0: 2.128, y1: 2.172, z0: RACK.D / 2 + 0.0728, z1: RACK.D / 2 + 0.0745 }),
     shells: Object.freeze({ x0: 0.2405, x1: 0.2815, h: 0.020, z0: RACK.D / 2 + 0.0743, z1: RACK.D / 2 + 0.090 }) }),
-  cord: Object.freeze({ r: 0.0016, bootR: 0.0027, bootZ: RACK.D / 2 + 0.047, band: 0.004,
-    harness: Object.freeze({ x: 0.2245, xPitch: 0.0044, z: RACK.D / 2 + 0.0425, zPitch: 0.0027, columns: 3, deep: 9 }) }),
+  cord: Object.freeze({ r: 0.0014, bootR: 0.0027, bootZ: RACK.D / 2 + 0.047, band: 0.004,
+    sag: Object.freeze({ compute: Object.freeze([0.008, 0.015]), switch: Object.freeze([0.014, 0.026]) }), bow: Object.freeze([0.004, 0.012]), flat: 0.198,
+    harness: Object.freeze({ x: 0.2230, xPitch: 0.0033, z: RACK.D / 2 + 0.0425, zPitch: 0.0024, columns: 4, deep: 7 }) }),
   // y at most `y - slope (z - z0)`: the sight line from the aisle's eye to the foot of the parallelism bands, less 5 mm
   ceiling: Object.freeze({ y: 2.320, z0: 0.5, slope: (2.325 - 1.68) / 1.15 }),
   card: Object.freeze({ x0: -0.296, x1: 0.296, y0: 0.40, y1: 0.40 + 0.592 * 624 / 192, z: RACK.D / 2 + 0.0895 }),

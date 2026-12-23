@@ -12,7 +12,8 @@
 // fiber at the rear: nothing on its front.
 //
 // Drawn by distance, and only for a camera inside the hall (`ctx.near`, desktop only):
-//   - the racks nearest the camera, in front of it, carry the strands themselves: four authored variants of one rack
+//   - the racks nearest the camera, in front of it, with no other row in between (from above the
+//     cabinets every row counts), carry the strands themselves while the frame rate affords them: four authored variants of one rack
 //     (tools/blender/build-hall-rack-fibers.py), one instanced draw each, up to FIBER_TRIANGLES in all;
 //   - every other rack carries a flat image of the same strands, cut out by its alpha and held at the ribbons' front:
 //     one instanced draw for all of them. An image has no depth, and most views run along an aisle, so those racks
@@ -25,7 +26,7 @@ import { THREE, mtx } from '../kit.js';
 import { gltfLoader } from './gltf-loader.js';
 import { FIBER_SET, FIBER_TRIANGLES, FIBER_DRESS, FIBER_VARIANTS, RACK_FRONT } from './hall-rack-fiber-plan.js';
 
-const FILE_VERSION = 8;                      // bump when build-hall-rack-fibers.py rewrites the files
+const FILE_VERSION = 9;                      // bump when build-hall-rack-fibers.py rewrites the files
 const FILES = { nvl: 'hall-racks', rubin: 'hall-racks-rubin' };
 const sets = {}, pending = {};
 
@@ -78,7 +79,7 @@ function viewPassOnly(mesh) {
 
 /** ctx: see the call in hall.js. */
 export function addRackFibers(ctx) {
-  const { model, quality, near, viewWatch, rackMx: racks, scene } = ctx;
+  const { model, quality, near, viewWatch, rackMx: racks, scene, view, top = Infinity } = ctx;
   const set = sets[FIBER_SET[model?.accel?.id]];
   if (!set || !near || !viewWatch || quality?.mobile !== false || !racks?.length) return;
   const group = new THREE.Group(); group.name = 'Fibers dressed on the rack fronts'; near.add(group);
@@ -154,16 +155,21 @@ export function addRackFibers(ctx) {
   let eye = null, framed = false, pickedAt = -Infinity;
   const watcher = strands[0], before = watcher.onBeforeRender;
   watcher.onBeforeRender = (renderer, s, camera, ...rest) => { if (camera.position.y >= 0.2 && !s.overrideMaterial) eye = camera; before(renderer, s, camera, ...rest); };
+  // Strands are for a camera under the near set's height with frames to spare (hall.js view.nearTop, view.fine); past
+  // that every rack takes the image. From the floor a front behind another row cannot be seen at all.
+  const wants = p => view && (!view.fine || p.y >= view.nearTop) ? 0 : most, ROOF = 2.3, rows = [...new Set(racks.map(k => k.z))];
+  const hidden = (fz, p) => p.y < ROOF && rows.some(z => (z - p.z) * (z - fz) < 0);
+  let gave = -1;
   const FRONT_Z = RACK_FRONT.face, EYE = 1.3, HALF_W = RACK_FRONT.halfWidth, TOP = FIBER_DRESS.frame.y1, FOOT = FIBER_DRESS.card.y0;   // a front's middle height, and the box its dressing fits in
   const sees = p => eye?.position === p;                     // this render is the view camera's: its matrices are current
   function pick(p) {
-    framed = sees(p);
+    framed = sees(p); const give = gave = wants(p);
     if (framed) frustum.setFromProjectionMatrix(clip.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse), eye.coordinateSystem, eye.reversedDepth);
     for (let i = 0; i < racks.length; i++) {
       const k = racks[i], fz = k.z + k.f * FRONT_Z, d = Math.hypot(k.x - p.x, fz - p.z, (EYE - p.y) * 0.5);
       // a front the camera is behind is never dressed in strands; one outside the frame (by more than a turn's width)
       // comes after every front in it
-      if ((p.z - fz) * k.f < 0.02) { dist[i] = HIDDEN + d; continue; }
+      if ((p.z - fz) * k.f < 0.02 || hidden(fz, p)) { dist[i] = HIDDEN + d; continue; }
       dist[i] = d;
       if (framed) {
         const m = 0.1 + 0.07 * d;               // a turn's width at that distance: the choice is made again every few degrees
@@ -174,7 +180,7 @@ export function addRackFibers(ctx) {
     order.sort((a, b) => dist[a] - dist[b]);
     at.copy(p); looked.copy(look);
     let same = true;
-    for (let rank = 0; rank < order.length; rank++) { const i = order[rank], c = rank < most && dist[i] < HIDDEN ? 1 : 0; carries[i] = c; if (c !== carried[i]) same = false; }
+    for (let rank = 0; rank < order.length; rank++) { const i = order[rank], c = rank < give && dist[i] < HIDDEN ? 1 : 0; carries[i] = c; if (c !== carried[i]) same = false; }
     if (same) return;
     carried.set(carries);
     const n = strands.map(() => 0); let far = 0;
@@ -191,9 +197,10 @@ export function addRackFibers(ctx) {
     if (!near.visible || !v.p) return;
     const known = sees(v.p);
     if (known) eye.getWorldDirection(look);
+    if (cards) { const left = Math.min(1, Math.max(0, (top - v.p.y) / 0.6)); if (left !== cards.material.opacity) cards.material.opacity = left; }   // the image fades out under the height it stops at
     // the first pick is made before the camera is known (nothing here has been drawn yet): made again as soon as it is
     const again = known && !framed;
-    if (!again && v.p.distanceToSquared(at) <= 0.0625 && looked.dot(look) >= 0.998) return;
+    if (!again && gave === wants(v.p) && v.p.distanceToSquared(at) <= 0.0625 && looked.dot(look) >= 0.998) return;
     const now = performance.now();
     if (!again && now - pickedAt < REPICK_MS) return;
     pickedAt = now; pick(v.p);
