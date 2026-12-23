@@ -130,4 +130,16 @@ describe('campus vehicles by distance', () => {
     expect(() => m.onBeforeCompile(shader)).not.toThrow();
     expect(() => m.onBeforeCompile({ vertexShader: 'void main() {}', fragmentShader: 'void main() {}' })).toThrow(/hooks moved/);
   });
+  it('makes the detailed shader in the background and draws the plain vehicles until it is ready', () => {
+    const { scene, system } = lot(), camera = new THREE.PerspectiveCamera(); camera.position.set(0, 1, 0); camera.updateMatrixWorld(true);
+    let ready = false, frame = 0; const programs = new Map(), made: any[] = [];
+    const renderer: any = { info: { render: { get frame() { return frame; } } }, properties: { get: () => ({ programs }) },
+      compile: (what: any) => { what.traverse((o: any) => made.push(o)); programs.set('one', { isReady: () => ready, getUniforms() {} }); } };
+    const draw = () => { frame++; (scene as any).onBeforeRender(renderer, scene, camera, null); (scene as any).onAfterRender(renderer, scene, camera, null); };
+    for (let i = 0; i < 12; i++) draw();
+    expect(made).toHaveLength(1); expect(made[0].userData.vehicleLevel).toBe('near');       // asked for once
+    expect(count(system, 'near')).toBe(0);                                                  // and nothing waits for it
+    ready = true; draw(); draw();
+    expect(count(system, 'near')).toBeGreaterThan(0);
+  });
 });

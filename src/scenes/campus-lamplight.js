@@ -208,15 +208,16 @@ export function lampTable(sources, camera, { slots = SLOTS, ahead = LAMP_LIGHT.a
 const now = () => performance.now();
 function warmer(scene, materials) {
   const jobs = [], waiting = new Map(), seen = new Set(), drawn = new Set();
-  scene.traverseVisible(o => {
-    if (!o.isMesh) return;
+  const look = (o, seen) => { seen &&= o.visible; if (o.isMesh && (seen || o.userData.vehicleLevel === 'near')) of(o); for (const child of o.children) look(child, seen); };   // a car's too, though none is near yet
+  const of = o => {
     const a = o.geometry.attributes, kind = `${!!o.isInstancedMesh},${!!o.instanceColor},${a.color?.itemSize},${!!a.tangent},${!!o.geometry.morphAttributes.position}`;
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       if (!materials.has(m)) continue;
       drawn.add(m);
       const k = `${m.uuid},${kind}`; if (!warm.has(m) && !seen.has(k)) { seen.add(k); jobs.push({ of: o, material: m }); }
     }
-  });
+  };
+  look(scene, true);
   for (const m of materials) if (!drawn.has(m)) warm.add(m);   // on nothing in the picture: made when it is first drawn, as any shader is
   return function step(renderer, camera) {
     if (jobs.length) {

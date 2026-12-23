@@ -160,7 +160,7 @@ export function campusVehicles(scene, { quality = {}, parked = null, cars = null
       const frame = renderer?.info?.render?.frame;
       if (frame !== undefined && frame === lastFrame) return;        // the composer renders the scene more than once a frame
       lastFrame = frame ?? -1;
-      if (!fine) return;
+      if (!fine || (renderer?.compile && !made)) return;             // until its shader is made every vehicle is the catalog's
       _eye.setFromMatrixPosition(camera.matrixWorld);
       const moved = dirty || _eye.distanceToSquared(last) >= VEHICLE_LOD.step * VEHICLE_LOD.step;
       if (moved) last.copy(_eye);
@@ -204,6 +204,17 @@ export function campusVehicles(scene, { quality = {}, parked = null, cars = null
       }
       dirty = false;
     },
+  };
+  // The shader of the detailed vehicles is made in the background in the level's first frames. Made at the first car
+  // that came within reach, it held one frame of a flight down for a third of a second.
+  let made = false, asked = 0;
+  const make = (renderer, camera) => {
+    if (asked < 3) { asked++; return; }
+    if (asked === 3) { asked++; renderer.compile({ traverseVisible() {}, traverse(each) { each(sets[0].meshes[0]); } }, camera, scene); return; }
+    const own = [...(renderer.properties.get(material).programs?.values() ?? [])];
+    if (!own.length || !own.every(p => p.isReady())) return;
+    for (const p of own) p.getUniforms();
+    made = true; dirty = true;
   };
   systems.set(scene, system);
   if (!available) return system;
@@ -268,6 +279,12 @@ export function campusVehicles(scene, { quality = {}, parked = null, cars = null
   scene.add(group);
   const before = scene.onBeforeRender;
   scene.onBeforeRender = function (renderer, s, camera, ...rest) { before.call(this, renderer, s, camera, ...rest); if (camera?.isPerspectiveCamera) system.follow(camera, renderer); };
+  // at the end of a drawn frame: three's lights, fog and picture are still that frame's, so the shader is the one the next asks for
+  const after = scene.onAfterRender;
+  scene.onAfterRender = function (renderer, s, camera, ...rest) {
+    after.call(this, renderer, s, camera, ...rest);
+    if (!made && sets.length && renderer?.compile && camera?.isPerspectiveCamera && !scene.overrideMaterial) make(renderer, camera);
+  };
   system.pack(null);
   return system;
 }
