@@ -34,6 +34,46 @@ const cache = new Map();   // "<gen>:<desktop|phone>" -> { textures: { slot: Tex
 const canLoad = () => typeof document !== 'undefined' && typeof document.createElementNS === 'function' && typeof Image !== 'undefined';
 const url = (gen, suffix) => `${import.meta.env?.BASE_URL || '/'}textures/hall/rack-front-${gen}-${suffix}.webp?v=${RACK_FRONT_VERSION}`;
 
+/** How much of the brightest of its four texels each smaller level of the glow map keeps (0: a plain average).
+ *  At 0.55 the opening view's fronts were still dead; at 0.8 each tray row shows its LED from there as the painted face's
+ *  dot rows did, and the aisle views (which read the two largest levels) show no haze. */
+export const RACK_FRONT_GLOW_KEEP = 0.8;
+/** One smaller level of the glow map from the level above (RGBA bytes, w by h): each texel is the average of the four
+ *  it covers, pulled toward the brightest of them. A status LED fills a few texels; averaged down the usual way it is
+ *  gone two racks along the aisle and the fronts go dead from the opening view, where a real LED stays a point of
+ *  light far past the distance at which its housing can be made out. */
+export function glowMipLevel(from, w, h, keep = RACK_FRONT_GLOW_KEEP) {
+  const nw = Math.max(1, w >> 1), nh = Math.max(1, h >> 1), to = new Uint8ClampedArray(nw * nh * 4);
+  for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) {
+    let r = 0, gr = 0, b = 0, top = -1, tr = 0, tg = 0, tb = 0, n = 0;
+    for (let j = 0; j < 2 && y * 2 + j < h; j++) for (let i = 0; i < 2 && x * 2 + i < w; i++) {
+      const k = ((y * 2 + j) * w + x * 2 + i) * 4, sum = from[k] + from[k + 1] + from[k + 2];
+      r += from[k]; gr += from[k + 1]; b += from[k + 2]; n++;
+      if (sum > top) { top = sum; tr = from[k]; tg = from[k + 1]; tb = from[k + 2]; }
+    }
+    const o = (y * nw + x) * 4;
+    to[o] = r / n + (tr - r / n) * keep; to[o + 1] = gr / n + (tg - gr / n) * keep; to[o + 2] = b / n + (tb - b / n) * keep; to[o + 3] = 255;
+  }
+  return { data: to, w: nw, h: nh };
+}
+// The glow map's own mipmaps, down to one texel. Returns null where the picture cannot be read back (then three's own
+// averaged levels serve).
+function glowMipmaps(image) {
+  try {
+    let w = image.width, h = image.height;
+    const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+    const g = canvas.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, 0);
+    let from = g.getImageData(0, 0, w, h).data;
+    const levels = [image];
+    while (w > 1 || h > 1) {
+      const next = glowMipLevel(from, w, h);
+      levels.push(new ImageData(next.data, next.w, next.h));
+      from = next.data; w = next.w; h = next.h;
+    }
+    return levels;
+  } catch { return null; }
+}
+
 function entry(gen, phone) {
   const key = `${gen}:${phone ? 'phone' : 'desktop'}`;
   if (cache.has(key)) return cache.get(key);
@@ -46,7 +86,11 @@ function entry(gen, phone) {
     t.anisotropy = phone ? TEX.anisotropy : Math.max(8, TEX.anisotropy);
     e.textures[slot] = t;
     try {
-      new THREE.ImageLoader().load(url(gen, suffix), image => { t.image = image; t.needsUpdate = true; resolve(true); }, undefined, () => resolve(false));
+      new THREE.ImageLoader().load(url(gen, suffix), image => {
+        t.image = image;
+        if (slot === 'emissiveMap') { const levels = glowMipmaps(image); if (levels) { t.mipmaps = levels; t.generateMipmaps = false; } }
+        t.needsUpdate = true; resolve(true);
+      }, undefined, () => resolve(false));
     } catch { resolve(false); }
   }));
   e.ready = Promise.all(loads).then(done => { e.ok = done.every(Boolean); return e.ok; });

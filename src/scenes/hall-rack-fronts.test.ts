@@ -56,6 +56,27 @@ describe('the hall\'s rack fronts are baked from the rack level', () => {
     for (const gen of R.RACK_FRONT_GENERATIONS) for (const mobile of [false, true]) expect(R.rackFrontMaps(gen, { mobile })).toBeNull();
     expect(R.rackFrontMaps('unknown', {})).toBeNull();
   });
+  it('the glow map\'s smaller levels keep an LED a point of light and leave the dark front dark', () => {
+    // one green LED texel on an 8 x 16 black picture
+    const w = 8, h = 16, px = new Uint8ClampedArray(w * h * 4);
+    for (let i = 3; i < px.length; i += 4) px[i] = 255;
+    px.set([20, 240, 120, 255], (5 * w + 3) * 4);
+    let level = { data: px, w, h }; const lit: number[] = [];
+    while (level.w > 1 || level.h > 1) {
+      level = R.glowMipLevel(level.data, level.w, level.h);
+      let top = 0, on = 0;
+      for (let i = 0; i < level.data.length; i += 4) { top = Math.max(top, level.data[i + 1]); if (level.data[i + 1] > 0) on++; expect(level.data[i + 3]).toBe(255); }
+      lit.push(top); expect(on, `${level.w} x ${level.h}: the LED stays one texel`).toBe(1);
+    }
+    expect([level.w, level.h]).toEqual([1, 1]);
+    expect(lit).toHaveLength(4);
+    expect(lit[0]).toBeGreaterThan(240 * 0.8);                         // a plain average would leave 60
+    expect(lit[2]).toBeGreaterThan(240 * 0.5);                         // three levels down: 0.85 cubed
+    for (let n = 1; n < lit.length; n++) expect(lit[n]).toBeLessThan(lit[n - 1]);   // and it never grows
+    expect(R.glowMipLevel(px, w, h, 0).data[(2 * 4 + 1) * 4 + 1]).toBe(60);       // keep 0 is the plain average
+    expect(Array.from(R.glowMipLevel(new Uint8ClampedArray(4 * 4 * 4), 4, 4).data.filter((_: number, i: number) => i % 4 !== 3))).toEqual(new Array(12).fill(0));
+    expect(R.RACK_FRONT_GLOW_KEEP).toBeGreaterThan(0.5); expect(R.RACK_FRONT_GLOW_KEEP).toBeLessThan(1);
+  });
 });
 
 describe('the hall\'s blinking status LEDs sit on LEDs the rack level shows, proud of the face', () => {
