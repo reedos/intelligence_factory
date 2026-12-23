@@ -137,7 +137,7 @@ ${glass ? `
         vec2 wearGi = floor(wearGc), wearGf = fract(wearGc) - 0.5;
         vec2 wearGj = wearCover((0.5 - abs(wearGf)) * uWearGl.xy, max(vec2(length(wearUd), length(vec2(wearQx.y, wearQy.y))), vec2(1e-5)), ${own ? '0.0' : '0.022'}, uWearGl.xy);
         // each pane a little out of true, and a little bowed (a sealed unit always is)
-        vec2 wearGt = (vec2(wearHash(wearGi + 3.1), wearHash(wearGi + 57.3)) - 0.5) * 2.0 * uWearGl.z + wearGf * 0.016;
+        vec2 wearGt = (vec2(wearHash(wearGi + 3.1), wearHash(wearGi + 57.3)) - 0.5) * 2.0 * uWearGl.z + wearGf * 0.01;
         vec3 wearGn = normalize(wearN + (wearA.x > wearA.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)) * wearGt.x + vec3(0.0, wearGt.y, 0.0));
         vec3 wearGv = inverseTransformDirection(normalize(-vViewPosition), viewMatrix);
         float wearGo = pow(1.0 - clamp(-dot(wearGv, wearGn), 0.0, 1.0), 5.0), wearGs = max(wearGj.x, wearGj.y);
@@ -234,7 +234,7 @@ export const WEAR_UNITS = {
   COOLER: { tile: 6, streak: [0.6, 1.5], dirt: [0.4, 0.3], dust: 0.35 },
   EHOUSE: HOUSE, CTRL_HOUSE: HOUSE, SHELTER: HOUSE,
   // its windows: three panes along the drive side, one across each end, with real mullions between them
-  GATEHOUSE: { ...HOUSE, glass: { x: -4, pane: [2.667, 6], foot: 0, rough: 0.1, mirror: 0.2, tilt: 0.012 } },
+  GATEHOUSE: { ...HOUSE, glass: { x: -4, pane: [2.667, 6], foot: 0, rough: 0.1, mirror: 0.2, tilt: 0.006 } },
   SUB_BREAKER: { tile: 6, streak: [0.55, 2], dirt: [0.7, 0.5] },
   'main transformers': { pad: 0.55, tile: 8, streak: [0.75, 3.5], dirt: [0.8, 0.7], blotch: [10, 0.1], dust: 0.35 },
 };
@@ -254,7 +254,7 @@ export const WEAR_TANKS = { radius: 13, top: 12, plate: [6.8, 2.4], seam: 0.03, 
 export const WEAR_TRIM = { ...WORLD, foot: 0.15, tile: 10, streak: [0.5, 2], dirt: [0.7, 0.55], blotch: [12, 0.06], dust: 0.15, edge: [0.25, 6, 22] };
 // the operations building's curtain wall: two panes between the mullions (which stand every 3 m) and two to a floor. Its
 // glass is the only finish there smoother than `rough` (tools/blender/build-campus-architecture.py).
-export const WEAR_GLASS = { pane: [1.5, 2.635], foot: 0.28, rough: 0.1, mirror: 0.3, tilt: 0.014 };
+export const WEAR_GLASS = { pane: [1.5, 2.635], foot: 0.28, rough: 0.1, mirror: 0.3, tilt: 0.0055 };
 
 const height = group => {
   const box = new THREE.Box3();

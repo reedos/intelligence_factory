@@ -111,9 +111,64 @@ motion, tier 2 and tier 3.
 
 - At tier 2, within a few meters of a tree, the leaves are large (2.25 times the near tree's). It is the same tree and
   far better than the ball, but up close it looks coarse.
-- The operations building's glass is still one even dark sheet. Glass takes almost none of the wear, on purpose.
 - Fence posts are still bars and thin out past about 250 m.
 - The soft focus from the air skips the fence rails, and so does the flow check. The posts are still seen by both.
 - A phone's fence keeps the dashes it had.
 - The fuel tanks show stepped shading along their underside. That is the model, and the base shows it too.
-- Water tanks: the timing there has too few clean rounds to say more than "about 0.1 to 0.3 ms".
+- The halls' pale cladding is still fairly clean at normal size.
+
+## The check (12/23/2026, a second pair of eyes)
+
+### What was found and changed
+
+- **The operations building was the weakest thing in the package.** Its curtain wall was the same dead dark sheet as on
+  the base. Near the camera the glass now reflects the dusk sky: the sky's own colours, a dark line of trees on the
+  horizon and dark ground below, worked out in the shader (three small lookups in a picture the site already loads,
+  no mirror pass). Panes are 1.5 m wide, two to a floor, in line with the mullions, with a 2 cm joint; each sits a hair
+  out of true, so the sky steps from pane to pane. The gatehouse's windows take the same. No light was added inside
+  either building (the Blender file records that as the owner's call). It fades like the rest of the wear, 70 to 300 m,
+  and is off at tier 3 and on a phone. The numbers are `WEAR_GLASS` and the `GATEHOUSE` line in `campus-wear.js`; the
+  sky's three colours are copied there from `campus.js`, so change both together.
+- **The soil line still read as scorch marks in places** (the small building by the tanks, the hall plinth). It is
+  lighter and more even now. The runs on the unit substations were a little like wood grain and are weaker.
+- **One test proved nothing.** The "shader hooks moved" check was called with the wrong arguments and threw for that
+  reason. It now removes each hook in turn and looks for the message.
+
+### Tried and dropped
+
+- Panes tilted by up to 0.014: from 150 m the reflected tree line broke into a chequerboard. It is 0.0055.
+- A finely jagged tree line: it read as a city skyline, and turned to spikes round the building's corner. It is
+  smooth now, and level on the corner.
+
+### Measured again
+
+GPU milliseconds a frame against the base, taking turns, with the PC quiet (GPU under 10 percent before and after).
+This replaces the table above.
+
+| View | Base | This branch | Difference per round, median (range) |
+|---|---|---|---|
+| opening | 1.58 | 1.58 | 0.00 (0.00 to 0.01), 8 rounds |
+| gate | 1.16 | 1.19 | 0.03 (0.03 to 0.04) |
+| operations building | 1.20 | 1.26 | 0.06 (0.05 to 0.10), 9 rounds |
+| hall wall | 1.25 | 1.31 | 0.06 (0.05 to 0.11) |
+| water tanks | 1.00 | 1.10 | 0.10 (0.09 to 0.10) |
+
+The generators, the fence and the 60 m view were timed after other work came back on the GPU, so their spread (over
+1 ms) is larger than any difference (medians 0.03, 0.10 and 0.26).
+
+Counts: the same as the table above, tier 0, tier 2 and phone. Opening view: no label moved, twelve patches within 0.2
+percent a channel but the lawn (1.9), 4 of 160 grid squares over 3 percent, all on the power flows. Flicker in a 3 cm
+slide at the operations building: 4.34 to 4.54.
+
+Gates: typecheck; vitest 86 files, 2,049 tests; flows 610, 0 defects; coplanar the one group the base prints; pins 213
+states, 0 failures; the governor holds tier 0 at 60. In one page: tiers 0 to 3 and back, leaving the campus and coming
+back, H100, Rubin, 5,000 MW, 1,000 MW and GB300 in turn. No errors, the same two compile warnings the base prints, and
+the count of geometries stays 2 over the base's, so nothing piles up. After those gates only three numbers changed (the
+panes' tilt and bow); typecheck and the campus tests were run again.
+
+### Seen and left
+
+- The reflection does not know what stands in front of the glass: a wall that faces a hall still shows sky and trees.
+- From 12 m up most of the glass reflects the ground and is a dark green, as real glass would.
+- The gate leaves beside the road carry no mesh; only the fence's own spans do.
+- The sign's face was upside down on the base (checked from the front). It is upright on this branch, on phones too.
