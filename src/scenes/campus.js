@@ -76,7 +76,7 @@ export function build({ quality, model }) {
   // surrounding terrain: crop-field patchwork under the campus itself, so the graded pad reads
   // as carved out of real farmland rather than floating on a flat dark plate
   // The terrain plane and the feathered meadow over the compound, with the grass shader (campus-ground.js).
-  campusGround(scene, { terrainMap: terrainTexture(), mobile: quality.mobile });
+  const groundCover = campusGround(scene, { terrainMap: terrainTexture(), mobile: quality.mobile });
   addCampusRoads(scene,roadPlan,asphalt);
 
   // perimeter fence: posts and top rail
@@ -1091,5 +1091,6 @@ export function build({ quality, model }) {
   campusMarks(scene, model, { mptX, mptZ, ehouses: [[-378, -178], [-378, -122]] });
   campusSigns(scene, { halls: hallList, hallX0, hallX1, fibers: [fiberA, fiberB], height: hallH });
   attachFlowRibbons(built, { width: 2.4, glow: 5.8, brightness: 2.65, mobile: quality.mobile });
+  built.setRenderTier = tier => groundCover.setRenderTier(tier);   // the grass blades near a low camera are for the two best tiers
   return built;
 }

@@ -89,12 +89,57 @@ describe('the campus ground (campus-ground.js)', () => {
     // the lamp pools, the contact shade and the power glow lie on it and write no depth: it must come first and write none
     expect(meadow.material.transparent).toBe(true); expect(meadow.material.depthWrite).toBe(false); expect(meadow.renderOrder).toBeLessThan(0);
   });
+  it('grows blades near a low camera only: on a desktop, at the two best tiers, a quarter of a million triangles at most', async () => {
+    const { TIERS } = await import('../app/render-quality.js');
+    const scene = new THREE.Scene(), map = new THREE.Texture();
+    const g = G.campusGround(scene, { terrainMap: map }), b = g.blades, R = G.GROUND.ring;
+    expect(b.name).toBe('Campus grass blades'); expect(scene.children).toContain(b.parent);
+    expect(b.geometry.index.count).toBe(3);                                  // a blade is one triangle
+    expect(b.geometry.instanceCount).toBe(R.count[0] + R.count[1]);
+    expect(b.geometry.instanceCount).toBeLessThanOrEqual(250000);
+    expect(b.geometry.attributes.aBlade.count).toBe(b.geometry.instanceCount);
+    // lit as the ground is and shadowed by what stands on it; it throws no shadow, takes no click, and stays out of the
+    // depth the soft focus reads
+    expect(b.material.isMeshStandardMaterial).toBe(true); expect(b.material.userData.campusGround.kind).toBe('blade');
+    expect(b.receiveShadow).toBe(true); expect(b.castShadow).toBe(false); expect(b.frustumCulled).toBe(false);
+    const hits: any[] = []; b.raycast(new THREE.Raycaster(), hits); expect(hits).toEqual([]);
+    // under the contact shade round the halls (0.17 m) and the paving (0.19 m), so neither needs a mask
+    expect(R.cap).toBeLessThan(0.17); expect(R.cap).toBeGreaterThan(G.GROUND.meadow.y);
+    // drawn only for a low camera: the opening view and every view from the air pay nothing for it
+    const camera = new THREE.PerspectiveCamera();
+    const drawn = (y: number) => { camera.position.set(0, y, 0); scene.onBeforeRender(null as any, scene, camera, null as any); return b.visible; };
+    expect(b.visible).toBe(false);
+    expect([1.7, R.high - 0.1, R.high, 60, 900].map(drawn)).toEqual([true, true, false, false, false]);
+    expect(TIERS.map((t: any) => { g.setRenderTier(t); return drawn(1.7); })).toEqual(TIERS.map((_: any, i: number) => i < 2));
+    g.setRenderTier(TIERS[0]);
+    // the depth passes (soft focus, contact darkening) draw with their own material, which knows nothing of blades:
+    // they must not draw them, though the render they make runs the same hook
+    const { withHardwareDepth } = await import('../app/hardware-depth.js');
+    const shown = () => { let o = b, v = true; while (o) { v = v && o.visible; o = o.parent; } return v; };
+    expect(drawn(1.7) && shown()).toBe(true);
+    expect(withHardwareDepth(scene, () => { drawn(1.7); return shown(); })).toBe(false);
+    expect(drawn(1.7) && shown()).toBe(true);
+    const s = compiled(b.material);
+    expect(s.vertexShader).toContain('transformed = grVert'); expect(s.vertexShader).toContain(`smoothstep(${R.low.toFixed(4)}, ${R.high.toFixed(4)}, cameraPosition.y)`);
+    expect(s.fragmentShader).toContain('vGrBlade.x'); expect(s.fragmentShader).toContain('normal = normalize(vNormal);');
+    expect(s.uniforms.uGrTerrain.value).toBe(map);
+    expect(b.material.customProgramCacheKey()).toBe('campus-ground-1-blade-full');
+    // a phone has none, and can still be told a tier
+    const phone = G.campusGround(new THREE.Scene(), { terrainMap: map, mobile: true });
+    expect(phone.blades).toBeNull(); expect(() => phone.setRenderTier(TIERS[0])).not.toThrow();
+  });
+  it('keeps whatever a scene already did before each render', () => {
+    const scene = new THREE.Scene(); let calls = 0; scene.onBeforeRender = () => { calls++; };
+    G.campusGround(scene, { terrainMap: new THREE.Texture() });
+    scene.onBeforeRender(null as any, scene, new THREE.PerspectiveCamera(), null as any);
+    expect(calls).toBe(1);
+  });
   it('is on the campus: the terrain, the meadow, and the lawns and mounds through the Builder', () => {
     for (const mobile of [true, false]) {
       const built = campus.build({ quality: { mobile, shadows: false }, model: compute(DEFAULT_SCENARIO) });
       const kinds = new Map<string, any>();
       built.scene.traverse((o: any) => { const k = o.material?.userData?.campusGround; if (k) kinds.set(k.kind, o); });
-      expect([...kinds.keys()].sort()).toEqual(['lawn', 'meadow', 'terrain']);
+      expect([...kinds.keys()].sort()).toEqual(mobile ? ['lawn', 'meadow', 'terrain'] : ['blade', 'lawn', 'meadow', 'terrain']);
       for (const o of kinds.values()) {
         expect(o.material.userData.campusGround.mobile).toBe(mobile);
         expect(o.material.customProgramCacheKey()).toMatch(/^campus-ground-/);
@@ -104,6 +149,7 @@ describe('the campus ground (campus-ground.js)', () => {
       // the lawn's own green, and not folded into a palette (which would drop the shader)
       expect(kinds.get('lawn').material.color.getHex()).toBe(0x304e43);
       expect(kinds.get('lawn').material.userData.ifxPalette).toBeUndefined();
+      expect(typeof built.setRenderTier).toBe('function');
     }
   });
 });

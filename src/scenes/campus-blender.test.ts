@@ -39,7 +39,7 @@ describe('authored Blender campus replaces geometry without changing the enginee
   expect(built.dataHotspots.border).toBeDefined();expect(built.hotspots.security).toBeDefined();
   expect(()=>built.update(4,1/60)).not.toThrow();
  });
- it('keeps the grass shader on the terrain, the meadow and the authored lawns through the palettes and the geometry check',()=>{
+ it('keeps the grass shader on the terrain, the meadow and the authored lawns through the palettes and the geometry check',async()=>{
   const kinds=new Map<string,any>();built.scene.traverse((o:any)=>{const k=o.material?.userData?.campusGround;if(k)kinds.set(k.kind,o);});
   expect([...kinds.keys()].sort()).toEqual(['lawn','meadow','terrain']);
   for(const o of kinds.values()){
@@ -48,6 +48,13 @@ describe('authored Blender campus replaces geometry without changing the enginee
   }
   // the terrain and the meadow keep their pictures: the authored plane carries UVs
   expect(kinds.get('terrain').geometry.attributes.uv).toBeDefined();expect(kinds.get('meadow').geometry.attributes.uv).toBeDefined();
+  // the blades near a low camera (a desktop's; this build is a phone's): a triangle of the authored plane, stood up by
+  // the shader, which the geometry check counts as authored and leaves as it is
+  const ground=await import('./campus-ground.js'),site=await import('./site-blender-construction.js');
+  const s=new THREE.Scene(),blades=ground.grassBlades(s,{terrainMap:new THREE.Texture(),picture:new THREE.Texture()}).mesh,geo=blades.geometry;
+  site.finalizeSiteGeometry(s);
+  expect(blades.geometry).toBe(geo);expect(geo.userData.blender).toEqual({asset:'site-construction',module:'PLANE'});expect(geo.index.count).toBe(3);
+  expect(s.userData.blenderCoverage.physicalMeshes).toBe(1);expect(s.userData.blenderCoverage.unconverted).toEqual([]);
  });
  it('keeps streetlight poles and their clearance outside road and junction paving',()=>{
   const plan=built.scene.userData.campusRoads;
