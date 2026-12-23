@@ -441,9 +441,10 @@ def build_car(name, sp, lod):
     else:
         flat(F, 'trim', 0, hz - .02, ha[0] + .012, ha[1] - .008, n, .0035 * k)                               # the slim dark band between the lamps
         lo = F.y0 + (.055 if saloon else .075)
-        flat(F, 'trim', 0, F.half(lo) - .16, lo, lo + (.105 if saloon else .13), n, .006 * k)               # lower intake
+        wide = F.half(lo + .1) - (.055 if saloon else .16)
+        flat(F, 'trim', 0, wide, lo, lo + (.105 if saloon else .13), n, .006 * k)               # lower intake
         if not lod:
-            for q in range(3): flat(F, 'dark', 0, F.half(lo) - .18, lo + .018 + q * .03, lo + .028 + q * .03, n, .013)
+            for q in range(3): flat(F, 'dark', 0, wide - .03, lo + .018 + q * .03, lo + .028 + q * .03, n, .013)
             flat(F, 'steel', 0, hz - .04, (ha[0] + ha[1]) / 2 - .004, (ha[0] + ha[1]) / 2 + .004, n, .0075)
     # ---- the tail
     tz = sp.taillamp[0]; ta = sp.taillamp[2]

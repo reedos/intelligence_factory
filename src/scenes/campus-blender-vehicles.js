@@ -13,7 +13,7 @@ let source = null, pending = null;
 const cache = new Map();
 export function preloadCampusVehicles({ mobile = false } = {}) {
   if (mobile || source) return Promise.resolve(source);
-  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/campus-vehicles.glb?v=5`)
+  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/campus-vehicles.glb?v=6`)
     .then(g => { g.scene.updateMatrixWorld(true); source = g.scene.getObjectByName('CAR_A_L0') && g.scene.getObjectByName('TRUCK_L0') ? g.scene : null; return source; })
     .catch(() => { pending = null; return null; });
 }
