@@ -5,11 +5,11 @@ then node tools/compress-models.mjs public/models/campus-trees-near.glb public/m
 Three broadleaf species made from numbers, after the Unreal build's tree generator (its Tools/blender_hd/trees.py: the
 same three species, the same way of growing a trunk, main limbs, branches and twigs), rebuilt here for a browser.
 TREE_A rounded crown (stands in for the catalog's TREE0), TREE_B taller and looser (TREE1), TREE_C broad and
-low-branched (TREE2); 9 to 11 m tall at scale 1, like the catalog trees they replace near the camera.
+low-branched (TREE2); 10 to 13 m tall at scale 1 (the site plants them at 0.6 to 2.5 of that).
 
 Each species is written at three levels, cut from one skeleton and one cloud of leaf sprays so they agree in outline:
-  _L0  near the camera: trunk, limbs, branches and twigs as tubes, and about 1,900 leaf cards
-  _L1  middle distance: trunk and main limbs, and about 300 larger cards from the same clumps
+  _L0  near the camera: trunk, limbs, branches and twigs as tubes, and 1,500 to 2,000 leaf cards
+  _L1  middle distance: trunk and main limbs, and every sixth card, larger, from the same clumps
   _L2  far: a trunk, a crown core and a ring of lobes fitted to the same leaf cloud, under 200 triangles, no cards
 A leaf card is one quad that shows a spray of leaves from the atlas src/scenes/campus-tree-atlas.js draws (four sprays
 and an opaque strip for the bark); the UVs here follow that file's layout (ATLAS below). One mesh and one material a
