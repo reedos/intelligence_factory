@@ -36,10 +36,11 @@ export const PAVING = {
   // mid, fine: the tile read smaller, [times smaller than `stones`, tone, relief]. calm: what is left of the large
   // stones' tone and relief right at the eye. broom: [metres the tile covers along and across the streaks, tone, relief].
   asphalt: { stones: 1.25, tone: 0.5, relief: 0.55, mottle: 7.3, mottleTone: 0.16, rough: 0.1, lift: 1.6, calm: [0.4, 0.4], mid: [2.6, 0.32, 0.46], fine: [7, 0.36, 0.46] },
-  gravel: { stones: 2.7, tone: 0.62, relief: 0.95, mottle: 11.9, mottleTone: 0.14, rough: 0.06, lift: 0, calm: [0.35, 0.35], mid: [1.9, 0.46, 0.8], fine: [6.5, 0.46, 0.75] },
+  gravel: { stones: 2.7, tone: 0.62, relief: 0.95, mottle: 11.9, mottleTone: 0.14, rough: 0.06, lift: 0, calm: [0.65, 0.7], mid: [1.9, 0.34, 0.55], fine: [6.5, 0.36, 0.6] },
   concrete: { stones: 0.9, tone: 0.05, relief: 0.05, mottle: 5.3, mottleTone: 0.1, rough: 0.05, lift: 0, calm: [1, 1], mid: [3, 0.1, 0.14], fine: [8, 0.22, 0.3], broom: [2.6, 0.17, 0.14, 0.24] },
   near: [60, 160], low: [0.035, 0.2], eye: [8, 40],
-  soften: 0.5,      // mip levels the large stones are read blurrier by: ten metres off they sit at a pixel or two, and sparkled
+  soften: 0.5,      // mip levels the large stones are read blurrier by: ten metres off they sit
+                    // at a pixel or two, and sparkled. Within arm's reach they are read sharp
   // metres from the eye: the fine size is whole within the first and gone by the second (`close`); the middle size (`mid`)
   close: [0.9, 2.6], middle: [2.5, 8],
   // the grain each material had before (kit.js DETAILS for gravel and concrete; campus.js for asphalt), kept under the new terms
@@ -100,7 +101,7 @@ export function patchPavingShader(shader, kind = 'asphalt') {
         float pvUp = smoothstep(0.6, 0.9, vDWNormal.y);
         dn = 0.5 + (dn - 0.5) * pvLow;
         diffuseColor.rgb *= 1.0 + (dn - 0.5) * ${amount};
-        vec4 pvA = texture2D(uPaving, vDWPos.xz / ${f(K.stones)}, ${f(P.soften)});
+        vec4 pvA = texture2D(uPaving, vDWPos.xz / ${f(K.stones)}, ${f(P.soften)} * smoothstep(${f(P.close[0])}, ${f(P.middle[1])}, pvFar));
         vec4 pvB = texture2D(uPaving, vec2(0.8 * vDWPos.x + 0.6 * vDWPos.z, 0.8 * vDWPos.z - 0.6 * vDWPos.x) / ${f(K.mottle)} + vec2(0.37, 0.71));
         // up close: the large stones calm down and the same tile, smaller and turned, takes over
         float pvClose = 1.0 - smoothstep(${f(P.close[0])}, ${f(P.close[1])}, pvFar);

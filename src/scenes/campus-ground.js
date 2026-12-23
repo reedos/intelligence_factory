@@ -114,9 +114,10 @@ export const GROUND = {
   // three parts of its light looking east (measured 12/23/2026). Blades do not lie flat, and grass hides that sheen in
   // itself. So near the ground the sheen keeps these shares of its red, green and blue, and the grass's own colour is
   // lit brighter by `sheenGain` (red, green, blue; a lawn by `sheenLawn`, whose own green is stronger), which leaves it
-  // about as bright as it was. A lawn's stripes are toned down by `sheenStripe`, since less sheen lies over them. Whole
+  // about as bright as it was. Bare ground has its own share (`sheenBare`): lit as the grass is, under this blue light it
+  // read red, and lit evenly it read mauve. A lawn's stripes are toned down by `sheenStripe`, since less sheen lies over them. Whole
   // with the camera below the first height of `sheenEye` (m), gone by the second: the air view keeps its colours.
-  sheen: [0.6, 0.55, 0.34], sheenGain: [1.6, 1.42, 1.18], sheenLawn: [1.75, 1.32, 1.02], sheenStripe: 0.3, sheenEye: [12, 60],
+  sheen: [0.6, 0.55, 0.34], sheenGain: [1.6, 1.42, 1.18], sheenLawn: [1.75, 1.32, 1.02], sheenBare: [1.42, 1.46, 1.16], sheenStripe: 0.3, sheenEye: [12, 60],
 };
 
 export const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -344,7 +345,7 @@ export function patchGroundShader(shader, { kind = 'meadow', mobile = false, ter
     vec3 gLit = reflectedLight.directDiffuse / max(material.diffuseContribution, vec3(1e-5));
     float gShade = (1.0 - smoothstep(${f(GROUND.shadeLight[0])}, ${f(GROUND.shadeLight[1])}, gLit.r / max(gLit.b, 1e-5))) * (1.0 - smoothstep(${f(GROUND.shadeNear[0])}, ${f(GROUND.shadeNear[1])}, gFar));
     vec3 gWarm = mix(vec3(1.0), ${v3(GROUND.shade)}, gShade)${blade ? ` * (1.0 - ${f(GROUND.shadeTip)} * gShade * vGrBlade.w * clamp((vGrBlade.x - 0.85) * 4.0, 0.0, 1.0))` : ''};
-    gWarm *= mix(vec3(1.0), mix(${kind === 'lawn' ? v3(GROUND.sheenGain) : `mix(${v3(GROUND.sheenGain)}, vec3(${f(GROUND.sheenGain[1])}), gBare)`}, ${v3(GROUND.sheenLawn)}, gLawn), gEye);   // bare ground takes no green or red of it
+    gWarm *= mix(vec3(1.0), mix(${kind === 'lawn' ? v3(GROUND.sheenGain) : `mix(${v3(GROUND.sheenGain)}, ${v3(GROUND.sheenBare)}, gBare)`}, ${v3(GROUND.sheenLawn)}, gLawn), gEye);
     reflectedLight.directDiffuse *= gWarm; reflectedLight.indirectDiffuse *= gWarm;
     vec3 gSheen = mix(vec3(1.0), ${v3(GROUND.sheen)}, gEye);
     reflectedLight.directSpecular *= gSheen; reflectedLight.indirectSpecular *= gSheen;`);
@@ -614,7 +615,10 @@ export function tallGrass(scene, carpet, { terrainMap, picture, lawns = null }) 
   let baked = false;
   carpet.follow((shown, s, prime) => {
     mesh.visible = shown; geo.instanceCount = prime ? 1 : count;
-    if (shown && !baked) { baked = true; setPaved(carpet.paved, pavedMap(s, meadowRect())); }
+    if (shown && !baked) {
+      baked = true; setPaved(carpet.paved, pavedMap(s, meadowRect()));
+      mat.pavedMap = carpet.paved.map.value;      // the stage frees the textures it finds on a material when a level goes; this one is only in the shader
+    }
   });
   return { mesh };
 }

@@ -317,6 +317,8 @@ describe('the campus ground (campus-ground.js)', () => {
     expect(s.uniforms.uGrPavedBox.value.toArray().map((v: number) => +v.toFixed(6))).toEqual([-650, -370, +(1 / map.w).toFixed(6), +(1 / map.d).toFixed(6)]);
     expect([map.texture.format, map.texture.type, map.texture.generateMipmaps]).toEqual([THREE.RedFormat, THREE.UnsignedByteType, false]);
     render(1.7); expect(g.paved.current).toBe(map);                                     // made once
+    // the stage frees whatever texture it finds on a material when a level goes (stage.js disposeScene): the map is one
+    expect(Object.values(g.tall.material)).toContain(map.texture);
   });
   it('gets the grass ready in the campus’s first picture, behind the loading veil, with one blade of each kind', () => {
     const scene = new THREE.Scene(), g = G.campusGround(scene, { terrainMap: new THREE.Texture() }), camera = new THREE.PerspectiveCamera(), renderer = {};
@@ -345,6 +347,8 @@ describe('the campus ground (campus-ground.js)', () => {
       const phone = compiled(G.groundMaterial(new THREE.MeshStandardMaterial(), { kind, mobile: true })).fragmentShader;
       expect(phone, kind).not.toContain('gShade'); expect(phone, kind).not.toContain('gSheen'); expect(phone, kind).not.toContain('gEye');
     }
+    // bare ground has its own share, less red and blue than its green: it reads as soil, not as mauve or rust
+    const bare = G.GROUND.sheenBare; expect(bare[1]).toBeGreaterThanOrEqual(bare[0]); expect(bare[2]).toBeLessThan(bare[0]);
     expect(Math.min(...G.GROUND.sheen)).toBe(G.GROUND.sheen[2]); expect(G.GROUND.sheenEye[1]).toBeLessThanOrEqual(60);   // gone by the 60 m view; the opening view is 274 m up
     // a blade's light tip is toned down there too
     const scene = new THREE.Scene(), g = G.campusGround(scene, { terrainMap: new THREE.Texture() });

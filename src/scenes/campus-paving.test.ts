@@ -70,7 +70,8 @@ describe('the campus paving (campus-paving.js)', () => {
       const K = P.PAVING[kind], F = compiled(P.pavingMaterial(std(), kind)).fragmentShader;
       expect(K.fine[0], kind).toBeGreaterThanOrEqual(6); expect(K.fine[0], kind).toBeLessThanOrEqual(8);                  // cells 6 to 8 times smaller
       expect(K.mid[0], kind).toBeGreaterThan(1.5); expect(K.mid[0], kind).toBeLessThan(K.fine[0]);
-      expect(K.calm[0], kind).toBeLessThanOrEqual(0.5); expect(K.calm[1], kind).toBeLessThanOrEqual(0.5);                 // the large cells lose over half
+      // the large ones lose over half on a road, where they are too big for grit; about a third in a yard, whose rock they are
+      const most = kind === 'gravel' ? 0.7 : 0.5; expect(K.calm[0], kind).toBeLessThanOrEqual(most); expect(K.calm[1], kind).toBeLessThanOrEqual(most);
       expect(F, kind).toContain(`float pvClose = 1.0 - smoothstep(${close[0].toFixed(4)}, ${close[1].toFixed(4)}, pvFar);`);
       expect(F, kind).toContain(`/ ${(K.stones / K.fine[0]).toFixed(4)} + vec2(0.71, 0.29));`);
       expect(F, kind).toContain(`/ ${(K.stones / K.mid[0]).toFixed(4)} + vec2(0.19, 0.53));`);
