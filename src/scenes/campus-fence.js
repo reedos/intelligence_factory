@@ -8,6 +8,9 @@
 //     the air is the posts and rails it was.
 //   - The two rails are 6 and 4 cm thick: past 60 m that is under a pixel, and the bars broke into dashes. From there
 //     on the panel draws them, by the share of the pixel they cover, and the bars themselves are left out.
+//     A round rail's top faces the sky; the sheet it is drawn on stands upright, and the rails came out as dark as the
+//     gravel behind them (the switchgear's own view lost them). So they are drawn in a lighter zinc than the wire, as
+//     far as `barTo`: from the air the fence stays the faint line it was.
 //   - It is lit like the posts (it takes the sun and the shade of the trees) and seen from both sides.
 // The panel writes no depth and its material's opacity stays under 0.6: by the stage's own rule that makes it a veil,
 // not a wall, so the camera's flights, the soft focus, the flow check and the clearance map pass through it as they
@@ -18,8 +21,8 @@ import * as THREE from 'three';
 import { TIERS } from '../app/render-quality.js';
 import { ownCopy } from './campus-wear.js';
 
-export const FENCE = { top: 2.4, foot: 0.03, pitch: 0.06, wire: 0.0046, fade: [230, 480], color: 0x7f868d,
-  rails: [[2.4, 0.055], [1.2, 0.036]], railsFrom: [45, 60], railsTo: [1500, 1900], head: 0.5 };   // rails: [height, thickness]; head: room over the top rail for its soft edge
+export const FENCE = { top: 2.4, foot: 0.03, pitch: 0.06, wire: 0.0046, fade: [230, 480], color: 0x7f868d, bar: 0xc4ccd4,   // bar: the drawn rails' colour, see below
+  rails: [[2.4, 0.055], [1.2, 0.036]], railsFrom: [45, 60], railsTo: [1500, 1900], head: 0.5, barTo: [260, 480] };   // rails: [height, thickness]; head: room over the top rail for its soft edge
 const f = v => Number(v).toFixed(4);
 
 // Exported for the test: the hooks are three's own chunk names.
@@ -61,6 +64,7 @@ export function patchFenceShader(shader) {
       float fenceBar = max(${line(FENCE.rails[0])}, ${line(FENCE.rails[1])})
         * smoothstep(${f(FENCE.railsFrom[0])}, ${f(FENCE.railsFrom[1])}, fenceAway) * (1.0 - smoothstep(${f(FENCE.railsTo[0])}, ${f(FENCE.railsTo[1])}, fenceAway));
       diffuseColor.a = 1.0 - (1.0 - fenceWire) * (1.0 - fenceBar);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${new THREE.Color(FENCE.bar).toArray().map(f).join(', ')}), fenceBar / max(diffuseColor.a, 1e-4) * (1.0 - smoothstep(${f(FENCE.barTo[0])}, ${f(FENCE.barTo[1])}, fenceAway)));
       if (diffuseColor.a < 0.004) discard;`);
   const V = shader.vertexShader, F = shader.fragmentShader;
   if (!V.includes('vFenceAt = (modelMatrix') || !F.includes('fenceCover(fenceL') || !F.includes('diffuseColor.a = 1.0 - (1.0 - fenceWire)')) throw new Error('campus fence: shader hooks moved');
@@ -71,7 +75,7 @@ export function fenceFabric() {
   const mat = new THREE.MeshStandardMaterial({ color: FENCE.color, roughness: 0.62, metalness: 0.55, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });   // one flat sheet: no need for a pass a side
   mat.name = 'Fence chain-link fabric';
   mat.onBeforeCompile = shader => { patchFenceShader(shader); };
-  mat.customProgramCacheKey = () => 'campus-fence-fabric-v2';
+  mat.customProgramCacheKey = () => 'campus-fence-fabric-v3';
   mat.userData.ifxCastShadow = false;
   return mat;
 }

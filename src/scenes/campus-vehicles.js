@@ -25,6 +25,21 @@ import { hasCampusVehicles, campusVehicleGeometry, VEHICLE_STYLES, CABIN } from 
 
 const DARKEST = .125;             // the lightest channel of the darkest paint, near the camera
 export const VEHICLE_LOD = { near: 30, mid: 240, truck: 300, margin: .08, step: 2 };
+// The light a moving vehicle's lamps throw on the road: a pool from the front bumper, a short red one behind. [length, width] m,
+// what it multiplies the ground's own colour by at its brightest (less one), and how high over the wheels' foot it lies, over
+// the road's paint. A bright lamp with a dark road in front of it looked stuck on. One draw, near the ground only.
+export const BEAMS = { front: [15, 8.5], back: [4.5, 4.2], frontGain: [7.6, 7.1, 5.9], backGain: [3.2, .5, .35], lift: .055 };
+const beamPicture = () => {
+  const w = 128, h = 64, D = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const u = (x + .5) / w, v = (y + .5) / h * 2 - 1, spread = .13 + .3 * u, i = (y * w + x) * 4;
+    const lobe = c => Math.exp(-(((v - c) / spread) ** 2)), up = Math.min(1, u / .13), away = (1 - u) ** 2 * (.35 + .65 * (1 - u));
+    const k = Math.min(1, (lobe(.2) + lobe(-.2)) * .8) * up * up * (3 - 2 * up) * away * Math.min(1, (1 - Math.abs(v)) * 5);
+    D[i] = D[i + 1] = D[i + 2] = 255; D[i + 3] = Math.round(255 * k);
+  }
+  const tex = new THREE.DataTexture(D, w, h);
+  tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true; return tex;
+};
 const BANDS = { car: [VEHICLE_LOD.near, VEHICLE_LOD.mid], truck: [VEHICLE_LOD.truck, VEHICLE_LOD.truck] };
 
 // One material for every finish: colour, roughness, metalness, clear coat and lamp glow come from the vertices
@@ -142,7 +157,7 @@ export function campusVehicles(scene, { quality = {}, parked = null, cars = null
   const available = !quality.mobile && hasCampusVehicles();
   const group = new THREE.Group(); group.name = 'Campus vehicles near the camera';
   const vehicles = [], sets = [], fars = [];
-  let fine = available, dirty = true; const last = new THREE.Vector3(Infinity, Infinity, Infinity);
+  let fine = available, dirty = true, beams = null, close = 0; const last = new THREE.Vector3(Infinity, Infinity, Infinity);
   // What the painted shade under a vehicle is cut to: its own outline while the body styles are drawn, or null for the
   // catalog's. `version` changes with the answer. A truck of either kind has the one outline.
   const styles = { parked: [], car: [] };
@@ -163,6 +178,9 @@ export function campusVehicles(scene, { quality = {}, parked = null, cars = null
       if (moved) last.copy(_eye);
       system.pack(_eye, moved);
     },
+    // from the stage, every frame: how near the ground the camera is, 0 to 1 (soft-focus.js nearGroundStrength)
+    near(k) { close = Math.min(1, Math.max(0, +k || 0)); if (beams) { beams.material.opacity = close; beams.visible = fine && close > 0; } },
+    get beams() { return beams; },
     // eye: the camera, or null for "far from everything". still: false leaves the parked cars' levels as they are
     // (they are worked out again only when the camera has moved a step); what moves is placed every frame.
     pack(eye, still = true) {
@@ -200,11 +218,12 @@ export function campusVehicles(scene, { quality = {}, parked = null, cars = null
         if (shown) { set.matrix.needsUpdate = true; if (set.paint) set.paint.needsUpdate = true; if (set.color) set.color.needsUpdate = true; }
       }
       dirty = false;
+      if (beams) { beams.visible = fine && close > 0; if (beams.visible) shine(); }
     },
   };
   // The shader of the detailed vehicles is made in the background in the level's first frames. Made at the first car
   // that came within reach, it held one frame of a flight down for a third of a second.
-  let made = false, asked = 0;
+  let made = false, asked = 0, shine = () => undefined;
   const make = (renderer, camera) => {
     if (asked < 3) { asked++; return; }
     if (asked === 3) { asked++; renderer.compile({ traverseVisible() {}, traverse(each) { each(sets[0].meshes[0]); } }, camera, scene); return; }
@@ -272,6 +291,30 @@ export function campusVehicles(scene, { quality = {}, parked = null, cars = null
   });
   const lorries = vehicles.filter(c => c.truck);
   if (lorries.length) { const set = nearSet('TRUCK_L0', 'near', lorries.length, 20, { turn: true }); for (const t of lorries) t.levels = [set, set]; }
+
+  // ---- the light of what moves: two pieces a vehicle, laid where its own matrix puts it
+  const lit = vehicles.filter(v => v.source);
+  if (lit.length) {
+    const material = new THREE.MeshBasicMaterial({ map: beamPicture(), transparent: true, depthWrite: false, toneMapped: false, premultipliedAlpha: true, side: THREE.DoubleSide, fog: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+    material.name = 'Light of vehicle lamps on the road';
+    beams = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(.5, 0, 0), material, lit.length * 2);
+    beams.name = 'Light of vehicle lamps on the road'; beams.instanceMatrix.setUsage(THREE.DynamicDrawUsage); beams.frustumCulled = false; beams.visible = false;
+    beams.userData.printed = true; beams.userData.flowAuditIgnore = 'moving';
+    const c = new THREE.Color(), at = new THREE.Matrix4(), size = new THREE.Vector3(), turn = new THREE.Quaternion(), round = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+    for (const [i, v] of lit.entries()) {
+      const box = v.levels[0].meshes[0].geometry.boundingBox;
+      v.lamps = [new THREE.Matrix4().compose(new THREE.Vector3(box.max.x - .25, BEAMS.lift, 0), turn, size.set(BEAMS.front[0], 1, BEAMS.front[1])),
+        new THREE.Matrix4().compose(new THREE.Vector3(box.min.x + .15, BEAMS.lift, 0), round, size.set(BEAMS.back[0], 1, BEAMS.back[1]))];
+      beams.setColorAt(i * 2, c.setRGB(...BEAMS.frontGain)); beams.setColorAt(i * 2 + 1, c.setRGB(...BEAMS.backGain));
+    }
+    shine = () => {
+      lit.forEach((v, i) => { for (const k of [0, 1]) beams.setMatrixAt(i * 2 + k, at.fromArray(v.source.instanceMatrix.array, v.index * 16).multiply(v.lamps[k])); });
+      beams.instanceMatrix.needsUpdate = true;
+    };
+    scene.add(beams);
+  }
 
   scene.add(group);
   const before = scene.onBeforeRender;

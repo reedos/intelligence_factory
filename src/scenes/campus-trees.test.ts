@@ -243,7 +243,7 @@ describe('campus trees by distance from the camera', () => {
       const leaves = system.sets.find((s: any) => s.level === 'near').meshes[0];
       const shader = physical(); leaves.material.onBeforeCompile(shader);
       for (const line of ['vTreeAt = position;', 'length(instanceMatrix[0].xyz)']) expect(shader.vertexShader).toContain(line);
-      for (const line of ['normal = normalize( vNormal );', 'float leafBehind', 'float treeNoise(', 'vMapUv.x > .96 && barkSeen > 0.0', 'diffuseColor.a *= 1.0 + .3']) expect(shader.fragmentShader).toContain(line);
+      for (const line of ['normal = normalize( vNormal );', 'float leafBehind', 'float leafLow', 'float treeNoise(', 'vMapUv.x > .96 && barkSeen > 0.0', 'diffuseColor.a *= 1.0 + .3']) expect(shader.fragmentShader).toContain(line);
       expect(shader.vertexShader.includes('uGroveTime')).toBe(!(quality as any).reduced);
       if (!(quality as any).reduced) {
         const cast = depth(); leaves.customDepthMaterial.onBeforeCompile(cast);
@@ -260,6 +260,14 @@ describe('campus trees by distance from the camera', () => {
     moved.fragmentShader = moved.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment_renamed>');
     expect(() => leaves.material.onBeforeCompile(moved)).toThrow('shader hooks moved');
   });
+  it('darkens and warms the leaves for a camera near the ground alone, and on a phone not at all', () => {
+    const L = landscape.LEAF_LOW; expect(L.eye[1]).toBeLessThanOrEqual(60);                                // the opening view is 274 m up
+    const far = (quality: any) => landscape.campusTrees(new THREE.Scene(), quality).add(row(0), { cast: true }).build().sets.find((s: any) => s.level === 'far').meshes[0].material;
+    const text = (m: any) => { const s = { uniforms: {}, vertexShader: '', fragmentShader: THREE.ShaderLib.physical.fragmentShader }; m.onBeforeCompile(s, null); return s.fragmentShader; };
+    expect(text(far({}))).toContain('float leafLow'); expect(text(far({}))).toContain('cameraPosition.y'); expect(text(far({ mobile: true }))).toBe(THREE.ShaderLib.physical.fragmentShader);
+    for (let i = 0; i < 3; i++) { expect(L.gloss[i]).toBeLessThan(1); expect(L.sky[i] * L.green[i]).toBeLessThan(1); }
+    expect(L.gloss[2]).toBeLessThan(L.gloss[0]); expect(L.sky[2]).toBeLessThan(L.sky[0]);                  // the blue goes first
+  });
   it('gives a phone no leafy levels at all', () => {
     const scene = new THREE.Scene(), system = landscape.campusTrees(scene, { mobile: true }).add(row(0, 50, 3000), { cast: true }).add(row(100, 3000), { cast: false }).build();
     expect(system.fine).toBe(false);
@@ -272,7 +280,7 @@ describe('campus trees by distance from the camera', () => {
     const still = landscape.campusTrees(new THREE.Scene(), { reduced: true }).add(row(0), { cast: true }).build();
     const moving = landscape.campusTrees(new THREE.Scene(), {}).add(row(0), { cast: true }).build();
     const leaves = (system: any) => system.sets.find((s: any) => s.level === 'near').meshes[0];
-    const compiled = (mesh: any) => { const shader = { uniforms: {} as any, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <normal_fragment_begin>\n#include <map_fragment>' }; mesh.material.onBeforeCompile(shader); return shader; };
+    const compiled = (mesh: any) => { const shader = { uniforms: {} as any, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <normal_fragment_begin>\n#include <map_fragment>\n#include <lights_fragment_end>' }; mesh.material.onBeforeCompile(shader); return shader; };
     expect(compiled(leaves(moving)).vertexShader).toContain('uGroveTime');
     expect(compiled(leaves(still)).vertexShader).not.toContain('uGroveTime');
     expect(leaves(moving).material.customProgramCacheKey()).not.toBe(leaves(still).material.customProgramCacheKey());
@@ -282,7 +290,7 @@ describe('campus trees by distance from the camera', () => {
     expect(leaves(moving).material.alphaTest).toBe(.5);
   });
   it('draws bark on the trunk and limbs of the leafy levels, in metres on the ground, with or without the wind', () => {
-    const compiled = (mesh: any) => { const shader = { uniforms: {} as any, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <normal_fragment_begin>\n#include <map_fragment>' }; mesh.material.onBeforeCompile(shader); return shader; };
+    const compiled = (mesh: any) => { const shader = { uniforms: {} as any, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <normal_fragment_begin>\n#include <map_fragment>\n#include <lights_fragment_end>' }; mesh.material.onBeforeCompile(shader); return shader; };
     for (const quality of [{}, { reduced: true }]) {
       const system = landscape.campusTrees(new THREE.Scene(), quality).add(row(0), { cast: true }).build();
       for (const level of ['near', 'mid']) {

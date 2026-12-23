@@ -52,6 +52,11 @@ describe('power glow layer', () => {
     expect(u.uPulse.value).toBe(POWER_GLOW.pulse);
     expect((powerGlowLayer(parts, { reduced: true })!.mesh.material as any).uniforms.uPulse.value).toBe(0);
   });
+  it('is turned down by a level on its own factor, which the tier does not undo', () => {
+    const L = powerGlowLayer(parts)!, u = (L.mesh.material as any).uniforms; expect(u.uNear.value).toBe(1);
+    L.setNear(.35); L.setTier(TIERS[0]); L.update(1, 'power'); expect([u.uNear.value, u.uBoost.value]).toEqual([.35, 1]);
+    expect((L.mesh.material as any).fragmentShader).toContain('* uBoost * uNear');
+  });
   it('ledger losses sum the rows linked to a part, in watts', () => {
     const M = { ledger: [{ mw: 0.4, link: { scene: 1, part: 'mpt' } }, { mw: 0.1, link: { scene: 1, part: 'mpt' } }, { mw: 9, link: { scene: 2, part: 'ups' } }] };
     expect(ledgerW(M, 1, 'mpt')).toBeCloseTo(5e5, 3);

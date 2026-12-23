@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
 import { lampShader, lampShaderFits, lampSources, stripSources, lampTable, campusLampLight, lampUniforms, ownPatch, LAMP_LIGHT } from './campus-lamplight.js';
-import { nearGroundStrength, softFocusStrength } from '../app/soft-focus.js';
+import { nearGroundStrength, softFocusStrength, lowRoutes, LOW_ROUTES } from '../app/soft-focus.js';
 
 const lamp = (x: number, z: number, y = 5) => ({ p: [x, y, z], w: 1 });
 const camera = (at: number[], to: number[]) => { const c = new THREE.PerspectiveCamera(); c.position.set(at[0], at[1], at[2]); c.lookAt(to[0], to[1], to[2]); c.updateMatrixWorld(true); return c; };
@@ -28,6 +28,14 @@ describe('how near the ground a camera is', () => {
     for (const h of [25, 30, 60]) expect(nearGroundStrength(20, h)).toBe(0);
     for (const d of [150, 300]) expect(nearGroundStrength(d, 2)).toBe(0);
     for (let d = 0; d < 700; d += 20) for (let h = 0; h < 120; h += 4) if (softFocusStrength(d, h) > 0) expect(nearGroundStrength(d, h)).toBe(0);
+  });
+});
+
+describe('the 34.5 kV routes seen from the ground', () => {
+  it('are as designed from 25 m up, and thin below 10 m', () => {
+    for (const h of [25, 60, 274, Infinity]) expect(lowRoutes(h)).toEqual({ trail: 1, glow: 1 });
+    for (const h of [0.6, 1.7, 10]) { const r = lowRoutes(h); expect(r.trail).toBeCloseTo(LOW_ROUTES.trail, 9); expect(r.glow).toBeCloseTo(LOW_ROUTES.glow, 9); }
+    let last = 0; for (let h = 10; h <= 25; h++) { const { trail } = lowRoutes(h); expect(trail).toBeGreaterThanOrEqual(last); last = trail; }
   });
 });
 
@@ -110,11 +118,10 @@ describe('the campus with lamp light', () => {
     const noop = () => undefined, ctx = new Proxy({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }) } as Record<string, unknown>, { get: (t, k: string) => k in t ? t[k] : noop });
     vi.stubGlobal('document', { createElement: () => ({ width: 1, height: 1, getContext: () => ctx }) });
     const { ownCopy } = await import('./campus-wear.js'); vi.unstubAllGlobals();
-    const steel = new THREE.MeshStandardMaterial(); steel.onBeforeCompile = (s: any) => { s.fragmentShader = `// kit detail
-${s.fragmentShader}`; }; steel.customProgramCacheKey = () => 'kit-detail';
+    const steel = new THREE.MeshStandardMaterial(); steel.onBeforeCompile = (s: any) => { s.fragmentShader = `/* kit detail */ ${s.fragmentShader}`; }; steel.customProgramCacheKey = () => 'kit-detail';
     const own = steel.onBeforeCompile, eye = camera([5, 1.8, 5], [0, 1, 0]);
     const campus = (mat: THREE.Material) => { const scene = new THREE.Scene(); scene.add(new THREE.Mesh(new THREE.BoxGeometry(), mat)); const light = campusLampLight(scene, { lamps: [lamp(0, 0)] }) as any; light.near(1); warmUp(scene, eye, light); return scene; };
-    const textOf = (scene: THREE.Scene, mat: THREE.Material) => { const done = hooks(scene, eye), s = { uniforms: {}, fragmentShader: THREE.ShaderLib.physical.fragmentShader, vertexShader: '' }, key = mat.customProgramCacheKey(); mat.onBeforeCompile(s as any, null as any); done(); return { key, times: s.fragmentShader.split('uniform float uLampOn').length - 1, detail: s.fragmentShader.includes('// kit detail') }; };
+    const textOf = (scene: THREE.Scene, mat: THREE.Material) => { const done = hooks(scene, eye), s = { uniforms: {}, fragmentShader: THREE.ShaderLib.physical.fragmentShader, vertexShader: '' }, key = mat.customProgramCacheKey(); mat.onBeforeCompile(s as any, null as any); done(); return { key, times: s.fragmentShader.split('uniform float uLampOn').length - 1, detail: s.fragmentShader.includes('/* kit detail */') }; };
     const copied = steel.clone(); copied.onBeforeCompile = own; copied.customProgramCacheKey = steel.customProgramCacheKey;
     expect(textOf(campus(copied), copied)).toEqual({ key: 'kit-detail|campus-lamps-1', times: 1, detail: true });
     campus(steel);

@@ -53,6 +53,32 @@ const barkNoise = `
     return mix(mix(mix(treeHash(i), treeHash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(treeHash(i + vec3(0.0, 1.0, 0.0)), treeHash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
                mix(mix(treeHash(i + vec3(0.0, 0.0, 1.0)), treeHash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(treeHash(i + vec3(0.0, 1.0, 1.0)), treeHash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
   }`;
+// Leaves by a camera near the ground (12/23/2026). From the air the crowns are a light, cool green, which is what sets
+// them off against the dark meadow. From eye level they stood against the sky, one even minty tone from top to foot,
+// beside grass that is darker and warmer. So with the camera low the leaves take what the grass took (campus-ground.js):
+//   gloss    most of the sky's sheen goes, the blue first
+//   sky      the soft light of the sky loses some of its blue
+//   green    their own colour moves toward the grass's
+//   under    leaves that look down, and a crown's low skirts, are darker: `under` of the light they had
+//   clump    the crown breaks into lighter and darker masses about a metre and a half across, either way by this much
+// All of it below the first height of `eye` (m), none from the second up: the view from the air keeps its trees.
+export const LEAF_LOW = { gloss: [.4, .36, .22], sky: [.92, .84, .62], green: [.86, .84, .58], under: .38, clump: .3, eye: [12, 60] };
+const lf = v => Number(v).toFixed(3), lv = a => `vec3(${a.map(lf).join(', ')})`;
+// `own`: the leafy material's bark is left as it is, and it has the noise for the masses
+const leafLow = (F, own) => {
+  const L = LEAF_LOW, is = own ? 'step(vMapUv.x, .96)' : '1.0';
+  F = F.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        float leafLow = ${is} * (1.0 - smoothstep(${lf(L.eye[0])}, ${lf(L.eye[1])}, cameraPosition.y));
+        if (leafLow > 0.0) {
+          float leafUp = (vec4(normal, 0.0) * viewMatrix).y;
+          float leafShade = mix(${lf(L.under)}, 1.0, smoothstep(-.7, .55, leafUp))${own ? ` * (1.0 + ${lf(L.clump)} * (2.0 * treeNoise(vTreeAt * .7 + 11.0) - 1.0))` : ''};
+          reflectedLight.indirectSpecular *= mix(vec3(1.0), ${lv(L.gloss)}, leafLow);
+          reflectedLight.indirectDiffuse *= mix(vec3(1.0), ${lv(L.sky)} * ${lv(L.green)} * leafShade, leafLow);
+          reflectedLight.directDiffuse *= mix(vec3(1.0), ${lv(L.green)} * mix(1.0, leafShade, .6), leafLow);
+        }`);
+  if (!F.includes('float leafLow')) throw new Error('campus trees: shader hooks moved');
+  return F;
+};
 // The leafy levels' one material. Leaf cards are cut out of the atlas by alpha (alpha to coverage where the frame is
 // multisampled, which it is on the tiers that draw these trees). Three changes to the standard shading:
 //  - a card is seen from both sides and its normal is the crown's, not the card's, so the back face must not flip it;
@@ -89,13 +115,14 @@ function leafyMaterial(time, reduced) {
           float plate = treeNoise(barkAt * vec3(.45, 2.2, .45) + 7.3);
           diffuseColor.rgb *= mix(1.0, mix(.5, 1.0, furrow) * mix(.72, 1.0, crack) * mix(.85, 1.12, plate) / ${BARK.mean.toFixed(3)}, barkSeen);
         }`);
+    shader.fragmentShader = leafLow(shader.fragmentShader, true);
     // the hooks are three's own chunk names: a three update that moved one would leave the trees without their leaf
     // fill, bark or wind and say nothing (the ground does the same check, campus-ground.js)
     const V = shader.vertexShader, F = shader.fragmentShader;
     if (!V.includes('vTreeAt = position;') || (wind && !V.includes('float bend')) || !F.includes('float leafBehind') || !F.includes('normal = normalize( vNormal );'))
       throw new Error('campus trees: shader hooks moved');
   };
-  mat.customProgramCacheKey = () => `campus-tree-leafy-v3-${reduced ? 'still' : 'wind'}`;
+  mat.customProgramCacheKey = () => `campus-tree-leafy-v4-${reduced ? 'still' : 'wind'}`;
   return mat;
 }
 // the same vertex motion for the shadow pass (cards cast as whole quads: at a third of a metre a shadow texel, leaves do not show)
@@ -177,6 +204,7 @@ export function campusTrees(scene, quality = {}) {
       const leaves = leafy ? leafyMaterial(time, reduced) : null, leafDepth = leafy ? windDepth(time, reduced, true, 'campus-tree-leafy-depth-v1') : null;
       const lobes = hasCampusTrees('far') ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, metalness: 0 }) : null;
       if (lobes) lobes.name = 'Tree far crown';
+      if (lobes && leafy) { lobes.onBeforeCompile = shader => { shader.fragmentShader = leafLow(shader.fragmentShader, false); }; lobes.customProgramCacheKey = () => 'campus-tree-far-v1'; }   // not on a phone
       const ball = lobes ? null : ballTree();
       for (let variant = 0; variant < 3; variant++) {
         const parts = {

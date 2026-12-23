@@ -176,6 +176,14 @@ describe('authored Blender campus replaces geometry without changing the enginee
   expect(at(2)).toEqual({blades:false,wear:true,link:true,lamp:false,cars:false});
   expect(at(3)).toEqual({blades:false,wear:false,link:false,lamp:false,cars:false});
   expect(at(1)).toEqual({blades:true,wear:true,link:true,lamp:true,cars:true});
+  // the 34.5 kV routes' wide tubes thin out for a camera on the ground, and nothing else of a route does
+  const mv=desk.flows.filter((f:any)=>f.cls==='mv'&&f.trail),hv=desk.flows.filter((f:any)=>f.cls==='hv'&&f.trail),opacity=(l:any[])=>[...new Set(l.map((f:any)=>+f.trail.material.opacity.toFixed(3)))];
+  desk.nearGround(0,274);expect(opacity(mv)).toEqual([.55]);const line=mv.map((f:any)=>f.mesh.material.opacity);
+  desk.nearGround(1,1.7);expect(opacity(mv)).toEqual([.055]);expect(opacity(hv)).toEqual([.55]);expect(mv.map((f:any)=>f.mesh.material.opacity)).toEqual(line);
+  desk.nearGround(0,25);expect(opacity(mv)).toEqual([.55]);
+  // the two entry canopies of each office light what is under them
+  expect(lamp.strips.filter((s:any)=>s.length===7).length).toBe(2*scene.userData.blenderCampusArchitecture.detailedHalls);
+  const hand=campus.build({quality:{mobile:true},model:compute(DEFAULT_SCENARIO)}),tube=hand.flows.find((f:any)=>f.cls==='mv'&&f.trail);hand.nearGround(1,1.7);expect(tube.trail.material.opacity).toBe(.55);
  },30000);
  it('cuts the shade under a car to the car that is drawn, and back to the plain car of the catalog at a coarse tier',async()=>{
   const {TIERS}=await import('../app/render-quality.js');

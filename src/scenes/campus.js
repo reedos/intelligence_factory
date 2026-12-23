@@ -10,12 +10,13 @@ import { campusHorizon, campusLightPools, campusTreeBelt, campusSkyDome, CAMPUS_
 import { campusTrees, campusContactShade } from './campus-landscape.js';
 import { campusGrounding } from './campus-grounding.js';
 import { campusLampLight } from './campus-lamplight.js';
+import { lowRoutes } from '../app/soft-focus.js';
 import { campusGround, groundTiles } from './campus-ground.js';
 import { pavingMaterial, pavingTile, campusConcrete, concreteFinish } from './campus-paving.js';
 import { campusFence, fencePanel } from './campus-fence.js';
 import { campusWear } from './campus-wear.js';
 import { campusLandscapePlan } from './campus-landscape-plan.js';
-import { preloadCampusArchitecture, hasCampusArchitecture, addBlenderCampusArchitecture, addBlenderCampusExpansion } from './campus-blender-architecture.js';
+import { preloadCampusArchitecture, hasCampusArchitecture, addBlenderCampusArchitecture, addBlenderCampusExpansion, officeEntrySlots } from './campus-blender-architecture.js';
 import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people.js';
 import { preloadCampusTrees } from './campus-blender-trees.js';
 import { preloadCampusCatalog, campusCatalogInstances, campusCatalogRotor, campusCatalogBuilder } from './campus-blender-catalog.js';
@@ -913,7 +914,7 @@ export function build({ quality, model }) {
   hallCentersZ.forEach(cz => lampItems.push({ p: [hallX0 - 1, 3.6, cz + 26], w: 1.0 }, { p: [hallX0 - 1, 3.6, cz - 26], w: 1.0 }));
   scene.add(lamps(lampItems, { color: '#ffdcad', k: 2.6, halo: 2.4, haloOpacity: 0.22 }));
   // the same lamps, and the lit strips under the canopies, light what stands near them (campus-lamplight.js): desktop, near the ground
-  const lampLight = campusLampLight(scene, { quality, lamps: lampItems, fixtures: architectureMaterials.fixture });
+  const lampLight = campusLampLight(scene, { quality, lamps: lampItems, fixtures: architectureMaterials.fixture, slots: authoredCampus ? officeEntrySlots(hallList, hallX0) : [] });
   const lightPools = campusLightPools(scene, lampItems, { mobile: quality.mobile, strips: lampLight.strips, near: lampLight.strength });
   if (!quality.mobile) for (const z of [-227, -73]) {
     const light = new THREE.PointLight(0xffd39a, 1800, 150, 2);
@@ -1144,6 +1145,16 @@ export function build({ quality, model }) {
   // light and the detailed vehicles are for the two best tiers; the middle tree, the wear and the chain-link for the
   // third too. Add a new follower here, never beside it.
   built.setRenderTier = tier => { groundCover.setRenderTier(tier); campusGrove.setTier(tier); wear.setTier(tier); fencing.setTier(tier); lampLight.setTier(tier); nearVehicles.setTier(tier); };
-  built.nearGround = lampLight.near;   // from the stage each frame: how near the ground the camera is (soft-focus.js)
+  // From the stage each frame: how near the ground the camera is, and its height (soft-focus.js). The lamps' light comes
+  // up with the first; with the second the 34.5 kV routes' wide tubes and the halos on the paving thin out (a desktop).
+  const tubes = quality.mobile ? [] : flows.filter(f => f.cls === 'mv' && f.trail).map(f => ({ material: f.trail.material, opacity: f.trail.material.opacity }));
+  let thinned = 1;
+  built.nearGround = (near, height = Infinity) => {
+    lampLight.near(near); nearVehicles.near(near);
+    if (quality.mobile) return;
+    const { trail, glow } = lowRoutes(height);
+    built.powerGlow?.setNear(glow);
+    if (trail !== thinned) { thinned = trail; for (const { material, opacity } of tubes) material.opacity = opacity * trail; }
+  };
   return built;
 }

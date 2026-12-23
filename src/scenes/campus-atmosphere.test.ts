@@ -359,7 +359,7 @@ describe('the pools of light under the site\u2019s lamps', () => {
     expect(b.min.x).toBeLessThan(0); expect(b.max.x).toBeGreaterThan(30); expect(b.max.y).toBeLessThan(.5);
   });
   it('lie on the ground itself once it has been read, and the flat sheets keep the grass blades alone', async () => {
-    const { campusLightPools } = await import('./campus-atmosphere.js'), { campusGrounding } = await import('./campus-grounding.js');
+    const { campusLightPools, LIGHT_POOLS } = await import('./campus-atmosphere.js'), { campusGrounding } = await import('./campus-grounding.js');
     const scene = new THREE.Scene(), flat = (w: number, d: number, x: number, y: number, z: number) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial()); m.position.set(x, y, z); scene.add(m); };
     flat(400, 400, 0, 0, 0); flat(8, 60, 8, .27, 0);
     (scene.children[0] as any).material.color.set(0x111111);          // dark ground; the road is left white
@@ -372,8 +372,11 @@ describe('the pools of light under the site\u2019s lamps', () => {
     // a pale surface takes less of the pool than a dark one, so white paint under a strip does not reach the bloom
     const tone = pools.laid.lamps.geometry.attributes.color, takes = (y: number) => { for (let i = 0; i < at2.count; i++) if (Math.abs(at2.getY(i) - y) < .02) return tone.getX(i); return NaN; };
     expect(takes(0)).toBeGreaterThan(.9); expect(takes(.27)).toBeLessThan(.2);
-    const seen = (target: any) => { const c = new THREE.PerspectiveCamera(); c.position.set(0, 1.7, 0); mesh2.onBeforeRender({ getRenderTarget: () => target }, null, c); return [pools.laid.lamps.visible, pools.laid.long.visible]; }, mesh2 = pools.mesh;
-    expect(seen({ stencilBuffer: true })).toEqual([true, true]); expect(seen({ stencilBuffer: false })).toEqual([false, false]);
+    const seen = (target: any) => { const c = new THREE.PerspectiveCamera(); c.position.set(0, 1.7, 0); mesh2.onBeforeRender({ getRenderTarget: () => target }, null, c); return [pools.laid.lamps.visible, pools.laid.long.visible, pools.laid.fill.visible]; }, mesh2 = pools.mesh;
+    expect(seen({ stencilBuffer: true })).toEqual([true, true, true]); expect(seen({ stencilBuffer: false })).toEqual([false, false, false]);
+    // the strips' own soft light is by how light the surface is, so a dark road stays dark and white paint does not bloom
+    const own = pools.laid.fill.geometry.attributes, by = (y: number) => { for (let i = 0; i < own.position.count; i++) if (Math.abs(own.position.getY(i) - y) < .02) return own.color.getX(i); return NaN; };
+    expect(by(0)).toBeGreaterThan(.04); expect(by(0)).toBeLessThan(.06); expect(by(.27)).toBeCloseTo(LIGHT_POOLS.fill.most, 5); expect(Math.max(...LIGHT_POOLS.fill.color) * LIGHT_POOLS.fill.most).toBeLessThan(.6);
     // each pixel by one of the two: the blades' stencil bit picks which
     expect([pools.laid.lamps.material.stencilRef, pools.lit.material.stencilRef]).toEqual([0, 1]);
     for (const m of [pools.laid.lamps.material, pools.lit.material]) expect([m.stencilWrite, m.stencilFunc, m.stencilFuncMask, m.stencilWriteMask]).toEqual([true, THREE.EqualStencilFunc, 1, 0]);

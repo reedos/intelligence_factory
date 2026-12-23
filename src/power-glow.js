@@ -48,7 +48,7 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(local, 1.0);
 }`;
 const FRAG = `
-uniform float uTime, uPulse, uBoost;
+uniform float uTime, uPulse, uBoost, uNear;
 varying vec2 vP; varying vec4 vRect; varying vec3 vColor; varying float vPhase; varying float vFill;
 float sdBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 void main() {
@@ -60,7 +60,7 @@ void main() {
   float a = d > 0.0 ? exp(-2.6 * d / m) * (1.0 - smoothstep(0.7 * m, m, d))
                     : mix(vFill, 1.0, exp(5.0 * d / max(1e-4, min(half_.x, half_.y))));
   float breath = 1.0 + uPulse * sin(uTime * 2.2 + vPhase);
-  float k = a * vRect.w * breath * uBoost;
+  float k = a * vRect.w * breath * uBoost * uNear;
   if (k < 0.002) discard;
   gl_FragColor = vec4(vColor * k, 1.0);
 }`;
@@ -78,7 +78,7 @@ export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, re
   const mat = new THREE.ShaderMaterial({
     name: 'Power draw glow', vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false,
     blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
-    uniforms: { uTime: { value: 0 }, uPulse: { value: reduced ? 0 : POWER_GLOW.pulse }, uBoost: { value: 1 } },
+    uniforms: { uTime: { value: 0 }, uPulse: { value: reduced ? 0 : POWER_GLOW.pulse }, uBoost: { value: 1 }, uNear: { value: 1 } },
   });
   const mesh = new THREE.InstancedMesh(geo, mat, n);
   mesh.name = 'Power draw glow'; mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.visible = false;
@@ -111,6 +111,8 @@ export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, re
       mesh.count = drawn;
     },
     get drawn() { return drawn; },
+    // 1 as designed; a level turns it down where the camera stands on the ground the halos lie on (campus.js)
+    setNear(k) { mat.uniforms.uNear.value = k; },
     // visible only in the power layer
     show(mode) { mesh.visible = mode === 'power' && drawn > 0 && active > 0 && (when ? !!when() : true); },
     update(t, mode) { this.show(mode); mat.uniforms.uTime.value = t; },

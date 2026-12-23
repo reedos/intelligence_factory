@@ -28,7 +28,13 @@ export const LIGHT_POOLS = {
                              // gain left at 3.7 the pools were half as bright as they had been, and hardly showed on asphalt)
   pale: 0.12,                // a surface this light (road paint 0.67, a kerb 0.26) takes this much less of it: white stall lines
                              // under a strip went past what the bloom starts at, a pixel here and there, and showed as sparks
-  strip: { across: 15, past: 6, ground: 0.32, share: 0.4 },   // a strip's pool: its width, how far it runs past each end, its height (m), its strength beside a lamp's
+  strip: { across: 18, past: 6, ground: 0.32, share: 0.4 },   // a strip's pool: its width, how far it runs past each end, its height (m), its strength beside a lamp's
+  // Under a canopy the ground is in the canopy's own shadow, eight times darker than the aisle beside it, and a pool that
+  // multiplies what is there left it black under a row of bright lights. So the strips also throw a soft light of their
+  // own there: its width (m), its colour and strength on a white surface, and the least and most of it a surface takes by
+  // how light its own paint is (asphalt 0.02, a kerb 0.26). Grass takes none
+  // (its blades could not take it with the ground under them). Below the two best tiers, from the air and on a phone it is not there.
+  fill: { across: 36, color: [0.9, 0.78, 0.62], floor: 0.045, most: 0.4 },
 };
 const smooth = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // the lawns' and mounds' faces that look up, as built: [ax, ay, az, bx, by, bz, cx, cy, cz] each
@@ -45,7 +51,8 @@ function lawnFaces(scene) {
   });
   return out;
 }
-// `strips`: lit strips as campus-lamplight.js reads them ({ a, run }); `near`: () => 0..1, how much of the lamp light
+// `strips`: lit strips as campus-lamplight.js reads them ({ a, run }, and `wide`, its pool's
+// width beside a car park strip's); `near`: () => 0..1, how much of the lamp light
 // the camera gets where it stands (0 from the air). Both left out, the pools are the lamps' alone.
 export function campusLightPools(scene, fixtures, { mobile = false, strips = [], near = null } = {}) {
   const P = LIGHT_POOLS;
@@ -85,8 +92,8 @@ export function campusLightPools(scene, fixtures, { mobile = false, strips = [],
   let bars = null, barHolder = null;
   if (strips.length && near) {
     const S = P.strip, at = [], uv = [], index = [];
-    for (const { a, run } of strips) {
-      const len = Math.hypot(run[0], run[2]) || 1, ux = run[0] / len, uz = run[2] / len, n = at.length / 3, half = S.across / 2;
+    for (const { a, run, wide = 1 } of strips) {
+      const len = Math.hypot(run[0], run[2]) || 1, ux = run[0] / len, uz = run[2] / len, n = at.length / 3, half = S.across * wide / 2;
       [[-S.past, 0], [0, .5], [len, .5], [len + S.past, 1]].forEach(([s, u]) => { for (const side of [-1, 1]) { at.push(a[0] + ux * s - uz * side * half, S.ground, a[2] + uz * s + ux * side * half); uv.push(u, (side + 1) / 2); } });
       for (let k = 0; k < 3; k++) { const q = n + k * 2; index.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); }
     }
@@ -113,16 +120,25 @@ export function campusLightPools(scene, fixtures, { mobile = false, strips = [],
     };
     const LIFT = 0.004, TOP = 0.47, all = [1, 0, 0, 0], share = s => [P.pale / (P.pale + s.pale), 0, 0, 0], lawns = lawnFaces(scene); yield;
     const put = (W, x, z, dir, poly, map) => { W.lay(x, z, dir, poly, ground, TOP, LIFT, map, share); W.laySlopes(x, z, dir, poly, lawns, LIFT, map, all); };
-    const L = new Pieces(), B = new Pieces();
+    const L = new Pieces(), B = new Pieces(), C = new Pieces(), own = s => [s.green ? 0 : Math.min(P.fill.most, P.fill.floor + s.pale), 0, 0, 0];
     for (const { p, spill = 28 } of fixtures) { const h = spill / 2; put(L, p[0], p[2], [1, 0], [-h, -h, h, -h, h, h, -h, h], [1 / spill, .5, 1 / spill, .5]); yield; }
-    if (bars) for (const { a, run } of strips) {
-      const S = P.strip, len = Math.hypot(run[0], run[2]) || 1, d = [run[0] / len, run[2] / len], h = S.across / 2;   // u across, v along
-      for (const [v0, v1, k, o] of [[-S.past, 0, .5 / S.past, .5], [0, len, 0, .5], [len, len + S.past, .5 / S.past, .5 - len * .5 / S.past]]) { put(B, a[0], a[2], d, [-h, v0, h, v0, h, v1, -h, v1], [1 / S.across, .5, k, o]); yield; }
+    if (bars) for (const { a, run, wide = 1 } of strips) {
+      const S = P.strip, len = Math.hypot(run[0], run[2]) || 1, d = [run[0] / len, run[2] / len], across = S.across * wide, h = across / 2;   // u across, v along
+      for (const [v0, v1, k, o] of [[-S.past, 0, .5 / S.past, .5], [0, len, 0, .5], [len, len + S.past, .5 / S.past, .5 - len * .5 / S.past]]) { put(B, a[0], a[2], d, [-h, v0, h, v0, h, v1, -h, v1], [1 / across, .5, k, o]); yield;
+        const w = P.fill.across * wide / 2, map = [.5 / w, .5, k, o], poly = [-w, v0, w, v0, w, v1, -w, v1];
+        C.lay(a[0], a[2], d, poly, ground, TOP, LIFT, map, own); yield; }
     }
     const lamps = onGround('Warm light on the ground as built, lamps', holder), long = bars && onGround('Warm light on the ground as built, lit strips', barHolder);
     finish(lamps, L); if (long) finish(long, B);
+    let fill = null;
+    if (long) {
+      fill = onGround('Soft light on the ground under lit strips', barHolder); finish(fill, C);
+      const even = canvasTex(64, 64, (g, w, h) => { const f = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); for (const [at, k] of [[0, 1], [.25, .82], [.5, .46], [.75, .14], [1, 0]]) f.addColorStop(at, `rgba(255,255,255,${k})`); g.fillStyle = f; g.fillRect(0, 0, w, h); });
+      even.wrapS = even.wrapT = THREE.ClampToEdgeWrapping;
+      Object.assign(fill.material, { map: even, premultipliedAlpha: false, blending: THREE.AdditiveBlending }); fill.material.color.setRGB(...P.fill.color);
+    }
     for (const m of [gain, bars?.material]) if (m) Object.assign(m, { stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: BLADES, stencilFuncMask: BLADES, stencilWriteMask: 0 });
-    laid = { lamps, long, triangles: (L.index.length + B.index.length) / 3 };
+    laid = { lamps, long, fill, triangles: (L.index.length + B.index.length + C.index.length) / 3 };
   }
   mesh.onBeforeRender = (renderer, _scene, camera) => {
     const air = smooth(camera.position.y, P.air[0], P.air[1]), warm = smooth(camera.position.y, P.cool[0], P.cool[1]);
@@ -134,6 +150,7 @@ export function campusLightPools(scene, fixtures, { mobile = false, strips = [],
     if (laid) {              // only into a picture that keeps a stencil: without one the flat sheets light everything, as before
       const target = renderer?.getRenderTarget?.(), stencil = !!(target ? target.stencilBuffer : renderer?.getContextAttributes?.()?.stencil);
       for (const [piece, flat] of [[laid.lamps, gain], [laid.long, bars?.material]]) if (piece) { piece.visible = stencil; piece.material.opacity = flat.opacity; piece.material.color.copy(flat.color); }
+      if (laid.fill) { laid.fill.visible = stencil; laid.fill.material.opacity = near(); }
     }
   };
   return { mesh, lit, strips: bars, lay, get laid() { return laid; } };

@@ -41,6 +41,9 @@ function assembly(name, materials, wear = null, x = 0) {
   for (const [mat, geo] of B.geometries()) { geo.userData.blender = { asset: 'campus-architecture', part: name }; out.push([mat, geo]); }
   return out;
 }
+// The lit slot under each of an office's two entry canopies, in the office's own frame (tools/blender/build-campus-architecture.py,
+// 'Entry fixture'): for the light it throws (campus-lamplight.js). Shorter and lower than a car park strip, so it lights less.
+export const officeEntrySlots = (hallList, x0) => hallList.flatMap(h => [-21, 21].map(z => ({ a: [x0 - 35, 4.56, (h.z0 + h.z1) / 2 + z], run: [7, 0, 0], wide: .9 })));
 export function addBlenderCampusArchitecture(scene, hallList, x0, x1, quality, F = null, wear = null) {
   if (!source) throw new Error('Campus architecture requires preload');
   const K = kindOf(F?.building);

@@ -257,12 +257,14 @@ function warmer(scene, materials) {
 // The one call campus.js makes, once its lamps are hung and its architecture is in the scene.
 //   lamps      the lamp list the pools are painted from
 //   fixtures   the material of the lit strips (campus-architecture.js `fixture`): the meshes that wear it are read
-/** @param {THREE.Scene} scene @param {{ quality?: any, lamps?: any[], fixtures?: any }} [options] */
-export function campusLampLight(scene, { quality = {}, lamps = [], fixtures = null } = {}) {
+//   slots      lit strips that are part of a Blender model and so are not read: { a, run, wide }, wide: beside a car park strip
+/** @param {THREE.Scene} scene @param {{ quality?: any, lamps?: any[], fixtures?: any, slots?: any[] }} [options] */
+export function campusLampLight(scene, { quality = {}, lamps = [], fixtures = null, slots = [] } = {}) {
   const off = { strips: [], sources: [], strength: () => 0, near() {}, setTier() {}, lit: 0 };
   if (quality.mobile || !lampShaderFits()) return off;
   const strips = [];
   if (fixtures) scene.traverse(o => { if (o.isMesh && o.material === fixtures) strips.push(...stripSources(o)); });
+  for (const { a, run, wide } of slots) strips.push({ a, run, wide, power: -LAMP_LIGHT.strip.perMeter * wide, reach: LAMP_LIGHT.strip.reach * wide, length: Math.hypot(...run) });
   const sources = [...lampSources(lamps), ...strips];
   let near = 0, tierOn = true, strength = 0, ready = false, lit = 0, step = null, low = 0, shown = 0, lastDrawn = 0;
   const seen = new Set();

@@ -25,6 +25,16 @@ export function softFocusStrength(distance, height, { near, far, low, high, cuto
 // under its lit strips a camera gets. All of it near the ground, none from the air, and none where the soft focus has
 // any strength: nothing at or above LOW of camera height or at or beyond NEAR of orbit distance, so the opening view
 // is drawn exactly as it was. Each fades as the soft focus does, the other way round, over the stretch below its mark.
+// The 34.5 kV routes run 0.9 m over the ground, each in a dim tube 0.7 to 0.8 m thick, and every part that draws power
+// lies in a halo on the paving. Both are drawn to be read from the air. At standing height the tube filled the picture
+// from pad to pad, an orange sheet laid over the equipment, and the halo dyed the whole apron. So on a desktop both thin
+// out as the camera comes down: as designed from `height[1]` up, `trail` and `glow` of themselves below `height[0]`. The
+// route's own line, its dashes and its pulses are not touched. By height alone, wherever the camera looks.
+export const LOW_ROUTES = { height: [10, SOFT_FOCUS.low], trail: 0.1, glow: 0.35 };
+export function lowRoutes(height, { height: h, trail, glow } = LOW_ROUTES) {
+  const k = smooth(height, h[0], h[1]);
+  return { trail: trail + (1 - trail) * k, glow: glow + (1 - glow) * k };
+}
 export const NEAR_GROUND = { height: [12, SOFT_FOCUS.low], distance: [90, SOFT_FOCUS.near] };
 export function nearGroundStrength(distance, height, { height: h, distance: d } = NEAR_GROUND) {
   return (1 - smooth(height, h[0], h[1])) * (1 - smooth(distance, d[0], d[1]));

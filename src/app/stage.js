@@ -797,7 +797,7 @@ const _fp = new THREE.Vector3();
 let campusSoftFocus = true, campusFocusStrength = 0;
 function focusDof() {
   // the campus's lamp light is for a camera near the ground: the level is told how near this one is (soft-focus.js)
-  built[ui.scene]?.nearGround?.(nearGroundStrength(camera.position.distanceTo(controls.target), camera.position.y));
+  built[ui.scene]?.nearGround?.(nearGroundStrength(camera.position.distanceTo(controls.target), camera.position.y), camera.position.y);
   const d = dofs[ui.scene]; if (!d) return;
   const campus = !!built[ui.scene]?.cinematography;
   const h = (cinema || campus) && ui.selected && hotspotsFor(ui.scene)[ui.selected];

@@ -91,6 +91,18 @@ describe('campus vehicles by distance', () => {
     expect(system.fars.every((s: any) => s.whole)).toBe(true);                                          // today's own meshes draw every one of them
     expect([...system.sets, ...system.fars].every((s: any) => s.meshes.every((m: any) => !m.visible))).toBe(true);      // and nothing extra is even prepared
   });
+  it('lays light on the road ahead of what moves, and red behind it, near the ground at the two best tiers alone', () => {
+    const { system } = lot({}, [at(0)], [new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(20, .3, 8)], [at(0, 16)]), light = system.beams;
+    expect(light.count).toBe(4); expect(light.visible).toBe(false);                                    // one moving car and a truck, two pieces each; the parked car none
+    system.near(1); system.pack(eye(0)); expect(light.visible).toBe(true); expect(light.material.opacity).toBe(1);
+    const m = new THREE.Matrix4(), far = (i: number) => { light.getMatrixAt(i, m); return new THREE.Vector3(1, 0, 0).applyMatrix4(m); };
+    // the car is turned a quarter: it drives toward -z
+    expect(far(0).z).toBeLessThan(8 - 12); expect(far(0).x).toBeCloseTo(20, 3); expect(far(1).z).toBeGreaterThan(8 + 4); expect(far(0).y).toBeCloseTo(.3 + vehicles.BEAMS.lift, 5);
+    expect(far(2).x).toBeGreaterThan(15);                                                               // the truck, along +x
+    system.near(0); expect(light.visible).toBe(false);
+    system.near(1); system.setTier(TIERS[2]); expect(light.visible).toBe(false);
+    expect(lot({ mobile: true }).system.beams).toBeNull(); expect(lot({}, [at(0)], [], []).system.beams).toBeNull();
+  });
   it('changes level only past a margin', () => {
     const { system } = lot({}, [at(0)], [], []), { near, margin } = vehicles.VEHICLE_LOD;
     system.pack(eye(near * (1 + margin / 2))); expect(count(system, 'mid')).toBe(1);                     // coming from far: not near yet

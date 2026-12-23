@@ -71,7 +71,7 @@ const KIND = { contact: 0, person: 1, pole: 2, vehicle: 3, foot: 4 };
 // over(x0, z0, x1, z1) lists the triangles that may reach into that box, each as { t, h, open, xz: [ax, az, bx, bz,
 // cx, cz], pale }; `open` marks a surface that writes no depth (the feathered meadow), which hides nothing drawn under
 // it; `pale` is how light its paint is, 0 to 1 (white road paint 0.67, a kerb 0.26, asphalt 0.02), and 0 where a
-// picture colours it.
+// picture colours it; `green` marks ground that grows.
 export function groundSurfaces(scene, { top = 1.2, minArea = 0.01, cell = 8 } = {}) {
   const tris = [], cells = new Map(), wide = [], see = [], paint = [], soil = [];
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), box = new THREE.Box3();
@@ -121,7 +121,7 @@ export function groundSurfaces(scene, { top = 1.2, minArea = 0.01, cell = 8 } = 
   const over = (x0, z0, x1, z1) => {
     const found = new Set(wide);
     for (let i = Math.floor(x0 / cell); i <= Math.floor(x1 / cell); i++) for (let j = Math.floor(z0 / cell); j <= Math.floor(z1 / cell); j++) { const list = cells.get(i * 65536 + j); if (list) for (const t of list) found.add(t); }
-    return [...found].sort((p, q) => p - q).map(t => ({ t, h: T[t + 6], open: !!see[t / 7], pale: paint[t / 7], xz: [T[t], T[t + 1], T[t + 2], T[t + 3], T[t + 4], T[t + 5]] }));
+    return [...found].sort((p, q) => p - q).map(t => ({ t, h: T[t + 6], open: !!see[t / 7], green: !!soil[t / 7], pale: paint[t / 7], xz: [T[t], T[t + 1], T[t + 2], T[t + 3], T[t + 4], T[t + 5]] }));
   };
   return { at, over, grass, count: T.length / 7 };
 }
