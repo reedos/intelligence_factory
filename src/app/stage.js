@@ -62,7 +62,7 @@ if (!['native', 'original'].includes(new URLSearchParams(location.search).get('m
   // Download authored geometry when its level is entered, rather than making
   // a phone fetch the complete ten-level asset library before the first frame.
   assetLoaders.set(0, () => across.preload());
-  assetLoaders.set(1, () => campus.preload());
+  assetLoaders.set(1, options => campus.preload(options));
   assetLoaders.set(2, options => hall.preload(options));
   assetLoaders.set(3, options => rackBuilder.preload(options));
   assetLoaders.set(4, options => trayBuilder.preload(options));

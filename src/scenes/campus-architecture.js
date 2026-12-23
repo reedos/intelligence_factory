@@ -5,7 +5,7 @@ import { SiteBuilder as Builder, preloadSiteConstruction, finalizeSiteGeometry, 
 import { THREE, MAT, mtx, canvasTex, glowMat, surfaceDetail } from '../kit.js';
 import { rbox } from '../fx.js';
 import { panelFinish, HALL_PAD } from './panel-finish.js';
-import { campusWoodland } from './campus-landscape.js';
+import { campusTrees } from './campus-landscape.js';
 import { campusLandscapePlan, groundMesh } from './campus-landscape-plan.js';
 
 // A planted ground shape (BED_n, MOUND_n): the Blender module, or the same mesh from the plan's own numbers when the
@@ -169,7 +169,8 @@ export function addCampusArchitecture({ scene, hallList, hallX0, hallX1, extra, 
   const architecture = B.build({ cast: true, receive: true });
   architecture.name = 'Campus concept architecture';
   scene.add(architecture, F.build({ cast: false, receive: false }));
-  const updateGardens = campusWoodland(scene, treeMx, quality);
+  // the garden trees join the campus's one tree system (campus-landscape.js); campus.js builds it once the woodland is in
+  const updateGardens = campusTrees(scene, quality).add(treeMx, { cast: true }).update;
   scene.userData.campusArchitecture = {
     representative: true, detailedHalls: halls, additionalHallCount: extra,
     gardens: land.plots, landscape: land, roofFeatureMaxY: roofY,

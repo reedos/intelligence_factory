@@ -7,10 +7,11 @@ import { terrainTexture, clouds, treeMatrices, carBuild, parkedCarBuild, truckBu
 import { campusRoadPlan, addCampusRoads, containsPlan } from './campus-roads.js';
 import { campusMaterials, addCampusArchitecture } from './campus-architecture.js';
 import { campusHorizon, campusLightPools, campusTreeBelt, campusSkyDome, CAMPUS_KEY_LIGHT } from './campus-atmosphere.js';
-import { campusWoodland, campusFarTrees, campusMeadow, campusContactShade } from './campus-landscape.js';
+import { campusTrees, campusMeadow, campusContactShade } from './campus-landscape.js';
 import { campusGrounding } from './campus-grounding.js';
 import { preloadCampusArchitecture, hasCampusArchitecture, addBlenderCampusArchitecture, addBlenderCampusExpansion } from './campus-blender-architecture.js';
 import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people.js';
+import { preloadCampusTrees } from './campus-blender-trees.js';
 import { preloadCampusCatalog, campusCatalogInstances, campusCatalogRotor, campusCatalogBuilder } from './campus-blender-catalog.js';
 import { palette } from './campus-palette.js';
 import { addLineTerminalCutaway } from './dwdm-terminal.js';
@@ -20,7 +21,7 @@ import { preloadCampusTransformer, hasCampusTransformer, campusTransformerInstan
 import { campusFootprint, campusHallCells, yardCounts, gensetSlots, fuelTankSlots, FUEL_MANIFOLD_X } from './campus-layout.js';
 import { tagHeat, balanceHeat, heatIntensity, PART_W } from '../heat.js';
 import { ledgerW } from '../power-glow.js';
-export const preload = () => Promise.all([preloadCampusArchitecture(), preloadCampusCatalog(), preloadSiteConstruction(), preloadCampusTransformer(), preloadPeople('site')]);
+export const preload = ({ quality } = {}) => Promise.all([preloadCampusArchitecture(), preloadCampusCatalog(), preloadSiteConstruction(), preloadCampusTransformer(), preloadPeople('site'), preloadCampusTrees(quality)]);
 
 export function build({ quality, model }) {
   const L = model.layout, warm = model.cooling.id === 'warm';
@@ -898,10 +899,12 @@ export function build({ quality, model }) {
   // no tree on a road, nor on the two long-haul fiber routes beyond the fence (they move east with the compound)
   const onFiber=(x,z)=>(Math.abs(x-fiberB[0])<8&&z<fiberB[1])||(Math.abs(x-fiberA[0])<8&&z>fiberA[1]);
   const roadsideTrees=treeMx.filter(m=>!roadPlan.rects.some(r=>containsPlan(r,m.elements[12],m.elements[14],10))&&!onFiber(m.elements[12],m.elements[14]));
-  // Full trees within 600 m of the compound center, light ones beyond.
+  // One tree system for the gardens (added by addCampusArchitecture above) and the woodland: each tree's level of detail
+  // follows its distance from the camera (campus-landscape.js). Trees within 600 m of the compound center cast shadows;
+  // the far clusters and the belt stand outside most of the sun's shadow map and do not.
   const isFar=m=>Math.hypot(m.elements[12]+70,m.elements[14]+40)>600;
-  const woodlandMotion = campusWoodland(scene, roadsideTrees.filter(m=>!isFar(m)), quality);
-  campusFarTrees(scene, roadsideTrees.filter(isFar));
+  const campusGrove = campusTrees(scene, quality).add(roadsideTrees.filter(m=>!isFar(m)), { cast: true }).add(roadsideTrees.filter(isFar), { cast: false }).build();
+  const woodlandMotion = campusGrove.update;
   campusContactShade(scene, [
     ...hallList.flatMap(h => {
       const cz = (h.z0 + h.z1) / 2;
@@ -1084,5 +1087,8 @@ export function build({ quality, model }) {
   campusMarks(scene, model, { mptX, mptZ, ehouses: [[-378, -178], [-378, -122]] });
   campusSigns(scene, { halls: hallList, hallX0, hallX1, fibers: [fiberA, fiberB], height: hallH });
   attachFlowRibbons(built, { width: 2.4, glow: 5.8, brightness: 2.65, mobile: quality.mobile });
+  // the leafy trees are for render tiers 0 and 1 (campus-landscape.js)
+  const tierBefore = built.setRenderTier;
+  built.setRenderTier = tier => { tierBefore?.(tier); campusGrove.setTier(tier); };
   return built;
 }
