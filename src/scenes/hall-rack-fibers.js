@@ -47,8 +47,11 @@ export function preloadRackFibers(options) {
     }
     // The image's color is multiplied by its alpha as it is uploaded, so that the smaller copies of it a far rack is drawn
     // from average only what is painted; the card's shader divides it back (addRackFibers). No color has to be painted
-    // round the strands, and a strand keeps its yellow however small it is drawn.
-    if (card) { card.colorSpace = THREE.SRGBColorSpace; card.anisotropy = 8; card.premultiplyAlpha = true; }
+    // round the strands, and a strand keeps its yellow however small it is drawn. The image is uploaded as it is
+    // stored (no color space): the browser multiplies the stored values, so the division has to be made on stored
+    // values too, and the shader makes them linear after it. Left to the GPU's own decoding, a strand that covers
+    // half a pixel came out at under half its brightness, and a thinner one darker still.
+    if (card) { card.colorSpace = THREE.NoColorSpace; card.anisotropy = 8; card.premultiplyAlpha = true; }
     sets[set] = { variants, order: variants[0].order || '', card };
   }).catch(() => { delete pending[set]; });
 }
@@ -103,9 +106,15 @@ export function addRackFibers(ctx) {
     paint.onBeforeCompile = shader => {
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTile;')
         .replace('#include <uv_vertex>', `#include <uv_vertex>\n#ifdef USE_MAP\n  vMapUv.x += aTile / ${FIBER_VARIANTS.length}.0;\n#endif`);
-      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb /= max(diffuseColor.a, 0.004);');
+      // the stored color back from its alpha, then from sRGB to linear (see preloadRackFibers)
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
+  vec4 cardTexel = texture2D( map, vMapUv );
+  vec3 cardColor = clamp( cardTexel.rgb / max( cardTexel.a, 0.004 ), 0.0, 1.0 );
+  cardColor = mix( pow( cardColor * 0.9478672986 + 0.0521327014, vec3( 2.4 ) ), cardColor * 0.0773993808, vec3( lessThanEqual( cardColor, vec3( 0.04045 ) ) ) );
+  diffuseColor *= vec4( cardColor, cardTexel.a );
+#endif`);
     };
-    paint.customProgramCacheKey = () => 'hall-rack-fiber-card';
+    paint.customProgramCacheKey = () => 'hall-rack-fiber-card-2';
     cards = dressing(viewPassOnly(new THREE.InstancedMesh(plane, paint, racks.length)));
     cards.count = 0; cards.castShadow = cards.receiveShadow = false; cards.renderOrder = 1; cards.name = 'Rack fibers, far racks (image)';
     group.add(cards);
