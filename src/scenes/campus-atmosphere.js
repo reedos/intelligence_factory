@@ -210,6 +210,9 @@ export function campusSkyDome({ top = '#081a3b', mid = '#254675', horizon = '#9b
           n = 0.7 * n + 0.3 * textureGrad(noise, q * vec2(2.333333, 1.9) + vec2(0.37 - time * 0.0005, 0.11), gx * vec2(2.333333, 1.9), gy * vec2(2.333333, 1.9)).r;
         #endif
         float cover = smoothstep(0.58, 0.82, n) * smoothstep(0.012, 0.05, up) * (1.0 - smoothstep(0.22, 0.5, up));
+        #ifdef SKY_LITE
+          cover *= 0.7;   // a phone held upright shows twice the height of sky: the same bands would lead the picture
+        #endif
         vec3 cloud = mix(cloudShade, cloudLit, wide);
         c = mix(c, cloud, cover * (0.22 + 0.13 * wide));
         #ifndef SKY_LITE

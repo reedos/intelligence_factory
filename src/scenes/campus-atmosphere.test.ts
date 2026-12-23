@@ -204,6 +204,8 @@ describe('the campus sky', () => {
     expect(lite(f).match(/textureGrad\(/g)).toHaveLength(1);
     expect(f).toContain('star'); expect(lite(f)).not.toContain('star');
     expect(lite(f)).not.toContain('fwidth');
+    // an upright phone shows about twice the height of sky a desktop does, so its cloud is thinner still
+    expect(lite(f)).toMatch(/cover \*= 0\.\d+;/);
   });
   it('makes its cloud from one small tile of its own noise, and drifts only when told to', () => {
     const sky = campusSkyDome(), tex = sky.material.uniforms.noise.value;
