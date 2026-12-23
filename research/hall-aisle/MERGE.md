@@ -121,3 +121,104 @@ on the phone.
   view opens, so the result depends on when the gate looks. Nothing in this branch touches the tray level.
 - `tools/look-diff.mjs` was not run.
 - The Unreal build was not touched. Its part views and looks are separate.
+
+# After the four reviews (12/23/2026)
+
+Four fresh reviews looked at the merged hall: its look at eye level, what a visitor relied on before, the code, and the
+cost. Each finding was checked in the browser before anything was changed. The numbers above are the merge's own; the
+ones below are the hall as it stands now.
+
+## What changed
+
+**Safe when something is missing**
+
+- The hall opens without its aisle kit when `hall-aisle.glb` cannot be fetched or lacks a part. Before, the visitor was
+  left on the level's title screen. The same guard covers the fibers.
+- If a three.js update moves the floor's shader hooks, the floor is drawn plain and one error is logged. Before, the
+  error was thrown inside the frame and the level never opened.
+- A rack picture that fails to load is fetched again on the next visit.
+- A pass that draws the scene with one material (contact shading, depth of field) no longer changes what the hall shows.
+- No printed picture is over 2,048 pixels on a phone.
+
+**What a visitor relied on**
+
+- Heat layer: the floor is darkened under the cooled-air lines, as seen from the camera. The lines are not brighter.
+  Against the floor beside it, the front line now stands out 4.3 to 1 (merge 2.6, groundwork 5.1).
+- Racks view, data layer: the floating "replica" labels are hidden while the camera is inside the hall below 2.5 m. They
+  come back by degrees above that, and the lamps and duct in front of them step aside by the same share.
+- The orange band at the racks' feet is thinner and fainter at eye level. From above it is as strong as it was.
+- Rack labels read whole from along the aisle. The cable managers stood 9 cm proud beside them and hid the first letters;
+  they now stop just below the label.
+
+**The step into an aisle**
+
+- The aisle's shader programs are built as soon as the hall has opened. A first-time visitor's step into an aisle froze
+  the page for about 1.9 s on the merged build. It is now 12 to 28 ms (three runs, empty shader cache; the groundwork
+  build takes 665 to 797 ms). Opening the hall itself took 11.7 s in that test against 10.1 s on the groundwork.
+- The near set, the baskets, the fibers and the labels fade by degrees instead of appearing in one frame.
+- The cart and the ladder are one draw each.
+
+**The look**
+
+- Fibers: each loop is about 6 mm thick instead of 4 (5 mm on Vera Rubin) and hangs deeper, and is drawn with four sides on GB200 and GB300.
+  Boots are shorter and thicker. The blue cords droop to a slimmer harness, 17 mm deep instead of 25,
+  which is the side seen from along the aisle.
+- Status lights are drawn about 2 mm larger all round with a soft edge (`RACK_FRONT_VERSION` `f4`). The smaller copies
+  used from far away are averaged more, so the opening view shows no green stripes.
+- The floor is lighter and neutral at eye level only. The opening view's brightness is unchanged (mean 56.8, merge 56.8).
+- The duct is paler, its lid is crowned, its joints are taller and both ends are capped.
+- A basket run ends over its own row's end cabinets, and its cords turn down onto their roofs. They used to be cut off
+  in the air 3 m past the row. The cords are five separate strands in a bundle.
+- The DGX H100 front no longer shows a loose black cord end beside its switch.
+
+## Things to know
+
+- The front row's basket run is not drawn for a camera within 5 m of it at basket height or above. The view of the first
+  coolant unit looks in from just there.
+- `hall-aisle-dressing.test.ts` builds the hall with its real files on a desktop and a phone and fails if any part is
+  missing. Without it the new guard could hide a missing part.
+- To bake the rack fronts with the lights at their true size: `node tools/bake-hall-rack-fronts.mjs ledgrow=0`.
+
+
+## Gates on the finished code
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | Clean. |
+| `npx vitest run` | 83 files, 1,997 tests pass. |
+| Load matrix, the same 48 loads as above | No page error, no console error, nothing unconverted, 8 lights (4 area lights). |
+| `flows.mjs`, the hall | 9,705 flows, 15 scenarios, 0 defects. |
+| `coplanar.mjs`, the hall | GB300, GB200, Vera Rubin 2 overlap groups, DGX H100 8. Unchanged. |
+| `flights.mjs` (`ONLY=hall`) | 15 of 29 red, twice. The same names as the groundwork. |
+| `views.mjs desktop all` | 9 and 10 stops not clear. In the hall only the DGX H100 fan wall (power and heat), as before. The tenth is the tray stop `4:heat:gpuheat`, whose result depends on timing (see "Left open" above). |
+
+## Counts now
+
+Groundwork to now, same method as the table above:
+
+| | Draw calls | Triangles a frame |
+|---|---|---|
+| Desktop GB300, opening | 984 to 816 | 12,572,305 to 8,936,901 |
+| Desktop GB300, in the aisle | 635 to 662 | 11,670,632 to 8,498,052 |
+| Desktop DGX H100, opening | 788 to 722 | 10,036,397 to 7,842,817 |
+| Desktop DGX H100, in the aisle | 568 to 579 | 9,128,517 to 7,251,949 |
+| Phone GB300, opening | 342 to 309 | 3,221,579 to 2,522,089 |
+| Phone GB300, in the aisle | 201 to 208 | 2,913,640 to 2,215,134 |
+| Phone DGX H100, opening | 275 to 274 | 2,785,919 to 2,202,941 |
+| Phone DGX H100, in the aisle | 178 to 181 | 2,483,988 to 1,902,090 |
+
+Hall textures: 254.6 MB on desktop GB300, as merged. 137.5 MB on the phone, down from 215.3 MB.
+
+## Still open after the reviews
+
+- The first opening of the hall is about 1.6 s slower than the groundwork with an empty shader cache.
+- The flight from the racks to the hot aisle is rougher than on the groundwork (18 failing steps against 4). It is red
+  on both. The flights listed under "Left open" above are not fixed either, nor is the DGX H100 flight from the optics
+  to the network, which goes through a lamp.
+- All racks of one generation still share one baked picture.
+- The cabinets still look evenly lit. No lights were added, by rule.
+- The overhead signs still cost about 6 draws that one shared picture would save.
+- From some views the far aisle sign sits partly under the Zoom out button.
+- The opening floor still shows faint mirrored smudges.
+- In the fan wall view one lamp hangs past the end of its row.
+- The DGX H100 front's gold mesh is unchanged.
