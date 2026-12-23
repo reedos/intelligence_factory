@@ -523,6 +523,33 @@ async function warmHidden(b, c) {
   hush(1500);                                             // the stall this makes says nothing about the frame rate
   await ready?.catch(() => { /* the level was left meanwhile: its programs are built when they are first drawn */ });
 }
+// The same on a phone, spread out: its first step into an aisle stalled about 0.65 s, and one call for the whole scene
+// would only move that stall to the opening. Once the opening's own move is over, each hidden material's program is asked
+// for in an idle moment of its own, and each picture it draws with is sent to the GPU in another.
+async function warmHiddenByParts(b, c) {
+  const gone = () => !built.includes(b) || composers[ui.scene] !== c, from = frameN;
+  await until(() => gone() || (frameN >= from + 20 && !tween), 8000);
+  const jobs = [], seen = new Set();
+  b.scene.traverse(o => {
+    if (!o.isMesh && !o.isSprite && !o.isPoints) return;
+    for (let q = o; q; q = q.parent) if (!q.visible) {
+      for (const m of [o.material].flat()) {
+        const kind = m && `${m.uuid}|${!!o.isInstancedMesh}|${!!o.instanceColor}|${!!o.receiveShadow}`; if (!m || seen.has(kind)) continue;
+        seen.add(kind); jobs.push(() => renderer.compile(o, camera, b.scene));
+        for (const t of Object.values(m)) if (t?.isTexture && t.image && !seen.has(t)) { seen.add(t); jobs.push(() => renderer.initTexture(t)); }
+      }
+      return;
+    }
+  });
+  for (const job of jobs) {
+    await new Promise(r => whenIdle(r));
+    if (gone()) return;
+    const was = renderer.getRenderTarget();
+    try { renderer.setRenderTarget(c.renderTarget1); job(); }
+    catch { /* it is built when it is first drawn */ }
+    finally { renderer.setRenderTarget(was); }
+  }
+}
 function disposeScene(b) {
   b.dispose?.();                                          // anything the scene holds outside its graph (cached textures)
   b.scene.traverse(o => {
@@ -1631,7 +1658,7 @@ export async function go(i, fromId, { force = false, keepCamera = false, fromSho
   buildTriGrids(b);
   clearanceOf(b, { load: Infinity });
   hush(1500);
-  if (b.warmHidden && !mobile) warmHidden(b, composers[i]);
+  if (b.warmHidden) (mobile ? warmHiddenByParts : warmHidden)(b, composers[i]);
   if (travel) {
     // Reed, 09/27: the level's name flashed by. It now stays up long enough to read (about 1.4 s at Full, 0.85 s at
     // Quick, never under 0.8 s even in a fast tour), counted from when it went up, and the view opens only once the new

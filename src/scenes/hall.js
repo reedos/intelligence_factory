@@ -1709,9 +1709,9 @@ function buildHall({ quality, model }) {
       dp: { pos: [front[6].x, 2.6, rowZs[5]], view: { pos: [front[10].x, 9, rowZs[5] + 10], target: [front[12].x, 2, rowZs[3]] } },
       // on that rack's own fiber riser, between its roof and the runway (rackDrop). Until 12/03/2026 the pin stood over the
       // row's centerline, on a busway tap-off box beside the voltage lettering.
-      // The camera stands 3.9 m up where the row carries a fiber duct (every generation but DGX H100): from 2.9 m, which
-      // the orbit's limit made 3.39 m, row 3's duct crossed the lower third of the frame over the rack roofs (12/23/2026).
-      uplinks: { pos: (() => { const k = rackMx.filter(k => k.z === -4.6)[10], h = model.accel.id === 'h100', fs = h ? -k.f : k.f; return [k.x + .255, 3.4, k.z + fs * ((h ? .55 : .70) + RDZ)]; })(), view: { pos: [-1.2, model.accel.id === 'h100' ? 2.9 : 3.9, -7.0], target: [4.5, 3.2, -4.9] } },
+      // The camera stands where the orbit's limit always put it (3.39 m; it was asked for at 2.9 m). The row's fiber duct,
+      // which lay across the lower third of the frame, steps aside for it (hall-aisle-kit.js stepAside, 4; 12/23/2026).
+      uplinks: { pos: (() => { const k = rackMx.filter(k => k.z === -4.6)[10], h = model.accel.id === 'h100', fs = h ? -k.f : k.f; return [k.x + .255, 3.4, k.z + fs * ((h ? .55 : .70) + RDZ)]; })(), view: { pos: [-1.2, model.accel.id === 'h100' ? 2.9 : 3.4, -7.0], target: [4.5, 3.2, -4.9] } },
       leaf: leafSpot,
       spine: { pos: [rowX0 + 4, 2.7, 10.5], view: { pos: [rowX0 + 5, 5, 18], target: [rowX0 + 5, 1.2, 10.5] } },
       runways: { pos: [rowX1 + 0.45, 4.7, 4], view: { pos: [rowX1 - 6, 8, 12], target: [rowX1, 4, 2] } },

@@ -362,7 +362,7 @@ export function addAisleKit(ctx) {
   //    rack uplinks' among them, which looked through a basket at the roofs it is about). The whole run goes, as a
   //    cutaway does; from the floor nothing changes. The front row's goes from 5 m: the view of its first coolant unit
   //    looks in from the open floor at just that height, past the end where the cords turn down.
-  // 4. A row's fiber duct, for a camera that hovers beside it from 0.6 to 2.5 m over it: the rack uplinks' view, which looks
+  // 4. A row's fiber duct, for a camera that hovers beside it from 0.7 to 2.5 m over it: the rack uplinks' view, which looks
   //    along the row's roofs at the risers over them and had the duct across its lower third. Its brackets go with it.
   // 5. The aisle signs, for a camera that has risen past them: they are for a reader on the floor. The containment's view
   //    stands over them and had one cut by the page's Zoom out button.
@@ -388,7 +388,7 @@ export function addAisleKit(ctx) {
       }
       for (const h of ductAt) {
         const d = Math.hypot(Math.max(h.x0 - v.p.x, 0, v.p.x - h.x1), v.p.z - h.z), up = v.p.y - h.y;
-        steps.set(h.name, ramp(up, .6, 1) * (1 - ramp(up, 2.5, 3.5)) * (1 - ramp(d, 2, 2.5)));
+        steps.set(h.name, ramp(up, .3, .7) * (1 - ramp(up, 2.5, 3.5)) * (1 - ramp(d, 2, 2.5)));
       }
       steps.set('signs', ramp(v.p.y, 2.9, 3.3));
       if (view?.nearTop) steps.set('near', ramp(v.p.y, view.nearTop - .5, view.nearTop));
