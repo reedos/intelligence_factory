@@ -98,7 +98,8 @@ Loaded with no page error, no console error and no bad number in any mesh: GB300
 5,000 MW, the Colossus 2 site, a phone on GB300 and on 5,000 MW, reduced motion, and tiers 2 and 3 on a desktop.
 Two shader compile warnings show on a first load. `3a4654f` prints the same two.
 
-The pictures of every shared camera, and close-ups of the meeting points, were taken on this commit and looked at.
+The pictures of every shared camera, and the close-ups of the shade on the grass, were taken on this commit and
+looked at. The horizon pictures were taken on `2f859af`; the two commits after it do not touch what they show.
 
 ## Left open
 
