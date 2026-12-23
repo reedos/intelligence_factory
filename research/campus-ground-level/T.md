@@ -32,8 +32,8 @@ The two GLB files come out byte for byte the same on a second run.
 Files:
 
 - `tools/blender/build-campus-trees.py`, `tools/blender/campus-trees.blend`: the generator and its scene.
-- `public/models/campus-trees-near.glb` (666,932 bytes): the near and middle trees. A phone never downloads it.
-- `public/models/campus-trees-far.glb` (11,920 bytes): the far trees. Every device loads it.
+- `public/models/campus-trees-near.glb` (667,244 bytes after the check): the near and middle trees. A phone never downloads it.
+- `public/models/campus-trees-far.glb` (11,956 bytes after the check): the far trees. Every device loads it.
 - `src/scenes/campus-blender-trees.js`: the loader, after the catalog loader's pattern. It keeps normals, UVs and vertex
   colors (the kit's builder path strips them) and marks each geometry `userData.blender`, so `finalizeSiteGeometry`
   counts the trees as authored. Coverage stays at zero unconverted meshes.
@@ -183,3 +183,97 @@ What still looks wrong or is not finished:
 - The tree system chains `scene.onBeforeRender` to follow the camera. A later plain assignment to
   `scene.onBeforeRender` on the campus scene would cut the trees off from the camera (they would all stay far).
 - The tree meshes are never hidden with `.visible`; an empty level has `count` 0 and issues no draw call.
+
+## Check and repair, 12/22 to 12/23/2026
+
+A second pass by a checker who did not build the package. It took its own pictures at every shared camera and at
+cameras the builder did not use, ran the gates again, and made three repairs. Nothing was pushed, merged or deployed.
+
+### What the check changed
+
+1. **The middle tree was darker and smaller than the near tree, so a tree popped at 120 m.** Measured from one
+   camera on seven trees, the middle tree was 6 to 16 percent darker on its sunlit side and its crown 0.86 to 0.96
+   of the near tree's size. The note above called this change "hard to find"; in a same-camera pair it was plain.
+   The cause was in the generator: a middle card took the mean tone of every card round it, buried ones included,
+   while the near tree mostly shows its open cards; and the cards were drawn 38 percent of the way in to their clump.
+   They now take the 70th percentile of that tone (`L1_SHADE`), stand 20 percent in (`L1_IN`), and take their shading
+   normals as the near tree's card at that place does. After: near over middle 0.99 to 1.00 in brightness on average
+   (0.98 to 1.09 tree by tree on the lit side), 0.93 to 1.07 in crown area. Commit `effd6c0`.
+2. **That left the far tree darker and thinner than the middle tree at 1.6 km** (middle over far 1.05 in brightness,
+   far over middle 0.86 in area, five views with the boundary moved close on the page). The far tree's lobes now
+   reach 10 percent farther and are 5 percent lighter (`L2_REACH`, `L2_TONE`): 1.006 and 0.94. Same commit. The far
+   tree is also what tiers 2 and up and phones draw outside the compound, so it is this much lighter and wider there
+   too. Triangle counts did not change at any level, and the GLB files are still the same bytes on a second run.
+3. **Bark.** The trunks and limbs were smooth columns in one color, the weakest part close up and worst on the trees
+   planted at 2.5 times size. The leafy material now draws bark in its shader, with no image and no new file:
+   furrows that run up the trunk, finer cracks between them, on plates of uneven tone. It is laid out in meters on
+   the ground, so a larger tree has more furrows, not wider ones. It fades out before a furrow is finer than a pixel
+   and its mean is 1, so a distant trunk keeps the color it had. It does not move by itself, so reduced motion sees
+   the same trunk. The far tree and the phone's trees have no bark pattern. Commit `5144878`.
+
+Two tests were added to `src/scenes/campus-trees.test.ts` (12 now): the three levels are toned alike, and the leafy
+levels carry the bark with or without the wind. No existing test was changed.
+
+### What the check confirmed
+
+- The coplanar gate's one overlap group (165 m2 at y = 0, x 154, z 167, a planted bed against the "Campus concept
+  architecture" mesh) prints the same line on `3a4654f`. It is not this package's.
+- The two GLB files are byte for byte the same on a second run of the generator. `campus-trees.blend` is not: it
+  changes on every run.
+- Tone at every shared camera is within 1 percent of its before picture (mean of the whole frame, soft focus on in
+  both). The two exceptions are moving things, not trees: a truck passing in the meadow view (3 percent) and the
+  power flow along the pad edge (2 percent). Tree pixels are 3 to 4 percent lighter than before at the opening
+  view. No blown whites and no new black areas.
+- Equipment, flows, pins, labels and cards are unchanged: the part views use the same cameras, and the flows, pin
+  and views gates give the results they give on `3a4654f`.
+- A phone downloads only `campus-trees-far.glb` and draws only catalog and far trees. Reduced motion stops the wind.
+- Every campus tried builds with no page or console error and no unconverted mesh: `h100`, `gb200`, `gb300`,
+  `rubin`, 1 GW, 5 GW, `site=colossus2&stage=3`, air and warm-water cooling, `h100` with air and 800 V DC,
+  `module=native`, three phone cases, reduced motion, and tiers 1, 2 and 3 forced.
+- Counts after the repairs are the builder's, to the triangle (the table above).
+- Frame time, which the builder did not measure: median milliseconds a frame with vsync off, tier 0, 1920 x 1080,
+  on this PC, before and after the package (two runs each, taken before the repairs): opening 6.9 and 6.2 against
+  6.9 and 6.6; `trees` 4.2 and 3.3 against 3.3 and 3.7; west woodland 2.5 and 2.0 against 2.5 and 3.0; north
+  woodland 2.1 and 1.6 against 3.3 and 2.8; inside a crown 3.2 and 2.9 against 4.4 and 3.2. About a millisecond more
+  where leaves fill the frame, inside the noise elsewhere. The bark was not timed separately.
+- Shimmer: with the camera moved by less than a pixel at the 60 m view, the tree belt's mean frame difference is 0.95
+  to 1.02 levels against 0.67 to 0.71 before. At eye level, moving the camera a centimeter at a time, the band that
+  holds the trees changes 2.4 levels a frame against 1.6 before, and 1.4 against 0.8 among the trunks with the bark
+  on. That is the price of leaves in place of smooth balls: about one and a half times the frame-to-frame change. I
+  saw no crawl or sparkle in a small orbit, and no moire on a trunk at any distance.
+
+### What is still not right
+
+- **The farthest trees at the opening view** (beyond about 1.5 km, under soft focus) are small pale irregular
+  smudges with no visible trunk, where the before picture had compact balls on poles. It is the crown's shape at a
+  few pixels, not the far level: the picture is the same with middle trees there.
+- **One tree in seven read 10 to 17 percent lighter as the middle tree on its shaded side** (seen from the north).
+  It is dark either way, about four levels out of 255.
+- **Close to the trunk the 8-sided tube shows its corners** where a limb leaves it, and the bark at half a meter is
+  soft veins rather than rough plates.
+- **Leaves are large on the trees planted at up to 2.5 times size**, and from inside a crown the leaf picture's
+  edges are stair-stepped and some cards are seen edge on.
+- Trees more than 600 m from the compound's center cast no shadow, as before, so the outer woodland has none under
+  it at eye level.
+- Tier 2 and the phone still draw the catalog tree in the compound, and the lobed far tree up close outside it.
+- The items in "What I saw" about leaf shadows, the blue-green shade sides and the tier 1 to tier 2 swap still stand.
+  The two about plain bark and the 1.6 km change are answered above.
+
+### Gates after the repairs
+
+Run on the branch head with the repairs in (`5144878`), against the package's own server.
+
+- `npm run typecheck`: passed.
+- `npx vitest run`: 80 files, 1,953 tests, all passed.
+- Page errors and unconverted meshes over the eighteen cases listed above: none, and zero.
+- `count-campus.mjs`, desktop and phone, six views: the same calls and triangles as the builder's table, every row.
+- `ONLY_SCENE=1 node tools/flows.mjs`: 15 scenarios, 610 campus flows, 0 defects, no page errors.
+- `ONLY_SCENE=1 ACCEL=gb300 node tools/coplanar.mjs`: the one overlap group that `3a4654f` also prints.
+- `node tools/pin-collisions.mjs desktop`: 213 states, 0 failures.
+- `node tools/views.mjs desktop all`: exits 1 with the same nine stops as the builder's second run, all on levels 2
+  and 4, none on the campus; eight are in the run on `3a4654f` and #94 comes and goes there. No page errors.
+
+The check's pictures are in the shared scratch folder under `campus/after/T/check/`: every shared camera (eye-level
+views with soft focus on, as the before set, and again with it off as `-nf`), and `x-` views off the path: bark at
+eye level and on a large tree, low under a crown, inside a crown, a tree at 2.5 times size in the outer woodland,
+40 m and 100 m up, tier 2, the 5 GW campus, reduced motion, and same-camera pairs for both level changes.
