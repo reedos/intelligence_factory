@@ -130,10 +130,11 @@ export function addRackFibers(ctx) {
   }
   // ---- the ribbons' stand-ins for the passes that redraw the scene with one material: a box where each rack's two
   // ribbons and their managers stand. Without them those passes see through to the face, and the pulls' corners
-  // shade the ribbon in front of them. Never drawn in a pass that shows color. ----
+  // shade the ribbon in front of them. Never drawn in a pass that shows color; 2 mm inside the ribbons' own faces, so
+  // no two faces share a plane. ----
   {
     const F = FIBER_DRESS.frame, z0 = RACK_FRONT.cabinet, z1 = F.bar[0];
-    const blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(F.x1 - F.x0, F.y1 - F.y0, z1 - z0), new THREE.MeshBasicMaterial({ color: 0x000000 }), racks.length * 2);
+    const blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(F.x1 - F.x0 - .004, F.y1 - F.y0 - .004, z1 - z0), new THREE.MeshBasicMaterial({ color: 0x000000 }), racks.length * 2);
     blocks.material.name = 'Rack fiber ribbons, stand-in for the one-material passes';
     blocks.name = 'Rack fiber ribbons (occlusion and depth passes only)';
     racks.forEach((k, i) => { for (const s of [-1, 1]) blocks.setMatrixAt(i * 2 + (s > 0 ? 1 : 0), place(k).multiply(new THREE.Matrix4().makeTranslation(s * (F.x0 + F.x1) / 2, (F.y0 + F.y1) / 2, (z0 + z1) / 2))); });
