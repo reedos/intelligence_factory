@@ -288,6 +288,7 @@ export function addAisleKit(ctx) {
     viewWatch.push(v => { hung.visible = v.fine; });
     const B = plan.basket, baskets = [], trapezes = [], drops = { A: [], B: [] };
     const x0 = rowX0 - B.lead, x1 = leafX + .1, pieces = Math.max(1, Math.round((x1 - x0) / B.piece)), step = (x1 - x0) / pieces;
+    const front = rowZs.indexOf(Math.max(...rowZs));          // the row that looks out on the open floor
     rowZs.forEach((_, r) => {
       const z = frontZ(rowZs, facing, r, B.off), names = [rowTag(r), hungTag(r), 'near'], f = facing[r];
       for (let n = 0; n < pieces; n++) {
@@ -300,9 +301,12 @@ export function addAisleKit(ctx) {
       // BASKET_DROP_A falls from a west end toward -z; _B is its mirror: a row that faces the other way turns them round
       const west = tag(mtx(x0, B.y, z, f > 0 ? 0 : Math.PI), ...names), east = tag(mtx(x1, B.y, z, f > 0 ? 0 : Math.PI), ...names);
       drops[f > 0 ? 'A' : 'B'].push(west); drops[f > 0 ? 'B' : 'A'].push(east);
-      hungAt.push({ name: hungTag(r), x0, x1, y: B.y, z });
+      hungAt.push({ name: hungTag(r), x0, x1, y: B.y, z, near: r === front ? 5 : 2.2 });
     });
     for (const [part, at] of [['BASKET', baskets], ['BASKET_BUNDLES', baskets], ['BASKET_TRAPEZE', trapezes], ['BASKET_DROP_A', drops.A], ['BASKET_DROP_B', drops.B]]) put(hung, part, at, { offPlan: true });
+    // the stage asks what stands between a camera and a part before the camera gets there: an end that will have stepped
+    // aside by then (3 below) must not answer, or it sends the coolant unit's view somewhere worse
+    hung.traverse(o => { if (/^BASKET_DROP/.test(o.name)) o.raycast = () => {}; });
 
     // aisle signs: a blade across the aisle on two wires, lettered on both faces
     const G = plan.sign, signs = [], signRods = [];
@@ -346,7 +350,8 @@ export function addAisleKit(ctx) {
   // 3. A row's basket run, with its cords, trapezes and rods, under a camera that hovers within 2.2 m of it at the
   //    baskets' height or above (no one's eye level: the part views that look down on a row's roofs from beside it, the
   //    rack uplinks' among them, which looked through a basket at the roofs it is about). The whole run goes, as a
-  //    cutaway does; from the floor nothing changes.
+  //    cutaway does; from the floor nothing changes. The front row's goes from 5 m: the view of its first coolant unit
+  //    looks in from the open floor at just that height, past the end where the cords turn down.
   // 4. All of `near` as the camera rises the last half meter to the height where hall.js stops drawing it (view.nearTop).
   function stepAside() {
     const aside = new Map(), at = new THREE.Vector3(), ramp = THREE.MathUtils.smoothstep;
@@ -365,7 +370,7 @@ export function addAisleKit(ctx) {
       }
       for (const h of hungAt) {
         const d = Math.hypot(Math.max(h.x0 - v.p.x, 0, v.p.x - h.x1), v.p.z - h.z), up = v.p.y - h.y;
-        steps.set(h.name, ramp(up, -.4, -.05) * (1 - ramp(d, 2.2, 2.8)));
+        steps.set(h.name, ramp(up, -.4, -.05) * (1 - ramp(d, h.near, h.near * 1.25)));
       }
       if (view?.nearTop) steps.set('near', ramp(v.p.y, view.nearTop - .5, view.nearTop));
     });
