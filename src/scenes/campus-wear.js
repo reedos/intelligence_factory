@@ -24,6 +24,7 @@ import * as THREE from 'three';
 import { detailTexture } from '../kit.js';
 import { weatherTexture } from './panel-finish.js';
 import { TIERS } from '../app/render-quality.js';
+import { ownPatch } from './campus-lamplight.js';
 
 export const WEAR_RANGE = [70, 300];
 const OFF = [-2, -1];                        // a range that is "beyond" at every distance
@@ -213,10 +214,12 @@ export function wearFinish(mat, options, range) {
   mat.userData = { ...mat.userData, campusWear: o };
   return mat;
 }
-// A campus-own copy of one of the kit's shared materials, with the kit's surface detail it carried (a clone drops it).
+// A campus-own copy of one of the kit's shared materials, with the kit's surface detail it carried (a clone drops it),
+// and without the lamp light an earlier campus gave it: this campus gives the copy its own.
 export function ownCopy(mat) {
-  const copy = mat.clone();
-  if (Object.prototype.hasOwnProperty.call(mat, 'onBeforeCompile')) { copy.onBeforeCompile = mat.onBeforeCompile; copy.customProgramCacheKey = mat.customProgramCacheKey; }
+  const copy = mat.clone(), { compile, key } = ownPatch(mat);
+  if (compile) copy.onBeforeCompile = compile;
+  if (key) copy.customProgramCacheKey = key;
   return copy;
 }
 

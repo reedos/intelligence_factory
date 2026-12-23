@@ -66,6 +66,7 @@ const UNIFORMS = {
 let drawing = false;           // true while a campus scene with lamp light is being drawn
 let warming = false;            // true while a shader with the term in is being made ahead of its use
 const wrapped = new WeakSet(), warm = new WeakSet();   // materials that have the term; those whose shader with it is ready to draw
+const plain = new WeakMap();    // each of those materials' own patch and program key, from before the term
 const withTerm = m => warming || (drawing && warm.has(m));
 const KEY = '|campus-lamps-1';
 
@@ -113,12 +114,20 @@ export const lampShaderFits = () => {
     pars.includes('void RE_Direct_Physical( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight )');
 };
 
+// A material's own patch and program key, without the term: what a copy of it must take. The kit's materials outlive a
+// campus, so after a change of chip or size the next campus copies ones that carry the term already; copied with it and
+// given it again, the shader declared the term twice, did not compile, and everything of galvanized steel was gone.
+/** @returns {{ compile?: any, key?: any }} */
+export function ownPatch(material) {
+  const has = k => Object.prototype.hasOwnProperty.call(material, k);
+  return plain.get(material) ?? { compile: has('onBeforeCompile') ? material.onBeforeCompile : undefined, key: has('customProgramCacheKey') ? material.customProgramCacheKey : undefined };
+}
 // Give one material the term. Its own patch runs first and is left as it was; the program key and the shader text
 // change only while a campus is being drawn. The uniforms are always handed over, so whichever program three.js
 // compiled last, the table reaches the one that reads it.
 function light(material) {
   if (wrapped.has(material)) return;
-  wrapped.add(material);
+  wrapped.add(material); plain.set(material, ownPatch(material));
   // campus-palette.js folds finishes whose patch is three's plain one. It remembers what it decided about a material
   // the first time it is asked, so it is asked now, before this patch makes the material look patched.
   palette({ parts: new Map([[material, []]]) });
@@ -127,7 +136,7 @@ function light(material) {
   material.onBeforeCompile = function (shader, renderer) {
     compile.call(this, shader, renderer);
     Object.assign(shader.uniforms, UNIFORMS);
-    if (!withTerm(this)) return;
+    if (!withTerm(this) || shader.fragmentShader.includes(PARS)) return;   // (a patch copied from a lit material brings the term with it)
     const lit = lampShader(shader.fragmentShader, !!this.userData.campusPaving);
     if (lit) shader.fragmentShader = lit;
   };
@@ -272,8 +281,9 @@ export function campusLampLight(scene, { quality = {}, lamps = [], fixtures = nu
     before.call(this, renderer, s, camera, ...rest);
     if (!ready) {
       // the scene is whole now: every lit material in it gets the term before its first program is made
+      // (not the catalog's trees: they are drawn at tier 3 and below alone, where there is no lamp light)
       ready = true;
-      scene.traverse(o => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (takesLight(m)) seen.add(m); });
+      scene.traverse(o => { if (o.isMesh && o.userData.treeLevel !== 'cat') for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (takesLight(m)) seen.add(m); });
       for (const m of seen) light(m);
       lit = seen.size;
     }

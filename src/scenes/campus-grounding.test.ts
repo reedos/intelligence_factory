@@ -393,6 +393,9 @@ describe('what stands on the ground', () => {
       expect(piecesOver(shade.mesh, 4, 0, 10 + GROUNDING.foot.widest + .2).length).toBe(0);
       expect(piecesOver(shade.mesh, 4, 62.5, 0).length).toBe(1);
     });
+    it('are not looked for on a phone', () => {
+      const { shade } = yard(true); expect((shade.mesh.userData.grounding as any).pieces.feet).toBe(0); expect(vertices(shade.mesh, 4)).toEqual([]);
+    });
     it('of a post sunk in the paving stays on the paving: nothing is laid on the ground beneath it', () => {
       const scene = new THREE.Scene(), sun = lights(scene); scene.add(flat(4000, 4000, 0, 0, 0), flat(20, 20, 0, 0.27, 0));
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3, 0.28).translate(0, 1.5, 0), lit()); post.castShadow = true; post.position.y = 0.2; scene.add(post);

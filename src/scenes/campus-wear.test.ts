@@ -43,6 +43,11 @@ describe('wear near the camera (campus-wear.js)', () => {
     // the panes line up with the mullions, which stand every 3 m, and the reflected sky keeps the sky's own colours
     expect(3 % W.WEAR_GLASS.pane[0]).toBe(0);
   });
+  it('is a different program on plain finishes, on the water tanks and on glass', () => {
+    const wear = W.campusWear(), tanks = { ...W.WEAR_TANKS, at: [[0, 0], [30, 0]] };
+    const keys = [{}, { foot: 0.2 }, { foot: 0.2, tanks }, { foot: 0.2, glass: { ...W.WEAR_GLASS, x: 0 } }, { glass: { ...W.WEAR_GLASS, x: 0 } }].map(o => wear.put(new THREE.MeshStandardMaterial(), o).customProgramCacheKey());
+    expect(new Set(keys).size).toBe(5);
+  });
   it('is nothing from the opening view, and off at render tiers 3 and up', () => {
     const wear = W.campusWear();
     expect(W.WEAR_RANGE[1]).toBeLessThanOrEqual(300);          // the opening view stands 700 m and more from everything

@@ -26,7 +26,7 @@
 // The people (and, nearer, the vehicles) stop casting into the sun's shadow map while the camera is near enough for
 // their painted shadows to show: the map's two or three texels of a person showed as a faint dithered block beside the painted figure. From
 // farther off (the opening view) they cast into it as they always have.
-// Phones get the contact shade alone: their build has no sun shadows for a painted one to agree with.
+// Phones get the contact shade under people, cars and poles alone: their build has no sun shadows for a painted one to agree with.
 // The grass blades near a low camera (campus-ground.js) are solid and stand in front of the ground the pieces are
 // painted on, so the pieces stop at them: a blade inside a shadow stayed as bright as open grass, brighter still in a
 // lamp's pool, and hid the shadow. The blades mark their pixels in the stencil, and the same pieces are drawn once more
@@ -661,7 +661,8 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
       for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); put(M.premultiply(o.matrixWorld)); if (i % 4 === 3) yield; }
     }
   }
-  function* groundWork() { yield* findFeet(); if (pools?.lay) yield* pools.lay(ground, Pieces); }
+  // a phone gets no shade at the foot of things: reading every hall and yard took it half a second of its first moments
+  function* groundWork() { if (!mobile) yield* findFeet(); if (pools?.lay) yield* pools.lay(ground, Pieces); }
   function footStep() {
     if (!footWork) return;
     const end = performance.now() + G.slice;

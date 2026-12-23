@@ -142,7 +142,7 @@ export function campusVehicles(scene, { quality = {}, parked = null, cars = null
   const available = !quality.mobile && hasCampusVehicles();
   const group = new THREE.Group(); group.name = 'Campus vehicles near the camera';
   const vehicles = [], sets = [], fars = [];
-  let fine = available, dirty = true, lastFrame = -1; const last = new THREE.Vector3(Infinity, Infinity, Infinity);
+  let fine = available, dirty = true; const last = new THREE.Vector3(Infinity, Infinity, Infinity);
   // What the painted shade under a vehicle is cut to: its own outline while the body styles are drawn, or null for the
   // catalog's. `version` changes with the answer. A truck of either kind has the one outline.
   const styles = { parked: [], car: [] };
@@ -157,9 +157,6 @@ export function campusVehicles(scene, { quality = {}, parked = null, cars = null
     },
     follow(camera, renderer) {
       if (!available) return;
-      const frame = renderer?.info?.render?.frame;
-      if (frame !== undefined && frame === lastFrame) return;        // the composer renders the scene more than once a frame
-      lastFrame = frame ?? -1;
       if (!fine || (renderer?.compile && !made)) return;             // until its shader is made every vehicle is the catalog's
       _eye.setFromMatrixPosition(camera.matrixWorld);
       const moved = dirty || _eye.distanceToSquared(last) >= VEHICLE_LOD.step * VEHICLE_LOD.step;

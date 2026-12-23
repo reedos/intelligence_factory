@@ -46,6 +46,12 @@ describe('campus vehicle file', () => {
     expect(files.hasCampusVehicles()).toBe(true);
     expect(bytes).toBeLessThan(600_000);
   });
+  it('that cannot be had leaves the level with the plain cars', async () => {
+    const load = GLTFLoader.prototype.loadAsync as any, was = load.getMockImplementation(), warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.resetModules(); load.mockImplementation(async () => { throw new Error('404'); });
+    try { const fresh = await import('./campus-blender-vehicles.js'); expect(await fresh.preloadCampusVehicles({} as any)).toBeNull(); expect(fresh.hasCampusVehicles()).toBe(false); }
+    finally { load.mockImplementation(was); warn.mockRestore(); }
+  });
   it('holds three cars at two levels and a truck, standing on the ground and car sized', () => {
     for (const letter of files.VEHICLE_STYLES) {
       const [near, mid] = [0, 1].map(l => files.campusVehicleGeometry(`CAR_${letter}_L${l}`));

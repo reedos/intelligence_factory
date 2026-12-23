@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
-import { lampShader, lampShaderFits, lampSources, stripSources, lampTable, campusLampLight, lampUniforms, LAMP_LIGHT } from './campus-lamplight.js';
+import { lampShader, lampShaderFits, lampSources, stripSources, lampTable, campusLampLight, lampUniforms, ownPatch, LAMP_LIGHT } from './campus-lamplight.js';
 import { nearGroundStrength, softFocusStrength } from '../app/soft-focus.js';
 
 const lamp = (x: number, z: number, y = 5) => ({ p: [x, y, z], w: 1 });
@@ -103,6 +103,32 @@ describe('the campus with lamp light', () => {
     renderer.ready = true; warmUp(scene, eye, light, renderer);
     expect(renderer.used.length).toBe(2); expect(renderer.info.programs.length).toBe(2);
     for (const m of [plain, second, hidden]) expect(keyDrawn(m, eye)).toContain('|campus-lamps-1');
+  });
+  // 12/23/2026: after a change of chip generation the next campus copied the kit's steel with the term already in, added it again,
+  // and everything of galvanized steel was gone: the shader declared it twice
+  it('is in a shader once, however many campuses a shared material has stood in', async () => {
+    const noop = () => undefined, ctx = new Proxy({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }) } as Record<string, unknown>, { get: (t, k: string) => k in t ? t[k] : noop });
+    vi.stubGlobal('document', { createElement: () => ({ width: 1, height: 1, getContext: () => ctx }) });
+    const { ownCopy } = await import('./campus-wear.js'); vi.unstubAllGlobals();
+    const steel = new THREE.MeshStandardMaterial(); steel.onBeforeCompile = (s: any) => { s.fragmentShader = `// kit detail
+${s.fragmentShader}`; }; steel.customProgramCacheKey = () => 'kit-detail';
+    const own = steel.onBeforeCompile, eye = camera([5, 1.8, 5], [0, 1, 0]);
+    const campus = (mat: THREE.Material) => { const scene = new THREE.Scene(); scene.add(new THREE.Mesh(new THREE.BoxGeometry(), mat)); const light = campusLampLight(scene, { lamps: [lamp(0, 0)] }) as any; light.near(1); warmUp(scene, eye, light); return scene; };
+    const textOf = (scene: THREE.Scene, mat: THREE.Material) => { const done = hooks(scene, eye), s = { uniforms: {}, fragmentShader: THREE.ShaderLib.physical.fragmentShader, vertexShader: '' }, key = mat.customProgramCacheKey(); mat.onBeforeCompile(s as any, null as any); done(); return { key, times: s.fragmentShader.split('uniform float uLampOn').length - 1, detail: s.fragmentShader.includes('// kit detail') }; };
+    const copied = steel.clone(); copied.onBeforeCompile = own; copied.customProgramCacheKey = steel.customProgramCacheKey;
+    expect(textOf(campus(copied), copied)).toEqual({ key: 'kit-detail|campus-lamps-1', times: 1, detail: true });
+    campus(steel);
+    expect(ownPatch(steel).compile).toBe(own);
+    for (let i = 0; i < 3; i++) { const c = ownCopy(steel); expect(c.onBeforeCompile).toBe(own); expect(textOf(campus(c), c)).toEqual({ key: 'kit-detail|campus-lamps-1', times: 1, detail: true }); }
+    // and a copy made by hand, patch and all, is safe too
+    const byHand = steel.clone(); byHand.onBeforeCompile = steel.onBeforeCompile; byHand.customProgramCacheKey = steel.customProgramCacheKey;
+    expect(textOf(campus(byHand), byHand).times).toBe(1);
+    // the kit's material with no patch of its own copies to one with none
+    const bare = new THREE.MeshStandardMaterial(); campus(bare); expect(Object.hasOwn(ownCopy(bare), 'onBeforeCompile')).toBe(false);
+  });
+  it('leaves the trees of the catalog alone: they are drawn at tier 3 and below, where there is none', () => {
+    const { scene, light } = site(), bark = new THREE.MeshStandardMaterial(), tree = new THREE.Mesh(new THREE.BoxGeometry(), bark), key = bark.customProgramCacheKey(); tree.userData.treeLevel = 'cat'; scene.add(tree);
+    light.near(1); warmUp(scene, camera([5, 1.8, 5], [0, 1, 0]), light); expect(light.lit).toBe(1); expect(bark.customProgramCacheKey()).toBe(key);
   });
   it('is for the two best render tiers of a desktop: a phone\'s materials are not touched', () => {
     const { scene, light } = site(); light.near(1);
