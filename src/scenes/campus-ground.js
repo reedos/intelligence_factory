@@ -40,6 +40,11 @@ export const GROUND = {
   // metres up, the blade tile has blurred to nothing and the clumps are metres wide; without this the grass between
   // read as a cloudy sheet.
   tuft: 0.5, tuftRelief: 0.34, lawnTuft: 0.45,
+  // Seen within a few degrees of the ground a clump or a patch a metre across is a streak a pixel tall, and a field of
+  // those streaks reads as ripples on water (the meadow beyond the standing blades did, 12/23/2026). So the clumps,
+  // the dry and green patches, the tufts and their relief fade to `low[2]` of themselves as the sine of the view's
+  // angle to the ground falls from `low[1]` to `low[0]` (0.03 is 1.7 degrees, 0.14 is 8). From the air nothing changes.
+  low: [0.03, 0.14, 0.33],
   lift: 1.2,                     // light added where the blades show, for the dark between them (see growth())
   blades: [0.5, 0.34], relief: [0.5, 0.42, 0.3],     // blade tone, fine and coarse; slope from fine and coarse blades and from clumps
   lawnWild: 0.22,                // how much of the meadow's spread a lawn keeps
@@ -53,14 +58,22 @@ export const GROUND = {
   // round the halls lies at 0.17, so blades that stop below both need no map of where the paving is. Off the meadow
   // the cap is `capOff`: a bigger campus lays the pads of its further halls on the terrain east of the meadow, their
   // tops at 0.15 (measured 12/22/2026 on every chip generation, 300 MW, 1 GW, 5 GW and the battery and chiller sites).
-  ring: { tiles: [9, 26], count: [88000, 160000], ahead: 0.42, height: 0.1, cap: 0.165, capOff: 0.13, width: [0.011, 0.021],
-    low: 7, high: 12, tone: [0.86, 1.2],
+  // `sway`: how far a tip moves in the wind, as a share of the blade's height; `gust`: the wave that crosses the field
+  // (radians a metre east and south, radians a second). `pixel`: a blade is never drawn thinner than this many radians
+  // of the view (a pixel and a half at 1080p); one held wider than it is loses its own tone by the same share, and
+  // every blade loses it toward the square's edge, so the last blades are the colour of the ground they stand on.
+  // The third square is sparse and wide: tufts, out to about 64 m. A blade standing 13 cm tall covers three times the
+  // height on screen that a metre of ground does at that distance, so ten to the square metre still cover the ground;
+  // without them the blades ended on a line 24 m out and the meadow beyond was a smooth sheet (12/23/2026). `far`:
+  // between these distances a blade loses up to `farTone` of its own tone, so the last ones are faint.
+  ring: { tiles: [9, 26, 70], count: [88000, 124000, 36000], ahead: 0.42, height: 0.1, cap: 0.165, capOff: 0.13, width: [0.011, 0.021, 0.05],
+    low: 7, high: 12, tone: [0.86, 1.2], sway: 0.16, gust: [0.21, 0.13, 1.25], pixel: 0.0011, far: [18, 60], farTone: 0.6,
     mark: 1, order: 20 },        // the stencil value a blade's pixel carries; the blades' place among the solid things (last)
 };
 
-const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+export const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 // tileable value noise: octaves [cells across the tile, weight], summed into a Float32Array n x n
-function fbm(n, octaves, r) {
+export function fbm(n, octaves, r) {
   const out = new Float32Array(n * n), sm = t => t * t * (3 - 2 * t);
   for (const [cells, w] of octaves) {
     const v = Float32Array.from({ length: cells * cells }, () => r()), k = cells / n;
@@ -75,7 +88,7 @@ function fbm(n, octaves, r) {
   return out;
 }
 // to a mean of one half and the given spread, so "one plus or minus" in the shader is exact
-function centered(a, spread) {
+export function centered(a, spread) {
   const n = a.length; let m = 0, s = 0;
   for (let i = 0; i < n; i++) m += a[i]; m /= n;
   for (let i = 0; i < n; i++) s += (a[i] - m) ** 2; s = Math.sqrt(s / n) || 1;
@@ -89,7 +102,7 @@ function centered(a, spread) {
   return a;
 }
 // the slope of a height field (it wraps), both ways, to the given spread about one half
-function slopes(h, n, spread) {
+export function slopes(h, n, spread) {
   const sx = new Float32Array(n * n), sz = new Float32Array(n * n);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const i = y * n + x;
@@ -100,7 +113,7 @@ function slopes(h, n, spread) {
   for (let i = 0; i < sx.length; i++) { sx[i] = Math.min(1, Math.max(0, 0.5 + sx[i] / s * spread)); sz[i] = Math.min(1, Math.max(0, 0.5 + sz[i] / s * spread)); }
   return [sx, sz];
 }
-function pack(n, channels) {
+export function pack(n, channels) {
   const data = new Uint8Array(n * n * 4);
   // rounded down after a spread-out offset, so a flat stretch still averages its true value
   for (let c = 0; c < 4; c++) { const a = channels[c]; for (let i = 0; i < n * n; i++) data[i * 4 + c] = Math.min(255, Math.floor(a[i] * 255 + ((i + c * 7919) * 0.6180339887) % 1)); }
@@ -172,6 +185,8 @@ function tile(name, n, pixels) {
 export const groundTiles = mobile => mobile ? { patch: tile('patches (phone)', 256, patchPixels) } : { patch: tile('patches', 512, patchPixels), blade: tile('blades', 1024, bladePixels) };
 
 const f = v => Number(v).toFixed(4), v3 = a => `vec3(${a.map(f).join(', ')})`;
+// metres one pixel covers a metre away, at the stage's 45 degree lens and 1080 rows: what a blade's lookups are sized by
+const BLADE_PIXEL = 2 * Math.tan(Math.PI / 8) / 1080;
 const srgb = b => { const c = b / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
 // The growth at a point, as GLSL. `kind` is terrain, meadow or lawn; a phone leaves out the blades, the relief and the
 // bare spots. Declares gSlope (dh/dx, dh/dz), which the normal takes after three's own normal code.
@@ -181,18 +196,24 @@ function growth(kind, mobile) {
   const lines = [blade ? `
     diffuseColor.rgb = mix(texture2D(uGrTerrain, vGrTer).rgb, diffuseColor.rgb, vGrBlade.y);` : '', `
     vec2 gp = vGrPos.xz;
+    vec3 gTo = cameraPosition - vGrPos; float gFar = max(length(gTo), 1e-4);
+    float gLow = mix(${f(G.low[2])}, 1.0, smoothstep(${f(G.low[0])}, ${f(G.low[1])}, abs(gTo.y) / gFar));
     float gLawn = ${lawn ? `smoothstep(${f(G.rim[0])}, ${f(G.rim[1])}, vGrPos.y)` : '0.0'};
     float gWild = 1.0 - ${f(1 - G.lawnWild)} * gLawn;
     vec3 gCol = ${lawn ? `mix(${v3(G.meadowColor.map(srgb))}, diffuseColor.rgb, gLawn)` : 'diffuseColor.rgb'};
     vec4 gA = texture2D(uGrPatch, gp / ${f(G.patch[0])}, ${f(G.soften)});
     vec4 gB = texture2D(uGrPatch, vec2(gp.y, -gp.x) / ${f(G.patch[1])} + vec2(0.37, 0.11), ${f(G.soften)});
-    float gAir = 1.0 - ${f(1 - G.air[2])} * smoothstep(${f(G.air[0])}, ${f(G.air[1])}, distance(cameraPosition, vGrPos));
+    float gAir = (1.0 - ${f(1 - G.air[2])} * smoothstep(${f(G.air[0])}, ${f(G.air[1])}, gFar)) * gLow;
     float gDry = ((gB.g - 0.5) * 0.5 + (gA.g - 0.5) * 1.4) * gAir;
     gCol *= 1.0 + ((gA.r - 0.5) + (gB.r - 0.5) * 0.8) * ${f(G.clump * 2)} * gWild * gAir;
     vec2 gSlope = vec2(0.0);`];
+  // A blade is one colour from root to tip, read at its root, so the lookups have no footprint to choose a mipmap by
+  // and would take the sharpest: every blade a random pick from the tile, which sparkles as the camera moves. It
+  // reads the tile as blurred as the ground under it is seen (by distance), and flat as it fades out (vGrBlade.w).
+  const look = blade ? (tex, at, m, lod) => `textureLod(${tex}, ${at}, mix(${lod}, max(0.0, log2(gFar * ${f(BLADE_PIXEL * m)})), vGrBlade.w))` : (tex, at) => `texture2D(${tex}, ${at})`;
   if (!mobile) lines.push(`
-    vec4 g1 = texture2D(uGrBlade, gp / ${f(t1)});
-    vec4 g2 = texture2D(uGrBlade, vec2(0.8 * gp.x + 0.6 * gp.y, 0.8 * gp.y - 0.6 * gp.x) / ${f(t2)} + vec2(0.21, 0.57));
+    vec4 g1 = ${look('uGrBlade', `gp / ${f(t1)}`, 1024 / t1, '8.0')};
+    vec4 g2 = ${look('uGrBlade', `vec2(0.8 * gp.x + 0.6 * gp.y, 0.8 * gp.y - 0.6 * gp.x) / ${f(t2)} + vec2(0.21, 0.57)`, 1024 / t2, '8.0')};
     gDry += ((g1.g - 0.5) * 0.9 + (g2.g - 0.5) * 0.6);
     // the tone the blades add, and a lift by its square: deep between the blades reads darker than the flat colour did,
     // and the square is nothing once the blades have blurred away, so it changes no far view
@@ -200,13 +221,13 @@ function growth(kind, mobile) {
     gCol *= 1.0 + gBl + ${f(G.lift)} * gBl * gBl;
     vec2 gS2 = g2.ba - 0.5;
     gSlope = (g1.ba - 0.5) * ${f(G.relief[0] * 2)} + vec2(0.8 * gS2.x - 0.6 * gS2.y, 0.6 * gS2.x + 0.8 * gS2.y) * ${f(G.relief[1] * 2)}
-      + (gA.ba - 0.5) * ${f(G.relief[2] * 2)} * gWild;`);
+      + (gA.ba - 0.5) * ${f(G.relief[2] * 2)} * gWild * gLow;`);
   lines.push(`
     gCol *= 1.0 + gDry * gWild * ${v3(G.dry)};`);
   // tufts: on a lawn, mown, a share of the meadow's
   if (!mobile) lines.push(`
-    vec4 gC = texture2D(uGrPatch, vec2(-gp.y, gp.x) / ${f(G.patch[2])} + vec2(0.61, 0.83));
-    float gTuft = mix(1.0, ${f(G.lawnTuft)}, gLawn);
+    vec4 gC = ${look('uGrPatch', `vec2(-gp.y, gp.x) / ${f(G.patch[2])} + vec2(0.61, 0.83)`, 512 / G.patch[2], '4.0')};
+    float gTuft = mix(1.0, ${f(G.lawnTuft)}, gLawn) * gLow;
     gCol *= 1.0 + (gC.r - 0.5) * ${f(G.tuft)} * gTuft;
     gSlope += vec2(gC.a - 0.5, 0.5 - gC.b) * ${f(G.tuftRelief * 2)} * gTuft;`);
   if (!mobile && !lawn) lines.push(`
@@ -229,23 +250,24 @@ function growth(kind, mobile) {
     gCol *= sqrt(1.0 + dot(gSlope, gSlope));`);
   // a blade: the ground's colour at its root, dark at the root and light at the tip, and a tone of its own
   if (blade) lines.push(`
-    gCol *= mix(${f(G.ring.tone[0])}, ${f(G.ring.tone[1])}, vGrBlade.x) * vGrBlade.z;`);
+    gCol *= mix(1.0, mix(${f(G.ring.tone[0])}, ${f(G.ring.tone[1])}, vGrBlade.x) * vGrBlade.z, vGrBlade.w);`);
   lines.push(`
     diffuseColor.rgb = gCol;`);
   return lines.join('');
 }
 // Adds the growth to a compiled standard shader. Exported for the test: the hooks are three's own chunk names, and a
 // three update that moved them would otherwise leave the ground plain without a word.
-export function patchGroundShader(shader, { kind = 'meadow', mobile = false, terrainMap = null } = {}) {
+export function patchGroundShader(shader, { kind = 'meadow', mobile = false, terrainMap = null, time = { value: 0 } } = {}) {
   const T = groundTiles(mobile), blade = kind === 'blade';
   shader.uniforms.uGrPatch = { value: T.patch };
   if (!mobile) shader.uniforms.uGrBlade = { value: T.blade };
   if (blade) {
     const m = terrainMap;
     shader.uniforms.uGrTerrain = { value: m };
+    shader.uniforms.uGrTime = time;
     shader.uniforms.uGrTerUv = { value: new THREE.Vector4(m?.repeat.x ?? 1, m?.repeat.y ?? 1, m?.offset.x ?? 0, m?.offset.y ?? 0) };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGrPos;\nvarying vec3 vGrBlade;\nvarying vec2 vGrTer;\nattribute vec4 aBlade;\nuniform sampler2D uGrPatch;\nuniform vec4 uGrTerUv;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGrPos;\nvarying vec4 vGrBlade;\nvarying vec2 vGrTer;\nattribute vec4 aBlade;\nuniform sampler2D uGrPatch;\nuniform vec4 uGrTerUv;\nuniform float uGrTime;')
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>${bladeVertex()}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n      transformed = grVert;\n      vGrPos = grRoot;');
   } else shader.vertexShader = shader.vertexShader
@@ -257,7 +279,7 @@ export function patchGroundShader(shader, { kind = 'meadow', mobile = false, ter
       #endif
       vGrPos = (modelMatrix * grp).xyz;`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\nvarying vec3 vGrPos;\nuniform sampler2D uGrPatch;${mobile ? '' : '\nuniform sampler2D uGrBlade;'}${blade ? '\nvarying vec3 vGrBlade;\nvarying vec2 vGrTer;\nuniform sampler2D uGrTerrain;' : ''}`)
+    .replace('#include <common>', `#include <common>\nvarying vec3 vGrPos;\nuniform sampler2D uGrPatch;${mobile ? '' : '\nuniform sampler2D uGrBlade;'}${blade ? '\nvarying vec4 vGrBlade;\nvarying vec2 vGrTer;\nuniform sampler2D uGrTerrain;' : ''}`)
     .replace('#include <map_fragment>', `#include <map_fragment>${growth(kind, mobile)}`)
     // a blade is lit as the ground under it is, whichever of its faces is seen
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${blade ? '\n    normal = normalize(vNormal);' : ''}${mobile ? '' : '\n    normal = normalize(normal - mat3(viewMatrix) * vec3(gSlope.x, 0.0, gSlope.y));'}`);
@@ -267,9 +289,9 @@ export function patchGroundShader(shader, { kind = 'meadow', mobile = false, ter
   return shader;
 }
 // Puts the growth on a standard material that has no shader patch of its own.
-export function groundMaterial(mat, { kind = 'meadow', mobile = false, terrainMap = null } = {}) {
-  mat.onBeforeCompile = shader => { patchGroundShader(shader, { kind, mobile, terrainMap }); };
-  mat.customProgramCacheKey = () => `campus-ground-1-${kind}-${mobile ? 'phone' : 'full'}`;
+export function groundMaterial(mat, { kind = 'meadow', mobile = false, terrainMap = null, time } = {}) {
+  mat.onBeforeCompile = shader => { patchGroundShader(shader, { kind, mobile, terrainMap, time }); };
+  mat.customProgramCacheKey = () => `campus-ground-2-${kind}-${mobile ? 'phone' : 'full'}`;
   mat.userData = { ...mat.userData, campusGround: { kind, mobile } };
   return mat;
 }
@@ -283,7 +305,7 @@ function bladeVertex() {
   const G = GROUND, R = G.ring, M = G.meadow;
   return `
       objectNormal = vec3(0.0, 1.0, 0.0);
-      float grTile = aBlade.w < 0.5 ? ${f(R.tiles[0])} : ${f(R.tiles[1])};
+      float grTile = aBlade.w < 0.5 ? ${f(R.tiles[0])} : aBlade.w < 1.5 ? ${f(R.tiles[1])} : ${f(R.tiles[2])};
       vec2 grMid = cameraPosition.xz - vec2(viewMatrix[0][2], viewMatrix[2][2]) * (${f(R.ahead)} * grTile);
       vec2 grP = aBlade.xy * grTile;
       vec2 grXZ = grP + grTile * floor((grMid - grP) / grTile + 0.5);
@@ -309,10 +331,15 @@ function bladeVertex() {
       vec2 grAcross = normalize(mix(grDir, grFace * (dot(grDir, grFace) < 0.0 ? -1.0 : 1.0), 0.65));
       // never thinner than a pixel and a half: a blade far off is a wider, fainter thing rather than a flicker. A blade
       // that is going narrows as it shortens, so none is left lying in the meadow's own plane as a speck.
-      float grW = max(mix(${f(R.width[0])}, ${f(R.width[1])}, aBlade.w) * (0.7 + 0.6 * grR2), 0.0011 * grFar) * smoothstep(0.0, ${f(R.height * 0.3)}, grH);
-      vec2 grLean = (grDir * 0.4 + vec2(0.62, 0.78) * 0.3) * grH;
+      float grTrue = (aBlade.w < 0.5 ? ${f(R.width[0])} : aBlade.w < 1.5 ? ${f(R.width[1])} : ${f(R.width[2])}) * (0.7 + 0.6 * grR2);
+      float grHeld = max(grTrue, ${f(R.pixel)} * grFar);
+      float grW = grHeld * smoothstep(0.0, ${f(R.height * 0.3)}, grH);
+      // the wind: a slow wave across the field and a quicker stir of each blade's own (still when the clock is)
+      float grGust = dot(grXZ, vec2(${f(R.gust[0])}, ${f(R.gust[1])})) - uGrTime * ${f(R.gust[2])};
+      float grSway = sin(grGust) * 0.65 + sin(grGust * 2.3 + aBlade.z * 6.2832 + uGrTime * 0.9) * 0.35;
+      vec2 grLean = (grDir * 0.4 + vec2(0.62, 0.78) * 0.3 + vec2(0.86, 0.5) * (${f(R.sway)} * grSway)) * grH;
       vec3 grVert = grRoot + vec3(grAcross.x, 0.0, grAcross.y) * (grSide * grW) + vec3(grLean.x, grH, grLean.y) * grUp;
-      vGrBlade = vec3(grUp, grAlpha, 0.88 + 0.24 * grR3);
+      vGrBlade = vec4(grUp, grAlpha, 0.88 + 0.24 * grR3, grTrue / grHeld * smoothstep(0.0, 0.6, grEdge) * (1.0 - ${f(R.farTone)} * smoothstep(${f(R.far[0])}, ${f(R.far[1])}, grFar)));
       vGrTer = (grXZ / ${f(9000)} + 0.5) * uGrTerUv.xy + uGrTerUv.zw;
       #ifdef USE_MAP
         vMapUv = grUv;
@@ -328,11 +355,12 @@ export function grassBlades(scene, { terrainMap, picture }) {
   const corner = (u, v) => { for (let i = 0; i < uv.count; i++) if (Math.abs(uv.getX(i) - u) < 0.01 && Math.abs(uv.getY(i) - v) < 0.01) return i; throw new Error('campus ground: the plane has no such corner'); };
   geo.setIndex([corner(0, 1), corner(1, 1), corner(1, 0)]);
   geo.userData = { ...base.userData };
-  const count = R.count[0] + R.count[1], at = new Float32Array(count * 4), r = rng(90211);
-  for (let i = 0; i < count; i++) at.set([r(), r(), r(), i < R.count[0] ? 0 : 1], i * 4);
+  const count = R.count.reduce((a, b) => a + b, 0), at = new Float32Array(count * 4), r = rng(90211);
+  for (let i = 0; i < count; i++) at.set([r(), r(), r(), i < R.count[0] ? 0 : i < R.count[0] + R.count[1] ? 1 : 2], i * 4);
   geo.setAttribute('aBlade', new THREE.InstancedBufferAttribute(at, 4));
   geo.instanceCount = count;
-  const mat = groundMaterial(new THREE.MeshStandardMaterial({ map: picture, roughness: 1, side: THREE.DoubleSide }), { kind: 'blade', terrainMap });
+  const time = { value: 0 };
+  const mat = groundMaterial(new THREE.MeshStandardMaterial({ map: picture, roughness: 1, side: THREE.DoubleSide }), { kind: 'blade', terrainMap, time });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'Campus grass blades'; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false;
   mesh.raycast = () => {};
@@ -356,7 +384,7 @@ export function grassBlades(scene, { terrainMap, picture }) {
     mesh.visible = asked && !!camera?.isPerspectiveCamera && camera.position.y < R.high;
   };
   scene.add(holder);
-  return { mesh, setRenderTier(tier) { asked = !!(tier?.ao && tier?.msaa); } };
+  return { mesh, setRenderTier(tier) { asked = !!(tier?.ao && tier?.msaa); }, update(t) { time.value = t; } };
 }
 
 // The terrain plane and the meadow over the compound. `terrainMap` is the crop patchwork.
@@ -379,5 +407,6 @@ export function campusGround(scene, { terrainMap, mobile = false, blades = !mobi
   meadow.renderOrder = -1;
   scene.add(ground, meadow);
   const grass = blades && !mobile ? grassBlades(scene, { terrainMap, picture }) : null;
-  return { ground, meadow, blades: grass?.mesh ?? null, setRenderTier: tier => grass?.setRenderTier(tier) };
+  // update(t): the wind in the blades; the campus does not call it under reduced motion, so the grass stands still
+  return { ground, meadow, blades: grass?.mesh ?? null, setRenderTier: tier => grass?.setRenderTier(tier), update: t => grass?.update(t) };
 }

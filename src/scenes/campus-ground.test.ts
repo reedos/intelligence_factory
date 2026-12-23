@@ -49,7 +49,7 @@ describe('the campus ground (campus-ground.js)', () => {
     expect(floor).toBeGreaterThan(0); expect(floor).toBeLessThanOrEqual(0.4);
     for (const kind of ['terrain', 'meadow', 'lawn']) for (const mobile of [false, true]) {
       const f = compiled(G.groundMaterial(new THREE.MeshStandardMaterial(), { kind, mobile })).fragmentShader;
-      expect(f, kind).toContain(`smoothstep(${near.toFixed(4)}, ${far.toFixed(4)}, distance(cameraPosition, vGrPos))`);
+      expect(f, kind).toContain(`smoothstep(${near.toFixed(4)}, ${far.toFixed(4)}, gFar)) * gLow;`);
       expect(f, kind).toMatch(/gWild \* gAir;/);                                // the clumps
       expect(f, kind).toMatch(/float gDry = \(.*\) \* gAir;/);                   // the dry and green stretches
     }
@@ -59,7 +59,7 @@ describe('the campus ground (campus-ground.js)', () => {
     for (const kind of ['terrain', 'meadow', 'lawn']) {
       expect(frag(kind), kind).toContain(`gCol *= 1.0 + (gC.r - 0.5) * ${G.GROUND.tuft.toFixed(4)} * gTuft;`);
       expect(frag(kind), kind).toContain('gSlope += vec2(gC.a - 0.5, 0.5 - gC.b)');
-      expect(frag(kind), kind).toContain(`float gTuft = mix(1.0, ${G.GROUND.lawnTuft.toFixed(4)}, gLawn);`);
+      expect(frag(kind), kind).toContain(`float gTuft = mix(1.0, ${G.GROUND.lawnTuft.toFixed(4)}, gLawn) * gLow;`);
       expect((frag(kind).match(/texture2D\(uGrPatch/g) || []).length, kind).toBe(3);   // the meadow reads no more than it did for its bare spots
     }
     expect(G.GROUND.lawnTuft).toBeLessThan(0.6);                                        // a lawn is mown
@@ -117,7 +117,7 @@ describe('the campus ground (campus-ground.js)', () => {
     const g = G.campusGround(scene, { terrainMap: map }), b = g.blades, R = G.GROUND.ring;
     expect(b.name).toBe('Campus grass blades'); expect(scene.children).toContain(b.parent);
     expect(b.geometry.index.count).toBe(3);                                  // a blade is one triangle
-    expect(b.geometry.instanceCount).toBe(R.count[0] + R.count[1]);
+    expect(b.geometry.instanceCount).toBe(R.count[0] + R.count[1] + R.count[2]);
     expect(b.geometry.instanceCount).toBeLessThanOrEqual(250000);
     expect(b.geometry.attributes.aBlade.count).toBe(b.geometry.instanceCount);
     // lit as the ground is and shadowed by what stands on it; it throws no shadow, takes no click, and stays out of the
@@ -150,10 +150,51 @@ describe('the campus ground (campus-ground.js)', () => {
     expect(s.vertexShader).toContain('transformed = grVert'); expect(s.vertexShader).toContain(`smoothstep(${R.low.toFixed(4)}, ${R.high.toFixed(4)}, cameraPosition.y)`);
     expect(s.fragmentShader).toContain('vGrBlade.x'); expect(s.fragmentShader).toContain('normal = normalize(vNormal);');
     expect(s.uniforms.uGrTerrain.value).toBe(map);
-    expect(b.material.customProgramCacheKey()).toBe('campus-ground-1-blade-full');
+    expect(b.material.customProgramCacheKey()).toBe('campus-ground-2-blade-full');
     // a phone has none, and can still be told a tier
     const phone = G.campusGround(new THREE.Scene(), { terrainMap: map, mobile: true });
     expect(phone.blades).toBeNull(); expect(() => phone.setRenderTier(TIERS[0])).not.toThrow();
+  });
+  it('fades the clumps, patches and tufts where the view is within a few degrees of the ground, on every kind and device', () => {
+    // seen that low a patch a metre across is a streak a pixel tall, and a field of streaks read as water (12/23/2026)
+    const [lo, hi, floor] = G.GROUND.low;
+    expect(hi).toBeLessThanOrEqual(0.2);       // the opening view looks down at 15 degrees (0.26): nothing changes there
+    expect(lo).toBeGreaterThan(0); expect(lo).toBeLessThan(hi); expect(floor).toBeGreaterThan(0.2); expect(floor).toBeLessThan(0.5);
+    for (const kind of ['terrain', 'meadow', 'lawn']) for (const mobile of [false, true]) {
+      const f = compiled(G.groundMaterial(new THREE.MeshStandardMaterial(), { kind, mobile })).fragmentShader;
+      expect(f, kind).toContain(`float gLow = mix(${floor.toFixed(4)}, 1.0, smoothstep(${lo.toFixed(4)}, ${hi.toFixed(4)}, abs(gTo.y) / gFar));`);
+      if (!mobile) expect(f, kind).toMatch(/gWild \* gLow;/);   // the clumps' relief
+    }
+  });
+  it('stands three squares of blades round the camera, the third sparse and wide, and stirs them with the wind', () => {
+    const scene = new THREE.Scene(), g = G.campusGround(scene, { terrainMap: new THREE.Texture() }), b = g.blades, R = G.GROUND.ring;
+    expect(R.tiles).toHaveLength(3); expect(R.count).toHaveLength(3); expect(R.width).toHaveLength(3);
+    expect(R.tiles[2]).toBeGreaterThanOrEqual(60);                               // past the line the blades used to end on, 24 m out
+    expect(R.count[2] / R.tiles[2] ** 2).toBeLessThan(R.count[1] / R.tiles[1] ** 2 / 10);   // sparse
+    expect(R.width[2]).toBeGreaterThan(R.width[1]);
+    const at = b.geometry.attributes.aBlade, rings = [0, 0, 0];
+    for (let i = 0; i < at.count; i++) rings[at.getW(i)]++;
+    expect(rings).toEqual(R.count);
+    const s = compiled(b.material), V = s.vertexShader, F = s.fragmentShader;
+    expect(V).toContain(`aBlade.w < 1.5 ? ${R.tiles[1].toFixed(4)} : ${R.tiles[2].toFixed(4)}`);
+    // a blade held wider than it is, one near the square's edge and one far off all lose their own tone...
+    expect(V).toContain('grTrue / grHeld * smoothstep(0.0, 0.6, grEdge)');
+    expect(V).toContain(`smoothstep(${R.far[0].toFixed(4)}, ${R.far[1].toFixed(4)}, grFar)`);
+    // ...down to the colour of the ground under them, and read the tiles blurred as far as they stand
+    expect(F).toContain('vGrBlade.z, vGrBlade.w);');
+    expect((F.match(/textureLod\(uGrBlade/g) || []).length).toBe(2); expect(F).not.toContain('texture2D(uGrBlade');
+    expect((F.match(/textureLod\(uGrPatch/g) || []).length).toBe(1);
+    // the ground itself still lets the card choose its mipmaps
+    const meadow = compiled(G.groundMaterial(new THREE.MeshStandardMaterial(), { kind: 'meadow' })).fragmentShader;
+    expect(meadow).not.toContain('textureLod'); expect(meadow).not.toContain('vGrBlade');
+    // the wind: one clock, moved only by update(); a build that is never told the time stands still
+    expect(R.sway).toBeGreaterThan(0.05); expect(R.sway).toBeLessThan(0.3);
+    expect(V).toContain('uniform float uGrTime;'); expect(V).toContain('grSway');
+    expect(s.uniforms.uGrTime.value).toBe(0);
+    g.update(3.5); expect(s.uniforms.uGrTime.value).toBe(3.5);
+    expect(compiled(b.material).uniforms.uGrTime).toBe(s.uniforms.uGrTime);
+    const phone = G.campusGround(new THREE.Scene(), { terrainMap: new THREE.Texture(), mobile: true });
+    expect(() => phone.update(1)).not.toThrow();
   });
   it('keeps whatever a scene already did before each render', () => {
     const scene = new THREE.Scene(); let calls = 0; scene.onBeforeRender = () => { calls++; };
