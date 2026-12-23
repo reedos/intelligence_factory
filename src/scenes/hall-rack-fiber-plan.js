@@ -1,0 +1,124 @@
+// The fibers dressed on the hall's rack fronts, as plain numbers (no THREE, so node and the tests can read it): what
+// leaves each tray of the rack level's own rack, and where the hall already stands things on a rack's front.
+// tools/blender/export-hall-rack-fibers.mjs writes this record to tools/blender/references/hall-rack-fibers.json,
+// tools/blender/build-hall-rack-fibers.py builds public/models/hall-racks*.glb from that file, and
+// hall-rack-fibers.js places the result. hall-rack-fibers.test.ts keeps the three in step.
+//
+// What the rack level draws on a compute rack's front (rack-optics.js, rack-mgmt-plan.js), and so what the hall
+// dresses:
+//   - one single-mode lead from every OSFP cage of every compute tray (lid-labels.js modulePorts: one MPO-12 a module
+//     on GB200, GB300 and Vera Rubin), in the yellow jacket (fiber-routing.js FIBER_JACKET): four a tray on GB200 and
+//     GB300, eight on Vera Rubin, 18 trays, each to the cable manager at the nearer edge of the cabinet. No multimode
+//     lead leaves a compute rack's front on any generation, so nothing here is aqua;
+//   - no fiber on the NVLink switch trays (their links are the copper spine at the rear);
+//   - one management cord from every compute and switch tray's BMC jack to a harness at the right-hand post, 27 a rack.
+// The DGX H100 rack takes its fiber at the rear (rack-optics.js): nothing on its front.
+//
+// Meters, in the rack's own frame: x across (right as seen from the aisle), y up, z toward the aisle, the cabinet
+// standing on the floor at the origin. hall.js places a rack with mtx(x, 0, z, f > 0 ? 0 : Math.PI).
+import { LAYOUT, trayY, U, RACK } from './nvl72-layout.js';
+import { NVL_FRONT } from './nvl-tray-layout.js';
+import { jackOf } from './rack-mgmt-plan.js';
+import { modulePorts } from './lid-labels.js';
+
+/** Which file a generation's fibers come from. DGX H100 has none (fiber at the rear). */
+export const FIBER_SET = Object.freeze({ gb200: 'nvl', gb300: 'nvl', rubin: 'rubin' });
+/** The four variants a file holds, and the triangle budget the nearest racks' strands share (hall-rack-fibers.js). */
+export const FIBER_VARIANTS = 'abcd', FIBER_TRIANGLES = 190000;
+/** The strands' color: fiber-routing.js FIBER_JACKET, the hall's own jacket (that module needs the scene kit; the test compares the two). */
+export const FIBER_JACKET_HEX = 0xd3b940;
+/** The order hall.js stands its racks in (rackMx): rows, then groups, then racks, 192 in all. The generator draws one variant a rack in this order. */
+export const FIBER_RACKS = 192;
+
+// Vera Rubin's cages, in tray units (10 cm): tray-rubin.js RUBIN_FRONT.cageX and cageY. That module builds the tray
+// and cannot be read without the scene kit, so the numbers are repeated here; the test compares them.
+export const RUBIN_CAGES = Object.freeze({ x: [-1.66, -1.04, 1.04, 1.66], y: [0.16, 0.34] });
+const TU = 0.1;
+
+// Where the hall stands things on a rack's front, from the row's centerline plane (z = 0 here). `face` is the plane
+// hall.js lays the front's image on (instanced(): the cabinet's front plus 32 mm on desktop, where the fibers are
+// drawn); `reach` is how far the loops may stand (package F keeps the front flat, the fibers have 0.535 to about
+// 0.68 m). `riser` is hall.js rackDrop(): the connector the rack's uplink leaves, its run to the rail and up it, the
+// patch termination at its top; the riser stands at the world's +x edge of every rack, so on the right of a rack
+// that faces +z and on the left of one that faces -z. The fibers keep clear of it on both sides, so one set of
+// strands serves both.
+export const RACK_FRONT = Object.freeze({
+  cabinet: RACK.D / 2, face: RACK.D / 2 + 0.032, reach: 0.68, halfWidth: 0.29,
+  riser: Object.freeze({ plugX: 0.20, y: 1.333375, railX: 0.255, out: RACK.D / 2 + 0.12, top: 2.34, topZ: RACK.D / 2 + 0.10, r: 0.006,
+    patch: Object.freeze({ y: 2.327, w: 0.025, h: 0.035, d: 0.018 }) }),
+  // the label plate site-signs.js hallIds() prints over the face
+  label: Object.freeze({ y0: 2.18, y1: 2.25, halfWidth: 0.23 }),
+  // the face relief hall.js draws on desktop (build-hall-finish.py drawer()): a captive pull at each end of every power
+  // and compute row, `pullZ` proud, and a rolled lip along each row's top
+  relief: Object.freeze({ pullX: Object.freeze([0.202, 0.220]), pullHalf: (U - 0.018) / 2, pullZ: RACK.D / 2 + 0.0675, lipZ: RACK.D / 2 + 0.040 }),
+  // GB200's six multimode risers (hall-breakout.js overhead(): one a rack on the last six racks of row 2), on the
+  // riser's side: up from `y` at x + 0.232
+  breakout: Object.freeze({ x: 0.232, plugX: 0.20, y: 1.333375 - 2 * 0.0445, z: RACK.D / 2 + 0.07, r: 0.0032 }),
+});
+
+// The dressing itself: one record the generator and the scene both read.
+//   lead     a connector's stub from the cabinet's own front (so it reaches the face wherever package F lays it), its
+//            pale boot from `bootZ`, then the strand; `reach` is the farthest any loop may stand from the centerline
+//   ribbon   each edge's flat bundle: one column a compute tray, the lowest tray outermost (a strand then reaches its
+//            column across columns still empty at that height), a tray's leads one behind another from `z`
+//   frame    the black cable manager at each edge: a body from the cabinet's front to just behind the ribbon, and
+//            fingers every `pitch` (an arm at the outer edge, a bar across the ribbon's front)
+//   strip    the passive patch strip each ribbon ends in, as the rack level ends its leads in one (rack-optics.js: a
+//            green termination on a steel plate): a steel plate and the row of green APC shells, in the hall's own
+//            shell green. It stands beside the rack's label plate, not above the cabinet where the rack level has it:
+//            `ceiling` is the line nothing here crosses, so that from the aisle (an eye at 1.68 m, 1.15 m from the
+//            fronts) the data layer's parallelism bands on the rack tops (hall.js, y 2.325 to 2.355, to 0.5 m from the
+//            centerline) are still seen over the dressing. hall.js draws one riser a rack, at one edge, past that
+//            edge's strip; the loom from the other edge's strip is not drawn.
+//   cord     the management cords (rack-mgmt-plan.js: one a compute or switch tray, 27 a rack, blue): from the tray's
+//            cabled jack, along the tray's top edge in front of its rolled lip and over its pull, to a harness three
+//            columns by nine deep (the rack level's own count) between the right-hand pulls and that edge's cable
+//            manager, up it to the brush strip over the management switches. The top tray takes the innermost column
+//            and the back of it, as at the rack level, so no cord crosses another. The harness stays behind GB200's
+//            multimode risers (x + 0.232, from 0.6018)
+//   card     the far racks' image of the same fibers: its rectangle on the front
+export const FIBER_DRESS = Object.freeze({
+  lead: Object.freeze({ start: RACK.D / 2 + 0.002, bootZ: RACK.D / 2 + 0.038, bootLength: 0.025, bootR: 0.0031, bootTipR: 0.0021, strandR: 0.0019, reach: 0.662 }),
+  ribbon: Object.freeze({ x0: 0.2805, x1: 0.2415, z: RACK.D / 2 + 0.077, zPitch: 0.0027, top: 2.2265 }),
+  frame: Object.freeze({ x0: 0.2375, x1: 0.288, y0: 0.47, y1: 2.256, body: RACK.D / 2 + 0.073, arm: 0.0035, bar: Object.freeze([RACK.D / 2 + 0.0895, RACK.D / 2 + 0.093]), finger: 0.009, pitch: 3 * U }),
+  strip: Object.freeze({ y: 2.234, plate: Object.freeze({ y0: 2.212, y1: 2.256, z0: RACK.D / 2 + 0.0728, z1: RACK.D / 2 + 0.0745 }),
+    shells: Object.freeze({ x0: 0.2405, x1: 0.2815, h: 0.020, z0: RACK.D / 2 + 0.0743, z1: RACK.D / 2 + 0.090 }) }),
+  cord: Object.freeze({ r: 0.0016, bootR: 0.0027, bootZ: RACK.D / 2 + 0.047, band: 0.004,
+    harness: Object.freeze({ x: 0.2245, xPitch: 0.0044, z: RACK.D / 2 + 0.0425, zPitch: 0.0027, columns: 3, deep: 9 }) }),
+  // y at most `y - slope (z - z0)`: the sight line from the aisle's eye to the foot of the parallelism bands, less 5 mm
+  ceiling: Object.freeze({ y: 2.320, z0: 0.5, slope: (2.325 - 1.68) / 1.15 }),
+  card: Object.freeze({ x0: -0.296, x1: 0.296, y0: 0.40, y1: 0.40 + 0.592 * 624 / 192 }),
+});
+/** The patch strip's shells: hall.js `MPO-12/APC shell (green), single-mode` (the test compares the two). */
+export const APC_SHELL_HEX = 0x3fae4a;
+/** The management cords: hall.js `Management patch cord (blue)` (the test compares the two). */
+export const MGMT_CORD_HEX = 0x2f6fb5;
+/** The patch strip's plate: the kit's dark steel (MAT.darkSteel), as hall.js `Fiber patch termination`. */
+export const STRIP_STEEL_HEX = 0x2c3036;
+
+/** What leaves the front of one rack of this generation, bottom up: null for a generation with no fiber on its front. */
+export function rackFiberPlan(accel) {
+  if (!FIBER_SET[accel]) return null;
+  const rubin = accel === 'rubin', F = NVL_FRONT[accel];
+  const cages = rubin ? RUBIN_CAGES.x.flatMap(x => RUBIN_CAGES.y.map(y => ({ x: x * TU, yb: y * TU })))
+    : F.cageX.map(x => ({ x: x * TU, yb: F.cageY * TU }));
+  const rows = LAYOUT.map((kind, i) => ({ i, kind, y: trayY(i, accel) }));
+  const leads = modulePorts(accel);
+  const r6 = v => +v.toFixed(6);
+  return {
+    accel, set: FIBER_SET[accel], U, rows,
+    // one yellow lead a cage: [row, x, y]
+    ports: rows.filter(r => r.kind === 'compute').flatMap(r => cages.flatMap(c => Array.from({ length: leads }, () => ({ row: r.i, x: r6(c.x), y: r6(r.y - U / 2 + c.yb) })))),
+    leadsPerTray: cages.length * leads,
+    // one management cord a tray, to the jack rack-mgmt-plan.js cables
+    jacks: rows.filter(r => r.kind === 'compute' || r.kind === 'switch').map(r => { const j = jackOf(r.i, accel); return { row: r.i, kind: r.kind, x: r6(j.x), y: r6(j.y) }; }),
+    // where the cords leave the face again: the brush strip over the management switches (rack-mgmt-plan.js BRUSH_ROW)
+    harnessTop: r6(trayY(37, accel)),
+  };
+}
+
+/** The record the Blender generator reads: one plan a set (GB200 and GB300 share theirs), and the hall's own places. */
+export function rackFiberReference() {
+  return { unit: 1, front: RACK_FRONT, dress: FIBER_DRESS, variants: FIBER_VARIANTS, racks: FIBER_RACKS, jacket: FIBER_JACKET_HEX, shell: APC_SHELL_HEX, steel: STRIP_STEEL_HEX, cord: MGMT_CORD_HEX,
+    sets: { nvl: rackFiberPlan('gb300'), rubin: rackFiberPlan('rubin') } };
+}
