@@ -132,11 +132,11 @@ async function bakeInPage(o) {
   // tone 'aisle': the tray metal without the gold, as the Unreal build's cold aisle settled it (if_unreal_59
   // Tools/if_build/ue_if_aisle.py greyed(), the same numbers, in linear light): a warm plain color keeps 22 % of its
   // saturation at 74 % of its value, champagne #958a73 becoming #7d7972. The compute and NVLink trays' printed faces
-  // (the materials named "Physical 2" and "Physical 3") are toned texel by texel after the passes, where the print is
-  // warm (isPrint marks them in the roughness pass's spare channel); Unreal tinted the whole print 1 : 1.18 : 1.92,
-  // which turns this print's dark sleds navy.
+  // (rack.js prints them on the materials named "Physical 1" to "Physical 4": shelf, compute, NVLink, management) are
+  // toned texel by texel after the passes, where the print is warm (isPrint marks them in the roughness pass's spare
+  // channel); Unreal tinted the whole print 1 : 1.18 : 1.92, which turns this print's dark sleds navy.
   // In the hall, saturated color is kept for what the site keys: fiber yellow, management blue, APC green.
-  const isPrint = m => o.tone === 'aisle' && !!m.map && /^Physical [23](\.\d+)?$/.test(m.name);
+  const isPrint = m => !!m.map && /^Physical [1-4](\.\d+)?$/.test(m.name);
   const toned = m => {
     const c = m.color ? m.color.clone() : new T.Color(1, 1, 1);
     if (o.tone !== 'aisle' || m.map) return c;
@@ -270,18 +270,33 @@ async function bakeInPage(o) {
   const lin8 = v => Math.round(255 * (v < 0 ? 0 : v > 1 ? 1 : v));
   const px = { color: new Uint8ClampedArray(PX * PY * 4), normal: new Uint8ClampedArray(PX * PY * 4), glow: new Uint8ClampedArray(PX * PY * 4), orm: new Uint8ClampedArray(PX * PY * 4), shade: new Uint8ClampedArray(PX * PY * 4), height: new Uint8ClampedArray(PX * PY * 4) };
   let lit = 0;
+  // the printed tray faces first: their gold out (tone 'aisle'), and how light each texel is, for the emboss below
+  const light = new Float32Array(PX * PY);
   for (let i = 0; i < PX * PY; i++) {
-    const a = 0.06 + 0.94 * Math.pow(soft[i], 1.2), j = i * 4, k = i * 3;
+    const k = i * 3, print = img.orm[k];
+    if (print <= 0.001) continue;
     let r = img.color[k], g = img.color[k + 1], b = img.color[k + 2];
-    const print = img.orm[k];
-    if (print > 0.001 && g > b) {                                    // a printed tray face: take the gold out of its warm texels only
+    if (o.tone === 'aisle' && g > b) {                               // take the gold out of the print's warm texels only
       const warm = Math.min(1, Math.max(0, (r / Math.max(b, 1e-4) - 1.1) / 0.4)) * print, y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       r += (1.08 * (y * 1.04 + (r - y) * 0.25) - r) * warm; g += (1.08 * (y + (g - y) * 0.25) - g) * warm; b += (1.08 * (y * 0.95 + (b - y) * 0.25) - b) * warm;
+      img.color[k] = r; img.color[k + 1] = g; img.color[k + 2] = b;
     }
-    px.color[j] = srgb(r * a); px.color[j + 1] = srgb(g * a); px.color[j + 2] = srgb(b * a);
+    light[i] = Math.sqrt(Math.max(0, 0.2126 * r + 0.7152 * g + 0.0722 * b));
+  }
+  // A printed face is one flat quad in the rack level: its vents, port mouths and sled gaps are drawn, not built. So
+  // that the hall's lights catch them, the print is embossed into the normal map: lighter stands EMBOSS meters prouder
+  // than black, between texels that are both print.
+  const EMBOSS = 0.0004, inPrint = i => img.orm[i * 3] > 0.9;
+  for (let i = 0; i < PX * PY; i++) {
+    const a = 0.06 + 0.94 * Math.pow(soft[i], 1.2), j = i * 4, k = i * 3, x = i % PX;
+    px.color[j] = srgb(img.color[k] * a); px.color[j + 1] = srgb(img.color[k + 1] * a); px.color[j + 2] = srgb(img.color[k + 2] * a);
     // normals: the multisample average is shorter than one where a texel spans an edge; put the length back
     let nx = img.normal[k] * 2 - 1, ny = img.normal[k + 1] * 2 - 1, nz = img.normal[k + 2] * 2 - 1; const nl = Math.hypot(nx, ny, nz) || 1;
     nx /= nl; ny /= nl; nz = Math.max(0.05, nz / nl);
+    if (o.emboss && inPrint(i) && x > 0 && x < PX - 1 && i >= PX && i < PX * (PY - 1) && inPrint(i - 1) && inPrint(i + 1) && inPrint(i - PX) && inPrint(i + PX)) {
+      nx -= (light[i + 1] - light[i - 1]) / (2 * tx) * EMBOSS; ny -= (light[i - PX] - light[i + PX]) / (2 * ty) * EMBOSS;   // the row above is up
+      const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+    }
     px.normal[j] = lin8(nx * 0.5 + 0.5); px.normal[j + 1] = lin8(ny * 0.5 + 0.5); px.normal[j + 2] = lin8(nz * 0.5 + 0.5);
     px.glow[j] = srgb(img.glow[k]); px.glow[j + 1] = srgb(img.glow[k + 1]); px.glow[j + 2] = srgb(img.glow[k + 2]);
     if (img.glow[k] + img.glow[k + 1] + img.glow[k + 2] > 0.05) lit++;
@@ -306,8 +321,8 @@ async function bakeInPage(o) {
   const put = (name, canvas, type, q) => { files[name] = canvas.toDataURL(type, q); };
   const full = Object.fromEntries(Object.entries(px).map(([k, v]) => [k, canvasOf(v, PX, PY)]));
   if (o.desktop) {
-    put('color.webp', full.color, 'image/webp', 0.9);
-    put('normal.webp', full.normal, 'image/webp', 0.92);
+    put('color.webp', full.color, 'image/webp', 0.95);
+    put('normal.webp', full.normal, 'image/webp', 0.95);
     put('glow.webp', full.glow, 'image/webp', 0.9);
     put('orm.webp', halve(px.orm, false), 'image/webp', 0.88);
   }
@@ -336,7 +351,7 @@ try {
     // their own, so with phonefibers=1 their smaller pair is baked with the rack level's fibers left in.
     const runs = opt.phonefibers === '1' ? [{ desktop: true, phone: false, fibers: false }, { desktop: false, phone: true, fibers: true }] : [{ desktop: true, phone: true, fibers: false }];
     for (const run of runs) {
-      const { files, log } = await page.evaluate(bakeInPage, { ...plan(gen), PX, PY, SS: 2, check: !!checkDir, list: opt.list === '1', ...run });
+      const { files, log } = await page.evaluate(bakeInPage, { ...plan(gen), PX, PY, SS: 2, check: !!checkDir, list: opt.list === '1', emboss: opt.emboss !== '0', ...run });
       for (const line of log) console.log(gen, line);
       for (const [name, url] of Object.entries(files)) {
         const data = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
