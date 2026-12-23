@@ -12,7 +12,7 @@ import { campusGrounding } from './campus-grounding.js';
 import { campusLampLight } from './campus-lamplight.js';
 import { lowRoutes } from '../app/soft-focus.js';
 import { campusGround, groundTiles } from './campus-ground.js';
-import { pavingMaterial, pavingTile, campusConcrete, concreteFinish } from './campus-paving.js';
+import { pavingMaterial, pavingTile, setPavingTier, campusConcrete, concreteFinish } from './campus-paving.js';
 import { campusFence, fencePanel } from './campus-fence.js';
 import { campusWear } from './campus-wear.js';
 import { campusLandscapePlan } from './campus-landscape-plan.js';
@@ -980,7 +980,7 @@ export function build({ quality, model }) {
   // what stands on the ground gets a shade under it and, people and poles, a soft shadow (campus-grounding.js). Every
   // lamp above 4.5 m stands on a pole; the halls' door lamps hang on the wall. It joins moverGroups to follow them.
   // The grass blades stand in front of that shade: it is told of them, and lays itself over them too.
-  campusGrounding(scene, { quality, sun, moverGroups, parked: carMx, crew, poles: lampItems.filter(l => l.p[1] > 4.5), blades: groundCover.blades, shapes: nearVehicles.shapes, pools: lightPools });
+  const grounding = campusGrounding(scene, { quality, sun, moverGroups, parked: carMx, crew, poles: lampItems.filter(l => l.p[1] > 4.5), blades: groundCover.blades, shapes: nearVehicles.shapes, pools: lightPools });
 
   // vapor plumes off the cooling-tower fans, visible in every layer (not just the heat overlay);
   // a phone skips this heavy, fully-transparent overdraw in favor of the fans and the flow lines alone
@@ -1142,9 +1142,9 @@ export function build({ quality, model }) {
   // Render tiers: one function tells everything that hangs on them, in this order: the grass blades (campus-ground.js),
   // the trees (campus-landscape.js), the wear (campus-wear.js), the chain-link (campus-fence.js), the lamps' light
   // (campus-lamplight.js) and the detailed cars and trucks (campus-vehicles.js). The blades, the near tree, the lamp
-  // light and the detailed vehicles are for the two best tiers; the middle tree, the wear and the chain-link for the
-  // third too. Add a new follower here, never beside it.
-  built.setRenderTier = tier => { groundCover.setRenderTier(tier); campusGrove.setTier(tier); wear.setTier(tier); fencing.setTier(tier); lampLight.setTier(tier); nearVehicles.setTier(tier); };
+  // light and the detailed vehicles are for the two best tiers; the middle tree, the wear, the chain-link, the shade at
+  // the foot of things (campus-grounding.js) and the paving's years of use (campus-paving.js) for the third too. Add a new follower here, never beside it.
+  built.setRenderTier = tier => { groundCover.setRenderTier(tier); campusGrove.setTier(tier); wear.setTier(tier); fencing.setTier(tier); lampLight.setTier(tier); nearVehicles.setTier(tier); grounding.setTier(tier); setPavingTier(tier); };
   // From the stage each frame: how near the ground the camera is, and its height (soft-focus.js). The lamps' light comes
   // up with the first; with the second the 34.5 kV routes' wide tubes and the halos on the paving thin out (a desktop).
   const tubes = quality.mobile ? [] : flows.filter(f => f.cls === 'mv' && f.trail).map(f => ({ material: f.trail.material, opacity: f.trail.material.opacity }));

@@ -57,7 +57,10 @@ vec3 wearSky(vec3 r, float bend) {
   float cloud = smoothstep(0.5, 0.66, textureLod(uWearNoise, r.xz / (up + 0.12) * vec2(0.045, 0.07), 3.0).r) * smoothstep(0.03, 0.1, up) * (1.0 - smoothstep(0.3, 0.6, up));
   c = mix(c, ${lin('#c9988f')}, 0.3 * cloud);
   float tops = 0.01 + mix(0.062 * smoothstep(0.25, 0.75, textureLod(uWearNoise, b * 0.8, 4.0).r) + 0.006 * textureLod(uWearNoise, b * 3.7, 2.0).r, 0.034, bend);   // a rounded corner squeezes the whole horizon into a few panes: level there, or it turns to spikes
-  c = mix(${lin('#23403a')}, c, smoothstep(tops - 0.005, tops + 0.009, r.y));
+  c = mix(${lin('#23403a')}, c, smoothstep(tops - 0.003, tops + 0.006, r.y));
+  // in front of the hills, the trees at the campus's edge: crowns with gaps between them, darker and with a sharper outline
+  float crowns = mix(0.03 * sqrt(smoothstep(0.42, 0.62, textureLod(uWearNoise, b * 2.3 + 0.31, 3.0).r)) + 0.013 * sqrt(textureLod(uWearNoise, b * 5.3, 2.5).r) + 0.006 * (textureLod(uWearNoise, b * 14.0, 1.0).r - 0.5) - 0.004, 0.02, bend);
+  c = mix(${lin('#0f1d17')}, c, smoothstep(crowns - 0.0015, crowns + 0.003, r.y));
   return mix(${lin('#2c3a35')}, c, smoothstep(-0.03, 0.0, r.y));
 }`;
 
@@ -143,8 +146,9 @@ ${glass ? `
         vec2 wearGj = wearCover((0.5 - abs(wearGf)) * uWearGl.xy, max(vec2(length(wearUd), length(vec2(wearQx.y, wearQy.y))), vec2(1e-5)), ${own ? '0.0' : '0.022'}, uWearGl.xy);
         // each pane a little out of true, and a little bowed (a sealed unit always is)
         vec2 wearGt = (vec2(wearHash(wearGi + 3.1), wearHash(wearGi + 57.3)) - 0.5) * 2.0 * uWearGl.z + wearGf * 0.01;
+        // (less of both seen along the wall, where a little tilt threw the tree line up and down into spikes)
+        vec3 wearGv = inverseTransformDirection(normalize(-vViewPosition), viewMatrix); wearGt *= clamp(-1.4 * dot(wearGv, wearN) - 0.35, 0.0, 1.0);
         vec3 wearGn = normalize(wearN + (wearA.x > wearA.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)) * wearGt.x + vec3(0.0, wearGt.y, 0.0));
-        vec3 wearGv = inverseTransformDirection(normalize(-vViewPosition), viewMatrix);
         float wearGo = pow(1.0 - clamp(-dot(wearGv, wearGn), 0.0, 1.0), 5.0), wearGs = max(wearGj.x, wearGj.y);
         totalEmissiveRadiance += wearSky(reflect(wearGv, wearGn), smoothstep(0.02, 0.15, wearCurve)) * mix(uWearGo.z * (0.94 + 0.12 * wearHash(wearGi + 9.7)), 0.95, wearGo) * (1.0 - 0.9 * wearGs) * (1.0 - 0.5 * wearFoot) * wearNear;
         diffuseColor.rgb *= 1.0 - 0.45 * wearNear;

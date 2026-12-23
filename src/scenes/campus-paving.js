@@ -20,7 +20,7 @@
 // by its mipmaps, as before, and by distance, so nothing shimmers. Concrete gets the same treatment with its own
 // numbers: no stones, a sandy grit and the fine streaks a broom leaves, so a pad no longer reads as a painted sheet.
 import * as THREE from 'three';
-import { TEX } from '../app/render-quality.js';
+import { TEX, TIERS } from '../app/render-quality.js';
 import { MAT, surfaceDetail } from '../kit.js';
 import { rng, fbm, centered, slopes, pack } from './campus-ground.js';
 
@@ -99,10 +99,10 @@ const f = v => Number(v).toFixed(4);
 // to either would otherwise leave the paving plain without a word.
 export function patchPavingShader(shader, kind = 'asphalt') {
   const P = PAVING, K = P[kind];
-  shader.uniforms.uPaving = { value: pavingTile() };
+  shader.uniforms.uPaving = { value: pavingTile() }; if (P.age[kind]) shader.uniforms.uPavingAge = years;
   const grain = /diffuseColor\.rgb \*= 1\.0 \+ \(dn - 0\.5\) \* ([0-9.]+);/;
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform sampler2D uPaving;')
+    .replace('#include <common>', `#include <common>\nuniform sampler2D uPaving;${P.age[kind] ? '\nuniform float uPavingAge;' : ''}`)
     .replace(grain, (_, amount) => `
         vec3 pvTo = cameraPosition - vDWPos; float pvFar = length(pvTo);
         float pvLow = smoothstep(${f(P.low[0])}, ${f(P.low[1])}, abs(pvTo.y) / max(pvFar, 1e-4));
@@ -129,8 +129,8 @@ export function patchPavingShader(shader, kind = 'asphalt') {
         pvSlope.y += (pvR.a - 0.5) * ${f(K.broom[3] * 2)} * pvMid;` : ''}
         diffuseColor.rgb *= (1.0 + pvStone * ${f(K.tone * 2)}) * pvGrit * (1.0 + (pvB.g - 0.5) * ${f(K.mottleTone * 2)} * pvLow * pvUp);${K.lift ? `
         diffuseColor.rgb *= 1.0 + ${f(K.lift)} * pvUp * (1.0 - smoothstep(${f(P.eye[0])}, ${f(P.eye[1])}, cameraPosition.y - vDWPos.y));` : ''}
-${P.age[kind] ? `        float pvAged = pvUp * (1.0 - smoothstep(${f(P.ageEye[0])}, ${f(P.ageEye[1])}, cameraPosition.y - vDWPos.y)), pvCrack = 0.0;
-        {
+${P.age[kind] ? `        float pvAged = uPavingAge * pvUp * (1.0 - smoothstep(${f(P.ageEye[0])}, ${f(P.ageEye[1])}, cameraPosition.y - vDWPos.y)), pvCrack = 0.0;
+        if (uPavingAge > 0.0) {
           float pvG = texture2D(uPaving, vec2(0.96 * vDWPos.x - 0.28 * vDWPos.z, 0.96 * vDWPos.z + 0.28 * vDWPos.x) / ${f(P.age[kind][0])} + vec2(0.11, 0.83)).g - 0.5;
           float pvPx = max(length(fwidth(vDWPos.xz)), 1e-4), pvSlow = max(length(vec2(dFdx(pvG), dFdy(pvG))), 1e-5);
           // how far the line is, in metres, and the share of the pixel it covers
@@ -154,6 +154,9 @@ ${P.age[kind] ? `        float pvAged = pvUp * (1.0 - smoothstep(${f(P.ageEye[0]
   if (kind === 'concrete' && !F.includes('reflectedLight.indirectSpecular *= mix(vec3(1.0)')) throw new Error('campus paving: shader hooks moved (light)');
   return shader;
 }
+// The years of use are for render tiers 0 to 2, as the wear is (campus-wear.js): one number switches every material.
+const years = { value: 1 };
+export const setPavingTier = tier => { years.value = TIERS.indexOf(tier) > 2 ? 0 : 1; };
 // A paving material for the campus: the grain it had, and on a desktop the stones and the mottle over it. `base`
 // names the grain it had, where that is not the kind's own (the halls' pads: 'pad').
 // `userData.campusPaving` names the kind. Asphalt is ground and no more, lit by the painted pools alone. Yard rock and

@@ -34,6 +34,7 @@
 // A piece in front of a blade (its foot, below the height the pieces lie at) is the first drawing's: never both.
 import { THREE, Builder } from '../kit.js';
 import { parkedCarBuild } from './campus-detail.js';
+import { TIERS } from '../app/render-quality.js';
 import { standingParts, footOutline, upright } from './campus-footprints.js';
 
 export const GROUNDING = {
@@ -581,7 +582,7 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
   };
   // ---- the feet: the outline of everything solid that stands on the ground, a little work a frame until it is done
   // (nothing of it shows from the opening view, and reading every hall and yard at once would hold a frame up)
-  const feet = new Pieces(); let footWork = null, footCount = 0;
+  const feet = new Pieces(); let footWork = null, footCount = 0, footless = false, laidFootless = false;
   const footOf = (h, w, d) => {
     const F = G.foot, tall = Math.min(h, F.slim * Math.sqrt(Math.max(w, .05) * Math.max(d, .05))), k = Math.min(1, tall / 3);
     return { reach: Math.min(F.widest, F.width[0] + F.width[1] * tall ** F.width[2]), peak: F.peak[0] + (F.peak[1] - F.peak[0]) * k * (2 - k) };
@@ -672,7 +673,7 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
   function build() {
     const P = new Pieces();
     // ---- what stands still
-    shaped = shapes?.version;
+    shaped = shapes?.version; laidFootless = footless;
     const box = parkedCar(), plain = { size: box.getSize(new THREE.Vector3()), mid: box.getCenter(new THREE.Vector3()) };
     parked.forEach((m, i) => { const e = m.elements, is = shapes?.('parked', i) ?? plain; vehicle(P, 'car', e[12], e[13], e[14], heading(e), is.size, is.mid); if (cast) vehicleShadow(P, 'car', e[12], e[13], e[14], heading(e), is, true); });
     for (const [who, x, z, ry, y = 0] of crew) {
@@ -690,7 +691,7 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
       if (ground) P.drape(x, z, reach.dir, -.15, s1, half, ground, y + G.climb, G.lift, shape, dims);
       else P.strip(x, z, reach.dir, [-.15, s1], half, () => y + G.lift, shape, dims);
     }
-    if (!footWork) P.append(feet);
+    if (!footWork && !footless) P.append(feet);
     const spots = new Map(); for (let i = 0; i < P.position.length; i += 3) { const x = Math.floor(P.position[i] / CELL), z = Math.floor(P.position[i + 2] / CELL); spots.set(x * 65536 + z, [(x + .5) * CELL, (z + .5) * CELL, Math.max(spots.get(x * 65536 + z)?.[2] ?? 0, P.shape[i / 3 * 4] === KIND.foot ? G.foot.far : 1)]); }
     cells = [...spots.values()];
     // ---- what moves: its pieces come last, so one stretch of the buffer is rewritten each frame
@@ -736,6 +737,8 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
     for (const k of FOLLOWED) { const a = A[k]; a.clearUpdateRanges(); a.addUpdateRange(moving.start * a.itemSize, moving.count * a.itemSize); a.needsUpdate = true; }
   }
   build();
+  // render tiers 3 and up keep the shade under cars, people and poles, and go without the shade at the foot of things
+  const setTier = tier => { footless = TIERS.indexOf(tier) > 2; };
   let whole = false, lastT = NaN;
   const update = t => {
     // the first frame: the scene is whole now (campus.js builds its slabs and roads after this was called), so read
@@ -748,12 +751,12 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
       if (footWork) build();                       // (the last of the feet builds it all)
     } else {
       footStep();                                  // the feet, a slice at a time, until they are all found
-      if (!footWork && shapes && shapes.version !== shaped) build();   // the render tier changed which cars are drawn: their shade is laid out once more
+      if (!footWork && (shaped !== shapes?.version || laidFootless !== footless)) build();   // the render tier changed which cars are drawn: their shade is laid out once more
       if (t !== lastT) follow();                   // reduced motion holds the clock, and the movers with it
     }
     lastT = t;
   };
   moverGroups.push({ group: holder, update });
   scene.add(holder); if (over) scene.add(over);
-  return { mesh, update, over, holder };
+  return { mesh, update, over, holder, setTier };
 }

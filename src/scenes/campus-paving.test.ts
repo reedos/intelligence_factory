@@ -1,5 +1,6 @@
 import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
+import { TIERS } from '../app/render-quality.js';
 
 // The campus's paving near the ground (campus-paving.js): stones and worn patches over the grain each material had.
 // kit.js draws its noise textures on a canvas as it loads: a stand-in document first, then the modules.
@@ -94,6 +95,9 @@ describe('the campus paving (campus-paving.js)', () => {
       expect(F, kind).toMatch(/diffuseColor\.rgb \*= 1\.0 \+ \(clamp\(pvG .* pvCrack\) \* pvAged;/);   // all of it behind the camera's height
       expect(age[kind][3], kind).toBeLessThan(0.03);                           // a crack is a few centimetres wide at most
     }
+    // tier 3 and up: one number for them all, and the shader skips the work
+    const s = compiled(P.pavingMaterial(std(), 'asphalt')); expect(s.fragmentShader).toContain('if (uPavingAge > 0.0) {');
+    P.setPavingTier(TIERS[3]); expect(s.uniforms.uPavingAge.value).toBe(0); P.setPavingTier(TIERS[2]); expect(s.uniforms.uPavingAge.value).toBe(1);
     expect(ageFar[1]).toBeLessThanOrEqual(45);
     expect(age.gravel).toBeUndefined(); expect(compiled(P.pavingMaterial(std(), 'gravel')).fragmentShader).not.toContain('pvAged');
   });

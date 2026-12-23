@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
+import { TIERS } from '../app/render-quality.js';
 
 // kit.js draws its noise textures on a canvas as it loads: a stand-in document first, then the module
 type Grounding = typeof import('./campus-grounding.js');
@@ -39,7 +40,7 @@ function movers(size: [number, number, number], at: [number, number, number][]) 
   group.add(mesh);
   return { group, update() {} };
 }
-type Shade = { mesh: THREE.Mesh, update: (t: number) => void };
+type Shade = { setTier: (tier: unknown) => void; mesh: THREE.Mesh, update: (t: number) => void };
 const numbers = (mesh: THREE.Mesh) => mesh.userData.grounding as { pieces: Record<string, number>, cast: boolean, triangles: number, surfaces: number };
 const attribute = (mesh: THREE.Mesh, name: string) => mesh.geometry.getAttribute(name) as THREE.BufferAttribute;
 // the vertices of every piece of one kind (aShape.x: 0 contact, 1 person shadow, 2 pole shadow)
@@ -384,6 +385,11 @@ describe('what stands on the ground', () => {
       for (let i = 0; i < 50 && !(shade.mesh.userData.grounding as any).pieces.feet; i++) shade.update(i);
       return { scene, shade };
     };
+    it('is left out at render tier 3 and up, and comes back', () => {
+      const { shade } = yard(), n = vertices(shade.mesh, 4).length; expect(n).toBeGreaterThan(0);
+      shade.setTier(TIERS[3]); shade.update(60); expect(vertices(shade.mesh, 4)).toEqual([]);
+      shade.setTier(TIERS[2]); shade.update(61); expect(vertices(shade.mesh, 4)).toHaveLength(n);
+    });
     it('get a shade along their outline, once round and not at all under what stands on nothing', () => {
       const { shade } = yard(), feet = vertices(shade.mesh, 4);
       expect((shade.mesh.userData.grounding as any).pieces.feet).toBe(4 + 1 + 1 + 1);   // the hall's four walls, the tank, and each skid in one piece
