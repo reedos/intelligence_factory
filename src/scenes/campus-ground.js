@@ -76,7 +76,7 @@ export const GROUND = {
   // height on screen that a metre of ground does at that distance, so ten to the square metre still cover the ground;
   // without them the blades ended on a line 24 m out and the meadow beyond was a smooth sheet (12/23/2026). `far`:
   // between these distances a blade loses up to `farTone` of its own tone, so the last ones are faint.
-  ring: { tiles: [9, 26, 70], count: [72000, 100000, 28000], ahead: 0.42, height: 0.1, cap: 0.165, capOff: 0.13, width: [0.012, 0.023, 0.055],
+  ring: { tiles: [9, 26, 70], count: [70000, 94000, 28000], ahead: 0.42, height: 0.1, cap: 0.165, capOff: 0.13, width: [0.012, 0.023, 0.055],
     // On a lawn or a mound the same blades stand on its surface, short and even: `lawn` their height (m), `lawnTip`
     // the most a tip stands over the surface, `lawnWidth` their width as a share of a meadow blade's, `lawnLean` their
     // lean likewise. `lawnTexel`: metres a texel of the map of the lawns' heights covers at its finest.
@@ -85,7 +85,7 @@ export const GROUND = {
     // On open meadow the carpet stands taller: by `openGain` of itself, its tips no higher than `openCap` (m).
     // `root`: a blade's tone at its root from a low view (dark between the blades) and from above (where a dark root
     // reads as a shard on the lighter ground); between the two as the view's sine to the ground goes over `rootView`.
-    openGain: 0.7, openCap: 0.3, root: [0.7, 0.86], rootView: [0.4, 0.85],
+    openGain: 0.7, openCap: 0.3, root: [0.7, 0.86], rootView: [0.4, 0.85], rootFar: [14, 36],
     mark: 1, order: 20 },        // the stencil value a blade's pixel carries; the blades' place among the solid things (last)
   // The taller grass of the open meadow: a second draw, two triangles a blade (a bent blade, not a spike), in two
   // squares that move with the camera as the carpet's do. `shapes`: a leaf that arches over, a narrow upright blade
@@ -95,16 +95,24 @@ export const GROUND = {
   // slack, at which the tall grass starts and at which it is whole. The first is the furthest a blade's tip leans
   // from its root, so a blade that stands clear by it touches nothing. `tone`: root and tip. `tints`: what a blade's
   // own green is multiplied by, picked blade by blade, and the straw of a seed head.
-  tall: { tiles: [14, 44], count: [14000, 10000], ahead: 0.42, max: 0.3,
-    shapes: [[0.5, 0.12, 0.24, 0.016, 0.42], [0.34, 0.14, 0.27, 0.009, 0.18], [0.16, 0.2, 0.3, 0.007, 0.25]],
+  tall: { tiles: [14, 44], count: [17000, 11900], ahead: 0.42, max: 0.3,
+    shapes: [[0.5, 0.12, 0.24, 0.0095, 0.5], [0.34, 0.14, 0.27, 0.006, 0.2], [0.16, 0.2, 0.3, 0.005, 0.25]],
     tuft: 0.6, tuftSize: [16, 34], tuftSpread: [0.07, 0.24],
-    open: [0.3, 1.25], tone: [0.62, 1.2], sway: 0.2, pixel: 0.0011, far: [14, 42], farTone: 0.55,
-    tints: [[1, 1, 1], [1.16, 1.06, 0.8], [0.84, 0.96, 0.92]], straw: [1.7, 1.42, 0.92] },
+    open: [0.33, 1.3], tone: [0.62, 1.2], sway: 0.2, pixel: 0.0011, far: [14, 42], farTone: 0.55,
+    tints: [[1, 1, 1], [1.12, 1.03, 0.82], [0.84, 0.96, 0.92]], straw: [1.7, 1.42, 0.92] },
   // In shade the only light is the sky's, which is blue, and on pale blade tips that read as frost. Where the sun
   // does not reach (told from the colour of the light that does), the grass is multiplied by `shade`, and a blade's
   // light tip loses `shadeTip` of itself. Whole within `shadeNear[0]` metres of the camera and gone by the second, so
   // the view from the air keeps the colours it had.
   shade: [1.05, 0.96, 0.72], shadeTip: 0.22, shadeNear: [70, 180], shadeLight: [0.55, 1.15],
+  // Most of the light the eye got from the grass at a low angle was not its own green but a sheen: three's standard
+  // surface, seen along itself, mirrors the blue sky and the two blue lamps of the evening, and that gave the grass
+  // three parts of its light looking east (measured 12/23/2026). Blades do not lie flat, and grass hides that sheen in
+  // itself. So near the ground the sheen keeps these shares of its red, green and blue, and the grass's own colour is
+  // lit brighter by `sheenGain` (red, green, blue; a lawn by `sheenLawn`, whose own green is stronger), which leaves it
+  // about as bright as it was. A lawn's stripes are toned down by `sheenStripe`, since less sheen lies over them. Whole
+  // with the camera below the first height of `sheenEye` (m), gone by the second: the air view keeps its colours.
+  sheen: [0.6, 0.55, 0.34], sheenGain: [1.6, 1.42, 1.18], sheenLawn: [1.75, 1.32, 1.02], sheenStripe: 0.3, sheenEye: [12, 60],
 };
 
 export const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -235,7 +243,8 @@ function growth(kind, mobile) {
     vec2 gp = vGrPos.xz;
     vec3 gTo = cameraPosition - vGrPos; float gFar = max(length(gTo), 1e-4);
     float gLow = mix(${f(G.low[2])}, 1.0, smoothstep(${f(G.low[0])}, ${f(G.low[1])}, abs(gTo.y) / gFar));
-    float gLawn = ${mown ? `smoothstep(${f(G.rim[0])}, ${f(G.rim[1])}, vGrPos.y)` : '0.0'};
+    ${mobile ? '' : `float gEye = 1.0 - smoothstep(${f(G.sheenEye[0])}, ${f(G.sheenEye[1])}, cameraPosition.y);
+    `}float gLawn = ${mown ? `smoothstep(${f(G.rim[0])}, ${f(G.rim[1])}, vGrPos.y)` : '0.0'};
     float gWild = 1.0 - ${f(1 - G.lawnWild)} * gLawn;
     vec3 gCol = ${lawn ? `mix(${v3(G.meadowColor.map(srgb))}, diffuseColor.rgb, gLawn)` : blade ? `mix(diffuseColor.rgb, ${v3(G.lawnColor.map(srgb))}, gLawn)` : 'diffuseColor.rgb'};
     vec4 gA = texture2D(uGrPatch, gp / ${f(G.patch[0])}, ${f(G.soften)});
@@ -277,7 +286,7 @@ function growth(kind, mobile) {
     float gU = dot(gp, gAcross);
     float gPx = max(fwidth(gU), 1e-5) / ${f(G.stripe)};
     float gTri = abs(fract((gU + (gB.r - 0.5) * 1.4) / ${f(G.stripe * 2)}) - 0.5) * 4.0 - 1.0;
-    float gBand = clamp(gTri / max(gPx * 3.0, 0.08), -1.0, 1.0) * (1.0 - smoothstep(0.3, 0.8, gPx)) * gLawn;
+    float gBand = clamp(gTri / max(gPx * 3.0, 0.08), -1.0, 1.0) * (1.0 - smoothstep(0.3, 0.8, gPx)) * gLawn${mobile ? '' : ` * (1.0 - ${f(G.sheenStripe)} * gEye)`};
     vec2 gView = normalize(cameraPosition.xz - gp + vec2(1e-4));
     gCol *= 1.0 + gBand * (${f(G.stripeTone[0])} - ${f(G.stripeTone[1])} * dot(gView, gAlong));${mobile ? '' : `
     gSlope += gAlong * gBand * ${f(G.stripeLean)};`}`);
@@ -331,7 +340,10 @@ export function patchGroundShader(shader, { kind = 'meadow', mobile = false, ter
     vec3 gLit = reflectedLight.directDiffuse / max(material.diffuseContribution, vec3(1e-5));
     float gShade = (1.0 - smoothstep(${f(GROUND.shadeLight[0])}, ${f(GROUND.shadeLight[1])}, gLit.r / max(gLit.b, 1e-5))) * (1.0 - smoothstep(${f(GROUND.shadeNear[0])}, ${f(GROUND.shadeNear[1])}, gFar));
     vec3 gWarm = mix(vec3(1.0), ${v3(GROUND.shade)}, gShade)${blade ? ` * (1.0 - ${f(GROUND.shadeTip)} * gShade * vGrBlade.w * clamp((vGrBlade.x - 0.85) * 4.0, 0.0, 1.0))` : ''};
-    reflectedLight.directDiffuse *= gWarm; reflectedLight.indirectDiffuse *= gWarm;`);
+    gWarm *= mix(vec3(1.0), mix(${v3(GROUND.sheenGain)}, ${v3(GROUND.sheenLawn)}, gLawn), gEye);
+    reflectedLight.directDiffuse *= gWarm; reflectedLight.indirectDiffuse *= gWarm;
+    vec3 gSheen = mix(vec3(1.0), ${v3(GROUND.sheen)}, gEye);
+    reflectedLight.directSpecular *= gSheen; reflectedLight.indirectSpecular *= gSheen;`);
   const V = shader.vertexShader, F = shader.fragmentShader;
   if (!V.includes(blade ? 'vGrPos = grRoot' : 'vGrPos = (modelMatrix * grp).xyz') || (blade && !V.includes('vec3 grVert')) || !F.includes('diffuseColor.rgb = gCol')
     || (!mobile && (!F.includes('vec3(gSlope.x, 0.0, gSlope.y)') || !F.includes('float gShade')))) throw new Error('campus ground: shader hooks moved');
@@ -340,7 +352,7 @@ export function patchGroundShader(shader, { kind = 'meadow', mobile = false, ter
 // Puts the growth on a standard material that has no shader patch of its own.
 export function groundMaterial(mat, { kind = 'meadow', mobile = false, terrainMap = null, time, lawns, paved, tall = false } = {}) {
   mat.onBeforeCompile = shader => { patchGroundShader(shader, { kind, mobile, terrainMap, time, lawns, paved, tall }); };
-  mat.customProgramCacheKey = () => `campus-ground-4-${kind}${tall ? '-tall' : ''}-${mobile ? 'phone' : 'full'}`;
+  mat.customProgramCacheKey = () => `campus-ground-5-${kind}${tall ? '-tall' : ''}-${mobile ? 'phone' : 'full'}`;
   mat.userData = { ...mat.userData, campusGround: { kind, mobile } };
   return mat;
 }
@@ -432,6 +444,7 @@ function bladeRoot(tile, ahead) {
       float grFar = length(vec3(grTo.x, cameraPosition.y - grY0, grTo.y));
       // a root is dark from a low view and near the ground's own tone from above
       float grDark = mix(${f(G.ring.root[0])}, ${f(G.ring.root[1])}, smoothstep(${f(G.ring.rootView[0])}, ${f(G.ring.rootView[1])}, (cameraPosition.y - grY0) / max(grFar, 1e-4)));
+      grDark = mix(grDark, 1.0, smoothstep(${f(G.ring.rootFar[0])}, ${f(G.ring.rootFar[1])}, grFar));   // far off, a dark root standing alone is a speck
       // the wind: a slow wave across the field and a quicker stir of each blade's own (still when the clock is)
       float grGust = dot(grXZ, vec2(${f(G.ring.gust[0])}, ${f(G.ring.gust[1])})) - uGrTime * ${f(G.ring.gust[2])};
       float grSway = sin(grGust) * 0.65 + sin(grGust * 2.3 + aBlade.z * 6.2832 + uGrTime * 0.9) * 0.35;
@@ -496,7 +509,7 @@ function tallVertex() {
       float grW = grHeld * smoothstep(0.0, 0.04, grH);
       // corners by the plane's uv: (0,1) and (1,1) the root, (0,0) the bend, (1,0) the tip
       float grTip = (1.0 - uv.y) * uv.x, grBend = (1.0 - uv.y) * (1.0 - uv.x);
-      float grBendUp = mix(0.55, 0.74, grSeed), grBendOut = mix(0.41, 0.66, grSeed);
+      float grBendUp = mix(0.55, 0.74, grSeed), grBendOut = mix(0.475, 0.69, grSeed);
       float grUp = grTip + grBend * grBendUp;
       float grLen = length(grOut);
       vec3 grSpine = vec3(grOut.x, 1.0 - 0.4 * grLen * grLen, grOut.y) * grH;
@@ -547,19 +560,25 @@ export function grassBlades(scene, { terrainMap, picture, lawns = null, paved = 
   // hook never touches, and the hook shows or hides the blades inside it.
   const holder = new THREE.Group(); holder.name = 'Campus grass (near a low camera)'; holder.userData.runtimeOverlay = true;
   holder.add(mesh);
-  let asked = true;
+  let asked = true, primed = false;
   const before = scene.onBeforeRender, also = [];
   scene.onBeforeRender = function (...args) {
     before.apply(this, args);
-    const camera = args[2];
-    mesh.visible = asked && !!camera?.isPerspectiveCamera && camera.position.y < R.high;
-    for (const fn of also) fn(mesh.visible, this);
+    const [renderer, , camera] = args, ready = asked && !!camera?.isPerspectiveCamera, low = ready && camera.position.y < R.high;
+    // The first picture of the campus is drawn behind the loading veil. One blade of each kind is drawn in it, of no
+    // height, so the shaders are ready and the paved map is made there, and not in the first frame of a flight down,
+    // which stopped for a sixth of a second before the tall grass and over a third with it (measured 12/23/2026).
+    const prime = ready && !low && !primed && !!renderer && holder.visible && !this.overrideMaterial;
+    if (low || prime) primed = true;
+    mesh.visible = low || prime; geo.instanceCount = prime ? 1 : count;
+    for (const fn of also) fn(mesh.visible, this, prime);
   };
   scene.add(holder);
   return { mesh, holder, paved, time, setRenderTier(tier) { asked = !!(tier?.ao && tier?.msaa); }, update(t) { time.value = t; }, follow(fn) { also.push(fn); } };
 }
 // The tall grass of the open meadow: one more draw, two triangles a blade (the authored plane, whole), shown and
-// hidden with the carpet. The campus's paved map is made the first time the grass is drawn, from the scene as built.
+// hidden with the carpet. The campus's paved map is made the first time the grass is drawn (behind the loading veil, see above), from the
+// scene as built.
 export function tallGrass(scene, carpet, { terrainMap, picture, lawns = null }) {
   const T = GROUND.tall, base = plane(), geo = new THREE.InstancedBufferGeometry();
   for (const k of ['position', 'normal', 'uv']) geo.setAttribute(k, base.getAttribute(k));
@@ -588,8 +607,8 @@ export function tallGrass(scene, carpet, { terrainMap, picture, lawns = null }) 
   const mesh = bladeMesh(geo, mat, 'Campus tall grass');
   carpet.holder.add(mesh);
   let baked = false;
-  carpet.follow((shown, s) => {
-    mesh.visible = shown;
+  carpet.follow((shown, s, prime) => {
+    mesh.visible = shown; geo.instanceCount = prime ? 1 : count;
     if (shown && !baked) { baked = true; setPaved(carpet.paved, pavedMap(s, meadowRect())); }
   });
   return { mesh };

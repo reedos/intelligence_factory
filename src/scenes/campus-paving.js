@@ -35,8 +35,8 @@ export const PAVING = {
   // height (m) and gone by the second, so the air views keep the colour they had.
   // mid, fine: the tile read smaller, [times smaller than `stones`, tone, relief]. calm: what is left of the large
   // stones' tone and relief right at the eye. broom: [metres the tile covers along and across the streaks, tone, relief].
-  asphalt: { stones: 1.25, tone: 0.5, relief: 0.55, mottle: 7.3, mottleTone: 0.16, rough: 0.1, lift: 1.6, calm: [0.4, 0.4], mid: [2.6, 0.3, 0.42], fine: [7, 0.3, 0.34] },
-  gravel: { stones: 3.3, tone: 0.62, relief: 0.95, mottle: 11.9, mottleTone: 0.14, rough: 0.06, lift: 0, calm: [0.3, 0.3], mid: [2.3, 0.5, 0.95], fine: [6.5, 0.32, 0.5] },
+  asphalt: { stones: 1.25, tone: 0.5, relief: 0.55, mottle: 7.3, mottleTone: 0.16, rough: 0.1, lift: 1.6, calm: [0.4, 0.4], mid: [2.6, 0.32, 0.46], fine: [7, 0.36, 0.46] },
+  gravel: { stones: 2.7, tone: 0.62, relief: 0.95, mottle: 11.9, mottleTone: 0.14, rough: 0.06, lift: 0, calm: [0.35, 0.35], mid: [1.9, 0.46, 0.8], fine: [6.5, 0.46, 0.75] },
   concrete: { stones: 0.9, tone: 0.05, relief: 0.05, mottle: 5.3, mottleTone: 0.1, rough: 0.05, lift: 0, calm: [1, 1], mid: [3, 0.1, 0.14], fine: [8, 0.22, 0.3], broom: [2.6, 0.17, 0.14, 0.24] },
   near: [60, 160], low: [0.035, 0.2], eye: [8, 40],
   // metres from the eye: the fine size is whole within the first and gone by the second (`close`); the middle size (`mid`)
@@ -46,23 +46,27 @@ export const PAVING = {
     pad: { meters: 2, amount: 0.18, roughness: 0.16 } },
 };
 
-// The tile. R a stone's tone (the binder between stones is dark), G the wide mottle, B and A the slope of the stones'
-// height. The stones are the cells of a jittered grid, 64 across the tile, so it wraps.
+// The tile. R a stone's tone (dark between stones and in their gaps), G the wide mottle, B and A the slope of the
+// stones' height. The stones are lumps of many sizes thrown one over another, the higher hiding the lower, so they
+// overlap as loose stone does; until 12/23/2026 they were the cells of a grid, which fitted together edge to edge and
+// read as scales. A stone is about 8 pixels across, 64 to the tile; it wraps.
 export function pavingPixels(n = 512, seed = 7331) {
-  const r = rng(seed), cell = 8, cells = n / cell, N = n * n;
-  const sx = new Float32Array(cells * cells), sy = new Float32Array(cells * cells), st = new Float32Array(cells * cells), sh = new Float32Array(cells * cells);
-  for (let i = 0; i < cells * cells; i++) { sx[i] = 0.1 + 0.8 * r(); sy[i] = 0.1 + 0.8 * r(); st[i] = r(); sh[i] = r(); }
-  const tone = new Float32Array(N), height = new Float32Array(N), smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const cx = Math.floor(x / cell), cy = Math.floor(y / cell); let f1 = 1e9, f2 = 1e9, id = 0;
-    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
-      const gx = cx + ox, gy = cy + oy, k = ((gy + cells) % cells) * cells + (gx + cells) % cells;
-      const dx = (gx + sx[k]) * cell - x - 0.5, dy = (gy + sy[k]) * cell - y - 0.5, d = Math.sqrt(dx * dx + dy * dy);
-      if (d < f1) { f2 = f1; f1 = d; id = k; } else if (d < f2) f2 = d;
+  const r = rng(seed), N = n * n, mask = n - 1, tone = new Float32Array(N).fill(0.1), height = new Float32Array(N);
+  const count = Math.round(N / 64 * 3.4);
+  for (let k = 0; k < count; k++) {
+    const x0 = r() * n, y0 = r() * n, big = r() * r();
+    const a = 2.1 + 3.4 * big, b = a * (0.62 + 0.38 * r()), turn = r() * Math.PI, c = Math.cos(turn), s = Math.sin(turn);
+    // an outline that is not an ellipse: three and five sided wobbles; and a top that tips one way
+    const w3 = 0.16 * r(), w5 = 0.1 * r(), p3 = r() * 6.2832, p5 = r() * 6.2832, tipX = (r() - 0.5) * 0.09, tipY = (r() - 0.5) * 0.09;
+    const top = 0.35 + 0.4 * r() + 0.25 * big, light = 0.3 + 0.7 * r(), reach = Math.ceil(a * 1.3) + 1, ix = Math.floor(x0), iy = Math.floor(y0);
+    for (let oy = -reach; oy <= reach; oy++) for (let ox = -reach; ox <= reach; ox++) {
+      const dx = ix + ox + 0.5 - x0, dy = iy + oy + 0.5 - y0, u = (c * dx + s * dy) / a, v = (c * dy - s * dx) / b, ang = Math.atan2(v, u);
+      const d = Math.sqrt(u * u + v * v) * (1 + w3 * Math.cos(3 * ang + p3) + w5 * Math.cos(5 * ang + p5));
+      if (d >= 1) continue;
+      const dome = Math.sqrt(1 - d * d), h = top * (0.3 + 0.7 * dome) + tipX * dx + tipY * dy, i = ((iy + oy) & mask) * n + ((ix + ox) & mask);
+      if (h <= height[i]) continue;
+      height[i] = h; tone[i] = light * (0.35 + 0.65 * Math.min(1, dome * 1.5)) * (0.55 + 0.6 * top);   // dark at the rim and lower down
     }
-    const edge = f2 - f1, i = y * n + x;                 // pixels from the nearest gap between two stones
-    tone[i] = (0.3 + 0.7 * st[id]) * (0.4 + 0.6 * smooth(0, 1.8, edge));
-    height[i] = smooth(0, 2.6, edge) * (0.55 + 0.45 * sh[id]);
   }
   const [hx, hz] = slopes(height, n, 0.17);
   return pack(n, [centered(tone, 0.2), centered(fbm(n, [[5, 0.5], [10, 0.3], [20, 0.2]], r), 0.17), hx, hz]);

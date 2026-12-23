@@ -151,7 +151,7 @@ describe('the campus ground (campus-ground.js)', () => {
     expect(s.vertexShader).toContain('transformed = grVert'); expect(s.vertexShader).toContain(`smoothstep(${R.low.toFixed(4)}, ${R.high.toFixed(4)}, cameraPosition.y)`);
     expect(s.fragmentShader).toContain('vGrBlade.x'); expect(s.fragmentShader).toContain('normal = normalize(vNormal);');
     expect(s.uniforms.uGrTerrain.value).toBe(map);
-    expect(b.material.customProgramCacheKey()).toBe('campus-ground-4-blade-full');
+    expect(b.material.customProgramCacheKey()).toBe('campus-ground-5-blade-full');
     // a phone has none, and can still be told a tier
     const phone = G.campusGround(new THREE.Scene(), { terrainMap: map, mobile: true });
     expect(phone.blades).toBeNull(); expect(() => phone.setRenderTier(TIERS[0])).not.toThrow();
@@ -248,7 +248,7 @@ describe('the campus ground (campus-ground.js)', () => {
     // one draw more than the carpet, marked and ordered as it is, lit as the ground is, throwing no shadow
     expect([t.material.stencilWrite, t.material.stencilRef, t.material.stencilZPass, t.renderOrder]).toEqual([true, R.mark, THREE.ReplaceStencilOp, b.renderOrder]);
     expect(t.receiveShadow).toBe(true); expect(t.castShadow).toBe(false); expect(t.frustumCulled).toBe(false);
-    expect(t.material.customProgramCacheKey()).toBe('campus-ground-4-blade-tall-full');
+    expect(t.material.customProgramCacheKey()).toBe('campus-ground-5-blade-tall-full');
     // shown and hidden with the carpet: low cameras, the two best tiers
     const camera = new THREE.PerspectiveCamera();
     const drawn = (y: number) => { camera.position.set(0, y, 0); (scene.onBeforeRender as any)(null, scene, camera); return [b.visible, t.visible]; };
@@ -315,6 +315,18 @@ describe('the campus ground (campus-ground.js)', () => {
     expect([map.texture.format, map.texture.type, map.texture.generateMipmaps]).toEqual([THREE.RedFormat, THREE.UnsignedByteType, false]);
     render(1.7); expect(g.paved.current).toBe(map);                                     // made once
   });
+  it('gets the grass ready in the campus’s first picture, behind the loading veil, with one blade of each kind', () => {
+    const scene = new THREE.Scene(), g = G.campusGround(scene, { terrainMap: new THREE.Texture() }), camera = new THREE.PerspectiveCamera(), renderer = {};
+    const n = [g.blades, g.tall].map((m: any) => m.geometry.instanceCount), state = () => [g.blades, g.tall].map((m: any) => m.visible && m.geometry.instanceCount);
+    const render = (y: number) => { camera.position.set(0, y, 0); (scene.onBeforeRender as any)(renderer, scene, camera); return state(); };
+    // a pass that draws depth with a material of its own, or hides the grass, is not the picture: nothing is made ready in it
+    scene.overrideMaterial = new THREE.MeshBasicMaterial(); expect(render(300)).toEqual([false, false]); scene.overrideMaterial = null;
+    g.blades.parent.visible = false; expect(render(300)).toEqual([false, false]); g.blades.parent.visible = true;
+    expect(g.paved.current.nx).toBe(1);
+    expect(render(300)).toEqual([1, 1]); expect(g.paved.current.nx).toBeGreaterThan(1);  // the shaders and the map, once
+    expect(render(300)).toEqual([false, false]); expect(render(1.7)).toEqual(n);          // then nothing from the air, and all of it below
+    expect(render(300)).toEqual([false, false]);
+  });
   it('tints the grass warmer in the shade near the camera, on a desktop, so the blue light there is not frost', () => {
     const { shade, shadeNear, shadeTip } = G.GROUND;
     expect(shade[0]).toBeGreaterThan(shade[2]); expect(shade[2]).toBeLessThan(0.8);     // less blue, a touch more red
@@ -324,8 +336,13 @@ describe('the campus ground (campus-ground.js)', () => {
       expect(f, kind).toContain('#include <lights_fragment_end>\n    vec3 gLit = reflectedLight.directDiffuse / max(material.diffuseContribution, vec3(1e-5));');
       expect(f, kind).toContain(`(1.0 - smoothstep(${shadeNear[0].toFixed(4)}, ${shadeNear[1].toFixed(4)}, gFar));`);
       expect(f, kind).toContain('reflectedLight.directDiffuse *= gWarm; reflectedLight.indirectDiffuse *= gWarm;');
-      expect(compiled(G.groundMaterial(new THREE.MeshStandardMaterial(), { kind, mobile: true })).fragmentShader, kind).not.toContain('gShade');
+      // and the sheen, the blue sky mirrored at a low angle, is cut back near the ground, its blue the most
+      expect(f, kind).toContain('reflectedLight.directSpecular *= gSheen; reflectedLight.indirectSpecular *= gSheen;');
+      expect(f, kind).toContain(`float gEye = 1.0 - smoothstep(${G.GROUND.sheenEye[0].toFixed(4)}, ${G.GROUND.sheenEye[1].toFixed(4)}, cameraPosition.y);`);
+      const phone = compiled(G.groundMaterial(new THREE.MeshStandardMaterial(), { kind, mobile: true })).fragmentShader;
+      expect(phone, kind).not.toContain('gShade'); expect(phone, kind).not.toContain('gSheen'); expect(phone, kind).not.toContain('gEye');
     }
+    expect(Math.min(...G.GROUND.sheen)).toBe(G.GROUND.sheen[2]); expect(G.GROUND.sheenEye[1]).toBeLessThanOrEqual(60);   // gone by the 60 m view; the opening view is 274 m up
     // a blade's light tip is toned down there too
     const scene = new THREE.Scene(), g = G.campusGround(scene, { terrainMap: new THREE.Texture() });
     expect(compiled(g.blades.material).fragmentShader).toContain(`(1.0 - ${shadeTip.toFixed(4)} * gShade * vGrBlade.w`);
