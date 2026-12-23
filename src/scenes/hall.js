@@ -1652,14 +1652,16 @@ export function build({ quality, model }) {
   // overview, where they are the explanation. To a camera standing in an aisle they filled the frame: an orange band
   // along every row's foot, a wall of lime lines where the far racks' routes close up (a line keeps its width on
   // screen however far off it is), pulses the bloom swelled. So below EYE.full meters inside the hall each is held to
-  // a share of its strength, and has all of it again by EYE.none; outside the hall and from above nothing changes.
+  // a share of its strength, and has all of it again by EYE.none; outside the hall, in the power room and from above
+  // nothing changes.
   // Routes, counts and places are not touched: only how bright a pulse is and how wide and solid a line is drawn.
   {
     const all = [flows, dataFlows, heatFlows].flat(), ease = (k, to) => 1 + (to - 1) * k;
     const lines = built.flowRibbons.batches.flatMap(b => b.group.children.map(line => ({ m: line.material, opacity: line.material.opacity, width: line.material.linewidth, to: line.material.dashed ? EYE.dash : EYE.halo })));
     let was = -1, wrote = NaN, tierBoost = 1;
     viewWatch.push(v => {
-      const p = v.p, k = v.inside ? (1 - THREE.MathUtils.smoothstep(p.y, EYE.full, EYE.none)) * THREE.MathUtils.smoothstep(Math.min(p.x - X0, X1 - p.x, p.z - Z0, Z1 - p.z), 0, EYE.edge) : 0;
+      // the data hall only, east of the partition: in the power room the floor and its overlays are as they were
+      const p = v.p, k = v.inside ? (1 - THREE.MathUtils.smoothstep(p.y, EYE.full, EYE.none)) * THREE.MathUtils.smoothstep(Math.min(p.x - PART, X1 - p.x, p.z - Z0, Z1 - p.z), 0, EYE.edge) : 0;
       // the floor glow's strength belongs to the render tier too (power-glow.js setTier): what is found there that this
       // did not write is the tier's value
       const boost = built.powerGlow?.mesh.material.uniforms.uBoost;
