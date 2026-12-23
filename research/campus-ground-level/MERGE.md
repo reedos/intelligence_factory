@@ -167,10 +167,11 @@ view, in sRGB bytes: the top of the sky went from 95, 90, 119 to 110, 97, 121; t
 That is the accepted look, but it is a large change and the owner should see it.
 
 **What `meadow.renderOrder = -1` shows.** Before the merge the meadow was sorted with the other see-through things.
-From the west and north it was drawn after some of them and hid them where they crossed the grass: the wide soft
-band under a power flow, some of the flow's beads, and the heat-reuse skid on the heat layer. Now the meadow is
-always drawn first, so those show from every side. Nothing new is drawn, but a visitor sees bands and beads over the
-grass that sometimes were not there before. No code was changed for this. A test now pins the order. Pairs are in
+It was drawn after some of them and hid them where they crossed the grass: the wide soft band under a power flow,
+some of the flow's beads, and the heat-reuse skid on the heat layer. Now the meadow is always drawn first, so those
+show from every side. This is not only a change from the west and north, as this note first said. It shows in the
+opening view too: small white beads now sit between the dashes on the 34.5 kV feeders. Nothing new is drawn, but a
+visitor sees bands and beads over the grass that were not there before. No code was changed for this. A test now pins the order. Pairs are in
 the final pictures folder: `x-air1-order-sheet.png`, `x-air1-heat-reuse.png`, `x-air1-ehouse-lines.png`,
 `x-air1-ehouse-time.png`. The owner should say whether this is wanted.
 
@@ -220,7 +221,7 @@ All on `b575145`, against the branch's own dev server.
 | `tools/flows.mjs` (campus, GPU) | pass: 610 flows, 15 scenarios, 0 defects, no page errors |
 | `tools/coplanar.mjs` (campus, GB300) | pass: the one overlap group at height 0 that `3a4654f` also prints |
 | `tools/pin-collisions.mjs desktop` | pass: 213 states, 0 failures |
-| `tools/views.mjs desktop all` | exits 1, as `3a4654f` does: 8 stops, all on levels 2 and 4, the same eight |
+| `tools/views.mjs desktop all` | exits 1, as `3a4654f` does: 8 stops, all on levels 2 and 4. The count moves between eight and ten from run to run, on both |
 | `tools/govern.mjs watch 1 power` | holds tier 0 at 60 frames a second, no page errors |
 
 Loaded with no page error and no console error, and no bad number in any mesh: GB300, H100, GB200, Rubin,
@@ -250,3 +251,106 @@ Every shared camera was retaken on this commit and looked at, with a picture for
 - **The near tree file** is one download of 679 KB more than before. Splitting it needs a Blender rebuild.
 - **The entrance sign** reads mirrored from behind in the fiber part view. `3a4654f` does the same.
 - Frame time on a real phone and on a weak laptop cannot be measured on this PC.
+
+## Round 2 (12/23/2026)
+
+Branch `vf/campus2`, cut from `b17f612`. Four packages: B (ground), D (buildings), A (light and shade) and C (cars
+and trucks). Each has its own note beside this one. Nothing pushed, deployed or merged anywhere else.
+
+| Package | Branch | Merge commit | Conflicts |
+|---|---|---|---|
+| B | `vf/c2-ground` | `0b25e42` | none |
+| D | `vf/c2-build` | `42c4d03` | the import lines in `campus.js` and `campus-architecture.js`. Kept every name. |
+| A | `vf/c2-light` | `a37c37b` | the render tier in `campus.js`. |
+| C | `vf/c2-cars` | `e0eddcc` | the render tier again, and two new tests side by side. Kept both. |
+
+### What was settled after the merges
+
+- **Render tier.** Still one function in `campus.js`. It now tells the grass, the trees, the wear, the fence, the
+  lamp light and the cars. A test checks each one hears it.
+- **Two finishes on one material.** The worn copies of the concrete had lost B's finish. They keep it now, with D's
+  wear and A's light on top. A wall by a lamp shows its wear and the light, and a car under the canopy takes the light.
+- **Kerbs by a lamp.** The upright face of a lit kerb was nearly black. It now takes the lamp's light, and a little
+  that bounces up from the road.
+- **Shade under the cars.** A's shade was cut to the old box car. It now takes its outline from C's saloon, SUV,
+  pickup and truck. It holds at the change to the far car, which comes at 221 m going in and 259 m going out.
+- **Grass at the fence.** B's map did not know about D's wire, so tall grass could stand in it. The wire counts as
+  an edge now. No tall blade crosses the fence, a pad, a kerb or a car.
+- **Darkest cars.** In canopy shade the black paint read as a hole. It is lifted a little near the camera. The far
+  car's paint is unchanged.
+- **A stop on the way down.** The first car to come within reach stopped the picture for 343 ms while its shader was
+  made. It is made in the background as the level opens now. The longest single frame on a first flight down is
+  about 110 ms on this busy PC. The base's was 139 to 235 ms.
+
+### Counts
+
+Draw calls / triangles a frame, `count-campus.mjs`, GB300. Before is `b17f612`.
+
+| View | Desktop | Before | Phone | Before |
+|---|---|---|---|---|
+| opening | 289 / 12,482,946 | 288 / 12,484,476 | 172 / 4,444,372 | 173 / 4,444,606 |
+| meadow | 141 / 5,101,607 | 137 / 5,251,743 | 92 / 1,482,553 | 92 / 1,478,408 |
+| gate | 180 / 7,149,929 | 174 / 7,382,701 | 122 / 3,385,579 | 122 / 3,381,434 |
+| trees | 158 / 7,365,305 | 156 / 7,539,451 | 113 / 3,718,557 | 113 / 3,714,412 |
+| helicopter, 60 m | 274 / 11,843,261 | 269 / 12,125,834 | 124 / 3,578,277 | 124 / 3,574,132 |
+| car park | 175 / 7,509,719 | 165 / 7,631,893 | 121 / 3,732,113 | 121 / 3,727,968 |
+
+The shade on the ground is 6,289 triangles at the usual size and 9,901 at 5,000 MW (30,000 are allowed). Close to
+the ground it is drawn a second time over the grass.
+
+### Frame time
+
+GPU milliseconds, now less before, taken in turns in one browser. Middle value of 8 rounds (14 for the opening view
+and 60 m), with the lowest and highest round. A video render was using the same card, 96 to 98 percent busy.
+
+| View | Difference | Lowest to highest |
+|---|---|---|
+| opening | +0.02 | -1.15 to 1.95 |
+| opening, the quickest fifth of the frames | +0.03 | -0.04 to 0.12 |
+| meadow, standing | +0.26 | 0.06 to 0.31 |
+| meadow, crouching | +0.27 | 0.06 to 0.29 |
+| gate | +0.09 | -0.29 to 0.98 |
+| car park | +0.13 | -0.09 to 0.17 |
+| close beside a car | +0.40 | 0.24 to 0.46 |
+| foot of the hall | +0.29 | 0.15 to 0.32 |
+| office | +0.26 | 0.06 to 0.62 |
+| fuel tanks | +0.21 | 0.19 to 0.35 |
+| fence | +0.04 | -0.25 to 0.43 |
+| helicopter, 60 m | +0.15 | -1.78 to 2.06 |
+| phone, opening | 0.00 | -0.01 to 0.00 |
+| phone, meadow | +0.02 | 0.01 to 0.03 |
+| phone, gate | +0.03 | 0.01 to 0.04 |
+
+The opening view may cost 0.3 ms more and an eye-level view 1.2 ms. All are inside. In the opening view the full
+middle value moves more between rounds than the difference, so the quickest fifth is the one to trust. The time
+spent outside the card rose by about 0.2 ms in the opening view and 0.4 to 0.6 ms near the ground. A profile puts
+that in the driver, not in the campus's own code, which takes under 0.1 ms.
+
+### Checks
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | pass |
+| `npx vitest run` | pass: 90 files, 2,110 tests |
+| `tools/flows.mjs` (campus, GPU) | pass: 610 flows, 15 scenarios, 0 defects, no page errors |
+| `tools/coplanar.mjs` (campus, GB300) | pass: the one overlap group at height 0 that `b17f612` also prints |
+| `tools/pin-collisions.mjs desktop` | pass: 213 states, 0 failures |
+| `tools/views.mjs desktop all` | exits 1: 9 stops, all on levels 2 and 4. `b17f612` the same hour: 10, the same nine and one more |
+| `tools/govern.mjs watch 1 power` | holds tier 0 at 60 frames a second, no page errors |
+
+Loaded with no page error, no console error, no bad number and nothing the shared models failed to cover: GB300,
+H100, GB200, Rubin, 1,000 MW, 5,000 MW, the Colossus 2 site, a phone on GB300 and on 5,000 MW, reduced motion, and
+tiers 2 and 3 on a desktop.
+
+The opening view against `b17f612`: the whole frame is within 0.5 percent, and 6 or 7 of 160 patches move more than
+3 percent. Two pictures of the same build differ by as much.
+
+### Still open
+
+- **Sun glare on the car park roof.** From the north-west, about 40 to 60 m up, the roof of the car park canopy
+  throws a very large white flare. `b17f612` and the live site do the same. It is not from this round.
+- **The 34.5 kV ribbon** reads as an orange sheet at standing height. Left for the repair round.
+- **Concrete in full shade** is a smooth bluish sheet, and the edge of the substation yard that faces away from its
+  lamps is dark.
+- **Moving cars** are all white this round. The far car is still the old box car, so its shape changes at 221 to 259 m.
+- **Tier 2** keeps the old cars and no grass blades, as planned.
