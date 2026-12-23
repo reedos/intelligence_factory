@@ -6,18 +6,25 @@
 //     a mesh the panel is the fabric's even cover (about a seventh), so it never crawls and never closes into a wall.
 //   - Past FENCE.fade[0] metres from the camera the panel thins out, and it is gone at FENCE.fade[1]: the view from
 //     the air is the posts and rails it was.
+//   - The two rails are 6 and 4 cm thick: past 60 m that is under a pixel, and the bars broke into dashes. From there
+//     on the panel draws them, by the share of the pixel they cover, and the bars themselves are left out.
 //   - It is lit like the posts (it takes the sun and the shade of the trees) and seen from both sides.
 // The panel writes no depth and its material's opacity stays under 0.6: by the stage's own rule that makes it a veil,
 // not a wall, so the camera's flights, the soft focus, the flow check and the clearance map pass through it as they
 // passed between the posts. The shader sets the wire's alpha by itself; `opacity` is not used for the look.
-// Two triangles a span and one draw for all of them. A phone does not get it.
+// Two triangles a span, one draw for all of them and one for the rails. A phone does not get it, and from render tier 3
+// down the fence is the posts and bars it was.
 import * as THREE from 'three';
+import { TIERS } from '../app/render-quality.js';
+import { ownCopy } from './campus-wear.js';
 
-export const FENCE = { top: 2.4, foot: 0.03, pitch: 0.06, wire: 0.0046, fade: [230, 480], color: 0x7f868d };
+export const FENCE = { top: 2.4, foot: 0.03, pitch: 0.06, wire: 0.0046, fade: [230, 480], color: 0x7f868d,
+  rails: [[2.4, 0.055], [1.2, 0.036]], railsFrom: [45, 60], railsTo: [1500, 1900], head: 0.5 };   // rails: [height, thickness]; head: room over the top rail for its soft edge
 const f = v => Number(v).toFixed(4);
 
 // Exported for the test: the hooks are three's own chunk names.
 export function patchFenceShader(shader) {
+  const line = ([y, w]) => `fenceRail(vFenceAt.y - ${f(y)}, fencePy, ${f(w)})`;
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vFenceAt;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFenceAt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -29,6 +36,11 @@ export function patchFenceShader(shader) {
       vec2 fenceCover(vec2 d, vec2 a, float w, float s) {
         vec2 m = clamp((min(d + 0.5 * a, vec2(0.5 * w)) - max(d - 0.5 * a, vec2(-0.5 * w))) / a, 0.0, 1.0);
         return mix(m, vec2(w / s), clamp(a / s * 4.0 - 1.0, 0.0, 1.0));
+      }
+      // the same for one bar: a soft pixel wide enough that a level line never steps
+      float fenceRail(float d, float a, float w) {
+        float r = a + 0.5 * w; float peak = min(1.0, w / a);
+        return peak * clamp((r - abs(d)) / max(r - 0.5 * w * min(1.0, w / a), 1e-5), 0.0, 1.0);
       }`)
     .replace('#include <color_fragment>', `#include <color_fragment>
       vec3 fenceN = normalize(cross(dFdx(vFenceAt), dFdy(vFenceAt)));
@@ -42,11 +54,16 @@ export function patchFenceShader(shader) {
       float fenceSeen = clamp(1.5 - 3.0 * max(fencePx.x, fencePx.y) / ${f(FENCE.pitch)}, 0.0, 1.0);
       float fenceTone = mix(fenceHash(vec2(fenceCell.x, 3.0)), fenceHash(vec2(7.0, fenceCell.y)), step(fenceC.x, fenceC.y));
       diffuseColor.rgb *= 1.0 + (fenceTone - 0.5) * 0.5 * fenceSeen;
-      float fenceFar = 1.0 - smoothstep(${f(FENCE.fade[0])}, ${f(FENCE.fade[1])}, length(vViewPosition));
-      diffuseColor.a = (1.0 - (1.0 - fenceC.x) * (1.0 - fenceC.y)) * fenceFar;
+      float fenceAway = length(vViewPosition), fencePy = max(fwidth(vFenceAt.y), 1e-5);
+      float fenceFar = 1.0 - smoothstep(${f(FENCE.fade[0])}, ${f(FENCE.fade[1])}, fenceAway);
+      float fenceIn = clamp((${f(FENCE.top)} - vFenceAt.y) / fencePy + 0.5, 0.0, 1.0);
+      float fenceWire = (1.0 - (1.0 - fenceC.x) * (1.0 - fenceC.y)) * fenceFar * fenceIn;
+      float fenceBar = max(${line(FENCE.rails[0])}, ${line(FENCE.rails[1])})
+        * smoothstep(${f(FENCE.railsFrom[0])}, ${f(FENCE.railsFrom[1])}, fenceAway) * (1.0 - smoothstep(${f(FENCE.railsTo[0])}, ${f(FENCE.railsTo[1])}, fenceAway));
+      diffuseColor.a = 1.0 - (1.0 - fenceWire) * (1.0 - fenceBar);
       if (diffuseColor.a < 0.004) discard;`);
   const V = shader.vertexShader, F = shader.fragmentShader;
-  if (!V.includes('vFenceAt = (modelMatrix') || !F.includes('fenceCover(fenceL') || !F.includes('diffuseColor.a = (1.0 - (1.0 - fenceC.x)')) throw new Error('campus fence: shader hooks moved');
+  if (!V.includes('vFenceAt = (modelMatrix') || !F.includes('fenceCover(fenceL') || !F.includes('diffuseColor.a = 1.0 - (1.0 - fenceWire)')) throw new Error('campus fence: shader hooks moved');
   return shader;
 }
 
@@ -54,15 +71,39 @@ export function fenceFabric() {
   const mat = new THREE.MeshStandardMaterial({ color: FENCE.color, roughness: 0.62, metalness: 0.55, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
   mat.name = 'Fence chain-link fabric';
   mat.onBeforeCompile = shader => { patchFenceShader(shader); };
-  mat.customProgramCacheKey = () => 'campus-fence-fabric-v1';
+  mat.customProgramCacheKey = () => 'campus-fence-fabric-v2';
   mat.userData.ifxCastShadow = false;
   return mat;
+}
+
+// The rails' own copy of the galvanized steel: left out where the panel draws them. `on` is { value: 1 or 0 }.
+export function patchRailShader(shader, on) {
+  shader.uniforms.uFenceOn = on;
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform float uFenceOn;')
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      float railAway = length(vViewPosition);
+      if (uFenceOn > 0.5 && railAway > ${f(FENCE.railsFrom[1])} && railAway < ${f(FENCE.railsTo[0])}) discard;`);
+  if (!shader.fragmentShader.includes('uFenceOn > 0.5')) throw new Error('campus fence: shader hooks moved');
+  return shader;
+}
+// The fence's two materials and the switch between them. A phone gets the plain steel and no fabric.
+export function campusFence(steel, { mobile = false } = {}) {
+  if (mobile) return { fabric: null, rail: steel, setTier() {} };
+  const on = { value: 1 }, fabric = fenceFabric(), rail = ownCopy(steel), before = rail.onBeforeCompile, keyBefore = rail.customProgramCacheKey;
+  rail.name = 'Fence rails';
+  rail.onBeforeCompile = function (shader, renderer) { before.call(this, shader, renderer); patchRailShader(shader, on); };
+  rail.customProgramCacheKey = function () { return `${keyBefore.call(this)}|campus-fence-rail-v1`; };
+  return {
+    fabric, rail,
+    setTier(tier) { const index = TIERS.indexOf(tier), want = index < 0 || index <= 2; fabric.visible = want; on.value = want ? 1 : 0; },
+  };
 }
 
 const PANEL = new THREE.PlaneGeometry(1, 1);
 // One panel on the span from (x0, z0) to (x1, z1), through the caller's builder (so it is authored geometry like the rest).
 export function fencePanel(builder, mat, x0, z0, x1, z1) {
   const len = Math.hypot(x1 - x0, z1 - z0); if (len < 0.01) return;
-  const h = FENCE.top - FENCE.foot;
+  const h = FENCE.top + FENCE.head - FENCE.foot;
   builder.add(PANEL, mat, (x0 + x1) / 2, FENCE.foot + h / 2, (z0 + z1) / 2, 0, Math.atan2(-(z1 - z0), x1 - x0), 0, len, h, 1);
 }

@@ -11,7 +11,7 @@ import { campusTrees, campusContactShade } from './campus-landscape.js';
 import { campusGrounding } from './campus-grounding.js';
 import { campusGround, groundTiles } from './campus-ground.js';
 import { pavingMaterial, pavingTile } from './campus-paving.js';
-import { fenceFabric, fencePanel } from './campus-fence.js';
+import { campusFence, fencePanel } from './campus-fence.js';
 import { campusWear } from './campus-wear.js';
 import { campusLandscapePlan } from './campus-landscape-plan.js';
 import { preloadCampusArchitecture, hasCampusArchitecture, addBlenderCampusArchitecture, addBlenderCampusExpansion } from './campus-blender-architecture.js';
@@ -97,13 +97,13 @@ export function build({ quality, model }) {
   addCampusRoads(scene,roadPlan,asphalt);
 
   // perimeter fence: posts and top rail, and on a desktop the chain-link fabric between them (campus-fence.js)
-  const fabric = quality.mobile ? null : fenceFabric();
+  const fencing = campusFence(MAT.galv, { mobile: quality.mobile });
   const fence = (x0, z0, x1, z1) => {
-    if (fabric) fencePanel(N, fabric, x0, z0, x1, z1);
+    if (fencing.fabric) fencePanel(N, fencing.fabric, x0, z0, x1, z1);
     const len = Math.hypot(x1 - x0, z1 - z0);if(len<.01)return;const n = Math.max(1,Math.floor(len / 6));
     for (let i = 0; i <= n; i++) { const u = i / n; N.cyl(0.05, 2.4, MAT.galv, x0 + (x1 - x0) * u, 1.2, z0 + (z1 - z0) * u, 5); }
-    N.strut([x0, 2.4, z0], [x1, 2.4, z1], 0.03, MAT.galv, 4);
-    N.strut([x0, 1.2, z0], [x1, 1.2, z1], 0.02, MAT.galv, 4);
+    N.strut([x0, 2.4, z0], [x1, 2.4, z1], 0.03, fencing.rail, 4);
+    N.strut([x0, 1.2, z0], [x1, 1.2, z1], 0.02, fencing.rail, 4);
   };
   const FN = F.fence;
   fence(-610,FN.z0,FN.x1,FN.z0);
@@ -1127,8 +1127,8 @@ export function build({ quality, model }) {
   campusSigns(scene, { halls: hallList, hallX0, hallX1, fibers: [fiberA, fiberB], height: hallH });
   attachFlowRibbons(built, { width: 2.4, glow: 5.8, brightness: 2.65, mobile: quality.mobile });
   // Render tiers, in a fixed order: the grass blades near a low camera (campus-ground.js), then the leafy trees
-  // (campus-landscape.js), then the wear on the equipment and the walls (campus-wear.js). The blades and the near
-  // tree are for the two best tiers; the middle tree and the wear also for the third. Add a new follower to this one function.
-  built.setRenderTier = tier => { groundCover.setRenderTier(tier); campusGrove.setTier(tier); wear.setTier(tier); };
+  // (campus-landscape.js), then the wear on the equipment and the walls (campus-wear.js) and the fence's chain-link (campus-fence.js). The
+  // blades and the near tree are for the two best tiers; the middle tree, the wear and the chain-link also for the third. Add a new follower to this one function.
+  built.setRenderTier = tier => { groundCover.setRenderTier(tier); campusGrove.setTier(tier); wear.setTier(tier); fencing.setTier(tier); };
   return built;
 }

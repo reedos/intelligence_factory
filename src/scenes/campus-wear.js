@@ -40,7 +40,7 @@ const DEFAULTS = {
   tanks: null,                // { at: [[x, z], [x, z]], radius, top, plate: [along (m), up (m)], seam (m), tone, streak: [amount, length] }
   // linear colours: dry dust (on tops, and what runs leave on a dark finish), grime (what runs leave on a light one),
   // and the soil thrown up at the foot
-  dustColor: [0.30, 0.27, 0.22], grimeColor: [0.085, 0.078, 0.066], soilColor: [0.15, 0.118, 0.082],
+  dustColor: [0.30, 0.27, 0.22], grimeColor: [0.085, 0.078, 0.066], soilColor: [0.13, 0.112, 0.088],
 };
 
 const HELPERS = `
@@ -100,7 +100,7 @@ function body(o, palette) {
       // the band starts at the top of the unit's own pad; the pad's side takes a lower, thinner one from the ground
       float wearY = wearP.y - uWearA.x;
       float wearFoot = wearY < -0.02 ? 0.7 * clamp(1.0 - wearP.y / (0.45 * uWearC.y), 0.0, 1.0) : clamp(1.0 - wearY / uWearC.y, 0.0, 1.0);
-      float wearDirt = clamp(wearFoot * wearFoot * (0.4 + 1.2 * wearWx.g) * (0.9 + 0.2 * wearWx.b) * uWearC.x * wearVert, 0.0, 1.0) * wearK;
+      float wearDirt = clamp(wearFoot * wearFoot * (0.45 + 0.8 * wearWx.g) * (0.9 + 0.2 * wearWx.b) * uWearC.x * wearVert, 0.0, 1.0) * wearK;
       float wearTop = wearRise > 0.0 ? clamp(1.0 - (wearRise - wearP.y) / wearRun2.y, 0.0, 1.0) : 0.6;
       float wearStreak = wearWx.r * (0.3 + 0.7 * wearTop * wearTop) * wearRun2.x * wearVert;
       float wearDust = smoothstep(0.6, 0.9, wearN.y) * (0.35 + 1.3 * wearWx.g) * uWearD.x;

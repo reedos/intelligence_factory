@@ -37,7 +37,8 @@ const DEFAULTS = {
   slab: null,                 // [pitch (m), joint width (m), the colour's factor in the joint, bay tone]
   near: null,                 // { tone, sheen, joint, streak, dust: how many times as much beside the camera; drip: runs under the joints; range: { value: Vector2(full within, none beyond) } }
   splash: null,               // [amount, band height (m), the ground (m)]: needs `near`
-  soil: [0.15, 0.118, 0.082], // what the splash blends the colour towards (linear)
+  plinth: null,               // the poured or precast foot below the panels: [joints every (m), joint width (m), tone a piece, runs from its top edge]: needs `near`, `splash`, `drift` and `dust` (whose foot is its top)
+  soil: [0.125, 0.108, 0.086], // what the splash blends the colour towards (linear)
 };
 // The values. Heights are the building's own (tools/blender/build-campus-architecture.py): the plinth's top at 1.85 m,
 // the wall's at the model height plus 0.15 m.
@@ -45,7 +46,7 @@ const DEFAULTS = {
 export const hallFacade = (height, range = null) => ({
   attribute: true, module: [6, 1.2], joint: [0.016, 0.45, 0.3], tone: 0.033, sheen: 0.06, tilt: 0.02, pillow: 0.012, bevel: [0.4, 0.01],
   drift: [40, 0.03, 0.07], streak: [0.17, 6, height + 0.15], dust: [0.12, 1.1, 1.85],
-  ...(range ? { near: { tone: 2.6, sheen: 1.8, joint: 2.2, streak: 2.4, dust: 2.6, drip: 0.6, range }, splash: [0.8, 0.7, 0.15] } : {}),
+  ...(range ? { near: { tone: 3.4, sheen: 1.8, joint: 2.2, streak: 2.4, dust: 2.6, drip: 0.6, range }, splash: [0.62, 0.8, 0.15], plinth: [3, 0.014, 0.07, 0.5] } : {}),
 });
 // which of the hall's finishes take it, and how strongly (the pearl cladding about two thirds of the graphite's; the
 // roof membrane and the plinth only the drift)
@@ -106,7 +107,16 @@ function body(o) {
     float pfDust = (pfFoot * pfFoot * (0.35 + 1.3 * pfWx.g) * pfVert + 0.25 * pfWx.g) * ${f(da)}${more('dust')};
     pfDirt = clamp((pfStreak + pfDust) * (0.75 + 0.5 * pfWx.b), 0.0, 1.0) * pfK;${pa ? `
     float pfLow = clamp(1.0 - (pfY - ${f(ground)}) / ${f(ph)}, 0.0, 1.0);
-    pfSoil = clamp(pfLow * pfLow * (0.35 + 1.3 * pfWx.g) * (0.75 + 0.5 * pfWx.b) * ${f(pa)}, 0.0, 1.0) * pfVert * min(pfKd, 1.0) * pfNear;` : ''}${o.near?.drip && o.module ? `
+    pfSoil = clamp(pfLow * pfLow * (0.55 + 0.9 * pfWx.g) * (0.75 + 0.5 * pfWx.b) * ${f(pa)}, 0.0, 1.0) * pfVert * min(pfKd, 1.0) * pfNear;` : ''}${pa && o.plinth ? `
+    // the plinth: cast in pieces, each its own tone, a joint between them, a mottled face, and runs from its top edge
+    float pfPl = pfVert * pfNear * min(pfKd, 1.0) * step(pfK, 0.001) * step(pfY, ${f(base)});
+    float pfPm = texture2D(uPfNoise, vec2(pfU, pfY) / 5.3).r * 0.6 + texture2D(uPfNoise, vec2(pfU, pfY) / 1.27 + 0.31).r * 0.4 - 0.5;
+    float pfPq = pfU / ${f(o.plinth[0])};
+    float pfPj = pfCover(vec2((0.5 - abs(fract(pfPq) - 0.5)) * ${f(o.plinth[0])}), vec2(pfPx.x), ${f(o.plinth[1])}, vec2(${f(o.plinth[0])})).x * pfPl;
+    float pfPw = pfWx.r * (0.35 + 0.65 * clamp(1.0 - (${f(base)} - pfY) / 1.3, 0.0, 1.0)) * ${f(o.plinth[3])} * pfPl;
+    pfTone *= mix(1.0, 0.42, pfPj) * (1.0 + ((pfHash(vec2(floor(pfPq), 5.0)) - 0.5) * 2.0 * ${f(o.plinth[2])} + pfPm * 0.3) * pfPl * clamp(1.5 - 2.0 * pfPx.x / ${f(o.plinth[0])}, 0.0, 1.0));
+    pfTone *= 1.0 - 0.45 * pfPw;
+    pfRough += pfPj * 0.2;` : ''}${o.near?.drip && o.module ? `
     // short runs under some of the horizontal joints, where water sheds off the panel above
     float pfDrip = pfWx.r * pow(clamp(pfL.y + 0.5, 0.0, 1.0), 1.5) * smoothstep(0.42, 0.62, pfWx.g) * ${f(o.near.drip)} * pfVert * pfK * pfNear;
     pfDirt = clamp(pfDirt + pfDrip * (0.75 + 0.5 * pfWx.b), 0.0, 1.0);` : ''}
