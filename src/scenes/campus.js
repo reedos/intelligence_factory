@@ -8,6 +8,7 @@ import { campusRoadPlan, addCampusRoads, containsPlan } from './campus-roads.js'
 import { campusMaterials, addCampusArchitecture } from './campus-architecture.js';
 import { campusHorizon, campusLightPools, campusTreeBelt } from './campus-atmosphere.js';
 import { campusWoodland, campusFarTrees, campusMeadow, campusContactShade } from './campus-landscape.js';
+import { campusGrounding } from './campus-grounding.js';
 import { preloadCampusArchitecture, hasCampusArchitecture, addBlenderCampusArchitecture, addBlenderCampusExpansion } from './campus-blender-architecture.js';
 import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people.js';
 import { preloadCampusCatalog, campusCatalogInstances, campusCatalogRotor, campusCatalogBuilder } from './campus-blender-catalog.js';
@@ -924,6 +925,9 @@ export function build({ quality, model }) {
   ];
   walkPaths.forEach((path, i) => moverGroups.push(movers(hasPeople('site') ? personBuild(['SITE_WALK', 'SITE_WALK2'][i]) : B => palette(walkerBuild(B) ?? B), [path], { speed: 1.3, perPath: quality.mobile ? 1 : 2, first: i })));
   moverGroups.forEach(m => scene.add(m.group));
+  // what stands on the ground gets a shade under it and, people and poles, a soft shadow (campus-grounding.js). Every
+  // lamp above 4.5 m stands on a pole; the halls' door lamps hang on the wall. It joins moverGroups to follow them.
+  campusGrounding(scene, { quality, sun, moverGroups, parked: carMx, crew, poles: lampItems.filter(l => l.p[1] > 4.5) });
 
   // vapor plumes off the cooling-tower fans, visible in every layer (not just the heat overlay);
   // a phone skips this heavy, fully-transparent overdraw in favor of the fans and the flow lines alone
