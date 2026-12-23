@@ -7,9 +7,9 @@
 // move a flow or a hotspot, or colour anything the site does not key. Yellow is single-mode fiber and its duct, blue the
 // copper management cords; the rest is galvanized, aluminium, grey, black and white.
 //
-// `far` is drawn from every view: the lamps, the duct's body, the coolant units' doors. `near` only for a camera standing
-// in the hall on a desktop: wires and rods, the duct's outlets and brackets, baskets, signs, cart and ladder. A phone
-// gets the lamps and the duct's body alone (no couplers, no doors).
+// `far` is drawn from every view: the lamps, the duct's body and the brackets that carry it, the coolant units' doors.
+// `near` only for a camera standing in the hall on a desktop: wires and rods, the duct's outlets, baskets, signs, cart
+// and ladder. A phone gets the lamps and the duct on its brackets alone (no couplers, no doors).
 //
 // Three things make a piece step aside (it is drawn at nothing until it may come back): a floating label of the hall
 // showing behind it; for a lamp, the camera standing within a meter of it; for a row's basket run, the camera hovering
@@ -199,6 +199,9 @@ export function addAisleKit(ctx) {
     }
   });
   put(far, 'DUCT_RACK_A', duct.A); put(far, 'DUCT_RACK_B', duct.B); put(far, 'DUCT_PLAIN', duct.plain);
+  // The brackets go wherever the duct goes: a phone, a low quality tier and a camera above the near set's ceiling draw
+  // no `near`, and without them the duct hangs 0.32 m over the cabinet roofs on nothing (34 triangles a bracket).
+  if (Math.abs(R.y - DRAWN.cabinetTop - DRAWN.ductDrop) < 1e-6) put(far, 'DUCT_BRACKET', duct.bracket);
   if (!phone) put(far, 'DUCT_JOINT', duct.joint);
 
   // ---------- the coolant units' lower doors ----------
@@ -213,7 +216,6 @@ export function addAisleKit(ctx) {
   // ---------- near views only ----------
   function addNear() {
     put(near, 'DUCT_OUTLET', duct.outlet);
-    if (Math.abs(R.y - DRAWN.cabinetTop - DRAWN.ductDrop) < 1e-6) put(near, 'DUCT_BRACKET', duct.bracket);
 
     // wire baskets: one run over each row's side of its aisle, hung on trapezes whose rods rise to the roof steel
     const B = plan.basket, baskets = [], trapezes = [];
