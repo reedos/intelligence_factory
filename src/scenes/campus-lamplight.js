@@ -38,6 +38,7 @@ export const LAMP_LIGHT = {
   reach: [3.4, 14, 46],        // how far a lamp's light carries: times its height, and no less or more than these, m
   strip: { perMeter: 30, reach: 19, gap: 6, long: 2 },   // lit strips: light at 1 m, reach, the gap two join across, shortest counted
   low: [0.45, 0.6],            // flat surfaces below the first height are the pools' (m); above the second they are lit here
+  most: 8,                     // no lamp gives more than this, however near: a white car or a hard hat right under one glowed like a lamp itself
   glint: 1.6,                  // the brightest a lamp's reflection gets, in the scene's light units: a car's gloss catches the
                                // strips, but a mirror-sharp one bloomed into a white ball
   floor: [0.3, 0.6],           // and nothing at all below the first: the bevelled edge of a painted line or a kerb is ground too (they
@@ -74,6 +75,7 @@ if ( uLampOn > 0.0 ) {
 		if ( lampD >= lampA.w ) continue;
 		float lampWin = 1.0 - pow4( lampD / lampA.w );
 		float lampFall = lampB.w > 0.0 ? lampB.w / max( lampD * lampD, 1.0 ) : - lampB.w / max( lampD, 3.0 );   // a lamp by the square, a long strip by the distance
+		lampFall /= 1.0 + lampFall / ${LAMP_LIGHT.most.toFixed(1)};
 		float lampDown = smoothstep( - 0.02, 0.3, lampTo.y / max( lampD, 1e-3 ) );                             // a fitting shines down
 		directLight.color = uLampTint * ( lampFall * lampWin * lampWin * lampDown * lampTake );
 		directLight.direction = ( viewMatrix * vec4( lampTo / max( lampD, 1e-3 ), 0.0 ) ).xyz;

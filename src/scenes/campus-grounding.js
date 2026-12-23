@@ -40,6 +40,7 @@ export const GROUNDING = {
   lift: 0.015,              // above the surface, m: with the polygon offset, clear of z-fighting and unseen at eye level
   climb: 0.5,               // a shadow steps up onto a surface this far above its caster's foot, m; higher hides it
   fade: [400, 700],         // all there within 400 m of the camera, gone by 700 m: the opening view is 790 m from the nearest
+  contactLeft: [0.04, 0.09, 0.17],  // what is left of the light under a body: sky before lamp and sun. An even grey turned pavers in a lamp's pool orange
   // contact shade: [how far inside the outline it reaches full strength, how far outside it ends, corner radius, strength]
   person: { half: [0.16, 0.2], inner: 0.16, outer: 0.26, peak: 0.62 },
   pole: { inner: 0.05, outer: 0.5, peak: 0.42 },
@@ -259,7 +260,7 @@ export function groundingShaders(vertexShader, fragmentShader) {
   };
 }
 // `uniforms`: another grounding material's, to draw the same shade with (the pass over the grass blades)
-function groundingMaterial(uniforms = { uFade: { value: new THREE.Vector2(...GROUNDING.fade) }, uSunShare: { value: new THREE.Vector3(.33, .49, .67) }, uContact: { value: new THREE.Vector3(.05, .06, .08) }, uMask: { value: null }, uMaskPx: { value: new THREE.Vector3() } }) {
+function groundingMaterial(uniforms = { uFade: { value: new THREE.Vector2(...GROUNDING.fade) }, uSunShare: { value: new THREE.Vector3(.33, .49, .67) }, uContact: { value: new THREE.Vector3(...GROUNDING.contactLeft) }, uMask: { value: null }, uMaskPx: { value: new THREE.Vector3() } }) {
   const mat = new THREE.ShadowMaterial({ depthWrite: false, fog: false, toneMapped: false });
   // multiply: the frame keeps (1 - shade) of what is already there, channel by channel
   Object.assign(mat, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
