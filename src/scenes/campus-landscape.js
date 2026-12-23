@@ -8,16 +8,18 @@ import { campusTreeAtlas, TREE_ATLAS } from './campus-tree-atlas.js';
 // ---------- trees ----------
 // Every tree of the campus (the garden groups, the woodland round the fence, the far clusters and the belt) is one
 // system that picks each tree's level of detail by its distance from the camera, not from the middle of the campus:
-//   near  (to about 120 m)  the leafy tree of campus-blender-trees.js: trunk, limbs, twigs and leaf cards
-//   mid   (to about 420 m)  the same tree with a seventh of the cards, larger, on its trunk and main limbs
-//   far   (beyond)          a trunk and a few crown lobes, under 200 triangles
+//   near  (to about 120 m)   the leafy tree of campus-blender-trees.js: trunk, limbs, twigs and about 1,800 leaf cards
+//   mid   (to about 1.6 km)  the same tree with a sixth of the cards, larger, on its trunk and main limbs
+//   far   (beyond)           a trunk, a crown core and a ring of lobes, under 200 triangles
 // The three are cut from one skeleton and one leaf cloud (tools/blender/build-campus-trees.py), so a tree keeps its
-// outline as it changes level. Render tiers 2 and up, phones, and a page whose leafy file did not load draw the
-// catalog's ball-crowned tree (TREE0-2) in place of both leafy levels, as before 12/22/2026.
+// outline as it changes level. Render tiers 2 and up, phones, and a page whose leafy file did not load keep the trees
+// they had before 12/22/2026: the catalog's ball-crowned tree (TREE0-2) within 600 m of the compound's center, and the
+// far tree beyond, where one trunk and one ball stood. The one change there: a tree outside that circle that the
+// camera comes within TREE_LOD.catalog of is drawn as the catalog tree too.
 // One InstancedMesh per level, species and shadow group; a tree sits in exactly one of them, and the first `count`
 // matrices of each are the ones drawn. They are packed again when the camera has moved TREE_LOD.step metres or the
 // tier changes; a tree changes level only past a margin, so one standing on a boundary does not flicker.
-export const TREE_LOD = { near: 120, mid: 1000, margin: .08, step: 6 };
+export const TREE_LOD = { near: 120, mid: 1600, catalog: 420, margin: .08, step: 6 };
 const systems = new WeakMap();
 // the whole tree leans with the wind above 2.5 m; `leaves` also stirs each leaf card a few centimetres
 const windHook = (time, leaves) => shader => {
@@ -166,21 +168,22 @@ export function campusTrees(scene, quality = {}) {
       system.pack(null);
       return system;
     },
-    // camera position, or null for "far from everything" (before the first frame)
+    // eye: the camera's position, or null for "far from everything" (before the first frame)
     pack(eye) {
-      const { near, mid, margin } = TREE_LOD, levels = fine ? ['near', 'mid', 'far'] : ['cat', 'cat', 'far'];
+      const { near, mid, catalog, margin } = TREE_LOD, levels = fine ? ['near', 'mid', 'far'] : ['cat', 'cat', 'far'];
       for (const set of sets) { set.count = 0; set.box.makeEmpty(); set.reach = 0; }
       const bySet = new Map(sets.map(set => [`${set.level}|${set.variant}|${set.group}`, set]));
       for (const tree of trees) {
-        if (eye) {
-          const d = Math.hypot(tree.x - eye.x, tree.y - eye.y, tree.z - eye.z);
-          // out a band past the boundary plus the margin, in a band inside the boundary less the margin
-          let band = tree.band;
-          while (band < 2 && d > (band ? mid : near) * (1 + margin)) band++;
-          while (band > 0 && d < (band === 2 ? mid : near) * (1 - margin)) band--;
-          tree.band = band;
-        }
-        const set = bySet.get(`${levels[tree.band]}|${tree.variant}|${tree.group}`);
+        // where the far level starts for this tree: the leafy tiers by the camera alone; otherwise the compound's own
+        // trees are never far, as before
+        const farAt = fine ? mid : tree.group === 0 ? 1e12 : catalog;
+        const d = eye ? Math.hypot(tree.x - eye.x, tree.y - eye.y, tree.z - eye.z) : 1e9;
+        // out a band past the boundary plus the margin, in a band inside the boundary less the margin
+        let band = tree.band;
+        while (band < 2 && d > (band ? farAt : near) * (1 + margin)) band++;
+        while (band > 0 && d < (band === 2 ? farAt : near) * (1 - margin)) band--;
+        tree.band = band;
+        const set = bySet.get(`${levels[band]}|${tree.variant}|${tree.group}`);
         set.matrix.array.set(tree.matrix.elements, set.count * 16);
         set.color?.array.set(tree.tint, set.count * 3);
         set.box.expandByPoint(_p.set(tree.x, tree.y, tree.z)); set.reach = Math.max(set.reach, tree.scale);

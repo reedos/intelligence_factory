@@ -19,11 +19,11 @@ beforeAll(async()=>{
  const assets=new Map();
  // the cold aisle's own files (hall-aisle-kit.js, hall-rack-fibers.js) are read once they exist
  const optional=['hall-aisle','hall-racks'].filter(name=>existsSync(new URL(`../../public/models/${name}.glb`,import.meta.url)));
- for(const name of ['campus-architecture','campus-catalog','site-construction','hall-finish','campus-transformer','people-hall','people-site',...optional]){
+ for(const name of ['campus-architecture','campus-catalog','site-construction','hall-finish','campus-transformer','people-hall','people-site','campus-trees-near','campus-trees-far',...optional]){
   const b=readFileSync(new URL(`../../public/models/${name}.glb`,import.meta.url));
   assets.set(name,await gltfLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),''));
  }
- vi.spyOn(GLTFLoader.prototype,'loadAsync').mockImplementation(async url=>assets.get(url.includes('campus-architecture')?'campus-architecture':url.includes('site-construction')?'site-construction':url.includes('hall-finish')?'hall-finish':url.includes('hall-aisle')?'hall-aisle':url.includes('hall-racks')?'hall-racks':url.includes('campus-transformer')?'campus-transformer':url.includes('people-hall')?'people-hall':url.includes('people-site')?'people-site':'campus-catalog'));
+ vi.spyOn(GLTFLoader.prototype,'loadAsync').mockImplementation(async url=>assets.get(url.includes('campus-architecture')?'campus-architecture':url.includes('site-construction')?'site-construction':url.includes('hall-finish')?'hall-finish':url.includes('hall-aisle')?'hall-aisle':url.includes('hall-racks')?'hall-racks':url.includes('campus-transformer')?'campus-transformer':url.includes('people-hall')?'people-hall':url.includes('people-site')?'people-site':url.includes('campus-trees-near')?'campus-trees-near':url.includes('campus-trees-far')?'campus-trees-far':'campus-catalog'));
  await campus.preload();built=campus.build(opts);await hall.preload();builtHall=hall.build(opts);
 },20000);
 afterAll(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
