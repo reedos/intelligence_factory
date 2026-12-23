@@ -107,7 +107,7 @@ describe('the campus ground (campus-ground.js)', () => {
     expect(R.cap).toBeLessThan(0.17); expect(R.cap).toBeGreaterThan(G.GROUND.meadow.y);
     // drawn only for a low camera: the opening view and every view from the air pay nothing for it
     const camera = new THREE.PerspectiveCamera();
-    const drawn = (y: number) => { camera.position.set(0, y, 0); scene.onBeforeRender(null as any, scene, camera, null as any); return b.visible; };
+    const drawn = (y: number) => { camera.position.set(0, y, 0); (scene.onBeforeRender as any)(null, scene, camera); return b.visible; };
     expect(b.visible).toBe(false);
     expect([1.7, R.high - 0.1, R.high, 60, 900].map(drawn)).toEqual([true, true, false, false, false]);
     expect(TIERS.map((t: any) => { g.setRenderTier(t); return drawn(1.7); })).toEqual(TIERS.map((_: any, i: number) => i < 2));
@@ -131,7 +131,7 @@ describe('the campus ground (campus-ground.js)', () => {
   it('keeps whatever a scene already did before each render', () => {
     const scene = new THREE.Scene(); let calls = 0; scene.onBeforeRender = () => { calls++; };
     G.campusGround(scene, { terrainMap: new THREE.Texture() });
-    scene.onBeforeRender(null as any, scene, new THREE.PerspectiveCamera(), null as any);
+    (scene.onBeforeRender as any)(null, scene, new THREE.PerspectiveCamera());
     expect(calls).toBe(1);
   });
   it('is on the campus: the terrain, the meadow, and the lawns and mounds through the Builder', () => {

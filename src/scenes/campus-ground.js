@@ -324,9 +324,10 @@ export function grassBlades(scene, { terrainMap, picture }) {
   holder.add(mesh);
   let asked = true;
   const before = scene.onBeforeRender;
-  scene.onBeforeRender = function (renderer, s, camera, target) {
-    before.call(this, renderer, s, camera, target);
-    mesh.visible = asked && !!camera.isPerspectiveCamera && camera.position.y < R.high;
+  scene.onBeforeRender = function (...args) {
+    before.apply(this, args);
+    const camera = args[2];
+    mesh.visible = asked && !!camera?.isPerspectiveCamera && camera.position.y < R.high;
   };
   scene.add(holder);
   return { mesh, setRenderTier(tier) { asked = !!(tier?.ao && tier?.msaa); } };
