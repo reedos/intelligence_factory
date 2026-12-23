@@ -132,16 +132,20 @@ export function campusHorizon(scene, { reach, mobile = false, sun = CAMPUS_KEY_L
   hills.name = 'Illustrative distant ridgeline'; hills.userData.horizon = plan; scene.add(hills);
   // Past the last ridge the ground runs on to its square edge (campus.js: 9 km across, half of it is `ground`). A
   // camera high enough to see over the ridges saw that far corner, fogged dark, as a sliver or a wedge standing on
-  // the pale hills: the phone's opening view is one. A flat sheet in the sky's own paint lies over it, so beyond the
-  // last ridge the land is lost in the same haze the sky has below the horizon. It stays inside the ground's
-  // square (a wider thing would change what the stage counts as the level's width) and is marked as a decal on the
-  // ground, so the camera's clearance map leaves it out as it does the ground.
+  // the pale hills: the phone's opening view is one. A sheet in the sky's own paint lies over it, so beyond the
+  // last ridge the land is lost in the same haze the sky has below the horizon. Painted by view direction, it looks
+  // the same whatever its shape, so the shape is chosen for the depth test alone: it starts 20 m up, inside the last
+  // ridge's back slope, and rises 3 m in 100 outward. That keeps it well clear of the ground under it at any
+  // distance with no polygon offset (an offset pulled the sheet through the ridges in front of it when it was seen
+  // edge on), and below the sight line over the lowest crest from anywhere on the campus. It stays inside the
+  // ground's square (a wider thing would change what the stage counts as the level's width) and is marked as a
+  // decal, so the camera's clearance map leaves it out as it does the ground.
   if (sky?.userData.paint) {
     const far = plan.ridges[plan.ridges.length - 1], r0 = radius + far.crest + far.wander + 30, N = 96, at = [], faces = [];
     let cover = 0;
     for (let i = 0; i <= N; i++) {
       const a = i / N * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), r1 = Math.max(r0, ground / Math.max(Math.abs(x), Math.abs(z)));
-      at.push(x * r0, 3, z * r0, x * r1, 3, z * r1); cover = Math.max(cover, r1 - r0);
+      at.push(x * r0, 20, z * r0, x * r1, 20 + .03 * (r1 - r0), z * r1); cover = Math.max(cover, r1 - r0);
       if (i < N) faces.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
     }
     if (cover > 1) {
@@ -259,12 +263,11 @@ export function campusSkyDome({ top = '#081a3b', mid = '#254675', horizon = '#9b
   // caller leaves it alone under reduced motion, and the sky holds still
   m.userData.drift = t => { mat.uniforms.time.value = t; };
   // The same paint for a surface that should be lost in the sky (campusHorizon lays one over the far ground): the
-  // same shader and the same uniform values, read by the direction from the camera to the surface. It wins the
-  // depth test against the ground it lies just above at any distance (polygon offset).
+  // same shader and the same uniform values, read by the direction from the camera to the surface.
   m.userData.paint = () => new THREE.ShaderMaterial({
     side: THREE.DoubleSide, fog: false, defines: { ...mat.defines }, uniforms: Object.fromEntries(Object.entries(mat.uniforms)),
     vertexShader: 'varying vec3 vDir; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vDir = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: mat.fragmentShader, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -32,
+    fragmentShader: mat.fragmentShader,
   });
   return m;
 }

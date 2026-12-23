@@ -257,9 +257,16 @@ describe('the far ground beyond the last ridge is lost in the haze of the sky', 
       expect(veil.geometry.index.count / 3).toBe(192);
       const far = plan.ridges[plan.ridges.length - 1]; let near = Infinity, reachX = 0, reachZ = 0;
       for (let i = 0; i < p.count; i++) {
-        expect(p.getY(i)).toBe(3);                                  // clear of the ground plane at y 0 and of the roads on it
-        near = Math.min(near, Math.hypot(p.getX(i), p.getZ(i))); reachX = Math.max(reachX, Math.abs(p.getX(i))); reachZ = Math.max(reachZ, Math.abs(p.getZ(i)));
+        const r = Math.hypot(p.getX(i), p.getZ(i)), y = p.getY(i);
+        // well clear of the ground plane at y 0 at any distance: 20 m at its inner edge, more farther out
+        expect(y).toBeGreaterThanOrEqual(20); expect(y).toBeLessThan(90);
+        // and below the sight line over the lowest crest of the last ridge from the middle of the campus, so from
+        // the ground it is always behind the ridges
+        expect(y / r).toBeLessThan(far.low * plan.k / (plan.radius + far.crest + far.wander) * .8);
+        near = Math.min(near, r); reachX = Math.max(reachX, Math.abs(p.getX(i))); reachZ = Math.max(reachZ, Math.abs(p.getZ(i)));
       }
+      // its inner edge is inside the last ridge's back slope even where that ridge is lowest and its crest nearest
+      expect(20).toBeLessThan(far.low * plan.k * (far.back - (far.crest + far.wander + 30)) / (far.back - (far.crest - far.wander)));
       // it starts behind the farthest crest (never in front of a ridge) and inside that ridge's back slope
       expect(near).toBeGreaterThan(plan.radius + far.crest + far.wander);
       expect(near).toBeLessThan(plan.radius + far.back);
@@ -275,8 +282,9 @@ describe('the far ground beyond the last ridge is lost in the haze of the sky', 
       expect(!!m.defines.SKY_LITE).toBe(mobile);
       expect(m.vertexShader).toContain('w.xyz - cameraPosition');
       expect(m.fog).toBe(false); expect(m.depthWrite).toBe(true); expect(m.side).toBe(THREE.DoubleSide);
-      // it wins the depth test against the ground just under it at any distance
-      expect(m.polygonOffset).toBe(true); expect(m.polygonOffsetUnits).toBeLessThan(0);
+      // no polygon offset: seen edge on, an offset pulled the sheet through the ridges in front of it (a pale line
+      // along the foot of the hills from a camera 3 m up, 12/22/2026). Its height does the work.
+      expect(m.polygonOffset).toBe(false);
       // a decal on the ground: the clearance map and the provenance pass leave it out, and it casts no shadow
       expect(veil.userData.printed).toBe(true); expect(veil.castShadow).toBe(false);
       expect(m.isMeshStandardMaterial).toBeFalsy();
