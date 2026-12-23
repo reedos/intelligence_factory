@@ -822,7 +822,7 @@ export function build({ quality, model }) {
   // ---------- parking, gatehouse, gate, lights, people, trees ----------
   // Parking pavement/entry curb are part of the connected road union.
   // Stall lines are paint: 2 cm proud, as the road markings are. (They stood 6 cm high and read as planks from eye level.)
-  for (let x = -76; x <= 76; x += 3.2) for (const z of [150, 160, 180, 190]) N.slab(0.12, 0.02, 4.6, MAT.paint, x, 0.27, sZ(z));
+  for (let x = -76; x <= 76; x += 3.2) for (const z of [150, 160, 180, 190]) N.slab(0.12, 0.02, 4.6, MAT.paint, x, 0.28, sZ(z));   // as the road markings lie (campus-roads.js): 3 cm over the paving, which depth can tell apart from the air
   // No separate full-length lot curb crossing its entrance.
   // Parked cars. On a desktop they are the catalog's car, the one that drives the site roads, with its headlamps off,
   // in a handful of muted paints, nosed in or backed in and not quite square in their stalls: from eye level the lot is
