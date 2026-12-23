@@ -1543,6 +1543,12 @@ export function build({ quality, model }) {
   // below the light rails so no diffuser sits in the line of sight (the back-row unit faced the wall).
   const cduHero = cduMx.find(c => c.z === rowZs.at(-1));
   const cduSpot = { pos: [cduHero.x, 2.75, cduHero.z], view: { pos: [cduHero.x - 3.4, 3.1, cduHero.z + 4.6], target: [cduHero.x + .2, 1.35, cduHero.z] } };
+  // The racks: from the floor of the last cold aisle at standing eye height, looking along row 6's fronts past the
+  // pinned rack. Until 12/23/2026 the view stood 3.5 m up and 7 m out, and the stage lifted it to 5.2 m to see the pin
+  // over the hung trays, so it looked down on the roofs. From here the line to the pin runs between the cabinet roofs
+  // and the fiber duct, clear with the aisle's near pieces shown or hidden, so desktop and phone get the same place.
+  // The aim sits 0.22 m under the camera: the orbit's limit (stage.js) would lift a camera that looked up.
+  const racksSpot = { pos: [front[18].x, 2.6, rowZs[5]], view: { pos: [front[18].x + 5.5, 1.7, rowZs[5] + 2.9], target: [front[18].x - .5, 1.48, rowZs[5] + .6] } };
   // The switch faces are true size: a lid label is 19 x 9.5 mm and a cage number 3.2 mm tall. These two part views
   // stand close (about 0.35 m on a desktop, 0.26 m on a phone, whose view is narrower), looking down ~38 degrees so
   // both the printed lids and the numbers on the face above each cage read; the stage lets the orbit come this close
@@ -1613,7 +1619,7 @@ export function build({ quality, model }) {
       [dc ? 'sst' : 'ups']: { pos: [heroUps, 2.7, heroBlk.z], view: { pos: [heroUps + 1.2, 4.4, heroBlk.z + 6.2], target: [heroUps, 1.0, heroBlk.front - .4] } },
       batt: { pos: [heroBatt, 2.4, heroBlk.z], view: { pos: [heroBatt + 1.4, 4.2, heroBlk.z + 5.8], target: [heroBatt, 1.0, heroBlk.front - .4] } },
       busway: { pos: [0, 3.9, -8.0], view: { pos: [-6, 7, 8], target: [2, 3.2, -8] } },
-      racks: { pos: [front[18].x, 2.6, rowZs[5]], view: { pos: [front[18].x + 1.6, 3.5, 12], target: [front[18].x, 1.25, rowZs[5]] } },
+      racks: racksSpot,
       containment: { pos: [rowX0 + 2.5, 1.7, -9.7], view: { pos: [rowX0 - 4.4, 2.5, -7.2], target: [rowX0 + 2.5, 1.3, -9.7] } },   // through the pod's end doors, down the contained aisle
       [air ? 'inrow' : 'cdu']: cduSpot,
       fwater: { pos: [4, 6.8, -16.4], view: { pos: [2, 7, -6], target: [4, 5.8, -16.4] } },
@@ -1644,13 +1650,15 @@ export function build({ quality, model }) {
       dp: { pos: [front[6].x, 2.6, rowZs[5]], view: { pos: [front[10].x, 9, rowZs[5] + 10], target: [front[12].x, 2, rowZs[3]] } },
       // on that rack's own fiber riser, between its roof and the runway (rackDrop). Until 12/03/2026 the pin stood over the
       // row's centerline, on a busway tap-off box beside the voltage lettering.
-      uplinks: { pos: (() => { const k = rackMx.filter(k => k.z === -4.6)[10], h = model.accel.id === 'h100', fs = h ? -k.f : k.f; return [k.x + .255, 3.4, k.z + fs * ((h ? .55 : .70) + RDZ)]; })(), view: { pos: [-1.2, 2.9, -7.0], target: [4.5, 3.2, -4.9] } },
+      // The camera stands 3.9 m up where the row carries a fiber duct (every generation but DGX H100): from 2.9 m, which
+      // the orbit's limit made 3.39 m, row 3's duct crossed the lower third of the frame over the rack roofs (12/23/2026).
+      uplinks: { pos: (() => { const k = rackMx.filter(k => k.z === -4.6)[10], h = model.accel.id === 'h100', fs = h ? -k.f : k.f; return [k.x + .255, 3.4, k.z + fs * ((h ? .55 : .70) + RDZ)]; })(), view: { pos: [-1.2, model.accel.id === 'h100' ? 2.9 : 3.9, -7.0], target: [4.5, 3.2, -4.9] } },
       leaf: leafSpot,
       spine: { pos: [rowX0 + 4, 2.7, 10.5], view: { pos: [rowX0 + 5, 5, 18], target: [rowX0 + 5, 1.2, 10.5] } },
       runways: { pos: [rowX1 + 0.45, 4.7, 4], view: { pos: [rowX1 - 6, 8, 12], target: [rowX1, 4, 2] } },
       optics: opticsSpot,
       ...cpoHot,
-      racks: { pos: [front[18].x, 2.6, rowZs[5]], view: { pos: [front[18].x + 1.6, 3.5, 12], target: [front[18].x, 1.25, rowZs[5]] } },
+      racks: racksSpot,
     },
     // bloom stays a small bump over the family default (0.5) for mood; threshold stays near the family
     // default (1.0) rather than dropping, so ceiling fixtures and the shared dataFlow/heatFlow markers
