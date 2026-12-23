@@ -6,6 +6,11 @@ Branch `vf/light`, cut from `3a4654f`: `adca81e` (the build), `ae71dcf` (round 3
 the overlays' strength at eye level, and the status lights' materials. No new light, no new triangle, no new file to
 download, no new package.
 
+**Checked and repaired on 12/23/2026** by a second session: four more commits (`1547a0f` the tile's tone and the
+pools, `e5571e8` key and edge light, `106e0df` the overlays' toning in the data hall only, `627c8af` the mirror's far
+tiles). Section 9 says what was wrong, what changed and what is left. Sections 1 to 8 are the first build's notes,
+corrected where a value changed (marked "12/23"); the numbers in section 2 are the first build's.
+
 ## 1. What was built
 
 ### 1.1 The relight (`src/scenes/hall.js`, `LIGHT`)
@@ -15,9 +20,9 @@ The same eight lights. Values before and after:
 | Light | Before | After | Note |
 |---|---|---|---|
 | Hemisphere | 0.67 | 1.2 | |
-| Key (the only shadow caster) | 1.65 at (-40, 60, 45) | 2.0 at (-28, 55, 60) | shadow frustum's west edge -48 to -56, `shadow.radius` 3 |
+| Key (the only shadow caster) | 1.65 at (-40, 60, 45) | 1.8 at (-28, 55, 60) | shadow frustum's west edge -48 to -56, `shadow.radius` 3. 2.0 in the first build; 1.8 since 12/23 (section 9) |
 | Fill | 0.48 | 0.48 | tried 0.75, put back (section 3) |
-| Edge | 0.5 | 0.5 | |
+| Edge | 0.5 | 0.32 | 0.5 in the first build; 0.32 since 12/23 (section 9) |
 | Rear fixture, data hall | 3.2 | 16 | |
 | Rear fixture, power room | 3.5 | 14 | |
 | Aisle light rail 1 and 2 | 2.2 at y 6.475, over the rail | 26 at y 3.52 (`AISLE_KIT.fitting.y`), over the strip lamps' whole run | names, parent and count unchanged |
@@ -45,7 +50,8 @@ lamps show their light only through the floor's map.
 ### 1.2 The tiles (`src/scenes/hall-floor.js`, new)
 
 `hallFloor()` returns the slab's material: three's standard material with a patch (`patchFloorShader`). East of
-x = -12: a pale neutral grey (`0x86888a`, roughness 0.2, no metal), 600 mm tiles in world space, a 5 mm joint at 42 %
+x = -12: a neutral gray (`0x626467` since 12/23, with the pools twice as strong; the first build's was the paler
+`0x86888a`, section 9; roughness 0.2, no metal), 600 mm tiles in world space, a 5 mm joint at 42 %
 of the tone, each tile its own step of tone (4 %), of roughness (0.035) and of level (0.003 rad). A joint thinner
 than a pixel is drawn by the share of the pixel it covers, and tiles smaller than two pixels lose their step, so the
 far floor does not shimmer. West of the partition the slab keeps its old values (`0x343e49`, 0.3, 0.2).
@@ -87,9 +93,9 @@ Two things, because the mirror exists only on desktop tier 0:
   texture.
 - `tileMirror()` takes the mirror `fx.js` makes and replaces its fragment shader only (the header of `fx.js` asks
   scenes not to edit it, so the change lives in `hall-floor.js`): on the tiles it reflects by the angle (6 %
-  straight down to 50 % at a glancing one) instead of 16 % everywhere, each tile shows the picture a hair shifted,
-  a joint shows none. West of the partition it is as it was. It throws if the mirror's shader no longer has what it
-  needs.
+  straight down to 50 % at a glancing one) instead of 16 % everywhere, each tile shows the picture a hair shifted
+  (since 12/23 by no more than a twelfth of the tile's depth on screen, section 9), a joint shows none. West of the
+  partition it is as it was. It throws if the mirror's shader no longer has what it needs.
 - The mirror no longer draws the layers' own graphics (route lines, pulses, the power glow, the data layer's label
   sprites). On a polished floor they were colored smears (`VF/before/gb300-data-row6.png` shows one). The hardware
   is still reflected. This also takes those draws out of the mirror pass. The stage draws the mirror through
@@ -97,7 +103,8 @@ Two things, because the mirror exists only on desktop tier 0:
 
 ### 1.5 Overlays at eye level (`hall.js`, end of `build()`)
 
-One watcher on `viewWatch`. Inside the footprint and below 2.5 m: the power glow's `uBoost` at 40 %, every pulse's
+One watcher on `viewWatch`. Inside the data hall (east of the partition since 12/23; the first build took the whole
+footprint, so the power room's glow was toned too) and below 2.5 m: the power glow's `uBoost` at 40 %, every pulse's
 `gain` at 50 %, the route dashes at 50 % opacity and 60 % width, their halo at 30 % and 60 %. Back to full by 2.9 m,
 and within 1.5 m of the walls' line, so neither climbing nor walking in steps. Outside and above: untouched. No path,
 count, id or place changes. The power glow's strength also belongs to the render tier (`setTier`), so the watcher
@@ -115,7 +122,7 @@ lights happen to be lit.
 material, so the lights of one color are one mesh. Checked: nothing in `hall.js` or `stage.js` writes to one of these
 materials after it is made (`cutTop`, `tap`, `stageMats` are only handed to builders and an instanced mesh).
 
-## 2. Numbers
+## 2. Numbers (the first build's; section 9 has the numbers after the check)
 
 Read off my own pictures (1580 x 866 view) with a throwaway script: Rec. 709 luma of the 8-bit picture, patches as
 fractions of the frame. GB300, power layer, unless said.
@@ -199,6 +206,7 @@ before minifying.
 7. In `row6` there is a ladder of short dark bars on the open floor at about x -6 to -2, z 7. They are the key's
    shadow of something overhead with rungs: they are in the picture without the mirror and without my stand-in
    lamps. I did not trace which object casts them. On the old dark floor a shadow there would not have shown.
+   (12/23: traced, section 9. They are the busway's tap-off boxes.)
 8. The plan's test baseline says 79 files and 1,939 tests. My run of `adca81e`, before my test file existed, counted
    1,940 tests in 79 files.
 9. The switch-face close-ups (`leaf`, `optics`) show a printed model name on the switch's face. It is there at
@@ -271,3 +279,137 @@ gate's retry in my run).
 One line that is not a page error: a single `net::ERR_NO_BUFFER_SPACE` on one resource during a round-2 part-view
 shot, on a machine running several browsers at once. The picture was complete and it did not come back in any
 later load.
+
+## 9. The check and the repairs (12/23/2026)
+
+A second session checked the build: its own pictures at every shared camera (GB300 in power, data and heat; GB200,
+Rubin and H100; the phone profile for all four generations; four part views), twelve cameras off the shared path
+taken on this branch and on the server of `3a4654f`, a ring of cameras 9 m up around the rows (eight directions
+over the H100 hall, three over GB300), the gates, the counts and the rules. Four things were changed, each in its own commit.
+
+### 9.1 What was wrong, and what was done
+
+1. **The pale tile washed out the overview** (`1547a0f`). From the opening view the floor read 141 of 255. The Unreal
+   overview's floor reads about 50 to 115, so ours was lighter than anything in the reference. The layers' additive
+   overlays lost their contrast on it: the power glow at a row's foot, seen from straight above, read 71 in red minus
+   blue at `3a4654f` and 37 on the pale tile; the heat layer's supply-water lines on the open floor were much
+   fainter; on the phone the hall read as a near-white slab. The tile is `0x626467` now (the Unreal tile is
+   `#4d4f51`) and the pools are twice as strong (`poolGain` 2.2), so the aisles keep their light and the open floor
+   steps back. The same glow now reads 47.
+2. **Glare** (`e5571e8`). The relight moved the key to the south, and a camera that looks back toward it sees its
+   highlight on every polished pipe and glossy roof. From `high` over the DGX H100 rows (the builder shot that view
+   for GB300 only) 0.321 % of the frame was over 245, against 0.055 % before. The edge light's glint on the white
+   cabinet roofs, seen from the front-left over the H100 rows, had grown 25 times (0.029 % to 0.766 %). The key is
+   1.8 now and the edge 0.32. That eases both and removes neither (9.3).
+3. **The overlays were toned in the power room too** (`106e0df`). The watcher measured from the building's west
+   wall, so at eye level in the power room the power glow fell to 40 % on a slab that did not change. It measures
+   from the partition now.
+4. **The mirror broke far tiles into blocks** (`627c8af`). Each tile shows the mirror's picture shifted by a fixed
+   0.75 % of the screen. A tile far down an aisle is a few pixels deep, so the shift was several tiles' worth and the
+   floor showed stepped blocks along every bright edge it mirrored: plain in a contained hot aisle, along the power
+   glow's reflection. The shift is now held to a twelfth of the tile's depth on screen. Near tiles are as they were.
+
+Also: the test's title no longer says "pale", and one more comment has the American spelling.
+
+### 9.2 Numbers after the check
+
+Same method as section 2, my own pictures in `VF/after/L/check/` (the builder's state, shot by me the same way, is in
+`check/builder-state/`). No stand-in lamps in any of them: every picture is the committed state alone (the first
+build's pictures in `VF/after/L/` have lamps drawn in by its picture tool, as its section 5 says).
+
+| Measure | Before (`VF/before`) | First build | After the check | Target |
+|---|---|---|---|---|
+| `open` frame mean, GB300 | 44.7 | 62.6 | 56.6 | at least 60 (plan); see below |
+| `open`, the lit part alone (pixels over 30): mean / median | 87.1 / 74 | 113.2 / 122 | 105.6 / 97 | Unreal overview: 105.5 / 98 |
+| `open` floor patch | 42 | 141 | 100 | Unreal overview's floor: about 50 to 115 |
+| `hero` aisle floor patch | 34 | 130 | 109 | at least 90; Unreal about 125 |
+| `row6` floor patch | 36 | 138 | 108 | |
+| Power room region in `open` | 70.5 | 83.3 | 80.6 | as readable as it is |
+| `hero` rack front, left / right | 24.9 / 18.4 | 45.6 / 37.7 | 44.8 / 37.0 | |
+| `rack`, 99th percentile | 175 | 215 | 214 | under 235 |
+| `high`, share of the frame over 245, GB300 | 0.010 % | 0.005 % | 0.007 % | |
+| `high`, share over 245, H100 | 0.055 % | 0.321 % | 0.262 % | no worse than before: not met (9.3) |
+| Power glow at a row's foot from straight above (red minus blue) | 71 | 37 | 47 | |
+| `open` frame mean, GB200 / Rubin / H100 | 44.6 / 45.0 / 46.2 | 62.5 / 62.8 / 62.8 | 56.5 / 56.9 / 57.4 | |
+| `hero` floor patch, GB200 / Rubin / H100 | 34 / 33 / 38 | 130 / 129 / 129 | 109 / 109 / 110 | at least 90 |
+| `open` frame mean, data / heat layer | 62.6 / 45.3 | 77.4 / 63.0 | 72.1 / 57.1 | |
+| Phone `open` frame mean, GB300 / H100 | 46.1 / 46.6 | 60.0 / 59.4 | 55.0 / 54.7 | |
+| Phone `open` floor patch | 56 | 160 | 116 | |
+| Phone `hero` floor patch | 40 | 133 | 114 | |
+| `hero` floor patch on desktop tier 2 (no mirror) | | | 117 | |
+
+**The opening frame's mean is under the plan's 60, on purpose.** That target compares our frame with Unreal's 77.9,
+but 55 % of our opening frame is the dark stage around the building (pixels under 30) and 26 % of the Unreal
+overview's is. Measured over the lit part alone, the first build was brighter than the reference (mean 113, median
+122, against 105.5 and 98) and the frame after the check matches it (105.6 and 97). Reaching 60 over the whole
+frame means a floor near 140, which is what washed the overlays out. If the director wants 60 all the same, it is
+one line, `FLOOR.color` in `hall-floor.js`. Tried at run time: `0x707275` gives a frame of 58.3 with the open floor
+at 118, the `hero` floor at 124 and the glow at 40; the first build's `0x86888a` gave 62.6, 141, 130 and 37.
+
+Counts (`count.mjs desktop,phone gb300,h100 power opening,aisle`, run on `106e0df`; the commit after it changes one
+fragment shader and nothing that is counted): the same as the first build's table in section 2, row for row. Desktop
+GB300 opening 798 draw calls (984 before) and 12,174,657 triangles a frame (12,572,305); aisle 580 (635); H100 724
+(788) and 527 (568); phone GB300 303 (342) and 200 (201); phone H100 272 (275) and 177 (178). Triangles built: two
+fewer on every form. The package's share (no new triangle, fewer draw calls) is met.
+
+### 9.3 What is left
+
+1. **Glare moved; it did not go.** Eight cameras in a ring around (0, 0.8, -1), each 9 m up and 12.9 m out. The
+   share of the frame over 245 from three of them, behind the rows looking forward (0, 9, -13.9) / back-right
+   (9.1, 9, -10.1) / front-left (-9.1, 9, 8.1): GB300 0.007 / 1.569 / 0.020 % before and 0.842 / 0.537 / 0.011 % now;
+   H100 0.012 / 1.395 / 0.029 % before and 0.366 / 0.656 / 0.115 % now. The worst direction is better than it was (a
+   third to a half of the blown pixels) and one that was clean, from behind the rows looking toward the key, now has
+   a white haze over the cabinet roofs on its right-hand side. It is the key's mirror image on glossy level
+   surfaces: any direction of the key puts it somewhere. The old direction was tried again and stripes every cold
+   aisle's floor with the trays' shadows; directions between the two were no better. What would remove it is rougher
+   roofs and pipes (`MAT.pipeSteel` is metal 1 at roughness 0.40), which is not this package's to change.
+2. **H100 from `high`** is the same thing: 0.262 % over 245 against 0.055 % before, a harder glint on the pipes
+   that cross the frame. Before, the same pipes had a broad soft sheen.
+3. **The row of small shadows on the front floor** (section 4, item 7) is cast by the busway's tap-off boxes (`Blender
+   hall finish TAPOFF`, at y 3, z 10.2 to 10.3), found by tracing rays from the floor toward the key against the
+   shadow casters. They are real shadows of real parts; on the darker tile they read as soft bars. Left as they are.
+4. **The floor changes tone in a straight line at the partition's opening** (x = -12, z -4 to 6): tiles on one side,
+   the power room's dark slab on the other, nothing standing on the line. A threshold strip the wall's thickness
+   would make it read as meant. It needs either geometry (not in this package's share) or one more band in the
+   floor's shader.
+5. **On the phone the hall's floor reads 116** from the opening view (the phone's picture is brighter than the
+   desktop's throughout: 56 against 42 before), and the glow at the hall rows' feet is fainter than it was on the
+   dark slab. A darker tile for phones alone was tried at run time (`0x545659`: floor 100) and made little
+   difference to the glow, so the phone keeps the desktop's tile.
+6. **The plan's 60 for the opening frame** is not met (9.2).
+7. Still true from sections 4 and 5: the floor shows the lamps' line and pools with no lamp overhead until package
+   K's lamps are merged; the equipment is lit as flat as it was (the shade is on the floor); `tools/look-diff.mjs`
+   needs a new baseline; the power room reads about 10 of 255 brighter than before (the hemisphere is one light for
+   both rooms).
+
+### 9.4 What the first build's notes got wrong
+
+- "Outside and above: untouched" (1.5) was not true of the power room at eye level. Fixed.
+- The glare check was made on GB300 and from the shared cameras. The H100 hall from `high`, and a camera behind
+  the rows or front-left of them, was not looked at.
+- Section 2's "worst of all 41 pictures, pixels over 250" is right for those pictures and says nothing of the
+  directions above.
+
+What held up: the type check and the unit tests; no page errors; `blenderCoverage.unconverted` empty on four
+generations, desktop and phone; the eight lights with their names, parents and counts; the flows' paths, the
+hotspots and the power draws, which give the same digest on this branch and on `3a4654f` (GB300 and H100); the
+counts, to the triangle; the flights and views gates red in the same places at `3a4654f` (9.5); the glare in the
+rack uplinks' view being the one that was there.
+
+### 9.5 Gates after the check
+
+| Gate | On | Result |
+|---|---|---|
+| `npm run typecheck` | `627c8af` | pass |
+| `npx vitest run` | `627c8af` | pass: `Test Files  80 passed (80)`, `Tests  1953 passed (1953)`. One run before it, with three other sessions' gates on the same PC, timed out one tray test at 30 s (`tray-front-fill.test.ts`, gb200); that file passes alone and the suite passed whole on the next run |
+| Page errors | `627c8af` | none in 68 pictures and 8 probe loads: GB300 in three layers, GB200, Rubin, H100, all four on the phone profile, four part views, 15 cameras off the shared path |
+| `blenderCoverage.unconverted` | `627c8af` | `[]` on all four generations, desktop and phone |
+| Lights | `627c8af` | 8 on every load: 1 hemisphere, 3 directional, 4 area lights, all four children of the scene, `Aisle light rail 1` and `2` among them; `actualAreaLights` 4; the rails' group reaches y 7.31 and glows |
+| `ONLY_SCENE=2 node tools/flows.mjs` | `106e0df` | pass: `hall 9705 0 0 0`, `15 scenarios; 0 flow defects`, `no page errors` |
+| `ONLY_SCENE=2 ACCEL=<gen> node tools/coplanar.mjs` | `106e0df` | exit 0; 2 overlap groups on GB300, GB200 and Rubin, 8 on H100; the same groups at `3a4654f` (GB300 and H100 run there) |
+| `ONLY=hall node tools/flights.mjs` | `106e0df` | red, exit 1: `hall: 29 flights, 15 through geometry`; at `3a4654f` the same line and the same 15 flights by name |
+| `node tools/views.mjs desktop all` | `627c8af` | red, exit 1: 8 stops not clear, two in the hall (the H100 fan wall in power and heat) and six in level 4; the H100 scenario at `3a4654f` shows the same three |
+| `tools/look-diff.mjs`, `tools/perf.mjs` | | not run (the first fails by design after a relight; the second is the director's) |
+
+`627c8af` changes the mirror's fragment shader only, so the gates that read geometry and routes (flows, coplanar,
+flights) and the counts were not run again after it.
