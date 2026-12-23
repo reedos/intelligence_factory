@@ -32,6 +32,7 @@
 //   7. Lists where the glow map has a lit green LED on a compute tray, a switch tray or a DGX server, and writes the list
 //      to src/scenes/hall-rack-front-leds.js: hall.js sets its few blinking LEDs on those, so each blinks an LED the
 //      picture really shows.
+//   8. Draws each light in the glow map about 2 mm larger all round, with a soft edge (ledgrow=0 leaves them as they stand).
 // The layout numbers come from the site's own modules (nvl72-layout.js, dgx-h100-layout.js, hall-rack-face.js); bump
 // VERSION in src/scenes/hall-rack-fronts.js after a rebake so browsers fetch the new pictures.
 import { chromium } from 'playwright';
@@ -63,6 +64,9 @@ function plan(gen) {
       w: FACE_H100.w, y0: FACE_H100.bottom, y1: FACE_H100.top, front: DGX_RACK.cabinet.D / 2, tone: 'site',
       seats: [{ what: 'the pulled server', shift: dgxUnitY(donor) - dgxUnitY(pulled), y0: dgxUnitY(pulled), y1: dgxUnitY(pulled) + DGX_RACK.SU }],
       bands: DGX_RACK.units.map(u => ({ y0: dgxUnitY(u), y1: dgxUnitY(u) + DGX_RACK.SU })),   // a blinking LED may sit on any server
+      // the management switch's leads run past the rail into the cabinet's side, where the picture's black ground left
+      // one hanging as a loose end: they are kept as far as the rail's outer edge
+      keepCords: [{ x0: -FACE_H100.w / 2, x1: 0.357 * FACE_H100.w, y0: dgxUnitY(donor) + DGX_RACK.SU, y1: dgxUnitY(donor) + DGX_RACK.SU + 0.1 }],
     };
   }
   // both pulled trays take the tray one row below: the same kind, seated
@@ -98,7 +102,7 @@ async function bakeInPage(o) {
   // --- what is drawn ---
   const cabling = /Optical patch cable jacket|MPO APC connector boot|Cable manager steel|Hook-and-loop cable strap/i;
   const never = /Studio|contact shadow|Power draw|pulled \(the tray level/i;
-  const mgmtLead = /Management patch lead \(RJ45/;              // rack-mgmt.js: the leads' jackets and their plugs' boots
+  const mgmtLead = o.dgx ? /Management patch lead/ : /Management patch lead \(RJ45/;   // rack-mgmt.js: the leads' jackets and their plugs' boots
   const label = q => { const m = Array.isArray(q.material) ? q.material[0] : q.material; let chain = ''; for (let a = q.parent; a; a = a.parent) chain += ' < ' + (a.name || ''); return `${q.name || '(unnamed)'} | ${m?.name || '(unnamed)'}${chain}`; };
   const box = new T.Box3(), size = new T.Vector3();
   const isBlinker = q => {
@@ -138,7 +142,7 @@ async function bakeInPage(o) {
   const leads = o.cords ? [] : drawn.filter(d => mgmtLead.test(label(d.q))).map(d => d.q);
   const showLeads = on => { for (const q of leads) q.visible = on; };
   showLeads(false);
-  if (leads.length) log.push(`left out  the management leads the hall draws itself (${leads.length} mesh${leads.length > 1 ? 'es' : ''}), kept from the switch to the brush strip`);
+  if (leads.length) log.push(`left out  the management leads (${leads.length} mesh${leads.length > 1 ? 'es' : ''}), kept ${o.dgx ? 'as far as the rail' : 'from the switch to the brush strip: the hall draws the rest itself'}`);
   if (o.list) {   // list=1: every material that lands in the frame, to check a new generation's names against the lists here
     const seen = new Map();
     for (const d of drawn) {
@@ -378,6 +382,22 @@ async function bakeInPage(o) {
       if (n >= 4) spots.push([+(((sx / n + 0.5) / PX - 0.5) * W).toFixed(4), +(Y1 - (sy / n + 0.5) / PY * (Y1 - Y0)).toFixed(4)]);
     }
   }
+  // Each light is drawn larger than it stands, with a soft edge: a real 1 to 2 mm indicator is brighter than any screen can
+  // show, and spreads in the eye and in a lens; at its true size, two to four texels, it was a spark lost two racks along
+  // the aisle. Done after the spots above are taken, so near neighbors are still counted apart. ledgrow=0 leaves it out.
+  if (o.ledGrow) {
+    const reach = [], big = new Float32Array(img.glow.length);
+    for (let j = -3; j <= 3; j++) for (let i = -5; i <= 5; i++) { const d = Math.hypot(i * tx, j * ty) * 1000, k = d < 1.2 ? 1 : d < 1.75 ? 0.5 : d < 2.3 ? 0.16 : 0; if (k) reach.push(i, j, k); }   // millimeters: a texel is twice as tall as it is wide
+    for (let y = 0; y < PY; y++) for (let x = 0; x < PX; x++) {
+      const at = (y * PX + x) * 3, r = img.glow[at], g = img.glow[at + 1], b = img.glow[at + 2];
+      if (r + g + b < 0.02) continue;
+      for (let n = 0; n < reach.length; n += 3) {
+        const ax = x + reach[n], ay = y + reach[n + 1], k = reach[n + 2]; if (ax < 0 || ay < 0 || ax >= PX || ay >= PY) continue;
+        const q = (ay * PX + ax) * 3; big[q] = Math.max(big[q], r * k); big[q + 1] = Math.max(big[q + 1], g * k); big[q + 2] = Math.max(big[q + 2], b * k);
+      }
+    }
+    for (let i = 0; i < PX * PY; i++) for (let c = 0; c < 3; c++) px.glow[i * 4 + c] = srgb(big[i * 3 + c]);
+  }
   log.push(`${spots.length} lit green LEDs on the ${o.bands.length} trays or servers a blinking LED may sit on`);
   const canvasOf = (data, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(data, w, h), 0, 0); return c; };
   // halve in linear light for color and glow, plainly for the data maps
@@ -436,9 +456,9 @@ try {
     const ownCords = !!FIBER_SET[gen] && opt.cords !== 'all';
     const runs = opt.phonefibers === '1' ? [{ desktop: true, phone: false, fibers: false, cords: !ownCords }, { desktop: false, phone: true, fibers: true, cords: true }]
       : ownCords ? [{ desktop: true, phone: false, fibers: false, cords: false }, { desktop: false, phone: true, fibers: false, cords: true }]
-        : [{ desktop: true, phone: true, fibers: false, cords: true }];
+        : [{ desktop: true, phone: true, fibers: false, cords: gen !== 'h100' }];
     for (const run of runs) {
-      const { files, log, spots } = await page.evaluate(bakeInPage, { ...plan(gen), PX, PY, SS: 2, check: !!checkDir, list: opt.list === '1', emboss: opt.emboss !== '0', printLeds: opt.printleds !== '0', ...run });
+      const { files, log, spots } = await page.evaluate(bakeInPage, { ...plan(gen), PX, PY, SS: 2, check: !!checkDir, list: opt.list === '1', emboss: opt.emboss !== '0', printLeds: opt.printleds !== '0', dgx: gen === 'h100', ledGrow: opt.ledgrow !== '0', ...run });
       for (const line of log) console.log(gen, line);
       if (run.desktop) ledSpots[gen] = spots;
       for (const [name, url] of Object.entries(files)) {

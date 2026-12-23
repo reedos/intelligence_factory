@@ -20,7 +20,7 @@ import { TEX } from '../app/render-quality.js';
 import { RACK_FRONT_LEDS } from './hall-rack-front-leds.js';
 
 /** Bump after every rebake, so a browser holding the old pictures fetches the new ones. */
-export const RACK_FRONT_VERSION = 'f3';
+export const RACK_FRONT_VERSION = 'f4';
 export const RACK_FRONT_GENERATIONS = ['gb200', 'gb300', 'rubin', 'h100'];
 // [material slot, file ending, is it a color picture]
 export const RACK_FRONT_SETS = {
@@ -41,9 +41,10 @@ const url = (gen, ending) => `${import.meta.env?.BASE_URL || '/'}textures/hall/r
  *  level's width in texels. The large levels, which the aisle views read, keep 0.8: an LED stays a point there and
  *  shows no haze. The small ones keep less at each step: at 0.8 all the way down, every tray's LEDs ran together from
  *  the opening view and the fronts turned into green stripes (the sleds' light pipes) and bands (the power shelves),
- *  where the eye should find a dark front with a sprinkle of green. */
-export const RACK_FRONT_GLOW_KEEP = { 512: 0.8, 256: 0.8, 128: 0.7, 64: 0.55, 32: 0.4 };
-export const glowKeep = width => RACK_FRONT_GLOW_KEEP[width] ?? (width > 512 ? 0.8 : 0.3);
+ *  where the eye should find a dark front with a sprinkle of green. Lower again since the bake draws each light about
+ *  five times its true area (12/23/2026): a plain average of those is already near as bright as the old kept ones. */
+export const RACK_FRONT_GLOW_KEEP = { 512: 0.8, 256: 0.8, 128: 0.55, 64: 0.35, 32: 0.15 };
+export const glowKeep = width => RACK_FRONT_GLOW_KEEP[width] ?? (width > 512 ? 0.8 : 0.1);
 /** One smaller level of the glow map from the level above (RGBA bytes, w by h): each texel is the average of the four
  *  it covers, pulled toward the brightest of them. A status LED fills a few texels; averaged down the usual way it is
  *  gone two racks along the aisle and the fronts go dead from the opening view, where a real LED stays a point of
@@ -140,6 +141,6 @@ export function rackFrontMaps(accelId, quality) {
 export function rackFrontLedSpots(accelId) {
   return (RACK_FRONT_LEDS[accelId] || []).map(([x, y]) => ({ x, y }));
 }
-/** The blinking LED's edge, meters: enough to cover the baked LED under it (about 2 mm across on the trays, 6 mm on a
- *  DGX H100's ear), so that it goes dark when the cube does. Phones draw one to a rack and larger, to show at all. */
-export const rackFrontLedSize = (accelId, quality) => quality?.mobile ? 0.012 : accelId === 'h100' ? 0.007 : 0.0045;
+/** The blinking LED's edge, meters: enough to cover the baked LED under it (about 5 mm across with its soft edge on the
+ *  trays, 9 mm on a DGX H100's ear), so that it goes dark when the cube does. Phones draw one to a rack and larger, to show at all. */
+export const rackFrontLedSize = (accelId, quality) => quality?.mobile ? 0.012 : accelId === 'h100' ? 0.009 : 0.0055;

@@ -83,7 +83,7 @@ describe('the hall\'s rack fronts are baked from the rack level', () => {
         lit++; if (b > g || b > r && b > 0.8 * g) blue++;               // light blue is multimode fiber's, in the data layer only
         if (g > 150 && g > r) rows[(i / w) | 0] = 1;
       }
-      expect(lit, `${gen}: lit texels`).toBeGreaterThan(300); expect(lit / (w * h), `${gen}: the front stays dark`).toBeLessThan(0.002);
+      expect(lit, `${gen}: lit texels`).toBeGreaterThan(300); expect(lit / (w * h), `${gen}: the front stays dark`).toBeLessThan(0.008);
       expect(blue, `${gen}: blue or aqua lit texels`).toBe(0);
       // a lit green LED inside every compute tray's and every server's own band of the picture
       const bands: [number, number][] = gen === 'h100' ? G.DGX_RACK.units.map((u: number) => [G.dgxUnitY(u), G.dgxUnitY(u) + G.DGX_RACK.SU])
@@ -125,14 +125,14 @@ describe('the hall\'s rack fronts are baked from the rack level', () => {
     expect(Array.from(R.glowMipLevel(new Uint8ClampedArray(4 * 4 * 4), 4, 4).data.filter((_: number, i: number) => i % 4 !== 3))).toEqual(new Array(12).fill(0));
   });
   it('an LED stays a point in the levels the aisle reads and fades in the ones the opening view reads', () => {
-    // the schedule: 0.8 down to a 256-texel-wide level, then less at every step, never a plain average
+    // the schedule: 0.8 down to a 256-texel-wide level, then less at every step, nearly a plain average from 32 down
     const widths = [1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1], keeps: number[] = widths.map(width => R.glowKeep(width));
     expect(keeps.slice(0, 3)).toEqual([0.8, 0.8, 0.8]);
     for (let n = 1; n < keeps.length; n++) expect(keeps[n]).toBeLessThanOrEqual(keeps[n - 1]);
-    expect(keeps[5]).toBeLessThan(0.5); expect(Math.min(...keeps)).toBeGreaterThan(0.1);
-    // one sled's light pipe as the bake draws it (4 x 2 texels, about 2 mm square) on a strip of the full-size picture
+    expect(keeps[4]).toBeLessThan(0.5); expect(keeps[5]).toBeLessThan(0.3);
+    // one sled's light pipe as the bake draws it (10 x 5 texels, about 5 mm square) on a strip of the full-size picture
     const w = 1024, h = 64, px = new Uint8ClampedArray(w * h * 4);
-    for (let y = 20; y < 22; y++) for (let x = 100; x < 104; x++) px.set([92, 240, 154, 255], (y * w + x) * 4);
+    for (let y = 20; y < 25; y++) for (let x = 100; x < 110; x++) px.set([92, 240, 154, 255], (y * w + x) * 4);
     let level = { data: px, w, h }; const top: Record<number, number> = {};
     while (level.w > 16) {
       level = R.glowMipLevel(level.data, level.w, level.h);
@@ -152,9 +152,9 @@ describe('the hall\'s blinking status LEDs cover LEDs the baked front shows, pro
         const x = Math.floor((s.x / face.w + 0.5) * w), y = Math.floor((face.top - s.y) / (face.top - face.bottom) * h), k = (y * w + x) * 4;
         expect(data[k + 1], `${gen}: the glow map at ${s.x}, ${s.y} is lit`).toBeGreaterThan(120);
         expect(data[k + 1], `${gen}: and green`).toBeGreaterThan(Math.max(data[k], data[k + 2]));
-        // the blinking cube covers it: no lit texel of that LED lies outside the cube's square
+        // the blinking cube covers it: nothing but the faint rim of that LED's glow lies outside the cube's square
         const half = R.rackFrontLedSize(gen, {}) / 2, dx = Math.ceil(half / face.w * w), dy = Math.ceil(half / (face.top - face.bottom) * h);
-        for (const [ax, ay] of [[x - dx - 1, y], [x + dx + 1, y], [x, y - dy - 1], [x, y + dy + 1]]) expect(data[(ay * w + ax) * 4 + 1], `${gen}: the LED at ${s.x}, ${s.y} ends inside its cube`).toBeLessThan(60);
+        for (const [ax, ay] of [[x - dx - 1, y], [x + dx + 1, y], [x, y - dy - 1], [x, y + dy + 1]]) expect(data[(ay * w + ax) * 4 + 1], `${gen}: the LED at ${s.x}, ${s.y} ends inside its cube`).toBeLessThan(120);
       }
     }
   });
@@ -181,7 +181,7 @@ describe('the hall\'s blinking status LEDs cover LEDs the baked front shows, pro
     expect(R.rackFrontLedSpots('unknown')).toEqual([]);
   });
   // desktop: three a rack, the size of the LED each covers; phones: one on every other rack, larger so it still registers
-  for (const [name, scenario, mobile, size] of [['GB200 desktop', {}, false, 0.0045], ['DGX H100 desktop', { accel: 'h100', cooling: 'air' }, false, 0.007], ['GB200 phone', {}, true, 0.012]] as const) {
+  for (const [name, scenario, mobile, size] of [['GB200 desktop', {}, false, 0.0055], ['DGX H100 desktop', { accel: 'h100', cooling: 'air' }, false, 0.009], ['GB200 phone', {}, true, 0.012]] as const) {
     it(`${name}: every LED is one of those spots on its own rack, its back 1 mm in front of the face plane`, () => {
       const built = hall.build(opts(scenario, mobile)), model = opts(scenario).model, face = model.accel.id === 'h100' ? F.FACE_H100 : F.FACE;
       expect(R.rackFrontLedSize(model.accel.id, { mobile })).toBe(size);
