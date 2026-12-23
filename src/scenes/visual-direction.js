@@ -6,7 +6,9 @@ const PROFILES = Object.freeze({
   0: { look: { bloom: 0.72, threshold: 1.0, grain: 0.008, vignette: 0.2 } },
   // Raise midtone readability a little while keeping ceiling/light-strip bloom
   // below the point where neighboring rack rows merge into a bright surface.
-  2: { look: { exposure: 0.98, bloom: 0.42, threshold: 1.25, grain: 0.008, vignette: 0.2 } },
+  // Exposure 0.98 until the relight of 12/22/2026 (hall.js LIGHT): the bloom is taken before exposure, so the little
+  // more lifts the whole frame and leaves what blooms as it was.
+  2: { look: { exposure: 1.02, bloom: 0.42, threshold: 1.25, grain: 0.008, vignette: 0.2 } },
   // Lift black cabinet faces enough to show their edges in the studio setup.
   3: { look: { envIntensity: 0.55, exposure: 1.05, bloom: 0.42, threshold: 1.5, grain: 0.006, vignette: 0.2 },
     lights: { hemisphere: 0.85, directional: [2.5, 1.25] } },

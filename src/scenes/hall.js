@@ -143,11 +143,13 @@ export function build({ quality, model }) {
   // the warm ceiling fixtures remain the visible light sources, without burying services in black.
   // Relit 12/22/2026 with the same eight lights (LIGHT below). The fittings carry more: the rear fixtures five and four
   // times what they gave, the two aisle rails twelve times, hung at the strip lamps' height over the lamps' whole run.
-  // The hemisphere, the key and the fill went up as well (0.67, 1.65 and 0.48 before), since over half of the opening
-  // frame is the dark stage and the hall has to carry the frame's brightness. The key stops at 2.0: above that the
-  // polished pipes on the back wall bloom to white. What the hemisphere cannot know, that an aisle between two rows
-  // gets less of the room's light than open floor, the floor's own light map supplies (hall-floor.js).
-  const LIGHT = { hemisphere: 1.2, key: 2.0, fill: 0.75, edge: 0.5, rearHall: 16, rearRoom: 14, rail: 26, railGlow: 1.4 };
+  // The hemisphere and the key went up as well (0.67 and 1.65 before), since over half of the opening frame is the dark
+  // stage and the hall has to carry the frame's brightness. The key stops at 2.0: above that the polished pipes on the
+  // back wall bloom to white. The fill stays at 0.48: it stands low in the south-east, and more of it is a white glare
+  // on the containment's glazed roof for any camera that looks its way (the rack uplinks' view). What the hemisphere
+  // cannot know, that an aisle between two rows gets less of the room's light than open floor, the floor's own light
+  // map supplies (hall-floor.js).
+  const LIGHT = { hemisphere: 1.2, key: 2.0, fill: 0.48, edge: 0.5, rearHall: 16, rearRoom: 14, rail: 26 };
   scene.add(new THREE.HemisphereLight(0xaabed1, 0x20262b, LIGHT.hemisphere));
   const key = new THREE.DirectionalLight(0xe4edff, LIGHT.key);
   // The key comes in more across the rows and a little lower than it did (it stood at -40, 60, 45): a row's shadow now
@@ -1289,9 +1291,7 @@ export function build({ quality, model }) {
   // actual broad lights supply illumination rather than relying on bloom alone.
   const railBody=new THREE.MeshStandardMaterial({color:0x253440,roughness:.3,metalness:.72});
   const railTrim=new THREE.MeshStandardMaterial({color:0x8095a3,roughness:.26,metalness:.75});
-  // the diffuser's glow sits just past the bloom threshold so the rail reads as lit; phones bloom at half the frame's
-  // size, where the same glow spreads over the rows, so theirs is lower
-  const diffuser=new THREE.MeshStandardMaterial({color:0xe5f1ff,emissive:0xbad7ff,emissiveIntensity:LIGHT.railGlow,roughness:.36,metalness:.02});
+  const diffuser=new THREE.MeshStandardMaterial({color:0xe5f1ff,emissive:0xbad7ff,emissiveIntensity:1.2,roughness:.36,metalness:.02});
   const lightsBuilder=new Builder(),supportBuilder=new Builder();
   const frameX=[-10.1,22.3],frameZ=[-18.12,7.6],frameY=7.15,railY=6.55;
   const lightZs=[-6.4,.2],railStart=rowX0,railEnd=rowX1,railWidth=.22;
@@ -1423,8 +1423,11 @@ export function build({ quality, model }) {
 
   // The polished floor's reflection, a hair above the slab, desktop only: by the angle and tile by tile on the data
   // hall's tiles, even over the power room's slab as it was (hall-floor.js tileMirror)
+  // The floor's mirror, with the tiles (hall-floor.js tileMirror): on the tiles it reflects by the angle and not in a
+  // joint; the power room's side as before. It leaves out the layers' own graphics (the route lines, the pulses, the
+  // power glow, the data layer's labels), which a polished floor showed as coloured smears; the hardware stays.
   if (quality.reflections) scene.add(tileMirror(floorMirror(X1 - X0 - 1, Z1 - Z0 - 1, { x: (X0 + X1) / 2, y: 0.155, z: 0, res: 0.4, strength: 0.16, blur: 0.56, tint: '#9aaaba' }), { part: PART,
-    without: () => [built.flowRibbons?.root, built.powerGlow?.mesh, par, ...[flows, dataFlows, heatFlows].flat().map(f => f.group)] }));
+    without: () => [built.flowRibbons?.root, built.powerGlow?.mesh, ...par.children.filter(o => o.isSprite), ...[flows, dataFlows, heatFlows].flat().map(f => f.group)] }));
 
   // light fixtures over the aisles: standing figures for scale
   // Technicians at work in plain clothes, as in the Unreal build: two with a tablet in the power rooms, two at a rack's

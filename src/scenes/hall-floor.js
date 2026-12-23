@@ -36,7 +36,7 @@ export const FLOOR = Object.freeze({
   roughness: 0.2, metalness: 0,
   plain: { color: 0x343e49, roughness: 0.3, metalness: 0.2 },   // the power room's slab, as it was
   pool: [0.86, 0.93, 1.0],      // the lamps' light on the floor (linear, a cool white) ...
-  poolGain: 1.35,               // ... and its strength right under a lit fitting, as irradiance
+  poolGain: 1.1,                // ... and its strength right under a lit fitting, as irradiance
   dim: 0.3,                     // a dimmed fitting's share of a lit one's light
   beam: 4,                      // how tight a fitting throws its light down: (cos of the angle off straight down)^(2 * beam)
   lampGlow: 22.0,               // a lit fitting's brightness in the floor's polish
