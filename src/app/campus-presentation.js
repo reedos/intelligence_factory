@@ -19,7 +19,7 @@ extras.innerHTML = `<div class="campus-view-buttons" role="group" aria-label="Ca
     <button type="button" data-campus-view="arrival">Arrival</button>
   </div>
   <button type="button" id="campus-focus" aria-pressed="true" aria-describedby="campus-focus-note">Soft focus</button>
-  <span id="campus-focus-note" class="view-sr-only">Gentle depth of field; labels stay crisp.</span>
+  <span id="campus-focus-note" class="view-sr-only">Gentle depth of field from the air, none near the ground; labels stay crisp.</span>
   <button type="button" id="part-cycle" aria-pressed="false" title="Cycle through this level's parts in order. Each part holds for 8 seconds after the camera arrives.">▶ Auto cycle</button>`;
 document.getElementById('mm-view').append(extras);
 // Share, quality, Present and Hide details live in the one menu at the end of the top row (visualizer.html), at every
@@ -140,7 +140,8 @@ function sync() {
   focusButton.setAttribute('aria-pressed', String(info.enabled && info.available));
   extras.querySelector('#campus-focus-note').textContent = !info.available
     ? 'Soft focus is off at this rendering quality.'
-    : info.enabled ? 'Gentle depth of field; labels stay crisp.' : 'Full scene in focus.';
+    // true wherever the camera stands: the blur fades out as it comes down to the ground (soft-focus.js)
+    : info.enabled ? 'Gentle depth of field from the air, none near the ground; labels stay crisp.' : 'Full scene in focus.';
   focusButton.title = extras.querySelector('#campus-focus-note').textContent;
 }
 extras.querySelectorAll('[data-campus-view]').forEach(button => button.addEventListener('click', () => setCampusView(button.dataset.campusView)));
