@@ -2,7 +2,21 @@ import { THREE, canvasTex, mtx } from '../kit.js';
 
 // Scenic context and approximate light spill, not a lighting or civil-engineering model.
 // The light pools are one instanced draw rather than a light for every fixture.
-export function campusLightPools(scene, fixtures) {
+// From the air a pool is a warm glow added to the picture, as it has always been. Near the ground that glow painted
+// one flat warm tone over whatever lay under it: grass in a pool turned to straw with no green left, and a dark road
+// to wet sand. A lamp does not add a colour to the ground, it lights the ground's own colour. So for a camera near
+// the ground (desktop) most of the glow gives way to a second drawing of the same pools that multiplies what is
+// under them: lit grass stays green and keeps its dark roots, lit asphalt stays asphalt.
+export const LIGHT_POOLS = {
+  opacity: 0.4,              // the glow from the air (and on a phone, at every height)
+  air: [15, 70],             // camera heights (m): below the first the pools light the ground, above the second they glow
+  glowNearGround: 0.22,      // the share of the glow kept near the ground
+  gain: [3.6, 3.5, 3.1],     // times the pool picture's own warm colour and strength: about 3 times the light at the
+                             // middle of a pool, red more than blue
+};
+const smooth = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export function campusLightPools(scene, fixtures, { mobile = false } = {}) {
+  const P = LIGHT_POOLS;
   const tex = canvasTex(128, 128, (g, w, h) => {
     const fade = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
     fade.addColorStop(0, 'rgba(255,230,182,0.55)');
@@ -12,7 +26,7 @@ export function campusLightPools(scene, fixtures) {
   });
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true,
-    depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.4 });
+    depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: P.opacity });
   const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
   const mesh = new THREE.InstancedMesh(geo, mat, fixtures.length);
   mesh.name = 'Approximate warm spill from site fixtures';
@@ -22,6 +36,25 @@ export function campusLightPools(scene, fixtures) {
     o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
   });
   scene.add(mesh);
+  if (mobile) return { mesh, lit: null };
+  // the same pools, lighting what is under them: the picture times (1 + pool)
+  const gain = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, premultipliedAlpha: true,
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor,
+    blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+  gain.color.setRGB(...P.gain);
+  const lit = new THREE.InstancedMesh(geo, gain, fixtures.length);
+  lit.instanceMatrix = mesh.instanceMatrix;
+  lit.name = 'Warm light on the ground under site fixtures';
+  // in a holder, so the stage's depth passes (which hide and show the meshes themselves) never undo the choice below
+  const holder = new THREE.Group(); holder.name = 'Site fixture light near the ground'; holder.add(lit); holder.visible = false;
+  scene.add(holder);
+  mesh.onBeforeRender = (_renderer, _scene, camera) => {
+    const air = smooth(camera.position.y, P.air[0], P.air[1]);
+    mat.opacity = P.opacity * (P.glowNearGround + (1 - P.glowNearGround) * air);
+    gain.opacity = 1 - air;
+    holder.visible = air < 1;      // from the next frame: nothing is drawn for it from the air
+  };
+  return { mesh, lit };
 }
 
 // The key light's place (campus.js sets the shadow-casting "sun" there). The sky's glow and the ridges' warm side

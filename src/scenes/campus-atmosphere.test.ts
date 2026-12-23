@@ -300,6 +300,45 @@ describe('the far ground beyond the last ridge is lost in the haze of the sky', 
   });
 });
 
+describe('the pools of light under the site\u2019s lamps', () => {
+  const fixtures = [{ p: [0, 10, 0], w: 1.3 }, { p: [50, 10, 0], w: 1.3, spill: 34 }, { p: [0, 14, 80], w: 2, spill: 58, ground: 0.42 }];
+  const at = (mesh: any, y: number) => { const camera = new THREE.PerspectiveCamera(); camera.position.set(0, y, 0); mesh.onBeforeRender(null, null, camera); };
+  it('glow from the air as they always have, and on a phone at every height', async () => {
+    const { campusLightPools, LIGHT_POOLS } = await import('./campus-atmosphere.js');
+    const scene = new THREE.Scene(), { mesh, lit } = campusLightPools(scene, fixtures, { mobile: true });
+    expect(lit).toBeNull(); expect(scene.children).toEqual([mesh]);
+    expect(mesh.name).toBe('Approximate warm spill from site fixtures'); expect(mesh.count).toBe(3);
+    expect([mesh.material.blending, mesh.material.opacity, mesh.material.depthWrite]).toEqual([THREE.AdditiveBlending, 0.4, false]);
+    expect(LIGHT_POOLS.opacity).toBe(0.4);
+    // a desktop from the air: the same glow, and the second drawing is not drawn at all
+    const desk = new THREE.Scene(), pools = campusLightPools(desk, fixtures);
+    for (const y of [LIGHT_POOLS.air[1], 274, 900]) { at(pools.mesh, y); expect(pools.mesh.material.opacity).toBe(0.4); expect(pools.lit.parent.visible).toBe(false); expect(pools.lit.material.opacity).toBe(0); }
+    expect(LIGHT_POOLS.air[1]).toBeLessThan(100);
+  });
+  it('light the ground\u2019s own colour for a camera near the ground: lit grass stays green, lit asphalt stays asphalt', async () => {
+    const { campusLightPools, LIGHT_POOLS } = await import('./campus-atmosphere.js');
+    const scene = new THREE.Scene(), { mesh, lit } = campusLightPools(scene, fixtures), m = lit.material;
+    expect(lit.name).toBe('Warm light on the ground under site fixtures');
+    // the picture times (1 + pool): a multiply that only ever brightens, and writes no depth
+    expect([m.blending, m.blendSrc, m.blendDst, m.blendEquation]).toEqual([THREE.CustomBlending, THREE.DstColorFactor, THREE.OneFactor, THREE.AddEquation]);
+    expect([m.depthWrite, m.transparent, m.premultipliedAlpha, m.toneMapped]).toEqual([false, true, true, false]);
+    expect(m.color.r).toBeGreaterThan(m.color.b);                     // warm
+    // the same pools in the same places
+    expect(lit.instanceMatrix).toBe(mesh.instanceMatrix); expect(lit.geometry).toBe(mesh.geometry); expect(lit.count).toBe(mesh.count);
+    // at eye level most of the glow gives way to it
+    at(mesh, 1.7);
+    expect(mesh.material.opacity).toBeCloseTo(0.4 * LIGHT_POOLS.glowNearGround, 6); expect(m.opacity).toBe(1); expect(lit.parent.visible).toBe(true);
+    // and the two cross over smoothly between the two heights
+    at(mesh, (LIGHT_POOLS.air[0] + LIGHT_POOLS.air[1]) / 2);
+    expect(m.opacity).toBeCloseTo(0.5, 6); expect(mesh.material.opacity).toBeGreaterThan(0.4 * LIGHT_POOLS.glowNearGround); expect(mesh.material.opacity).toBeLessThan(0.4);
+    // the stage's depth passes hide and show the meshes themselves: the choice is on a holder they never touch
+    const { withHardwareDepth } = await import('../app/hardware-depth.js');
+    at(mesh, 274); expect(lit.parent.visible).toBe(false);
+    withHardwareDepth(scene, () => undefined);
+    expect(lit.parent.visible).toBe(false); expect(lit.visible).toBe(true); expect(mesh.visible).toBe(true);
+  });
+});
+
 describe('the campus builds its sky and horizon', () => {
   const cases = () => [
     ['default', compute(DEFAULT_SCENARIO)],
