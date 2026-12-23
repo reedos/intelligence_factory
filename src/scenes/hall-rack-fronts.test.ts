@@ -119,12 +119,27 @@ describe('the hall\'s rack fronts are baked from the rack level', () => {
     }
     expect([level.w, level.h]).toEqual([1, 1]);
     expect(lit).toHaveLength(4);
-    expect(lit[0]).toBeGreaterThan(240 * 0.8);                         // a plain average would leave 60
-    expect(lit[2]).toBeGreaterThan(240 * 0.5);                         // three levels down: 0.85 cubed
     for (let n = 1; n < lit.length; n++) expect(lit[n]).toBeLessThan(lit[n - 1]);   // and it never grows
+    expect(R.glowMipLevel(px, w, h, 0.8).data[(2 * 4 + 1) * 4 + 1]).toBe(204);    // keep 0.8: 60 + (240 - 60) * 0.8
     expect(R.glowMipLevel(px, w, h, 0).data[(2 * 4 + 1) * 4 + 1]).toBe(60);       // keep 0 is the plain average
     expect(Array.from(R.glowMipLevel(new Uint8ClampedArray(4 * 4 * 4), 4, 4).data.filter((_: number, i: number) => i % 4 !== 3))).toEqual(new Array(12).fill(0));
-    expect(R.RACK_FRONT_GLOW_KEEP).toBeGreaterThan(0.5); expect(R.RACK_FRONT_GLOW_KEEP).toBeLessThan(1);
+  });
+  it('an LED stays a point in the levels the aisle reads and fades in the ones the opening view reads', () => {
+    // the schedule: 0.8 down to a 256-texel-wide level, then less at every step, never a plain average
+    const widths = [1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1], keeps: number[] = widths.map(width => R.glowKeep(width));
+    expect(keeps.slice(0, 3)).toEqual([0.8, 0.8, 0.8]);
+    for (let n = 1; n < keeps.length; n++) expect(keeps[n]).toBeLessThanOrEqual(keeps[n - 1]);
+    expect(keeps[5]).toBeLessThan(0.5); expect(Math.min(...keeps)).toBeGreaterThan(0.1);
+    // one sled's light pipe as the bake draws it (4 x 2 texels, about 2 mm square) on a strip of the full-size picture
+    const w = 1024, h = 64, px = new Uint8ClampedArray(w * h * 4);
+    for (let y = 20; y < 22; y++) for (let x = 100; x < 104; x++) px.set([92, 240, 154, 255], (y * w + x) * 4);
+    let level = { data: px, w, h }; const top: Record<number, number> = {};
+    while (level.w > 16) {
+      level = R.glowMipLevel(level.data, level.w, level.h);
+      top[level.w] = 0; for (let i = 1; i < level.data.length; i += 4) top[level.w] = Math.max(top[level.w], level.data[i]);
+    }
+    expect(top[512]).toBe(240); expect(top[256]).toBeGreaterThan(240 * 0.8);       // the aisle: a point at nearly full value
+    expect(top[32]).toBeGreaterThan(240 * 0.15); expect(top[32]).toBeLessThan(240 * 0.4);   // the opening view: a sprinkle, where 0.8 all the way left 55 % on every texel of a tray and a plain average under 1 %
   });
 });
 

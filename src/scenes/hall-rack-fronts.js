@@ -35,15 +35,18 @@ const cache = new Map();   // "<gen>:<desktop|phone>" -> { textures: { slot: Tex
 const canLoad = () => typeof document !== 'undefined' && typeof document.createElementNS === 'function' && typeof Image !== 'undefined';
 const url = (gen, ending) => `${import.meta.env?.BASE_URL || '/'}textures/hall/rack-front-${gen}-${ending}?v=${RACK_FRONT_VERSION}`;
 
-/** How much of the brightest of its four texels each smaller level of the glow map keeps (0: a plain average).
- *  At 0.55 the opening view's fronts were still dead; at 0.8 each tray row shows its LED from there as the painted face's
- *  dot rows did, and the aisle views (which read the two largest levels) show no haze. */
-export const RACK_FRONT_GLOW_KEEP = 0.8;
+/** How much of the brightest of its four texels each smaller level of the glow map keeps (0: a plain average), by the
+ *  level's width in texels. The large levels, which the aisle views read, keep 0.8: an LED stays a point there and
+ *  shows no haze. The small ones keep less at each step: at 0.8 all the way down, every tray's LEDs ran together from
+ *  the opening view and the fronts turned into green stripes (the sleds' light pipes) and bands (the power shelves),
+ *  where the eye should find a dark front with a sprinkle of green. */
+export const RACK_FRONT_GLOW_KEEP = { 512: 0.8, 256: 0.8, 128: 0.7, 64: 0.55, 32: 0.4 };
+export const glowKeep = width => RACK_FRONT_GLOW_KEEP[width] ?? (width > 512 ? 0.8 : 0.3);
 /** One smaller level of the glow map from the level above (RGBA bytes, w by h): each texel is the average of the four
  *  it covers, pulled toward the brightest of them. A status LED fills a few texels; averaged down the usual way it is
  *  gone two racks along the aisle and the fronts go dead from the opening view, where a real LED stays a point of
  *  light far past the distance at which its housing can be made out. */
-export function glowMipLevel(from, w, h, keep = RACK_FRONT_GLOW_KEEP) {
+export function glowMipLevel(from, w, h, keep = glowKeep(Math.max(1, w >> 1))) {
   const nw = Math.max(1, w >> 1), nh = Math.max(1, h >> 1), to = new Uint8ClampedArray(nw * nh * 4);
   for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) {
     let r = 0, gr = 0, b = 0, top = -1, tr = 0, tg = 0, tb = 0, n = 0;
