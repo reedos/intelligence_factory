@@ -54,14 +54,16 @@ describe('the campus ground (campus-ground.js)', () => {
       expect(f, kind).toMatch(/float gDry = \(.*\) \* gAir;/);                   // the dry and green stretches
     }
   });
-  it('gives the meadow tufts between the standing blades and the clumps, and leaves the lawns and a phone without', () => {
+  it('gives the grass tufts between the standing blades and the clumps: a share of them on a lawn, none on a phone', () => {
     const frag = (kind: string, mobile = false) => compiled(G.groundMaterial(new THREE.MeshStandardMaterial(), { kind, mobile })).fragmentShader;
-    for (const kind of ['terrain', 'meadow']) {
-      expect(frag(kind), kind).toContain(`gCol *= 1.0 + (gC.r - 0.5) * ${G.GROUND.tuft.toFixed(4)};`);
+    for (const kind of ['terrain', 'meadow', 'lawn']) {
+      expect(frag(kind), kind).toContain(`gCol *= 1.0 + (gC.r - 0.5) * ${G.GROUND.tuft.toFixed(4)} * gTuft;`);
       expect(frag(kind), kind).toContain('gSlope += vec2(gC.a - 0.5, 0.5 - gC.b)');
-      expect((frag(kind).match(/texture2D\(uGrPatch/g) || []).length, kind).toBe(3);   // no lookup more than before
+      expect(frag(kind), kind).toContain(`float gTuft = mix(1.0, ${G.GROUND.lawnTuft.toFixed(4)}, gLawn);`);
+      expect((frag(kind).match(/texture2D\(uGrPatch/g) || []).length, kind).toBe(3);   // the meadow reads no more than it did for its bare spots
     }
-    expect(frag('lawn')).not.toContain('gC.'); expect(frag('meadow', true)).not.toContain('gC.');
+    expect(G.GROUND.lawnTuft).toBeLessThan(0.6);                                        // a lawn is mown
+    expect(frag('meadow', true)).not.toContain('gC.'); expect(frag('lawn', true)).not.toContain('gC.');
   });
   it('gives a phone the patches alone: two lookups, no blades, no relief, no bare spots', () => {
     const s = compiled(G.groundMaterial(new THREE.MeshStandardMaterial(), { kind: 'meadow', mobile: true }));

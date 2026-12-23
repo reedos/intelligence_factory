@@ -37,7 +37,7 @@ export const GROUND = {
   // Tufts, 5 to 40 cm: the tone and slope the smallest patch tile adds. Past the standing blades, and from a few
   // metres up, the blade tile has blurred to nothing and the clumps are metres wide; without this the grass between
   // read as a cloudy sheet.
-  tuft: 0.5, tuftRelief: 0.34,
+  tuft: 0.5, tuftRelief: 0.34, lawnTuft: 0.45,
   lift: 1.2,                     // light added where the blades show, for the dark between them (see growth())
   blades: [0.5, 0.34], relief: [0.5, 0.42, 0.3],     // blade tone, fine and coarse; slope from fine and coarse blades and from clumps
   lawnWild: 0.22,                // how much of the meadow's spread a lawn keeps
@@ -200,10 +200,13 @@ function growth(kind, mobile) {
       + (gA.ba - 0.5) * ${f(G.relief[2] * 2)} * gWild;`);
   lines.push(`
     gCol *= 1.0 + gDry * gWild * ${v3(G.dry)};`);
-  if (!mobile && !lawn) lines.push(`
+  // tufts: on a lawn, mown, a share of the meadow's
+  if (!mobile) lines.push(`
     vec4 gC = texture2D(uGrPatch, vec2(-gp.y, gp.x) / ${f(G.patch[2])} + vec2(0.61, 0.83));
-    gCol *= 1.0 + (gC.r - 0.5) * ${f(G.tuft)};
-    gSlope += vec2(gC.a - 0.5, 0.5 - gC.b) * ${f(G.tuftRelief * 2)};
+    float gTuft = mix(1.0, ${f(G.lawnTuft)}, gLawn);
+    gCol *= 1.0 + (gC.r - 0.5) * ${f(G.tuft)} * gTuft;
+    gSlope += vec2(gC.a - 0.5, 0.5 - gC.b) * ${f(G.tuftRelief * 2)} * gTuft;`);
+  if (!mobile && !lawn) lines.push(`
     float gBare = smoothstep(0.74, 0.82, gC.r) * smoothstep(0.03, 0.2, (gB.g - 0.5) * 0.5 + (gA.g - 0.5) * 1.4);
     gCol = mix(gCol, ${v3(G.soil)} * (0.6 + 0.8 * g1.r), gBare * 0.55);
     gSlope *= 1.0 - 0.5 * gBare;`);
