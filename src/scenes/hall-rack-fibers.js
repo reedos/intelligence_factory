@@ -125,9 +125,12 @@ export function addRackFibers(ctx) {
     blocks.frustumCulled = false; blocks.castShadow = blocks.receiveShadow = false;
     group.add(dressing(blocks));
   }
-  // ---- which racks carry strands: re-picked when the camera has moved or turned ----
+  // ---- which racks carry strands: re-picked when the camera has moved or turned, a few times a second at most (a
+  // camera in flight passes a rack in a frame or two), and written to the instances only when the choice has changed ----
   const at = new THREE.Vector3(Infinity, 0, 0), looked = new THREE.Vector3(), look = new THREE.Vector3(), order = racks.map((_, i) => i), dist = new Float32Array(racks.length);
-  let seen = false;
+  const placed = racks.map(place), carries = new Uint8Array(racks.length), carried = new Uint8Array(racks.length).fill(2);
+  const REPICK_MS = 120;
+  let seen = false, pickedAt = -Infinity;
   const watcher = strands[0], before = watcher.onBeforeRender;
   watcher.onBeforeRender = (renderer, s, camera, ...rest) => { if (camera.position.y >= 0.2 && !s.overrideMaterial) { camera.getWorldDirection(look); seen = true; } before(renderer, s, camera, ...rest); };
   const FRONT_Z = RACK_FRONT.face, EYE = 1.3;
@@ -140,19 +143,26 @@ export function addRackFibers(ctx) {
       dist[i] = hidden ? 1e6 + d : d;
     }
     order.sort((a, b) => dist[a] - dist[b]);
+    at.copy(p); looked.copy(look);
+    let same = true;
+    for (let rank = 0; rank < order.length; rank++) { const i = order[rank], c = rank < most && dist[i] < 1e6 ? 1 : 0; carries[i] = c; if (c !== carried[i]) same = false; }
+    if (same) return;
+    carried.set(carries);
     const n = strands.map(() => 0); let far = 0;
-    order.forEach((i, rank) => {
+    for (const i of order) {
       const v = variantOf(i);
-      if (rank < most && dist[i] < 1e6) strands[v].setMatrixAt(n[v]++, place(racks[i]));
-      else if (cards) { cards.setMatrixAt(far, place(racks[i])); cards.geometry.attributes.aTile.setX(far++, v); }
-    });
+      if (carries[i]) strands[v].setMatrixAt(n[v]++, placed[i]);
+      else if (cards) { cards.setMatrixAt(far, placed[i]); cards.geometry.attributes.aTile.setX(far++, v); }
+    }
     strands.forEach((m, v) => { m.count = n[v]; m.instanceMatrix.needsUpdate = true; });
     if (cards) { cards.count = far; cards.instanceMatrix.needsUpdate = true; cards.geometry.attributes.aTile.needsUpdate = true; }
-    at.copy(p); looked.copy(look);
   }
   viewWatch.push(v => {
     if (!near.visible || !v.p) return;
-    if (v.p.distanceToSquared(at) > 0.0625 || looked.dot(look) < 0.99) pick(v.p);
+    if (v.p.distanceToSquared(at) <= 0.0625 && looked.dot(look) >= 0.99) return;
+    const now = performance.now();
+    if (now - pickedAt < REPICK_MS) return;
+    pickedAt = now; pick(v.p);
   });
   scene.userData.rackFibers = { set: FIBER_SET[model.accel.id], perRack, most, variants: FIBER_VARIANTS, image: !!cards, representative: true };
 }
