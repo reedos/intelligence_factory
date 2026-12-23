@@ -11,7 +11,7 @@ import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people
 import { buildBreakout, multimodeTabKeys } from './hall-breakout.js';
 import { AISLE_KIT, coldAisles } from './hall-aisle-plan.js';
 import { preloadAisleKit, addAisleKit } from './hall-aisle-kit.js';
-import { preloadRackFronts, rackFrontMaps, rackFrontLedSpots } from './hall-rack-fronts.js';
+import { preloadRackFronts, rackFrontMaps, rackFrontLedSpots, rackFrontLedSize } from './hall-rack-fronts.js';
 import { preloadRackFibers, addRackFibers } from './hall-rack-fibers.js';
 // options: { model, quality } from the stage; the tests call preload() bare
 export const preload=options=>Promise.all([preloadCampusCatalog(),preloadSiteConstruction(),preloadHallFinish(),preloadPeople('hall'),preloadAisleKit(options),preloadRackFronts(options),preloadRackFibers(options)]);
@@ -1341,14 +1341,15 @@ export function build({ quality, model }) {
   // No light strip along the rack tops (Reed, 11/19/2026, carried from the Unreal build 12/04/2026): the cyan line read as a
   // band floating over each row; the roofs are plain, and the rack fronts' own status lights below stay.
 
-  // rack-front status LEDs, blinking at their own rate; modest count, fewer on phones. Each sits on one of the LEDs the
-  // rack level shows on that cabinet (rackFrontLedSpots: a tray's or a server's status LED), just proud of the face plane
-  // (rackD / 2 + .003 from the row's centerline), so it is the front's own LED that blinks and nothing hides it. The baked
-  // front's glow map lights the rest steady.
+  // rack-front status LEDs, blinking at their own rate; modest count, fewer on phones. Each covers one of the lit green
+  // LEDs the baked front shows (rackFrontLedSpots, found by the bake in its own glow map: a storage sled's light pipe, an
+  // NVLink tray's link LED, a server's power LED), just proud of the face plane (rackD / 2 + .003 from the row's
+  // centerline) and no larger than it takes to cover that LED, so it is the front's own LED that blinks. The glow map
+  // lights the rest steady.
   const perRackLed = quality.mobile ? 1 : 3;
-  const ledItems = [], ledSpots = rackFrontLedSpots(model.accel.id), ledSize = quality.mobile ? 0.012 : 0.007;
+  const ledItems = [], ledSpots = rackFrontLedSpots(model.accel.id), ledSize = rackFrontLedSize(model.accel.id, quality);
   rackMx.forEach((k, i) => {
-    if (quality.mobile && i % 2) return;
+    if ((quality.mobile && i % 2) || !ledSpots.length) return;
     for (let j = 0; j < perRackLed; j++) {
       const spot = ledSpots[(i * 7 + j * (ledSpots.length > 8 ? 11 : 1)) % ledSpots.length];
       ledItems.push({

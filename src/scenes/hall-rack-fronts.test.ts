@@ -1,9 +1,12 @@
 // The hall's baked rack fronts (hall-rack-fronts.js, tools/bake-hall-rack-fronts.mjs) and the status LEDs hall.js lays
-// over them. These read what is SHIPPED (the pictures in public/textures/hall) and what is BUILT (the hall's LED mesh)
-// and compare them with the rack level's records (nvl72-layout.js, dgx-h100-layout.js, hall-rack-face.js).
+// over them. These read what is SHIPPED (the pictures in public/textures/hall, the LED list the bake writes beside
+// them) and what is BUILT (the hall's LED mesh) and compare them with the rack level's records (nvl72-layout.js,
+// dgx-h100-layout.js, hall-rack-face.js).
 import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
 // @ts-expect-error test-only Node built-in
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+// @ts-expect-error test-only Node built-in
+import { inflateSync } from 'node:zlib';
 import * as THREE from 'three';
 import { compute, DEFAULT_SCENARIO } from '../model/engine';
 
@@ -29,25 +32,71 @@ function webpSize(file: string): [number, number] {
   return [d.readUIntLE(24, 3) + 1, d.readUIntLE(27, 3) + 1];   // VP8X: canvas size
 }
 
+/** A PNG file as the bake writes it (8 bits a channel, RGBA, not interlaced): its size and its texels. */
+function png(file: string): { w: number, h: number, data: Uint8Array } {
+  const d = readFileSync(new URL(`../../public/textures/hall/${file}`, import.meta.url));
+  expect(d.subarray(1, 4).toString('latin1') + d.subarray(12, 16).toString('latin1'), `${file} is a PNG`).toBe('PNGIHDR');
+  const w = d.readUInt32BE(16), h = d.readUInt32BE(20);
+  expect([d[24], d[25], d[28]], `${file}: 8-bit RGBA, not interlaced`).toEqual([8, 6, 0]);
+  const parts: any[] = [];
+  for (let at = 8; at < d.length;) { const n = d.readUInt32BE(at); if (d.subarray(at + 4, at + 8).toString('latin1') === 'IDAT') parts.push(d.subarray(at + 8, at + 8 + n)); at += n + 12; }
+  const packed = new Uint8Array(parts.reduce((n, part) => n + part.length, 0)); let end = 0; for (const part of parts) { packed.set(part, end); end += part.length; }
+  const raw: Uint8Array = inflateSync(packed), line = w * 4, data = new Uint8Array(line * h);
+  for (let y = 0; y < h; y++) {
+    const type = raw[y * (line + 1)], from = y * (line + 1) + 1, to = y * line;
+    for (let x = 0; x < line; x++) {
+      const a = x >= 4 ? data[to + x - 4] : 0, b = y ? data[to + x - line] : 0, c = x >= 4 && y ? data[to + x - line - 4] : 0;
+      const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
+      data[to + x] = raw[from + x] + (type === 1 ? a : type === 2 ? b : type === 3 ? (a + b) >> 1 : type === 4 ? (pa <= pb && pa <= pc ? a : pb <= pc ? b : c) : 0);
+    }
+  }
+  return { w, h, data };
+}
+const sizeOf = (file: string): [number, number] => { if (!file.endsWith('.png')) return webpSize(file); const d = readFileSync(new URL(`../../public/textures/hall/${file}`, import.meta.url)); return [d.readUInt32BE(16), d.readUInt32BE(20)]; };
+const bytes = (file: string): number => readFileSync(new URL(`../../public/textures/hall/${file}`, import.meta.url)).length;
+
 describe('the hall\'s rack fronts are baked from the rack level', () => {
   it('ships every picture the loader asks for, at the plan\'s sizes: 1024 x 2048 on desktop, 512 x 1024 on phones', () => {
+    expect(R.RACK_FRONT_SETS.desktop.map((e: any[]) => e[1])).toEqual(['color.webp', 'normal.webp', 'glow.png', 'orm.webp']);
+    expect(R.RACK_FRONT_SETS.phone.map((e: any[]) => e[1])).toEqual(['color-m.webp', 'glow-m.png']);
     for (const gen of R.RACK_FRONT_GENERATIONS) {
-      for (const map of ['color', 'normal', 'glow']) expect(webpSize(`rack-front-${gen}-${map}.webp`), `${gen} ${map}`).toEqual([1024, 2048]);
-      for (const map of ['orm', 'color-m', 'glow-m']) expect(webpSize(`rack-front-${gen}-${map}.webp`), `${gen} ${map}`).toEqual([512, 1024]);
+      for (const [, ending] of R.RACK_FRONT_SETS.desktop) expect(sizeOf(`rack-front-${gen}-${ending}`), `${gen} ${ending}`).toEqual(ending.startsWith('orm') ? [512, 1024] : [1024, 2048]);
+      for (const [, ending] of R.RACK_FRONT_SETS.phone) expect(sizeOf(`rack-front-${gen}-${ending}`), `${gen} ${ending}`).toEqual([512, 1024]);
     }
     expect(R.RACK_FRONT_GENERATIONS).toEqual(['gb200', 'gb300', 'rubin', 'h100']);
   });
   it('stays inside the download budget: about 1 MB for the generation on screen', () => {
     for (const gen of R.RACK_FRONT_GENERATIONS) {
-      const size = (maps: string[]) => maps.reduce((s, map) => s + readFileSync(new URL(`../../public/textures/hall/rack-front-${gen}-${map}.webp`, import.meta.url)).length, 0);
-      expect(size(['color', 'normal', 'glow', 'orm']), `${gen} desktop set`).toBeLessThan(1.05e6);
-      expect(size(['color-m', 'glow-m']), `${gen} phone pair`).toBeLessThan(0.2e6);
+      const size = (set: any[]) => set.reduce((s, [, ending]) => s + bytes(`rack-front-${gen}-${ending}`), 0);
+      expect(size(R.RACK_FRONT_SETS.desktop), `${gen} desktop set`).toBeLessThan(1.05e6);
+      expect(size(R.RACK_FRONT_SETS.phone), `${gen} phone pair`).toBeLessThan(0.2e6);
+    }
+  });
+  it('the glow maps light only what the hall keys: green and amber status LEDs, on every compute tray and server', () => {
+    for (const gen of R.RACK_FRONT_GENERATIONS) {
+      const { w, h, data } = png(`rack-front-${gen}-glow.png`), face = gen === 'h100' ? F.FACE_H100 : F.FACE;
+      const rowOf = (y: number) => Math.round((face.top - y) / (face.top - face.bottom) * h);
+      let lit = 0, blue = 0; const rows = new Uint8Array(h);
+      for (let i = 0; i < w * h; i++) {
+        const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+        if (r + g + b < 120) continue;
+        lit++; if (b > g || b > r && b > 0.8 * g) blue++;               // light blue is multimode fiber's, in the data layer only
+        if (g > 150 && g > r) rows[(i / w) | 0] = 1;
+      }
+      expect(lit, `${gen}: lit texels`).toBeGreaterThan(300); expect(lit / (w * h), `${gen}: the front stays dark`).toBeLessThan(0.002);
+      expect(blue, `${gen}: blue or aqua lit texels`).toBe(0);
+      // a lit green LED inside every compute tray's and every server's own band of the picture
+      const bands: [number, number][] = gen === 'h100' ? G.DGX_RACK.units.map((u: number) => [G.dgxUnitY(u), G.dgxUnitY(u) + G.DGX_RACK.SU])
+        : L.LAYOUT.flatMap((k: string, i: number) => k === 'compute' ? [[L.trayY(i, gen) - L.U / 2, L.trayY(i, gen) + L.U / 2]] : []);
+      expect(bands.length).toBe(gen === 'h100' ? 4 : 18);
+      bands.forEach(([y0, y1], n) => expect(rows.subarray(rowOf(y1), rowOf(y0)).some(v => v === 1), `${gen}: tray or server ${n} shows a lit green LED`).toBe(true));
     }
   });
   it('the bake takes its numbers from the layout modules and hides every printed mesh', () => {
     const src = readFileSync(new URL('../../tools/bake-hall-rack-fronts.mjs', import.meta.url), 'utf8');
     for (const from of ['../src/scenes/nvl72-layout.js', '../src/scenes/dgx-h100-layout.js', '../src/scenes/hall-rack-face.js']) expect(src).toContain(from);
     expect(src).toMatch(/userData\.printed/);                         // labels and the DGX H100 bezel's wordmark
+    expect(src).toContain('src/scenes/hall-rack-front-leds.js');       // and writes the LED list the hall blinks from
     expect(src).not.toMatch(/0\.04445|1\.4702|1\.0701/);              // no private copy of U or of the pulled rows
   });
   it('keeps the painted face until the pictures are in: a unit test and the native build get null, and no throw', async () => {
@@ -79,29 +128,48 @@ describe('the hall\'s rack fronts are baked from the rack level', () => {
   });
 });
 
-describe('the hall\'s blinking status LEDs sit on LEDs the rack level shows, proud of the face', () => {
-  it('NVL72: one spot per compute and NVLink tray, at the tray\'s height, inside the face', () => {
+describe('the hall\'s blinking status LEDs cover LEDs the baked front shows, proud of the face', () => {
+  it('every spot the bake lists is a lit green LED in the shipped glow map (the list and the pictures are one bake)', () => {
+    for (const gen of R.RACK_FRONT_GENERATIONS) {
+      const { w, h, data } = png(`rack-front-${gen}-glow.png`), face = gen === 'h100' ? F.FACE_H100 : F.FACE, spots = R.rackFrontLedSpots(gen);
+      expect(spots.length, `${gen}: spots`).toBeGreaterThan(3);
+      for (const s of spots) {
+        const x = Math.floor((s.x / face.w + 0.5) * w), y = Math.floor((face.top - s.y) / (face.top - face.bottom) * h), k = (y * w + x) * 4;
+        expect(data[k + 1], `${gen}: the glow map at ${s.x}, ${s.y} is lit`).toBeGreaterThan(120);
+        expect(data[k + 1], `${gen}: and green`).toBeGreaterThan(Math.max(data[k], data[k + 2]));
+        // the blinking cube covers it: no lit texel of that LED lies outside the cube's square
+        const half = R.rackFrontLedSize(gen, {}) / 2, dx = Math.ceil(half / face.w * w), dy = Math.ceil(half / (face.top - face.bottom) * h);
+        for (const [ax, ay] of [[x - dx - 1, y], [x + dx + 1, y], [x, y - dy - 1], [x, y + dy + 1]]) expect(data[(ay * w + ax) * 4 + 1], `${gen}: the LED at ${s.x}, ${s.y} ends inside its cube`).toBeLessThan(60);
+      }
+    }
+  });
+  it('NVL72: the spots are on the compute and NVLink trays, every one of them, inside the face', () => {
     for (const gen of ['gb200', 'gb300', 'rubin']) {
-      const spots = R.rackFrontLedSpots(gen), rows = L.LAYOUT.map((k: string, i: number) => [k, i]).filter(([k]: [string]) => k === 'compute' || k === 'switch');
-      expect(spots).toHaveLength(27);
-      spots.forEach((s: any, n: number) => {
-        expect(s.y).toBeCloseTo(L.trayY(rows[n][1], gen), 9);
+      const spots = R.rackFrontLedSpots(gen), rows: number[] = L.LAYOUT.flatMap((k: string, i: number) => k === 'compute' || k === 'switch' ? [i] : []);
+      expect(rows).toHaveLength(27);
+      const per = rows.map(() => 0);
+      for (const s of spots) {
+        const n = rows.findIndex(i => Math.abs(s.y - L.trayY(i, gen)) < L.U / 2);
+        expect(n, `${gen}: the spot at ${s.x}, ${s.y} is on a compute or NVLink tray`).toBeGreaterThanOrEqual(0); per[n]++;
         expect(Math.abs(s.x)).toBeLessThan(F.FACE.w / 2 - 0.02); expect(s.y).toBeGreaterThan(F.FACE.bottom); expect(s.y).toBeLessThan(F.FACE.top);
-      });
+      }
+      expect(Math.min(...per), `${gen}: a spot on every tray`).toBeGreaterThanOrEqual(1);
     }
   });
   it('DGX H100: each server\'s power LED on its right ear', () => {
     const spots = R.rackFrontLedSpots('h100');
     expect(spots).toHaveLength(G.DGX_RACK.servers);
     spots.forEach((s: any, k: number) => {
-      expect(s.x).toBe(G.DGX_RACK.controls.x); expect(s.y).toBeCloseTo(G.dgxServerY(k) + G.DGX_RACK.controls.dy[0], 9);
+      expect(Math.abs(s.x - G.DGX_RACK.controls.x)).toBeLessThan(0.001); expect(Math.abs(s.y - (G.dgxServerY(k) + G.DGX_RACK.controls.dy[0]))).toBeLessThan(0.001);
       expect(Math.abs(s.x)).toBeLessThan(F.FACE_H100.w / 2);
     });
+    expect(R.rackFrontLedSpots('unknown')).toEqual([]);
   });
-  // desktop: three a rack; phones: one on every other rack, larger so it still registers
-  for (const [name, scenario, mobile, size] of [['GB200 desktop', {}, false, 0.007], ['DGX H100 desktop', { accel: 'h100', cooling: 'air' }, false, 0.007], ['GB200 phone', {}, true, 0.012]] as const) {
+  // desktop: three a rack, the size of the LED each covers; phones: one on every other rack, larger so it still registers
+  for (const [name, scenario, mobile, size] of [['GB200 desktop', {}, false, 0.0045], ['DGX H100 desktop', { accel: 'h100', cooling: 'air' }, false, 0.007], ['GB200 phone', {}, true, 0.012]] as const) {
     it(`${name}: every LED is one of those spots on its own rack, its back 1 mm in front of the face plane`, () => {
       const built = hall.build(opts(scenario, mobile)), model = opts(scenario).model, face = model.accel.id === 'h100' ? F.FACE_H100 : F.FACE;
+      expect(R.rackFrontLedSize(model.accel.id, { mobile })).toBe(size);
       let leds: any = null; const faces: any[] = [];
       built.scene.updateMatrixWorld(true);
       built.scene.traverse((o: any) => {
@@ -119,7 +187,7 @@ describe('the hall\'s blinking status LEDs sit on LEDs the rack level shows, pro
         const rack = mobile ? i * 2 : Math.floor(i / 3);
         racks.getMatrixAt(rack, inv); inv.invert(); leds.getMatrixAt(i, m); p.setFromMatrixPosition(m).applyMatrix4(inv);
         const at = spots.findIndex((s: any) => Math.abs(s.x - p.x) < 1e-4 && Math.abs(s.y - p.y) < 1e-4);   // instance matrices are 32-bit
-        expect(at, `LED ${i} at ${p.x.toFixed(3)}, ${p.y.toFixed(3)} is on a rack-level LED`).toBeGreaterThanOrEqual(0);
+        expect(at, `LED ${i} at ${p.x.toFixed(3)}, ${p.y.toFixed(3)} is on an LED the baked front shows`).toBeGreaterThanOrEqual(0);
         seen.add(at);
         expect(p.z - size / 2 - faceZ, `LED ${i} back`).toBeGreaterThan(0.0005); expect(p.z + size / 2 - faceZ, `LED ${i} front`).toBeLessThan(size + 0.002);
       }

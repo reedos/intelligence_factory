@@ -3,26 +3,27 @@
 // with the pulled tray seated. One set of pictures per generation in public/textures/hall/:
 //   rack-front-<gen>-color.webp    base color with soft baked shading (ambient occlusion from the cabinet's own depth)
 //   rack-front-<gen>-normal.webp   the front's relief as a normal map (bezels, handles, grilles, cages)
-//   rack-front-<gen>-glow.webp     the status LEDs, lit steady (hall.js lays a few blinking ones over them)
+//   rack-front-<gen>-glow.png      the status LEDs, lit steady (hall.js lays a few blinking ones over them); PNG, since
+//                                  lossy WebP halves the color resolution and washed the few-texel LEDs pale
 //   rack-front-<gen>-orm.webp      roughness in G, metalness in B (three reads those channels), half size
-//   rack-front-<gen>-color-m.webp, -glow-m.webp   the phones' pair, half size
+//   rack-front-<gen>-color-m.webp, -glow-m.png   the phones' pair, half size
 // No labels, flows or patch fibers are in them, and no vendor's name or mark: the bake hides every printed mesh.
+// The bake also writes hall-rack-front-leds.js: where each glow map has a lit green LED a blinking one may sit on.
 //
 // hall.js spreads rackFrontMaps() over its face material. Until the pictures are in (a unit test, the native build, a
 // failed download) it returns null and the hall keeps the painted face (hall-rack-face.js); preloadRackFronts() is
 // awaited before the hall is built, so a visitor never sees one swap for the other.
 import * as THREE from 'three';
 import { TEX } from '../app/render-quality.js';
-import { LAYOUT, trayY } from './nvl72-layout.js';
-import { DGX_RACK, dgxServerY } from './dgx-h100-layout.js';
+import { RACK_FRONT_LEDS } from './hall-rack-front-leds.js';
 
 /** Bump after every rebake, so a browser holding the old pictures fetches the new ones. */
-export const RACK_FRONT_VERSION = 'f1';
+export const RACK_FRONT_VERSION = 'f2';
 export const RACK_FRONT_GENERATIONS = ['gb200', 'gb300', 'rubin', 'h100'];
-// [material slot, file suffix, is it a color picture]
-const SETS = {
-  desktop: [['map', 'color', true], ['normalMap', 'normal', false], ['emissiveMap', 'glow', true], ['roughnessMap', 'orm', false]],
-  phone: [['map', 'color-m', true], ['emissiveMap', 'glow-m', true]],
+// [material slot, file ending, is it a color picture]
+export const RACK_FRONT_SETS = {
+  desktop: [['map', 'color.webp', true], ['normalMap', 'normal.webp', false], ['emissiveMap', 'glow.png', true], ['roughnessMap', 'orm.webp', false]],
+  phone: [['map', 'color-m.webp', true], ['emissiveMap', 'glow-m.png', true]],
 };
 /** How bright the glow map's LEDs burn. A full LED texel then just clears the bloom threshold (1.25) up close and
  *  stays a point of color from the aisle; higher drew streaks down the row in the Unreal trial of this aisle. */
@@ -32,7 +33,7 @@ const RACK_FRONT_METAL = 0.55;
 const cache = new Map();   // "<gen>:<desktop|phone>" -> { textures: { slot: Texture }, ready: Promise<boolean>, ok: boolean }
 // a unit test stubs document with a 2D canvas only, and Node has no Image: neither can decode a picture
 const canLoad = () => typeof document !== 'undefined' && typeof document.createElementNS === 'function' && typeof Image !== 'undefined';
-const url = (gen, suffix) => `${import.meta.env?.BASE_URL || '/'}textures/hall/rack-front-${gen}-${suffix}.webp?v=${RACK_FRONT_VERSION}`;
+const url = (gen, ending) => `${import.meta.env?.BASE_URL || '/'}textures/hall/rack-front-${gen}-${ending}?v=${RACK_FRONT_VERSION}`;
 
 /** How much of the brightest of its four texels each smaller level of the glow map keeps (0: a plain average).
  *  At 0.55 the opening view's fronts were still dead; at 0.8 each tray row shows its LED from there as the painted face's
@@ -78,7 +79,7 @@ function entry(gen, phone) {
   const key = `${gen}:${phone ? 'phone' : 'desktop'}`;
   if (cache.has(key)) return cache.get(key);
   const e = { textures: {}, ok: false, ready: null };
-  const loads = SETS[phone ? 'phone' : 'desktop'].map(([slot, suffix, color]) => new Promise(resolve => {
+  const loads = RACK_FRONT_SETS[phone ? 'phone' : 'desktop'].map(([slot, ending, color]) => new Promise(resolve => {
     const t = new THREE.Texture();
     t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
@@ -86,7 +87,7 @@ function entry(gen, phone) {
     t.anisotropy = phone ? TEX.anisotropy : Math.max(8, TEX.anisotropy);
     e.textures[slot] = t;
     try {
-      new THREE.ImageLoader().load(url(gen, suffix), image => {
+      new THREE.ImageLoader().load(url(gen, ending), image => {
         t.image = image;
         if (slot === 'emissiveMap') { const levels = glowMipmaps(image); if (levels) { t.mipmaps = levels; t.generateMipmaps = false; } }
         t.needsUpdate = true; resolve(true);
@@ -122,10 +123,13 @@ export function rackFrontMaps(accelId, quality) {
   };
 }
 
-/** Where the rack level shows a status LED on the cabinet's front, in the face's own frame (x right, y up, meters):
- *  the compute and switch trays' LED at the right of each tray (rack.js build, x 0.222 at the row's height), or the
- *  DGX H100 servers' power/status LED on the right ear (DGX_RACK.controls). hall.js blinks a few of them. */
+/** Where the baked front shows a lit green status LED that may blink, in the face's own frame (x right of the
+ *  cabinet's centerline, y above the floor, meters): the storage sleds' light pipes on a compute tray, the link LEDs
+ *  on an NVLink switch tray, the power LED on a DGX H100 server's right ear. The bake finds them in the glow map it
+ *  writes (hall-rack-front-leds.js), so a blinking LED in the hall always covers one the picture shows. */
 export function rackFrontLedSpots(accelId) {
-  if (accelId === 'h100') return DGX_RACK.units.map((_, k) => ({ x: DGX_RACK.controls.x, y: dgxServerY(k) + DGX_RACK.controls.dy[0] }));
-  return LAYOUT.flatMap((kind, i) => kind === 'compute' || kind === 'switch' ? [{ x: 0.222, y: trayY(i, accelId) }] : []);
+  return (RACK_FRONT_LEDS[accelId] || []).map(([x, y]) => ({ x, y }));
 }
+/** The blinking LED's edge, meters: enough to cover the baked LED under it (about 2 mm across on the trays, 6 mm on a
+ *  DGX H100's ear), so that it goes dark when the cube does. Phones draw one to a rack and larger, to show at all. */
+export const rackFrontLedSize = (accelId, quality) => quality?.mobile ? 0.012 : accelId === 'h100' ? 0.007 : 0.0045;

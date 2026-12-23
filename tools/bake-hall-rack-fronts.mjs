@@ -4,6 +4,7 @@
 //
 //   npx vite --host 127.0.0.1 --port 5173          (the page this reads; any port, name it with base=)
 //   node tools/bake-hall-rack-fronts.mjs [gens=gb200,gb300,rubin,h100] [base=http://127.0.0.1:5173] [check=<folder>]
+//   out=<folder> writes the pictures and the LED list there instead of into the repo (a trial run that ships nothing).
 //
 // What it does, per generation, in a headless browser on the live page:
 //   1. Opens the rack level and looks straight at the cabinet's front through an orthographic camera cropped to the
@@ -18,15 +19,21 @@
 //   4. Seats the pulled trays: renders again with the camera moved one tray (NVL72) or one server (DGX H100) and copies
 //      those rows over the two open slots, so the slot shows its seated neighbour of the same kind.
 //   5. Shades the color with ambient occlusion computed from the height pass (horizon scan, biased to light from
-//      above), and writes WebP: color, normal and glow at 1024 x 2048, roughness/metalness at 512 x 1024, and a
-//      512 x 1024 color and glow pair for phones.
+//      above), and writes color and normal (WebP) and glow (PNG) at 1024 x 2048, roughness/metalness (WebP) at
+//      512 x 1024, and a 512 x 1024 color and glow pair for phones.
+//   6. Lights the LEDs the tray faces print: rack.js paints each lit indicator on a tray's face (a storage sled's light
+//      pipe, a switch port's link LEDs) in one green or one amber, as plain color, so the emissive pass alone leaves
+//      every compute tray dark. Those texels go into the glow map too.
+//   7. Lists where the glow map has a lit green LED on a compute tray, a switch tray or a DGX server, and writes the list
+//      to src/scenes/hall-rack-front-leds.js: hall.js sets its few blinking LEDs on those, so each blinks an LED the
+//      picture really shows.
 // The layout numbers come from the site's own modules (nvl72-layout.js, dgx-h100-layout.js, hall-rack-face.js); bump
 // VERSION in src/scenes/hall-rack-fronts.js after a rebake so browsers fetch the new pictures.
 import { chromium } from 'playwright';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { U, RACK, ROWS, SHELVES_BOTTOM, SHELVES_TOP, trayY, rowH, PULLED, SWITCH_PULLED } from '../src/scenes/nvl72-layout.js';
+import { U, RACK, ROWS, LAYOUT, SHELVES_BOTTOM, SHELVES_TOP, trayY, rowH, PULLED, SWITCH_PULLED } from '../src/scenes/nvl72-layout.js';
 import { DGX_RACK, dgxUnitY } from '../src/scenes/dgx-h100-layout.js';
 import { FACE, FACE_H100 } from '../src/scenes/hall-rack-face.js';
 
@@ -35,7 +42,8 @@ const opt = Object.fromEntries(args.filter(a => a.includes('=')).map(a => [a.sli
 const gens = (opt.gens || args.find(a => !a.includes('=')) || 'gb200,gb300,rubin,h100').split(',');
 const base = (opt.base || process.env.IFX_BASE || 'http://127.0.0.1:5173').replace(/\/$/, '');
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = resolve(root, 'public/textures/hall');
+const outDir = opt.out ? resolve(opt.out) : resolve(root, 'public/textures/hall');
+const ledFile = opt.out ? resolve(opt.out, 'hall-rack-front-leds.js') : resolve(root, 'src/scenes/hall-rack-front-leds.js');
 const checkDir = opt.check ? resolve(opt.check) : null;
 
 const PX = 1024, PY = 2048;
@@ -47,6 +55,7 @@ function plan(gen) {
     return {
       w: FACE_H100.w, y0: FACE_H100.bottom, y1: FACE_H100.top, front: DGX_RACK.cabinet.D / 2, tone: 'site',
       seats: [{ what: 'the pulled server', shift: dgxUnitY(donor) - dgxUnitY(pulled), y0: dgxUnitY(pulled), y1: dgxUnitY(pulled) + DGX_RACK.SU }],
+      bands: DGX_RACK.units.map(u => ({ y0: dgxUnitY(u), y1: dgxUnitY(u) + DGX_RACK.SU })),   // a blinking LED may sit on any server
     };
   }
   // both pulled trays take the tray one row below: the same kind, seated
@@ -62,7 +71,9 @@ function plan(gen) {
     seats.push({ what: "the upper shelf group (from the lower group, by the layout record)", shift: lower - upper, y0: upper, y1: upper + SHELVES_TOP * rowH(ROWS.topShelfFirst, gen), x0: -0.2235, x1: 0.2235 });
   }
   // tone=site keeps the rack level's own champagne
-  return { w: FACE.w, y0: FACE.bottom, y1: FACE.top, front: RACK.D / 2, tone: opt.tone === 'site' ? 'site' : 'aisle', seats };
+  // a blinking LED may sit on any compute or NVLink switch tray (the shelves' and the management switches' stay steady)
+  const bands = LAYOUT.flatMap((kind, i) => kind === 'compute' || kind === 'switch' ? [{ y0: trayY(i, gen) - U / 2, y1: trayY(i, gen) + U / 2 }] : []);
+  return { w: FACE.w, y0: FACE.bottom, y1: FACE.top, front: RACK.D / 2, tone: opt.tone === 'site' ? 'site' : 'aisle', seats, bands };
 }
 
 // ---- runs in the page ----
@@ -164,13 +175,19 @@ async function bakeInPage(o) {
     if (!cache.has(key)) cache.set(key, makers[pass](m, blinker));
     return cache.get(key);
   };
-  // every status LED lit steady in the glow pass: each blinker's own hue at full value, whatever it is doing right now
-  const litColors = new Map();
+  // every status LED lit steady in the glow pass: each blinker's own hue at full value, whatever it is doing right now.
+  // Not a blue one: that is the locator light an operator switches on to find one server (rack.js shows it on one DGX
+  // H100 of the four). Baked in, it would be on in every cabinet of the hall, in a light blue the hall draws nothing else in.
+  const litColors = new Map(); let locators = 0;
   for (const d of drawn) if (d.blinker) {
     const a = d.q.instanceColor.array, lit = new Float32Array(a.length);
-    for (let i = 0; i < a.length; i += 3) { const k = Math.max(a[i], a[i + 1], a[i + 2]) || 1; lit[i] = a[i] / k; lit[i + 1] = a[i + 1] / k; lit[i + 2] = a[i + 2] / k; }
+    for (let i = 0; i < a.length; i += 3) {
+      if (a[i + 2] > a[i] && a[i + 2] > a[i + 1]) { locators++; continue; }
+      const k = Math.max(a[i], a[i + 1], a[i + 2]) || 1; lit[i] = a[i] / k; lit[i + 1] = a[i + 1] / k; lit[i + 2] = a[i + 2] / k;
+    }
     litColors.set(d.q, [d.q.instanceColor, new T.InstancedBufferAttribute(lit, 3)]);
   }
+  if (locators) log.push(`left dark ${locators} blue locator LED${locators > 1 ? 's' : ''}`);
 
   const rt = new T.WebGLRenderTarget(HX, HY, { type: T.HalfFloatType, samples: 4, depthBuffer: true, generateMipmaps: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
   const halfToFloat = new Float32Array(65536); for (let i = 0; i < 65536; i++) halfToFloat[i] = T.DataUtils.fromHalfFloat(i);
@@ -269,15 +286,29 @@ async function bakeInPage(o) {
   const srgb = v => { v = v < 0 ? 0 : v > 1 ? 1 : v; return Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)); };
   const lin8 = v => Math.round(255 * (v < 0 ? 0 : v > 1 ? 1 : v));
   const px = { color: new Uint8ClampedArray(PX * PY * 4), normal: new Uint8ClampedArray(PX * PY * 4), glow: new Uint8ClampedArray(PX * PY * 4), orm: new Uint8ClampedArray(PX * PY * 4), shade: new Uint8ClampedArray(PX * PY * 4), height: new Uint8ClampedArray(PX * PY * 4) };
-  let lit = 0;
-  // the printed tray faces first: their gold out (tone 'aisle'), and how light each texel is, for the emboss below
+  let lit = 0, printed = 0;
+  // The printed tray faces first: their lit indicators, their gold out (tone 'aisle'), and how light each texel is, for
+  // the emboss below.
+  // rack.js paints every lit LED on a tray's face in one green (#5cf29a: a storage sled's light pipe, a port's link LED,
+  // a status LED) or one amber (#f2b84a: a port's activity LED), as plain color on a material that does not glow. The rack
+  // level's studio light shows them; the hall's aisle does not, and the emissive pass knows nothing of them, which left
+  // every GB200 and GB300 compute tray without a light. They are lit here at the color the print gives them. The print's
+  // light blue marks (#47cfff) stay paint: in the hall that hue is multimode fiber's and nothing else's.
+  const sat01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
   const light = new Float32Array(PX * PY);
   for (let i = 0; i < PX * PY; i++) {
     const k = i * 3, print = img.orm[k];
     if (print <= 0.001) continue;
     let r = img.color[k], g = img.color[k + 1], b = img.color[k + 2];
-    if (o.tone === 'aisle' && g > b) {                               // take the gold out of the print's warm texels only
-      const warm = Math.min(1, Math.max(0, (r / Math.max(b, 1e-4) - 1.1) / 0.4)) * print, y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const led = !o.printLeds ? 0 : print * Math.max(
+      sat01((g / Math.max(r, b, 1e-4) - 1.5) / 0.7) * sat01((g - 0.25) / 0.25),                                              // the green
+      sat01((r / Math.max(b, 1e-4) - 5) / 3) * sat01((g / Math.max(b, 1e-4) - 2.5) / 1.5) * sat01((r - 0.45) / 0.25));       // the amber
+    if (led > 0.05) {
+      img.glow[k] = Math.max(img.glow[k], r * led); img.glow[k + 1] = Math.max(img.glow[k + 1], g * led); img.glow[k + 2] = Math.max(img.glow[k + 2], b * led);
+      printed++;
+    }
+    if (o.tone === 'aisle' && g > b) {                               // take the gold out of the print's warm texels only (not out of an amber LED)
+      const warm = Math.min(1, Math.max(0, (r / Math.max(b, 1e-4) - 1.1) / 0.4)) * print * (1 - led), y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       r += (1.08 * (y * 1.04 + (r - y) * 0.25) - r) * warm; g += (1.08 * (y + (g - y) * 0.25) - g) * warm; b += (1.08 * (y * 0.95 + (b - y) * 0.25) - b) * warm;
       img.color[k] = r; img.color[k + 1] = g; img.color[k + 2] = b;
     }
@@ -305,7 +336,29 @@ async function bakeInPage(o) {
     px.height[j] = px.height[j + 1] = px.height[j + 2] = lin8(H[i] / (FAR + NEAR));
     px.color[j + 3] = px.normal[j + 3] = px.glow[j + 3] = px.orm[j + 3] = px.shade[j + 3] = px.height[j + 3] = 255;
   }
-  log.push(`${lit} lit texels in the glow map`);
+  log.push(`${lit} lit texels in the glow map, ${printed} of them LEDs the tray faces print`);
+  // --- where a blinking LED may sit: each lit green LED on a compute tray, a switch tray or a server (o.bands) ---
+  // connected lit texels inside a band are one LED; its middle goes on the list, in the face's frame (x from the
+  // cabinet's centerline, y above the floor, meters)
+  const spots = [], taken = new Uint8Array(PX * PY);
+  const green = i => { const k = i * 3, g = img.glow[k + 1]; return g > 0.3 && g > img.glow[k] * 1.3 && g > img.glow[k + 2] * 1.2; };
+  for (const band of o.bands) {
+    const r0 = rowOf(band.y1), r1 = rowOf(band.y0);
+    for (let y = r0; y < r1; y++) for (let x = 0; x < PX; x++) {
+      const first = y * PX + x;
+      if (taken[first] || !green(first)) continue;
+      let n = 0, sx = 0, sy = 0; const stack = [first]; taken[first] = 1;
+      while (stack.length) {
+        const q = stack.pop(), qx = q % PX, qy = (q - qx) / PX; n++; sx += qx; sy += qy;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ax = qx + dx, ay = qy + dy, at = ay * PX + ax;
+          if (ax >= 0 && ax < PX && ay >= r0 && ay < r1 && !taken[at] && green(at)) { taken[at] = 1; stack.push(at); }
+        }
+      }
+      if (n >= 4) spots.push([+(((sx / n + 0.5) / PX - 0.5) * W).toFixed(4), +(Y1 - (sy / n + 0.5) / PY * (Y1 - Y0)).toFixed(4)]);
+    }
+  }
+  log.push(`${spots.length} lit green LEDs on the ${o.bands.length} trays or servers a blinking LED may sit on`);
   const canvasOf = (data, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(data, w, h), 0, 0); return c; };
   // halve in linear light for color and glow, plainly for the data maps
   const halve = (data, isColor) => {
@@ -323,20 +376,29 @@ async function bakeInPage(o) {
   if (o.desktop) {
     put('color.webp', full.color, 'image/webp', 0.95);
     put('normal.webp', full.normal, 'image/webp', 0.95);
-    put('glow.webp', full.glow, 'image/webp', 0.9);
+    // The glow maps are PNG: an LED is a few texels of one color on black. Lossy WebP stores color at half the
+    // resolution and turned the LEDs' green pale (mean green 203 -> 183 of 255, red 100 -> 130), and the browser's
+    // lossless WebP came to 230 kB where the PNG is about 60.
+    put('glow.png', full.glow, 'image/png');
     put('orm.webp', halve(px.orm, false), 'image/webp', 0.88);
   }
   if (o.phone) {
     put('color-m.webp', halve(px.color, true), 'image/webp', 0.88);
-    put('glow-m.webp', halve(px.glow, true), 'image/webp', 0.9);
+    put('glow-m.png', halve(px.glow, true), 'image/png');
   }
   if (o.check) for (const k of Object.keys(full)) put(`check-${k}.png`, full[k], 'image/png');
-  return { files, log };
+  return { files, log, spots };
 }
 
 // ---- runs here ----
 mkdirSync(outDir, { recursive: true });
 if (checkDir) mkdirSync(checkDir, { recursive: true });
+// the LED list holds every generation: a run of some keeps the others' entries
+const ledSpots = {};
+if (existsSync(ledFile)) {
+  const found = /RACK_FRONT_LEDS = (\{[\s\S]*?\n\});/.exec(readFileSync(ledFile, 'utf8'));
+  if (found) Object.assign(ledSpots, JSON.parse(found[1].replace(/(\w+):/g, '"$1":').replace(/,\s*\}$/, '}')));
+}
 const browser = await chromium.launch({ headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] });
 let failed = false;
 try {
@@ -351,12 +413,13 @@ try {
     // their own, so with phonefibers=1 their smaller pair is baked with the rack level's fibers left in.
     const runs = opt.phonefibers === '1' ? [{ desktop: true, phone: false, fibers: false }, { desktop: false, phone: true, fibers: true }] : [{ desktop: true, phone: true, fibers: false }];
     for (const run of runs) {
-      const { files, log } = await page.evaluate(bakeInPage, { ...plan(gen), PX, PY, SS: 2, check: !!checkDir, list: opt.list === '1', emboss: opt.emboss !== '0', ...run });
+      const { files, log, spots } = await page.evaluate(bakeInPage, { ...plan(gen), PX, PY, SS: 2, check: !!checkDir, list: opt.list === '1', emboss: opt.emboss !== '0', printLeds: opt.printleds !== '0', ...run });
       for (const line of log) console.log(gen, line);
+      if (run.desktop) ledSpots[gen] = spots;
       for (const [name, url] of Object.entries(files)) {
         const data = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
         if (name.startsWith('check-')) { writeFileSync(resolve(checkDir, `${gen}${run.fibers ? '-fibers' : ''}-${name.slice(6)}`), data); continue; }
-        if (!url.startsWith('data:image/webp')) throw new Error(`this browser did not write WebP for ${name}`);
+        if (!url.startsWith(`data:image/${name.endsWith('.png') ? 'png' : 'webp'}`)) throw new Error(`this browser did not write ${name.endsWith('.png') ? 'PNG' : 'WebP'} for ${name}`);
         writeFileSync(resolve(outDir, `rack-front-${gen}-${name}`), data);
         console.log(gen, `rack-front-${gen}-${name}`, `${(data.length / 1024).toFixed(0)} kB`);
       }
@@ -367,3 +430,16 @@ try {
   await browser.close();
 }
 if (failed) process.exitCode = 1;
+else {
+  const order = ['gb200', 'gb300', 'rubin', 'h100'].filter(g => ledSpots[g]);
+  writeFileSync(ledFile, `// Written by tools/bake-hall-rack-fronts.mjs together with the pictures in public/textures/hall: do not edit by hand.
+// Where each generation's baked glow map (rack-front-<gen>-glow.png) has a lit green status LED on a compute tray, an
+// NVLink switch tray or a DGX H100 server: [x, y] in the face's own frame, meters, x to the right of the cabinet's
+// centerline and y above the floor. hall.js sets its few blinking LEDs on these (hall-rack-fronts.js rackFrontLedSpots),
+// so each one blinks an LED the picture really shows.
+export const RACK_FRONT_LEDS = {
+${order.map(g => `  ${g}: ${JSON.stringify(ledSpots[g])},`).join('\n')}
+};
+`);
+  console.log(`wrote ${ledFile}: ${order.map(g => `${g} ${ledSpots[g].length}`).join(', ')} LEDs`);
+}
