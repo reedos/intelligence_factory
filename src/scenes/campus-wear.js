@@ -8,6 +8,8 @@
 //   streaks   thin runs down the walls, strongest under the top of the unit (its roof edge)
 //   dust      a thin film on faces that look up
 //   edges     paint worn thin where a corner is rounded, in chips, not as an outline
+//   glass     on the operations building's curtain wall and the gatehouse's windows only: it reflects the dusk sky, and each pane sits a hair out of
+//             true with its neighbours, so the sky breaks from pane to pane the way it does on a real one
 //   plates    on the two big water tanks only: the rings of plates the shell is bolted from, each its own small step
 //             of tone, with a seam between them
 // It is all within WEAR_RANGE metres of the camera: full inside the first number, nothing beyond the second, and
@@ -38,10 +40,25 @@ const DEFAULTS = {
   dust: 0.3,                  // on faces that look up
   edge: [0.45, 6, 22],        // [amount, curvature (1/m) where it starts, where it is full]
   tanks: null,                // { at: [[x, z], [x, z]], radius, top, plate: [along (m), up (m)], seam (m), tone, streak: [amount, length] }
+  glass: null,                // { x, pane: [along (m), up (m)], foot (m), rough, mirror, tilt }: a curtain wall's panes; x: the building's own centre line
   // linear colours: dry dust (on tops, and what runs leave on a dark finish), grime (what runs leave on a light one),
   // and the soil thrown up at the foot
-  dustColor: [0.30, 0.27, 0.22], grimeColor: [0.085, 0.078, 0.066], soilColor: [0.13, 0.112, 0.088],
+  dustColor: [0.30, 0.27, 0.22], grimeColor: [0.085, 0.078, 0.066], soilColor: [0.15, 0.13, 0.105],
 };
+// What the glass reflects: the campus sky's own colours (campus-atmosphere.js, campusSkyDome; campus.js passes the same
+// three), a dark line of trees along the horizon and dark ground under it. Two lookups of the grain for the tree tops
+// and one for thin cloud; no second picture and no mirror pass.
+const lin = css => { const c = new THREE.Color(css); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
+const sky = () => `
+vec3 wearSky(vec3 r, float bend) {
+  float up = max(r.y, 0.0); vec2 b = r.xz * inversesqrt(max(dot(r.xz, r.xz), 1e-6));
+  vec3 c = mix(${lin('#9b807a')}, ${lin('#254675')}, smoothstep(0.0, 0.18, up)); c = mix(c, ${lin('#081a3b')}, smoothstep(0.18, 0.7, up));
+  float cloud = smoothstep(0.5, 0.66, textureLod(uWearNoise, r.xz / (up + 0.12) * vec2(0.045, 0.07), 3.0).r) * smoothstep(0.03, 0.1, up) * (1.0 - smoothstep(0.3, 0.6, up));
+  c = mix(c, ${lin('#c9988f')}, 0.3 * cloud);
+  float tops = 0.01 + mix(0.062 * smoothstep(0.25, 0.75, textureLod(uWearNoise, b * 0.8, 4.0).r) + 0.006 * textureLod(uWearNoise, b * 3.7, 2.0).r, 0.034, bend);   // a rounded corner squeezes the whole horizon into a few panes: level there, or it turns to spikes
+  c = mix(${lin('#23403a')}, c, smoothstep(tops - 0.005, tops + 0.009, r.y));
+  return mix(${lin('#2c3a35')}, c, smoothstep(-0.03, 0.0, r.y));
+}`;
 
 const HASH = '\nfloat wearHash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }';
 const HELPERS = `${HASH}
@@ -52,7 +69,7 @@ vec2 wearCover(vec2 d, vec2 a, float w, vec2 s) {
 // Everything that needs a screen-space derivative is worked out before the branch (a derivative inside a branch is
 // undefined), and the pictures are read with those gradients inside it.
 function body(o, palette) {
-  const own = o.foot === null, tanks = !!o.tanks;
+  const own = o.foot === null, tanks = !!o.tanks, glass = !!o.glass;
   return `
     float wearRough = 0.0; float wearDull = 0.0;
     float wearNear = 1.0 - smoothstep(uWearRange.x, uWearRange.y, length(vViewPosition));
@@ -99,7 +116,7 @@ function body(o, palette) {
       // the band starts at the top of the unit's own pad; the pad's side takes a lower, thinner one from the ground
       float wearY = wearP.y - uWearA.x;
       float wearFoot = wearY < -0.02 ? 0.7 * clamp(1.0 - wearP.y / (0.45 * uWearC.y), 0.0, 1.0) : clamp(1.0 - wearY / uWearC.y, 0.0, 1.0);
-      float wearDirt = clamp(wearFoot * wearFoot * (0.45 + 0.8 * wearWx.g) * (0.9 + 0.2 * wearWx.b) * uWearC.x * wearVert, 0.0, 1.0) * wearK;
+      float wearDirt = clamp(wearFoot * wearFoot * (0.6 + 0.6 * wearWx.g) * (0.9 + 0.2 * wearWx.b) * uWearC.x * wearVert, 0.0, 1.0) * wearK;
       float wearTop = wearRise > 0.0 ? clamp(1.0 - (wearRise - wearP.y) / wearRun2.y, 0.0, 1.0) : 0.6;
       float wearStreak = wearWx.r * (0.3 + 0.7 * wearTop * wearTop) * wearRun2.x * wearVert;
       float wearDust = smoothstep(0.6, 0.9, wearN.y) * (0.35 + 1.3 * wearWx.g) * uWearD.x;
@@ -114,6 +131,19 @@ function body(o, palette) {
       diffuseColor.rgb = mix(diffuseColor.rgb, uWearDust, wearFilm);
       diffuseColor.rgb = mix(diffuseColor.rgb, uWearSoil, wearDirt);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.45 + vec3(0.2, 0.2, 0.21), wearEdge);
+${glass ? `
+      if (${palette ? 'vIfxRM.x' : 'roughness'} < uWearGl.w && wearVert > 0.5) {
+        vec2 wearGc = vec2(wearA.x > wearA.z ? ${own ? '0.5 * uWearGl.x + 0.25 * vWearP.z' : 'vWearP.z - vWearP.w'} : vWearP.x - uWearGo.x, wearP.y - uWearGo.y) / uWearGl.xy;
+        vec2 wearGi = floor(wearGc), wearGf = fract(wearGc) - 0.5;
+        vec2 wearGj = wearCover((0.5 - abs(wearGf)) * uWearGl.xy, max(vec2(length(wearUd), length(vec2(wearQx.y, wearQy.y))), vec2(1e-5)), ${own ? '0.0' : '0.022'}, uWearGl.xy);
+        // each pane a little out of true, and a little bowed (a sealed unit always is)
+        vec2 wearGt = (vec2(wearHash(wearGi + 3.1), wearHash(wearGi + 57.3)) - 0.5) * 2.0 * uWearGl.z + wearGf * 0.016;
+        vec3 wearGn = normalize(wearN + (wearA.x > wearA.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)) * wearGt.x + vec3(0.0, wearGt.y, 0.0));
+        vec3 wearGv = inverseTransformDirection(normalize(-vViewPosition), viewMatrix);
+        float wearGo = pow(1.0 - clamp(-dot(wearGv, wearGn), 0.0, 1.0), 5.0), wearGs = max(wearGj.x, wearGj.y);
+        totalEmissiveRadiance += wearSky(reflect(wearGv, wearGn), smoothstep(0.02, 0.15, wearCurve)) * mix(uWearGo.z * (0.94 + 0.12 * wearHash(wearGi + 9.7)), 0.95, wearGo) * (1.0 - 0.9 * wearGs) * (1.0 - 0.5 * wearFoot) * wearNear;
+        diffuseColor.rgb *= 1.0 - 0.45 * wearNear;
+      }` : ''}
       wearDull = max(max(wearD, wearFilm), wearDirt);
       wearRough += (wearFine * 2.0 * uWearB.w + (wearSeed - 0.5) * 0.08) * wearK + wearDull * 0.3 - wearEdge * 0.18;
     }`;
@@ -138,6 +168,11 @@ export function patchWearShader(shader, o, range) {
     U.uWearG = { value: new THREE.Vector4(T.top, T.streak[0], T.streak[1], 0) };
     U.uWearT = { value: new THREE.Vector4(T.at[0][0], T.at[0][1], T.at[1][0], T.at[1][1]) };
   }
+  if (o.glass) {
+    const g = o.glass;
+    U.uWearGl = { value: new THREE.Vector4(g.pane[0], g.pane[1], g.tilt, g.rough) };
+    U.uWearGo = { value: new THREE.Vector3(g.x, g.foot, g.mirror) };
+  }
   U.uWearDust = { value: new THREE.Vector3(...o.dustColor) }; U.uWearGrime = { value: new THREE.Vector3(...o.grimeColor) }; U.uWearSoil = { value: new THREE.Vector3(...o.soilColor) };
   // One varying: the place (from the unit's own origin on an instanced unit, in the world on merged geometry) and the
   // unit's seed. The seed is worked out here, once a vertex: hashed in the fragment from an interpolated origin it
@@ -151,7 +186,7 @@ export function patchWearShader(shader, o, range) {
       #ifdef USE_INSTANCING
         wearp = instanceMatrix * wearp; wearo = instanceMatrix[3];
       #endif
-      wearo = modelMatrix * wearo; vWearP = vec4((modelMatrix * wearp).xyz${own ? ' - wearo.xyz, wearHash(floor(wearo.xz * 8.0 + 0.5))' : ', 0.0'});`);
+      wearo = modelMatrix * wearo; vWearP = vec4((modelMatrix * wearp).xyz${own ? ' - wearo.xyz, wearHash(floor(wearo.xz * 8.0 + 0.5))' : `, ${o.glass ? 'wearo.z' : '0.0'}`});`);
   const F = shader.fragmentShader;
   // a palette material (campus-palette.js) has already replaced the roughness chunk with its own line
   const rough = F.includes('#include <roughnessmap_fragment>') ? '#include <roughnessmap_fragment>' : 'float roughnessFactor = vIfxRM.x;';
@@ -159,7 +194,7 @@ export function patchWearShader(shader, o, range) {
   shader.fragmentShader = F
     .replace('#include <common>', `#include <common>\n${pars}
       uniform vec2 uWearRange; uniform sampler2D uWearNoise; uniform sampler2D uWearWeather;
-      uniform vec4 uWearA; uniform vec4 uWearB; uniform vec4 uWearC; uniform vec4 uWearD; uniform float uWearFoot; uniform vec3 uWearDust; uniform vec3 uWearGrime; uniform vec3 uWearSoil;${T ? '\n      uniform vec4 uWearE; uniform vec4 uWearF; uniform vec4 uWearG; uniform vec4 uWearT;' : ''}${HELPERS}`)
+      uniform vec4 uWearA; uniform vec4 uWearB; uniform vec4 uWearC; uniform vec4 uWearD; uniform float uWearFoot; uniform vec3 uWearDust; uniform vec3 uWearGrime; uniform vec3 uWearSoil;${T ? '\n      uniform vec4 uWearE; uniform vec4 uWearF; uniform vec4 uWearG; uniform vec4 uWearT;' : ''}${o.glass ? '\n      uniform vec4 uWearGl; uniform vec3 uWearGo;' : ''}${HELPERS}${o.glass ? sky() : ''}`)
     .replace('#include <color_fragment>', `#include <color_fragment>${body(o, palette)}`)
     .replace(rough, `${rough}\n    roughnessFactor = clamp(roughnessFactor + wearRough, 0.04, 1.0);`)
     .replace(metal, `${metal}\n    metalnessFactor *= 1.0 - 0.85 * wearDull;`);   // dirt is not metal
@@ -172,9 +207,9 @@ export function patchWearShader(shader, o, range) {
 export function wearFinish(mat, options, range) {
   const o = { ...DEFAULTS, ...options }, before = mat.onBeforeCompile, keyBefore = mat.customProgramCacheKey;
   // only what changes the shader's text is in the key: the numbers are uniforms
-  const key = `${o.foot === null ? 'unit' : 'world'}${o.tanks ? '-tanks' : ''}`;
+  const key = `${o.foot === null ? 'unit' : 'world'}${o.tanks ? '-tanks' : ''}${o.glass ? '-glass' : ''}`;
   mat.onBeforeCompile = function (shader, renderer) { before.call(this, shader, renderer); patchWearShader(shader, o, range); };
-  mat.customProgramCacheKey = function () { return `${keyBefore.call(this)}|campus-wear-2-${key}`; };
+  mat.customProgramCacheKey = function () { return `${keyBefore.call(this)}|campus-wear-3-${key}`; };
   mat.userData = { ...mat.userData, campusWear: o };
   return mat;
 }
@@ -191,13 +226,15 @@ const HOUSE = { tile: 9, streak: [0.75, 2.2], dirt: [0.85, 0.7], blotch: [12, 0.
 const TANK = { tile: 9, streak: [0.7, 3], dirt: [0.7, 0.6], dust: 0.4 };
 export const WEAR_UNITS = {
   GENSET: { pad: 0.4, tile: 8, streak: [0.8, 2.4], dirt: [0.85, 0.8], unit: 0.05 },
-  UNITSUB: { pad: 0.3, tile: 5, streak: [0.65, 1.2], dirt: [0.8, 0.45] },
+  UNITSUB: { pad: 0.3, tile: 5, streak: [0.5, 1.0], dirt: [0.8, 0.45] },
   BESS: { pad: 0.3, tile: 6, streak: [0.7, 1.6], dirt: [0.8, 0.55] },
   BESS_PCS: { pad: 0.3, tile: 5, streak: [0.65, 1.3], dirt: [0.8, 0.45] },
   TOWER_CELL: { tile: 10, streak: [0.85, 4.5], dirt: [0.85, 0.9], blotch: [11, 0.1] },
   FUEL_TANK: TANK, FUEL_TANK_ACCESS: TANK,
   COOLER: { tile: 6, streak: [0.6, 1.5], dirt: [0.4, 0.3], dust: 0.35 },
-  EHOUSE: HOUSE, CTRL_HOUSE: HOUSE, SHELTER: HOUSE, GATEHOUSE: HOUSE,
+  EHOUSE: HOUSE, CTRL_HOUSE: HOUSE, SHELTER: HOUSE,
+  // its windows: three panes along the drive side, one across each end, with real mullions between them
+  GATEHOUSE: { ...HOUSE, glass: { x: -4, pane: [2.667, 6], foot: 0, rough: 0.1, mirror: 0.2, tilt: 0.012 } },
   SUB_BREAKER: { tile: 6, streak: [0.55, 2], dirt: [0.7, 0.5] },
   'main transformers': { pad: 0.55, tile: 8, streak: [0.75, 3.5], dirt: [0.8, 0.7], blotch: [10, 0.1], dust: 0.35 },
 };
@@ -215,6 +252,9 @@ export const WEAR_KIT = {
 export const WEAR_TANKS = { radius: 13, top: 12, plate: [6.8, 2.4], seam: 0.03, tone: 0.035, streak: [0.8, 7] };
 // the concept architecture's canopies, columns and sign blade, and the office wing
 export const WEAR_TRIM = { ...WORLD, foot: 0.15, tile: 10, streak: [0.5, 2], dirt: [0.7, 0.55], blotch: [12, 0.06], dust: 0.15, edge: [0.25, 6, 22] };
+// the operations building's curtain wall: two panes between the mullions (which stand every 3 m) and two to a floor. Its
+// glass is the only finish there smoother than `rough` (tools/blender/build-campus-architecture.py).
+export const WEAR_GLASS = { pane: [1.5, 2.635], foot: 0.28, rough: 0.1, mirror: 0.3, tilt: 0.014 };
 
 const height = group => {
   const box = new THREE.Box3();

@@ -25,7 +25,23 @@ describe('wear near the camera (campus-wear.js)', () => {
     B.box(1, 1, 1, a, 0, 0, 0); B.box(1, 1, 1, b, 2, 0, 0); pal.palette(B);
     const [pm] = [...B.parts.keys()], s = compiled(wear.put(pm, {}));
     expect(s.fragmentShader).toContain('float metalnessFactor = vIfxRM.y;\n    metalnessFactor *=');
-    expect(() => W.patchWearShader({ uniforms: {}, vertexShader: '', fragmentShader: '' }, wear.range)).toThrow();
+    // a three update that moved any one of the hooks is reported, not passed over
+    const o = plain && wear.put(new THREE.MeshStandardMaterial(), {}).userData.campusWear;
+    for (const [part, hook] of [['vertexShader', 'begin_vertex'], ['fragmentShader', 'color_fragment'], ['fragmentShader', 'roughnessmap_fragment'], ['fragmentShader', 'metalnessmap_fragment']]) {
+      const s = fresh() as any; s[part] = s[part].replace(`#include <${hook}>`, '');
+      expect(() => W.patchWearShader(s, o, wear.range), hook).toThrow('hooks moved');
+    }
+  });
+  it('gives glass panes that reflect the sky only where they are asked for, inside the near range, and never where the finish is not glass', () => {
+    const wear = W.campusWear(), wall = compiled(wear.put(new THREE.MeshStandardMaterial(), { ...W.WEAR_TRIM, glass: { ...W.WEAR_GLASS, x: -40 } })), plain = compiled(wear.put(new THREE.MeshStandardMaterial(), W.WEAR_TRIM));
+    expect(plain.fragmentShader).not.toContain('wearSky');
+    expect(wall.fragmentShader).toMatch(/roughness < uWearGl\.w/);
+    expect(wall.fragmentShader).toMatch(/totalEmissiveRadiance \+= wearSky\(.*\* wearNear;/);
+    // three declares the light it is added to before the color chunk the wear follows
+    expect(wall.fragmentShader.indexOf('vec3 totalEmissiveRadiance')).toBeLessThan(wall.fragmentShader.indexOf('totalEmissiveRadiance += wearSky'));
+    expect(wall.uniforms.uWearGo.value.x).toBe(-40);
+    // the panes line up with the mullions, which stand every 3 m, and the reflected sky keeps the sky's own colours
+    expect(3 % W.WEAR_GLASS.pane[0]).toBe(0);
   });
   it('is nothing from the opening view, and off at render tiers 3 and up', () => {
     const wear = W.campusWear();

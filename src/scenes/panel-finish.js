@@ -38,7 +38,7 @@ const DEFAULTS = {
   near: null,                 // { tone, sheen, joint, streak, dust: how many times as much beside the camera; drip: runs under the joints; range: { value: Vector2(full within, none beyond) } }
   splash: null,               // [amount, band height (m), the ground (m)]: needs `near`
   plinth: null,               // the poured or precast foot below the panels: [joints every (m), joint width (m), tone a piece, runs from its top edge]: needs `near`, `splash`, `drift` and `dust` (whose foot is its top)
-  soil: [0.125, 0.108, 0.086], // what the splash blends the colour towards (linear)
+  soil: [0.145, 0.126, 0.102], // what the splash blends the colour towards (linear)
 };
 // The values. Heights are the building's own (tools/blender/build-campus-architecture.py): the plinth's top at 1.85 m,
 // the wall's at the model height plus 0.15 m.
@@ -107,7 +107,7 @@ function body(o) {
     float pfDust = (pfFoot * pfFoot * (0.35 + 1.3 * pfWx.g) * pfVert + 0.25 * pfWx.g) * ${f(da)}${more('dust')};
     pfDirt = clamp((pfStreak + pfDust) * (0.75 + 0.5 * pfWx.b), 0.0, 1.0) * pfK;${pa ? `
     float pfLow = clamp(1.0 - (pfY - ${f(ground)}) / ${f(ph)}, 0.0, 1.0);
-    pfSoil = clamp(pfLow * pfLow * (0.55 + 0.9 * pfWx.g) * (0.75 + 0.5 * pfWx.b) * ${f(pa)}, 0.0, 1.0) * pfVert * min(pfKd, 1.0) * pfNear;` : ''}${pa && o.plinth ? `
+    pfSoil = clamp(pfLow * pfLow * (0.65 + 0.7 * pfWx.g) * (0.85 + 0.3 * pfWx.b) * ${f(pa)}, 0.0, 1.0) * pfVert * min(pfKd, 1.0) * pfNear;` : ''}${pa && o.plinth ? `
     // the plinth: cast in pieces, each its own tone, a joint between them, a mottled face, and runs from its top edge
     float pfPl = pfVert * pfNear * min(pfKd, 1.0) * step(pfK, 0.001) * step(pfY, ${f(base)});
     float pfPm = texture2D(uPfNoise, vec2(pfU, pfY) / 5.3).r * 0.6 + texture2D(uPfNoise, vec2(pfU, pfY) / 1.27 + 0.31).r * 0.4 - 0.5;
