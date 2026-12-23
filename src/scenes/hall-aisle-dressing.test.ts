@@ -66,6 +66,18 @@ describe('the cold aisles\' dressing in the hall', () => {
     look(desktop, [36.4, 28.4, 41], [-5.6, 3.9, 0]); expect(near.visible).toBe(false); expect(hangers.visible).toBe(false);
     look(desktop, inAisle, along); expect(near.visible).toBe(true); expect(hangers.visible).toBe(true);
   });
+  it('turns the cords at both ends of every basket run down onto their own row, not into the aisle', () => {
+    const rowZs = [-11.2, -8.2, -4.6, -1.6, 2, 5], m = new THREE.Matrix4(); let ends = 0;
+    for (const part of ['BASKET_DROP_A', 'BASKET_DROP_B']) for (const mesh of named(desktop, `Blender hall aisle ${part}`).children) {
+      const p = mesh.geometry.attributes.position, v = new THREE.Vector3();
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, m); let low = Infinity, z = 0;
+        for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k).applyMatrix4(m); if (v.y < low) { low = v.y; z = v.z; } }
+        expect(Math.min(...rowZs.map(r => Math.abs(r - z))), `${part} ${i} lands on a cabinet`).toBeLessThan(.53); ends++;
+      }
+    }
+    expect(ends).toBeGreaterThanOrEqual(rowZs.length * 2);
+  });
   it('changes nothing in a pass that draws the scene with one material', () => {
     look(desktop, inAisle, along); const was = state(desktop);
     look(desktop, [36.4, 28.4, 41], [-5.6, 3.9, 0], new THREE.MeshNormalMaterial());

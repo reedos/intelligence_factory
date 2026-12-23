@@ -298,8 +298,9 @@ export function addAisleKit(ctx) {
           trapezes.push(tag(mtx(tx, B.y, z), ...names)); for (const s of [-1, 1]) rods.push(tag(rod(tx, B.y - .05, z + s * .2, F.wireTop, .005), ...names));
         }
       }
-      // BASKET_DROP_A falls from a west end toward -z; _B is its mirror: a row that faces the other way turns them round
-      const west = tag(mtx(x0, B.y, z, f > 0 ? 0 : Math.PI), ...names), east = tag(mtx(x1, B.y, z, f > 0 ? 0 : Math.PI), ...names);
+      // BASKET_DROP_A falls from a west end toward -z, _B from a west end toward +z; turned half round, each serves an
+      // east end and falls the other way. The cords always go back over their own row, onto its end cabinet's roof
+      const west = tag(mtx(x0, B.y, z), ...names), east = tag(mtx(x1, B.y, z, Math.PI), ...names);
       drops[f > 0 ? 'A' : 'B'].push(west); drops[f > 0 ? 'B' : 'A'].push(east);
       hungAt.push({ name: hungTag(r), x0, x1, y: B.y, z, near: r === front ? 5 : 2.2 });
     });
