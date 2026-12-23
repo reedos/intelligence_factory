@@ -9,7 +9,12 @@ import { preloadCampusCatalog, hasCampusCatalog, campusCatalogBuilder, campusCat
 import { preloadHallFinish, hasHallFinish, hallFinishInstances } from './hall-blender-finish.js';
 import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people.js';
 import { buildBreakout, multimodeTabKeys } from './hall-breakout.js';
-export const preload=()=>Promise.all([preloadCampusCatalog(),preloadSiteConstruction(),preloadHallFinish(),preloadPeople('hall')]);
+import { AISLE_KIT, coldAisles } from './hall-aisle-plan.js';
+import { preloadAisleKit, addAisleKit } from './hall-aisle-kit.js';
+import { preloadRackFronts, rackFrontMaps } from './hall-rack-fronts.js';
+import { preloadRackFibers, addRackFibers } from './hall-rack-fibers.js';
+// options: { model, quality } from the stage; the tests call preload() bare
+export const preload=options=>Promise.all([preloadCampusCatalog(),preloadSiteConstruction(),preloadHallFinish(),preloadPeople('hall'),preloadAisleKit(options),preloadRackFronts(options),preloadRackFibers(options)]);
 import { rbox, bundle, blinkers, lamps, plumes, movers, floorMirror } from '../fx.js';
 import { printDecals, textTexture, printTexture, SANS } from './print-kit.js';
 import { switchLabel, labelLines } from './lid-labels.js';
@@ -147,6 +152,11 @@ export function build({ quality, model }) {
 
   const flows = [], dataFlows = [], heatFlows = [];
   const S = new Builder(), N = new Builder();
+  // What the view's camera decides: the building above the cutaway, the aisles' fine detail, how strong the overlays
+  // are at eye level. Each asks through this one list, run from scene.onBeforeRender (set below the shell). A watcher
+  // gets { p, inside, fine }: the camera's position, whether it stands inside the hall's footprint, and whether the
+  // frame rate affords fine detail (render tiers 0 to 2; phones start below them).
+  const viewWatch = [], viewState = { p: null, inside: false, fine: !quality.mobile };
   const X0 = -35, X1 = 25, Z0 = -18, Z1 = 18, WALL_H = 7.5, PART = -12;
 
   // ---------- network faceplates: pluggable OSFP modules, or one CPO switch with on-chassis MPO + ELS ----------
@@ -562,7 +572,9 @@ export function build({ quality, model }) {
   const instanced = (w, h, d, tex, sideColor, items) => {
     // Serviceable enclosure silhouette, rather than a texture wrapped around a cube.
     // Same cabinet footprint/placement with shallow front trim; no added hardware count.
-    const front = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.43, metalness: 0.3, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.12 });
+    // the cabinets' own front, baked from the rack level (hall-rack-fronts.js), where it has landed; else the painted face
+    const baked = tex === TEX.rack ? rackFrontMaps(model.accel.id, quality) : null;
+    const front = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.43, metalness: 0.3, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.12, ...baked });
     const side = new THREE.MeshStandardMaterial({ color: sideColor, roughness: 0.34, metalness: 0.55 });
     const trim = new THREE.MeshStandardMaterial({ color: 0x69747b, roughness: 0.31, metalness: 0.72 });
     const enclosure = hasCampusCatalog() ? campusCatalogBuilder('HALL_RACK') : new Builder();
@@ -1372,6 +1384,20 @@ export function build({ quality, model }) {
   const standing = [['HALL_TABLET2', -27, blocks[1].front + .7, 0.3], ['HALL_TABLET', -29.5, blocks[6].front + .7, 2.4], ['HALL_RACK', rowX0 + 6, -5.6, 0.4], ['HALL_RACK2', rowX0 + 14, -0.6, 2.6], ['HALL_LOOK', rowX0 + 3.5, 8.85, -0.1]];
   standing.forEach(([who, x, z, ry]) => { if (hasPeople('hall')) scene.add(peopleInstances(who, [mtx(x, FLOOR, z, ry - Math.PI / 2)])); else person(N, x, z, ry, FLOOR, null); });
 
+  // ---------- the cold aisles' dressing (12/22/2026, after the Unreal build's aisle) ----------
+  // Two groups. `far` is drawn from every view: what reads from the overview (the yellow duct, the lamps' glow). `near`
+  // holds what only a camera standing in the hall can make out (hangers, basket wires, fibers on the rack fronts, the
+  // cart): it shows inside the footprint below the roof steel while the frame rate affords it, like the shell above.
+  const aisleFar = new THREE.Group(), aisleNear = new THREE.Group();
+  aisleFar.name = 'Hall aisle dressing'; aisleNear.name = 'Hall aisle dressing, near views only'; aisleNear.visible = false;
+  scene.add(aisleFar, aisleNear);
+  viewWatch.push(v => { aisleNear.visible = v.fine && v.inside && v.p.y < WALL_H - 1.6; });
+  const aisleCtx = { scene, far: aisleFar, near: aisleNear, viewWatch, quality, model, nvl, air, plan: AISLE_KIT, aisles: coldAisles(rowZs, facing),
+    rowZs, facing, rowX0, rowX1, groups, perGroup, RW, CW, GAP, groupW, rackD, RDZ, rackMx, cduMx, leafX, FLOOR_TOP, FLOOR,
+    X0, X1, Z0, Z1, WALL_H, standing, walkers };
+  addAisleKit(aisleCtx);
+  addRackFibers(aisleCtx);
+
   // ---------- the building above the cutaway (12/04/2026, after the Unreal build's hall shell) ----------
   // The hall is drawn as a section: three walls cut low and no roof, so from outside and above everything is in view. From
   // inside, looking up, the hanger rods and risers ended in a black void. The rest of the building is drawn for that view
@@ -1402,15 +1428,17 @@ export function build({ quality, model }) {
     const shell = SH.build({ cast: false, receive: false }); shell.name = 'Hall building above the cutaway'; shell.visible = false;
     shell.traverse(o => { o.userData.sectionShell = true; });
     scene.add(shell);
-    // the view's camera decides (the floor mirror's camera is under the floor and is not asked)
-    scene.onBeforeRender = (renderer, _scene, camera) => {
-      const p = camera.position; if (p.y < 0.2) return;
-      // under the roof steel with room to spare: the part views that stand at 6 to 7 m (busway, facility water, fan wall,
-      // control racks) keep the open section, since the girders would stand round the camera and across their subjects
-      shell.visible = p.y < gB - 0.7 && p.x > X0 && p.x < X1 && p.z > Z0 && p.z < Z1;
-    };
+    // under the roof steel with room to spare: the part views that stand at 6 to 7 m (busway, facility water, fan wall,
+    // control racks) keep the open section, since the girders would stand round the camera and across their subjects
+    viewWatch.push(v => { shell.visible = v.p.y < gB - 0.7 && v.inside; });
     scene.userData.sectionShell = { eave, shownInside: [X0, Z0, X1, Z1], representative: true };
   }
+  // the view's camera decides (the floor mirror's camera is under the floor and is not asked)
+  scene.onBeforeRender = (renderer, _scene, camera) => {
+    const p = camera.position; if (p.y < 0.2) return;
+    viewState.p = p; viewState.inside = p.x > X0 && p.x < X1 && p.z > Z0 && p.z < Z1;
+    for (const watch of viewWatch) watch(viewState);
+  };
   scene.add(S.build({ cast: true, receive: true }));
   scene.add(N.build({ cast: false, receive: true }));
   // Lid print on every switch-side module: the class the scenario's fabric uses (lid-labels.js), etched dark on
@@ -1554,6 +1582,8 @@ export function build({ quality, model }) {
     // don't clip into blown discs at close range (see fx.lamps' own k/halo tuning above for the fixtures)
     look: { exposure: 1.0, bloom: 0.4, threshold: 1.15, ao: 0.42, env: 'indoor', envIntensity: 0.75, dof: true },
     update(t) { fans.update(t); rackLeds.update(t); strollers.update(t); hotPlumes.update(t); leds.update(t); },
+    // the stage's quality governor (render-quality.js): fine aisle detail is for tiers 0 to 2, the ones that keep 4x antialiasing
+    setRenderTier(t) { viewState.fine = !quality.mobile && t.msaa > 0; },
   };
   // More activity through the existing distribution network, without adding
   // connections or increasing the ceiling fixtures' bloom.

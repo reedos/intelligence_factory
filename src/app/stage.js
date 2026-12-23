@@ -62,7 +62,7 @@ if (!['native', 'original'].includes(new URLSearchParams(location.search).get('m
   // a phone fetch the complete ten-level asset library before the first frame.
   assetLoaders.set(0, () => across.preload());
   assetLoaders.set(1, () => campus.preload());
-  assetLoaders.set(2, () => hall.preload());
+  assetLoaders.set(2, options => hall.preload(options));
   assetLoaders.set(3, options => rackBuilder.preload(options));
   assetLoaders.set(4, options => trayBuilder.preload(options));
   assetLoaders.set(5, options => chipBuilder.preload(options));
