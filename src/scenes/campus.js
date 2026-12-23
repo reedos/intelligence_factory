@@ -6,7 +6,7 @@ import { rbox, lamps, plumes, movers } from '../fx.js';
 import { terrainTexture, clouds, treeMatrices, carBuild, parkedCarBuild, truckBuild, walkerBuild } from './campus-detail.js';
 import { campusRoadPlan, addCampusRoads, containsPlan } from './campus-roads.js';
 import { campusMaterials, addCampusArchitecture } from './campus-architecture.js';
-import { campusHorizon, campusLightPools, campusTreeBelt } from './campus-atmosphere.js';
+import { campusHorizon, campusLightPools, campusTreeBelt, campusSkyDome, CAMPUS_KEY_LIGHT } from './campus-atmosphere.js';
 import { campusWoodland, campusFarTrees, campusMeadow, campusContactShade } from './campus-landscape.js';
 import { campusGrounding } from './campus-grounding.js';
 import { preloadCampusArchitecture, hasCampusArchitecture, addBlenderCampusArchitecture, addBlenderCampusExpansion } from './campus-blender-architecture.js';
@@ -36,8 +36,9 @@ export function build({ quality, model }) {
   const scene = new THREE.Scene();
   // Clear blue-hour atmosphere: architecture stays readable against the landscape.
   scene.fog = new THREE.Fog(0x243a55, extra?span*3:1900, extra?span*5:6500);
-  const campusSky=sky('#081a3b', '#254675', '#9b807a', extra?span*3.4:5000);campusSky.name='Campus sky';scene.add(campusSky);
-  campusHorizon(scene, { reach, extra });
+  // The campus's own sky and its layered horizon (campus-atmosphere.js): both take their warm side from the key light.
+  const campusSky=campusSkyDome({ top:'#081a3b', mid:'#254675', horizon:'#9b807a', radius:extra?span*3.4:5000, sun:CAMPUS_KEY_LIGHT, mobile:quality.mobile, fog:scene.fog.color });scene.add(campusSky);
+  campusHorizon(scene, { reach, mobile:quality.mobile, sun:CAMPUS_KEY_LIGHT, sky:campusSky });
 
   // Cool sky fill with a warm low sun. Separate building faces through lighting,
   // without letting haze or color grading obscure equipment and route overlays.
@@ -943,22 +944,9 @@ export function build({ quality, model }) {
     }
   }
 
-  // a handful of soft clouds catching the low sun (desktop only: full-screen alpha overdraw adds up on
-  // a phone; skipped on the big-campus layout, whose camera pulls back far enough that a fixed-size
-  // cloud sprite would loom instead of read as background). Anchored low and close rather than on a
-  // wide 360° ring: every one of this scene's camera views pitches down at ground-level equipment, so
-  // the only sky actually in frame is a narrow band near the horizon in the direction each view looks.
-  // These three positions were solved for by re-projecting candidate points through every real
-  // hotspot/overview camera and checking BOTH that the sprite lands inside the frame and that it stays
-  // a small, background-sized thing there (<12°) rather than looming — a first pass covered the
-  // transmission-line and substation hotspots too, but their cameras sit close enough to the west side
-  // that any cloud visible there filled the whole frame like fog, which is the opposite of the fix.
-  // Only the far one stays: the two over the site sat 90 m up, fog height, and read as smoke over the halls.
-  let cloudDrift = null;
-  if (!quality.mobile && !extra) {
-    cloudDrift = clouds([[-2173, 150, -957, 220]]); scene.add(cloudDrift);
-    for (const cloud of cloudDrift.children) { cloud.scale.y *= .3; cloud.material.opacity *= .45; }
-  }
+  // The sky's cloud is in the sky itself now (campus-atmosphere.js, campusSkyDome): thin bands painted by the sky's
+  // shader, on every campus size and on phones. The one sprite cloud that stood far to the west until 12/22/2026 is
+  // gone: a single soft puff beside painted bands read as a smudge, and it cost a draw of its own.
 
   scene.add(palette(S).build({ cast: true, receive: true }));
   scene.add(palette(N).build({ cast: false, receive: true }));
@@ -1086,7 +1074,7 @@ export function build({ quality, model }) {
       if (sun.castShadow) sun.shadow.needsUpdate = true;
       woodlandMotion(t); gardenMotion(t);
       reuseGroup.visible = globalThis.document?.body?.dataset.mode === 'heat';
-      if (cloudDrift && !quality.reduced) cloudDrift.position.x = Math.sin(t * .008) * 35;
+      if (!quality.reduced) campusSky.userData.drift(t);
       fans.update(t);
       moverGroups.forEach(m => m.update(t));
       plumeUpdates.forEach(u => u(t));
