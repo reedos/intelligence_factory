@@ -122,6 +122,9 @@ describe('campus trees by distance from the camera', () => {
     expect(Object.values(counts(system)).reduce((s, v) => s + v, 0)).toBe(system.trees.length);
     // every part mesh of a set draws the same trees, from shared instance buffers
     for (const set of system.sets) for (const mesh of set.meshes) { expect(mesh.count).toBe(set.count); expect(mesh.instanceMatrix).toBe(set.matrix); expect(mesh.visible).toBe(true); }
+    // each add() is a planting with its own meshes, so a view that holds none of its trees culls it
+    expect(new Set(system.sets.map((q: any) => q.planting)).size).toBe(2);
+    for (const q of system.sets) expect(q.group).toBe(q.planting);   // here the first planting casts and the second does not
     // only the compound's trees cast, at every level
     for (const set of system.sets) for (const mesh of set.meshes) if (set.group === 1) expect(mesh.castShadow).toBe(false);
     for (const level of ['near', 'mid']) expect(system.sets.filter((s: any) => s.level === level && s.group === 0).every((s: any) => s.meshes.every((m: any) => m.castShadow))).toBe(true);

@@ -15,8 +15,9 @@ import { campusTreeAtlas, TREE_ATLAS } from './campus-tree-atlas.js';
 // outline as it changes level. Render tiers 2 and up, phones, and a page whose leafy file did not load keep the trees
 // they had before 12/22/2026: the catalog's ball-crowned tree (TREE0-2) within 600 m of the compound's center, and the
 // far tree beyond, where one trunk and one ball stood. Nothing there follows the camera.
-// One InstancedMesh per level, species and shadow group; a tree sits in exactly one of them, and the first `count`
-// matrices of each are the ones drawn. They are packed again when the camera has moved TREE_LOD.step metres or the
+// One InstancedMesh per level, species and planting (each add() is one: the gardens, the woodland round the fence,
+// the trees beyond it), so a view that holds none of a planting's trees does not draw it. A tree sits in exactly one
+// mesh, and the first `count` matrices of each are the ones drawn. They are packed again when the camera has moved TREE_LOD.step metres or the
 // tier changes; a tree changes level only past a margin, so one standing on a boundary does not flicker.
 export const TREE_LOD = { near: 120, mid: 1600, margin: .08, step: 6 };
 const systems = new WeakMap();
@@ -111,18 +112,19 @@ const _p = new THREE.Vector3();
 export function campusTrees(scene, quality = {}) {
   if (systems.has(scene)) return systems.get(scene);
   const { mobile = false, reduced = false } = quality;
-  const time = { value: 0 }, trees = [], sets = [], grove = new THREE.Group(); grove.name = 'Campus woodland';
+  const time = { value: 0 }, trees = [], sets = [], plantings = [], grove = new THREE.Group(); grove.name = 'Campus woodland';
   let leafy = false, fine = false, dirty = true, built = false; const last = new THREE.Vector3(Infinity, Infinity, Infinity);
   const system = {
     group: grove, trees, sets,
     // cast: these stand where the sun's shadow map reaches (the compound); the far clusters and the belt do not cast
     add(matrices, { cast = true } = {}) {
+      const planting = plantings.push({ cast }) - 1;
       matrices.forEach((matrix, i) => {
         const e = matrix.elements, scale = Math.hypot(e[0], e[1], e[2]);
         // each tree its own shade of the greens: a little lighter or darker, warmer or cooler, fixed by where it stands
         const h = Math.sin(e[12] * 12.9898 + e[14] * 78.233) * 43758.5453, a = h - Math.floor(h), b = (a * 7.13) % 1;
         const tone = .9 + .2 * a, warm = -.04 + .1 * b;
-        trees.push({ matrix, x: e[12], y: e[13] + 6 * scale, z: e[14], scale, variant: i % 3, group: cast ? 0 : 1, band: 2, tint: [tone * (1 + warm), tone, tone * (1 - warm * .8)] });
+        trees.push({ matrix, x: e[12], y: e[13] + 6 * scale, z: e[14], scale, variant: i % 3, planting, group: cast ? 0 : 1, band: 2, tint: [tone * (1 + warm), tone, tone * (1 - warm * .8)] });
       });
       dirty = true; return system;
     },
@@ -141,8 +143,8 @@ export function campusTrees(scene, quality = {}) {
           far: lobes ? [{ geometry: campusTreeGeometry(variant, 2), material: lobes, depth: null }] : ball,
           ...(leafy ? { near: [{ geometry: campusTreeGeometry(variant, 0), material: leaves, depth: leafDepth }], mid: [{ geometry: campusTreeGeometry(variant, 1), material: leaves, depth: leafDepth }] } : {}),
         };
-        for (const group of [0, 1]) {
-          const capacity = trees.filter(t => t.variant === variant && t.group === group).length; if (!capacity) continue;
+        for (const [planting, { cast }] of plantings.entries()) {
+          const group = cast ? 0 : 1, capacity = trees.filter(t => t.variant === variant && t.planting === planting).length; if (!capacity) continue;
           for (const [level, list] of Object.entries(parts)) {
             const matrix = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 16), 16);
             // the catalog tree keeps its own colours untouched; the others take each tree's shade
@@ -157,7 +159,7 @@ export function campusTrees(scene, quality = {}) {
               mesh.name = `Campus woodland ${level}${group ? ' beyond the compound' : ''}`; mesh.userData.treeLevel = level;
               grove.add(mesh); return mesh;
             });
-            sets.push({ level, variant, group, matrix, color, meshes, count: 0, box: new THREE.Box3(), reach: 0 });
+            sets.push({ level, variant, planting, group, matrix, color, meshes, count: 0, box: new THREE.Box3(), reach: 0 });
           }
         }
       }
@@ -171,7 +173,7 @@ export function campusTrees(scene, quality = {}) {
     pack(eye) {
       const { near, mid, margin } = TREE_LOD, levels = fine ? ['near', 'mid', 'far'] : ['cat', 'cat', 'far'];
       for (const set of sets) { set.count = 0; set.box.makeEmpty(); set.reach = 0; }
-      const bySet = new Map(sets.map(set => [`${set.level}|${set.variant}|${set.group}`, set]));
+      const bySet = new Map(sets.map(set => [`${set.level}|${set.variant}|${set.planting}`, set]));
       for (const tree of trees) {
         let band = tree.band;
         if (fine) {
@@ -181,7 +183,7 @@ export function campusTrees(scene, quality = {}) {
           while (band > 0 && d < (band === 2 ? mid : near) * (1 - margin)) band--;
         } else band = tree.group ? 2 : 1;   // as before: the compound's trees are catalog trees, the rest far trees
         tree.band = band;
-        const set = bySet.get(`${levels[band]}|${tree.variant}|${tree.group}`);
+        const set = bySet.get(`${levels[band]}|${tree.variant}|${tree.planting}`);
         set.matrix.array.set(tree.matrix.elements, set.count * 16);
         set.color?.array.set(tree.tint, set.count * 3);
         set.box.expandByPoint(_p.set(tree.x, tree.y, tree.z)); set.reach = Math.max(set.reach, tree.scale);
