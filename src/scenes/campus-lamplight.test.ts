@@ -37,6 +37,10 @@ describe('the lamp term', () => {
     const lit = lampShader(THREE.ShaderLib.physical.fragmentShader)!;
     expect(lit).toContain('RE_Direct( directLight, geometryPosition'); expect(lit).toContain('uLampA[ 8 ]');
     expect(lampShader('void main() {}')).toBeNull();
+    // a paving material's: its upright faces are lit from the ground up, and take a little back from the lit ground
+    const kerb = lampShader(THREE.ShaderLib.physical.fragmentShader, true)!;
+    expect(kerb).toContain('lampGround'); expect(lit).not.toContain('lampGround');
+    expect(kerb).toContain(`smoothstep( ${LAMP_LIGHT.kerb[0].toFixed(2)}`); expect(LAMP_LIGHT.kerb[1]).toBeLessThan(0.15);
   });
   it('reads the lit strips off the fixtures and joins the ones that lie end to end', () => {
     const box = (w: number, d: number, x: number, z: number) => new THREE.BoxGeometry(w, .1, d).translate(x, 5, z);

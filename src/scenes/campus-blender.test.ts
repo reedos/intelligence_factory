@@ -155,6 +155,39 @@ describe('authored Blender campus replaces geometry without changing the enginee
   expect(heights.has(0.095)).toBe(true);                                   // a standing person's shadow on the meadow, 15 mm up
   expect(over.geometry).toBe(shade.geometry);
  },30000);
+ // 12/23/2026, the merge of the second round's four packages: they meet on the same materials, the same tier function
+ // and the same cars.
+ it('puts the wear over the grit of the concrete on one material, and tells every follower the render tier',async()=>{
+  const {TIERS}=await import('../app/render-quality.js');
+  const desk=campus.build({quality:{mobile:false,shadows:true},model:compute(DEFAULT_SCENARIO)}),scene=desk.scene,lib=THREE.ShaderLib.physical;
+  const both=new Set<any>(),worn=new Set<any>();
+  scene.traverse((o:any)=>{if(o.isMesh)for(const m of [].concat(o.material) as any[]){if(m?.userData?.campusWear){worn.add(m);if(m.userData.campusPaving==='concrete')both.add(m);}}});
+  expect(both.size).toBe(2);                                               // the kit's two concretes, as the merged static parts wear them
+  const compiled=(m:any)=>{const s:any={uniforms:{},vertexShader:lib.vertexShader,fragmentShader:lib.fragmentShader};m.onBeforeCompile(s,null);return s;};
+  for(const m of both){const s=compiled(m),key=m.customProgramCacheKey();
+   for(const mark of ['float pvGrit','vec3(pvSlope.x, 0.0, pvSlope.y)','float wearNear','roughnessFactor + wearRough'])expect(s.fragmentShader).toContain(mark);
+   expect(key).toContain('campus-paving');expect(key).toContain('campus-wear');}
+  // the one tier function: grass, trees, wear, fence, lamps, vehicles
+  const range=compiled([...worn][0]).uniforms.uWearRange.value,link=scene.getObjectByName('Fence chain-link'),lamp=scene.userData.campusLampLight,near=scene.getObjectByName('Campus vehicles near the camera');
+  const camera=new THREE.PerspectiveCamera();camera.position.set(-24,1.7,196);camera.updateMatrixWorld(true);desk.nearGround(1);
+  const at=(tier:number)=>{desk.setRenderTier(TIERS[tier]);scene.onBeforeRender(null,scene,camera,{stencilBuffer:true});let cars=0;near.traverse((o:any)=>{if(o.isMesh&&o.visible&&o.userData.vehicleLevel!=='far')cars+=o.count;});
+   return {blades:scene.getObjectByName('Campus grass blades').visible,wear:range.x>0,link:link.material.visible,lamp:lamp.strength()>0,cars:cars>0};};
+  expect(at(0)).toEqual({blades:true,wear:true,link:true,lamp:true,cars:true});
+  expect(at(2)).toEqual({blades:false,wear:true,link:true,lamp:false,cars:false});
+  expect(at(3)).toEqual({blades:false,wear:false,link:false,lamp:false,cars:false});
+  expect(at(1)).toEqual({blades:true,wear:true,link:true,lamp:true,cars:true});
+ },30000);
+ it('cuts the shade under a car to the car that is drawn, and back to the plain car of the catalog at a coarse tier',async()=>{
+  const {TIERS}=await import('../app/render-quality.js');
+  const desk=campus.build({quality:{mobile:false,shadows:true},model:compute(DEFAULT_SCENARIO)}),scene=desk.scene,shade=scene.getObjectByName('Ground contact shade and soft shadows');
+  desk.setRenderTier(TIERS[0]);for(let t=0;t<400&&!shade.userData.grounding?.pieces.feet;t++)desk.update(t/60,1/60);
+  // the half lengths of the painted car shadows (aDims.x where aShape.x is about 3) and how many put the cabin off the middle
+  const read=()=>{const shape=shade.geometry.attributes.aShape,dims=shade.geometry.attributes.aDims,half=new Set<number>();let off=0;
+   for(let i=0;i<shape.count;i++){const k=shape.getX(i);if(k<2.5||k>3.5||dims.getX(i)>4)continue;half.add(+dims.getX(i).toFixed(2));if(Math.abs(k-3)>.01)off++;}return {half:[...half].sort(),off};};
+  const near=read();expect(near.half.length).toBe(3);expect(near.half[2]-near.half[0]).toBeGreaterThan(.3);expect(near.off).toBeGreaterThan(0);   // saloon, small SUV, pickup
+  desk.setRenderTier(TIERS[2]);desk.update(9,1/60);
+  const far=read();expect(far.half.length).toBeLessThanOrEqual(2);expect(far.off).toBe(0);
+ },60000);
  it('keeps streetlight poles and their clearance outside road and junction paving',()=>{
   const plan=built.scene.userData.campusRoads;
   expect(plan.streetLightPoles.length).toBeGreaterThan(15);

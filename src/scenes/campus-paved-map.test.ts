@@ -123,6 +123,13 @@ describe('the campus’s map of everything paved or built (campus-paved-map.js)'
     expect(worstOver).toBeLessThanOrEqual(map.slack + 1e-6);
     expect(tall).toBeGreaterThan(20000);
     expect(nearest).toBeGreaterThanOrEqual(T.open[0]);
+    // the fences' chain-link: no tall blade within reach of the wire, anywhere along it
+    const wire = scene.getObjectByName('Fence chain-link').geometry.attributes.position; let along = 0;
+    for (let i = 0; i + 2 < wire.count; i += 3) for (let k = 0; k < 60; k++) {
+      const u = r(), x = wire.getX(i) + (wire.getX(i + 2) - wire.getX(i)) * u, z = wire.getZ(i) + (wire.getZ(i + 2) - wire.getZ(i)) * u;
+      if (inside(x, z)) { along++; expect(G.openShare(M.pavedDistance(map, x + (r() - 0.5) * 0.6, z + (r() - 0.5) * 0.6))).toBe(0); }
+    }
+    expect(along).toBeGreaterThan(100);
     // 2. the road plan's own paving, and its kerbs, read as paved
     const plan = scene.userData.campusRoads; let roads = 0;
     for (let k = 0; k < 60000; k++) {
