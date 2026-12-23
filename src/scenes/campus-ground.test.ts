@@ -43,6 +43,26 @@ describe('the campus ground (campus-ground.js)', () => {
     expect(G.GROUND.lawnWild).toBeLessThan(0.5);
     expect(G.GROUND.blade.lawn[0]).toBeLessThan(G.GROUND.blade.meadow[0]);         // finer blades
   });
+  it('calms the patches with distance, so the view from the air keeps the old tone patch by patch', () => {
+    const [near, far, floor] = G.GROUND.air;
+    expect(near).toBeGreaterThanOrEqual(150); expect(far).toBeLessThanOrEqual(800);   // full at eye level; calm by the opening view's 600 m and more
+    expect(floor).toBeGreaterThan(0); expect(floor).toBeLessThanOrEqual(0.4);
+    for (const kind of ['terrain', 'meadow', 'lawn']) for (const mobile of [false, true]) {
+      const f = compiled(G.groundMaterial(new THREE.MeshStandardMaterial(), { kind, mobile })).fragmentShader;
+      expect(f, kind).toContain(`smoothstep(${near.toFixed(4)}, ${far.toFixed(4)}, distance(cameraPosition, vGrPos))`);
+      expect(f, kind).toMatch(/gWild \* gAir;/);                                // the clumps
+      expect(f, kind).toMatch(/float gDry = \(.*\) \* gAir;/);                   // the dry and green stretches
+    }
+  });
+  it('gives the meadow tufts between the standing blades and the clumps, and leaves the lawns and a phone without', () => {
+    const frag = (kind: string, mobile = false) => compiled(G.groundMaterial(new THREE.MeshStandardMaterial(), { kind, mobile })).fragmentShader;
+    for (const kind of ['terrain', 'meadow']) {
+      expect(frag(kind), kind).toContain(`gCol *= 1.0 + (gC.r - 0.5) * ${G.GROUND.tuft.toFixed(4)};`);
+      expect(frag(kind), kind).toContain('gSlope += vec2(gC.a - 0.5, 0.5 - gC.b)');
+      expect((frag(kind).match(/texture2D\(uGrPatch/g) || []).length, kind).toBe(3);   // no lookup more than before
+    }
+    expect(frag('lawn')).not.toContain('gC.'); expect(frag('meadow', true)).not.toContain('gC.');
+  });
   it('gives a phone the patches alone: two lookups, no blades, no relief, no bare spots', () => {
     const s = compiled(G.groundMaterial(new THREE.MeshStandardMaterial(), { kind: 'meadow', mobile: true }));
     expect(s.uniforms.uGrBlade).toBeUndefined();

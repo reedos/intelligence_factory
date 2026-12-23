@@ -6,7 +6,8 @@
 // What grows is worked out from the world position alone, so the three agree where they meet, at three scales:
 //   blades    fine streaks with a lean, one tile every few metres, drawn twice at two sizes and two turns so the tile
 //             does not show; they also bend the normal, so the low sun rakes across them
-//   patches   0.2 to 40 m: clumps, drier and greener growth, low relief, small bare spots in the dry patches
+//   patches   5 cm to 40 m: tufts, clumps, drier and greener growth, low relief, small bare spots in the dry patches;
+//             the clumps and the wide growth fade to a third beyond a few hundred metres, so the air view stays calm
 //   fields    the picture each material already had (the crop patchwork, the meadow's feathered edge), untouched
 // Lawns are mown: finer blades, a third of the meadow's spread, no bare ground, and mowing stripes, which like real ones
 // come from the lean of the blades and so are light looking one way along them and dark the other. A lawn's rim takes
@@ -28,6 +29,15 @@ export const GROUND = {
   clump: 0.34, dry: [0.25, 0.09, -0.19],             // tone a clump shifts; what dry growth adds to each channel
   soften: 0.8,                   // mip levels the patch tile is read blurrier by: from the air its smallest clumps
                                  // would sit at a pixel or two, which reads as grain rather than as land
+  // From the air the patches calm down: full strength within `air[0]` metres of the camera, `air[2]` of it beyond
+  // `air[1]`. The widest patches are tens of metres across and no filter averages those away, so at full strength the
+  // opening view's ground moved up to 3.3 percent from today's patch by patch in sRGB, 5 in linear light (the limit
+  // is 3); at a third it is within 2.
+  air: [200, 700, 0.3],
+  // Tufts, 5 to 40 cm: the tone and slope the smallest patch tile adds. Past the standing blades, and from a few
+  // metres up, the blade tile has blurred to nothing and the clumps are metres wide; without this the grass between
+  // read as a cloudy sheet.
+  tuft: 0.5, tuftRelief: 0.34,
   lift: 1.2,                     // light added where the blades show, for the dark between them (see growth())
   blades: [0.5, 0.34], relief: [0.5, 0.42, 0.3],     // blade tone, fine and coarse; slope from fine and coarse blades and from clumps
   lawnWild: 0.22,                // how much of the meadow's spread a lawn keeps
@@ -173,8 +183,9 @@ function growth(kind, mobile) {
     vec3 gCol = ${lawn ? `mix(${v3(G.meadowColor.map(srgb))}, diffuseColor.rgb, gLawn)` : 'diffuseColor.rgb'};
     vec4 gA = texture2D(uGrPatch, gp / ${f(G.patch[0])}, ${f(G.soften)});
     vec4 gB = texture2D(uGrPatch, vec2(gp.y, -gp.x) / ${f(G.patch[1])} + vec2(0.37, 0.11), ${f(G.soften)});
-    float gDry = (gB.g - 0.5) * 0.5 + (gA.g - 0.5) * 1.4;
-    gCol *= 1.0 + ((gA.r - 0.5) + (gB.r - 0.5) * 0.8) * ${f(G.clump * 2)} * gWild;
+    float gAir = 1.0 - ${f(1 - G.air[2])} * smoothstep(${f(G.air[0])}, ${f(G.air[1])}, distance(cameraPosition, vGrPos));
+    float gDry = ((gB.g - 0.5) * 0.5 + (gA.g - 0.5) * 1.4) * gAir;
+    gCol *= 1.0 + ((gA.r - 0.5) + (gB.r - 0.5) * 0.8) * ${f(G.clump * 2)} * gWild * gAir;
     vec2 gSlope = vec2(0.0);`];
   if (!mobile) lines.push(`
     vec4 g1 = texture2D(uGrBlade, gp / ${f(t1)});
@@ -190,7 +201,9 @@ function growth(kind, mobile) {
   lines.push(`
     gCol *= 1.0 + gDry * gWild * ${v3(G.dry)};`);
   if (!mobile && !lawn) lines.push(`
-    vec4 gC = texture2D(uGrPatch, vec2(-gp.y, gp.x) / ${f(G.patch[2])} + vec2(0.61, 0.83), ${f(G.soften)});
+    vec4 gC = texture2D(uGrPatch, vec2(-gp.y, gp.x) / ${f(G.patch[2])} + vec2(0.61, 0.83));
+    gCol *= 1.0 + (gC.r - 0.5) * ${f(G.tuft)};
+    gSlope += vec2(gC.a - 0.5, 0.5 - gC.b) * ${f(G.tuftRelief * 2)};
     float gBare = smoothstep(0.74, 0.82, gC.r) * smoothstep(0.03, 0.2, (gB.g - 0.5) * 0.5 + (gA.g - 0.5) * 1.4);
     gCol = mix(gCol, ${v3(G.soil)} * (0.6 + 0.8 * g1.r), gBare * 0.55);
     gSlope *= 1.0 - 0.5 * gBare;`);
