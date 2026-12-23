@@ -10,6 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { HardwareBokehPass } from './hardware-bokeh.js';
+import { softFocusStrength } from './soft-focus.js';
 import { DETAIL, setTextureAnisotropy } from '../kit.js';
 import { TIERS, qualityPressure } from './render-quality.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -789,21 +790,27 @@ function fitFrame(b, h) {
 // ---------- depth of field: focus on the part a tour is showing ----------
 // Blur grows with distance from the focal plane; scaling the aperture by 1/focus makes it look the same at every scale.
 const _fp = new THREE.Vector3();
-let campusSoftFocus = true;
+let campusSoftFocus = true, campusFocusStrength = 0;
 function focusDof() {
   const d = dofs[ui.scene]; if (!d) return;
   const campus = !!built[ui.scene]?.cinematography;
   const h = (cinema || campus) && ui.selected && hotspotsFor(ui.scene)[ui.selected];
   const soft = campus && campusSoftFocus;
-  d.enabled = (campus ? soft : !!h) && tierOf(ui.scene).dof;
+  // The campus's soft focus is for views from the air: it fades to nothing as the camera comes down to the ground,
+  // with a part picked or not, and the pass (a second draw of the whole scene, for its depth) goes with it. Near the
+  // ground the same blur is the look of a scale model (soft-focus.js).
+  const k = campus ? softFocusStrength(camera.position.distanceTo(controls.target), camera.position.y) : 1;
+  if (campus) campusFocusStrength = soft ? k : 0;
+  d.enabled = (campus ? soft && k > 0 : !!h) && tierOf(ui.scene).dof;
   if (!d.enabled) return;
   const focus = Math.max(0.01, camera.position.distanceTo(h ? _fp.set(...h.pos) : controls.target));
   d.uniforms.focus.value = focus;
-  d.uniforms.aperture.value = (campus && !h ? 0.0035 : 0.0045) / focus;
-  d.uniforms.maxblur.value = campus && !h ? 0.004 : 0.006;
+  d.uniforms.aperture.value = (campus && !h ? 0.0035 : 0.0045) / focus * k;
+  d.uniforms.maxblur.value = (campus && !h ? 0.004 : 0.006) * k;
 }
 
-export const campusFocusInfo = () => ({ enabled: campusSoftFocus, available: !!dofs[1] && tierOf(1).dof });
+// strength: how much of the soft focus the campus camera gets where it stands now (0 near the ground, 1 from the air)
+export const campusFocusInfo = () => ({ enabled: campusSoftFocus, available: !!dofs[1] && tierOf(1).dof, strength: campusFocusStrength });
 export function setCampusFocus(enabled) { campusSoftFocus = !!enabled; emit('campus-presentation'); }
 function housingFrame(c) {
   return fitHousing(c, built[ui.scene]?.housingBounds, view.clientWidth, view.clientHeight, safeBox());
