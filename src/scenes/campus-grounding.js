@@ -345,13 +345,14 @@ class Pieces {
     const under = surfaces.over(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)).filter(s => s.h <= max).map(s => {
       // into the shape's own frame: u across, v along. A face that looks up comes out counterclockwise there.
       const p = []; for (let i = 0; i < 6; i += 2) { const dx = s.xz[i] - x, dz = s.xz[i + 1] - z; p.push(dz * dir[0] - dx * dir[1], dx * dir[0] + dz * dir[1]); }
-      return { ...s, poly: polyArea(p) < 0 ? [p[4], p[5], p[2], p[3], p[0], p[1]] : p };
+      const q = s.xz; return { ...s, x0: Math.min(q[0], q[2], q[4]), x1: Math.max(q[0], q[2], q[4]), z0: Math.min(q[1], q[3], q[5]), z1: Math.max(q[1], q[3], q[5]), poly: polyArea(p) < 0 ? [p[4], p[5], p[2], p[3], p[0], p[1]] : p };
     });
     const first = this.count;
     for (const s of under) {
       let parts = [clipConvex(s.poly, shapeAt)];
       if (polyArea(parts[0]) <= SLIVER) continue;
       for (const o of under) {
+        if (o.x1 <= s.x0 || o.x0 >= s.x1 || o.z1 <= s.z0 || o.z0 >= s.z1) continue;
         if (o === s || !(o.h > s.h + 1e-3 || (Math.abs(o.h - s.h) <= 1e-3 && o.t < s.t))) continue;
         parts = parts.flatMap(p => polygonWithout(p, o.poly));
         if (!parts.length) break;
@@ -364,6 +365,21 @@ class Pieces {
     }
     return first;
   }
+  // The same on faces that are not level (the lawns' edges and mounds): `faces` as [ax, ay, az, bx, by, bz, cx, cy, cz]
+  // each, all of them looking up. They cover one another nowhere, so nothing is cut away.
+  laySlopes(x, z, dir, shapeAt, faces, lift, shape, dims) {
+    let far = 0; for (let i = 0; i < shapeAt.length; i += 2) far = Math.max(far, Math.hypot(shapeAt[i], shapeAt[i + 1]));
+    for (const f of faces) {
+      if (Math.min(f[0], f[3], f[6]) > x + far || Math.max(f[0], f[3], f[6]) < x - far || Math.min(f[2], f[5], f[8]) > z + far || Math.max(f[2], f[5], f[8]) < z - far) continue;
+      const p = []; for (let i = 0; i < 9; i += 3) { const dx = f[i] - x, dz = f[i + 2] - z; p.push(dz * dir[0] - dx * dir[1], dx * dir[0] + dz * dir[1]); }
+      const turned = polyArea(p) < 0, cut = clipConvex(turned ? [p[4], p[5], p[2], p[3], p[0], p[1]] : p, shapeAt); if (polyArea(cut) <= SLIVER) continue;
+      // the face's own plane, over (u, v)
+      const det = (p[2] - p[0]) * (p[5] - p[1]) - (p[4] - p[0]) * (p[3] - p[1]), h1 = f[4] - f[1], h2 = f[7] - f[1], n = this.count;
+      const du = (h1 * (p[5] - p[1]) - h2 * (p[3] - p[1])) / det, dv = (h2 * (p[2] - p[0]) - h1 * (p[4] - p[0])) / det;
+      for (let i = 0; i < cut.length; i += 2) this.vertex(x + dir[0] * cut[i + 1] - dir[1] * cut[i], f[1] + du * (cut[i] - p[0]) + dv * (cut[i + 1] - p[1]) + lift, z + dir[1] * cut[i + 1] + dir[0] * cut[i], cut[i], cut[i + 1], shape, dims);
+      for (let k = 1; k + 1 < cut.length / 2; k++) this.index.push(n, n + k, n + k + 1);
+    }
+  }
 }
 
 // The one call campus.js makes, once its people, cars and poles are placed and its movers are in the scene.
@@ -373,8 +389,9 @@ class Pieces {
 //   crew         [who, x, z, ry, y] of the standing people, as campus.js places them
 //   poles        the lamps that stand on a pole: { p: [x, y of the lamp, z], w: the fitting's width }
 //   blades       the grass blades' mesh (campus-ground.js), if this build grows them: it marks its pixels in the stencil
-/** @param {THREE.Scene} scene @param {{ quality?: any, sun?: any, moverGroups?: any[], parked?: any[], crew?: any[], poles?: any[], blades?: any }} [options] */
-export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], parked = [], crew = [], poles = [], blades = null } = {}) {
+//   pools        campusLightPools' result (campus-atmosphere.js): it lays its pools on the same ground, once that is read
+/** @param {THREE.Scene} scene @param {{ quality?: any, sun?: any, moverGroups?: any[], parked?: any[], crew?: any[], poles?: any[], blades?: any, pools?: any }} [options] */
+export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], parked = [], crew = [], poles = [], blades = null, pools = null } = {}) {
   const G = GROUNDING, mobile = !!quality.mobile;
   const reach = sun?.isDirectionalLight ? shadowReach(sun) : null, cast = !!reach && !mobile && sun.castShadow;
   const material = groundingMaterial();
@@ -531,8 +548,9 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
     // A blade of grass at the wall stands in front of the wall, not of the ground, so nothing of the above lies behind it
     // and it stayed bright against the shade. For those pixels alone the shade goes on under the thing. A thing whose
     // foot hangs a few centimeters over the ground shows that ground too: there the shade goes on for every pixel.
-    const y = max - G.foot.step, gap = y - (ground.at(mid[0] - n[0] * .1, mid[1] - n[1] * .1, y + .06) ?? y) > .03;
-    if (over || gap) { const t = Math.min(G.foot.tucked, half * .9); P.lay(mid[0], mid[1], n, [-half + s0 * t, -t, half - s1 * t, -t, half, 0, -half, 0], ground, y + .06, G.lift, [KIND.foot, peak, gap ? 0 : 1, 0], dims); }
+    // The ground is read just outside the wall: a post sunk a few centimeters into the paving stands on the paving.
+    const y = max - G.foot.step, level = ground.at(mid[0] + n[0] * .1, mid[1] + n[1] * .1, max) ?? y, gap = y - level > .03;
+    if (over || gap) { const t = Math.min(G.foot.tucked, half * .9); P.lay(mid[0], mid[1], n, [-half + s0 * t, -t, half - s1 * t, -t, half, 0, -half, 0], ground, Math.max(y, level) + .06, G.lift, [KIND.foot, peak, gap ? 0 : 1, 0], dims); }
     footCount++;
   }
   function footRound(P, x, z, r, { reach: w, peak }, max) {
@@ -581,6 +599,7 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
       for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); put(M.premultiply(o.matrixWorld)); if (i % 4 === 3) yield; }
     }
   }
+  function* groundWork() { yield* findFeet(); if (pools?.lay) yield* pools.lay(ground, Pieces); }
   function footStep() {
     if (!footWork) return;
     const end = performance.now() + G.slice;
@@ -661,7 +680,7 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
       whole = true;
       ground = groundSurfaces(scene);
       if (sun) material.userData.grounding.uSunShare.value.set(...sunShare(scene, sun));
-      footWork = findFeet(); footStep();
+      footWork = groundWork(); footStep();
       if (footWork) build();                       // (the last of the feet builds it all)
     } else {
       footStep();                                  // the feet, a slice at a time, until they are all found

@@ -70,9 +70,10 @@ export function standingParts(geometry, { slice = FOOT.slice, tall = FOOT.tall, 
     const [x0, z0, x1, z1] = p.rect, w = x1 - x0, d = z1 - z0;
     if (!(Math.max(w, d) >= small)) continue;
     // round: the foot's vertices all lie about as far from its middle (a tank, a pier)
-    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; let near = Infinity, far = 0;
-    for (let i = 0; i < p.low.length; i += 2) { const r = Math.hypot(p.low[i] - cx, p.low[i + 1] - cz); if (r < near) near = r; if (r > far) far = r; }
-    const round = p.low.length >= 20 && far > 0 && (far - near) / far < 0.12 && Math.abs(w - d) < 0.1 * Math.max(w, d);
+    // and no farther than half its width, which a square post's corners are; a cap's middle vertex does not count
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, half = Math.max(w, d) / 2; let near = Infinity, far = 0;
+    for (let i = 0; i < p.low.length; i += 2) { const r = Math.hypot(p.low[i] - cx, p.low[i + 1] - cz); if (r > half * 0.2 && r < near) near = r; if (r > far) far = r; }
+    const round = p.low.length >= 12 && far > 0 && far < half * 1.2 && (far - near) / far < 0.16 && Math.abs(w - d) < 0.16 * Math.max(w, d);
     // solid: how much of the rectangle's edge the foot's own edges run along (a box all of it, four legs a little)
     const BINS = 16, seen = new Uint8Array(BINS * 4), tolX = Math.max(0.03, w * 0.06), tolZ = Math.max(0.03, d * 0.06);
     const mark = (side, a, b, lo, span) => { if (!(span > 1e-6)) { seen.fill(1, side * BINS, side * BINS + BINS); return; } const i0 = Math.max(0, Math.floor((Math.min(a, b) - lo) / span * BINS)), i1 = Math.min(BINS - 1, Math.floor((Math.max(a, b) - lo) / span * BINS - 1e-6)); for (let i = i0; i <= i1; i++) seen[side * BINS + i] = 1; };
@@ -136,24 +137,6 @@ export function footOutline(rects, { snap = FOOT.snap, thin = FOOT.thin } = {}) 
     j = k;
   }
   return runs;
-}
-
-// The feet of one thing, by its geometry, remembered: the outline runs of its solid parts that reach down to its own
-// lowest point (within `reach`), and its round feet. In the geometry's own frame.
-const remembered = new WeakMap();
-export function geometryFeet(geometry, { reach = 0.25 } = {}) {
-  let feet = remembered.get(geometry);
-  if (feet) return feet;
-  const parts = standingParts(geometry);
-  if (!geometry.boundingBox) geometry.computeBoundingBox();
-  const floor = geometry.boundingBox.min.y, down = parts.filter(p => p.min[1] <= floor + reach);
-  feet = {
-    floor, parts,
-    runs: footOutline(down.filter(p => !p.round).map(p => ({ x0: p.rect[0], z0: p.rect[1], x1: p.rect[2], z1: p.rect[3], h: p.max[1] - p.min[1] }))),
-    rounds: down.filter(p => p.round).map(p => ({ x: (p.rect[0] + p.rect[2]) / 2, z: (p.rect[1] + p.rect[3]) / 2, r: (p.rect[2] - p.rect[0] + p.rect[3] - p.rect[1]) / 4, h: p.max[1] - p.min[1] })),
-  };
-  remembered.set(geometry, feet);
-  return feet;
 }
 
 // A matrix that only turns a thing about the vertical and sizes it: [cos, sin, sx, sy, sz], or null if it leans.

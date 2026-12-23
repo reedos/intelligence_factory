@@ -12,18 +12,36 @@ import { THREE, canvasTex, mtx } from '../kit.js';
 // The lit strips under the car park canopies and the arrival portal had no pool. They light the cars and posts beside
 // them now (campus-lamplight.js), so the paving under them is lit too: one more drawing, near the ground only, of a
 // long pool under each strip. It is not there from the air, on a phone, or below the two best render tiers.
+// A pool was one flat sheet 32 cm over the ground, to clear the kerbs. Near the ground everything that stands in it was
+// lit up to that height and no further: a bright sock on every pole, a stripe along every plinth. Once the ground has
+// been read (campus-grounding.js), the pools are cut to it and lie on the ground itself; the flat sheets stay for the
+// grass blades alone, which reach up through the ground's own level (they mark their pixels in the stencil).
 export const LIGHT_POOLS = {
   opacity: 0.4,              // the glow from the air (and on a phone, at every height)
   air: [15, 70],             // camera heights (m): below the first the pools light the ground, above the second they glow
-  glowNearGround: 0.22,      // the share of the glow kept near the ground
+  glowNearGround: 0,         // the share of the glow kept near the ground (0.22 until 12/23/2026: it laid an amber film over dark
+                             // asphalt, and over the bottom 30 cm of whatever stood in a pool)
   gain: [3.6, 3.5, 3.1],     // times the pool picture's own warm colour and strength: about 3 times the light at the
                              // middle of a pool, red more than blue
   cool: [15, 40],            // camera heights (m): the cooler tint below the first, the pools as they were from the second up
-  gainCool: [3.3, 3.55, 3.95],   // the same light, a third less amber: what the gain is below cool[0]
-  glowCool: [0.86, 1, 1.3],      // and the tint the kept share of the glow takes there
+  gainCool: [3.7, 3.6, 3.5],      // the same light, a third less amber: what the gain is below cool[0]
   strip: { across: 15, past: 6, ground: 0.32, share: 0.7 },   // a strip's pool: its width, how far it runs past each end, its height (m), its strength beside a lamp's
 };
 const smooth = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// the lawns' and mounds' faces that look up, as built: [ax, ay, az, bx, by, bz, cx, cy, cz] each
+function lawnFaces(scene) {
+  const out = [], v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  scene.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.material?.userData?.campusGround?.kind !== 'lawn') return;
+    const pos = o.geometry.attributes.position, idx = o.geometry.index, n = idx ? idx.count : pos.count;
+    for (let i = 0; i + 2 < n; i += 3) {
+      v.forEach((p, k) => p.fromBufferAttribute(pos, idx ? idx.getX(i + k) : i + k).applyMatrix4(o.matrixWorld));
+      const [a, b, c] = v, up = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z);
+      if (up > 0.02 && !(Math.abs(a.y - b.y) <= 2e-3 && Math.abs(a.y - c.y) <= 2e-3)) out.push([a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z]);   // the flat ones are among the ground's own surfaces
+    }
+  });
+  return out;
+}
 // `strips`: lit strips as campus-lamplight.js reads them ({ a, run }); `near`: () => 0..1, how much of the lamp light
 // the camera gets where it stands (0 from the air). Both left out, the pools are the lamps' alone.
 export function campusLightPools(scene, fixtures, { mobile = false, strips = [], near = null } = {}) {
@@ -76,16 +94,45 @@ export function campusLightPools(scene, fixtures, { mobile = false, strips = [],
     barHolder = new THREE.Group(); barHolder.name = 'Lit strip light near the ground'; barHolder.add(bars); barHolder.visible = false;
     scene.add(barHolder);
   }
-  mesh.onBeforeRender = (_renderer, _scene, camera) => {
+  // the pools laid on the ground as built: one mesh for the lamps', one for the strips'
+  let laid = null;
+  const BLADES = 1;          // the stencil bit a blade's pixel carries (campus-ground.js)
+  // A generator, a pool at a time: campus-grounding.js runs it with its own ground and piece writer, a little a frame.
+  function* lay(ground, Pieces) {
+    const onGround = (name, holdIn) => {
+      const m = lighting(); Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 0, stencilFuncMask: BLADES, stencilWriteMask: 0 });
+      const piece = new THREE.Mesh(new THREE.BufferGeometry(), m); piece.name = name; piece.userData.printed = true; piece.visible = false; holdIn.add(piece); return piece;
+    };
+    const finish = (piece, W) => {
+      const uv = []; for (let i = 0; i < W.count; i++) uv.push(W.at[i * 2] * W.shape[i * 4] + W.shape[i * 4 + 1], W.at[i * 2 + 1] * W.shape[i * 4 + 2] + W.shape[i * 4 + 3]);
+      const g = piece.geometry; g.setAttribute('position', new THREE.Float32BufferAttribute(W.position, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(W.index);
+    };
+    const LIFT = 0.004, TOP = 0.47, none = [0, 0, 0, 0], lawns = lawnFaces(scene); yield;
+    const put = (W, x, z, dir, poly, map) => { W.lay(x, z, dir, poly, ground, TOP, LIFT, map, none); W.laySlopes(x, z, dir, poly, lawns, LIFT, map, none); };
+    const L = new Pieces(), B = new Pieces();
+    for (const { p, spill = 28 } of fixtures) { const h = spill / 2; put(L, p[0], p[2], [1, 0], [-h, -h, h, -h, h, h, -h, h], [1 / spill, .5, 1 / spill, .5]); yield; }
+    if (bars) for (const { a, run } of strips) {
+      const S = P.strip, len = Math.hypot(run[0], run[2]) || 1, d = [run[0] / len, run[2] / len], h = S.across / 2;   // u across, v along
+      for (const [v0, v1, k, o] of [[-S.past, 0, .5 / S.past, .5], [0, len, 0, .5], [len, len + S.past, .5 / S.past, .5 - len * .5 / S.past]]) { put(B, a[0], a[2], d, [-h, v0, h, v0, h, v1, -h, v1], [1 / S.across, .5, k, o]); yield; }
+    }
+    const lamps = onGround('Warm light on the ground as built, lamps', holder), long = bars && onGround('Warm light on the ground as built, lit strips', barHolder);
+    finish(lamps, L); if (long) finish(long, B);
+    for (const m of [gain, bars?.material]) if (m) Object.assign(m, { stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: BLADES, stencilFuncMask: BLADES, stencilWriteMask: 0 });
+    laid = { lamps, long, triangles: (L.index.length + B.index.length) / 3 };
+  }
+  mesh.onBeforeRender = (renderer, _scene, camera) => {
     const air = smooth(camera.position.y, P.air[0], P.air[1]), warm = smooth(camera.position.y, P.cool[0], P.cool[1]);
     mat.opacity = P.opacity * (P.glowNearGround + (1 - P.glowNearGround) * air);
-    mat.color.setRGB(P.glowCool[0] + (1 - P.glowCool[0]) * warm, P.glowCool[1] + (1 - P.glowCool[1]) * warm, P.glowCool[2] + (1 - P.glowCool[2]) * warm);
     gain.opacity = 1 - air;
     gain.color.setRGB(P.gainCool[0] + (P.gain[0] - P.gainCool[0]) * warm, P.gainCool[1] + (P.gain[1] - P.gainCool[1]) * warm, P.gainCool[2] + (P.gain[2] - P.gainCool[2]) * warm);
     holder.visible = air < 1;      // from the next frame: nothing is drawn for it from the air
     if (bars) { const k = near(); bars.material.opacity = k * P.strip.share; bars.material.color.copy(gain.color); barHolder.visible = k > 0; }
+    if (laid) {              // only into a picture that keeps a stencil: without one the flat sheets light everything, as before
+      const target = renderer?.getRenderTarget?.(), stencil = !!(target ? target.stencilBuffer : renderer?.getContextAttributes?.()?.stencil);
+      for (const [piece, flat] of [[laid.lamps, gain], [laid.long, bars?.material]]) if (piece) { piece.visible = stencil; piece.material.opacity = flat.opacity; piece.material.color.copy(flat.color); }
+    }
   };
-  return { mesh, lit, strips: bars };
+  return { mesh, lit, strips: bars, lay, get laid() { return laid; } };
 }
 
 // The key light's place (campus.js sets the shadow-casting "sun" there). The sky's glow and the ridges' warm side

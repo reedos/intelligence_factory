@@ -905,7 +905,7 @@ export function build({ quality, model }) {
   scene.add(lamps(lampItems, { color: '#ffdcad', k: 2.6, halo: 2.4, haloOpacity: 0.22 }));
   // the same lamps, and the lit strips under the canopies, light what stands near them (campus-lamplight.js): desktop, near the ground
   const lampLight = campusLampLight(scene, { quality, lamps: lampItems, fixtures: architectureMaterials.fixture });
-  campusLightPools(scene, lampItems, { mobile: quality.mobile, strips: lampLight.strips, near: lampLight.strength });
+  const lightPools = campusLightPools(scene, lampItems, { mobile: quality.mobile, strips: lampLight.strips, near: lampLight.strength });
   if (!quality.mobile) for (const z of [-227, -73]) {
     const light = new THREE.PointLight(0xffd39a, 1800, 150, 2);
     light.position.set(-455, 13.5, z); scene.add(light);
@@ -964,7 +964,7 @@ export function build({ quality, model }) {
   // what stands on the ground gets a shade under it and, people and poles, a soft shadow (campus-grounding.js). Every
   // lamp above 4.5 m stands on a pole; the halls' door lamps hang on the wall. It joins moverGroups to follow them.
   // The grass blades stand in front of that shade: it is told of them, and lays itself over them too.
-  campusGrounding(scene, { quality, sun, moverGroups, parked: carMx, crew, poles: lampItems.filter(l => l.p[1] > 4.5), blades: groundCover.blades });
+  campusGrounding(scene, { quality, sun, moverGroups, parked: carMx, crew, poles: lampItems.filter(l => l.p[1] > 4.5), blades: groundCover.blades, pools: lightPools });
 
   // vapor plumes off the cooling-tower fans, visible in every layer (not just the heat overlay);
   // a phone skips this heavy, fully-transparent overdraw in favor of the fans and the flow lines alone

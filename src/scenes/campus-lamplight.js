@@ -73,7 +73,7 @@ if ( uLampOn > 0.0 ) {
 		float lampD = length( lampTo );
 		if ( lampD >= lampA.w ) continue;
 		float lampWin = 1.0 - pow4( lampD / lampA.w );
-		float lampFall = lampB.w > 0.0 ? lampB.w / max( lampD * lampD, 1.0 ) : - lampB.w / max( lampD, 1.0 );   // a lamp by the square, a long strip by the distance
+		float lampFall = lampB.w > 0.0 ? lampB.w / max( lampD * lampD, 1.0 ) : - lampB.w / max( lampD, 3.0 );   // a lamp by the square, a long strip by the distance
 		float lampDown = smoothstep( - 0.02, 0.3, lampTo.y / max( lampD, 1e-3 ) );                             // a fitting shines down
 		directLight.color = uLampTint * ( lampFall * lampWin * lampWin * lampDown * lampTake );
 		directLight.direction = ( viewMatrix * vec4( lampTo / max( lampD, 1e-3 ), 0.0 ) ).xyz;
