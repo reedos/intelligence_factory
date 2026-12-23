@@ -10,7 +10,7 @@ import { campusHorizon, campusLightPools, campusTreeBelt, campusSkyDome, CAMPUS_
 import { campusTrees, campusContactShade } from './campus-landscape.js';
 import { campusGrounding } from './campus-grounding.js';
 import { campusGround, groundTiles } from './campus-ground.js';
-import { pavingMaterial, pavingTile } from './campus-paving.js';
+import { pavingMaterial, pavingTile, campusConcrete } from './campus-paving.js';
 import { campusLandscapePlan } from './campus-landscape-plan.js';
 import { preloadCampusArchitecture, hasCampusArchitecture, addBlenderCampusArchitecture, addBlenderCampusExpansion } from './campus-blender-architecture.js';
 import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people.js';
@@ -1117,6 +1117,7 @@ export function build({ quality, model }) {
   campusMarks(scene, model, { mptX, mptZ, ehouses: [[-378, -178], [-378, -122]] });
   campusSigns(scene, { halls: hallList, hallX0, hallX1, fibers: [fiberA, fiberB], height: hallH });
   attachFlowRibbons(built, { width: 2.4, glow: 5.8, brightness: 2.65, mobile: quality.mobile });
+  campusConcrete(scene, { mobile: quality.mobile });   // kerbs and pads: the concrete's finish near the ground (campus-paving.js)
   // Render tiers, in a fixed order: the grass blades near a low camera (campus-ground.js), then the leafy trees
   // (campus-landscape.js). Both are for the two best tiers. Add a new follower to this one function.
   built.setRenderTier = tier => { groundCover.setRenderTier(tier); campusGrove.setTier(tier); };

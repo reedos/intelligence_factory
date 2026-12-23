@@ -25,6 +25,13 @@ describe('the campus paving (campus-paving.js)', () => {
     let lo = 255, hi = 0; for (let i = 0; i < data.length; i += 4) { lo = Math.min(lo, data[i]); hi = Math.max(hi, data[i]); }
     expect(hi - lo).toBeGreaterThan(120);
   });
+  it('draws loose stones of many sizes, one over another, about 8 pixels across', () => {
+    // how far the tone keeps its likeness: down by half within a few pixels, gone by two stones' width, with no echo a
+    // grid of cells would leave at its own spacing
+    const n = 256, data = P.pavingPixels(n), like = (d: number) => { let s = 0, v = 0; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = data[(y * n + x) * 4] - 127.5; s += a * (data[(y * n + (x + d) % n) * 4] - 127.5); v += a * a; } return s / v; };
+    expect(like(1)).toBeGreaterThan(0.6); expect(like(4)).toBeLessThan(0.5); expect(like(16)).toBeLessThan(0.05);
+    for (const d of [8, 16, 24]) expect(Math.abs(like(d)), `${d} pixels apart`).toBeLessThan(0.1);
+  });
   it('draws a tile that wraps: no seam where one copy meets the next', () => {
     const n = 256, data = P.pavingPixels(n);
     for (const c of [0, 1]) {
@@ -43,15 +50,68 @@ describe('the campus paving (campus-paving.js)', () => {
       expect(F).toContain(`dn = 0.5 + (dn - 0.5) * pvLow;\n        diffuseColor.rgb *= 1.0 + (dn - 0.5) * ${(B.amount * 2).toFixed(3)};`);
       // stones and mottle from one tile, on faces that look up, the stones only near the camera
       expect(s.uniforms.uPaving.value.isDataTexture).toBe(true);
-      expect((F.match(/texture2D\(uPaving/g) || []).length).toBe(2);
+      expect((F.match(/texture2D\(uPaving/g) || []).length).toBe(4);       // stones, mottle, and the tile twice more, smaller
       expect(F).toContain(`vDWPos.xz / ${K.stones.toFixed(4)}`);
-      expect(F).toContain('float pvStone = (pvA.r - 0.5) * pvNear * pvUp;');
+      expect(F).toContain(`float pvStone = (pvA.r - 0.5) * pvNear * pvUp * mix(1.0, ${K.calm[0].toFixed(4)}, pvClose);`);
       expect(F).toContain('#include <normal_fragment_maps>\n        normal = normalize(normal - mat3(viewMatrix) * vec3(pvSlope.x, 0.0, pvSlope.y));');
       expect(F.includes('cameraPosition.y - vDWPos.y')).toBe(K.lift > 0);
     }
     expect(P.PAVING.asphalt.lift).toBeGreaterThan(0); expect(P.PAVING.gravel.lift).toBe(0);
     // gravel is coarser than asphalt
     expect(P.PAVING.gravel.stones).toBeGreaterThan(2 * P.PAVING.asphalt.stones);
+  });
+  // 12/23/2026, the second round. The judge: "Paving stones are far too big at a crouch. At 0.6 m the asphalt and the
+  // substation gravel show cells 15 to 30 cm across and read as cobbles or scales. At 1.7 m it passes."
+  it('reads the tile twice more up close, smaller and turned, and calms the large stones there', () => {
+    const { close, middle } = P.PAVING;
+    expect(close[0]).toBeLessThan(1.5); expect(close[1]).toBeGreaterThan(1.5); expect(close[1]).toBeLessThanOrEqual(3);   // takes over below about 1.5 m
+    expect(middle[1]).toBeLessThanOrEqual(10);
+    for (const kind of ['asphalt', 'gravel']) {
+      const K = P.PAVING[kind], F = compiled(P.pavingMaterial(std(), kind)).fragmentShader;
+      expect(K.fine[0], kind).toBeGreaterThanOrEqual(6); expect(K.fine[0], kind).toBeLessThanOrEqual(8);                  // cells 6 to 8 times smaller
+      expect(K.mid[0], kind).toBeGreaterThan(1.5); expect(K.mid[0], kind).toBeLessThan(K.fine[0]);
+      // the large ones lose over half on a road, where they are too big for grit; about a third in a yard, whose rock they are
+      const most = kind === 'gravel' ? 0.7 : 0.5; expect(K.calm[0], kind).toBeLessThanOrEqual(most); expect(K.calm[1], kind).toBeLessThanOrEqual(most);
+      expect(F, kind).toContain(`float pvClose = 1.0 - smoothstep(${close[0].toFixed(4)}, ${close[1].toFixed(4)}, pvFar);`);
+      expect(F, kind).toContain(`/ ${(K.stones / K.fine[0]).toFixed(4)} + vec2(0.71, 0.29));`);
+      expect(F, kind).toContain(`/ ${(K.stones / K.mid[0]).toFixed(4)} + vec2(0.19, 0.53));`);
+      // the fine size is only ever weighted by the nearness, so it cannot crawl far off; both smaller sizes only on faces that look up
+      expect(F, kind).toContain(`* ${(K.fine[1] * 2).toFixed(4)} * pvClose * pvUp);`);
+      expect(F, kind).toContain(`* ${(K.fine[2] * 2).toFixed(4)} * pvClose * pvUp;`);
+      expect(F, kind).not.toContain('pvR');                                                                               // no broom streaks on a road or a yard
+    }
+    // real sizes: asphalt's fine stones a few millimetres, the yard's middle size two to four centimetres
+    const cell = (kind: string, k: string) => P.PAVING[kind].stones / P.PAVING[kind][k][0] / 64;
+    expect(cell('asphalt', 'fine')).toBeLessThan(0.005); expect(cell('asphalt', 'mid')).toBeLessThan(0.012);
+    expect(cell('gravel', 'mid')).toBeGreaterThan(0.018); expect(cell('gravel', 'mid')).toBeLessThan(0.04);
+  });
+  it('gives concrete its own finish: no stones, a sandy grit and the streaks of a broom', () => {
+    const K = P.PAVING.concrete, s = compiled(P.pavingMaterial(std(), 'concrete')), F = s.fragmentShader;
+    expect(K.tone).toBeLessThan(0.1); expect(K.lift).toBe(0); expect(K.broom).toHaveLength(4);
+    expect(K.broom[0] / K.broom[1]).toBeGreaterThan(8);                                 // the tile drawn out one way: streaks
+    expect(F).toContain(`vDWPos.xz / vec2(${K.broom[0].toFixed(4)}, ${K.broom[1].toFixed(4)})`);
+    expect((F.match(/texture2D\(uPaving/g) || []).length).toBe(5);
+    expect(F).toContain(`vDWPos * uDetailUnit / ${P.PAVING.base.concrete.meters.toFixed(4)}`);                              // the kit's own grain under it
+    // the halls' pads keep the grain they had (2 m) under the same finish
+    const pad = compiled(P.pavingMaterial(std(), 'concrete', { base: 'pad' })).fragmentShader;
+    expect(pad).toContain(`vDWPos * uDetailUnit / ${P.PAVING.base.pad.meters.toFixed(4)}`); expect(pad).toContain('pvR');
+    expect(P.pavingMaterial(std(), 'concrete', { base: 'pad' }).customProgramCacheKey()).not.toBe(P.pavingMaterial(std(), 'concrete').customProgramCacheKey());
+  });
+  it('gives the campus\u2019s own kerbs and pads a copy of the kit\u2019s concrete with that finish, and leaves the kit\u2019s alone', async () => {
+    const { MAT } = await import('../kit.js');
+    const scene = new THREE.Scene(), box = () => new THREE.BoxGeometry(1, 1, 1);
+    const a = new THREE.Mesh(box(), MAT.concrete), b = new THREE.Mesh(box(), MAT.concrete), c = new THREE.Mesh(box(), MAT.concreteDark), d = new THREE.Mesh(box(), MAT.asphalt);
+    scene.add(a, b, c, d);
+    const key = MAT.concrete.customProgramCacheKey(), hook = MAT.concrete.onBeforeCompile;
+    expect(P.campusConcrete(scene, { mobile: true })).toBe(0); expect(a.material).toBe(MAT.concrete);                      // a phone keeps what it had
+    expect(P.campusConcrete(scene)).toBe(3);
+    expect(a.material).not.toBe(MAT.concrete); expect(b.material).toBe(a.material); expect(c.material).not.toBe(a.material); expect(d.material).toBe(MAT.asphalt);
+    expect(a.material.userData.campusPaving).toBe('concrete'); expect(a.material.color.getHex()).toBe(MAT.concrete.color.getHex());
+    expect(c.material.color.getHex()).toBe(MAT.concreteDark.color.getHex());
+    expect(compiled(a.material).fragmentShader).toContain('float pvGrit');
+    // the kit's own material, which the other levels draw with, is untouched: no draw is added, only the material differs
+    expect(MAT.concrete.customProgramCacheKey()).toBe(key); expect(MAT.concrete.onBeforeCompile).toBe(hook); expect(MAT.concrete.userData.campusPaving).toBeUndefined();
+    expect(scene.children).toHaveLength(4);
   });
   it('changes nothing from the air: every term is around one, or fades out with height, distance or the view\u2019s angle', () => {
     const { near, low, eye } = P.PAVING;

@@ -118,7 +118,8 @@ describe('the campus ground (campus-ground.js)', () => {
     expect(b.name).toBe('Campus grass blades'); expect(scene.children).toContain(b.parent);
     expect(b.geometry.index.count).toBe(3);                                  // a blade is one triangle
     expect(b.geometry.instanceCount).toBe(R.count[0] + R.count[1] + R.count[2]);
-    expect(b.geometry.instanceCount).toBeLessThanOrEqual(250000);
+    // with the tall grass (two triangles a blade) the two draws stay inside a quarter of a million triangles a frame
+    expect(b.geometry.instanceCount + 2 * g.tall.geometry.instanceCount).toBeLessThanOrEqual(250000);
     expect(b.geometry.attributes.aBlade.count).toBe(b.geometry.instanceCount);
     // lit as the ground is and shadowed by what stands on it; it throws no shadow, takes no click, and stays out of the
     // depth the soft focus reads
@@ -150,7 +151,7 @@ describe('the campus ground (campus-ground.js)', () => {
     expect(s.vertexShader).toContain('transformed = grVert'); expect(s.vertexShader).toContain(`smoothstep(${R.low.toFixed(4)}, ${R.high.toFixed(4)}, cameraPosition.y)`);
     expect(s.fragmentShader).toContain('vGrBlade.x'); expect(s.fragmentShader).toContain('normal = normalize(vNormal);');
     expect(s.uniforms.uGrTerrain.value).toBe(map);
-    expect(b.material.customProgramCacheKey()).toBe('campus-ground-3-blade-full');
+    expect(b.material.customProgramCacheKey()).toBe('campus-ground-5-blade-full');
     // a phone has none, and can still be told a tier
     const phone = G.campusGround(new THREE.Scene(), { terrainMap: map, mobile: true });
     expect(phone.blades).toBeNull(); expect(() => phone.setRenderTier(TIERS[0])).not.toThrow();
@@ -181,7 +182,7 @@ describe('the campus ground (campus-ground.js)', () => {
     expect(V).toContain('grTrue / grHeld * smoothstep(0.0, 0.6, grEdge)');
     expect(V).toContain(`smoothstep(${R.far[0].toFixed(4)}, ${R.far[1].toFixed(4)}, grFar)`);
     // ...down to the colour of the ground under them, and read the tiles blurred as far as they stand
-    expect(F).toContain('vGrBlade.z, vGrBlade.w);');
+    expect(F).toContain('gCol *= mix(vec3(1.0), vGrBlade.x * vGrBlade.z * vGrTint, vGrBlade.w);');
     expect((F.match(/textureLod\(uGrBlade/g) || []).length).toBe(2); expect(F).not.toContain('texture2D(uGrBlade');
     expect((F.match(/textureLod\(uGrPatch/g) || []).length).toBe(1);
     // the ground itself still lets the card choose its mipmaps
@@ -233,6 +234,128 @@ describe('the campus ground (campus-ground.js)', () => {
     expect(s.fragmentShader).toContain('// mowing stripes');
     expect(s.fragmentShader).toContain('* (1.0 - gLawn);');
     expect(compiled(G.groundMaterial(new THREE.MeshStandardMaterial(), { kind: 'meadow' })).fragmentShader).not.toContain('// mowing stripes');
+  });
+  // 12/23/2026, the second round. The judge: "Grass is one short carpet. Blades are 8.5 cm at most, broad straight
+  // triangles in one family of tones. No taller tufts, weeds or darker roots. Under trees it reads grey-blue, like frost."
+  it('grows taller, mixed grass on open meadow: a second draw of bent blades, 12 to 30 cm, in three shapes and in tufts', async () => {
+    const { TIERS } = await import('../app/render-quality.js');
+    const scene = new THREE.Scene(), g = G.campusGround(scene, { terrainMap: new THREE.Texture() }), b = g.blades, t = g.tall, T = G.GROUND.tall, R = G.GROUND.ring;
+    expect(t.name).toBe('Campus tall grass'); expect(t.parent).toBe(b.parent);          // in the holder the depth passes hide
+    // the authored plane, whole: two triangles a blade, so a blade can bend
+    expect((t.geometry.index ? t.geometry.index.count : t.geometry.attributes.position.count) / 3).toBe(2);
+    expect(t.geometry.instanceCount).toBe(T.count[0] + T.count[1]);
+    expect(t.geometry.attributes.aBlade.count).toBe(t.geometry.instanceCount); expect(t.geometry.attributes.aTuft.count).toBe(t.geometry.instanceCount);
+    // one draw more than the carpet, marked and ordered as it is, lit as the ground is, throwing no shadow
+    expect([t.material.stencilWrite, t.material.stencilRef, t.material.stencilZPass, t.renderOrder]).toEqual([true, R.mark, THREE.ReplaceStencilOp, b.renderOrder]);
+    expect(t.receiveShadow).toBe(true); expect(t.castShadow).toBe(false); expect(t.frustumCulled).toBe(false);
+    expect(t.material.customProgramCacheKey()).toBe('campus-ground-5-blade-tall-full');
+    // shown and hidden with the carpet: low cameras, the two best tiers
+    const camera = new THREE.PerspectiveCamera();
+    const drawn = (y: number) => { camera.position.set(0, y, 0); (scene.onBeforeRender as any)(null, scene, camera); return [b.visible, t.visible]; };
+    expect(t.visible).toBe(false);
+    expect([1.7, R.high, 300].map(drawn)).toEqual([[true, true], [false, false], [false, false]]);
+    expect(TIERS.map((tier: any) => { g.setRenderTier(tier); return drawn(1.7)[1]; })).toEqual(TIERS.map((_: any, i: number) => i < 2));
+    // three shapes, every one between 12 and 30 cm, and none taller whatever the clump under it
+    expect(T.shapes).toHaveLength(3); expect(T.shapes.reduce((a: number, sh: number[]) => a + sh[0], 0)).toBeCloseTo(1, 6);
+    for (const [, lo, hi] of T.shapes) { expect(lo).toBeGreaterThanOrEqual(0.12); expect(hi).toBeLessThanOrEqual(0.3); expect(hi).toBeGreaterThan(lo); }
+    expect(T.max).toBe(0.3);
+    const s = compiled(t.material), V = s.vertexShader;
+    expect(V).toContain(`, ${T.max.toFixed(4)})\n        * grOpen`);
+    // tufts: most blades stand several to a middle, a hand or two across; the rest singly
+    const at = t.geometry.attributes.aBlade, seen = new Map<string, number>();
+    for (let i = 0; i < T.count[0]; i++) { const k = `${Math.round(at.getX(i) * T.tiles[0] / 0.5)},${Math.round(at.getY(i) * T.tiles[0] / 0.5)}`; seen.set(k, (seen.get(k) || 0) + 1); }
+    expect(Math.max(...seen.values())).toBeGreaterThan(3 * T.count[0] / (T.tiles[0] / 0.5) ** 2);   // far from even: a half-metre square with several times the mean
+    expect(T.tuft).toBeGreaterThan(0.4); expect(T.tuft).toBeLessThan(0.8);
+    // on open meadow only: clear of the paved map, where the meadow is whole, never on a lawn or a mound
+    for (const m of [b.material, t.material]) {
+      const v = compiled(m).vertexShader;
+      expect(v).toContain('textureLod(uGrPaved, (grXZ - uGrPavedBox.xy) * uGrPavedBox.zw, 0.0).r');
+      expect(v).toContain('* smoothstep(0.6, 1.0, grAlpha) * (1.0 - smoothstep(0.0, 0.05, grLH));');
+    }
+    // lawns stay short and even: the carpet's height on a lawn does not look at the map
+    expect(compiled(b.material).vertexShader).toContain(`(1.0 + ${R.openGain.toFixed(4)} * grOpen) * (1.0 - smoothstep(0.72, 0.8, grBare)), ${R.lawn.toFixed(4)} * (0.7 + 0.3 * grR1), grLawn)`);
+    expect(R.openCap).toBeLessThanOrEqual(0.3);
+    // slim at an arm's length, whole a few metres off; a lawn's blade thinner still and nearly one tone
+    expect(R.slim).toBeLessThan(0.75); expect(compiled(b.material).vertexShader).toContain(`mix(${R.slim.toFixed(4)}, 1.0, smoothstep(${R.slimFar[0].toFixed(4)}, ${R.slimFar[1].toFixed(4)}, grFar))`);
+    expect(R.lawnWidth).toBeLessThanOrEqual(0.5); expect(R.lawnTone).toBeLessThan(R.tone[1]);
+    // darker at the root than at the tip, more so than the carpet; a few tints, not one family of tones
+    expect(T.tone[0]).toBeLessThan(R.tone[0]); expect(T.tone[1]).toBeGreaterThan(1); expect(R.root[0]).toBeLessThan(R.root[1]);
+    expect(T.tints).toHaveLength(3); expect(V).toContain('vGrTint = mix(grTint,');
+    // the wind and the reduced-motion hold: the one clock the carpet has
+    expect(s.uniforms.uGrTime).toBe(compiled(b.material).uniforms.uGrTime); expect(V).toContain('grSway');
+    g.update(2.5); expect(s.uniforms.uGrTime.value).toBe(2.5);
+    // a phone grows neither
+    expect(G.campusGround(new THREE.Scene(), { terrainMap: new THREE.Texture(), mobile: true }).tall).toBeNull();
+  });
+  it('keeps a tall blade clear of the paved map by the map\u2019s slack and the furthest its tip leans', () => {
+    const T = G.GROUND.tall, R = G.GROUND.ring, rect = G.meadowRect();
+    expect([rect.x0, rect.z0, rect.x1, rect.z1]).toEqual([-650, -370, 510, 290]);       // the meadow's own quad
+    // the furthest any corner of a blade lies from its root, in the plan: its lean and the wind at its tallest, and
+    // the corner at the bend of a blade held a pixel and a half wide at the far edge of its square
+    const tallReach = Math.max(...T.shapes.map(([, , hi, , lean]: number[]) => (lean * 1.4 + T.sway) * Math.min(T.max, hi * 1.28))) + 1.25 * T.pixel * (T.tiles[1] * (0.5 + T.ahead));
+    const carpetReach = (0.4 + 0.3 + R.sway) * R.openCap + 0.5 * R.pixel * (R.tiles[2] * (0.5 + R.ahead));
+    expect(tallReach).toBeLessThanOrEqual(T.open[0]); expect(carpetReach).toBeLessThanOrEqual(T.open[0]);
+    // nothing grows taller until the map's reading is past its slack plus that reach
+    const texel = Math.sqrt(1160 * 660 / 1000000) * 1.0008, slack = Math.SQRT1_2 * texel;
+    expect(G.openShare(slack + T.open[0])).toBe(0); expect(G.openShare(slack + T.open[0] + 0.05)).toBeGreaterThan(0);
+    expect(G.openShare(slack + T.open[1])).toBe(1);
+    expect(slack + T.open[1]).toBeLessThan(3 * texel * 254 / 255);                      // whole before the map's furthest reading
+  });
+  it('makes the paved map from the scene the first time the blades are drawn, and says "paved" until then', () => {
+    const scene = new THREE.Scene(), g = G.campusGround(scene, { terrainMap: new THREE.Texture() });
+    // a road 6 m wide along z at x = 100, as the campus lays one: a slab whose top is at 0.27 m
+    const road = new THREE.Mesh(new THREE.BoxGeometry(6, 0.12, 80), new THREE.MeshStandardMaterial()); road.position.set(100, 0.21, 0); scene.add(road);
+    const s = compiled(g.tall.material);
+    expect(g.paved.current.nx).toBe(1); expect(g.paved.current.data[0]).toBe(0);         // one texel, distance 0: nothing tall
+    expect(s.uniforms.uGrPaved.value).toBe(g.paved.current.texture);
+    const camera = new THREE.PerspectiveCamera(), render = (y: number) => { camera.position.set(0, y, 0); (scene.onBeforeRender as any)(null, scene, camera); };
+    render(300); expect(g.paved.current.nx).toBe(1);                                    // from the air: no blades, no map yet
+    render(1.7);
+    const map = g.paved.current;
+    expect(map.nx * map.nz).toBeLessThanOrEqual(1000000); expect(map.nx * map.nz).toBeGreaterThan(990000);
+    expect(s.uniforms.uGrPaved.value).toBe(map.texture); expect(compiled(g.blades.material).uniforms.uGrPaved.value).toBe(map.texture);
+    expect(s.uniforms.uGrPavedBox.value.toArray().map((v: number) => +v.toFixed(6))).toEqual([-650, -370, +(1 / map.w).toFixed(6), +(1 / map.d).toFixed(6)]);
+    expect([map.texture.format, map.texture.type, map.texture.generateMipmaps]).toEqual([THREE.RedFormat, THREE.UnsignedByteType, false]);
+    render(1.7); expect(g.paved.current).toBe(map);                                     // made once
+    // the stage frees whatever texture it finds on a material when a level goes (stage.js disposeScene): the map is one
+    expect(Object.values(g.tall.material)).toContain(map.texture);
+  });
+  it('gets the grass ready in the campus’s first picture, behind the loading veil, with one blade of each kind', () => {
+    const scene = new THREE.Scene(), g = G.campusGround(scene, { terrainMap: new THREE.Texture() }), camera = new THREE.PerspectiveCamera(), renderer = {};
+    const n = [g.blades, g.tall].map((m: any) => m.geometry.instanceCount), state = () => [g.blades, g.tall].map((m: any) => m.visible && m.geometry.instanceCount);
+    const render = (y: number) => { camera.position.set(0, y, 0); (scene.onBeforeRender as any)(renderer, scene, camera); return state(); };
+    // a pass that draws depth with a material of its own, or hides the grass, is not the picture: nothing is made ready in it
+    scene.overrideMaterial = new THREE.MeshBasicMaterial(); expect(render(300)).toEqual([false, false]); scene.overrideMaterial = null;
+    g.blades.parent.visible = false; expect(render(300)).toEqual([false, false]); g.blades.parent.visible = true;
+    expect(g.paved.current.nx).toBe(1);
+    expect(render(300)).toEqual([1, 1]); expect(g.paved.current.nx).toBeGreaterThan(1);  // the shaders and the map, once
+    expect(render(300)).toEqual([false, false]); expect(render(1.7)).toEqual(n);          // then nothing from the air, and all of it below
+    expect(render(300)).toEqual([false, false]);
+  });
+  it('tints the grass warmer in the shade near the camera, on a desktop, so the blue light there is not frost', () => {
+    const { shade, shadeNear, shadeTip } = G.GROUND;
+    expect(shade[0]).toBeGreaterThan(shade[2]); expect(shade[2]).toBeLessThan(0.8);     // less blue, a touch more red
+    expect(shadeNear[1]).toBeLessThanOrEqual(200);                                      // gone long before the opening view's 600 m
+    for (const kind of ['terrain', 'meadow', 'lawn']) {
+      const f = compiled(G.groundMaterial(new THREE.MeshStandardMaterial(), { kind })).fragmentShader;
+      expect(f, kind).toContain('#include <lights_fragment_end>\n    vec3 gLit = reflectedLight.directDiffuse / max(material.diffuseContribution, vec3(1e-5));');
+      expect(f, kind).toContain(`(1.0 - smoothstep(${shadeNear[0].toFixed(4)}, ${shadeNear[1].toFixed(4)}, gFar));`);
+      expect(f, kind).toContain('reflectedLight.directDiffuse *= gWarm; reflectedLight.indirectDiffuse *= gWarm;');
+      // and the sheen, the blue sky mirrored at a low angle, is cut back near the ground, its blue the most
+      expect(f, kind).toContain('reflectedLight.directSpecular *= gSheen; reflectedLight.indirectSpecular *= gSheen;');
+      expect(f, kind).toContain(`float gEye = 1.0 - smoothstep(${G.GROUND.sheenEye[0].toFixed(4)}, ${G.GROUND.sheenEye[1].toFixed(4)}, cameraPosition.y);`);
+      const phone = compiled(G.groundMaterial(new THREE.MeshStandardMaterial(), { kind, mobile: true })).fragmentShader;
+      expect(phone, kind).not.toContain('gShade'); expect(phone, kind).not.toContain('gSheen'); expect(phone, kind).not.toContain('gEye');
+    }
+    // bare ground has its own share, less red and blue than its green: it reads as soil, not as mauve or rust
+    const bare = G.GROUND.sheenBare; expect(bare[1]).toBeGreaterThanOrEqual(bare[0]); expect(bare[2]).toBeLessThan(bare[0]);
+    expect(Math.min(...G.GROUND.sheen)).toBe(G.GROUND.sheen[2]); expect(G.GROUND.sheenEye[1]).toBeLessThanOrEqual(60);   // gone by the 60 m view; the opening view is 274 m up
+    // a blade's light tip is toned down there too
+    const scene = new THREE.Scene(), g = G.campusGround(scene, { terrainMap: new THREE.Texture() });
+    expect(compiled(g.blades.material).fragmentShader).toContain(`(1.0 - ${shadeTip.toFixed(4)} * gShade * vGrBlade.w`);
+    // three's lighting has the names the tint reads
+    expect(THREE.ShaderChunk.lights_physical_fragment).toContain('material.diffuseContribution');
+    expect(THREE.ShaderLib.physical.fragmentShader).toContain('#include <lights_fragment_end>');
   });
   it('keeps whatever a scene already did before each render', () => {
     const scene = new THREE.Scene(); let calls = 0; scene.onBeforeRender = () => { calls++; };
