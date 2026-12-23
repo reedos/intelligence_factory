@@ -1,0 +1,75 @@
+import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
+import * as THREE from 'three';
+
+// The campus's paving near the ground (campus-paving.js): stones and worn patches over the grain each material had.
+// kit.js draws its noise textures on a canvas as it loads: a stand-in document first, then the modules.
+let P: any;
+beforeAll(async () => {
+  const noop = () => undefined;
+  const ctx = new Proxy({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }) } as Record<string, unknown>, { get: (t, k: string) => k in t ? t[k] : noop });
+  vi.stubGlobal('document', { createElement: () => ({ width: 1, height: 1, getContext: () => ctx }) });
+  P = await import('./campus-paving.js');
+}, 20000);
+afterAll(() => vi.unstubAllGlobals());
+
+const fresh = () => ({ uniforms: {} as Record<string, any>, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader });
+const compiled = (mat: any) => { const s = fresh(); mat.onBeforeCompile(s, null); return s; };
+const std = () => new THREE.MeshStandardMaterial({ color: 0x232528, roughness: 0.92 });
+
+describe('the campus paving (campus-paving.js)', () => {
+  it('draws a tile whose every channel averages one half, so far off a road is the colour it was', () => {
+    const n = 256, data = P.pavingPixels(n);
+    expect(data.length).toBe(n * n * 4);
+    for (let c = 0; c < 4; c++) { let s = 0; for (let i = c; i < data.length; i += 4) s += data[i]; expect(Math.abs(s / (n * n) / 255 - 0.5), `channel ${c}`).toBeLessThan(0.004); }
+    // stones with dark gaps between them: a wide spread of tone, not a flat grey
+    let lo = 255, hi = 0; for (let i = 0; i < data.length; i += 4) { lo = Math.min(lo, data[i]); hi = Math.max(hi, data[i]); }
+    expect(hi - lo).toBeGreaterThan(120);
+  });
+  it('draws a tile that wraps: no seam where one copy meets the next', () => {
+    const n = 256, data = P.pavingPixels(n);
+    for (const c of [0, 1]) {
+      const step = (x0: number, x1: number) => { let s = 0; for (let y = 0; y < n; y++) s += Math.abs(data[(y * n + x0) * 4 + c] - data[(y * n + x1) * 4 + c]); return s / n; };
+      expect(step(n - 1, 0), `channel ${c} across`).toBeLessThan(1.6 * Math.max(step(0, 1), step(n - 2, n - 1), 1));
+      const down = (y0: number, y1: number) => { let s = 0; for (let x = 0; x < n; x++) s += Math.abs(data[(y0 * n + x) * 4 + c] - data[(y1 * n + x) * 4 + c]); return s / n; };
+      expect(down(n - 1, 0), `channel ${c} down`).toBeLessThan(1.6 * Math.max(down(0, 1), down(n - 2, n - 1), 1));
+    }
+  });
+  it('finds its hooks in three\u2019s standard shader and in the grain kit.js lays first, for asphalt and gravel', () => {
+    for (const kind of ['asphalt', 'gravel']) {
+      const s = compiled(P.pavingMaterial(std(), kind));
+      const F = s.fragmentShader, K = P.PAVING[kind], B = P.PAVING.base[kind];
+      // the grain the material had is still there, at the size and strength it had, now faded at a low view
+      expect(F).toContain(`vDWPos * uDetailUnit / ${B.meters.toFixed(4)}`);
+      expect(F).toContain(`dn = 0.5 + (dn - 0.5) * pvLow;\n        diffuseColor.rgb *= 1.0 + (dn - 0.5) * ${(B.amount * 2).toFixed(3)};`);
+      // stones and mottle from one tile, on faces that look up, the stones only near the camera
+      expect(s.uniforms.uPaving.value.isDataTexture).toBe(true);
+      expect((F.match(/texture2D\(uPaving/g) || []).length).toBe(2);
+      expect(F).toContain(`vDWPos.xz / ${K.stones.toFixed(4)}`);
+      expect(F).toContain('float pvStone = (pvA.r - 0.5) * pvNear * pvUp;');
+      expect(F).toContain('#include <normal_fragment_maps>\n        normal = normalize(normal - mat3(viewMatrix) * vec3(pvSlope.x, 0.0, pvSlope.y));');
+      expect(F.includes('cameraPosition.y - vDWPos.y')).toBe(K.lift > 0);
+    }
+    expect(P.PAVING.asphalt.lift).toBeGreaterThan(0); expect(P.PAVING.gravel.lift).toBe(0);
+    // gravel is coarser than asphalt
+    expect(P.PAVING.gravel.stones).toBeGreaterThan(2 * P.PAVING.asphalt.stones);
+  });
+  it('changes nothing from the air: every term is around one, or fades out with height, distance or the view\u2019s angle', () => {
+    const { near, low, eye } = P.PAVING;
+    expect(eye[1]).toBeLessThanOrEqual(60);        // the lift is gone well below the opening view (274 m up) and the 60 m view
+    expect(near[1]).toBeLessThanOrEqual(200);      // the stones are gone long before the opening view's 790 m to the nearest road
+    expect(low[1]).toBeLessThanOrEqual(0.2);       // the opening view looks down at 15 degrees (0.26): the old grain is whole there
+  });
+  it('says so when a hook has moved, rather than leave the paving plain', () => {
+    expect(() => P.patchPavingShader({ uniforms: {}, vertexShader: 'void main() {}', fragmentShader: 'void main() {}' })).toThrow(/hooks moved/);
+    const s = fresh(); P.pavingMaterial(std(), 'asphalt');   // three's shader with no grain laid first
+    expect(() => P.patchPavingShader(s)).toThrow(/hooks moved/);
+  });
+  it('gives a phone the material it had, and each kind and device its own program', () => {
+    const phone = P.pavingMaterial(std(), 'asphalt', { mobile: true }), s = compiled(phone);
+    expect(s.uniforms.uPaving).toBeUndefined(); expect(s.fragmentShader).not.toContain('uPaving');
+    expect(s.fragmentShader).toContain('diffuseColor.rgb *= 1.0 + (dn - 0.5) * 0.520;');   // the 3.5 m grain, as before
+    const keys = new Set([phone.customProgramCacheKey(), P.pavingMaterial(std(), 'asphalt').customProgramCacheKey(), P.pavingMaterial(std(), 'gravel').customProgramCacheKey(), P.pavingMaterial(std(), 'gravel', { mobile: true }).customProgramCacheKey()]);
+    expect(keys.size).toBe(4);
+    expect(phone.userData.campusPaving).toBeUndefined(); expect(P.pavingMaterial(std(), 'gravel').userData.campusPaving).toBe('gravel');
+  });
+});
