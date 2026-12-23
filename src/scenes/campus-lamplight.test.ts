@@ -5,7 +5,21 @@ import { nearGroundStrength, softFocusStrength } from '../app/soft-focus.js';
 
 const lamp = (x: number, z: number, y = 5) => ({ p: [x, y, z], w: 1 });
 const camera = (at: number[], to: number[]) => { const c = new THREE.PerspectiveCamera(); c.position.set(at[0], at[1], at[2]); c.lookAt(to[0], to[1], to[2]); c.updateMatrixWorld(true); return c; };
-const hooks = (s: THREE.Scene, c: THREE.Camera) => { (s.onBeforeRender as any)(null, s, c, null); return () => (s.onAfterRender as any)(null, s, c); };
+// a renderer as far as the lamp light asks one: it makes a program per material and key, each ready when `ready` says so
+const fakeRenderer = () => {
+  const kept = new Map<any, { programs: Map<string, any> }>(), info = { programs: [] as any[] }, r = {
+    ready: true, info, used: [] as any[], properties: { get: (m: any) => { if (!kept.has(m)) kept.set(m, { programs: new Map() }); return kept.get(m)!; } },
+    compile: (of: any) => of.traverse((o: any) => {
+      const key = o.material.customProgramCacheKey(), programs = r.properties.get(o.material).programs; if (programs.has(key)) return;
+      const shader = { uniforms: {}, fragmentShader: THREE.ShaderLib.physical.fragmentShader, vertexShader: '' }; o.material.onBeforeCompile(shader, null);
+      const program = { cacheKey: key, text: shader.fragmentShader, isReady: () => r.ready, getUniforms: () => r.used.push(key) }; programs.set(key, program); info.programs.push(program);
+    }),
+  };
+  return r;
+};
+const hooks = (s: THREE.Scene, c: THREE.Camera, r: any = fakeRenderer()) => { (s.onBeforeRender as any)(r, s, c, null); return () => (s.onAfterRender as any)(r, s, c); };
+// frames until the lamp light is fully up (it takes 0.6 s of the clock)
+const warmUp = (s: THREE.Scene, c: THREE.Camera, light: any, r: any = fakeRenderer()) => { for (const end = performance.now() + 4000; light.shown < 1 && performance.now() < end;) hooks(s, c, r)(); return r; };
 
 describe('how near the ground a camera is', () => {
   it('is all there at eye level and nothing from the air, at the opening view, or wherever the soft focus has begun', () => {
@@ -55,7 +69,7 @@ describe('the campus with lamp light', () => {
   it('adds no light, changes no shader for any other scene, and does nothing from the air', () => {
     const { scene, plain, basic, ground, light } = site(), eye = camera([5, 1.8, 5], [0, 1, 0]), before = plain.customProgramCacheKey();
     let lights = 0; scene.traverse(o => { if ((o as any).isLight) lights++; }); expect(lights).toBe(0);
-    light.near(1);
+    light.near(1); warmUp(scene, eye, light);
     const done = hooks(scene, eye);
     expect(light.lit).toBe(1);                                              // the plain one: not the unlit one, not the ground
     expect(lampUniforms.uLampOn.value).toBe(1); expect(lampUniforms.uLampB.value[0].w).toBeGreaterThan(0);
@@ -71,9 +85,25 @@ describe('the campus with lamp light', () => {
     expect(other.fragmentShader).toBe(THREE.ShaderLib.physical.fragmentShader);
     light.near(nearGroundStrength(1061, 274)); hooks(scene, eye); expect(lampUniforms.uLampOn.value).toBe(0);
   });
+  it('opens with the plain shaders, makes its own once the camera is down, and draws with none that is not ready', () => {
+    const { scene, plain, light } = site(), eye = camera([5, 1.8, 5], [0, 1, 0]), high = camera([0, 274, 1000], [0, 0, 0]), renderer = fakeRenderer(), before = plain.customProgramCacheKey();
+    const second = new THREE.MeshStandardMaterial(), hidden = new THREE.MeshStandardMaterial(); scene.add(new THREE.Mesh(new THREE.BoxGeometry(), second));
+    const away = new THREE.Mesh(new THREE.BoxGeometry(), hidden); away.visible = false; scene.add(away);
+    const keyDrawn = (m: THREE.Material, c: THREE.Camera) => { const done = hooks(scene, c, renderer), k = m.customProgramCacheKey(); done(); return k; };
+    light.near(0); for (let i = 0; i < 5; i++) expect(keyDrawn(plain, high)).toBe(before);
+    expect(renderer.info.programs.length).toBe(0);                          // from the air: nothing made
+    light.near(1); renderer.ready = false; const was = plain.version;
+    for (let i = 0; i < 9; i++) { expect(keyDrawn(plain, eye)).toBe(before); expect(renderer.info.programs.length).toBeLessThanOrEqual(Math.max(0, i + 2 - LAMP_LIGHT.warm.frames)); expect(light.shown).toBe(0); }
+    expect(renderer.info.programs.map((p: any) => p.text.includes('uLampTint'))).toEqual([true, true]);   // one for each material in the picture, with the term in
+    expect(renderer.used.length).toBe(0); expect(plain.version).toBeGreaterThan(was);                     // none waited for; the plain one put back
+    renderer.ready = true; warmUp(scene, eye, light, renderer);
+    expect(renderer.used.length).toBe(2); expect(renderer.info.programs.length).toBe(2);
+    for (const m of [plain, second, hidden]) expect(keyDrawn(m, eye)).toContain('|campus-lamps-1');
+  });
   it('is for the two best render tiers of a desktop: a phone\'s materials are not touched', () => {
     const { scene, light } = site(); light.near(1);
-    light.setTier({ dof: false }); hooks(scene, camera([5, 1.8, 5], [0, 1, 0])); expect(light.strength()).toBe(0); expect(lampUniforms.uLampOn.value).toBe(0);
+    const poor = fakeRenderer(); light.setTier({ dof: false }); hooks(scene, camera([5, 1.8, 5], [0, 1, 0]), poor)(); expect(light.strength()).toBe(0); expect(lampUniforms.uLampOn.value).toBe(0);
+    expect(poor.info.programs.length).toBe(0);                              // and it makes no shaders there
     light.setTier({ dof: true }); expect(light.strength()).toBe(1);
     const phone = site({ mobile: true }), was = phone.scene.onBeforeRender, key = phone.plain.customProgramCacheKey();
     phone.light.near(1); expect(phone.light.strength()).toBe(0); expect(phone.scene.onBeforeRender).toBe(was); expect(phone.plain.customProgramCacheKey()).toBe(key);

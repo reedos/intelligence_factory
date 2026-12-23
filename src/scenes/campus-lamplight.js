@@ -25,6 +25,11 @@
 // Materials are shared with other levels (kit.js MAT, the people, the catalog). A material's shader gets the term only
 // while this campus's scene is the one being drawn: its program key and its text are what they were for every other
 // scene, so no other level compiles or draws anything new.
+//
+// The level opens with the shaders it always had. The longer ones with the term in took a first-time visitor about a
+// second more to compile, in the one frame that opens the level, for a light the opening view does not use. So they are
+// made once the camera comes down (below `warm.height`), one or so a frame, compiled by the browser off the main thread while
+// the plain ones go on drawing, and each material changes over when its own is ready. Then the light fades up.
 import * as THREE from 'three';
 import { palette } from './campus-palette.js';
 
@@ -41,6 +46,8 @@ export const LAMP_LIGHT = {
   most: 8,                     // no lamp gives more than this, however near: a white car or a hard hat right under one glowed like a lamp itself
   glint: 1.6,                  // the brightest a lamp's reflection gets, in the scene's light units: a car's gloss catches the
                                // strips, but a mirror-sharp one bloomed into a white ball
+  warm: { height: 120, frames: 5, fade: 0.6 },   // camera height the shaders start being made under, m, and for how many frames in a row
+                               // (a level's first frame is drawn from the last level's camera); seconds the light takes to come up after
   floor: [0.3, 0.6],           // and nothing at all below the first: the bevelled edge of a painted line or a kerb is ground too (they
                                // caught the strips as rows of sparks), and a wall's last hand's breadth is in its own shade
 };
@@ -54,7 +61,9 @@ const UNIFORMS = {
   uLampTint: { value: new THREE.Vector3(...LAMP_LIGHT.tint) },
 };
 let drawing = false;           // true while a campus scene with lamp light is being drawn
-const wrapped = new WeakSet();
+let warming = false;            // true while a shader with the term in is being made ahead of its use
+const wrapped = new WeakSet(), warm = new WeakSet();   // materials that have the term; those whose shader with it is ready to draw
+const withTerm = m => warming || (drawing && warm.has(m));
 const KEY = '|campus-lamps-1';
 
 const PARS = /* glsl */`
@@ -113,12 +122,12 @@ function light(material) {
   material.onBeforeCompile = function (shader, renderer) {
     compile.call(this, shader, renderer);
     Object.assign(shader.uniforms, UNIFORMS);
-    if (!drawing) return;
+    if (!withTerm(this)) return;
     const lit = lampShader(shader.fragmentShader);
     if (lit) shader.fragmentShader = lit;
   };
   // three's plain key is the patch function's own text: keep the text it had
-  material.customProgramCacheKey = function () { return (plainKey ? compile.toString() : ownKey.call(this)) + (drawing ? KEY : ''); };
+  material.customProgramCacheKey = function () { return (plainKey ? compile.toString() : ownKey.call(this)) + (withTerm(this) ? KEY : ''); };
 }
 const takesLight = m => m && (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) && !m.userData.campusGround && !m.userData.campusPaving;
 
@@ -188,6 +197,48 @@ export function lampTable(sources, camera, { slots = SLOTS, ahead = LAMP_LIGHT.a
   return ranked.slice(0, slots).map(({ s, d }) => ({ s, share: edge === Infinity ? 1 : Math.min(1, Math.max(0, (edge - d) / fade)) }));
 }
 
+// Make the shaders with the term in, a little each frame, without the picture waiting for one. `step` is called at the
+// end of a drawn frame (three's lights, fog and render target are still that frame's, so the shaders made are the ones
+// the next frame would ask for) and returns true when every material has changed over.
+const now = () => performance.now();
+function warmer(scene, materials) {
+  const jobs = [], waiting = new Map(), seen = new Set(), drawn = new Set();
+  scene.traverseVisible(o => {
+    if (!o.isMesh) return;
+    const a = o.geometry.attributes, kind = `${!!o.isInstancedMesh},${!!o.instanceColor},${a.color?.itemSize},${!!a.tangent},${!!o.geometry.morphAttributes.position}`;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!materials.has(m)) continue;
+      drawn.add(m);
+      const k = `${m.uuid},${kind}`; if (!warm.has(m) && !seen.has(k)) { seen.add(k); jobs.push({ of: o, material: m }); }
+    }
+  });
+  for (const m of materials) if (!drawn.has(m)) warm.add(m);   // on nothing in the picture: made when it is first drawn, as any shader is
+  return function step(renderer, camera) {
+    if (jobs.length) {
+      const made = new Set(), count = renderer.info.programs.length, end = now() + 2;
+      warming = true;
+      try {
+        // compile() asks its first argument only for its objects: these, until one new shader has been sent off
+        renderer.compile({ traverseVisible() {}, traverse(each) {
+          do { const { of, material } = jobs.shift(), all = of.material; made.add(material); of.material = material; try { each(of); } finally { of.material = all; } }
+          while (jobs.length && renderer.info.programs.length === count && now() < end);
+        } }, camera, scene);
+      } finally { warming = false; }
+      for (const m of made) { m.needsUpdate = true; waiting.set(m, true); }   // back to the plain one, which three.js kept
+    }
+    const until = now() + 2;
+    for (const m of waiting.keys()) {
+      if (jobs.some(j => j.material === m)) continue;
+      const own = [...(renderer.properties.get(m).programs?.values() ?? [])].filter(p => p.cacheKey.includes(KEY));
+      if (!own.every(p => p.isReady())) continue;
+      for (const p of own) p.getUniforms();
+      waiting.delete(m); warm.add(m); m.needsUpdate = true;
+      if (now() > until) break;                    // the rest next frame
+    }
+    return !jobs.length && !waiting.size;
+  };
+}
+
 // The one call campus.js makes, once its lamps are hung and its architecture is in the scene.
 //   lamps      the lamp list the pools are painted from
 //   fixtures   the material of the lit strips (campus-architecture.js `fixture`): the meshes that wear it are read
@@ -198,7 +249,8 @@ export function campusLampLight(scene, { quality = {}, lamps = [], fixtures = nu
   const strips = [];
   if (fixtures) scene.traverse(o => { if (o.isMesh && o.material === fixtures) strips.push(...stripSources(o)); });
   const sources = [...lampSources(lamps), ...strips];
-  let near = 0, tierOn = true, strength = 0, ready = false, lit = 0;
+  let near = 0, tierOn = true, strength = 0, ready = false, lit = 0, step = null, low = 0, shown = 0, lastDrawn = 0;
+  const seen = new Set();
   const api = {
     strips, sources,
     strength: () => strength,
@@ -207,6 +259,7 @@ export function campusLampLight(scene, { quality = {}, lamps = [], fixtures = nu
     // the two best render tiers only (render-quality.js TIERS: they are the two with soft focus)
     setTier(tier) { tierOn = !tier || tier.dof !== false; strength = tierOn ? near : 0; },
     get lit() { return lit; },
+    get shown() { return shown; },                 // 0 until the shaders are ready, then up to 1
   };
   const before = scene.onBeforeRender, after = scene.onAfterRender;
   scene.onBeforeRender = function (renderer, s, camera, ...rest) {
@@ -214,14 +267,14 @@ export function campusLampLight(scene, { quality = {}, lamps = [], fixtures = nu
     if (!ready) {
       // the scene is whole now: every lit material in it gets the term before its first program is made
       ready = true;
-      const seen = new Set();
       scene.traverse(o => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (takesLight(m)) seen.add(m); });
       for (const m of seen) light(m);
       lit = seen.size;
     }
     drawing = true;
-    UNIFORMS.uLampOn.value = strength;
-    if (!(strength > 0) || !camera?.isPerspectiveCamera) return;
+    if (step === true && shown < 1) { const t = now(); shown = strength > 0 ? Math.min(1, shown + Math.min(.1, (t - lastDrawn) / 1000) / LAMP_LIGHT.warm.fade) : 1; lastDrawn = t; }
+    UNIFORMS.uLampOn.value = strength * shown;
+    if (!(strength * shown > 0) || !camera?.isPerspectiveCamera) return;
     const table = lampTable(sources, camera);
     for (let i = 0; i < SLOTS; i++) {
       const e = table[i], A = UNIFORMS.uLampA.value[i], B = UNIFORMS.uLampB.value[i];
@@ -229,7 +282,15 @@ export function campusLampLight(scene, { quality = {}, lamps = [], fixtures = nu
       A.set(e.s.a[0], e.s.a[1], e.s.a[2], e.s.reach); B.set(e.s.run[0], e.s.run[1], e.s.run[2], e.s.power * e.share);
     }
   };
-  scene.onAfterRender = function (...args) { drawing = false; UNIFORMS.uLampOn.value = 0; after.call(this, ...args); };
+  scene.onAfterRender = function (renderer, s, camera, ...rest) {
+    drawing = false; UNIFORMS.uLampOn.value = 0;
+    after.call(this, renderer, s, camera, ...rest);
+    if (step === true || !tierOn || !camera?.isPerspectiveCamera || scene.overrideMaterial || !renderer?.compile) return;
+    low = camera.matrixWorld.elements[13] > LAMP_LIGHT.warm.height ? 0 : low + 1;
+    if (!step && low < LAMP_LIGHT.warm.frames) return;
+    step ??= warmer(scene, seen);
+    if (step(renderer, camera)) { step = true; lastDrawn = now(); }
+  };
   scene.userData.campusLampLight = api;
   return api;
 }
