@@ -10,12 +10,20 @@ export const SANS = '"IBM Plex Sans", "Helvetica Neue", Arial, sans-serif';
 export const MONO = '"IBM Plex Mono", Menlo, Consolas, monospace';
 export const hasDom = () => typeof document !== 'undefined' && typeof document.createElement === 'function';
 
-/** A canvas texture drawn by `draw(g, w, h)`; null where there is no DOM (tests). */
+// The longest side a printed picture may have. A level that builds for a phone lowers it while it builds.
+let longest = Infinity;
+/** Sets the limit; returns what puts the old one back. */
+export function limitPrints(texels) { const was = longest; longest = texels; return () => { longest = was; }; }
+
+/** A canvas texture drawn by `draw(g, w, h)`; null where there is no DOM (tests). Over the limit it is drawn smaller:
+ *  `draw` still works in w by h, and the picture is scaled as it is drawn. */
 export function printTexture(w, h, draw) {
   if (!hasDom()) return null;
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const c = document.createElement('canvas'), k = Math.min(1, longest / Math.max(w, h));
+  c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
   const g = c.getContext('2d');
   if (!g) return null;
+  if (k < 1) g.scale(c.width / w, c.height / h);
   draw(g, w, h);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;

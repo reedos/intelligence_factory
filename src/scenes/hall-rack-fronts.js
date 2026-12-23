@@ -99,7 +99,12 @@ function entry(gen, phone) {
       }, undefined, () => resolve(false));
     } catch { resolve(false); }
   }));
-  e.ready = Promise.all(loads).then(done => { e.ok = done.every(Boolean); return e.ok; });
+  // a set with a picture missing is let go, so that the next visit to the hall fetches it again
+  e.ready = Promise.all(loads).then(done => {
+    e.ok = done.every(Boolean);
+    if (!e.ok) { cache.delete(key); for (const t of Object.values(e.textures)) t.dispose(); }
+    return e.ok;
+  });
   cache.set(key, e);
   return e;
 }

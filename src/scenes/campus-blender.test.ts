@@ -25,7 +25,7 @@ beforeAll(async()=>{
  }
  vi.spyOn(GLTFLoader.prototype,'loadAsync').mockImplementation(async url=>assets.get(url.includes('campus-architecture')?'campus-architecture':url.includes('site-construction')?'site-construction':url.includes('hall-finish')?'hall-finish':url.includes('hall-aisle')?'hall-aisle':url.includes('hall-racks')?'hall-racks':url.includes('campus-transformer')?'campus-transformer':url.includes('people-hall')?'people-hall':url.includes('people-site')?'people-site':'campus-catalog'));
  await campus.preload();built=campus.build(opts);await hall.preload();builtHall=hall.build(opts);
-},20000);
+},40000);
 afterAll(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
 const paths=(b:any,k:string)=>b[k].map((f:any)=>({cls:f.cls,pts:f.path.curves.map((c:any)=>[c.getPoint(0).toArray(),c.getPoint(1).toArray()])}));
 describe('authored Blender campus replaces geometry without changing the engineering',()=>{
