@@ -12,9 +12,16 @@
 // plus or minus: far off each fades to exactly the colour the material had, so the view from the air keeps its tone.
 // Only faces that look up take it (a kerb's side or a slab's edge keeps the plain finish). Phones keep the material
 // they had: no extra lookups.
+// Up close (12/23/2026): from a crouch the stones were far too big. One stone of the tile is 2 cm on a road and 5 cm
+// in a yard, and half a metre from the eye that fills thirty to fifty pixels with a flat-topped cell: cobbles, or
+// scales. So the same tile is read twice more, smaller and turned: a middle size and a fine one, a seventh of the
+// first. The fine one comes in within a couple of metres of the eye, where the large cells lose most of their
+// contrast and relief, so what is nearest reads as grit and aggregate, not as cells. Further off each size fades
+// by its mipmaps, as before, and by distance, so nothing shimmers. Concrete gets the same treatment with its own
+// numbers: no stones, a sandy grit and the fine streaks a broom leaves, so a pad no longer reads as a painted sheet.
 import * as THREE from 'three';
 import { TEX } from '../app/render-quality.js';
-import { surfaceDetail } from '../kit.js';
+import { MAT, surfaceDetail } from '../kit.js';
 import { rng, fbm, centered, slopes, pack } from './campus-ground.js';
 
 export const PAVING = {
@@ -26,11 +33,17 @@ export const PAVING = {
   // chosen from the air, where the roads are thin dark lines); from eye level that drew a black sheet with nothing on
   // it. Worn asphalt under an open sky is a dark grey. `eye`: the lift is whole with the camera below the first
   // height (m) and gone by the second, so the air views keep the colour they had.
-  asphalt: { stones: 1.25, tone: 0.5, relief: 0.55, mottle: 7.3, mottleTone: 0.16, rough: 0.1, lift: 1.6 },
-  gravel: { stones: 3.3, tone: 0.62, relief: 0.95, mottle: 11.9, mottleTone: 0.14, rough: 0.06, lift: 0 },
+  // mid, fine: the tile read smaller, [times smaller than `stones`, tone, relief]. calm: what is left of the large
+  // stones' tone and relief right at the eye. broom: [metres the tile covers along and across the streaks, tone, relief].
+  asphalt: { stones: 1.25, tone: 0.5, relief: 0.55, mottle: 7.3, mottleTone: 0.16, rough: 0.1, lift: 1.6, calm: [0.4, 0.4], mid: [2.6, 0.3, 0.42], fine: [7, 0.3, 0.34] },
+  gravel: { stones: 3.3, tone: 0.62, relief: 0.95, mottle: 11.9, mottleTone: 0.14, rough: 0.06, lift: 0, calm: [0.3, 0.3], mid: [2.3, 0.5, 0.95], fine: [6.5, 0.32, 0.5] },
+  concrete: { stones: 0.9, tone: 0.05, relief: 0.05, mottle: 5.3, mottleTone: 0.1, rough: 0.05, lift: 0, calm: [1, 1], mid: [3, 0.1, 0.14], fine: [8, 0.22, 0.3], broom: [2.6, 0.17, 0.14, 0.24] },
   near: [60, 160], low: [0.035, 0.2], eye: [8, 40],
-  // the grain each material had before (kit.js DETAILS for gravel; campus.js for asphalt), kept under the new terms
-  base: { asphalt: { meters: 3.5, amount: 0.26, roughness: 0.14 }, gravel: { meters: 0.4, amount: 0.3, roughness: 0.1 } },
+  // metres from the eye: the fine size is whole within the first and gone by the second (`close`); the middle size (`mid`)
+  close: [0.9, 2.6], middle: [2.5, 8],
+  // the grain each material had before (kit.js DETAILS for gravel and concrete; campus.js for asphalt), kept under the new terms
+  base: { asphalt: { meters: 3.5, amount: 0.26, roughness: 0.14 }, gravel: { meters: 0.4, amount: 0.3, roughness: 0.1 }, concrete: { meters: 0.8, amount: 0.14, roughness: 0.12 },
+    pad: { meters: 2, amount: 0.18, roughness: 0.16 } },
 };
 
 // The tile. R a stone's tone (the binder between stones is dark), G the wide mottle, B and A the slope of the stones'
@@ -84,9 +97,22 @@ export function patchPavingShader(shader, kind = 'asphalt') {
         diffuseColor.rgb *= 1.0 + (dn - 0.5) * ${amount};
         vec4 pvA = texture2D(uPaving, vDWPos.xz / ${f(K.stones)});
         vec4 pvB = texture2D(uPaving, vec2(0.8 * vDWPos.x + 0.6 * vDWPos.z, 0.8 * vDWPos.z - 0.6 * vDWPos.x) / ${f(K.mottle)} + vec2(0.37, 0.71));
-        float pvStone = (pvA.r - 0.5) * pvNear * pvUp;
-        vec2 pvSlope = (pvA.ba - 0.5) * ${f(K.relief * 2)} * pvNear * pvUp;
-        diffuseColor.rgb *= (1.0 + pvStone * ${f(K.tone * 2)}) * (1.0 + (pvB.g - 0.5) * ${f(K.mottleTone * 2)} * pvLow * pvUp);${K.lift ? `
+        // up close: the large stones calm down and the same tile, smaller and turned, takes over
+        float pvClose = 1.0 - smoothstep(${f(P.close[0])}, ${f(P.close[1])}, pvFar);
+        float pvMid = (1.0 - smoothstep(${f(P.middle[0])}, ${f(P.middle[1])}, pvFar)) * pvUp;
+        float pvStone = (pvA.r - 0.5) * pvNear * pvUp * mix(1.0, ${f(K.calm[0])}, pvClose);
+        vec2 pvSlope = (pvA.ba - 0.5) * ${f(K.relief * 2)} * pvNear * pvUp * mix(1.0, ${f(K.calm[1])}, pvClose);
+        vec4 pvM = texture2D(uPaving, vec2(0.8 * vDWPos.x + 0.6 * vDWPos.z, 0.8 * vDWPos.z - 0.6 * vDWPos.x) / ${f(K.stones / K.mid[0])} + vec2(0.19, 0.53));
+        vec4 pvF = texture2D(uPaving, vec2(0.6 * vDWPos.x - 0.8 * vDWPos.z, 0.6 * vDWPos.z + 0.8 * vDWPos.x) / ${f(K.stones / K.fine[0])} + vec2(0.71, 0.29));
+        vec2 pvMs = pvM.ba - 0.5, pvFs = pvF.ba - 0.5;
+        pvSlope += vec2(0.8 * pvMs.x - 0.6 * pvMs.y, 0.6 * pvMs.x + 0.8 * pvMs.y) * ${f(K.mid[2] * 2)} * pvMid
+          + vec2(0.6 * pvFs.x + 0.8 * pvFs.y, 0.6 * pvFs.y - 0.8 * pvFs.x) * ${f(K.fine[2] * 2)} * pvClose * pvUp;
+        float pvGrit = (1.0 + (pvM.r - 0.5) * ${f(K.mid[1] * 2)} * pvMid) * (1.0 + (pvF.r - 0.5) * ${f(K.fine[1] * 2)} * pvClose * pvUp);${K.broom ? `
+        // the streaks a broom leaves: the tile drawn out one way
+        vec4 pvR = texture2D(uPaving, vDWPos.xz / vec2(${f(K.broom[0])}, ${f(K.broom[1])}) + vec2(0.43, 0.07));
+        pvGrit *= 1.0 + (pvR.r - 0.5) * ${f(K.broom[2] * 2)} * pvMid;
+        pvSlope.y += (pvR.a - 0.5) * ${f(K.broom[3] * 2)} * pvMid;` : ''}
+        diffuseColor.rgb *= (1.0 + pvStone * ${f(K.tone * 2)}) * pvGrit * (1.0 + (pvB.g - 0.5) * ${f(K.mottleTone * 2)} * pvLow * pvUp);${K.lift ? `
         diffuseColor.rgb *= 1.0 + ${f(K.lift)} * pvUp * (1.0 - smoothstep(${f(P.eye[0])}, ${f(P.eye[1])}, cameraPosition.y - vDWPos.y));` : ''}
         // a bent normal is shorter along the light than the flat one by its own length: give that back (as the grass does)
         diffuseColor.rgb *= sqrt(1.0 + dot(pvSlope, pvSlope));`)
@@ -95,19 +121,33 @@ export function patchPavingShader(shader, kind = 'asphalt') {
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize(normal - mat3(viewMatrix) * vec3(pvSlope.x, 0.0, pvSlope.y));`);
   const F = shader.fragmentShader;
-  if (!F.includes('float pvStone') || !F.includes('vec3(pvSlope.x, 0.0, pvSlope.y)') || !F.includes('roughnessFactor - pvStone') || !shader.vertexShader.includes('vDWPos = dwp.xyz'))
+  if (!F.includes('float pvStone') || !F.includes('float pvGrit') || !F.includes('vec3(pvSlope.x, 0.0, pvSlope.y)') || !F.includes('roughnessFactor - pvStone') || !shader.vertexShader.includes('vDWPos = dwp.xyz'))
     throw new Error('campus paving: shader hooks moved');
   return shader;
 }
-// A paving material for the campus: the grain it had, and on a desktop the stones and the mottle over it.
-export function pavingMaterial(mat, kind = 'asphalt', { mobile = false } = {}) {
-  const B = PAVING.base[kind];
+// A paving material for the campus: the grain it had, and on a desktop the stones and the mottle over it. `base`
+// names the grain it had, where that is not the kind's own (the halls' pads: 'pad').
+export function pavingMaterial(mat, kind = 'asphalt', { mobile = false, base = kind } = {}) {
+  const B = PAVING.base[base];
   surfaceDetail(mat, B);
   if (mobile) return mat;
   pavingTile();                  // drawn now, with the level, rather than at the first frame
   const grain = mat.onBeforeCompile, key = mat.customProgramCacheKey;
   mat.onBeforeCompile = (shader, renderer) => { grain.call(mat, shader, renderer); patchPavingShader(shader, kind); };
-  mat.customProgramCacheKey = () => `${key.call(mat)}-campus-paving-2-${kind}`;
+  mat.customProgramCacheKey = () => `${key.call(mat)}-campus-paving-3-${kind}`;
   mat.userData = { ...mat.userData, campusPaving: kind };
   return mat;
+}
+// The campus's concrete: kerbs, equipment pads, pier caps and sleepers are built from the kit's two shared concretes,
+// which every level uses. On a desktop the campus's own meshes take a copy of each with the finish above; nothing is
+// added or drawn twice, and no other level's concrete changes. A phone keeps the material it had.
+export function campusConcrete(scene, { mobile = false } = {}) {
+  if (mobile) return 0;
+  const own = new Map(); let n = 0;
+  scene.traverse(o => {
+    if (!o.isMesh || (o.material !== MAT.concrete && o.material !== MAT.concreteDark)) return;
+    if (!own.has(o.material)) own.set(o.material, pavingMaterial(o.material.clone(), 'concrete'));
+    o.material = own.get(o.material); n++;
+  });
+  return n;
 }

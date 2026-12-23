@@ -2,12 +2,13 @@ import { SiteBuilder as Builder, preloadSiteConstruction, finalizeSiteGeometry, 
 // Architectural concept around the scenario's existing engineering layout.
 // Units are metres. These facades, planting and canopies are illustrative;
 // they do not add generation, cooling capacity, buildings or utility connections.
-import { THREE, MAT, mtx, canvasTex, glowMat, surfaceDetail } from '../kit.js';
+import { THREE, MAT, mtx, canvasTex, glowMat } from '../kit.js';
 import { rbox } from '../fx.js';
 import { panelFinish, HALL_PAD } from './panel-finish.js';
 import { campusTrees } from './campus-landscape.js';
 import { campusLandscapePlan, groundMesh } from './campus-landscape-plan.js';
 import { groundMaterial } from './campus-ground.js';
+import { pavingMaterial } from './campus-paving.js';
 
 // A planted ground shape (BED_n, MOUND_n): the Blender module, or the same mesh from the plan's own numbers when the
 // construction library is not loaded.
@@ -31,7 +32,7 @@ export function campusMaterials({ mobile = false } = {}) {
     bronze: metal(0xaf8d60, 0.35, 0.65),
     recess: metal(0x182b35, 0.68, 0.15),
     // the pads around the halls: saw-cut joints every 4.5 m (panel-finish.js)
-    paving: panelFinish(surfaceDetail(metal(0x66777b, 0.86, 0), { meters: 2, amount: .18, roughness: .16 }), HALL_PAD),
+    paving: panelFinish(pavingMaterial(metal(0x66777b, 0.86, 0), 'concrete', { mobile, base: 'pad' }), HALL_PAD),
     // lawns and mounds: mown grass, in world space (campus-ground.js)
     planted: groundMaterial(metal(0x304e43, 1, 0), { kind: 'lawn', mobile }),
     foliage: metal(0x426f59, 0.96, 0),
