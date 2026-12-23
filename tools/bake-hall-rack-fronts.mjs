@@ -13,6 +13,11 @@
 //      cage numbers, lead tags and the DGX H100 bezel's wordmark, so no vendor's name or mark is baked), the studio,
 //      the tray pulled for inspection, and the patch fibers with their brackets (the hall draws those itself, in front
 //      of the face). Anything else see-through is left out too and listed in the run's output.
+//      The blue management leads too, on the desktop's pictures of the three generations whose fronts the hall dresses
+//      (hall-rack-fibers.js draws one cord a tray in front of the face, and a lead baked flat behind it showed twice
+//      from any slant). What the hall does not draw stays: each lead's rise from the management switch into the brush
+//      strip above it and its run to the strip's right end, where the hall's harness turns in. Phones draw no cords of
+//      their own, so their pair keeps every lead. cords=all bakes the desktop's with every lead, as before 12/23/2026.
 //   3. Renders five passes by swapping materials: base color, normals (camera space is the face's tangent space),
 //      height above the face, emissive color (every status LED lit steady) and roughness/metalness.
 //      2x2 supersampled with 4x multisampling, into half-float targets.
@@ -36,6 +41,8 @@ import { fileURLToPath } from 'node:url';
 import { U, RACK, ROWS, LAYOUT, SHELVES_BOTTOM, SHELVES_TOP, trayY, rowH, PULLED, SWITCH_PULLED } from '../src/scenes/nvl72-layout.js';
 import { DGX_RACK, dgxUnitY } from '../src/scenes/dgx-h100-layout.js';
 import { FACE, FACE_H100 } from '../src/scenes/hall-rack-face.js';
+import { SWITCH_ROW, BRUSH_ROW } from '../src/scenes/rack-mgmt-plan.js';
+import { FIBER_SET } from '../src/scenes/hall-rack-fiber-plan.js';
 
 const args = process.argv.slice(2);
 const opt = Object.fromEntries(args.filter(a => a.includes('=')).map(a => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)]));
@@ -73,13 +80,16 @@ function plan(gen) {
   // tone=site keeps the rack level's own champagne
   // a blinking LED may sit on any compute or NVLink switch tray (the shelves' and the management switches' stay steady)
   const bands = LAYOUT.flatMap((kind, i) => kind === 'compute' || kind === 'switch' ? [{ y0: trayY(i, gen) - U / 2, y1: trayY(i, gen) + U / 2 }] : []);
-  return { w: FACE.w, y0: FACE.bottom, y1: FACE.top, front: RACK.D / 2, tone: opt.tone === 'site' ? 'site' : 'aisle', seats, bands };
+  // the part of the management leads the hall's own cords do not draw: from the top management switch's ports up into the
+  // brush strip and along it, as far as x 0.2 (hall-rack-fiber-plan.js: the hall's harness turns into the face at 0.21 to 0.22)
+  const keepCords = [{ x0: -FACE.w / 2, x1: 0.2, y0: trayY(SWITCH_ROW, gen) - rowH(SWITCH_ROW, gen) / 2, y1: trayY(BRUSH_ROW, gen) + rowH(BRUSH_ROW, gen) / 2 }];
+  return { w: FACE.w, y0: FACE.bottom, y1: FACE.top, front: RACK.D / 2, tone: opt.tone === 'site' ? 'site' : 'aisle', seats, bands, keepCords };
 }
 
 // ---- runs in the page ----
 async function bakeInPage(o) {
   const T = window.ifx.THREE, R = window.ifx.renderer(), scene = window.ifx.built[3].scene;
-  const { PX, PY, SS, w: W, y0: Y0, y1: Y1, front: FRONT, seats, fibers } = o;
+  const { PX, PY, SS, w: W, y0: Y0, y1: Y1, front: FRONT, seats, fibers, keepCords = [] } = o;
   const HX = PX * SS, HY = PY * SS, CAMZ = 10, NEAR = 0.09, FAR = 0.3;
   const log = [];
   const cam = new T.OrthographicCamera(-W / 2, W / 2, Y1, Y0, CAMZ - (FRONT + NEAR), CAMZ - (FRONT - FAR));
@@ -88,6 +98,7 @@ async function bakeInPage(o) {
   // --- what is drawn ---
   const cabling = /Optical patch cable jacket|MPO APC connector boot|Cable manager steel|Hook-and-loop cable strap/i;
   const never = /Studio|contact shadow|Power draw|pulled \(the tray level/i;
+  const mgmtLead = /Management patch lead \(RJ45/;              // rack-mgmt.js: the leads' jackets and their plugs' boots
   const label = q => { const m = Array.isArray(q.material) ? q.material[0] : q.material; let chain = ''; for (let a = q.parent; a; a = a.parent) chain += ' < ' + (a.name || ''); return `${q.name || '(unnamed)'} | ${m?.name || '(unnamed)'}${chain}`; };
   const box = new T.Box3(), size = new T.Vector3();
   const isBlinker = q => {
@@ -123,6 +134,11 @@ async function bakeInPage(o) {
     drawn.push({ q, blinker: isBlinker(q), src: q.material });
   });
   for (const [why, names] of left) log.push(`left out  ${why}: ${names.size > 8 ? `${names.size} meshes` : [...names].join(', ')}`);
+  // the management leads: drawn only inside keepCords when the hall draws the cords itself (o.cords false)
+  const leads = o.cords ? [] : drawn.filter(d => mgmtLead.test(label(d.q))).map(d => d.q);
+  const showLeads = on => { for (const q of leads) q.visible = on; };
+  showLeads(false);
+  if (leads.length) log.push(`left out  the management leads the hall draws itself (${leads.length} mesh${leads.length > 1 ? 'es' : ''}), kept from the switch to the brush strip`);
   if (o.list) {   // list=1: every material that lands in the frame, to check a new generation's names against the lists here
     const seen = new Map();
     for (const d of drawn) {
@@ -223,6 +239,10 @@ async function bakeInPage(o) {
     for (const shift of shifts) {
       shoot(pass, shift);
       for (const s of seats) if (s.shift === shift) settle(out, ch, rowOf(s.y1), rowOf(s.y0), colOf(s.x0 ?? -W / 2), colOf(s.x1 ?? W / 2));
+    }
+    if (leads.length && keepCords.length) {
+      showLeads(true); shoot(pass, 0); showLeads(false);
+      for (const k of keepCords) settle(out, ch, rowOf(k.y1), rowOf(k.y0), colOf(k.x0), colOf(k.x1));
     }
   }
   for (const [q, v, m, ic] of saved) { q.visible = v; q.material = m; if (ic) q.instanceColor = ic; }
@@ -411,14 +431,19 @@ try {
     await page.waitForTimeout(2500);
     // desktop: without the patch fibers (hall-rack-fibers.js draws them in front of the face). Phones draw no fibers of
     // their own, so with phonefibers=1 their smaller pair is baked with the rack level's fibers left in.
-    const runs = opt.phonefibers === '1' ? [{ desktop: true, phone: false, fibers: false }, { desktop: false, phone: true, fibers: true }] : [{ desktop: true, phone: true, fibers: false }];
+    // The management leads: the hall draws its own cords on a desktop for the generations hall-rack-fibers.js dresses, so
+    // those desktop pictures leave the leads out (but for keepCords) and the phones' pair is a run of its own with them in.
+    const ownCords = !!FIBER_SET[gen] && opt.cords !== 'all';
+    const runs = opt.phonefibers === '1' ? [{ desktop: true, phone: false, fibers: false, cords: !ownCords }, { desktop: false, phone: true, fibers: true, cords: true }]
+      : ownCords ? [{ desktop: true, phone: false, fibers: false, cords: false }, { desktop: false, phone: true, fibers: false, cords: true }]
+        : [{ desktop: true, phone: true, fibers: false, cords: true }];
     for (const run of runs) {
       const { files, log, spots } = await page.evaluate(bakeInPage, { ...plan(gen), PX, PY, SS: 2, check: !!checkDir, list: opt.list === '1', emboss: opt.emboss !== '0', printLeds: opt.printleds !== '0', ...run });
       for (const line of log) console.log(gen, line);
       if (run.desktop) ledSpots[gen] = spots;
       for (const [name, url] of Object.entries(files)) {
         const data = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
-        if (name.startsWith('check-')) { writeFileSync(resolve(checkDir, `${gen}${run.fibers ? '-fibers' : ''}-${name.slice(6)}`), data); continue; }
+        if (name.startsWith('check-')) { writeFileSync(resolve(checkDir, `${gen}${run.fibers ? '-fibers' : ''}${run.desktop ? '' : '-phone'}-${name.slice(6)}`), data); continue; }
         if (!url.startsWith(`data:image/${name.endsWith('.png') ? 'png' : 'webp'}`)) throw new Error(`this browser did not write ${name.endsWith('.png') ? 'PNG' : 'WebP'} for ${name}`);
         writeFileSync(resolve(outDir, `rack-front-${gen}-${name}`), data);
         console.log(gen, `rack-front-${gen}-${name}`, `${(data.length / 1024).toFixed(0)} kB`);

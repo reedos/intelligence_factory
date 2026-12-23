@@ -8,6 +8,8 @@
 //   rack-front-<gen>-orm.webp      roughness in G, metalness in B (three reads those channels), half size
 //   rack-front-<gen>-color-m.webp, -glow-m.png   the phones' pair, half size
 // No labels, flows or patch fibers are in them, and no vendor's name or mark: the bake hides every printed mesh.
+// The desktop pictures of GB200, GB300 and Vera Rubin also leave out the blue management leads past the brush strip:
+// hall-rack-fibers.js draws those cords itself, in front of the face (12/23/2026). The phones' pair keeps them.
 // The bake also writes hall-rack-front-leds.js: where each glow map has a lit green LED a blinking one may sit on.
 //
 // hall.js spreads rackFrontMaps() over its face material. Until the pictures are in (a unit test, the native build, a
@@ -18,7 +20,7 @@ import { TEX } from '../app/render-quality.js';
 import { RACK_FRONT_LEDS } from './hall-rack-front-leds.js';
 
 /** Bump after every rebake, so a browser holding the old pictures fetches the new ones. */
-export const RACK_FRONT_VERSION = 'f2';
+export const RACK_FRONT_VERSION = 'f3';
 export const RACK_FRONT_GENERATIONS = ['gb200', 'gb300', 'rubin', 'h100'];
 // [material slot, file ending, is it a color picture]
 export const RACK_FRONT_SETS = {
