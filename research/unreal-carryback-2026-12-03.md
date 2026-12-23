@@ -1598,4 +1598,5 @@ walkers; the hall with Vera Rubin and H100 racks; both levels at phone size. No 
 
 The figures do not move their legs: as before, the walkers glide in one stride.
 
-Not deployed (it waits on Reed's word). The five Unreal clips on the page still show the old people.
+Reed said yes to the live site on 12/22/2026, and it deploys with this commit. The five Unreal clips on the page still
+show the old people.
