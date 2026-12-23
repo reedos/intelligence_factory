@@ -24,6 +24,7 @@ import { TIERS } from '../app/render-quality.js';
 import { hasCampusVehicles, campusVehicleGeometry, VEHICLE_STYLES } from './campus-blender-vehicles.js';
 
 export const VEHICLE_LOD = { near: 30, mid: 240, truck: 300, margin: .08, step: 2 };
+const BANDS = { car: [VEHICLE_LOD.near, VEHICLE_LOD.mid], truck: [VEHICLE_LOD.truck, VEHICLE_LOD.truck] };
 
 // One material for every finish: colour, roughness, metalness, clear coat and lamp glow come from the vertices
 // (campus-blender-vehicles.js), the paint colour and whether the lamps are lit from the instance (aPaint: rgb, lit).
@@ -152,12 +153,13 @@ export function campusVehicles(scene, { quality = {}, parked = null, cars = null
     // eye: the camera, or null for "far from everything". still: false leaves the parked cars' levels as they are
     // (they are worked out again only when the camera has moved a step); what moves is placed every frame.
     pack(eye, still = true) {
-      for (const set of [...sets, ...fars]) { set.n = 0; }
-      for (const car of vehicles) {
+      for (const set of [...sets, ...fars]) { set.n = 0; set.key = 0; }
+      for (let id = 0; id < vehicles.length; id++) {
+        const car = vehicles[id];
         const e = car.source ? car.source.instanceMatrix.array : car.matrix.elements, o = car.source ? car.index * 16 : 0;
         if (fine && (still || car.source)) {
           const d = eye ? Math.hypot(e[o + 12] - eye.x, e[o + 13] + 1 - eye.y, e[o + 14] - eye.z) : 1e9;
-          const T = car.truck ? [VEHICLE_LOD.truck, VEHICLE_LOD.truck] : [VEHICLE_LOD.near, VEHICLE_LOD.mid], k = VEHICLE_LOD.margin;
+          const T = car.truck ? BANDS.truck : BANDS.car, k = VEHICLE_LOD.margin;
           while (car.band < 2 && d > T[car.band] * (1 + k)) car.band++;
           while (car.band > 0 && d < T[car.band - 1] * (1 - k)) car.band--;
         } else if (!fine) car.band = 2;
@@ -167,10 +169,13 @@ export function campusVehicles(scene, { quality = {}, parked = null, cars = null
         if (set.paint) set.paint.array.set(car.paint, set.n * 4);
         else if (set.color) set.color.array.set(car.tint, set.n * 3);
         set.n++;
+        set.key = car.source || Number.isNaN(set.key) ? NaN : (set.key * 31 + id + 1) | 0;          // which parked cars it holds; NaN, unlike itself, once anything in it moves
       }
       for (const set of [...sets, ...fars]) {
         set.whole = !fine || set.n === set.total;                       // none of them is near: the source mesh draws them itself
         const shown = set.whole && set.level === 'far' ? 0 : fine ? set.n : 0;
+        if (shown && set.key === set.sent && set.meshes[0].count === shown) continue;      // the same parked cars as last frame: nothing to send
+        set.sent = shown ? set.key : NaN;
         for (const mesh of set.meshes) {
           mesh.count = shown; mesh.visible = shown > 0;
           if (!shown) continue;

@@ -92,6 +92,13 @@ describe('campus vehicles by distance', () => {
     system.pack(eye(near * (1 + margin / 2))); expect(count(system, 'near')).toBe(1);                    // leaving: still near
     system.pack(eye(near * 1.2)); expect(count(system, 'mid')).toBe(1);
   });
+  it('sends a set of parked cars to the graphics card only when it changes, and a moving one every frame', () => {
+    const sent = (system: any) => system.sets.filter((s: any) => s.n).map((s: any) => s.matrix.version);
+    const still = lot({}, [at(0)], [], []).system; still.pack(eye(0)); const first = sent(still);
+    still.pack(eye(0), false); still.pack(eye(1)); expect(sent(still)).toEqual(first);
+    still.setTier(TIERS[3]); still.setTier(TIERS[0]); still.pack(eye(0)); expect(count(still, 'near')).toBe(1); expect(sent(still)[0]).toBeGreaterThan(first[0]);
+    const live = lot({}, [], [at(0, 8)], []).system; live.pack(eye(0)); const before = sent(live)[0]; live.pack(eye(0), false); expect(sent(live)[0]).toBe(before + 1);
+  });
   it('lights the lamps of what moves and not of what is parked, and keeps the paint', () => {
     const { system } = lot({}, [at(0)], [at(0, 8)], []); system.pack(eye(0));
     const lit: number[] = [];

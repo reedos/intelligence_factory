@@ -9,7 +9,7 @@ replaces what a low camera sees. The view from the air and phones draw what they
 
 **The models.** `tools/blender/build-campus-vehicles.py` makes three cars and a truck from numbers: a saloon, a small
 SUV, a pickup, and a tractor with a box trailer. No make, badge, word or livery. Only one half of each is stored and
-the site mirrors it, so the file (`public/models/campus-vehicles.glb`) is 408 KB. A phone does not download it.
+the site mirrors it, so the file (`public/models/campus-vehicles.glb`) is 413 KB. A phone does not download it.
 Run the script, then `node tools/compress-models.mjs public/models/campus-vehicles.glb`, then raise the `?v=` number
 in `campus-blender-vehicles.js`.
 
@@ -80,7 +80,7 @@ rounds) gave 3.99 on the base and 3.88 here, with a spread larger than the diffe
 
 ## Opening view
 
-Nine patches (sky, low sky, ridges, three of ground, hall roofs, car park) are within 0.6 of 255 of the base in every
+Eight patches (sky, low sky, ridges, three of ground, hall roofs, car park) are within 0.6 of 255 of the base in every
 color, which is what two pictures of the base differ by. All 31 pieces of text sit at the same pixel.
 
 ## Tried and dropped
@@ -100,3 +100,56 @@ color, which is what two pictures of the base differ by. All 31 pieces of text s
 - From 240 m the far car is one shape for all three styles. The change is a few pixels.
 - Wheels do not turn. The old ones did not either.
 - A cabin shows the sky's tone through its far window, not the actual cars and trees behind it.
+
+## The check (12/23/2026)
+
+A second pair of eyes went round every body style, low and high, near and far, and rode beside the moving ones.
+The counts and times above were taken before these repairs. The new ones are below.
+
+**Found and repaired**
+
+- From a low camera you could look over a tire, through the car, and see grass and sky on the far side. The wheel
+  wells now have an inner wall, and the pickup's bed has a wheel housing.
+- Smooth paint and rear glass showed a mesh of dots where the edge of a canopy's shadow crossed them. The shadow
+  filter turns its samples by a different angle in every pixel. On the vehicles the samples now stand still, so the
+  edge is a plain soft one.
+- The saloon's lower intake had a stepped outline. It is one rounded opening now, with a painted lip under it.
+- The lamps lay so close to the skin that slivers of paint cut through them. They sit a few millimetres prouder.
+- The SUV had a stub of red panel beside each tail lamp, outside its frame, and an intake that stood above the
+  cladding. The stub is gone and the intake is inside the cladding.
+- Every set of vehicles was sent to the graphics card again on every frame, parked cars included. A set that holds
+  only parked cars is now sent when it changes. Sets with a moving car still go every frame. There is a test for it.
+
+**Counts after the repairs**, GB300 desktop, against `vf/campus`. The opening view and all five phone views are the same as the base.
+
+| View | This branch | Base | Difference |
+|---|---|---|---|
+| meadow | 139 / 5,275,757 | 137 / 5,251,743 | +2 / +24,014 |
+| gate | 175 / 7,323,633 | 174 / 7,382,701 | +1 / -59,068 |
+| trees | 156 / 7,539,451 | 156 / 7,539,451 | none |
+| helicopter, 60 m | 273 / 12,025,834 | 269 / 12,125,834 | +4 / -100,000 |
+| car park | 170 / 7,658,657 | 165 / 7,606,967 | +5 / +51,690 |
+| car park aisle | 156 / 5,558,009 | 152 / 5,351,941 | +4 / +206,068 |
+| beside a car | 155 / 5,256,445 | 150 / 4,983,751 | +5 / +272,694 |
+
+The most draws the car park can add, by the way the meshes are split, is 6. That needs one truck within 300 m and
+another beyond it, both in the picture.
+
+**GPU time after the repairs**, milliseconds a frame, eight interleaved rounds, other work on the GPU throughout.
+
+| View | Base | This branch | Median difference |
+|---|---|---|---|
+| opening | 3.77 (1.67 to 4.21) | 3.63 (2.96 to 4.12) | -0.09, spread larger than the difference |
+| beside a car | 0.90 (0.90 to 0.95) | 0.98 (0.97 to 1.35) | +0.07, slower in 8 of 8 rounds |
+| car park aisle | 1.32 (0.94 to 2.33) | 1.19 (0.91 to 2.31) | -0.03, spread larger than the difference |
+| car park | 3.28 (1.69 to 3.43) | 3.11 (2.11 to 3.41) | +0.13, spread larger than the difference |
+
+Processor time is 0.1 to 0.2 ms a frame more near the car park. Placing the moving vehicles each frame is the cost.
+The table's run read the GPU through the "disjoint" flag, because on this busy PC it threw away nearly every reading
+of the fast views.
+
+**Not repaired**
+
+- Door and flap lines are thinner than a pixel beyond about 12 m and break into dashes there.
+- A dark car in the shade under a canopy is nearly black from close up.
+- The moving cars are all pearl white.

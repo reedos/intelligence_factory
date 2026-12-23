@@ -452,10 +452,10 @@ def build_car(name, sp, lod):
     else:
         flat(F, 'trim', 0, hz - .02, ha[0] + .012, ha[1] - .008, n, .0035 * k)                               # the slim dark band between the lamps
         lo = F.y0 + (.055 if saloon else .075)
-        hi = lo + (.115 if saloon else .13); m0, m1 = (.05, .10) if saloon else (.10, .17)
+        hi = lo + (.115 if saloon else .09); m0, m1 = (.05, .10) if saloon else (.10, .17)
         F.inlet(A, 'trim', lo, hi, m0, m1, n, 2 if lod else 8, .006 * k)                                      # lower intake
         if not lod:
-            for q in range(3): ya = lo + .024 + q * .03; flat(F, 'dark', 0, F.inlet_half(ya, lo, hi, m0, m1) - .03, ya, ya + .010, n, .013)
+            for q in range(3): ya = lo + (.024 if saloon else .014) + q * (.03 if saloon else .024); flat(F, 'dark', 0, F.inlet_half(ya, lo, hi, m0, m1) - .03, ya, ya + .010, n, .013)
             flat(F, 'steel', 0, hz - .04, (ha[0] + ha[1]) / 2 - .004, (ha[0] + ha[1]) / 2 + .004, n, .0075)
     # ---- the tail
     tz = sp.taillamp[0]; ta = sp.taillamp[2]
@@ -467,7 +467,7 @@ def build_car(name, sp, lod):
             A.box('plate', (tail - .116, .47, 0), (tail - .11, .57, .15), 'Xz')
         A.box('trim', (tail - .11, .42, 0), (tail + .02, .60, B.half(.6) + .01), 'z')                         # step bumper
     else:
-        flat(B, 'tail', 0 if saloon else .4, tz, ta[0] + (.02 if saloon else .01), ta[1] - .02, n, .003 * k)
+        if saloon: flat(B, 'tail', 0, tz, ta[0] + .02, ta[1] - .02, n, .003 * k)                             # the light bar between the lamps
         if not lod:
             if saloon: flat(B, 'brake', 0, tz + .01, ta[0] + .034, ta[0] + .044, n, .006)
             yp = B.y0 + (.15 if saloon else .24)
