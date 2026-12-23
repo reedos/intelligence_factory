@@ -11,6 +11,8 @@ import { campusTrees, campusContactShade } from './campus-landscape.js';
 import { campusGrounding } from './campus-grounding.js';
 import { campusGround, groundTiles } from './campus-ground.js';
 import { pavingMaterial, pavingTile } from './campus-paving.js';
+import { fenceFabric, fencePanel } from './campus-fence.js';
+import { campusWear } from './campus-wear.js';
 import { campusLandscapePlan } from './campus-landscape-plan.js';
 import { preloadCampusArchitecture, hasCampusArchitecture, addBlenderCampusArchitecture, addBlenderCampusExpansion } from './campus-blender-architecture.js';
 import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people.js';
@@ -75,7 +77,10 @@ export function build({ quality, model }) {
   const flows = [], dataFlows = [], heatFlows = [];
   const moverGroups = [], plumeUpdates = [];
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const architectureMaterials = campusMaterials({ mobile: quality.mobile });
+  // Wear near the camera on the equipment, the tanks, the small buildings and the concrete (campus-wear.js): a shader
+  // finish on the materials that are there, no mesh of its own.
+  const wear = campusWear({ mobile: quality.mobile });
+  const architectureMaterials = campusMaterials({ mobile: quality.mobile, wear });
   // Roads and the gravel yards: the grain each had, and on a desktop stones and worn patches over it (campus-paving.js).
   const asphalt = pavingMaterial(MAT.asphalt.clone(), 'asphalt', { mobile: quality.mobile });
   const gravel = pavingMaterial(MAT.gravel.clone(), 'gravel', { mobile: quality.mobile });
@@ -91,8 +96,10 @@ export function build({ quality, model }) {
   const groundCover = campusGround(scene, { terrainMap: terrainTexture(), mobile: quality.mobile, lawns: quality.mobile ? null : campusLandscapePlan({ S: sZ }) });
   addCampusRoads(scene,roadPlan,asphalt);
 
-  // perimeter fence: posts and top rail
+  // perimeter fence: posts and top rail, and on a desktop the chain-link fabric between them (campus-fence.js)
+  const fabric = quality.mobile ? null : fenceFabric();
   const fence = (x0, z0, x1, z1) => {
+    if (fabric) fencePanel(N, fabric, x0, z0, x1, z1);
     const len = Math.hypot(x1 - x0, z1 - z0);if(len<.01)return;const n = Math.max(1,Math.floor(len / 6));
     for (let i = 0; i <= n; i++) { const u = i / n; N.cyl(0.05, 2.4, MAT.galv, x0 + (x1 - x0) * u, 1.2, z0 + (z1 - z0) * u, 5); }
     N.strut([x0, 2.4, z0], [x1, 2.4, z1], 0.03, MAT.galv, 4);
@@ -796,7 +803,7 @@ export function build({ quality, model }) {
     }
     scene.userData.campusExpansionServices=expansionServices;
 
-    if(authoredCampus)addBlenderCampusExpansion(scene,expansionMatrices,quality,F.building);
+    if(authoredCampus)addBlenderCampusExpansion(scene,expansionMatrices,quality,F.building,wear);
     else {
     const roofTex = canvasTex(512, 256, (g, w, h) => {
       g.fillStyle = '#8f9498'; g.fillRect(0, 0, w, h);
@@ -850,7 +857,7 @@ export function build({ quality, model }) {
   }
   scene.add(parkedCars);
   const gardenMotion = addCampusArchitecture({ scene, hallList, hallX0, hallX1, extra, quality, materials: architectureMaterials, authoredHall: authoredCampus, F });
-  if (authoredCampus) addBlenderCampusArchitecture(scene, hallList, hallX0, hallX1, quality, F);
+  if (authoredCampus) addBlenderCampusArchitecture(scene, hallList, hallX0, hallX1, quality, F, wear);
   if (authoredCampus) scene.add(campusCatalogInstances('GATEHOUSE', [mtx(-96, 0.15, sZ(232))], { cast: true }));
   else { S.slab(8, 3.6, 5, MAT.beige, -96, 0.15, sZ(232)); S.slab(10, 0.4, 7, MAT.roof, -96, 3.75, sZ(232)); }
   // Barrier arm on the inbound lane beside the gatehouse: an operator housing at the lane edge and a
@@ -981,6 +988,7 @@ export function build({ quality, model }) {
   // shader, on every campus size and on phones. The one sprite cloud that stood far to the west until 12/22/2026 is
   // gone: a single soft puff beside painted bands read as a smudge, and it cost a draw of its own.
 
+  wear.builders([S, N], MAT, { tanks: towerRows.length ? F.tankX.map(x => [x, nZ(-280)]) : null });
   scene.add(palette(S).build({ cast: true, receive: true }));
   scene.add(palette(N).build({ cast: false, receive: true }));
   flows.forEach(f => scene.add(f.group));
@@ -1026,6 +1034,7 @@ export function build({ quality, model }) {
     return {pos:target.clone().addScaledVector(out,distance).toArray(),target:target.toArray()};
   };
   const campusWide={...wideView(1.6,35),compact:wideView(947/850,35),portrait:wideView(.55,48)};
+  wear.units(scene);
   finalizeSiteGeometry(scene);
   // The power layer's glow (src/power-glow.js), on the ground round each footprint: every data hall (the detailed two
   // and the expansion envelopes) by its IT share; the main transformers, e-houses and unit substations by their
@@ -1118,7 +1127,8 @@ export function build({ quality, model }) {
   campusSigns(scene, { halls: hallList, hallX0, hallX1, fibers: [fiberA, fiberB], height: hallH });
   attachFlowRibbons(built, { width: 2.4, glow: 5.8, brightness: 2.65, mobile: quality.mobile });
   // Render tiers, in a fixed order: the grass blades near a low camera (campus-ground.js), then the leafy trees
-  // (campus-landscape.js). Both are for the two best tiers. Add a new follower to this one function.
-  built.setRenderTier = tier => { groundCover.setRenderTier(tier); campusGrove.setTier(tier); };
+  // (campus-landscape.js), then the wear on the equipment and the walls (campus-wear.js). The blades and the near
+  // tree are for the two best tiers; the middle tree and the wear also for the third. Add a new follower to this one function.
+  built.setRenderTier = tier => { groundCover.setRenderTier(tier); campusGrove.setTier(tier); wear.setTier(tier); };
   return built;
 }

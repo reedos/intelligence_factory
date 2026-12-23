@@ -8,6 +8,7 @@ import { panelFinish, HALL_PAD } from './panel-finish.js';
 import { campusTrees } from './campus-landscape.js';
 import { campusLandscapePlan, groundMesh } from './campus-landscape-plan.js';
 import { groundMaterial } from './campus-ground.js';
+import { WEAR_TRIM } from './campus-wear.js';
 
 // A planted ground shape (BED_n, MOUND_n): the Blender module, or the same mesh from the plan's own numbers when the
 // construction library is not loaded.
@@ -23,13 +24,15 @@ function groundGeometry(kind, shape) {
   return nativeGround.get(name);
 }
 
-export function campusMaterials({ mobile = false } = {}) {
+// wear: the campus's wear switch (campus-wear.js). The canopies, their columns and the sign blade take it on a desktop.
+export function campusMaterials({ mobile = false, wear = null } = {}) {
   const metal = (color, roughness, metalness) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+  const worn = mat => wear && !mobile ? wear.put(mat, WEAR_TRIM) : mat;
   return {
-    panel: metal(0x344753, 0.48, 0.45),
-    fin: metal(0xd5e1e3, 0.29, 0.55),
-    bronze: metal(0xaf8d60, 0.35, 0.65),
-    recess: metal(0x182b35, 0.68, 0.15),
+    panel: worn(metal(0x344753, 0.48, 0.45)),
+    fin: worn(metal(0xd5e1e3, 0.29, 0.55)),
+    bronze: worn(metal(0xaf8d60, 0.35, 0.65)),
+    recess: worn(metal(0x182b35, 0.68, 0.15)),
     // the pads around the halls: saw-cut joints every 4.5 m (panel-finish.js)
     paving: panelFinish(surfaceDetail(metal(0x66777b, 0.86, 0), { meters: 2, amount: .18, roughness: .16 }), HALL_PAD),
     // lawns and mounds: mown grass, in world space (campus-ground.js)
@@ -152,6 +155,10 @@ export function addCampusArchitecture({ scene, hallList, hallX0, hallX1, extra, 
   const identitySign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 10.1), new THREE.MeshStandardMaterial({
     map: identity, emissiveMap: identity, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.6,
   }));
+  // The face is print on the blade, one-sided, toward the arrival road (west). Marked as print so the site's geometry
+  // pass leaves its plane alone: that pass swapped it for the Blender plane module, whose picture coordinates run the
+  // other way up, and the lettering stood on its head from the front (seen in the fiber part view, 12/23/2026).
+  identitySign.name = 'Entrance sign face'; identitySign.userData.printed = true;
   identitySign.rotation.y = -Math.PI / 2; identitySign.position.set(-137.76, 5.7, sZ(215)); scene.add(identitySign);
 
   // Low planted areas occupy unused pedestrian space; they stop short of roads,
