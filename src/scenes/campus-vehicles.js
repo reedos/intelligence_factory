@@ -22,7 +22,7 @@ import * as THREE from 'three';
 import { TIERS } from '../app/render-quality.js';
 import { hasCampusVehicles, campusVehicleGeometry, VEHICLE_STYLES } from './campus-blender-vehicles.js';
 
-export const VEHICLE_LOD = { near: 34, mid: 240, truck: 300, margin: .08, step: 2 };
+export const VEHICLE_LOD = { near: 30, mid: 240, truck: 300, margin: .08, step: 2 };
 
 // One material for every finish: colour, roughness, metalness, clear coat and lamp glow come from the vertices
 // (campus-blender-vehicles.js), the paint colour and whether the lamps are lit from the instance (aPaint: rgb, lit).

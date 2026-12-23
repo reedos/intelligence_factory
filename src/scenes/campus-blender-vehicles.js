@@ -13,7 +13,7 @@ let source = null, pending = null;
 const cache = new Map();
 export function preloadCampusVehicles({ mobile = false } = {}) {
   if (mobile || source) return Promise.resolve(source);
-  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/campus-vehicles.glb?v=3`)
+  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/campus-vehicles.glb?v=5`)
     .then(g => { g.scene.updateMatrixWorld(true); source = g.scene.getObjectByName('CAR_A_L0') && g.scene.getObjectByName('TRUCK_L0') ? g.scene : null; return source; })
     .catch(() => { pending = null; return null; });
 }
@@ -35,9 +35,9 @@ export const VEHICLE_FINISH = {
   'Vehicle underbody': { color: [.008, .009, .01], rough: .9, metal: 0 },
   'Vehicle headlamp cover': { color: [.075, .08, .09], rough: .2, metal: .9, glow: [.34, .31, .27] },
   'Vehicle headlamp unit': { color: [.55, .57, .6], rough: .25, metal: .85, glow: [4.2, 3.9, 3.4] },
-  'Vehicle tail lamp lens': { color: [.17, .01, .01], rough: .25, metal: .1, coat: 1, glow: [.42, .016, .01] },
-  'Vehicle tail lamp unit': { color: [.26, .016, .014], rough: .3, metal: .1, coat: 1, glow: [2.6, .12, .06] },
-  'Vehicle amber marker': { color: [.42, .17, .02], rough: .35, metal: .1, glow: [1.4, .6, .07] },
+  'Vehicle tail lamp lens': { color: [.17, .01, .01], rough: .25, metal: .1, coat: 1, glow: [.36, .008, .006] },
+  'Vehicle tail lamp unit': { color: [.26, .016, .014], rough: .3, metal: .1, coat: 1, glow: [1.15, 0, .012] },
+  'Vehicle amber marker': { color: [.42, .17, .02], rough: .35, metal: .1, glow: [.75, .27, .015] },
   'Vehicle blank plate': { color: [.45, .45, .43], rough: .6, metal: 0 },
   'Vehicle bright trim': { color: [.4, .42, .45], rough: .56, metal: .85 },
   'Vehicle cab paint': { color: [.8, .82, .83], rough: .42, metal: .25, coat: 1 },                // the catalog tractor's pearl white

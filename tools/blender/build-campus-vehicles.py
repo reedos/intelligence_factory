@@ -252,7 +252,7 @@ class Car:
         sp = self.sp; rr = sp.rail
         yt = self.top(x) - sp.dn * tipdrop(self.nose - x, sp.dan) - sp.dt * tipdrop(x - self.tail, sp.dat)
         yb = min(self.belt(x), yt - rr - .004)
-        c = min(yt - yb - rr, sp.crown); hg = yt - c - rr - yb          # hg: the side glass's height here (0 with no cabin)
+        c = min(yt - yb - rr, sp.crown * smooth(0, .12, min(self.nose - x, x - self.tail))); hg = yt - c - rr - yb          # hg: the side glass's height here (0 with no cabin)
         g = smooth(0, .08, hg); ws = self.width(x); inset = lerp(.03, sp.inset, g)
         P3 = (yb, ws - inset); P2 = (yb + hg, P3[1] - sp.tumble * hg); wt = P2[1] - .8 * rr
         bot = self.rocker(x); arch = self.arch(x); inarch = arch is not None and arch > bot
@@ -314,8 +314,8 @@ class Car:
     def finish(self, x, v):
         sp = self.sp
         if v >= 6: return 'dark'
+        if v > 4.86 and any(abs(abs(x - xw) - sp.Ra) < .0045 for xw in (sp.xf, sp.xr)): return 'trim'      # the step where an arch meets the sill
         if v >= 5: return 'trim' if sp.cladding or self.frame(x).inarch else 'paint'
-        if v > 4 and any(abs(abs(x - xw) - sp.Ra) < .0045 for xw in (sp.xf, sp.xr)): return 'trim'      # the step where an arch meets the sill faces along the car
         if v >= 4: return 'trim' if sp.cladding and v > 4.72 else 'paint'
         cabin = sp.xC < x < sp.xA
         if v >= 3: return 'trim' if cabin and v < 3.4 and not self.lod else 'paint'
@@ -504,7 +504,7 @@ SALOON = NS(kind='saloon', W=.92, wn=.62, an=.6, wt=.68, at=.5, dn=.12, dan=.11,
     belt=[(-2.33, .93), (-1.6, .99, .2), (-.6, .975, .2), (.5, .955, .2), (1.2, .93, .2), (1.85, .84, .2), (2.33, .74)],
     rocker=[(-2.33, .38), (-2.19, .24, .08), (-1.85, .17, .1), (1.9, .17, .1), (2.20, .21, .06), (2.33, .30)],
     xf=1.42, xr=-1.33, R=.335, tw=.225, rim=.225, Ra=.395, spokes=5, rail=.05, crown=.03, tumble=.5, inset=.07, bulge=.012,
-    xA=1.12, xC=-1.02, xcowl=1.20, xfh=.40, xrh=-.78, xdeck=-1.62, pillars=[.02], pillar=.045, doors=[1.03, .02, -.98],
+    xA=1.12, xC=-1.02, xcowl=1.20, xfh=.40, xrh=-.78, xdeck=-1.62, pillars=[.02], pillar=.045, doors=[.985, .02, -.915],
     headlamp=(.27, .46, (.545, .605), (.525, .612), (.71, .765)), taillamp=(.30, .34, (.66, .755), (.655, .765), (.77, .85)), cladding=False, bed=None,
     dome=(.07, .035), sculpt=1, valance=False)
 SUV = NS(kind='suv', W=.93, wn=.64, an=.55, wt=.74, at=.35, dn=.13, dan=.12, dt=.10, dat=.06,
@@ -512,7 +512,7 @@ SUV = NS(kind='suv', W=.93, wn=.64, an=.55, wt=.74, at=.35, dn=.13, dan=.12, dt=
     belt=[(-2.25, .98), (-1.9, 1.08, .15), (-.6, 1.07, .2), (1.14, 1.03, .2), (1.8, .95, .2), (2.25, .84)],
     rocker=[(-2.25, .42), (-2.12, .30, .06), (-1.8, .21, .1), (1.85, .21, .1), (2.12, .26, .06), (2.25, .36)],
     xf=1.38, xr=-1.30, R=.36, tw=.235, rim=.235, Ra=.43, spokes=5, rail=.05, crown=.03, tumble=.42, inset=.07, bulge=.012,
-    xA=1.06, xC=-1.62, xcowl=1.14, xfh=.30, xrh=-1.74, xdeck=-2.14, pillars=[-.05, -.98], pillar=.045, doors=[.97, -.05, -.95],
+    xA=1.06, xC=-1.62, xcowl=1.14, xfh=.30, xrh=-1.74, xdeck=-2.14, pillars=[-.05, -.98], pillar=.045, doors=[.91, -.05, -.86],
     headlamp=(.33, .40, (.635, .715), (.61, .715), (.80, .875)), taillamp=(.46, .26, (.66, .80), (.65, .79), (.80, .93)), cladding=True, bed=None,
     dome=(.06, .03), sculpt=.9, valance=True)
 PICKUP = NS(kind='pickup', W=.96, wn=.80, an=.28, wt=.91, at=.06, dn=.10, dan=.10, dt=.03, dat=.03,
@@ -520,7 +520,7 @@ PICKUP = NS(kind='pickup', W=.96, wn=.80, an=.28, wt=.91, at=.06, dn=.10, dan=.1
     belt=[(-2.6, 1.17), (-.3, 1.17), (.2, 1.20, .2), (1.78, 1.17, .2), (2.3, 1.10, .2), (2.75, 1.0)],
     rocker=[(-2.60, .52), (-2.45, .40, .05), (-2.2, .32, .1), (2.25, .30, .1), (2.6, .36, .06), (2.75, .46)],
     xf=1.80, xr=-1.55, R=.39, tw=.255, rim=.24, Ra=.47, spokes=6, rail=.05, crown=.03, tumble=.36, inset=.06, bulge=.008,
-    xA=1.70, xC=-.12, xcowl=1.78, xfh=1.05, xrh=-.285, xdeck=-.30, pillars=[.74], pillar=.05, doors=[1.6, .74, -.14],
+    xA=1.70, xC=-.12, xcowl=1.78, xfh=1.05, xrh=-.285, xdeck=-.30, pillars=[.74], pillar=.05, doors=[1.29, .74, -.14],
     headlamp=(.53, .22, (.80, .925), (.79, .925), (.86, .965)), taillamp=(.80, .10, (.80, 1.12), (.80, 1.12), (.82, 1.12)), cladding=True, bed=(-2.53, -.31, .88, .74),
     dome=(.045, .01), sculpt=.7, valance=True)
 
@@ -623,25 +623,24 @@ def build_truck(name):
     skin_patch(A, C, 'trim', -9.38, -9.10, .93, 2.02, 6, 7, .004)              # headlamp housing at the nose's corner, its cover, what is lit in it
     skin_patch(A, C, 'lens', -9.365, -9.12, .98, 1.94, 6, 7, .008)
     skin_patch(A, C, 'head', -9.355, -9.335, 1.0, 1.88, 1, 7, .012)
-    for v0, v1 in ((1.12, 1.4), (1.5, 1.78)): skin_patch(A, C, 'head', -9.30, -9.22, v0, v1, 2, 3, .012)
+    for v0, v1 in ((1.16, 1.34), (1.52, 1.7)): skin_patch(A, C, 'head', -9.29, -9.235, v0, v1, 2, 3, .012)
     A.box('trim', (-9.44, .43, 0), (-9.3, .56, 1.0), 'Xz')                     # bumper lip
     A.box('trim', (-9.426, .66, 0), (-9.41, .9, .62), 'Xz')                    # lower intake, fog lamps beside it
     for k in range(3): A.box('dark', (-9.43, .7 + k * .06, 0), (-9.425, .72 + k * .06, .6), 'Xz')
     A.box('trim', (-9.426, .68, .68), (-9.41, .84, .9), 'X'); A.box('lens', (-9.432, .70, .7), (-9.42, .82, .88), 'X')
     skin_patch(A, C, 'amber', -9.3, -9.22, 3.35, 3.5, 1, 1, .006)              # side turn lamp
     door = (-7.72, -6.16)
-    for xd in door: skin_patch(A, C, 'dark', xd - .006, xd + .006, 1.55, 3.98, 1, 9, .003)
+    for xd in door: skin_patch(A, C, 'dark', xd - .006, xd + .006, 2.0, 3.98, 1, 6, .003)
     skin_patch(A, C, 'dark', door[0], door[1], 3.97, 3.99, 6, 1, .003); skin_patch(A, C, 'dark', -8.42, -5.14, 3.36, 3.372, 12, 1, .003)      # foot of the door; the seam round the cab
     skin_patch(A, C, 'dark', -6.44, -6.2, 3.06, 3.19, 2, 1, .003); skin_patch(A, C, 'trim', -6.45, -6.19, 3.09, 3.13, 2, 1, .03)              # door handle
-    skin_patch(A, C, 'dark', -5.96, -5.95, 1.0, 3.98, 1, 9, .003)              # where the sleeper's side panel begins, its little window, a locker door
+    skin_patch(A, C, 'dark', -5.96, -5.95, 2.0, 3.98, 1, 6, .003)              # where the sleeper's side panel begins, its little window, a locker door
     skin_patch(A, C, 'trim', -5.8, -5.36, 2.1, 2.62, 2, 2, .004); skin_patch(A, C, 'glass', -5.77, -5.39, 2.16, 2.56, 2, 2, .008)
     for x in (-5.82, -5.32): skin_patch(A, C, 'dark', x - .004, x + .004, 3.42, 3.9, 1, 2, .003)
     for v in (3.42, 3.9): skin_patch(A, C, 'dark', -5.82, -5.32, v - .005, v + .005, 2, 1, .003)
-    for y in (.48, .78): A.box('trim', (-6.95, y, 1.02), (-6.25, y + .05, 1.27))    # steps
     A.box('cab', (-7.36, .52, 1.2), (-5.56, 1.06, 1.245), 'z')                 # side skirt, the steps let into it
     for y in (.60, .82): A.box('dark', (-7.2, y, 1.24), (-6.45, y + .13, 1.249), 'z'); A.box('steel', (-7.2, y, 1.24), (-6.45, y + .022, 1.262), 'z')
     for zv in (0, .42, .84): A.box('amber', *[tuple(pt(-6.3, zv)[q] + o[q] for q in range(3)) for o in ((-.05, -.02, -.05 if zv else 0), (.05, .035, .05))], 'y')      # roof marker lamps
-    for v0, v1 in ((.05, .62), (.66, 1.12)): A.bar('trim', pt(-8.43, v0, .02), pt(-8.36, v1, .02), .03, .02)      # wipers
+    for v0, v1 in ((.05, .62), (.66, 1.12)): A.bar('trim', pt(-8.40, v0, .045), pt(-8.33, v1, .045), .035, .025)      # wipers
     A.bar('trim', (-7.84, 2.42, 1.2), (-7.98, 2.5, 1.5), .05, .05, 'a'); A.bar('trim', (-7.84, 2.86, 1.12), (-7.98, 2.84, 1.5), .04, .04, 'a')      # mirror arms
     A.box('cab', (-8.08, 2.28, 1.44), (-7.96, 2.94, 1.68)); A.box('trim', (-7.962, 2.3, 1.45), (-7.945, 2.92, 1.67), 'x')                     # mirror head
     A.box('mirror', (-7.947, 2.5, 1.47), (-7.942, 2.9, 1.65), 'x'); A.box('mirror', (-7.947, 2.32, 1.47), (-7.942, 2.47, 1.65), 'x')

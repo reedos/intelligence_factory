@@ -19,11 +19,11 @@ beforeAll(async()=>{
  const assets=new Map();
  // the cold aisle's own files (hall-aisle-kit.js, hall-rack-fibers.js) are read once they exist
  const optional=['hall-aisle','hall-racks'].filter(name=>existsSync(new URL(`../../public/models/${name}.glb`,import.meta.url)));
- for(const name of ['campus-architecture','campus-catalog','site-construction','hall-finish','campus-transformer','people-hall','people-site','campus-trees-near','campus-trees-far',...optional]){
+ for(const name of ['campus-architecture','campus-catalog','site-construction','hall-finish','campus-transformer','people-hall','people-site','campus-trees-near','campus-trees-far','campus-vehicles',...optional]){
   const b=readFileSync(new URL(`../../public/models/${name}.glb`,import.meta.url));
   assets.set(name,await gltfLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),''));
  }
- vi.spyOn(GLTFLoader.prototype,'loadAsync').mockImplementation(async url=>assets.get(url.includes('campus-architecture')?'campus-architecture':url.includes('site-construction')?'site-construction':url.includes('hall-finish')?'hall-finish':url.includes('hall-aisle')?'hall-aisle':url.includes('hall-racks')?'hall-racks':url.includes('campus-transformer')?'campus-transformer':url.includes('people-hall')?'people-hall':url.includes('people-site')?'people-site':url.includes('campus-trees-near')?'campus-trees-near':url.includes('campus-trees-far')?'campus-trees-far':'campus-catalog'));
+ vi.spyOn(GLTFLoader.prototype,'loadAsync').mockImplementation(async url=>assets.get(url.includes('campus-architecture')?'campus-architecture':url.includes('site-construction')?'site-construction':url.includes('hall-finish')?'hall-finish':url.includes('hall-aisle')?'hall-aisle':url.includes('hall-racks')?'hall-racks':url.includes('campus-transformer')?'campus-transformer':url.includes('people-hall')?'people-hall':url.includes('people-site')?'people-site':url.includes('campus-trees-near')?'campus-trees-near':url.includes('campus-trees-far')?'campus-trees-far':url.includes('campus-vehicles')?'campus-vehicles':'campus-catalog'));
  await campus.preload();built=campus.build(opts);await hall.preload();builtHall=hall.build(opts);
 },20000);
 afterAll(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
@@ -98,6 +98,15 @@ describe('authored Blender campus replaces geometry without changing the enginee
    });
    expect(checked).toBeGreaterThan(20);
   }
+ });
+ it('puts the near cars and trucks over every parked and moving one on a desktop, and none on a phone',()=>{
+  const desk=campus.build({quality:{mobile:false,shadows:true},model:compute(DEFAULT_SCENARIO)}),near=desk.scene.getObjectByName('Campus vehicles near the camera');
+  expect(near).toBeDefined();expect(built.scene.getObjectByName('Campus vehicles near the camera')).toBeUndefined();
+  const room=(level:string)=>{let n=0;near.traverse((o:any)=>{if(o.userData.vehicleLevel===level)n+=o.instanceMatrix.count;});return n;};
+  const holders=['Parked cars','Moving cars','Moving trucks'].map(name=>desk.scene.getObjectByName(name).children.find((o:any)=>o.isInstancedMesh).count);
+  expect(room('near')).toBe(holders[0]+holders[1]+holders[2]);expect(room('mid')).toBe(holders[0]+holders[1]);
+  near.traverse((o:any)=>{if(o.isMesh){expect(o.castShadow).toBe(false);expect(o.geometry.userData.blender).toBeDefined();}});
+  expect(desk.scene.userData.blenderCoverage.unconverted).toEqual([]);
  });
  // 12/23/2026, the merge of the four ground-level packages. The grass blades, the trees and the shade each hook
  // scene.onBeforeRender, and the blades and the trees each follow the render tier: every one must still run.

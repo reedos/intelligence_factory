@@ -1,0 +1,125 @@
+import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
+// @ts-expect-error Node builtins supplied by Vitest.
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from './gltf-loader.js';
+import { TIERS } from '../app/render-quality.js';
+
+// The campus vehicles (campus-vehicles.js, campus-blender-vehicles.js, tools/blender/build-campus-vehicles.py): what
+// the file holds, how a vehicle picks its level by the camera's distance, and what stays as it was.
+let files: any, vehicles: any, bytes = 0;
+const triangles = (g: any) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+const at = (x: number, z = 0) => new THREE.Matrix4().makeTranslation(x, 0, z);
+
+// a stand-in for what the campus draws today: a holder of instanced meshes, painted per instance when asked
+const today = (name: string, matrices: THREE.Matrix4[], painted = false) => {
+  const group = new THREE.Group(), mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(4.6, 1.4, 1.9), new THREE.MeshStandardMaterial(), matrices.length);
+  group.name = name; mesh.castShadow = mesh.receiveShadow = true;
+  matrices.forEach((m, i) => { mesh.setMatrixAt(i, m); if (painted) mesh.setColorAt(i, new THREE.Color(.2, .3, .4)); });
+  group.add(mesh); return group;
+};
+const lot = (quality = {}, matrices = [at(0), at(100), at(600)], cars = [at(0, 8)], trucks = [at(0, 16)]) => {
+  const scene = new THREE.Scene();
+  const system = vehicles.campusVehicles(scene, { quality, parked: { group: today('Parked cars', matrices, true), matrices, paints: matrices.map(() => [.2, .3, .4]) }, cars: { group: today('Moving cars', cars) }, trucks: { group: today('Moving trucks', trucks) } });
+  return { scene, system };
+};
+const count = (system: any, level: string) => [...system.sets, ...system.fars].filter((s: any) => s.level === level).reduce((n: number, s: any) => n + s.meshes[0].count, 0);
+const eye = (x: number, z = 0) => new THREE.Vector3(x, 1, z);
+
+beforeAll(async () => {
+  const b = readFileSync(new URL('../../public/models/campus-vehicles.glb', import.meta.url)); bytes = b.byteLength;
+  const asset = await gltfLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '');
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockImplementation(async () => asset as any);
+  files = await import('./campus-blender-vehicles.js');
+  vehicles = await import('./campus-vehicles.js');
+}, 20000);
+afterAll(() => vi.restoreAllMocks());
+
+describe('campus vehicle file', () => {
+  it('is not downloaded by a phone, and is at most 600 KB', async () => {
+    await files.preloadCampusVehicles({ mobile: true });
+    expect(files.hasCampusVehicles()).toBe(false);
+    expect((GLTFLoader.prototype.loadAsync as any).mock.calls.length).toBe(0);
+    expect(lot().system.available).toBe(false);                       // with no file the campus draws what it drew before
+    await files.preloadCampusVehicles({});
+    expect(files.hasCampusVehicles()).toBe(true);
+    expect(bytes).toBeLessThan(600_000);
+  });
+  it('holds three cars at two levels and a truck, standing on the ground and car sized', () => {
+    for (const letter of files.VEHICLE_STYLES) {
+      const [near, mid] = [0, 1].map(l => files.campusVehicleGeometry(`CAR_${letter}_L${l}`));
+      expect(triangles(near)).toBeLessThan(18_500);
+      expect(triangles(mid)).toBeLessThan(2_800);                     // fewer than the catalog's car
+      for (const g of [near, mid]) {
+        const b = g.boundingBox, size = b.getSize(new THREE.Vector3());
+        expect(Math.abs(b.min.y)).toBeLessThan(.02);
+        expect(size.x).toBeGreaterThan(4.4); expect(size.x).toBeLessThan(5.7);
+        expect(size.y).toBeGreaterThan(1.4); expect(size.y).toBeLessThan(1.95);
+        expect(size.z).toBeGreaterThan(1.9); expect(size.z).toBeLessThan(2.5);     // over the mirrors
+        expect(g.userData.blender.asset).toBe('campus-vehicles');
+        expect(Array.from(g.attributes.position.array).every(Number.isFinite)).toBe(true);
+        expect(Array.from(g.attributes.normal.array).every(Number.isFinite)).toBe(true);
+      }
+    }
+    expect(triangles(files.campusVehicleGeometry('TRUCK_L0', { turn: true }))).toBeLessThan(17_000);
+  });
+  it('gives every finish in the file a look, and tells each pane where its cabin is', async () => {
+    const names = new Set<string>(); (await (GLTFLoader.prototype.loadAsync as any)()).scene.traverse((o: any) => { if (o.isMesh) names.add(o.material.name); });
+    for (const name of names) expect(files.VEHICLE_FINISH[name], name).toBeDefined();
+    for (const [name, key] of [['CAR_A_L0', 'A'], ['CAR_B_L1', 'B'], ['CAR_C_L0', 'C']] as const) {
+      const g = files.campusVehicleGeometry(name), f = g.attributes.aFinish, c = g.attributes.aGlow; let panes = 0;
+      for (let i = 0; i < f.count; i++) if (f.getW(i) > 1.5) { panes++; expect(f.getW(i) - 2).toBeCloseTo(files.CABIN[key][3]); expect(c.getX(i)).toBeCloseTo(files.CABIN[key][0]); }
+      expect(panes, name).toBeGreaterThan(20);
+    }
+  });
+});
+
+describe('campus vehicles by distance', () => {
+  it('draws the detailed car near the camera, the plain one beyond, the catalog car from the air', () => {
+    const { system } = lot();
+    system.pack(eye(0));
+    expect([count(system, 'near'), count(system, 'mid'), count(system, 'far')]).toEqual([3, 1, 1]);     // one parked, one moving, the truck; one parked; one parked
+    system.pack(new THREE.Vector3(600, 270, 740));
+    expect([count(system, 'near'), count(system, 'mid')]).toEqual([0, 0]);
+    expect(count(system, 'far')).toBe(5);
+    expect(system.sets.every((s: any) => s.meshes.every((m: any) => !m.visible))).toBe(true);           // nothing extra is even prepared
+  });
+  it('changes level only past a margin', () => {
+    const { system } = lot({}, [at(0)], [], []), { near, margin } = vehicles.VEHICLE_LOD;
+    system.pack(eye(near * (1 + margin / 2))); expect(count(system, 'mid')).toBe(1);                     // coming from far: not near yet
+    system.pack(eye(near * .5)); expect(count(system, 'near')).toBe(1);
+    system.pack(eye(near * (1 + margin / 2))); expect(count(system, 'near')).toBe(1);                    // leaving: still near
+    system.pack(eye(near * 1.2)); expect(count(system, 'mid')).toBe(1);
+  });
+  it('lights the lamps of what moves and not of what is parked, and keeps the paint', () => {
+    const { system } = lot({}, [at(0)], [at(0, 8)], []); system.pack(eye(0));
+    const lit: number[] = [];
+    for (const set of system.sets) for (let i = 0; i < set.n; i++) lit.push(set.paint.array[i * 4 + 3]);
+    expect(lit.sort()).toEqual([0, 1]);
+    const parked = system.sets.find((s: any) => s.n && s.paint.array[3] === 0);
+    expect(Array.from(parked.paint.array.slice(0, 3)).map((v: any) => +v.toFixed(3))).toEqual([.2, .3, .4]);
+  });
+  it("leaves today's meshes whole for the shadow map and skips them only while the picture is drawn", () => {
+    const matrices = [at(0), at(100)], scene = new THREE.Scene(), group = today('Parked cars', matrices, true), mesh = group.children[0] as any;
+    const system = vehicles.campusVehicles(scene, { quality: {}, parked: { group, matrices, paints: matrices.map(() => [1, 1, 1]) } });
+    system.pack(eye(0));
+    expect(mesh.count).toBe(2); expect(mesh.castShadow).toBe(true);
+    mesh.onBeforeRender(); expect(mesh.count).toBe(0);
+    mesh.onAfterRender(); expect(mesh.count).toBe(2);
+    expect(system.sets.every((s: any) => s.meshes.every((m: any) => !m.castShadow))).toBe(true);
+    system.setTier(TIERS[2]);                                                                            // a coarse tier: as before, no copies
+    mesh.onBeforeRender(); expect(mesh.count).toBe(2);
+    expect(count(system, 'near') + count(system, 'mid') + count(system, 'far')).toBe(0);
+    system.setTier(TIERS[1]); expect(system.fine).toBe(true);
+  });
+  it('is nothing at all on a phone', () => {
+    const { system } = lot({ mobile: true });
+    expect(system.available).toBe(false); expect(system.group.children.length).toBe(0);
+  });
+  it("throws if three's shader no longer has the lines it patches", () => {
+    const m = vehicles.vehicleMaterial(), shader = { vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
+    expect(() => m.onBeforeCompile(shader)).not.toThrow();
+    expect(() => m.onBeforeCompile({ vertexShader: 'void main() {}', fragmentShader: 'void main() {}' })).toThrow(/hooks moved/);
+  });
+});
