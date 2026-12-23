@@ -12,9 +12,12 @@ import { campusTreeAtlas, TREE_ATLAS } from './campus-tree-atlas.js';
 //   mid   (to about 1.6 km)  the same tree with a sixth of the cards, larger, on its trunk and main limbs
 //   far   (beyond)           a trunk, a crown core and a ring of lobes, under 200 triangles
 // The three are cut from one skeleton and one leaf cloud (tools/blender/build-campus-trees.py), so a tree keeps its
-// outline as it changes level. Render tiers 2 and up, phones, and a page whose leafy file did not load keep the trees
-// they had before 12/22/2026: the catalog's ball-crowned tree (TREE0-2) within 600 m of the compound's center, and the
-// far tree beyond, where one trunk and one ball stood. Nothing there follows the camera.
+// outline as it changes level. Render tier 2 (a mid-range laptop) draws the middle tree in place of the near one and
+// the rest as above, still by the camera's distance: a tree keeps its shape at the step from tier 1 to tier 2, and
+// costs a fifth of the catalog tree it drew there until 12/23/2026 (the director's decision). Render tiers 3 and up,
+// phones, and a page whose leafy file did not load keep the trees they had before 12/22/2026: the catalog's
+// ball-crowned tree (TREE0-2) within 600 m of the compound's center, and the far tree beyond, where one trunk and one
+// ball stood. Nothing there follows the camera.
 // One InstancedMesh per level, species and planting (each add() is one: the gardens, the woodland round the fence,
 // the trees beyond it), so a view that holds none of a planting's trees does not draw it. A tree sits in exactly one
 // mesh, and the first `count` matrices of each are the ones drawn. They are packed again when the camera has moved TREE_LOD.step metres or the
@@ -151,7 +154,7 @@ export function campusTrees(scene, quality = {}) {
   if (systems.has(scene)) return systems.get(scene);
   const { mobile = false, reduced = false } = quality;
   const time = { value: 0 }, trees = [], sets = [], plantings = [], grove = new THREE.Group(); grove.name = 'Campus woodland';
-  let leafy = false, fine = false, dirty = true, built = false; const last = new THREE.Vector3(Infinity, Infinity, Infinity);
+  let leafy = false, fine = false, close = false, dirty = true, built = false; const last = new THREE.Vector3(Infinity, Infinity, Infinity);
   const system = {
     group: grove, trees, sets,
     // cast: these stand where the sun's shadow map reaches (the compound); the far clusters and the belt do not cast
@@ -170,7 +173,7 @@ export function campusTrees(scene, quality = {}) {
     build() {
       if (built) return system; built = true;
       leafy = !mobile && hasCampusTrees('near') && hasCampusTrees('far');
-      fine = leafy;
+      fine = close = leafy;
       const leaves = leafy ? leafyMaterial(time, reduced) : null, leafDepth = leafy ? windDepth(time, reduced, true, 'campus-tree-leafy-depth-v1') : null;
       const lobes = hasCampusTrees('far') ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, metalness: 0 }) : null;
       if (lobes) lobes.name = 'Tree far crown';
@@ -209,7 +212,7 @@ export function campusTrees(scene, quality = {}) {
     },
     // eye: the camera's position, or null for "far from everything" (before the first frame)
     pack(eye) {
-      const { near, mid, margin } = TREE_LOD, levels = fine ? ['near', 'mid', 'far'] : ['cat', 'cat', 'far'];
+      const { near, mid, margin } = TREE_LOD, levels = fine ? [close ? 'near' : 'mid', 'mid', 'far'] : ['cat', 'cat', 'far'];
       for (const set of sets) { set.count = 0; set.box.makeEmpty(); set.reach = 0; }
       const bySet = new Map(sets.map(set => [`${set.level}|${set.variant}|${set.planting}`, set]));
       for (const tree of trees) {
@@ -246,12 +249,14 @@ export function campusTrees(scene, quality = {}) {
       if (!dirty && _p.distanceToSquared(last) < TREE_LOD.step * TREE_LOD.step) return;
       last.copy(_p); system.pack(last);
     },
-    // the stage's render tier (app/render-quality.js TIERS): the leafy levels on tiers 0 and 1 only
+    // the stage's render tier (app/render-quality.js TIERS): the near tree on tiers 0 and 1, the middle and far trees
+    // by the camera's distance on tiers 0 to 2
     setTier(tier) {
-      const index = TIERS.indexOf(tier), want = leafy && (index < 0 || index <= 1);
-      if (want !== fine) { fine = want; dirty = true; }
+      const index = TIERS.indexOf(tier), want = leafy && (index < 0 || index <= 2), wantClose = leafy && (index < 0 || index <= 1);
+      if (want !== fine || wantClose !== close) { fine = want; close = wantClose; dirty = true; }
     },
-    get fine() { return fine; },
+    get fine() { return fine; },     // levels follow the camera
+    get close() { return close; },   // and the nearest trees are the near tree
     update(t) { time.value = reduced ? 0 : t; },
   };
   systems.set(scene, system);
