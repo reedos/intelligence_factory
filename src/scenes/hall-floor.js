@@ -296,7 +296,12 @@ export function tileMirror(mirror, { part, near = 0.06, far = 0.5, finish = FLOO
     void main() {
       float hfHall = step(${f(part)}, vW.x);
       vec2 hfP = vW.xz;${tileBody(finish)}
-      vec2 uv = vUv.xy / vUv.w + hfTilt * 2.5;            // a tile a hair out of level shows the picture shifted
+      // A tile a hair out of level shows the picture shifted: by no more than a twelfth of the tile's own depth on
+      // screen. A far tile is a few pixels deep, and with the whole shift each showed a different picture, so the
+      // floor down an aisle broke into blocks along every bright edge it mirrored.
+      vec2 uv = vUv.xy / vUv.w;
+      vec2 hfOne = fwidth(uv);                              // one pixel, in the mirror picture's units
+      uv += hfTilt * 2.5 * min(1.0, ${f(finish.tile)} / max(hfPx.x, hfPx.y) * max(hfOne.x, hfOne.y) / (12.0 * 2.5 * ${f(finish.tilt)}));
       vec3 c = vec3(0.0);
       for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) c += texture2D(tDiffuse, uv + vec2(float(i), float(j)) * uBlur).rgb;
       c /= 25.0;
