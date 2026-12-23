@@ -13,6 +13,13 @@ export const TIERS = [
   { mirror: false, ao: false, dof: false, msaa: 0, liveShadows: false, ratio: .75, bloom: false, halo: false, particles: .3 },
 ];
 
+// The stencil a level's picture keeps (stage.js getComposer). Only the campus on a desktop has one: its grass blades
+// mark their pixels there and the ground shade is drawn again on those pixels, all inside the one draw of the scene.
+// Nothing reads the stencil afterwards, so it is not resolved. Left on, three.js copies it out of the multisampled
+// picture after every pass, and on Windows browsers (Direct3D) that copy stalls the graphics card: the campus took 30
+// to 85 ms a frame on an RTX 5090 against 1.5 ms, and the governor dropped it to tier 3 within seconds (12/23/2026).
+export const levelStencil = (level, mobile) => level === 1 && !mobile ? { stencilBuffer: true, resolveStencilBuffer: false } : {};
+
 // GPU timers distinguish rendering pressure from an idle GPU at a battery-saver
 // frame cap. Without timers, sustained frame intervals remain the fallback.
 export function qualityPressure({ frame, gpu, cpu }) {

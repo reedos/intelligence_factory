@@ -12,7 +12,7 @@ import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { HardwareBokehPass } from './hardware-bokeh.js';
 import { softFocusStrength } from './soft-focus.js';
 import { DETAIL, setTextureAnisotropy } from '../kit.js';
-import { TIERS, qualityPressure } from './render-quality.js';
+import { TIERS, qualityPressure, levelStencil } from './render-quality.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { VOLT, BASIS } from '../data.js';
 import { chip as basisChip } from '../evidence.js';
@@ -473,8 +473,9 @@ function getComposer(i) {
     // multisampled: thin struts, cables and fins stay clean instead of stair-stepping (phones keep the frame rate)
     // a stencil with it: the campus's grass blades mark their pixels there, so the shade painted on the ground under
     // them can be laid over them as well (campus-grounding.js). Only the campus on a desktop grows blades, so only it
-    // gets one: every other level, and every phone, keeps the picture it had.
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: mobile ? 0 : tierOf(i).msaa, stencilBuffer: i === 1 && !mobile });
+    // gets one: every other level, and every phone, keeps the picture it had. The stencil is never copied out of the
+    // multisampled picture (render-quality.js, levelStencil): that copy cost 30 to 85 ms a frame on Windows.
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: mobile ? 0 : tierOf(i).msaa, ...levelStencil(i, mobile) });
     const b = getScene(i), c = new EffectComposer(renderer, rt);
     c.addPass(new RenderPass(b.scene, camera));
     const L = lookOf(i);
