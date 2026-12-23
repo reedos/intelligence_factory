@@ -258,9 +258,15 @@ describe('what stands on the ground', () => {
     // the same shapes and tones, by the same program
     expect(again.userData.grounding).toBe(base.userData.grounding); expect(again.customProgramCacheKey()).toBe(base.customProgramCacheKey());
     expect(again.blending).toBe(THREE.CustomBlending); expect(again.blendDst).toBe(THREE.SrcColorFactor);
-    // on a marked pixel, whatever stands behind it: it asks the stencil and not the depth, and writes neither
-    expect([again.stencilWrite, again.stencilFunc, again.stencilRef, again.stencilWriteMask, again.depthTest, again.depthWrite]).toEqual([true, THREE.EqualStencilFunc, 1, 0, false, false]);
+    // on a marked pixel, and writes neither the stencil nor the depth
+    expect([again.stencilWrite, again.stencilFunc, again.stencilRef, again.stencilWriteMask, again.depthWrite]).toEqual([true, THREE.EqualStencilFunc, 1, 0, false]);
     expect(base.stencilWrite).toBe(false); expect(base.depthTest).toBe(true);
+    // Each piece once on a blade's pixel: the first drawing takes it where the piece is in front of the blade (its foot),
+    // this one where it is behind, by the opposite depth test at the same offset. With no depth test here the feet of
+    // the blades inside a pole's shadow were shaded twice and showed as dark specks (the merge's kerb picture).
+    expect([base.depthFunc, again.depthFunc, again.depthTest]).toEqual([THREE.LessEqualDepth, THREE.GreaterDepth, true]);
+    expect([again.polygonOffset, again.polygonOffsetFactor, again.polygonOffsetUnits]).toEqual([base.polygonOffset, base.polygonOffsetFactor, base.polygonOffsetUnits]);
+    expect(base.polygonOffset).toBe(true);
     expect(over.renderOrder).toBeGreaterThan(shade.mesh.renderOrder); expect(over.renderOrder).toBeLessThan(1);   // straight after the ground's shade, under the flows
     expect(over.userData.printed).toBe(true); expect(over.userData.flowAuditIgnore).toBeTruthy();
     shade.update(0); expect(over.geometry).toBe(shade.mesh.geometry);

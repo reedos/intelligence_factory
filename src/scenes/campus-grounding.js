@@ -24,7 +24,8 @@
 // The grass blades near a low camera (campus-ground.js) are solid and stand in front of the ground the pieces are
 // painted on, so the pieces stop at them: a blade inside a shadow stayed as bright as open grass, brighter still in a
 // lamp's pool, and hid the shadow. The blades mark their pixels in the stencil, and the same pieces are drawn once more
-// over those pixels alone with no depth test, so a blade takes exactly the shade of the ground seen past it.
+// over those pixels alone, where a piece lies behind the blade, so a blade takes the shade of the ground seen past it.
+// A piece in front of a blade (its foot, below the height the pieces lie at) is the first drawing's: never both.
 import { THREE, Builder } from '../kit.js';
 import { parkedCarBuild } from './campus-detail.js';
 
@@ -323,7 +324,9 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
   let over = null;
   if (blades?.isMesh && blades.material?.stencilWrite) {
     const again = groundingMaterial(material.userData.grounding);
-    Object.assign(again, { depthTest: false, polygonOffset: false, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: blades.material.stencilRef, stencilWriteMask: 0 });
+    // The depth test is the first drawing's turned round, with the same offset: a piece on a blade's pixel is drawn by
+    // one of the two and never by both. (Drawn by both, the feet of the blades in a shadow showed as dark specks.)
+    Object.assign(again, { depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: blades.material.stencilRef, stencilWriteMask: 0 });
     over = new THREE.Mesh(mesh.geometry, again);
     over.name = 'Ground shade over the grass blades';
     over.renderOrder = mesh.renderOrder + 0.01; over.frustumCulled = false; over.receiveShadow = cast; over.visible = false;
