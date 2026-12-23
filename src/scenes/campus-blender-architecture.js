@@ -4,6 +4,7 @@ import { gltfLoader } from './gltf-loader.js';
 import { Builder } from '../kit.js';
 import { palette } from './campus-palette.js';
 import { panelFinish, tagFinish, hallFacade, HALL_FINISHES } from './panel-finish.js';
+import { WEAR_TRIM, WEAR_GLASS } from './campus-wear.js';
 let source, pending;
 export function preloadCampusArchitecture() {
   if (source) return Promise.resolve(source);
@@ -17,7 +18,10 @@ const HEIGHT = Object.fromEntries(Object.values(KIND).map(k => [k.name, k.height
 const kindOf = building => KIND[building?.id] || KIND.single;
 // One assembly (HALL, HALL2 or OFFICE) as palette-merged geometry in its own frame: the same meshes and finishes, drawn in
 // one call per shading instead of one per finish.
-function assembly(name, materials) {
+// wear: the campus's wear switch (campus-wear.js), on a desktop: the hall's finish gets more of itself near the camera, and
+// the office wing, which had none, takes the plain wear
+// x: where the office stands, for the panes of its curtain wall
+function assembly(name, materials, wear = null, x = 0) {
   source.updateMatrixWorld(true);
   const root = source.getObjectByName(name), inv = root.matrixWorld.clone().invert(), B = new Builder();
   root.traverse(o => {
@@ -31,15 +35,17 @@ function assembly(name, materials) {
   const finished = name in HEIGHT;
   if (finished) for (const [mat, parts] of B.parts) for (const g of parts) tagFinish(g, HALL_FINISHES[mat.name] || 0);
   palette(B);
-  if (finished) for (const mat of B.parts.keys()) if (mat.userData.ifxPalette || mat.name in HALL_FINISHES) panelFinish(mat, hallFacade(HEIGHT[name]));
+  if (finished) for (const mat of B.parts.keys()) if (mat.userData.ifxPalette || mat.name in HALL_FINISHES) panelFinish(mat, hallFacade(HEIGHT[name], wear?.range));
+  if (!finished && wear) for (const mat of B.parts.keys()) wear.put(mat, { ...WEAR_TRIM, glass: { ...WEAR_GLASS, x } });
   const out = [];
   for (const [mat, geo] of B.geometries()) { geo.userData.blender = { asset: 'campus-architecture', part: name }; out.push([mat, geo]); }
   return out;
 }
-export function addBlenderCampusArchitecture(scene, hallList, x0, x1, quality, F = null) {
+export function addBlenderCampusArchitecture(scene, hallList, x0, x1, quality, F = null, wear = null) {
   if (!source) throw new Error('Campus architecture requires preload');
   const K = kindOf(F?.building);
-  const materials = new Map(), parts = { [K.name]: assembly(K.name, materials), OFFICE: assembly('OFFICE', materials) };
+  const finish = quality.mobile ? null : wear;
+  const materials = new Map(), parts = { [K.name]: assembly(K.name, materials, finish), OFFICE: assembly('OFFICE', materials, finish, x0 - 14) };
   const own = name => {
     const group = new THREE.Group();
     for (const [mat, geo] of parts[name]) {
@@ -65,10 +71,10 @@ export function addBlenderCampusArchitecture(scene, hallList, x0, x1, quality, F
 // Material-batched exterior instances retain the same architectural language at
 // large fleet sizes. These are representative envelopes, not an inventory of
 // offices, cooling plant, or server equipment in the expanded halls.
-export function addBlenderCampusExpansion(scene, matrices, quality, building = null) {
+export function addBlenderCampusExpansion(scene, matrices, quality, building = null, wear = null) {
   const root=new THREE.Group();root.name='Expanded campus halls';
   root.userData.hallCount=matrices.length;root.userData.kind=kindOf(building).name;
-  for(const [mat,geo] of assembly(kindOf(building).name,new Map())){
+  for(const [mat,geo] of assembly(kindOf(building).name,new Map(),quality.mobile?null:wear)){
     const mesh=new THREE.InstancedMesh(geo,mat,matrices.length);
     mesh.name=`Expanded ${mat.name}`;
     matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));

@@ -183,21 +183,43 @@ describe('campus trees by distance from the camera', () => {
     const ortho = new THREE.OrthographicCamera(); ortho.position.set(5000, 6, 0); ortho.updateMatrixWorld(true);
     const held = versions(); scene.onBeforeRender(null as any, scene, ortho, null as any, null as any, null as any); expect(versions()).toBe(held);
   });
-  it('gives render tiers 2 and up the trees they had: catalog trees in the compound, far trees beyond', () => {
-    const { system } = desktop(), camera = new THREE.PerspectiveCamera();
+  it('gives render tier 2 the middle and far trees by the camera, and tiers 3 and up the trees they had', () => {
+    const { system } = desktop(), camera = new THREE.PerspectiveCamera(), { near, mid } = landscape.TREE_LOD;
+    const all = [0, 30, 60, 90, 300, 900, 1400, 2400, 5000, 200, 2000, 3000];
     camera.position.set(0, 6, 0); camera.updateMatrixWorld(true); system.follow(camera);
     expect(counts(system).near).toBe(4);
+    // tier 2 (12/23/2026): no near tree and no catalog tree; a tree inside the near distance is the middle tree, the
+    // same crown with a sixth of the cards, so nothing changes shape at the step from tier 1
     system.setTier(TIERS[2]); system.follow(camera);
-    expect(system.fine).toBe(false);
-    // all nine compound trees and none of the three outside, wherever the camera is
-    expect(counts(system)).toEqual({ near: 0, mid: 0, cat: 9, far: 3 });
-    camera.position.set(9000, 6, 0); camera.updateMatrixWorld(true); system.follow(camera);
-    expect(counts(system)).toEqual({ near: 0, mid: 0, cat: 9, far: 3 });
-    system.setTier(TIERS[3]); system.follow(camera); expect(system.fine).toBe(false);
-    system.setTier(TIERS[1]); system.follow(camera); expect(system.fine).toBe(true);
+    expect(system.fine).toBe(true); expect(system.close).toBe(false);
+    expect(counts(system)).toEqual({ near: 0, cat: 0, mid: all.filter(d => d < mid).length, far: all.filter(d => d >= mid).length });
+    // the same trees stand at the middle level on tier 1 and on tier 2, apart from the ones tier 1 draws near
+    system.setTier(TIERS[1]); system.follow(camera);
+    expect(system.close).toBe(true);
+    expect(counts(system)).toEqual({ cat: 0, near: all.filter(d => d < near).length, mid: all.filter(d => d >= near && d < mid).length, far: all.filter(d => d >= mid).length });
+    // tier 2 still follows the camera
+    system.setTier(TIERS[2]); camera.position.set(9000, 6, 0); camera.updateMatrixWorld(true); system.follow(camera);
     expect(counts(system)).toEqual({ near: 0, mid: 0, cat: 0, far: 12 });
-    system.setTier(TIERS[0]); camera.position.set(0, 6, 0); camera.updateMatrixWorld(true); system.follow(camera);
+    // tier 3 and up: all nine compound trees are catalog trees and the three outside far trees, wherever the camera is
+    system.setTier(TIERS[3]); system.follow(camera);
+    expect(system.fine).toBe(false); expect(system.close).toBe(false);
+    expect(counts(system)).toEqual({ near: 0, mid: 0, cat: 9, far: 3 });
+    camera.position.set(0, 6, 0); camera.updateMatrixWorld(true); system.follow(camera);
+    expect(counts(system)).toEqual({ near: 0, mid: 0, cat: 9, far: 3 });
+    system.setTier(TIERS[4]); system.follow(camera); expect(system.fine).toBe(false);
+    system.setTier(TIERS[1]); system.follow(camera); expect(system.fine).toBe(true);
     expect(counts(system).near).toBe(4); expect(counts(system).cat).toBe(0);
+    system.setTier(TIERS[0]); system.follow(camera);
+    expect(counts(system).near).toBe(4); expect(counts(system).cat).toBe(0);
+  });
+  it('costs tier 2 less than the catalog trees it drew before, tree for tree', () => {
+    const { system } = desktop();
+    const cost = (level: string) => system.sets.filter((s: any) => s.level === level && s.variant === 0 && s.planting === 0).reduce((sum: number, s: any) => sum + s.meshes.reduce((t: number, m: any) => t + triangles(m.geometry), 0), 0);
+    const draws = (level: string) => system.sets.filter((s: any) => s.level === level && s.variant === 0 && s.planting === 0).reduce((sum: number, s: any) => sum + s.meshes.length, 0);
+    expect(cost('mid')).toBeLessThanOrEqual(1000);
+    expect(draws('mid')).toBeLessThanOrEqual(draws('cat'));
+    // without the catalog file (as here) the catalog tree is the clump tree made in code; with it, 3,700 triangles in four draws
+    expect(cost('cat')).toBeGreaterThan(cost('far'));
   });
   it('hides a mesh that holds no trees, so the renderer does not set it up for nothing', () => {
     const scene = new THREE.Scene(), system = landscape.campusTrees(scene, {}).add(row(0, 50, 400, 3000), { cast: true }).add(row(100, 3000), { cast: false }).build();
@@ -207,6 +229,8 @@ describe('campus trees by distance from the camera', () => {
     expect(system.sets.some((s: any) => !s.meshes[0].visible)).toBe(true);
     system.pack(eye(0)); check('beside a tree');
     system.setTier(TIERS[2]); system.pack(eye(0)); check('at tier 2');
+    expect(system.sets.filter((s: any) => s.level === 'near' || s.level === 'cat').every((s: any) => s.meshes.every((m: any) => !m.visible))).toBe(true);
+    system.setTier(TIERS[3]); system.pack(eye(0)); check('at tier 3');
     expect(system.sets.filter((s: any) => s.level === 'near' || s.level === 'mid').every((s: any) => s.meshes.every((m: any) => !m.visible))).toBe(true);
     system.setTier(TIERS[0]); system.pack(eye(0)); check('back at tier 0');
     expect(system.sets.filter((s: any) => s.level === 'cat').every((s: any) => s.meshes.every((m: any) => !m.visible))).toBe(true);

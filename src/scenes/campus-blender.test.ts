@@ -99,6 +99,23 @@ describe('authored Blender campus replaces geometry without changing the enginee
    expect(checked).toBeGreaterThan(20);
   }
  });
+ it('keeps the entrance sign the right way up, and gives a desktop the chain-link and the wear but a phone neither',()=>{
+  for(const mobile of [false,true]){
+   const b=campus.build({quality:{mobile,shadows:!mobile},model:compute(DEFAULT_SCENARIO)}),scene=b.scene;
+   // the site's geometry pass once swapped the face for a plane whose picture runs the other way up
+   const face=scene.getObjectByName('Entrance sign face'),pos=face.geometry.attributes.position,uv=face.geometry.attributes.uv;
+   for(let i=0;i<pos.count;i++){expect(uv.getY(i)).toBe(pos.getY(i)>0?1:0);expect(uv.getX(i)).toBe(pos.getX(i)>0?1:0);}
+   expect(face.material.side).toBe(THREE.FrontSide);
+   const link=scene.getObjectByName('Fence chain-link'),rails=scene.getObjectByName('Fence rails');let worn=0;
+   scene.traverse((o:any)=>{if(o.isMesh)for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.userData?.campusWear)worn++;});
+   expect(!!link).toBe(!mobile);expect(!!rails).toBe(!mobile);
+   if(mobile)expect(worn).toBe(0);else{
+    expect(worn).toBeGreaterThan(20);
+    expect((link.geometry.index?link.geometry.index.count:link.geometry.attributes.position.count)/3).toBeLessThan(100);
+   }
+   expect(scene.userData.blenderCoverage.unconverted.length).toBe(0);
+  }
+ });
  // 12/23/2026, the merge of the four ground-level packages. The grass blades, the trees and the shade each hook
  // scene.onBeforeRender, and the blades and the trees each follow the render tier: every one must still run.
  it('runs every ground-level hook before a render, in a fixed order, and tells the blades and the trees the tier',async()=>{
