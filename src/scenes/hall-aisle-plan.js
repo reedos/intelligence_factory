@@ -21,8 +21,9 @@ export const AISLE_KIT = Object.freeze({
   raceway: Object.freeze({ off: 0.73, y: 2.62, width: 0.24, height: 0.10, piece: 2.0 }),
   // hanging aisle sign: a blade across the aisle, read from either end; y is the face's center, `inset` how far in
   // from each end of the row a sign hangs. The west one hangs 5.95 m in, in the gap between the third and fourth
-  // fittings: a visitor who steps into the aisle at the row's west end (0.15 m outside it, eye at 1.68 m, 35 degree
-  // lens) has the whole blade in frame from 5.8 m; at 3.9 m its upper half was above the frame.
+  // fittings. For a visitor at the mouth of the aisle (0.15 m outside the row's west end, eye at 1.68 m, 35 degree
+  // lens, looking level down the aisle) a blade nearer than about 4.8 m is cut by the top of the frame: at 3.9 m in,
+  // only its lowest third showed. At 6.1 m it is whole, and below the page's title and buttons.
   sign: Object.freeze({ y: 2.86, width: 0.92, height: 0.30, thick: 0.022, inset: [5.95, 4.0] }),
 });
 
