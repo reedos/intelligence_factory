@@ -13,8 +13,13 @@
 //                   and it is masked by the real shadow map, so it fades out where a hall's shadow already lies.
 //
 // The pieces lie on whatever is under them. Once the scene is whole, the flat low surfaces in it are read once (the
-// terrain, the meadow at 0.08 m, paving at 0.27, kerbs at 0.30, yards at 0.19 and 0.4, pads): a strip steps up a
-// kerb and across a road with it. What moves is followed every frame from the movers' own instance matrices.
+// terrain, the meadow at 0.08 m, paving at 0.27, kerbs at 0.30, yards at 0.19 and 0.4, pads). A standing person's or
+// a pole's shadow is cut along the edges of every surface it crosses and each part is laid on its own surface, so it
+// steps up a kerb and across a road exactly where they are, at whatever angle it meets them. What moves is followed
+// every frame from the movers' own instance matrices.
+// The people stop casting into the sun's shadow map while the camera is near enough for their painted shadows to
+// show: the map's two or three texels of a person showed as a faint dithered block beside the painted figure. From
+// farther off (the opening view) they cast into it as they always have.
 // Phones get the contact shade alone: their build has no sun shadows for a painted one to agree with.
 import { THREE, Builder } from '../kit.js';
 import { parkedCarBuild } from './campus-detail.js';
@@ -37,8 +42,10 @@ const KIND = { contact: 0, person: 1, pole: 2 };
 // ---------- the ground as built ----------
 // Every flat, up-facing triangle of a lit, placed-once mesh whose top is within `top` of the ground, in a grid for
 // point queries. at(x, z, max) is the highest such surface at that point at or below `max`, or null.
+// over(x0, z0, x1, z1) lists the triangles that may reach into that box, each as { t, h, open, xz: [ax, az, bx, bz,
+// cx, cz] }; `open` marks a surface that writes no depth (the feathered meadow), which hides nothing drawn under it.
 export function groundSurfaces(scene, { top = 1.2, minArea = 0.01, cell = 8 } = {}) {
-  const tris = [], cells = new Map(), wide = [];
+  const tris = [], cells = new Map(), wide = [], see = [];
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), box = new THREE.Box3();
   scene.updateMatrixWorld(true);
   scene.traverse(o => {
@@ -49,7 +56,7 @@ export function groundSurfaces(scene, { top = 1.2, minArea = 0.01, cell = 8 } = 
     const g = o.geometry, pos = g.attributes.position, idx = g.index;
     if (!g.boundingBox) g.computeBoundingBox();
     if (box.copy(g.boundingBox).applyMatrix4(o.matrixWorld).min.y > top) return;
-    const n = idx ? idx.count : pos.count, M = o.matrixWorld;
+    const n = idx ? idx.count : pos.count, M = o.matrixWorld, open = mats.some(m => m && m.depthWrite === false) ? 1 : 0;
     for (let i = 0; i + 2 < n; i += 3) {
       a.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(M);
       if (a.y > top) continue;
@@ -59,7 +66,7 @@ export function groundSurfaces(scene, { top = 1.2, minArea = 0.01, cell = 8 } = 
       // twice the area, signed: positive when the face looks up
       const up = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z);
       if (up < 2 * minArea) continue;
-      const t = tris.length; tris.push(a.x, a.z, b.x, b.z, c.x, c.z, (a.y + b.y + c.y) / 3);
+      const t = tris.length; tris.push(a.x, a.z, b.x, b.z, c.x, c.z, (a.y + b.y + c.y) / 3); see.push(open);
       const i0 = Math.floor(Math.min(a.x, b.x, c.x) / cell), i1 = Math.floor(Math.max(a.x, b.x, c.x) / cell);
       const j0 = Math.floor(Math.min(a.z, b.z, c.z) / cell), j1 = Math.floor(Math.max(a.z, b.z, c.z) / cell);
       if ((i1 - i0 + 1) * (j1 - j0 + 1) > 4096) { wide.push(t); continue; }   // the terrain and the meadow: asked every time
@@ -80,7 +87,49 @@ export function groundSurfaces(scene, { top = 1.2, minArea = 0.01, cell = 8 } = 
     if (list) for (const t of list) look(t);
     return y;
   };
-  return { at, count: T.length / 7 };
+  const over = (x0, z0, x1, z1) => {
+    const found = new Set(wide);
+    for (let i = Math.floor(x0 / cell); i <= Math.floor(x1 / cell); i++) for (let j = Math.floor(z0 / cell); j <= Math.floor(z1 / cell); j++) { const list = cells.get(i * 65536 + j); if (list) for (const t of list) found.add(t); }
+    return [...found].sort((p, q) => p - q).map(t => ({ t, h: T[t + 6], open: !!see[t / 7], xz: [T[t], T[t + 1], T[t + 2], T[t + 3], T[t + 4], T[t + 5]] }));
+  };
+  return { at, over, count: T.length / 7 };
+}
+
+// ---------- flat polygons ----------
+// A polygon is a flat list of points [u0, v0, u1, v1, ...], counterclockwise, convex.
+const polyArea = p => { let s = 0; for (let i = 0, n = p.length; i < n; i += 2) { const j = (i + 2) % n; s += p[i] * p[j + 1] - p[j] * p[i + 1]; } return s / 2; };
+// the part of `p` where a*u + b*v + c >= 0. Where an edge crosses the line the point is worked out from the edge's
+// two ends in a fixed order, so two neighbors cut by the same line get the same point to the last bit (no crack).
+function clipHalf(p, a, b, c) {
+  const out = [], n = p.length;
+  for (let i = 0; i < n; i += 2) {
+    const j = (i + 2) % n, pu = p[i], pv = p[i + 1], qu = p[j], qv = p[j + 1], fp = a * pu + b * pv + c, fq = a * qu + b * qv + c;
+    if (fp >= 0) out.push(pu, pv);
+    if ((fp >= 0) !== (fq >= 0)) {
+      const first = pu < qu || (pu === qu && pv < qv), [su, sv, fs, eu, ev, fe] = first ? [pu, pv, fp, qu, qv, fq] : [qu, qv, fq, pu, pv, fp], k = fs / (fs - fe);
+      out.push(su + (eu - su) * k, sv + (ev - sv) * k);
+    }
+  }
+  return out;
+}
+// the half-plane to the left of the edge from (pu, pv) to (qu, qv): inside, for a counterclockwise polygon
+const leftOf = (pu, pv, qu, qv) => [pv - qv, qu - pu, (qv - pv) * pu - (qu - pu) * pv];
+function clipConvex(p, convex) {
+  for (let i = 0, n = convex.length; i < n && p.length; i += 2) { const j = (i + 2) % n; p = clipHalf(p, ...leftOf(convex[i], convex[i + 1], convex[j], convex[j + 1])); }
+  return p;
+}
+// `p` without the part of it inside `convex`: convex pieces, or `p` itself when the two do not overlap
+const SLIVER = 1e-6;   // m2
+export function polygonWithout(p, convex) {
+  if (polyArea(clipConvex(p, convex)) <= SLIVER) return [p];
+  const pieces = [];
+  for (let i = 0, n = convex.length; i < n && p.length; i += 2) {
+    const j = (i + 2) % n, [a, b, c] = leftOf(convex[i], convex[i + 1], convex[j], convex[j + 1]);
+    const outside = clipHalf(p, -a, -b, -c);
+    if (polyArea(outside) > SLIVER) pieces.push(outside);
+    p = clipHalf(p, a, b, c);
+  }
+  return pieces;
 }
 
 // ---------- the light ----------
@@ -213,24 +262,37 @@ class Pieces {
     });
     return n;
   }
-}
-// Where to put a static strip's rows: about every `step` meters, and a pair close either side of each place the ground
-// under its middle line changes height, so it climbs a kerb where the kerb is.
-function stripRows(x, z, dir, s0, s1, ground, step = 1) {
-  const h = s => ground(x + dir[0] * s, z + dir[1] * s), rows = new Set([s0, s1]);
-  const n = Math.max(1, Math.ceil((s1 - s0) / step));
-  for (let k = 1; k < n; k++) rows.add(s0 + (s1 - s0) * k / n);
-  let last = h(s0);
-  for (let s = s0 + .1; s <= s1; s += .1) {
-    const now = h(s);
-    if (Math.abs(now - last) > .01) {
-      let lo = s - .1, hi = s;
-      for (let i = 0; i < 6; i++) { const mid = (lo + hi) / 2; if (Math.abs(h(mid) - last) > .01) hi = mid; else lo = mid; }
-      rows.add(Math.max(s0, lo - .01)); rows.add(Math.min(s1, hi + .01));
-      last = now;
+  // The same strip for what stands still, laid exactly on the ground as built: the strip's rectangle is cut along the
+  // edges of every flat surface under it, and each part lies on its own surface. Where two surfaces lie over one
+  // another the upper one hides the lower part by depth; under a surface that writes no depth (the meadow), or under
+  // an equal one at the same height, the lower part is cut away instead, so no ground is shaded twice. `max` is the
+  // highest surface the shadow climbs onto.
+  drape(x, z, dir, s0, s1, half, surfaces, max, lift, shape, dims) {
+    const corners = [[-half, s0], [half, s0], [half, s1], [-half, s1]].map(([u, v]) => [x + dir[0] * v - dir[1] * u, z + dir[1] * v + dir[0] * u]);
+    const xs = corners.map(c => c[0]), zs = corners.map(c => c[1]);
+    const under = surfaces.over(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)).map(s => {
+      // into the strip's own frame: u across, v along. A face that looks up comes out counterclockwise there.
+      const p = []; for (let i = 0; i < 6; i += 2) { const dx = s.xz[i] - x, dz = s.xz[i + 1] - z; p.push(dz * dir[0] - dx * dir[1], dx * dir[0] + dz * dir[1]); }
+      return { ...s, poly: polyArea(p) < 0 ? [p[4], p[5], p[2], p[3], p[0], p[1]] : p };
+    });
+    const first = this.count;
+    for (const s of under) {
+      if (s.h > max) continue;
+      let parts = [clipHalf(clipHalf(clipHalf(clipHalf(s.poly, 1, 0, half), -1, 0, half), 0, 1, -s0), 0, -1, s1)];
+      if (polyArea(parts[0]) <= SLIVER) continue;
+      for (const o of under) {
+        if (o === s || !(o.h > s.h + 1e-3 ? o.open : Math.abs(o.h - s.h) <= 1e-3 && o.t < s.t)) continue;
+        parts = parts.flatMap(p => polygonWithout(p, o.poly));
+        if (!parts.length) break;
+      }
+      for (const p of parts) {
+        const n = this.count;
+        for (let i = 0; i < p.length; i += 2) this.vertex(x + dir[0] * p[i + 1] - dir[1] * p[i], s.h + lift, z + dir[1] * p[i + 1] + dir[0] * p[i], p[i], p[i + 1], shape, dims);
+        for (let k = 1; k + 1 < p.length / 2; k++) this.index.push(n, n + k, n + k + 1);   // counterclockwise in (u, v) is face up in the world
+      }
     }
+    return first;
   }
-  return [...rows].sort((p, q) => p - q);
 }
 
 // The one call campus.js makes, once its people, cars and poles are placed and its movers are in the scene.
@@ -252,16 +314,38 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
   mesh.userData.printed = true;                 // a decal flush on surfaces that already count (stage.js clearance, site geometry)
   mesh.userData.flowAuditIgnore = 'ground shade';
   // people's heights, from the figures placed (people.js names them by asset); 1.8 m for the kit's stand-in
-  const figures = new Map();
-  scene.traverse(o => { if (o.isInstancedMesh && o.userData.blenderAsset) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); figures.set(o.userData.blenderAsset, o.geometry.boundingBox.max.y); } });
+  const figures = new Map(), standing = new Set(crew.map(c => c[0])), people = [];   // people: the meshes of everyone with a painted shadow
+  scene.traverse(o => {
+    if (!o.isInstancedMesh || !o.userData.blenderAsset) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    figures.set(o.userData.blenderAsset, o.geometry.boundingBox.max.y);
+    if (standing.has(o.userData.blenderAsset)) people.push(o);
+  });
   // what moves: each group's first instanced mesh carries the matrices; its geometry says what it is
   const movers = moverGroups.map(m => {
     const meshes = m.group.children.filter(o => o.isInstancedMesh);
     if (!meshes.length) return null;
     const box = sizeOf(meshes.map(o => o.geometry)), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
     const kind = size.y < 2.3 && size.x < 2 ? 'person' : size.x > 8 ? 'truck' : 'car';
+    if (kind === 'person') people.push(...meshes);
     return { source: meshes[0], kind, size, mid, height: box.max.y, slots: [] };
   }).filter(Boolean);
+  // A person is two or three texels of the sun's map: a faint dithered block on the ground beside the painted figure.
+  // While any of them is near enough for the painted shadow to show, it stands in for the map's; from farther off
+  // they cast into the map as before, so the opening view is drawn as it always was.
+  if (cast && people.length) {
+    const eye = new THREE.Vector3(), reachOf = G.fade[1], within = (x, y, z) => Math.hypot(eye.x - x, eye.y - y, eye.z - z) < reachOf;
+    let painted = false;
+    mesh.onBeforeRender = (renderer, _scene, camera) => {
+      eye.setFromMatrixPosition(camera.matrixWorld);
+      let near = crew.some(([, x, z, , y = 0]) => within(x, y, z));
+      for (const M of movers) if (!near && M.kind === 'person') { const e = M.source.instanceMatrix.array; for (let i = 0; i < M.source.count && !near; i++) near = within(e[i * 16 + 12], e[i * 16 + 13], e[i * 16 + 14]); }
+      if (near === painted) return;
+      painted = near;
+      for (const o of people) o.castShadow = !near;
+      if (renderer?.shadowMap) renderer.shadowMap.needsUpdate = true;   // a map that is kept (lower tiers) is drawn once more
+    };
+  }
 
   let ground = null, moving = null;
   const heading = (e, o = 0) => { const l = Math.hypot(e[o], e[o + 2]) || 1; return [e[o] / l, e[o + 2] / l]; };
@@ -276,10 +360,13 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
     return P.quad(x, (ground?.at(x, z, y + .3) ?? y) + G.lift, z, along, hx + K.outer, hz + K.outer, [KIND.contact, K.peak, K.inner, K.outer], [hx, hz, Math.min(hx, hz), 0]);
   };
   // a person's shadow: from just behind the foot to just past the head, wide enough for the shoulders and the blur
+  // (a walker's follows it as a strip of fixed rows, each vertex on the ground under it; a standing person's is draped)
   const personShadow = (P, x, y, z, along, height, rows) => {
     const K = G.personShadow, L = height * reach.perMeter, w = widthFor(along), s1 = L + .05;
     const half = .26 * w + (K.blur[0] + K.blur[1] * s1) * 1.05, on = (px, pz) => (ground?.at(px, pz, y + G.climb) ?? y) + G.lift;
-    return P.strip(x, z, reach.dir, rows ?? stripRows(x, z, reach.dir, -.12, s1, on, .5), half, on, [KIND.person, K.peak, L, w], [K.blur[0], K.blur[1], 0, 0]);
+    const shape = [KIND.person, K.peak, L, w], dims = [K.blur[0], K.blur[1], 0, 0];
+    if (!rows && ground) return P.drape(x, z, reach.dir, -.12, s1, half, ground, y + G.climb, G.lift, shape, dims);
+    return P.strip(x, z, reach.dir, rows ?? [-.12, s1], half, on, shape, dims);
   };
   const MOVING_ROWS = 9;
   function build() {
@@ -298,8 +385,9 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
       P.quad(x, y + G.lift, z, [1, 0], r + K.outer, r + K.outer, [KIND.contact, K.peak, K.inner, K.outer], [r, r, r, 0]);
       if (!cast) continue;
       const S = G.poleShadow, L = (height - y) * reach.perMeter, head = w / 2, s1 = L + head + (S.blur[0] + S.blur[1] * L) * 1.05;
-      const half = Math.max(r, head) + (S.blur[0] + S.blur[1] * s1) * 1.05, on = (px, pz) => (ground?.at(px, pz, y + G.climb) ?? y) + G.lift;
-      P.strip(x, z, reach.dir, stripRows(x, z, reach.dir, -.15, s1, on, 1.5), half, on, [KIND.pole, S.peak, L, head], [S.blur[0], S.blur[1], r, S.head]);
+      const half = Math.max(r, head) + (S.blur[0] + S.blur[1] * s1) * 1.05, shape = [KIND.pole, S.peak, L, head], dims = [S.blur[0], S.blur[1], r, S.head];
+      if (ground) P.drape(x, z, reach.dir, -.15, s1, half, ground, y + G.climb, G.lift, shape, dims);
+      else P.strip(x, z, reach.dir, [-.15, s1], half, () => y + G.lift, shape, dims);
     }
     // ---- what moves: its pieces come last, so one stretch of the buffer is rewritten each frame
     const start = P.count;

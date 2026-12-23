@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // kit.js draws its noise textures on a canvas as it loads: a stand-in document first, then the module
 type Grounding = typeof import('./campus-grounding.js');
 let GROUNDING: Grounding['GROUNDING'], campusGrounding: Grounding['campusGrounding'], groundSurfaces: Grounding['groundSurfaces'],
-  groundingShaders: Grounding['groundingShaders'], shadowReach: Grounding['shadowReach'], sunShare: Grounding['sunShare'];
+  groundingShaders: Grounding['groundingShaders'], shadowReach: Grounding['shadowReach'], sunShare: Grounding['sunShare'], polygonWithout: Grounding['polygonWithout'];
 beforeAll(async () => {
   const noop = () => undefined;
   const context = new Proxy({
@@ -14,7 +14,7 @@ beforeAll(async () => {
     createRadialGradient: () => ({ addColorStop: noop }),
   } as Record<string, unknown>, { get: (target, key: string) => key in target ? target[key] : noop });
   vi.stubGlobal('document', { createElement: () => ({ width: 1, height: 1, getContext: () => context }) });
-  ({ GROUNDING, campusGrounding, groundSurfaces, groundingShaders, shadowReach, sunShare } = await import('./campus-grounding.js'));
+  ({ GROUNDING, campusGrounding, groundSurfaces, groundingShaders, shadowReach, sunShare, polygonWithout } = await import('./campus-grounding.js'));
 }, 20000);
 afterAll(() => { vi.unstubAllGlobals(); });
 
@@ -48,6 +48,19 @@ function vertices(mesh: THREE.Mesh, kind: number) {
   for (let i = 0; i < pos.count; i++) if (shape.getX(i) === kind) out.push({ x: pos.getX(i), y: pos.getY(i), z: pos.getZ(i), along: at.getY(i) });
   return out;
 }
+// the heights of every triangle of one kind that lies over the point (x, z), highest first
+function piecesOver(mesh: THREE.Mesh, kind: number, x: number, z: number) {
+  const pos = attribute(mesh, 'position'), shape = attribute(mesh, 'aShape'), index = mesh.geometry.index!, out: number[] = [];
+  const side = (ax: number, az: number, bx: number, bz: number) => (x - bx) * (az - bz) - (ax - bx) * (z - bz);
+  for (let i = 0; i < index.count; i += 3) {
+    const [a, b, c] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    if (shape.getX(a) !== kind) continue;
+    const d1 = side(pos.getX(a), pos.getZ(a), pos.getX(b), pos.getZ(b)), d2 = side(pos.getX(b), pos.getZ(b), pos.getX(c), pos.getZ(c)), d3 = side(pos.getX(c), pos.getZ(c), pos.getX(a), pos.getZ(a));
+    if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) out.push((pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3);
+  }
+  return out.sort((p, q) => q - p);
+}
+const area = (p: number[]) => { let sum = 0; for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length; sum += p[i] * p[j + 1] - p[j] * p[i + 1]; } return sum / 2; };
 
 describe('the ground as built', () => {
   let ground: ReturnType<Grounding['groundSurfaces']>;
@@ -78,6 +91,37 @@ describe('the ground as built', () => {
   });
   it('leaves out what is not ground: decals, printed and hidden meshes, slopes, undersides, roofs, instanced parts', () => {
     for (const x of [40, 50, 60, 70, 80, 90, 100]) expect(ground.at(x, 0), `x ${x}`).toBeCloseTo(0, 6);
+  });
+  it('lists the surfaces under a box, and says which of them hide nothing', () => {
+    const heights = (x0: number, z0: number, x1: number, z1: number) => ground.over(x0, z0, x1, z1).map(s => Math.abs(+s.h.toFixed(2))).sort((a, b) => a - b);
+    expect(heights(300, 300, 301, 301)).toEqual([0, 0]);                      // the terrain's two triangles, wherever asked
+    expect(heights(9, -1, 11, 1)).toEqual([0, 0, 0.27, 0.27, 0.3, 0.3]);      // and what shares the box's grid cells: the road and the kerb's top
+    expect(heights(60, 60, 61, 61)).toEqual([0, 0]);
+    expect(ground.over(9, -1, 11, 1).every(s => !s.open)).toBe(true);
+    const scene = new THREE.Scene();
+    scene.add(flat(100, 100, 0, 0, 0), flat(50, 50, 0, 0.08, 0, new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false })));
+    const open = groundSurfaces(scene).over(-1, -1, 1, 1);
+    expect(open.filter(s => s.open).map(s => +s.h.toFixed(2))).toEqual([0.08, 0.08]);
+    expect(open.filter(s => !s.open).length).toBe(2);
+  });
+});
+
+describe('cutting one flat shape out of another', () => {
+  const square = [0, 0, 4, 0, 4, 4, 0, 4];
+  it('leaves a shape alone when the other does not reach it', () => {
+    expect(polygonWithout(square, [5, 0, 9, 0, 9, 4])).toEqual([square]);
+    expect(polygonWithout(square, [4, 0, 8, 0, 8, 4])).toEqual([square]);       // sharing an edge is not overlapping
+  });
+  it('takes away exactly the part inside, in convex pieces', () => {
+    const pieces = polygonWithout(square, [2, -1, 6, -1, 6, 5, 2, 5]);          // the right half
+    expect(pieces.reduce((sum, p) => sum + area(p), 0)).toBeCloseTo(8, 9);
+    for (const p of pieces) for (let i = 0; i < p.length; i += 2) expect(p[i]).toBeLessThanOrEqual(2 + 1e-9);
+    const hole = polygonWithout(square, [1, 1, 3, 1, 2, 3]);                    // a triangle in the middle
+    expect(hole.reduce((sum, p) => sum + area(p), 0)).toBeCloseTo(16 - 2, 9);
+    for (const p of hole) expect(area(p)).toBeGreaterThan(0);
+  });
+  it('leaves nothing of a shape that lies wholly inside', () => {
+    expect(polygonWithout([1, 1, 2, 1, 2, 2, 1, 2], [0, 0, 4, 0, 4, 4, 0, 4])).toEqual([]);
   });
 });
 
@@ -130,7 +174,7 @@ describe('what stands on the ground', () => {
     const scene = new THREE.Scene(), sun = lights(scene, !mobile);
     scene.add(flat(4000, 4000, 0, 0, 0));
     scene.add(flat(6, 40, 6, 0.27, 0));                                   // a road across the pole's shadow, x 3 to 9
-    scene.add(flat(8, 8, -9, 0.08, -11));                                 // the meadow the standing person is on
+    scene.add(flat(8, 8, -9, 0.08, -11, new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false })));   // the meadow the standing person is on: it writes no depth, as the campus's
     const walkers = movers([0.5, 1.8, 0.4], [[-30, 0.27, 20], [-34, 0.27, 20]]), cars = movers([4.4, 1.6, 2.1], [[-60, 0.28, 0]]), trucks = movers([16.8, 4, 3.2], [[-90, 0.32, 0]]);
     const moverGroups = [cars, trucks, walkers];
     const shade = campusGrounding(scene, { quality: { mobile }, sun, moverGroups, parked: [new THREE.Matrix4().makeTranslation(40, 0.28, 40)],
@@ -145,6 +189,7 @@ describe('what stands on the ground', () => {
     expect(n.pieces).toEqual({ parked: 1, crew: 1, poles: 1, movers: 4 });
     expect(n.cast).toBe(true);
     expect(n.surfaces).toBe(6);
+    expect(n.cast).toBe(true);
     const contact = vertices(shade.mesh, 0), people = vertices(shade.mesh, 1), pole = vertices(shade.mesh, 2);
     expect(contact.length).toBe(7 * 4);
     expect(people.length).toBeGreaterThan(0); expect(pole.length).toBeGreaterThan(0);
@@ -153,20 +198,66 @@ describe('what stands on the ground', () => {
     const crew = people.filter(v => v.x > -12 && v.x < 0 && v.z < -9), far = crew.reduce((a, v) => v.along > a.along ? v : a);
     expect(far.along).toBeCloseTo(1.8 * 1.2476 + 0.05, 2);
     expect(far.x).toBeGreaterThan(-10 + 1.5); expect(far.z).toBeLessThan(-10 - 1);
+    // all of it on the meadow: the part of it that would lie on the terrain under the meadow is cut away, because the
+    // meadow writes no depth and would show it through as a second shadow
     for (const v of crew) expect(v.y).toBeCloseTo(0.08 + GROUNDING.lift, 5);
+    expect(piecesOver(shade.mesh, 1, -9.2, -10.6).length).toBe(1);
   });
-  it('lays a pole shadow on the road it crosses, stepping up where the road starts', () => {
+  // Changed 12/22/2026 (the check of package S): the shadow used to be one strip with a row of two vertices each side
+  // of a height change under its middle line. Where it met a kerb at an angle the two ends of a row stood on different
+  // surfaces, the strip tilted, and the shadow went under the road for up to 2.7 m. It is now cut along the surfaces'
+  // own edges, so this test asks for the right height under every point of the shadow instead of for rows.
+  it('lays a pole shadow on the road it crosses, cut along the road edge it meets at an angle', () => {
     const { shade } = site(); shade.update(0);
-    const pole = vertices(shade.mesh, 2);
-    const onRoad = pole.filter(v => v.x > 3.05 && v.x < 8.95), onGrass = pole.filter(v => v.x < 2.95);
+    const pole = vertices(shade.mesh, 2), level = (y: number) => pole.filter(v => Math.abs(v.y - y - GROUNDING.lift) < 1e-5);
+    const onRoad = level(0.27), onGrass = level(0);
     expect(onRoad.length).toBeGreaterThan(3); expect(onGrass.length).toBeGreaterThan(3);
-    for (const v of onRoad) expect(v.y).toBeCloseTo(0.27 + GROUNDING.lift, 5);
-    for (const v of onGrass) expect(v.y).toBeCloseTo(GROUNDING.lift, 5);
-    // a row each side of the step, within a few centimeters of it
-    const step = (3 - 0) / shadowReach(lights(new THREE.Scene())).dir[0];
-    const rows = [...new Set(pole.map(v => +v.along.toFixed(4)))].sort((a, b) => a - b);
-    expect(rows.some(s => s < step && step - s < 0.5)).toBe(true);
-    expect(rows.some(s => s > step && s - step < 0.5)).toBe(true);
+    expect(onRoad.length + onGrass.length).toBe(pole.length);              // nothing hangs between the two heights
+    for (const v of onRoad) { expect(v.x).toBeGreaterThan(3 - 1e-4); expect(v.x).toBeLessThan(9 + 1e-4); }
+    expect(onRoad.some(v => Math.abs(v.x - 3) < 1e-4)).toBe(true); expect(onRoad.some(v => Math.abs(v.x - 9) < 1e-4)).toBe(true);
+    // along the shaft and across the strip's whole width, the top piece is on whatever is under that point
+    const { dir } = shadowReach(lights(new THREE.Scene()));
+    for (let s = 0.2; s < 9.5; s += 0.173) for (const u of [-0.6, 0, 0.6]) {
+      const x = dir[0] * s - dir[1] * u, z = dir[1] * s + dir[0] * u, over = piecesOver(shade.mesh, 2, x, z);
+      if (Math.abs(x - 3) < 0.02 || Math.abs(x - 9) < 0.02) continue;
+      expect(over[0], `s ${s.toFixed(2)} u ${u}`).toBeCloseTo((x > 3 && x < 9 ? 0.27 : 0) + GROUNDING.lift, 5);
+      expect(over.filter(y => Math.abs(y - over[0]) < 1e-5).length, `once at s ${s.toFixed(2)} u ${u}`).toBe(1);
+    }
+  });
+  it('shades ground once where two slabs at one height overlap', () => {
+    const scene = new THREE.Scene(), sun = lights(scene);
+    scene.add(flat(4000, 4000, 0, 0, 0), flat(6, 40, 6, 0.27, 0), flat(6, 40, 9, 0.27, 0));   // two roads, x 3 to 9 and 6 to 12
+    const shade = campusGrounding(scene, { sun, poles: [{ p: [0, 12, 0], w: 1.4 }] }) as Shade; shade.update(0);
+    const { dir } = shadowReach(sun);
+    for (let s = 4; s < 14; s += 0.31) {
+      const over = piecesOver(shade.mesh, 2, dir[0] * s, dir[1] * s);
+      expect(over.filter(y => Math.abs(y - 0.27 - GROUNDING.lift) < 1e-5).length, `s ${s.toFixed(2)}`).toBe(1);
+    }
+  });
+  it('takes the people out of the sun\'s shadow map while the camera is near enough to see their painted shadows', () => {
+    const people = (mobile: boolean) => {
+      const scene = new THREE.Scene(), sun = lights(scene, !mobile);
+      const standing = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 1.8, 0.4).translate(0, 0.9, 0), lit(), 1); standing.castShadow = true; standing.userData.blenderAsset = 'SITE_STAND';
+      const other = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lit(), 1); other.castShadow = true; other.userData.blenderAsset = 'TREE0';
+      scene.add(standing, other);
+      const walkers = movers([0.5, 1.8, 0.4], [[-30, 0.27, 20]]), cars = movers([4.4, 1.6, 2.1], [[-60, 0.28, 0]]);
+      for (const m of [walkers, cars]) (m.group.children[0] as THREE.Mesh).castShadow = true;
+      const { mesh } = campusGrounding(scene, { quality: { mobile }, sun, moverGroups: [cars, walkers], crew: [['SITE_STAND', 0, 0, 0, 0]] }) as Shade;
+      const camera = new THREE.PerspectiveCamera(), renderer = { shadowMap: { needsUpdate: false } };
+      return (x: number, y: number, z: number) => {
+        camera.position.set(x, y, z); camera.updateMatrixWorld(); renderer.shadowMap.needsUpdate = false;
+        (mesh.onBeforeRender as unknown as (...a: unknown[]) => void)(renderer, scene, camera);
+        return [[standing, walkers.group.children[0], cars.group.children[0], other].map(o => o.castShadow), renderer.shadowMap.needsUpdate];
+      };
+    };
+    const desktop = people(false);
+    expect(desktop(600, 274, 737)).toEqual([[true, true, true, true], false]);       // the opening view: as it always was
+    expect(desktop(5, 1.8, 5)).toEqual([[false, false, true, true], true]);           // standing beside them: the map is drawn again without them
+    expect(desktop(6, 1.8, 5)).toEqual([[false, false, true, true], false]);
+    expect(desktop(-30 + GROUNDING.fade[1] - 40, 2, 20)).toEqual([[false, false, true, true], false]);   // far from the crew, near a walker
+    expect(desktop(600, 274, 737)).toEqual([[true, true, true, true], true]);
+    const phone = people(true);
+    expect(phone(5, 1.8, 5)).toEqual([[true, true, true, true], false]);              // no painted shadows there, nothing to stand in for
   });
   it('travels with what moves, and holds still when the clock does', () => {
     const { shade, walkers, cars } = site(); shade.update(0);
