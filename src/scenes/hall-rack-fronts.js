@@ -1,8 +1,87 @@
-// The hall's rack fronts, baked from the rack level's own model so the hall's cabinets read as the hardware the next
-// level opens. hall.js asks for the front's maps where it instances the cabinets.
+// The compute racks' fronts in the data hall, baked from the rack level's own cabinet (scene 3) by
+// tools/bake-hall-rack-fronts.mjs: the trays, shelves and switches a visitor finds one level down, seen straight on,
+// with the pulled tray seated. One set of pictures per generation in public/textures/hall/:
+//   rack-front-<gen>-color.webp    base color with soft baked shading (ambient occlusion from the cabinet's own depth)
+//   rack-front-<gen>-normal.webp   the front's relief as a normal map (bezels, handles, grilles, cages)
+//   rack-front-<gen>-glow.webp     the status LEDs, lit steady (hall.js lays a few blinking ones over them)
+//   rack-front-<gen>-orm.webp      roughness in G, metalness in B (three reads those channels), half size
+//   rack-front-<gen>-color-m.webp, -glow-m.webp   the phones' pair, half size
+// No labels, flows or patch fibers are in them, and no vendor's name or mark: the bake hides every printed mesh.
 //
-// Placeholder until the baked fronts land: the hall builds exactly as before (the painted 256 x 512 face of
-// hall-rack-face.js).
-export const preloadRackFronts = _options => Promise.resolve();
-/** The baked front's maps for this accelerator ({ map, normalMap, emissiveMap, ... }), or null to keep the painted face. */
-export const rackFrontMaps = (_accelId, _quality) => null;
+// hall.js spreads rackFrontMaps() over its face material. Until the pictures are in (a unit test, the native build, a
+// failed download) it returns null and the hall keeps the painted face (hall-rack-face.js); preloadRackFronts() is
+// awaited before the hall is built, so a visitor never sees one swap for the other.
+import * as THREE from 'three';
+import { TEX } from '../app/render-quality.js';
+import { LAYOUT, trayY } from './nvl72-layout.js';
+import { DGX_RACK, dgxServerY } from './dgx-h100-layout.js';
+
+/** Bump after every rebake, so a browser holding the old pictures fetches the new ones. */
+export const RACK_FRONT_VERSION = 'f1';
+export const RACK_FRONT_GENERATIONS = ['gb200', 'gb300', 'rubin', 'h100'];
+// [material slot, file suffix, is it a color picture]
+const SETS = {
+  desktop: [['map', 'color', true], ['normalMap', 'normal', false], ['emissiveMap', 'glow', true], ['roughnessMap', 'orm', false]],
+  phone: [['map', 'color-m', true], ['emissiveMap', 'glow-m', true]],
+};
+/** How bright the glow map's LEDs burn. A full LED texel then just clears the bloom threshold (1.25) up close and
+ *  stays a point of color from the aisle; higher drew streaks down the row in the Unreal trial of this aisle. */
+export const RACK_FRONT_GLOW = 1.7;
+const RACK_FRONT_METAL = 0.55;
+
+const cache = new Map();   // "<gen>:<desktop|phone>" -> { textures: { slot: Texture }, ready: Promise<boolean>, ok: boolean }
+// a unit test stubs document with a 2D canvas only, and Node has no Image: neither can decode a picture
+const canLoad = () => typeof document !== 'undefined' && typeof document.createElementNS === 'function' && typeof Image !== 'undefined';
+const url = (gen, suffix) => `${import.meta.env?.BASE_URL || '/'}textures/hall/rack-front-${gen}-${suffix}.webp?v=${RACK_FRONT_VERSION}`;
+
+function entry(gen, phone) {
+  const key = `${gen}:${phone ? 'phone' : 'desktop'}`;
+  if (cache.has(key)) return cache.get(key);
+  const e = { textures: {}, ok: false, ready: null };
+  const loads = SETS[phone ? 'phone' : 'desktop'].map(([slot, suffix, color]) => new Promise(resolve => {
+    const t = new THREE.Texture();
+    t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    // the aisle views look down the row, nearly along the fronts
+    t.anisotropy = phone ? TEX.anisotropy : Math.max(8, TEX.anisotropy);
+    e.textures[slot] = t;
+    try {
+      new THREE.ImageLoader().load(url(gen, suffix), image => { t.image = image; t.needsUpdate = true; resolve(true); }, undefined, () => resolve(false));
+    } catch { resolve(false); }
+  }));
+  e.ready = Promise.all(loads).then(done => { e.ok = done.every(Boolean); return e.ok; });
+  cache.set(key, e);
+  return e;
+}
+
+/** Fetches and decodes the generation's pictures before the hall is built. Resolves either way (false: none to use). */
+export function preloadRackFronts({ model, quality } = {}) {
+  const gen = model?.accel?.id;
+  if (!canLoad() || !RACK_FRONT_GENERATIONS.includes(gen)) return Promise.resolve(false);
+  return entry(gen, !!quality?.mobile).ready;
+}
+
+/** The baked front's material settings for this accelerator, or null to keep the painted face. */
+export function rackFrontMaps(accelId, quality) {
+  const phone = !!quality?.mobile, e = cache.get(`${accelId}:${phone ? 'phone' : 'desktop'}`);
+  if (!e?.ok) return null;
+  // one generation's pictures on the graphics card at a time: the others keep their decoded image and upload again if shown
+  for (const [key, other] of cache) if (other !== e && key.endsWith(phone ? ':phone' : ':desktop')) for (const t of Object.values(other.textures)) t.dispose();
+  const t = e.textures;
+  if (phone) return { map: t.map, emissiveMap: t.emissiveMap, emissive: 0xffffff, emissiveIntensity: RACK_FRONT_GLOW };
+  return {
+    map: t.map, normalMap: t.normalMap, emissiveMap: t.emissiveMap, emissive: 0xffffff, emissiveIntensity: RACK_FRONT_GLOW,
+    // Roughness and metalness come from the picture; the material's own values scale them. The rack level's metals run
+    // to 1.0, and a flat plane of full metal mirrors the hall's dark ceiling: at 0.55 the rails and bezels still glint
+    // under the aisle's lights and keep enough of their own color to read.
+    roughnessMap: t.roughnessMap, metalnessMap: t.roughnessMap, roughness: 1, metalness: RACK_FRONT_METAL,
+  };
+}
+
+/** Where the rack level shows a status LED on the cabinet's front, in the face's own frame (x right, y up, meters):
+ *  the compute and switch trays' LED at the right of each tray (rack.js build, x 0.222 at the row's height), or the
+ *  DGX H100 servers' power/status LED on the right ear (DGX_RACK.controls). hall.js blinks a few of them. */
+export function rackFrontLedSpots(accelId) {
+  if (accelId === 'h100') return DGX_RACK.units.map((_, k) => ({ x: DGX_RACK.controls.x, y: dgxServerY(k) + DGX_RACK.controls.dy[0] }));
+  return LAYOUT.flatMap((kind, i) => kind === 'compute' || kind === 'switch' ? [{ x: 0.222, y: trayY(i, accelId) }] : []);
+}

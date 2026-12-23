@@ -11,7 +11,7 @@ import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people
 import { buildBreakout, multimodeTabKeys } from './hall-breakout.js';
 import { AISLE_KIT, coldAisles } from './hall-aisle-plan.js';
 import { preloadAisleKit, addAisleKit } from './hall-aisle-kit.js';
-import { preloadRackFronts, rackFrontMaps } from './hall-rack-fronts.js';
+import { preloadRackFronts, rackFrontMaps, rackFrontLedSpots } from './hall-rack-fronts.js';
 import { preloadRackFibers, addRackFibers } from './hall-rack-fibers.js';
 // options: { model, quality } from the stage; the tests call preload() bare
 export const preload=options=>Promise.all([preloadCampusCatalog(),preloadSiteConstruction(),preloadHallFinish(),preloadPeople('hall'),preloadAisleKit(options),preloadRackFronts(options),preloadRackFibers(options)]);
@@ -593,7 +593,9 @@ export function build({ quality, model }) {
     // front instead of stretching with the body, so it stays on the face texture's plane
     // (the DGX H100 face is authored at true size, 19-inch chassis inside the 800 mm cabinet, so it never stretches across)
     const reliefMx = items.map(it => { const matrix = mtx(it.x, 0, it.z, it.f > 0 ? 0 : Math.PI).multiply(new THREE.Matrix4().makeTranslation(0, 0, d / 2 - .6)); return hasCampusCatalog() ? matrix.scale(new THREE.Vector3(tex === TEX.rack && !nvl ? 1 : w / .58, h / 2.3, 1)) : matrix; });
-    const computeFace=tex===TEX.rack&&hasHallFinish()&&!quality.mobile; // phones rely on the face texture: the relief is sub-centimetre and repeats 192x
+    // phones rely on the face texture: the relief is sub-centimetre and repeats 192x. So does the baked front, whose normal
+    // map carries the cabinet's own depth: the relief's dark boxes would cover it, so it stands only on the painted face.
+    const computeFace=tex===TEX.rack&&hasHallFinish()&&!quality.mobile&&!baked;
     const geo = new THREE.PlaneGeometry(w - .06, h - .1); geo.translate(0, h / 2, d / 2 + (computeFace ? .032 : .003));
     if(computeFace)scene.add(hallFinishInstances(nvl?'NVL_FACE':'H100_FACE',reliefMx));
     else if(tex===TEX.storage&&hasHallFinish())scene.add(hallFinishInstances('STORAGE_FACE',reliefMx)); // representative shelf bezels over the drive-bay rows
@@ -1339,18 +1341,24 @@ export function build({ quality, model }) {
   // No light strip along the rack tops (Reed, 11/19/2026, carried from the Unreal build 12/04/2026): the cyan line read as a
   // band floating over each row; the roofs are plain, and the rack fronts' own status lights below stay.
 
-  // rack-front status LEDs, blinking at their own rate; modest count, fewer on phones
+  // rack-front status LEDs, blinking at their own rate; modest count, fewer on phones. Each sits on one of the LEDs the
+  // rack level shows on that cabinet (rackFrontLedSpots: a tray's or a server's status LED), just proud of the face plane
+  // (rackD / 2 + .003 from the row's centerline), so it is the front's own LED that blinks and nothing hides it. The baked
+  // front's glow map lights the rest steady.
   const perRackLed = quality.mobile ? 1 : 3;
-  const ledItems = [];
+  const ledItems = [], ledSpots = rackFrontLedSpots(model.accel.id), ledSize = quality.mobile ? 0.012 : 0.007;
   rackMx.forEach((k, i) => {
     if (quality.mobile && i % 2) return;
-    for (let j = 0; j < perRackLed; j++) ledItems.push({
-      p: [k.x + (j - (perRackLed - 1) / 2) * 0.1, 0.3 + ((i * 7 + j * 5) % 15) / 15 * 1.6, k.z + k.f * (0.61 + RDZ)],
-      color: (i * 3 + j) % 11 === 0 ? '#ff5a5a' : '#5cf29a',
-      rate: 0.25 + ((i * 13 + j * 5) % 10) / 10 * 1.3, duty: 0.5,
-    });
+    for (let j = 0; j < perRackLed; j++) {
+      const spot = ledSpots[(i * 7 + j * (ledSpots.length > 8 ? 11 : 1)) % ledSpots.length];
+      ledItems.push({
+        p: [k.x + k.f * spot.x, spot.y, k.z + k.f * (rackD / 2 + .004 + ledSize / 2)],
+        color: (i * 3 + j) % 11 === 0 ? '#ff5a5a' : '#5cf29a',
+        rate: 0.25 + ((i * 13 + j * 5) % 10) / 10 * 1.3, duty: 0.5,
+      });
+    }
   });
-  const rackLeds = blinkers(ledItems, { size: 0.022, k: 3 });
+  const rackLeds = blinkers(ledItems, { size: ledSize, k: 2.2 });
   scene.add(rackLeds.mesh);
 
   // people walking the aisles (in addition to the standing figures below)
