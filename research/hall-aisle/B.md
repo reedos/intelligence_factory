@@ -93,24 +93,29 @@ The test reads the vertex colors of every variant and fails on any other color.
 Everything hangs under `ctx.near`, so it is drawn only for a camera inside the hall below the roof steel, on a desktop.
 
 - **The nearest racks carry the strands themselves.** Four instanced meshes, one a variant. As many racks as fit in
-  190,000 triangles: 25 on GB200 and GB300, 16 on Vera Rubin. A rack whose front the camera is behind, or that is
-  behind the viewer and more than 1.6 m away, goes last.
-- **Every other rack carries a flat image of the same strands**, cut out by its alpha, 3.5 mm in front of the relief's
-  pulls: one instanced draw, two triangles a rack. It was rendered once from the same geometry.
-- **Re-picked when the camera has moved 0.25 m or turned about 8 degrees**, from a `viewWatch` callback, at most every
+  190,000 triangles: 25 on GB200 and GB300, 16 on Vera Rubin. The racks in the view's frame come first, nearest
+  first, then the rest; a rack whose front the camera is behind never takes strands (changed in the check, section
+  11: it was the nearest racks whichever way the camera looked).
+- **Every other rack carries a flat image of the same strands**, cut out by its alpha, at the ribbons' front
+  (`FIBER_DRESS.card.z`): one instanced draw, two triangles a rack. It was rendered once from the same geometry. It
+  also carries 22 triangles of sides behind the image (`<SET>_far`, one more instanced draw; added in the check).
+- **Re-picked when the camera has moved 0.25 m or turned about 4 degrees**, from a `viewWatch` callback, at most every
   120 ms, and the instance buffers are written only when a rack changes between strands and image (see section 5 for
   why that limit was added).
 - **Drawn in the view's own pass only.** Not in the floor's mirror, not in the shadow pass (thin parts cast none), and
   not in the passes that redraw the scene with one material (ambient occlusion, depth of field). Those passes get one
   plain box where each ribbon stands instead (384 instances, one draw). Without it the occlusion pass shaded the ribbon
   with the corners of the pulls behind it.
-- **Out of the camera planner.** All six meshes (four of strands, the image, the stand-in boxes) carry
+- **Out of the camera planner.** All seven meshes (four of strands, the image, its sides, the stand-in boxes) carry
   `userData.printed` and a `raycast` that does nothing, as printed decals do: the stage's clearance map, its sight
   lines, `tools/flights.mjs` and `tools/flow-audit.mjs` leave them out. `blenderCoverage` leaves printed meshes out of
   its count too; the strands still carry `geometry.userData.blender`. With the strands counted as solids, walking into the aisle rebuilt the hall's clearance map for 190,000
   triangles and planning a move took ten times as long.
 
 ## 2. Numbers
+
+These are the builder's numbers at `d301cbf`. The check added one draw call and 22 triangles a far rack; the
+final numbers are in section 11.
 
 `count.mjs`, GB300, power layer. Desktop rows are a whole frame at tier 0 (shadow, mirror, view and occlusion
 passes); phone rows are one view pass.
@@ -152,7 +157,8 @@ A phone and a DGX H100 hall download none of the four new files.
 ## 3. Gates
 
 Run in this folder against the shared dev server (`http://127.0.0.1:47443`), the browser gates with
-`IFX_GATE_GPU=1`. Everything below is on the final code (`d301cbf`) unless a row says otherwise.
+`IFX_GATE_GPU=1`. Everything below is on the builder's last code (`d301cbf`) unless a row says otherwise; the gates
+were run again on the checked code, section 11.
 
 | Gate | Result |
 |---|---|
@@ -251,8 +257,9 @@ cost drowned in that noise (with the fibers fully off, render time a frame range
   narrower.
 - **Blue at the right-hand edge only**, as the rack level cables it. The reference has blue runs at the left post.
 - **No connector detail**: no latches, dust caps or link lights at the cages; a pale boot only.
-- **Far racks are a flat image.** At a grazing angle a far rack's loops do not stand off the face. Seen from the
-  aisle's eye height this does not show; it would from a camera hard against a far rack's side.
+- **Far racks are a flat image with sides.** A far rack's loops do not stand off the face; the managers, the
+  ribbons and the harness do have their depth (section 11). The image is used from about 6 m on Vera Rubin and 10 m
+  on GB200 and GB300 in the views along an aisle.
 - **No shadows and no reflection.** The strands cast no shadow on the face (thin parts do not) and are not in the
   floor's mirror.
 
@@ -263,13 +270,14 @@ cost drowned in that noise (with the fibers fully off, render time a frame range
   drawn from either strip to it. A loom over the rack top was built and taken out: from the aisle it stood in front of
   the data layer's parallelism bands (section 8).
 - **Vera Rubin shows strands on 16 racks only**, the image beyond: its racks cost 11,874 triangles each. In `hero` the
-  image starts about 4.8 m ahead.
+  image started about 4.8 m ahead; after the check the farthest dressed rack in `hero` is 5.6 m off and the first
+  image in the frame 7.5 m (a coolant unit stands between), and in `aisle3` all 16 are in the frame, to 7.1 m.
 - **Vera Rubin's upper cages meet the relief's rolled lip.** The face relief `hall.js` draws is one shape for all three
   generations, and its lip was not placed for Vera Rubin's upper row of cages (34 mm above the row's foot), so those
   boots come out through it. This package did not change the relief.
 - **Package F is untested against this.** F re-makes the rack fronts as a flat image and may stop drawing the relief.
-  The code allows for it (stubs start at the cabinet's own front; the far image goes 12 mm in front of the face plane
-  when the relief is not there), but that path has not been run. If F's baked image includes the rack level's own
+  The code allows for it (stubs start at the cabinet's own front; since the check the far image stands on its own
+  plane, 89.5 mm in front of the cabinet, whatever the face carries), but that path has not been run. If F's baked image includes the rack level's own
   leads, they will sit flat behind these loops.
 - **The management cords are simplified**: one cord a tray along the tray's top edge, not the rack level's exact
   routing, and the two trays the rack level draws pulled out are cabled like the rest (27 cords, where the rack level
@@ -280,7 +288,7 @@ cost drowned in that noise (with the fibers fully off, render time a frame range
 - **The fibers appear when the camera enters the hall** and are absent from outside and above it, by the design
   (`ctx.near`). A camera that crosses that line sees them arrive at once; there is no fade.
 - **Budget wording.** "At most 200,000 triangles and 8 draw calls in any view" is read here as a whole frame's count:
-  193,792 or 194,944 triangles and 6 draw calls.
+  193,792 or 194,944 triangles and 6 draw calls at `d301cbf`; 197,466 or 198,816 and 7 after the check.
 - **Timing under load** (section 5): the final flights run matches the baseline, but it is one run on a busy machine.
 
 ## 8. Where the plan was wrong
@@ -315,6 +323,96 @@ cost drowned in that noise (with the fibers fully off, render time a frame range
     "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup -P tools/blender/build-hall-rack-fibers.py
     node tools/compress-models.mjs public/models/hall-racks.glb public/models/hall-racks-rubin.glb
 
-Then bump `FILE_VERSION` in `src/scenes/hall-rack-fibers.js` (now 7). The jacket's sleeve:
+Then bump `FILE_VERSION` in `src/scenes/hall-rack-fibers.js` (now 8). The jacket's sleeve:
 `tools/blender/build-site-construction.py`, then `compress-models.mjs` on `site-construction.glb` and the `?v=` in
 `site-blender-construction.js` (now 6).
+
+## 11. Check and repair (12/23/2026)
+
+A second pass over the package: every picture retaken at the shared cameras and from cameras the builder did not
+use, the gates run again, the diff read against the plan's rules. The builder's claims held (counts, files fetched,
+nothing on phones or DGX H100, nothing changed outside the hall's fronts and jackets). The first `npx vitest run`
+failed once on `campus-blender.test.ts` ("Hook timed out in 20000ms") while browser pictures were being taken on the
+same machine; alone it passes, so that is load, not the package.
+
+### What was wrong, and what was done
+
+1. **The far racks' image was dim and brown beside the strands** (commit `60a91df`). The image was uploaded as sRGB
+   with its color multiplied by its alpha, and divided back after the GPU had decoded it. The multiplication is made
+   on the stored values, so a strand that covers half a pixel came out at under half its brightness. It is now
+   uploaded as stored (`NoColorSpace`) and the card's shader divides, then converts to linear.
+2. **Strands were spent on racks outside the picture** (commit `f7292ee`). The nearest racks took them whichever way
+   the camera looked. At `rack` on Vera Rubin 3 of the 16 dressed racks were in the frame and the image took over
+   4.2 m away, plainly different. The racks in the view's frame (and a turn's width round it) now come first. The
+   camera is taken from the strands' own draw, and the first pick after entering the hall is made again as soon as
+   the camera is known (it was made with no direction). Dressed racks in the frame and the farthest of them, at the
+   shared cameras on the final code: Vera Rubin `hero` 12 to 5.6 m, `aisle3` 16 to 7.1 m, `rack` 8 (every front in
+   view), `cart` 13 to 6.8 m; GB300 `hero` 21 to 9.9 m, `aisle3` 25 to 11.5 m, `rack` 8 (every front in view), `cart`
+   20 to 10.1 m. The commit message's `hero` and `aisle3` figures were taken from nearby cameras
+   (`-5.2,1.62,-6.30` looking at `6.0,1.20,-6.50`, and `-5.4,1.62,0.30` looking at `6.0,1.25,0.10`), not the shared
+   ones; its `rack` figures are at the shared camera.
+3. **From along an aisle a far rack had no depth** (commit `d9c2261`): no black manager, no ribbon thickness, no blue
+   harness, so the blue bands stopped where the image took over. Each far rack now carries 22 triangles behind its
+   image: the two sides of each manager and its ribbon, and the harness as one blue block that thins toward the
+   lowest tray. They are `<SET>_far` in the same GLB, written by the same script, drawn as one more instanced mesh
+   from the image's own instance buffer. The image is rendered without the harness's rise (the same seeds draw the
+   same loops) and stands at the ribbons' front. That also removed the search of the scene for "an instanced plane
+   with one instance a rack" that the image's place used to come from, which would have broken with any other such
+   mesh in the hall.
+
+The strands come from the same seeds through the same code and have the same counts (7,554 and 11,874 triangles
+a rack, 5,334 and 7,926 vertices). Files are version 8.
+
+### Numbers on the final code
+
+`count.mjs`, GB300, power layer, against the baseline at `3a4654f`:
+
+| Form | View | Baseline | Now | Change |
+|---|---|---|---|---|
+| desktop | opening | 984 calls, 12,572,305 triangles | 984, 10,431,241 | 0 calls, -2,141,064 |
+| desktop | aisle (the script's camera) | 635, 11,670,632 | 642, 9,727,034 | +7 calls, -1,943,598 |
+| phone | opening | 342, 3,221,579 | 342, 2,507,891 | 0 calls, -713,688 |
+| phone | aisle (the script's camera) | 201, 2,913,640 | 201, 2,199,952 | 0 calls, -713,688 |
+
+Hall textures 216.3 MB on a desktop and 211.3 MB on a phone, hall geometry 54.3 and 48.2 MB, as at `d301cbf`.
+
+The fibers' own share of a frame, counted per mesh over 20 frames at `hero` and `rack`: 7 draw calls and 197,466
+triangles on GB300 (25 racks of strands, 167 of image and sides, 384 stand-in boxes in the occlusion pass), 7 and
+198,816 on Vera Rubin (16 and 176). The share is 200,000 and 8; the test now holds the sum under it. Nothing on a
+phone or on DGX H100.
+
+| File | Bytes |
+|---|---|
+| `public/models/hall-racks.glb` | 308,464 |
+| `public/models/hall-racks.png` | 240,185 |
+| `public/models/hall-racks-rubin.glb` | 482,376 |
+| `public/models/hall-racks-rubin.png` | 295,940 |
+
+### Gates on the final code
+
+| Gate | Result |
+|---|---|
+| `npm run typecheck` | passes |
+| `npx vitest run` | 80 files, 1,956 tests, all pass (two new: the far sides, one a set) |
+| Page errors | none on the four generations, desktop and phone, in power, data and heat |
+| `blenderCoverage.unconverted` | empty on all eight loads |
+| `ONLY_SCENE=2 node tools/flows.mjs` | exit 0: 9,705 flows, 0 inside, 0 off the board, 0 floating |
+| `ONLY_SCENE=2 ACCEL=<gen> node tools/coplanar.mjs` | exit 0 on all four; 2 overlap groups on GB200, GB300 and Vera Rubin, 8 on DGX H100, none of them fibers; GB300 and DGX H100 run at `3a4654f` too: 2 and 8 |
+| `ONLY=hall node tools/flights.mjs` | exit 1, red before: 15 flights at `3a4654f` (run in this check), 14 now, each of the 14 among those 15 |
+| `node tools/views.mjs desktop all` | exit 1, red before: 10 stops at `3a4654f` (run in this check), the same 10 now, all at the tray level or DGX H100's fan wall |
+
+### Still not right
+
+- **Up close a strand is thin and faceted** (3.8 mm, three sides, a loop drawn through ten or twelve points): the reference's
+  loops are fuller. More sides or points do not fit 16 racks of Vera Rubin in the share.
+- **The patch strip's green is one plain block** a ribbon (41 by 20 by 16 mm), not a row of shells. Splitting it
+  costs triangles Vera Rubin's racks do not have (16 racks use 189,984 of 190,000).
+- **The far image's loops are flat**, and softer than strands where it takes over. With the sides in place the
+  hand-over is hard to find in a still; a camera moving along the aisle can catch a rack changing.
+- **No fade when the camera enters the hall**, no shadow from the strands, nothing in the floor's mirror, the ribbons
+  do not join the riser, Vera Rubin's upper boots pass through the relief's lip: as section 7 says, unchanged.
+- **Package F** is still untested against this.
+
+Pictures of the check are in `<VF>/after/B/check/` (the shared cameras, retaken on the final code for GB300 power,
+data and heat, Vera Rubin power and GB200 power) and `<VF>/after/B/check/orbit/` (cameras off the shared list; the
+`final-` ones are on the final code).
