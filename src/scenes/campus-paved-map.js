@@ -22,6 +22,7 @@ export const PAVED = {
 // Is this mesh part of the ground a blade may stand on or something that moves or sways over it, and so not on the map?
 function open(o) {
   const m = Array.isArray(o.material) ? o.material[0] : o.material;
+  if (o.name === 'Fence chain-link') return false;                            // the woven wire is see-through, but a blade through it is not right: its line is kept short, as a fence line is
   if (!m || !m.isMeshStandardMaterial || m.transparent) return true;          // glows, decals, flows, glass, sky
   if (m.userData?.campusGround) return true;                                   // terrain, meadow, lawns, the blades
   for (let q = o; q; q = q.parent) {

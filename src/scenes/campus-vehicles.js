@@ -21,8 +21,9 @@
 // draw them all themselves and nothing of this file is in the frame.
 import * as THREE from 'three';
 import { TIERS } from '../app/render-quality.js';
-import { hasCampusVehicles, campusVehicleGeometry, VEHICLE_STYLES } from './campus-blender-vehicles.js';
+import { hasCampusVehicles, campusVehicleGeometry, VEHICLE_STYLES, CABIN } from './campus-blender-vehicles.js';
 
+const DARKEST = .125;             // the lightest channel of the darkest paint, near the camera
 export const VEHICLE_LOD = { near: 30, mid: 240, truck: 300, margin: .08, step: 2 };
 const BANDS = { car: [VEHICLE_LOD.near, VEHICLE_LOD.mid], truck: [VEHICLE_LOD.truck, VEHICLE_LOD.truck] };
 
@@ -119,6 +120,16 @@ export function vehicleMaterial() {
 const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 // about half the car park is saloons, a third small SUVs, the rest pickups
 const styleOf = n => { const h = hash(n + .47); return h < .46 ? 0 : h < .8 ? 1 : 2; };
+// The outline each body style throws on the ground, for the painted shade under it (campus-grounding.js): its box without
+// the mirrors' last hand's breadth (the plain model's), where the cabin stands along it, and how high the rest of it is.
+const outlines = new Map();
+function outlineOf(style) {
+  if (!outlines.has(style)) {
+    const letter = VEHICLE_STYLES[style], box = campusVehicleGeometry(`CAR_${letter}_L1`).boundingBox, [rear, front, sill, lining] = CABIN[letter], mid = box.getCenter(new THREE.Vector3());
+    outlines.set(style, { size: box.getSize(new THREE.Vector3()), mid, cabin: [(rear + front) / 2 - mid.x, (front - rear) / 2], body: sill / box.max.y });
+  }
+  return outlines.get(style);
+}
 const systems = new WeakMap();
 const _eye = new THREE.Vector3(), _box = new THREE.Box3(), _p = new THREE.Vector3();
 
@@ -132,8 +143,13 @@ export function campusVehicles(scene, { quality = {}, parked = null, cars = null
   const group = new THREE.Group(); group.name = 'Campus vehicles near the camera';
   const vehicles = [], sets = [], fars = [];
   let fine = available, dirty = true, lastFrame = -1; const last = new THREE.Vector3(Infinity, Infinity, Infinity);
+  // What the painted shade under a vehicle is cut to: its own outline while the body styles are drawn, or null for the
+  // catalog's. `version` changes with the answer. A truck of either kind has the one outline.
+  const styles = { parked: [], car: [] };
+  const shapes = (kind, i) => fine && styles[kind]?.[i] !== undefined ? outlineOf(styles[kind][i]) : null;
+  Object.defineProperty(shapes, 'version', { get: () => fine });
   const system = {
-    group, vehicles, sets, fars, available,
+    group, vehicles, sets, fars, available, shapes,
     get fine() { return fine; },
     setTier(tier) {
       const index = TIERS.indexOf(tier), want = available && (index < 0 || index <= 1);
@@ -213,12 +229,16 @@ export function campusVehicles(scene, { quality = {}, parked = null, cars = null
   const farParked = parked ? farSet(parked.group, 6) : null, farCars = farSet(cars?.group, 6), farTrucks = farSet(trucks?.group, 20);
 
   // ---- every vehicle: where its matrix comes from, its body style, its paint, whether its lamps are lit
-  const WHITE = [1, 1, 1];
-  if (farParked) parked.matrices.forEach((matrix, i) => vehicles.push({ matrix, source: null, index: i, style: styleOf(i), truck: false, paint: [...parked.paints[i], 0], tint: parked.paints[i], far: farParked, band: 2, levels: [] }));
+  // Black paint is lifted a little on the body styles: under a canopy, on its unlit side, it had no shape left. The
+  // catalog's car beyond VEHICLE_LOD.mid keeps the paint it had.
+  const WHITE = [1, 1, 1], lift = p => { const k = Math.max(1, DARKEST / Math.max(...p)); return p.map(v => v * k); };
+  if (farParked) parked.matrices.forEach((matrix, i) => vehicles.push({ matrix, source: null, index: i, style: styleOf(i), truck: false, paint: [...lift(parked.paints[i]), 0], tint: parked.paints[i], far: farParked, band: 2, levels: [] }));
   const carSource = sourcesOf(cars?.group)[0], truckSource = sourcesOf(trucks?.group)[0];
   // a moving car keeps the catalog car's own pearl, so it is the same colour at every distance
   if (farCars) for (let i = 0; i < carSource.count; i++) vehicles.push({ matrix: null, source: carSource, index: i, style: i % VEHICLE_STYLES.length, truck: false, paint: [1, 1, 1, 1], tint: WHITE, far: farCars, band: 2, levels: [] });
   if (farTrucks) for (let i = 0; i < truckSource.count; i++) vehicles.push({ matrix: null, source: truckSource, index: i, style: 3, truck: true, paint: [1, 1, 1, 1], tint: WHITE, far: farTrucks, band: 2, levels: [] });
+
+  for (const car of vehicles) if (!car.truck) (car.source ? styles.car : styles.parked)[car.index] = car.style;
 
   // ---- the near and middle levels: one mesh a body style and level
   const material = vehicleMaterial();

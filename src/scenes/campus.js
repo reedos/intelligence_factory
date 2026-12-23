@@ -11,7 +11,7 @@ import { campusTrees, campusContactShade } from './campus-landscape.js';
 import { campusGrounding } from './campus-grounding.js';
 import { campusLampLight } from './campus-lamplight.js';
 import { campusGround, groundTiles } from './campus-ground.js';
-import { pavingMaterial, pavingTile, campusConcrete } from './campus-paving.js';
+import { pavingMaterial, pavingTile, campusConcrete, concreteFinish } from './campus-paving.js';
 import { campusFence, fencePanel } from './campus-fence.js';
 import { campusWear } from './campus-wear.js';
 import { campusLandscapePlan } from './campus-landscape-plan.js';
@@ -979,7 +979,7 @@ export function build({ quality, model }) {
   // what stands on the ground gets a shade under it and, people and poles, a soft shadow (campus-grounding.js). Every
   // lamp above 4.5 m stands on a pole; the halls' door lamps hang on the wall. It joins moverGroups to follow them.
   // The grass blades stand in front of that shade: it is told of them, and lays itself over them too.
-  campusGrounding(scene, { quality, sun, moverGroups, parked: carMx, crew, poles: lampItems.filter(l => l.p[1] > 4.5), blades: groundCover.blades, pools: lightPools });
+  campusGrounding(scene, { quality, sun, moverGroups, parked: carMx, crew, poles: lampItems.filter(l => l.p[1] > 4.5), blades: groundCover.blades, shapes: nearVehicles.shapes, pools: lightPools });
 
   // vapor plumes off the cooling-tower fans, visible in every layer (not just the heat overlay);
   // a phone skips this heavy, fully-transparent overdraw in favor of the fans and the flow lines alone
@@ -999,7 +999,7 @@ export function build({ quality, model }) {
   // shader, on every campus size and on phones. The one sprite cloud that stood far to the west until 12/22/2026 is
   // gone: a single soft puff beside painted bands read as a smudge, and it cost a draw of its own.
 
-  wear.builders([S, N], MAT, { tanks: towerRows.length ? F.tankX.map(x => [x, nZ(-280)]) : null });
+  wear.builders([S, N], MAT, { tanks: towerRows.length ? F.tankX.map(x => [x, nZ(-280)]) : null, under: { concrete: concreteFinish, concreteDark: concreteFinish } });
   scene.add(palette(S).build({ cast: true, receive: true }));
   scene.add(fencing.placed(palette(N).build({ cast: false, receive: true })));
   flows.forEach(f => scene.add(f.group));
@@ -1137,7 +1137,7 @@ export function build({ quality, model }) {
   campusMarks(scene, model, { mptX, mptZ, ehouses: [[-378, -178], [-378, -122]] });
   campusSigns(scene, { halls: hallList, hallX0, hallX1, fibers: [fiberA, fiberB], height: hallH });
   attachFlowRibbons(built, { width: 2.4, glow: 5.8, brightness: 2.65, mobile: quality.mobile });
-  campusConcrete(scene, { mobile: quality.mobile });   // kerbs and pads: the concrete's finish near the ground (campus-paving.js)
+  campusConcrete(scene, { mobile: quality.mobile });   // kerbs: the concrete's finish near the ground (campus-paving.js); the merged static parts have it under their wear
   // Render tiers: one function tells everything that hangs on them, in this order: the grass blades (campus-ground.js),
   // the trees (campus-landscape.js), the wear (campus-wear.js), the chain-link (campus-fence.js), the lamps' light
   // (campus-lamplight.js) and the detailed cars and trucks (campus-vehicles.js). The blades, the near tree, the lamp

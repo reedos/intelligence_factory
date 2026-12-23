@@ -50,6 +50,9 @@ export const LAMP_LIGHT = {
                                // (a level's first frame is drawn from the last level's camera); seconds the light takes to come up after
   floor: [0.3, 0.6],           // and nothing at all below the first: the bevelled edge of a painted line or a kerb is ground too (they
                                // caught the strips as rows of sparks), and a wall's last hand's breadth is in its own shade
+  bounce: 0.14,                // what of the light on the ground beside it comes back onto such a face, so its far side is dark and not black
+  kerb: [0.02, 0.1],           // but the upright face of a kerb, a pad or a yard's edge is a wall, only a low one: concrete and yard rock
+                               // take the light on such faces from here up. Left out, a kerb in a pool had a face as black as a gap
 };
 
 // One table for the page: only one campus is on screen at a time, and the scene being drawn fills it.
@@ -68,14 +71,14 @@ const KEY = '|campus-lamps-1';
 
 const PARS = /* glsl */`
 uniform float uLampOn; uniform vec4 uLampA[ ${SLOTS} ]; uniform vec4 uLampB[ ${SLOTS} ]; uniform vec3 uLampTint;`;
-const TERM = /* glsl */`
+const TERM = low => /* glsl */`
 if ( uLampOn > 0.0 ) {
 	vec3 lampAt = cameraPosition + geometryPosition * mat3( viewMatrix );   // this point in the world
 	vec3 lampUp = geometryNormal * mat3( viewMatrix );
 	// the ground is lit by the painted pools: flat, low surfaces take nothing here
 	float lampTake = uLampOn * ( 1.0 - smoothstep( 0.75, 0.95, lampUp.y ) * ( 1.0 - smoothstep( ${LAMP_LIGHT.low[0].toFixed(2)}, ${LAMP_LIGHT.low[1].toFixed(2)}, lampAt.y ) ) ) *
-		smoothstep( ${LAMP_LIGHT.floor[0].toFixed(2)}, ${LAMP_LIGHT.floor[1].toFixed(2)}, lampAt.y );
-	if ( lampTake > 0.0 ) for ( int i = 0; i < ${SLOTS}; i ++ ) {
+		${low ? `mix( smoothstep( ${LAMP_LIGHT.kerb[0].toFixed(2)}, ${LAMP_LIGHT.kerb[1].toFixed(2)}, lampAt.y ), ` : ''}smoothstep( ${LAMP_LIGHT.floor[0].toFixed(2)}, ${LAMP_LIGHT.floor[1].toFixed(2)}, lampAt.y )${low ? ', smoothstep( 0.2, 0.6, abs( lampUp.y ) ) )' : ''};
+${low ? '	float lampGround = 0.0;\n' : ''}	if ( lampTake > 0.0 ) for ( int i = 0; i < ${SLOTS}; i ++ ) {
 		vec4 lampA = uLampA[ i ], lampB = uLampB[ i ];
 		if ( lampB.w == 0.0 ) continue;
 		vec3 lampRel = lampAt - lampA.xyz;
@@ -86,7 +89,7 @@ if ( uLampOn > 0.0 ) {
 		float lampFall = lampB.w > 0.0 ? lampB.w / max( lampD * lampD, 1.0 ) : - lampB.w / max( lampD, 3.0 );   // a lamp by the square, a long strip by the distance
 		lampFall /= 1.0 + lampFall / ${LAMP_LIGHT.most.toFixed(1)};
 		float lampDown = smoothstep( - 0.02, 0.3, lampTo.y / max( lampD, 1e-3 ) );                             // a fitting shines down
-		directLight.color = uLampTint * ( lampFall * lampWin * lampWin * lampDown * lampTake );
+${low ? '		lampGround += lampFall * lampWin * lampWin * lampDown * max( lampTo.y / max( lampD, 1e-3 ), 0.0 );\n' : ''}		directLight.color = uLampTint * ( lampFall * lampWin * lampWin * lampDown * lampTake );
 		directLight.direction = ( viewMatrix * vec4( lampTo / max( lampD, 1e-3 ), 0.0 ) ).xyz;
 		directLight.visible = true;
 		vec3 lampGloss = reflectedLight.directSpecular;
@@ -94,12 +97,14 @@ if ( uLampOn > 0.0 ) {
 		vec3 lampShine = reflectedLight.directSpecular - lampGloss;
 		reflectedLight.directSpecular = lampGloss + lampShine / ( 1.0 + max( lampShine.r, max( lampShine.g, lampShine.b ) ) / ${LAMP_LIGHT.glint.toFixed(2)} );
 	}
-}`;
+${low ? `	reflectedLight.indirectDiffuse += uLampTint * ( ${LAMP_LIGHT.bounce.toFixed(2)} * lampGround * lampTake * ( 1.0 - smoothstep( 0.2, 0.6, abs( lampUp.y ) ) ) ) * BRDF_Lambert( material.diffuseContribution );
+` : ''}}`;
 const HOOK = '#include <lights_fragment_begin>';
-// the fragment shader with the lamp term in, or null if this three.js no longer has the lines it hangs on
-export function lampShader(fragmentShader) {
+// the fragment shader with the lamp term in, or null if this three.js no longer has the lines it hangs on.
+// low: a paving material's, whose upright faces are lit from the ground up
+export function lampShader(fragmentShader, low = false) {
   if (!fragmentShader.includes(HOOK) || !fragmentShader.includes('#include <common>')) return null;
-  return fragmentShader.replace('#include <common>', `#include <common>${PARS}`).replace(HOOK, `${HOOK}${TERM}`);
+  return fragmentShader.replace('#include <common>', `#include <common>${PARS}`).replace(HOOK, `${HOOK}${TERM(low)}`);
 }
 // does three's own standard shader still have what the term uses?
 export const lampShaderFits = () => {
@@ -123,13 +128,13 @@ function light(material) {
     compile.call(this, shader, renderer);
     Object.assign(shader.uniforms, UNIFORMS);
     if (!withTerm(this)) return;
-    const lit = lampShader(shader.fragmentShader);
+    const lit = lampShader(shader.fragmentShader, !!this.userData.campusPaving);
     if (lit) shader.fragmentShader = lit;
   };
   // three's plain key is the patch function's own text: keep the text it had
   material.customProgramCacheKey = function () { return (plainKey ? compile.toString() : ownKey.call(this)) + (withTerm(this) ? KEY : ''); };
 }
-const takesLight = m => m && (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) && !m.userData.campusGround && !m.userData.campusPaving;
+const takesLight = m => m && (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) && !m.userData.campusGround && m.userData.campusPaving !== 'asphalt';
 
 // ---------- the sources ----------
 // The lamps campus.js hangs: { p: [x, y, z], spill } as the pools are painted from.

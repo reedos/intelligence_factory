@@ -133,6 +133,9 @@ export function patchPavingShader(shader, kind = 'asphalt') {
 }
 // A paving material for the campus: the grain it had, and on a desktop the stones and the mottle over it. `base`
 // names the grain it had, where that is not the kind's own (the halls' pads: 'pad').
+// `userData.campusPaving` names the kind. Asphalt is ground and no more, lit by the painted pools alone. Yard rock and
+// concrete have upright faces too (a yard's edge, plinths, piers, pads), which take a lamp's light as walls do
+// (campus-lamplight.js), and what is built of concrete gets a shade at its foot (campus-grounding.js).
 export function pavingMaterial(mat, kind = 'asphalt', { mobile = false, base = kind } = {}) {
   const B = PAVING.base[base];
   surfaceDetail(mat, B);
@@ -147,12 +150,15 @@ export function pavingMaterial(mat, kind = 'asphalt', { mobile = false, base = k
 // The campus's concrete: kerbs, equipment pads, pier caps and sleepers are built from the kit's two shared concretes,
 // which every level uses. On a desktop the campus's own meshes take a copy of each with the finish above; nothing is
 // added or drawn twice, and no other level's concrete changes. A phone keeps the material it had.
+// The merged static parts have their copies already, with the campus's wear on them: `concreteFinish` goes on those
+// first (campus-wear.js builders), so a pad has the grit and the soil line both.
+export const concreteFinish = mat => pavingMaterial(mat, 'concrete');
 export function campusConcrete(scene, { mobile = false } = {}) {
   if (mobile) return 0;
   const own = new Map(); let n = 0;
   scene.traverse(o => {
     if (!o.isMesh || (o.material !== MAT.concrete && o.material !== MAT.concreteDark)) return;
-    if (!own.has(o.material)) own.set(o.material, pavingMaterial(o.material.clone(), 'concrete'));
+    if (!own.has(o.material)) own.set(o.material, concreteFinish(o.material.clone()));
     o.material = own.get(o.material); n++;
   });
   return n;

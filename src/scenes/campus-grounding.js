@@ -261,7 +261,7 @@ float gVehicle() {
   vec2 h = vDims.xy, s = vShape.zw, out2 = max(abs(vAt) - h, 0.0);
   float b = 0.09 + 0.055 * length(out2);
   float body = 1.0 - gSoft(gSwept(vAt, h, s * vDims.w) / b);
-  float cabin = 1.0 - gSoft(gSwept(vAt, vec2(vDims.z, h.y * 0.92), s) / b);
+  float cabin = 1.0 - gSoft(gSwept(vAt - vec2((vShape.x - 3.0) * 4.0 * h.x, 0.0), vec2(vDims.z, h.y * 0.92), s) / b);   // the cabin's middle rides in the kind's fraction
   return max(body, cabin);
 }
 // along a foot. vAt: meters along the wall from its middle, meters out from it; vDims: half the wall's length, how far
@@ -432,9 +432,11 @@ class Pieces {
 //   crew         [who, x, z, ry, y] of the standing people, as campus.js places them
 //   poles        the lamps that stand on a pole: { p: [x, y of the lamp, z], w: the fitting's width }
 //   blades       the grass blades' mesh (campus-ground.js), if this build grows them: it marks its pixels in the stencil
+//   shapes       (kind, index) => { size, mid, cabin: [middle, half length], body } of one parked car, moving car or truck as it
+//                is drawn (campus-vehicles.js), or null for the catalog's; `shapes.version` changes when the answers do
 //   pools        campusLightPools' result (campus-atmosphere.js): it lays its pools on the same ground, once that is read
-/** @param {THREE.Scene} scene @param {{ quality?: any, sun?: any, moverGroups?: any[], parked?: any[], crew?: any[], poles?: any[], blades?: any, pools?: any }} [options] */
-export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], parked = [], crew = [], poles = [], blades = null, pools = null } = {}) {
+/** @param {THREE.Scene} scene @param {{ quality?: any, sun?: any, moverGroups?: any[], parked?: any[], crew?: any[], poles?: any[], blades?: any, shapes?: any, pools?: any }} [options] */
+export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], parked = [], crew = [], poles = [], blades = null, shapes = null, pools = null } = {}) {
   const G = GROUNDING, mobile = !!quality.mobile;
   const reach = sun?.isDirectionalLight ? shadowReach(sun) : null, cast = !!reach && !mobile && sun.castShadow;
   const material = groundingMaterial();
@@ -541,7 +543,7 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
     if (near && stencil && !mobile && renderer?.setRenderTarget && camera.isPerspectiveCamera) putTogether(renderer, camera, target);
   };
 
-  let ground = null, moving = null;
+  let ground = null, moving = null, shaped;
   const heading = (e, o = 0) => { const l = Math.hypot(e[o], e[o + 2]) || 1; return [e[o] / l, e[o + 2] / l]; };
   const widthFor = along => reach ? .62 + .38 * Math.abs(along[0] * reach.dir[0] + along[1] * reach.dir[1]) : 1;   // seen from the sun: front on is wide, side on narrow
   const vehicle = (P, kind, x, y, z, along, size, mid) => {
@@ -551,12 +553,13 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
   };
   // a vehicle's shadow: its box swept the way the sun throws it, in the vehicle's own frame (along it, across it). A
   // parked one is laid on the ground as built; one that moves is a single flat piece at the height of its wheels.
-  const vehicleShadow = (P, kind, x, y, z, along, size, mid, still) => {
+  // The wide part (bonnet, boot, bed) is `body` of its height; the cabin stands on it where the vehicle has it.
+  const vehicleShadow = (P, kind, x, y, z, along, { size, mid, cabin, body }, still) => {
     const K = G[kind], S = G[`${kind}Shadow`], L = size.y * reach.perMeter, sx = (reach.dir[0] * along[0] + reach.dir[1] * along[1]) * L, sz = (reach.dir[1] * along[0] - reach.dir[0] * along[1]) * L;
     const hx = size.x / 2 - K.inset[0], hz = size.z / 2 - K.inset[1], pad = .12 + .06 * L;
     const cx = x + along[0] * mid.x - along[1] * mid.z, cz = z + along[1] * mid.x + along[0] * mid.z;
     const x0 = Math.min(0, sx) - hx - pad, x1 = Math.max(0, sx) + hx + pad, z0 = Math.min(0, sz) - hz - pad, z1 = Math.max(0, sz) + hz + pad;
-    const shape = [KIND.vehicle, S.peak, sx, sz], dims = [hx, hz, hx * S.cabin, S.body];
+    const shape = [KIND.vehicle + (cabin ? .25 * Math.max(-1, Math.min(1, cabin[0] / hx)) : 0), S.peak, sx, sz], dims = [hx, hz, cabin ? cabin[1] : hx * S.cabin, body ?? S.body];
     if (still && ground) return P.lay(cx, cz, along, [z0, x0, z1, x0, z1, x1, z0, x1], ground, y + G.climb, G.lift, shape, dims, true);
     const n = P.count, h = (ground?.at(cx, cz, y + .3) ?? y - .01) + G.lift;
     for (const [u, v] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) P.vertex(cx + along[0] * u - along[1] * v, h, cz + along[1] * u + along[0] * v, u, v, shape, dims);
@@ -614,7 +617,7 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
       if (o.userData.treeLevel ? mobile || !o.castShadow : !o.castShadow || o.userData.blenderAsset?.startsWith('SITE_')) return;
       for (let q = o; q; q = q.parent) if (!q.visible) return;
       if (![].concat(o.material).some(m => m?.isMeshStandardMaterial)) return;
-      if ([].concat(o.material).some(m => m?.userData.campusGround || m?.userData.campusPaving)) return;   // a lawn or a mound is ground: its rim lies under the meadow, and shaded it drew a straight dark line across open grass
+      if ([].concat(o.material).some(m => m?.userData.campusGround || (m?.userData.campusPaving && m.userData.campusPaving !== 'concrete'))) return;   // a lawn or a mound is ground: its rim lies under the meadow, and shaded it drew a straight dark line across open grass
       list.push(o);
     });
     const box = new THREE.Box3(), M = new THREE.Matrix4(), trees = new Set();
@@ -668,8 +671,9 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
   function build() {
     const P = new Pieces();
     // ---- what stands still
-    const car = parkedCar(), carSize = car.getSize(new THREE.Vector3()), carMid = car.getCenter(new THREE.Vector3());
-    for (const m of parked) { const e = m.elements; vehicle(P, 'car', e[12], e[13], e[14], heading(e), carSize, carMid); if (cast) vehicleShadow(P, 'car', e[12], e[13], e[14], heading(e), carSize, carMid, true); }
+    shaped = shapes?.version;
+    const box = parkedCar(), plain = { size: box.getSize(new THREE.Vector3()), mid: box.getCenter(new THREE.Vector3()) };
+    parked.forEach((m, i) => { const e = m.elements, is = shapes?.('parked', i) ?? plain; vehicle(P, 'car', e[12], e[13], e[14], heading(e), is.size, is.mid); if (cast) vehicleShadow(P, 'car', e[12], e[13], e[14], heading(e), is, true); });
     for (const [who, x, z, ry, y = 0] of crew) {
       const a = ry - Math.PI / 2, along = [Math.cos(a), -Math.sin(a)];    // campus.js stands a figure at ry - 90 degrees; it faces +x
       personShade(P, x, y, z, along);
@@ -698,7 +702,7 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
           const slot = { shade: personShade(P, x, y, z, along) };
           if (cast) { const s1 = M.height * reach.perMeter + .05; slot.rows = Array.from({ length: MOVING_ROWS }, (_, k) => -.12 + (s1 + .12) * k / (MOVING_ROWS - 1)); slot.shadow = personShadow(P, x, y, z, along, M.height, slot.rows); }
           M.slots.push(slot);
-        } else { const slot = { shade: vehicle(P, M.kind, x, y, z, along, M.size, M.mid) }; if (cast) slot.shadow = vehicleShadow(P, M.kind, x, y, z, along, M.size, M.mid); M.slots.push(slot); }
+        } else { const is = shapes?.(M.kind, i) ?? M, slot = { is, shade: vehicle(P, M.kind, x, y, z, along, is.size, is.mid) }; if (cast) slot.shadow = vehicleShadow(P, M.kind, x, y, z, along, is); M.slots.push(slot); }
       }
     }
     const g = new THREE.BufferGeometry();
@@ -726,7 +730,7 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
       if (M.kind === 'person') {
         personShade(_p, x, y, z, along); again(slot.shade);
         if (slot.shadow !== undefined) { personShadow(_p, x, y, z, along, M.height, slot.rows); again(slot.shadow); }
-      } else { vehicle(_p, M.kind, x, y, z, along, M.size, M.mid); again(slot.shade); if (slot.shadow !== undefined) { vehicleShadow(_p, M.kind, x, y, z, along, M.size, M.mid); again(slot.shadow); } }
+      } else { vehicle(_p, M.kind, x, y, z, along, slot.is.size, slot.is.mid); again(slot.shade); if (slot.shadow !== undefined) { vehicleShadow(_p, M.kind, x, y, z, along, slot.is); again(slot.shadow); } }
     });
     for (const k of FOLLOWED) { const a = A[k]; a.clearUpdateRanges(); a.addUpdateRange(moving.start * a.itemSize, moving.count * a.itemSize); a.needsUpdate = true; }
   }
@@ -743,6 +747,7 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
       if (footWork) build();                       // (the last of the feet builds it all)
     } else {
       footStep();                                  // the feet, a slice at a time, until they are all found
+      if (!footWork && shapes && shapes.version !== shaped) build();   // the render tier changed which cars are drawn: their shade is laid out once more
       if (t !== lastT) follow();                   // reduced motion holds the clock, and the movers with it
     }
     lastT = t;

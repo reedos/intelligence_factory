@@ -266,7 +266,8 @@ const height = group => {
 //   units(scene)       every group the catalog placed (userData.blenderAsset, and the main transformers' group)
 //   builders(list, kit, { tanks })   the merged static parts: each kit material in them is swapped for a worn
 //                      campus-own copy (the kit's own stay as they are for the other levels); tanks: the water
-//                      tanks' centres [[x, z], [x, z]], or nothing where the campus has none
+//                      tanks' centres [[x, z], [x, z]], or nothing where the campus has none; under: { kind: fn } a finish
+//                      the campus puts on that kit material first (its concrete's grit), so the copy carries both
 //   range              the uniform other finishes follow for the same distances (the halls' panel finish)
 //   setTier(tier)      tiers 0 to 2 only: at tier 3 and up the range is "beyond" everywhere and the shader skips the work
 // On a phone nothing is patched or swapped.
@@ -288,7 +289,7 @@ export function campusWear({ mobile = false } = {}) {
         group.traverse(mesh => { if (mesh.isMesh) for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) put(m, { ...o, top }); });
       });
     },
-    builders(list, kit, { tanks = null } = {}) {
+    builders(list, kit, { tanks = null, under = {} } = {}) {
       if (mobile) return;
       const copies = new Map();
       for (const B of list) {
@@ -296,7 +297,7 @@ export function campusWear({ mobile = false } = {}) {
         B.parts.clear();
         for (const [mat, geos] of parts) {
           const kind = Object.keys(WEAR_KIT).find(k => kit[k] === mat);
-          if (kind && !copies.has(mat)) copies.set(mat, put(ownCopy(mat), { ...WEAR_KIT[kind], ...(kind === 'galv' && tanks?.length === 2 ? { tanks: { ...WEAR_TANKS, at: tanks } } : {}) }));
+          if (kind && !copies.has(mat)) copies.set(mat, put((under[kind] ?? (m => m))(ownCopy(mat)), { ...WEAR_KIT[kind], ...(kind === 'galv' && tanks?.length === 2 ? { tanks: { ...WEAR_TANKS, at: tanks } } : {}) }));
           B.parts.set(kind ? copies.get(mat) : mat, geos);
         }
       }
