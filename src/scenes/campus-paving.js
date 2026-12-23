@@ -38,6 +38,15 @@ export const PAVING = {
   asphalt: { stones: 1.25, tone: 0.5, relief: 0.55, mottle: 7.3, mottleTone: 0.16, rough: 0.1, lift: 1.6, calm: [0.4, 0.4], mid: [2.6, 0.32, 0.46], fine: [7, 0.36, 0.46] },
   gravel: { stones: 2.7, tone: 0.62, relief: 0.95, mottle: 11.9, mottleTone: 0.14, rough: 0.06, lift: 0, calm: [0.65, 0.7], mid: [1.9, 0.34, 0.55], fine: [6.5, 0.36, 0.6] },
   concrete: { stones: 0.9, tone: 0.05, relief: 0.05, mottle: 5.3, mottleTone: 0.1, rough: 0.05, lift: 0, calm: [1, 1], mid: [3, 0.1, 0.14], fine: [8, 0.22, 0.3], broom: [2.6, 0.17, 0.14, 0.24] },
+  // Years of use (12/23/2026): from eye level half the picture was one even grain. `age`, near the ground only: [metres the
+  // tile covers, tone of the slow stains it leaves, how dark a sealed crack or a run of damp is, its half width in metres].
+  // The cracks are the lines where the slow stain passes its mean, in the parts where the mottle is over its own, so they
+  // wander and end as cracks do. The same one lookup gives both. `ageEye`: whole below the first camera height (m), gone by the
+  // second; `ageFar`: the cracks are gone by the second of these distances, before they are thinner than a pixel.
+  age: { asphalt: [19, 0.5, 0.45, 0.022], concrete: [13, 0.34, 0.2, 0.006] }, ageEye: [12, 60], ageFar: [18, 45],
+  // Concrete in shade was a smooth blue sheet: at a low angle most of what the eye got was the sky's sheen, as on the grass.
+  // Near the ground it keeps these shares of its red, green and blue, and the sky's soft light loses a little blue.
+  sheen: [0.55, 0.5, 0.36], sky: [1.16, 0.97, 0.8],
   near: [60, 160], low: [0.035, 0.2], eye: [8, 40],
   soften: 0.5,      // mip levels the large stones are read blurrier by: ten metres off they sit
                     // at a pixel or two, and sparkled. Within arm's reach they are read sharp
@@ -120,15 +129,29 @@ export function patchPavingShader(shader, kind = 'asphalt') {
         pvSlope.y += (pvR.a - 0.5) * ${f(K.broom[3] * 2)} * pvMid;` : ''}
         diffuseColor.rgb *= (1.0 + pvStone * ${f(K.tone * 2)}) * pvGrit * (1.0 + (pvB.g - 0.5) * ${f(K.mottleTone * 2)} * pvLow * pvUp);${K.lift ? `
         diffuseColor.rgb *= 1.0 + ${f(K.lift)} * pvUp * (1.0 - smoothstep(${f(P.eye[0])}, ${f(P.eye[1])}, cameraPosition.y - vDWPos.y));` : ''}
+${P.age[kind] ? `        float pvAged = pvUp * (1.0 - smoothstep(${f(P.ageEye[0])}, ${f(P.ageEye[1])}, cameraPosition.y - vDWPos.y)), pvCrack = 0.0;
+        {
+          float pvG = texture2D(uPaving, vec2(0.96 * vDWPos.x - 0.28 * vDWPos.z, 0.96 * vDWPos.z + 0.28 * vDWPos.x) / ${f(P.age[kind][0])} + vec2(0.11, 0.83)).g - 0.5;
+          float pvPx = max(length(fwidth(vDWPos.xz)), 1e-4), pvSlow = max(length(vec2(dFdx(pvG), dFdy(pvG))), 1e-5);
+          // how far the line is, in metres, and the share of the pixel it covers
+          float pvLine = abs(pvG) / pvSlow * pvPx * 0.7;
+          pvCrack = clamp((${f(P.age[kind][3])} + 0.5 * pvPx - pvLine) / pvPx, 0.0, 1.0) * min(1.0, ${f(2 * P.age[kind][3])} / pvPx + 0.2)
+            * smoothstep(0.0, 0.06, pvB.g - 0.5) * (1.0 - smoothstep(${f(P.ageFar[0])}, ${f(P.ageFar[1])}, pvFar));
+          diffuseColor.rgb *= 1.0 + (clamp(pvG * ${f(P.age[kind][1] * 2)}, -0.6, 0.6) * pvLow - ${f(P.age[kind][2])} * pvCrack) * pvAged;
+        }` : ''}
         // a bent normal is shorter along the light than the flat one by its own length: give that back (as the grass does)
         diffuseColor.rgb *= sqrt(1.0 + dot(pvSlope, pvSlope));`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor - pvStone * ${f(K.rough * 2)}, 0.04, 1.0);`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize(normal - mat3(viewMatrix) * vec3(pvSlope.x, 0.0, pvSlope.y));`);
+  if (kind === 'concrete') shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.indirectSpecular *= mix(vec3(1.0), vec3(${P.sheen.map(f).join(', ')}), pvAged);
+        reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(${P.sky.map(f).join(', ')}), pvAged);`);
   const F = shader.fragmentShader;
   if (!F.includes('float pvStone') || !F.includes('float pvGrit') || !F.includes('vec3(pvSlope.x, 0.0, pvSlope.y)') || !F.includes('roughnessFactor - pvStone') || !shader.vertexShader.includes('vDWPos = dwp.xyz'))
     throw new Error('campus paving: shader hooks moved');
+  if (kind === 'concrete' && !F.includes('reflectedLight.indirectSpecular *= mix(vec3(1.0)')) throw new Error('campus paving: shader hooks moved (light)');
   return shader;
 }
 // A paving material for the campus: the grain it had, and on a desktop the stones and the mottle over it. `base`
@@ -143,7 +166,7 @@ export function pavingMaterial(mat, kind = 'asphalt', { mobile = false, base = k
   pavingTile();                  // drawn now, with the level, rather than at the first frame
   const grain = mat.onBeforeCompile, key = mat.customProgramCacheKey;
   mat.onBeforeCompile = (shader, renderer) => { grain.call(mat, shader, renderer); patchPavingShader(shader, kind); };
-  mat.customProgramCacheKey = () => `${key.call(mat)}-campus-paving-4-${kind}`;
+  mat.customProgramCacheKey = () => `${key.call(mat)}-campus-paving-5-${kind}`;
   mat.userData = { ...mat.userData, campusPaving: kind };
   return mat;
 }

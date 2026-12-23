@@ -27,10 +27,14 @@ describe('wear near the camera (campus-wear.js)', () => {
     expect(s.fragmentShader).toContain('float metalnessFactor = vIfxRM.y;\n    metalnessFactor *=');
     // a three update that moved any one of the hooks is reported, not passed over
     const o = plain && wear.put(new THREE.MeshStandardMaterial(), {}).userData.campusWear;
-    for (const [part, hook] of [['vertexShader', 'begin_vertex'], ['fragmentShader', 'color_fragment'], ['fragmentShader', 'roughnessmap_fragment'], ['fragmentShader', 'metalnessmap_fragment']]) {
+    for (const [part, hook] of [['vertexShader', 'begin_vertex'], ['fragmentShader', 'color_fragment'], ['fragmentShader', 'roughnessmap_fragment'], ['fragmentShader', 'metalnessmap_fragment'], ['fragmentShader', 'lights_fragment_end']]) {
       const s = fresh() as any; s[part] = s[part].replace(`#include <${hook}>`, '');
       expect(() => W.patchWearShader(s, o, wear.range), hook).toThrow('hooks moved');
     }
+  });
+  it('keeps the sun’s glint under a ceiling near the camera, so an edge does not burst into a white ball', () => {
+    const F = compiled(W.campusWear().put(new THREE.MeshStandardMaterial(), {})).fragmentShader;
+    expect(F).toMatch(/#include <lights_fragment_end>\s+\{ float wearShine = .*directSpecular \/= 1\.0 \+ wearNear \* wearShine/);
   });
   it('gives glass panes that reflect the sky only where they are asked for, inside the near range, and never where the finish is not glass', () => {
     const wear = W.campusWear(), wall = compiled(wear.put(new THREE.MeshStandardMaterial(), { ...W.WEAR_TRIM, glass: { ...W.WEAR_GLASS, x: -40 } })), plain = compiled(wear.put(new THREE.MeshStandardMaterial(), W.WEAR_TRIM));
@@ -109,5 +113,23 @@ describe('the fences\' chain-link (campus-fence.js)', () => {
     expect((geo.index ? geo.index.count : geo.attributes.position.count) / 3).toBe(2);
     expect(geo.boundingBox.min.y).toBeCloseTo(FE.FENCE.foot); expect(geo.boundingBox.max.y).toBeCloseTo(FE.FENCE.top + FE.FENCE.head);
     expect(geo.boundingBox.max.x - geo.boundingBox.min.x).toBeCloseTo(100);
+  });
+});
+
+describe('shapes that read wrong from eye level', () => {
+  it('a painted line takes one light all round, so its sides are not a brown plank', async () => {
+    const { paintLine } = await import('./campus-roads.js'), B = new kit.Builder(); paintLine(B, .12, 4.6, 3, .3, 7, .4);
+    const [g] = [...B.parts.values()][0] as any[], n = g.attributes.normal; g.computeBoundingBox();
+    for (let i = 0; i < n.count; i++) expect(n.getY(i)).toBeCloseTo(1, 3);
+    expect(g.boundingBox.max.y).toBeCloseTo(.3); expect(g.boundingBox.min.y).toBeGreaterThan(.27);     // on the paving, not in it
+  });
+  it('a fuel tank’s shell looks out all round, whichever way the file had it, and its fittings are left alone', async () => {
+    const { outwardTankShell } = await import('./campus-blender-catalog.js') as any, T = { radius: 1.83, centre: 3.08, half: 8.65, deep: .5 };
+    const profile = [[0, -9.15], [.83, -9.1], [1.41, -8.95], [1.7, -8.77], [1.83, -8.65], [1.83, 8.65], [1.7, 8.77], [1.41, 8.95], [.83, 9.1], [0, 9.15]].map(([r, z]) => new THREE.Vector2(r, z));
+    const inward = new THREE.LatheGeometry(profile, 32).rotateX(Math.PI / 2).translate(0, T.centre, 0), band = new THREE.CylinderGeometry(1.842, 1.842, .05, 32, 1, true).rotateX(Math.PI / 2).translate(0, T.centre, 0);
+    const out = (g: any) => { const p = g.attributes.position, q = g.attributes.normal, ix = g.index, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); let good = 0, all = 0;
+      for (let t = 0; t < ix.count; t += 3) { const [i, j, k] = [ix.getX(t), ix.getX(t + 1), ix.getX(t + 2)]; a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, j).sub(a); c.fromBufferAttribute(p, k).sub(a); b.cross(c); if (b.length() < 1e-9) continue; all++; a.sub(new THREE.Vector3(0, T.centre, Math.max(-T.half, Math.min(T.half, a.z)))); if (b.dot(a) >= -1e-9 && a.x * q.getX(i) + a.y * q.getY(i) + a.z * q.getZ(i) >= 0) good++; } return good / all; };
+    for (const g of [inward, (() => { const h = inward.clone(), ix = h.index as any; for (let t = 0; t < ix.count; t += 3) { const s = ix.getX(t + 1); ix.setX(t + 1, ix.getX(t + 2)); ix.setX(t + 2, s); } return h; })()]) { outwardTankShell(g); expect(out(g)).toBe(1); expect(outwardTankShell(g)).toBe(0); }
+    const was = [...band.attributes.normal.array]; expect(outwardTankShell(band)).toBe(0); expect([...band.attributes.normal.array]).toEqual(was);
   });
 });

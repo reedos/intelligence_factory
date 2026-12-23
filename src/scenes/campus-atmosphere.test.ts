@@ -362,21 +362,22 @@ describe('the pools of light under the site\u2019s lamps', () => {
     const { campusLightPools, LIGHT_POOLS } = await import('./campus-atmosphere.js'), { campusGrounding } = await import('./campus-grounding.js');
     const scene = new THREE.Scene(), flat = (w: number, d: number, x: number, y: number, z: number) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial()); m.position.set(x, y, z); scene.add(m); };
     flat(400, 400, 0, 0, 0); flat(8, 60, 8, .27, 0);
-    (scene.children[0] as any).material.color.set(0x111111);          // dark ground; the road is left white
+    (scene.children[0] as any).material.color.set(0x111111);          // dark ground, a light kerb, and a line of white road paint
+    flat(1, 60, 4, .3, 0); (scene.children[1] as any).material.color.set(0xaaaaaa); (scene.children[2] as any).material.color.set(0xe8e6e0);
     const pools: any = campusLightPools(scene, fixtures, { strips: [{ a: [0, 5, 0], run: [30, 0, 0] }], near: () => 1 } as any);
     const shade: any = campusGrounding(scene, { pools } as any);
     for (let i = 0; i < 200 && !pools.laid; i++) shade.update(i);
     const at2 = pools.laid.lamps.geometry.attributes.position, uv = pools.laid.lamps.geometry.attributes.uv, heights = new Set<number>();
     for (let i = 0; i < at2.count; i++) { heights.add(+at2.getY(i).toFixed(2)); for (const v of [uv.getX(i), uv.getY(i)]) { expect(v).toBeGreaterThan(-1e-4); expect(v).toBeLessThan(1 + 1e-4); } }
-    expect([...heights].sort()).toEqual([0, .27]);                    // on the terrain and on the road, and nowhere between
+    expect([...heights].sort()).toEqual([0, .27, .3]);                // on the terrain, the kerb and the paint, and nowhere between
     // a pale surface takes less of the pool than a dark one, so white paint under a strip does not reach the bloom
-    const tone = pools.laid.lamps.geometry.attributes.color, takes = (y: number) => { for (let i = 0; i < at2.count; i++) if (Math.abs(at2.getY(i) - y) < .02) return tone.getX(i); return NaN; };
-    expect(takes(0)).toBeGreaterThan(.9); expect(takes(.27)).toBeLessThan(.2);
+    const tone = pools.laid.lamps.geometry.attributes.color, takes = (y: number) => { for (let i = 0; i < at2.count; i++) if (Math.abs(at2.getY(i) - y) < .01) return tone.getX(i); return NaN; };
+    expect(takes(0)).toBeGreaterThan(.9); expect(takes(.3)).toBeLessThan(.2);
     const seen = (target: any) => { const c = new THREE.PerspectiveCamera(); c.position.set(0, 1.7, 0); mesh2.onBeforeRender({ getRenderTarget: () => target }, null, c); return [pools.laid.lamps.visible, pools.laid.long.visible, pools.laid.fill.visible]; }, mesh2 = pools.mesh;
     expect(seen({ stencilBuffer: true })).toEqual([true, true, true]); expect(seen({ stencilBuffer: false })).toEqual([false, false, false]);
     // the strips' own soft light is by how light the surface is, so a dark road stays dark and white paint does not bloom
-    const own = pools.laid.fill.geometry.attributes, by = (y: number) => { for (let i = 0; i < own.position.count; i++) if (Math.abs(own.position.getY(i) - y) < .02) return own.color.getX(i); return NaN; };
-    expect(by(0)).toBeGreaterThan(.04); expect(by(0)).toBeLessThan(.06); expect(by(.27)).toBeCloseTo(LIGHT_POOLS.fill.most, 5); expect(Math.max(...LIGHT_POOLS.fill.color) * LIGHT_POOLS.fill.most).toBeLessThan(.6);
+    const own = pools.laid.fill.geometry.attributes, by = (y: number) => { for (let i = 0; i < own.position.count; i++) if (Math.abs(own.position.getY(i) - y) < .01) return own.color.getX(i); return NaN; };
+    expect(by(.3)).toBe(0); expect(by(0)).toBeGreaterThan(.04); expect(by(0)).toBeLessThan(.06); expect(by(.27)).toBeCloseTo(LIGHT_POOLS.fill.most, 5); expect(Math.max(...LIGHT_POOLS.fill.color) * LIGHT_POOLS.fill.most).toBeLessThan(.6);
     // each pixel by one of the two: the blades' stencil bit picks which
     expect([pools.laid.lamps.material.stencilRef, pools.lit.material.stencilRef]).toEqual([0, 1]);
     for (const m of [pools.laid.lamps.material, pools.lit.material]) expect([m.stencilWrite, m.stencilFunc, m.stencilFuncMask, m.stencilWriteMask]).toEqual([true, THREE.EqualStencilFunc, 1, 0]);

@@ -61,6 +61,10 @@ vec3 wearSky(vec3 r, float bend) {
   return mix(${lin('#2c3a35')}, c, smoothstep(-0.03, 0.0, r.y));
 }`;
 
+// The sun's glint on a rounded corner or a canopy's edge went twenty times over what the bloom starts at, and near the
+// camera it burst into a white ball. Within the wear's range the brightest a glint gets is this, in the scene's light units.
+const GLINT = `
+      { float wearShine = max(reflectedLight.directSpecular.r, max(reflectedLight.directSpecular.g, reflectedLight.directSpecular.b)); reflectedLight.directSpecular /= 1.0 + wearNear * wearShine / 1.5; }`;
 const HASH = '\nfloat wearHash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }';
 const HELPERS = `${HASH}
 vec2 wearCover(vec2 d, vec2 a, float w, vec2 s) {
@@ -198,9 +202,10 @@ export function patchWearShader(shader, o, range) {
       uniform vec4 uWearA; uniform vec4 uWearB; uniform vec4 uWearC; uniform vec4 uWearD; uniform float uWearFoot; uniform vec3 uWearDust; uniform vec3 uWearGrime; uniform vec3 uWearSoil;${T ? '\n      uniform vec4 uWearE; uniform vec4 uWearF; uniform vec4 uWearG; uniform vec4 uWearT;' : ''}${o.glass ? '\n      uniform vec4 uWearGl; uniform vec3 uWearGo;' : ''}${HELPERS}${o.glass ? sky() : ''}`)
     .replace('#include <color_fragment>', `#include <color_fragment>${body(o, palette)}`)
     .replace(rough, `${rough}\n    roughnessFactor = clamp(roughnessFactor + wearRough, 0.04, 1.0);`)
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${GLINT}`)
     .replace(metal, `${metal}\n    metalnessFactor *= 1.0 - 0.85 * wearDull;`);   // dirt is not metal
   const V = shader.vertexShader, G = shader.fragmentShader;
-  if (!V.includes('vWearP = vec4((modelMatrix') || !G.includes('float wearNear') || !G.includes('roughnessFactor + wearRough') || !G.includes('0.85 * wearDull')) throw new Error('campus wear: shader hooks moved');
+  if (!V.includes('vWearP = vec4((modelMatrix') || !G.includes('float wearNear') || !G.includes('roughnessFactor + wearRough') || !G.includes('0.85 * wearDull') || !G.includes('float wearShine')) throw new Error('campus wear: shader hooks moved');
   return shader;
 }
 // Puts the wear on a material, after any shader patch it already carries. `range` is the uniform the finish reads its
@@ -210,7 +215,7 @@ export function wearFinish(mat, options, range) {
   // only what changes the shader's text is in the key: the numbers are uniforms
   const key = `${o.foot === null ? 'unit' : 'world'}${o.tanks ? '-tanks' : ''}${o.glass ? '-glass' : ''}`;
   mat.onBeforeCompile = function (shader, renderer) { before.call(this, shader, renderer); patchWearShader(shader, o, range); };
-  mat.customProgramCacheKey = function () { return `${keyBefore.call(this)}|campus-wear-3-${key}`; };
+  mat.customProgramCacheKey = function () { return `${keyBefore.call(this)}|campus-wear-4-${key}`; };
   mat.userData = { ...mat.userData, campusWear: o };
   return mat;
 }

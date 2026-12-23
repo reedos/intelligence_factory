@@ -32,9 +32,9 @@ export const LIGHT_POOLS = {
   // Under a canopy the ground is in the canopy's own shadow, eight times darker than the aisle beside it, and a pool that
   // multiplies what is there left it black under a row of bright lights. So the strips also throw a soft light of their
   // own there: its width (m), its colour and strength on a white surface, and the least and most of it a surface takes by
-  // how light its own paint is (asphalt 0.02, a kerb 0.26). Grass takes none
+  // how light its own paint is (asphalt 0.02, a kerb 0.26). White road paint takes none, being bright enough, nor does grass
   // (its blades could not take it with the ground under them). Below the two best tiers, from the air and on a phone it is not there.
-  fill: { across: 36, color: [0.9, 0.78, 0.62], floor: 0.045, most: 0.4 },
+  fill: { across: 36, color: [0.72, 0.65, 0.56], floor: 0.045, most: 0.4 },
 };
 const smooth = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // the lawns' and mounds' faces that look up, as built: [ax, ay, az, bx, by, bz, cx, cy, cz] each
@@ -120,7 +120,7 @@ export function campusLightPools(scene, fixtures, { mobile = false, strips = [],
     };
     const LIFT = 0.004, TOP = 0.47, all = [1, 0, 0, 0], share = s => [P.pale / (P.pale + s.pale), 0, 0, 0], lawns = lawnFaces(scene); yield;
     const put = (W, x, z, dir, poly, map) => { W.lay(x, z, dir, poly, ground, TOP, LIFT, map, share); W.laySlopes(x, z, dir, poly, lawns, LIFT, map, all); };
-    const L = new Pieces(), B = new Pieces(), C = new Pieces(), own = s => [s.green ? 0 : Math.min(P.fill.most, P.fill.floor + s.pale), 0, 0, 0];
+    const L = new Pieces(), B = new Pieces(), C = new Pieces(), own = s => [s.green || s.pale > .5 ? 0 : Math.min(P.fill.most, P.fill.floor + s.pale), 0, 0, 0];
     for (const { p, spill = 28 } of fixtures) { const h = spill / 2; put(L, p[0], p[2], [1, 0], [-h, -h, h, -h, h, h, -h, h], [1 / spill, .5, 1 / spill, .5]); yield; }
     if (bars) for (const { a, run, wide = 1 } of strips) {
       const S = P.strip, len = Math.hypot(run[0], run[2]) || 1, d = [run[0] / len, run[2] / len], across = S.across * wide, h = across / 2;   // u across, v along

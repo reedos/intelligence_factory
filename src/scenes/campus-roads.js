@@ -6,6 +6,14 @@
 import { SiteBuilder as Builder, hasSiteConstruction, siteConstructionGeometry } from './site-blender-construction.js';
 import { THREE, MAT } from '../kit.js';
 export {campusRoadPlan,containsPlan} from './campus-road-plan.js';
+// A painted line, `y` its top. It stands 3 cm over the paving, which depth needs to tell the two apart from the air, and
+// from eye level its brown side showed: a plank, not paint. So its sides take their light as the top does (their
+// normals look up): from any angle it is one flat white shape, and the ground's lamp light still runs up to its edge.
+export function paintLine(builder,w,d,x,y,z,ry=0){
+ builder.box(w,.028,d,MAT.paint,x,y-.014,z,ry);
+ const n=builder.parts.get(MAT.paint).at(-1).attributes.normal;
+ for(let i=0;i<n.count;i++)n.setXYZ(i,0,1,0);
+}
 // TRI: a right triangle with corners at (x, z) = (0, 0), (1, 0), (0, 1), one unit thick about y = 0.
 let nativeTri;
 function triangle(){
@@ -29,8 +37,8 @@ export function addCampusRoads(scene,plan,asphalt){
   _x.set((flip?cx:bx)-ax,0,(flip?cz:bz)-az);_y.set(0,.12,0);_z.set((flip?bx:cx)-ax,0,(flip?bz:cz)-az);
   pavement.addM(tri,asphalt,_m.makeBasis(_x,_y,_z).setPosition(ax,.21,az));
  }
- for(const m of plan.markings)details.slab(m.w,.02,m.d,MAT.paint,m.x,.28,m.z);
- for(const m of plan.paint)details.box(m.w,.02,m.d,MAT.paint,m.x,.29,m.z,m.ry);
+ for(const m of plan.markings)paintLine(details,m.w,m.d,m.x,.3,m.z);
+ for(const m of plan.paint)paintLine(details,m.w,m.d,m.x,.3,m.z,m.ry);
  for(const e of plan.curbs)details.slab(Math.max(.28,Math.abs(e[2]-e[0])),.15,Math.max(.28,Math.abs(e[3]-e[1])),MAT.concrete,(e[0]+e[2])/2,.15,(e[1]+e[3])/2);
  // a kerb round each arc, in short straight lengths
  for(const arc of plan.curbArcs)for(let k=1;k<arc.pts.length;k++){
