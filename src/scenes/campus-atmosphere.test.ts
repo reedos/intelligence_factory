@@ -344,11 +344,11 @@ describe('the pools of light under the site\u2019s lamps', () => {
     at(mesh, 40); const warm = warmth();
     expect(lit.material.color.toArray().map((v: number) => +v.toFixed(6))).toEqual(LIGHT_POOLS.gain); expect(mesh.material.color.toArray()).toEqual([1, 1, 1]);
     at(mesh, 1.7);
-    // the gain itself is a little cooler and the amber film over the ground is gone: measured on the page, lit asphalt
-    // goes from 1.31 to 1.10 times as red as blue, lit grass from 1.39 to 1.11 (campus-ground-level/R2-A.md)
-    expect(warmth() / warm).toBeLessThan(.95); expect(warmth()).toBeGreaterThan(1); expect(mesh.material.opacity).toBe(0);
+    // the gain itself is cooler and the amber film over the ground is gone, so the gain is about twice what it was: at
+    // the old gain the pools came out half as bright as before and hardly showed on asphalt (campus-ground-level/R2-A.md)
+    expect(warmth() / warm).toBeLessThan(.95); expect(warmth() / warm).toBeGreaterThan(.6); expect(mesh.material.opacity).toBe(0);
     const light = (c: number[]) => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
-    expect(light(lit.material.color.toArray()) / light(LIGHT_POOLS.gain)).toBeCloseTo(1, 1);      // cooler, not dimmer
+    expect(light(lit.material.color.toArray()) / light(LIGHT_POOLS.gain)).toBeGreaterThan(1.7);
   });
   it('lie under the lit strips too, near the ground and nowhere else', async () => {
     const { campusLightPools } = await import('./campus-atmosphere.js');
@@ -362,12 +362,16 @@ describe('the pools of light under the site\u2019s lamps', () => {
     const { campusLightPools } = await import('./campus-atmosphere.js'), { campusGrounding } = await import('./campus-grounding.js');
     const scene = new THREE.Scene(), flat = (w: number, d: number, x: number, y: number, z: number) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial()); m.position.set(x, y, z); scene.add(m); };
     flat(400, 400, 0, 0, 0); flat(8, 60, 8, .27, 0);
+    (scene.children[0] as any).material.color.set(0x111111);          // dark ground; the road is left white
     const pools: any = campusLightPools(scene, fixtures, { strips: [{ a: [0, 5, 0], run: [30, 0, 0] }], near: () => 1 } as any);
     const shade: any = campusGrounding(scene, { pools } as any);
     for (let i = 0; i < 200 && !pools.laid; i++) shade.update(i);
     const at2 = pools.laid.lamps.geometry.attributes.position, uv = pools.laid.lamps.geometry.attributes.uv, heights = new Set<number>();
     for (let i = 0; i < at2.count; i++) { heights.add(+at2.getY(i).toFixed(2)); for (const v of [uv.getX(i), uv.getY(i)]) { expect(v).toBeGreaterThan(-1e-4); expect(v).toBeLessThan(1 + 1e-4); } }
     expect([...heights].sort()).toEqual([0, .27]);                    // on the terrain and on the road, and nowhere between
+    // a pale surface takes less of the pool than a dark one, so white paint under a strip does not reach the bloom
+    const tone = pools.laid.lamps.geometry.attributes.color, takes = (y: number) => { for (let i = 0; i < at2.count; i++) if (Math.abs(at2.getY(i) - y) < .02) return tone.getX(i); return NaN; };
+    expect(takes(0)).toBeGreaterThan(.9); expect(takes(.27)).toBeLessThan(.2);
     const seen = (target: any) => { const c = new THREE.PerspectiveCamera(); c.position.set(0, 1.7, 0); mesh2.onBeforeRender({ getRenderTarget: () => target }, null, c); return [pools.laid.lamps.visible, pools.laid.long.visible]; }, mesh2 = pools.mesh;
     expect(seen({ stencilBuffer: true })).toEqual([true, true]); expect(seen({ stencilBuffer: false })).toEqual([false, false]);
     // each pixel by one of the two: the blades' stencil bit picks which

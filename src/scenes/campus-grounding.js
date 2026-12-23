@@ -54,9 +54,10 @@ export const GROUNDING = {
   truckShadow: { peak: 0.95, body: 1, cabin: 1 },
   // the shade along a foot. A thing `h` tall (at most `slim` times its own width) shades the ground for
   // width[0] + width[1] * h ^ width[2] meters, as dark at the wall as peak[0] for a kerb and peak[1] from 3 m up.
+  // `box`: a plain box no longer than this is one piece, m.
   // `tucked`: the shade goes on this far under the thing, for the grass in front of its foot alone (see footRun).
   // It is all there within half the reach of the rest and gone at `far` of it, well inside the opening view's distance.
-  foot: { far: 0.64, width: [0.18, 0.72, 0.62], widest: 4, slim: 3, peak: [0.5, 0.8], tall: 0.12, step: 0.35, tucked: 0.7 },
+  foot: { far: 0.64, width: [0.18, 0.72, 0.62], widest: 4, slim: 3, peak: [0.5, 0.8], tall: 0.12, step: 0.35, tucked: 0.7, box: 9 },
   trunk: { radius: 0.17, outer: 0.75, peak: 0.5 },     // a tree's, at scale 1
   mask: 0.5,                // the pieces' own picture, as a share of the frame's width and height: everything in it is soft
   slice: 3,                 // ms of a frame the feet may take while they are worked out, after the first frame
@@ -65,11 +66,14 @@ const KIND = { contact: 0, person: 1, pole: 2, vehicle: 3, foot: 4 };
 
 // ---------- the ground as built ----------
 // Every flat, up-facing triangle of a lit, placed-once mesh whose top is within `top` of the ground, in a grid for
-// point queries. at(x, z, max) is the highest such surface at that point at or below `max`, or null.
+// point queries. at(x, z, max) is the highest such surface at that point at or below `max`, or null; grass(x, z, max) says
+// whether that is ground that grows.
 // over(x0, z0, x1, z1) lists the triangles that may reach into that box, each as { t, h, open, xz: [ax, az, bx, bz,
-// cx, cz] }; `open` marks a surface that writes no depth (the feathered meadow), which hides nothing drawn under it.
+// cx, cz], pale }; `open` marks a surface that writes no depth (the feathered meadow), which hides nothing drawn under
+// it; `pale` is how light its paint is, 0 to 1 (white road paint 0.67, a kerb 0.26, asphalt 0.02), and 0 where a
+// picture colours it.
 export function groundSurfaces(scene, { top = 1.2, minArea = 0.01, cell = 8 } = {}) {
-  const tris = [], cells = new Map(), wide = [], see = [];
+  const tris = [], cells = new Map(), wide = [], see = [], paint = [], soil = [];
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), box = new THREE.Box3();
   scene.updateMatrixWorld(true);
   scene.traverse(o => {
@@ -80,7 +84,8 @@ export function groundSurfaces(scene, { top = 1.2, minArea = 0.01, cell = 8 } = 
     const g = o.geometry, pos = g.attributes.position, idx = g.index;
     if (!g.boundingBox) g.computeBoundingBox();
     if (box.copy(g.boundingBox).applyMatrix4(o.matrixWorld).min.y > top) return;
-    const n = idx ? idx.count : pos.count, M = o.matrixWorld, open = mats.some(m => m && m.depthWrite === false) ? 1 : 0;
+    const n = idx ? idx.count : pos.count, M = o.matrixWorld, open = mats.some(m => m && m.depthWrite === false) ? 1 : 0, own = mats[0], green = own?.userData?.campusGround ? 1 : 0;
+    const vc = own?.vertexColors ? g.attributes.color : null, light = i => { const c = own?.color; if (!c || own.map) return 0; const k = (n, j) => vc ? vc.getComponent(i, j) * n : n; return k(c.r, 0) * .2126 + k(c.g, 1) * .7152 + k(c.b, 2) * .0722; };
     for (let i = 0; i + 2 < n; i += 3) {
       a.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(M);
       if (a.y > top) continue;
@@ -90,7 +95,7 @@ export function groundSurfaces(scene, { top = 1.2, minArea = 0.01, cell = 8 } = 
       // twice the area, signed: positive when the face looks up
       const up = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z);
       if (up < 2 * minArea) continue;
-      const t = tris.length; tris.push(a.x, a.z, b.x, b.z, c.x, c.z, (a.y + b.y + c.y) / 3); see.push(open);
+      const t = tris.length; tris.push(a.x, a.z, b.x, b.z, c.x, c.z, (a.y + b.y + c.y) / 3); see.push(open); paint.push(light(idx ? idx.getX(i) : i)); soil.push(green);
       const i0 = Math.floor(Math.min(a.x, b.x, c.x) / cell), i1 = Math.floor(Math.max(a.x, b.x, c.x) / cell);
       const j0 = Math.floor(Math.min(a.z, b.z, c.z) / cell), j1 = Math.floor(Math.max(a.z, b.z, c.z) / cell);
       if ((i1 - i0 + 1) * (j1 - j0 + 1) > 4096) { wide.push(t); continue; }   // the terrain and the meadow: asked every time
@@ -103,20 +108,22 @@ export function groundSurfaces(scene, { top = 1.2, minArea = 0.01, cell = 8 } = 
     const d1 = (x - bx) * (az - bz) - (ax - bx) * (z - bz), d2 = (x - cx) * (bz - cz) - (bx - cx) * (z - cz), d3 = (x - ax) * (cz - az) - (cx - ax) * (z - az);
     return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
   };
-  const at = (x, z, max = Infinity) => {
-    let y = null;
-    const look = t => { const h = T[t + 6]; if (h <= max && (y === null || h > y) && inside(t, x, z)) y = h; };
+  const highest = (x, z, max) => {
+    let y = null, found = -1;
+    const look = t => { const h = T[t + 6]; if (h <= max && (y === null || h > y) && inside(t, x, z)) { y = h; found = t; } };
     for (const t of wide) look(t);
     const list = cells.get(Math.floor(x / cell) * 65536 + Math.floor(z / cell));
     if (list) for (const t of list) look(t);
-    return y;
+    return found;
   };
+  const at = (x, z, max = Infinity) => { const t = highest(x, z, max); return t < 0 ? null : T[t + 6]; };
+  const grass = (x, z, max = Infinity) => { const t = highest(x, z, max); return t < 0 || !!soil[t / 7]; };   // where blades grow: meadow, lawn, bare terrain
   const over = (x0, z0, x1, z1) => {
     const found = new Set(wide);
     for (let i = Math.floor(x0 / cell); i <= Math.floor(x1 / cell); i++) for (let j = Math.floor(z0 / cell); j <= Math.floor(z1 / cell); j++) { const list = cells.get(i * 65536 + j); if (list) for (const t of list) found.add(t); }
-    return [...found].sort((p, q) => p - q).map(t => ({ t, h: T[t + 6], open: !!see[t / 7], xz: [T[t], T[t + 1], T[t + 2], T[t + 3], T[t + 4], T[t + 5]] }));
+    return [...found].sort((p, q) => p - q).map(t => ({ t, h: T[t + 6], open: !!see[t / 7], pale: paint[t / 7], xz: [T[t], T[t + 1], T[t + 2], T[t + 3], T[t + 4], T[t + 5]] }));
   };
-  return { at, over, count: T.length / 7 };
+  return { at, over, grass, count: T.length / 7 };
 }
 
 // ---------- flat polygons ----------
@@ -154,6 +161,31 @@ export function polygonWithout(p, convex) {
     p = clipHalf(p, a, b, c);
   }
   return pieces;
+}
+
+// Convex pieces that share a whole edge and make one convex piece between them, put together: a slab is two triangles, and
+// a shade across it need not be. Points left in the middle of a straight side go. `parts` counterclockwise.
+/** @param {number[][]} parts @returns {number[][]} */
+export function joinPolygons(parts, eps = 1e-4) {
+  const same = (p, i, q, j) => Math.abs(p[i] - q[j]) < eps && Math.abs(p[i + 1] - q[j + 1]) < eps;
+  const joined = (p, q) => {
+    for (let i = 0, n = p.length; i < n; i += 2) for (let j = 0, m = q.length; j < m; j += 2) {
+      if (!same(p, i, q, (j + 2) % m) || !same(p, (i + 2) % n, q, j)) continue;
+      const all = []; for (let k = 2; k <= n; k += 2) all.push(p[(i + k) % n], p[(i + k + 1) % n]);   // p from the edge's far end round to its near one
+      for (let k = 4; k < m; k += 2) all.push(q[(j + k) % m], q[(j + k + 1) % m]);                     // then q's other corners
+      const out = [];
+      for (let k = 0, c = all.length; k < c; k += 2) {
+        const a = (k + c - 2) % c, b = (k + 2) % c, ux = all[k] - all[a], uv = all[k + 1] - all[a + 1], wx = all[b] - all[k], wv = all[b + 1] - all[k + 1], turn = ux * wv - uv * wx, size = Math.hypot(ux, uv) * Math.hypot(wx, wv);
+        if (turn < -1e-6 * size - 1e-9) return null;                                                   // a corner that turns in: not convex
+        if (turn > 1e-6 * size + 1e-9) out.push(all[k], all[k + 1]);
+      }
+      return out.length >= 6 ? out : null;
+    }
+    return null;
+  };
+  const list = parts.slice();
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const one = joined(list[i], list[j]); if (one) { list[i] = one; list.splice(j, 1); j = i; } }
+  return list;
 }
 
 // ---------- the light ----------
@@ -231,23 +263,26 @@ float gVehicle() {
   return max(body, cabin);
 }
 // along a foot. vAt: meters along the wall from its middle, meters out from it; vDims: half the wall's length, how far
-// the shade reaches, a round foot's radius
+// the shade reaches, a round foot's radius, half the depth of a box taken whole
 float gFoot() {
-  float d = length(vec2(max(abs(vAt.x) - vDims.x, 0.0), vDims.z > 0.0 ? vAt.y : max(vAt.y, 0.0))) - vDims.z;
+  float d = length(vec2(max(abs(vAt.x) - vDims.x, 0.0), vDims.z > 0.0 ? vAt.y : max(vDims.w > 0.0 ? abs(vAt.y) - vDims.w : vAt.y, 0.0))) - vDims.z;
   float t = clamp(1.0 - max(d, 0.0) / vDims.y, 0.0, 1.0);
   return 0.66 * t * sqrt(t) + 0.34 * (1.0 - smoothstep(0.0, 0.1 + 0.14 * vDims.y, d));
 }
-// x: what a cast shadow takes here, y: what the shade under or beside a body takes
-vec2 gShade() {
+// x: what a cast shadow takes here, y: what the shade under or beside a body takes, z: the shade that goes on under a
+// thing's foot, for the grass blades in front of it alone. It is kept apart: seen through the thing, it laid a hard-edged
+// dark patch wherever another piece's shade stood in front of it.
+vec3 gShade() {
   float k = vShape.x, a = (k < 0.5 ? gContact() : k < 1.5 ? gPerson() : k < 2.5 ? gPole() : k < 3.5 ? gVehicle() : gFoot()) * vShape.y * vNear;
-  return k < 0.5 || k > 3.5 ? vec2(0.0, a) : vec2(a, 0.0);
+  return k < 0.5 ? vec3(0.0, a, 0.0) : k > 3.5 ? (vShape.z > 0.5 ? vec3(0.0, 0.0, a) : vec3(0.0, a, 0.0)) : vec3(a, 0.0, 0.0);
 }`;
 const FRAGMENT_PARS = /* glsl */`${SHAPES}
 uniform vec3 uSunShare; uniform vec3 uContact; uniform sampler2D uMask; uniform vec3 uMaskPx; uniform float uOver;`;
 const FRAGMENT_MAIN = /* glsl */`
   if (vShape.x > 3.5 && vShape.z > 0.5 && uOver < 0.5) discard;   // the part under a thing's foot: for the blades in front of it
   // from the pieces' own picture where there is one (uMaskPx.z), else this piece alone
-  vec2 gA = (uMaskPx.z > 0.5 ? texture2D(uMask, gl_FragCoord.xy * uMaskPx.xy).rg : gShade()) * opacity;
+  vec3 gB = (uMaskPx.z > 0.5 ? texture2D(uMask, gl_FragCoord.xy * uMaskPx.xy).rgb : gShade()) * opacity;
+  vec2 gA = vec2(gB.x, uOver > 0.5 ? max(gB.y, gB.z) : gB.y);
   // a cast shadow takes the sun's share, and only where the sun still reaches; the shade under a body takes the sky's too
   gl_FragColor = vec4((1.0 - gA.x * getShadowMask() * (1.0 - uSunShare)) * (1.0 - gA.y * (1.0 - uContact)), 1.0);`;
 const SHADOW_LINE = 'gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );';
@@ -273,16 +308,16 @@ function groundingMaterial(uniforms = { uFade: { value: new THREE.Vector2(...GRO
     if (!patched) return;
     Object.assign(shader.uniforms, uniforms, own); shader.vertexShader = patched.vertexShader; shader.fragmentShader = patched.fragmentShader;
   };
-  mat.customProgramCacheKey = () => 'campus-grounding-v2';
+  mat.customProgramCacheKey = () => 'campus-grounding-v3';
   return mat;
 }
 
-// The pieces' own picture: red is the cast shadows, green the shade, each the darkest of what lies on that spot.
+// The pieces' own picture: red is the cast shadows, green the shade, blue the shade under a foot, each the darkest of what lies on that spot.
 function shadeMaskMaterial(uniforms) {
   const mat = new THREE.ShaderMaterial({ uniforms: { uFade: uniforms.uFade }, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false,
     blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
     vertexShader: `${VERTEX_PARS}\nvoid main() {\n  vec3 transformed = position;\n  gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);${VERTEX_MAIN}\n}`,
-    fragmentShader: `${SHAPES}\nvoid main() { gl_FragColor = vec4(gShade(), 0.0, 1.0); }` });
+    fragmentShader: `${SHAPES}\nvoid main() { gl_FragColor = vec4(gShade(), 1.0); }` });
   mat.name = 'Ground shade, put together';
   return mat;
 }
@@ -339,28 +374,33 @@ class Pieces {
     return this.lay(x, z, dir, [-half, s0, half, s0, half, s1, -half, s1], surfaces, max, lift, shape, dims);
   }
   // Any flat convex shape, the same way. `shapeAt`: its corners (u, v), counterclockwise, u across `dir` and v along it.
-  // `turned`: the piece's own axes are v and u (a vehicle's: along it first).
-  lay(x, z, dir, shapeAt, surfaces, max, lift, shape, dims, turned = false) {
+  // `turned`: the piece's own axes are v and u (a vehicle's: along it first). `dims` may be a function of the surface.
+  // What lies under a surface higher than `max` is cut away too, unless `under`: the shade goes on beneath a thing's foot.
+  lay(x, z, dir, shapeAt, surfaces, max, lift, shape, dims, turned = false, under = false) {
     const xs = [], zs = [];
     for (let i = 0; i < shapeAt.length; i += 2) { const u = shapeAt[i], v = shapeAt[i + 1]; xs.push(x + dir[0] * v - dir[1] * u); zs.push(z + dir[1] * v + dir[0] * u); }
-    const under = surfaces.over(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)).filter(s => s.h <= max).map(s => {
+    const all = surfaces.over(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)).filter(s => s.h <= max || !under).map(s => {
       // into the shape's own frame: u across, v along. A face that looks up comes out counterclockwise there.
       const p = []; for (let i = 0; i < 6; i += 2) { const dx = s.xz[i] - x, dz = s.xz[i + 1] - z; p.push(dz * dir[0] - dx * dir[1], dx * dir[0] + dz * dir[1]); }
       const q = s.xz; return { ...s, x0: Math.min(q[0], q[2], q[4]), x1: Math.max(q[0], q[2], q[4]), z0: Math.min(q[1], q[3], q[5]), z1: Math.max(q[1], q[3], q[5]), poly: polyArea(p) < 0 ? [p[4], p[5], p[2], p[3], p[0], p[1]] : p };
     });
-    const first = this.count;
-    for (const s of under) {
+    const first = this.count, level = new Map();      // the pieces, by the surface they lie on: its height and its paint
+    for (const s of all) {
+      if (s.h > max) continue;
       let parts = [clipConvex(s.poly, shapeAt)];
       if (polyArea(parts[0]) <= SLIVER) continue;
-      for (const o of under) {
+      for (const o of all) {
         if (o.x1 <= s.x0 || o.x0 >= s.x1 || o.z1 <= s.z0 || o.z0 >= s.z1) continue;
         if (o === s || !(o.h > s.h + 1e-3 || (Math.abs(o.h - s.h) <= 1e-3 && o.t < s.t))) continue;
         parts = parts.flatMap(p => polygonWithout(p, o.poly));
         if (!parts.length) break;
       }
-      for (const p of parts) {
-        const n = this.count;
-        for (let i = 0; i < p.length; i += 2) this.vertex(x + dir[0] * p[i + 1] - dir[1] * p[i], s.h + lift, z + dir[1] * p[i + 1] + dir[0] * p[i], turned ? p[i + 1] : p[i], turned ? p[i] : p[i + 1], shape, dims);
+      const k = `${Math.round(s.h * 2000)},${s.pale}`; if (parts.length) { if (!level.has(k)) level.set(k, { s, parts: [] }); level.get(k).parts.push(...parts); }
+    }
+    for (const { s, parts } of level.values()) {
+      for (const p of joinPolygons(parts)) {
+        const n = this.count, own = typeof dims === 'function' ? dims(s) : dims;
+        for (let i = 0; i < p.length; i += 2) this.vertex(x + dir[0] * p[i + 1] - dir[1] * p[i], s.h + lift, z + dir[1] * p[i + 1] + dir[0] * p[i], turned ? p[i + 1] : p[i], turned ? p[i] : p[i + 1], shape, own);
         for (let k = 1; k + 1 < p.length / 2; k++) this.index.push(n, n + k, n + k + 1);   // counterclockwise in (u, v) is face up in the world
       }
     }
@@ -464,12 +504,14 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
     if (renderer?.shadowMap) renderer.shadowMap.needsUpdate = true;   // a map that is kept (lower tiers) is drawn once more
   };
   let mask = null;
+  // the picture is not in the scene's graph, so it goes when the shade's own material does (stage.js disposeScene)
+  material.addEventListener('dispose', () => { if (!mask) return; mask.map.dispose(); mask.mesh.material.dispose(); mask = null; shared.uMask.value = null; shared.uMaskPx.value.z = 0; });
   const _size = new THREE.Vector2(), _clear = new THREE.Color();
   function putTogether(renderer, camera, target) {
     if (target) _size.set(target.width, target.height); else renderer.getDrawingBufferSize(_size);
     const w = Math.max(1, Math.round(_size.x * G.mask)), h = Math.max(1, Math.round(_size.y * G.mask));
     if (!mask) {
-      const map = new THREE.WebGLRenderTarget(w, h, { format: THREE.RGFormat, type: THREE.UnsignedByteType, depthBuffer: false, stencilBuffer: false });
+      const map = new THREE.WebGLRenderTarget(w, h, { format: THREE.RGBAFormat, type: THREE.UnsignedByteType, depthBuffer: false, stencilBuffer: false });
       mask = { map, scene: new THREE.Scene(), mesh: new THREE.Mesh(mesh.geometry, shadeMaskMaterial(shared)) };
       mask.mesh.frustumCulled = false; mask.scene.add(mask.mesh);
       map.texture.name = 'Ground shade, put together';
@@ -551,11 +593,17 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
     // foot hangs a few centimeters over the ground shows that ground too: there the shade goes on for every pixel.
     // The ground is read just outside the wall: a post sunk a few centimeters into the paving stands on the paving.
     const y = max - G.foot.step, level = ground.at(mid[0] + n[0] * .1, mid[1] + n[1] * .1, max) ?? y, gap = y - level > .03;
-    if (over || gap) { const t = Math.min(G.foot.tucked, half * .9); P.lay(mid[0], mid[1], n, [-half + s0 * t, -t, half - s1 * t, -t, half, 0, -half, 0], ground, Math.max(y, level) + .06, G.lift, [KIND.foot, peak, gap ? 0 : 1, 0], dims); }
+    // (a foot sunk below the ground beside it is not seen at all: no shade under it)
+    const sunk = (ground.at(mid[0] + n[0] * .1, mid[1] + n[1] * .1) ?? 0) > max, grows = over && !sunk && [0, -1, 1].some(k => ground.grass(mid[0] + n[0] * .3 - n[1] * k * half * .9, mid[1] + n[1] * .3 + n[0] * k * half * .9, max));   // no blade stands on paving
+    if (grows || (gap && !sunk)) { const t = Math.min(G.foot.tucked, half * .9); P.lay(mid[0], mid[1], n, [-half + s0 * t, -t, half - s1 * t, -t, half, 0, -half, 0], ground, Math.max(y, level) + .06, G.lift, [KIND.foot, peak, gap ? 0 : 1, 0], dims, false, true); }
     footCount++;
   }
   function footRound(P, x, z, r, { reach: w, peak }, max) {
     const h = r + w; P.lay(x, z, [1, 0], [-h, -h, h, -h, h, h, -h, h], ground, max, G.lift, [KIND.foot, peak, 0, 0], [0, w, r, 0]); footCount++;
+  }
+  // a plain box, all round in one piece, from the four runs of its outline: a few triangles where the runs took twenty
+  function footBox(P, x, z, dir, w, d, { reach: far, peak }, max) {
+    const u = w / 2 + far, v = d / 2 + far; P.lay(x, z, dir, [-u, -v, u, -v, u, v, -u, v], ground, max, G.lift, [KIND.foot, peak, 0, 0], [w / 2, far, 0, d / 2]); footCount++;
   }
   function* findFeet() {
     const F = G.foot, moving = new Set([...people, ...vehicles]), list = [];
@@ -564,6 +612,7 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
       if (o.userData.treeLevel ? mobile || !o.castShadow : !o.castShadow || o.userData.blenderAsset?.startsWith('SITE_')) return;
       for (let q = o; q; q = q.parent) if (!q.visible) return;
       if (![].concat(o.material).some(m => m?.isMeshStandardMaterial)) return;
+      if ([].concat(o.material).some(m => m?.userData.campusGround || m?.userData.campusPaving)) return;   // a lawn or a mound is ground: its rim lies under the meadow, and shaded it drew a straight dark line across open grass
       list.push(o);
     });
     const box = new THREE.Box3(), M = new THREE.Matrix4(), trees = new Set();
@@ -593,8 +642,15 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
         for (const { p, h, w, d } of here) if (p.round) { const [x, z] = at((p.rect[0] + p.rect[2]) / 2, (p.rect[1] + p.rect[3]) / 2); footRound(feet, x, z, (w + d) / 4 * U.sx, footOf(h * U.sy, w * U.sx, d * U.sx), max(p.min[1])); }
         // things at one height share an outline; each run is as wide as the tallest thing it borders asks for
         const groups = new Map(); for (const s of square) { const k = Math.round(s.p.min[1] * 4); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
-        for (const group of groups.values()) for (const r of footOutline(group.map(({ p, h, w, d }) => ({ x0: p.rect[0], z0: p.rect[1], x1: p.rect[2], z1: p.rect[3], h: Math.min(h * U.sy, F.slim * Math.sqrt(Math.max(w, .05) * Math.max(d, .05)) * U.sx) }))))
-          footRun(feet, at(r.ax, r.az), at(r.bx, r.bz), way(r.nx, r.nz), r.e0, r.e1, footOf(r.h, 99, 99), max(group[0].p.min[1]));
+        for (const group of groups.values()) {
+          const runs = footOutline(group.map(({ p, h, w, d }) => ({ x0: p.rect[0], z0: p.rect[1], x1: p.rect[2], z1: p.rect[3], h: Math.min(h * U.sy, F.slim * Math.sqrt(Math.max(w, .05) * Math.max(d, .05)) * U.sx) })));
+          // four runs are a box. Not a big one (its piece runs under all of it), nor a slab so low that the shade would climb onto it
+          if (runs.length === 4 && runs.every(q => Math.abs(q.h - runs[0].h) < .01) && (o.isInstancedMesh || group.every(({ p }) => (p.max[1] - p.min[1]) * U.sy > F.step))) {
+            const x0 = Math.min(...runs.map(q => q.ax)), x1 = Math.max(...runs.map(q => q.bx)), z0 = Math.min(...runs.map(q => q.az)), z1 = Math.max(...runs.map(q => q.bz)), w = (x1 - x0) * U.sx, d = (z1 - z0) * U.sz;
+            if (Math.max(w, d) < F.box) { const [x, z] = at((x0 + x1) / 2, (z0 + z1) / 2); footBox(feet, x, z, way(0, 1), w, d, footOf(runs[0].h, 99, 99), max(group[0].p.min[1])); continue; }
+          }
+          for (const r of runs) footRun(feet, at(r.ax, r.az), at(r.bx, r.bz), way(r.nx, r.nz), r.e0, r.e1, footOf(r.h, 99, 99), max(group[0].p.min[1]));
+        }
       };
       if (!o.isInstancedMesh) { put(o.matrixWorld); yield; continue; }
       for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); put(M.premultiply(o.matrixWorld)); if (i % 4 === 3) yield; }

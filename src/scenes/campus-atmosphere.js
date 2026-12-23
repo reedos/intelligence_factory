@@ -24,8 +24,11 @@ export const LIGHT_POOLS = {
   gain: [3.6, 3.5, 3.1],     // times the pool picture's own warm colour and strength: about 3 times the light at the
                              // middle of a pool, red more than blue
   cool: [15, 40],            // camera heights (m): the cooler tint below the first, the pools as they were from the second up
-  gainCool: [3.7, 3.6, 3.5],      // the same light, a third less amber: what the gain is below cool[0]
-  strip: { across: 15, past: 6, ground: 0.32, share: 0.7 },   // a strip's pool: its width, how far it runs past each end, its height (m), its strength beside a lamp's
+  gainCool: [6.9, 7.1, 8.0],      // below cool[0]: a third less amber, and stronger, for the glow that is not there any more (with the
+                             // gain left at 3.7 the pools were half as bright as they had been, and hardly showed on asphalt)
+  pale: 0.12,                // a surface this light (road paint 0.67, a kerb 0.26) takes this much less of it: white stall lines
+                             // under a strip went past what the bloom starts at, a pixel here and there, and showed as sparks
+  strip: { across: 15, past: 6, ground: 0.32, share: 0.4 },   // a strip's pool: its width, how far it runs past each end, its height (m), its strength beside a lamp's
 };
 const smooth = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // the lawns' and mounds' faces that look up, as built: [ax, ay, az, bx, by, bz, cx, cy, cz] each
@@ -100,15 +103,16 @@ export function campusLightPools(scene, fixtures, { mobile = false, strips = [],
   // A generator, a pool at a time: campus-grounding.js runs it with its own ground and piece writer, a little a frame.
   function* lay(ground, Pieces) {
     const onGround = (name, holdIn) => {
-      const m = lighting(); Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 0, stencilFuncMask: BLADES, stencilWriteMask: 0 });
+      const m = lighting(); Object.assign(m, { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 0, stencilFuncMask: BLADES, stencilWriteMask: 0 });
       const piece = new THREE.Mesh(new THREE.BufferGeometry(), m); piece.name = name; piece.userData.printed = true; piece.visible = false; holdIn.add(piece); return piece;
     };
     const finish = (piece, W) => {
       const uv = []; for (let i = 0; i < W.count; i++) uv.push(W.at[i * 2] * W.shape[i * 4] + W.shape[i * 4 + 1], W.at[i * 2 + 1] * W.shape[i * 4 + 2] + W.shape[i * 4 + 3]);
-      const g = piece.geometry; g.setAttribute('position', new THREE.Float32BufferAttribute(W.position, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(W.index);
+      const g = piece.geometry, tone = []; for (let i = 0; i < W.count; i++) { const k = W.dims[i * 4]; tone.push(k, k, k); }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(W.position, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(tone, 3)); g.setIndex(W.index);
     };
-    const LIFT = 0.004, TOP = 0.47, none = [0, 0, 0, 0], lawns = lawnFaces(scene); yield;
-    const put = (W, x, z, dir, poly, map) => { W.lay(x, z, dir, poly, ground, TOP, LIFT, map, none); W.laySlopes(x, z, dir, poly, lawns, LIFT, map, none); };
+    const LIFT = 0.004, TOP = 0.47, all = [1, 0, 0, 0], share = s => [P.pale / (P.pale + s.pale), 0, 0, 0], lawns = lawnFaces(scene); yield;
+    const put = (W, x, z, dir, poly, map) => { W.lay(x, z, dir, poly, ground, TOP, LIFT, map, share); W.laySlopes(x, z, dir, poly, lawns, LIFT, map, all); };
     const L = new Pieces(), B = new Pieces();
     for (const { p, spill = 28 } of fixtures) { const h = spill / 2; put(L, p[0], p[2], [1, 0], [-h, -h, h, -h, h, h, -h, h], [1 / spill, .5, 1 / spill, .5]); yield; }
     if (bars) for (const { a, run } of strips) {
