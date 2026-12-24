@@ -1600,6 +1600,7 @@ function buildHall({ quality, model }) {
   // below the light rails so no diffuser sits in the line of sight (the back-row unit faced the wall).
   const cduHero = cduMx.find(c => c.z === rowZs.at(-1));
   const cduSpot = { pos: [cduHero.x, 2.75, cduHero.z], view: { pos: [cduHero.x - 3.4, 3.1, cduHero.z + 4.6], target: [cduHero.x + .2, 1.35, cduHero.z] } };
+  const eastX = Math.min(rowX1 + 2.6, 22.5);              // the middle of the fan wall's aisle (the DGX H100 rows leave it 1 m wide)
   // The racks: from the floor of the last cold aisle at standing eye height, looking along row 6's fronts past the
   // pinned rack. Until 12/23/2026 the view stood 3.5 m up and 7 m out, and the stage lifted it to 5.2 m to see the pin
   // over the hung trays, so it looked down on the roofs. From here the line to the pin runs between the cabinet roofs
@@ -1658,8 +1659,8 @@ function buildHall({ quality, model }) {
     // the second cold aisle round the leaf racks into the third; and from the front corner in under the roof steel,
     // between two pairs of water mains
     walkways: [
-      ...[[3.0, 9.0], [5.2, 15.5]].map(([y, z]) => [[-9.8, y, -13], [-9.8, y, -6], [-9.8, y, 1], [-9.8, y, 6], [-5, y, z], [1, y, z], [7, y, z], [13, y, z], [rowX1 + 2.6, y, 6], [rowX1 + 2.6, y, 0], [rowX1 + 2.6, y, -6], [rowX1 + 2.6, y, -13]]),
-      [[1, 3.35, -6.72], [5, 3.1, -6.75], [10, 2.95, -7.02], [13, 2.9, -7.08], [16, 2.75, -6.8], [rowX1 + 2.6, 2.6, -5], [rowX1 + 2.6, 2.5, -1.5], [rowX1 + 1.4, 2.1, .2]],   // above its aim all the way, since the orbit cannot look up, and beside the sign
+      ...[[3.0, 9.0], [5.2, 15.5]].map(([y, z]) => [[-9.8, y, -13], [-9.8, y, -6], [-9.8, y, 1], [-9.8, y, 6], [-5, y, z], [1, y, z], [7, y, z], [13, y, z], [eastX, y, 6], [eastX, y, 0], [eastX, y, -6], [eastX, y, -13]]),
+      [[1, 3.35, -6.72], [5, 3.1, -6.75], [10, 2.95, -7.02], [13, 2.9, -7.08], [16, 2.75, -6.8], [eastX, 2.6, -5], [eastX, 2.5, -1.5], [leafX + .95, 2.1, .2]],   // above its aim all the way, since the orbit cannot look up, and beside the sign
       [[-6, 4.6, 13], [0, 5.6, 11], [1.3, 5.9, 6], [1.4, 6, 1], [1.6, 6.2, -3]],
       [[-8, 8, 12], [-3, 9.4, 8], [1, 9.4, 1], [2, 8.6, -4]],
     ].map(line => line.map(p => new THREE.Vector3(...p))),
