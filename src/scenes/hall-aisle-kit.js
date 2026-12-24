@@ -197,7 +197,7 @@ export function addAisleKit(ctx) {
   }
   // the yellow and the blue step back for the layer a visitor in the aisle has picked (hall-step-back.js): last, over
   // the aisle's look, so the whole of it steps back
-  if (ctx.quiet) for (const n of ['Yellow fiber duct', 'Yellow fiber duct outlet', 'Management blue', 'Optical fiber jacket']) stepBack(M[n], ctx.quiet);
+  if (ctx.quiet) for (const n of ['Yellow fiber duct', 'Yellow fiber duct outlet', 'Management blue']) stepBack(M[n], ctx.quiet);
   const put = (group, name, matrices, options) => { if (matrices.length) group.add(instances(name, matrices, M, { steps, ...options })); };
   const rods = [], lampRods = [], bars = [], hungAt = [], ductAt = [], aisleTag = a => `aisle:${a.n}`, rowTag = r => `row:${r}`, hungTag = r => `hung:${r}`, ductTag = r => `duct:${r}`;
 
@@ -302,6 +302,8 @@ export function addAisleKit(ctx) {
   }
   if (!phone) addNear();
   stepAside();
+  // for what others hang on a row's duct (hall-rack-fibers.js): it steps aside with it
+  if (duct.outlet.length) ctx.ductSteps = (r, mesh, i, home) => steps.add([rowTag(r), ductTag(r)], mesh, i, home, true);
 
   // ---------- near views only ----------
   function addNear() {
@@ -380,7 +382,8 @@ export function addAisleKit(ctx) {
   //    cutaway does; from the floor nothing changes. From 5 m, for the views that look in past the end of a run, where
   //    its cords turn down: the front row's first coolant unit, and the containment, which had them across a sixth of it.
   // 4. A row's fiber duct, for a camera that hovers beside it from 0.7 to 2.5 m over it: the rack uplinks' view, which looks
-  //    along the row's roofs at the risers over them and had the duct across its lower third. Its brackets go with it.
+  //    along the row's roofs at the risers over them and had the duct across its lower third. Its brackets go with it, and
+  //    so do the strands that rise into its outlets (hall-rack-fibers.js, by `ctx.ductSteps`): they ended in the air.
   // 5. The aisle signs, for a camera that has risen past them: they are for a reader on the floor. The containment's view
   //    stands over them and had one cut by the page's Zoom out button.
   // 6. All of `near` as the camera rises the last half meter to the height where hall.js stops drawing it (view.nearTop).

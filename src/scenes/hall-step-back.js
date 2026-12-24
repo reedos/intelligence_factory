@@ -6,7 +6,6 @@
 //
 // `share` is one number for all of it, 0 at home and 1 stepped back (hall.js sets it each frame from the layer and the
 // camera's height). A material takes it with stepBack(material, share), which adds two lines to three's own shader.
-import * as THREE from 'three';
 
 export const STEP_BACK = Object.freeze({ gray: 0.42, dark: 0.45 });   // of its color, and of its light, at a full step
 export const stepShare = () => ({ value: 0 });

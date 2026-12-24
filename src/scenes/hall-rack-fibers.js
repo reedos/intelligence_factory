@@ -61,7 +61,8 @@ export function preloadRackFibers(options) {
     const side = gltf.scene.getObjectByName(`${set.toUpperCase()}_far`); let far = null;
     if (side?.isMesh) { far = side.geometry.clone().applyMatrix4(side.matrixWorld); far.userData.blender = { asset: FILES[set], part: side.name }; }
     const riser = gltf.scene.getObjectByName(`${set.toUpperCase()}_loom`); let loom = null;
-    if (riser?.isMesh) { loom = riser.geometry.clone().applyMatrix4(riser.matrixWorld); loom.userData.blender = { asset: FILES[set], part: riser.name }; }
+    // its own origin at its top, in the outlet's mouth: stepping aside, it draws back into the duct
+    if (riser?.isMesh) { loom = riser.geometry.clone().applyMatrix4(riser.matrixWorld).translate(0, -FIBER_DRESS.loom.y[2], 0); loom.userData.blender = { asset: FILES[set], part: riser.name }; }
     sets[set] = { variants, order: variants[0].order || '', card, far, loom };
   }).catch(() => { delete pending[set]; });
 }
@@ -166,10 +167,11 @@ export function addRackFibers(ctx) {
       group.add(sides);
     }
   }
-  // the strands behind each rack's riser, up into the duct's outlet: hall.js stands the riser at the world's +x edge
-  if (set.loom) {
+  // the strands behind each rack's riser, up into the duct's outlet: hall.js stands the riser at the world's +x edge. They
+  // end in the duct, so they come and go with it, and a hall whose kit did not load has none
+  if (set.loom && ctx.ductSteps) {
     const R = RACK_FRONT.riser, up = dressing(viewPassOnly(new THREE.InstancedMesh(set.loom, material, racks.length)));
-    racks.forEach((k, i) => up.setMatrixAt(i, place(k).multiply(new THREE.Matrix4().makeTranslation((k.f > 0 ? 1 : -1) * R.railX, 0, R.topZ))));
+    racks.forEach((k, i) => { const home = place(k).multiply(new THREE.Matrix4().makeTranslation((k.f > 0 ? 1 : -1) * R.railX, FIBER_DRESS.loom.y[2], R.topZ)); up.setMatrixAt(i, home); ctx.ductSteps(ctx.rowZs.indexOf(k.z), up, i, home); });
     up.castShadow = false; up.receiveShadow = true; up.name = 'Blender rack riser looms'; up.userData.blenderAsset = set.loom.userData.blender.part;
     group.add(up);
   }

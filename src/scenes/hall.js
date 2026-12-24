@@ -207,8 +207,6 @@ function buildHall({ quality, model }) {
     dataFlows: model.accel.id === 'h100' ? { pulse: 1, dash: [1, 1.1, 0.6], halo: [0.8, 1.1, 0.8], over: 0.05, at: 20 }
       : { pulse: 0.7, dash: [1, 1.1, 0.43], halo: [0.6, 1.1, 0.5], over: 0.05, at: 6 },
     heatFlows: { pulse: 1, dash: [1, 1.6, 0.9], halo: [1.5, 1.6, 1], over: 0.13, at: 14 },
-    // a phone's lines are a pixel or two wide from the overview and the pale tiles took a third of their contrast: in the
-    // data and the heat layer the tiles go dark there (hall-floor.js tone)
     heatBack: 0.5, heatFloor: 0.35,      // the heat layer's cooled air runs over the floor: the floor stays darker under it
     racks: 0.85, reach: [1.2, 2.6],      // the racks' own part view keeps this much of the pulses: they are what it is about
     glowAbove: 1.25 };                   // and from above the glow is stronger: the floor it lies on is a lighter gray than the slab it was tuned on
@@ -251,7 +249,7 @@ function buildHall({ quality, model }) {
   const patchTerm = MAT.darkSteel.clone(); patchTerm.name = 'Fiber patch termination';   // a fiber passes through its connector
   const fiberJacket = new THREE.MeshStandardMaterial({ color: FIBER_JACKET, roughness: 0.5, metalness: 0.1 }); fiberJacket.name = 'Optical fiber jacket'; look.tint(fiberJacket, { color: AISLE_TONE.jacket }); look.tint(guideRing, { color: AISLE_TONE.ring });   // the flows ride inside it (tools/flow-audit.mjs conduit)
   // the rack uplinks' own copy: at eye level each stood before its rack's 3 mm strands as a 12 mm pipe with an elbow
-  const riserJacket = look.slim(look.tint(fiberJacket.clone(), { color: AISLE_TONE.jacket }), quality.mobile ? 0 : .0032, 2.3);   // a phone draws no strands: its riser stays as it is
+  const riserJacket = quality.mobile ? fiberJacket : look.slim(look.tint(fiberJacket.clone(), { color: AISLE_TONE.jacket }), .0032, 2.3);   // a phone draws no strands: its riser stays as it is, in one length and one draw
   const networkPorts = new Map(), fiberRoutes = [];
   let tanTabs = new Set();                             // multimode modules (hall-breakout.js) carry their own tan pull tab
   const portLedItems = [];                              // link LEDs on the switch ports (the racks keep ledItems)
@@ -377,7 +375,7 @@ function buildHall({ quality, model }) {
     const pts=managedRoute(points,.075);
     // open sleeves end to end, capped at the route's two ends (site-blender-construction.js pipeRoute). A rack's uplink is
     // in two lengths, cut where it rises past its patch termination: the one before its rack's front has its own jacket
-    const up=kind==='rack-to-leaf'?pts.findIndex((p,i)=>i>0&&pts[i-1][1]<2.5&&p[1]>=2.5):-1;
+    const up=kind==='rack-to-leaf'&&riserJacket!==fiberJacket?pts.findIndex((p,i)=>i>0&&pts[i-1][1]<2.5&&p[1]>=2.5):-1;
     if(up>0){
       const a=pts[up-1],b=pts[up],t=(2.5-a[1])/(b[1]-a[1]),cut=a.map((v,i)=>v+(b[i]-v)*t);
       N.pipeRoute([...pts.slice(0,up),cut],radius,riserJacket,{capEnd:false});N.pipeRoute([cut,...pts.slice(up)],radius,fiberJacket,{capStart:false});
@@ -1795,6 +1793,8 @@ function buildHall({ quality, model }) {
       quiet.value = picked ? k : 0;
       back?.(cooled[0].group.visible ? ease(k, EYE.heatBack) : 0);
       floor.eye(heat ? k * EYE.heatFloor : k);
+      // a phone's lines are a pixel or two wide from the overview and the pale tiles took a third of their contrast: in the
+      // data and the heat layer the tiles go dark there (hall-floor.js tone)
       if (quality.mobile) floor.tone(picked ? 1 - k : 0);
       if (k === was && racks === wasRacks) return;
       was = k; wasRacks = racks;

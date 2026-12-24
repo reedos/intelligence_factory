@@ -43,6 +43,7 @@ describe('the cold aisles\' dressing in the hall', () => {
     expect(said.filter(s => /aisle|fiber|floor|opens without|drawn plain/i.test(s))).toEqual([]);
     for (const part of ['AISLE_LAMP', 'DUCT_RACK_A', 'DUCT_RACK_B', 'BASKET', 'BASKET_TRAPEZE', 'BASKET_BUNDLES', 'BASKET_DROP_A', 'BASKET_DROP_B', 'AISLE_CART', 'AISLE_LADDER']) expect(named(desktop, `Blender hall aisle ${part}`), part).toBeDefined();
     expect(named(desktop, 'Fibers dressed on the rack fronts')).toBeDefined();
+    for (const n of ['Rack fibers, far racks (image)', 'Blender far-rack fiber sides', 'Blender rack riser looms']) expect(named(desktop, n), n).toBeDefined();
     expect(named(desktop, 'Hall aisle lamp hangers')).toBeDefined();
   });
   it('adds no light, and nothing the site cannot trace to a file or a generator', () => {
@@ -78,6 +79,13 @@ describe('the cold aisles\' dressing in the hall', () => {
       }
     }
     expect(ends).toBeGreaterThanOrEqual(rowZs.length * 2);
+  });
+  it('takes the strands that rise into the duct of a row away with the duct, for the view that looks over it', () => {
+    const looms = named(desktop, 'Blender rack riser looms'), outlets = named(desktop, 'Blender hall aisle DUCT_OUTLET').children[0], m = new THREE.Matrix4(), size = new THREE.Vector3();
+    const away = (mesh: any) => { let n = 0; for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, m); if (size.setFromMatrixScale(m).y < .01) n++; } return n; };
+    look(desktop, inAisle, along); expect(away(looms)).toBe(0); expect(looms.count).toBe(outlets.count);
+    look(desktop, [-1.2, 3.4, -7], [4.5, 3.2, -4.9]); expect(away(outlets)).toBeGreaterThan(0); expect(away(looms)).toBe(away(outlets));
+    look(desktop, inAisle, along); expect(away(looms)).toBe(0);
   });
   it('changes nothing in a pass that draws the scene with one material', () => {
     look(desktop, inAisle, along); const was = state(desktop);

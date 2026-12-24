@@ -159,7 +159,7 @@ transformed -= normalize( objectNormal ) * ${f(by)} * uAisleEye * ( 1.0 - smooth
     /** A hung piece's own shade: `low` of its color at y0 of the part (its own meters), all of it from y1 up. `under`: how
      *  much of its own glow its underside keeps from the edge at z0 (`back`) to the one the aisle's lamps reach, z1 (`front`). */
     grade(material, { y0, y1, low, under }) {
-      const plain = material.onBeforeCompile;
+      const plain = material.onBeforeCompile, key = material.customProgramCacheKey;
       material.onBeforeCompile = (shader, renderer) => {
         plain?.call(material, shader, renderer);
         const v = shader.vertexShader.replace('#include <common>', `#include <common>
@@ -179,7 +179,7 @@ totalEmissiveRadiance *= mix( 1.0, mix( ${f(under.back)}, ${f(under.front)}, pow
         if (!v.includes('vGradeY = ') || !p.includes('smoothstep( ' + f(y0))) return;
         shader.uniforms.uAisleEye = eye; shader.vertexShader = v; shader.fragmentShader = p;
       };
-      material.customProgramCacheKey = () => `hall-aisle-grade-${y0}-${y1}-${low}-${under ? Object.values(under).join('_') : ''}`;
+      material.customProgramCacheKey = () => `${key.call(material)}|hall-aisle-grade-${y0}-${y1}-${low}-${under ? Object.values(under).join('_') : ''}`;
       return material;
     },
     rackFront(material, options) {
