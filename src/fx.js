@@ -154,16 +154,20 @@ export function movers(build, paths, { speed = 5, perPath = 1, first = 0 } = {})
   });
   const g = new THREE.Group(), meshes = [];
   for (const [mat, geo] of geos) { const m = new THREE.InstancedMesh(geo, mat, list.length); m.castShadow = true; m.receiveShadow = true; m.userData.flowAuditIgnore = 'moving'; meshes.push(m); g.add(m); }   // traffic passes over a buried route; it is not one (tools/flow-audit.mjs)
+  // Where they are now, for three.js to tell whether one is in the picture. It works that out for itself only once, from
+  // where they start: a person who had walked on was left out of the picture while standing in it (12/24/2026).
+  const box = new THREE.Box3(), size = meshes.map(m => { m.geometry.computeBoundingSphere(); m.boundingSphere = new THREE.Sphere(); const q = m.geometry.boundingSphere; return q.center.length() + q.radius; });
   const o = new THREE.Object3D(), p = new THREE.Vector3();
   const update = t => {
+    box.makeEmpty();
     list.forEach((mv, i) => {
       let d = ((t * speed / mv.L + mv.off) % 1) * mv.L;
       const s = mv.segs.find(q => d <= q.l0 + q.len) || mv.segs[mv.segs.length - 1];
-      p.lerpVectors(s.a, s.b, (d - s.l0) / s.len);
+      p.lerpVectors(s.a, s.b, (d - s.l0) / s.len); box.expandByPoint(p);
       o.position.copy(p); o.rotation.set(0, Math.atan2(-(s.b.z - s.a.z), s.b.x - s.a.x), 0); o.updateMatrix();
       meshes.forEach(m => m.setMatrixAt(i, o.matrix));
     });
-    meshes.forEach(m => { m.instanceMatrix.needsUpdate = true; });
+    meshes.forEach((m, i) => { m.instanceMatrix.needsUpdate = true; box.getBoundingSphere(m.boundingSphere); m.boundingSphere.radius += size[i]; });
   };
   update(0);
   return { group: g, update };
