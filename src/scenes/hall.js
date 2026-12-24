@@ -201,7 +201,10 @@ function buildHall({ quality, model }) {
     // they have their full width `at` meters away), solid but not so bright that the bloom takes them, and the dressing
     // steps back for them (hall-step-back.js)
     flows: { pulse: 0.8, dash: [0.7, 0.8, 1], halo: [0.4, 0.8, 1] },
-    dataFlows: { pulse: 0.7, dash: [1, 1.1, 0.43], halo: [0.6, 1.1, 0.5], over: 0.05, at: 6 },
+    // The DGX H100's fiber runs behind the racks, so an aisle has only the drops at its far end and what shows over the
+    // roofs: nothing closes up there, and they keep their width to the end of the row
+    dataFlows: model.accel.id === 'h100' ? { pulse: 1, dash: [1, 1.1, 0.6], halo: [0.8, 1.1, 0.8], over: 0.05, at: 20 }
+      : { pulse: 0.7, dash: [1, 1.1, 0.43], halo: [0.6, 1.1, 0.5], over: 0.05, at: 6 },
     heatFlows: { pulse: 1, dash: [1, 1.6, 0.9], halo: [1.5, 1.6, 1], over: 0.13, at: 14 },
     // a phone's lines are a pixel or two wide from the overview and the pale tiles took a third of their contrast: in the
     // data and the heat layer the tiles go dark there (hall-floor.js tone)
