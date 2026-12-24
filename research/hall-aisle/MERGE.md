@@ -222,3 +222,58 @@ Hall textures: 254.6 MB on desktop GB300, as merged. 137.5 MB on the phone, down
 - The opening floor still shows faint mirrored smudges.
 - In the fan wall view one lamp hangs past the end of its row.
 - The DGX H100 front's gold mesh is unchanged.
+
+# Round 2 (12/23/2026)
+
+Two branches took up the last judge's list, one for faults and layers (`vf/h2-fix`, notes in `ROUND2-FIX.md`) and one for
+the look at eye level (`vf/h2-look`, notes in `ROUND2-LOOK.md`). Both are merged here (`5d280d6`, `6819172`). The first
+merged cleanly. The second met it in `hall.js`, `hall-aisle-kit.js` and `hall-rack-fibers.js`.
+
+**What the merge settled**
+
+- **Order on one material.** The aisle's own look goes on first, and the layer's step back (`hall-step-back.js`) over it.
+  The other way round, the look would have wiped it out on the fibers. On the duct and the blue bundles it would have hidden it from
+  three's program cache, where two materials could then swap looks. `grade()` now adds to a material's key, so either order works there.
+- **Strands cut off in the air.** The uplinks view takes a row's duct away, and the new strands that rise into the duct
+  stayed, ending above each rack. They now step aside with their row's duct (`ctx.ductSteps`), and are not drawn when
+  the kit did not load.
+- **Phones.** The split rack uplink, a desktop detail, cost a phone one draw and changed nothing there. It is not made on a phone.
+- Two leftovers removed: an unused import, and a material in the step-back list that is never drawn.
+- New tests: both changes on one material in either order, the strands going and coming with the duct, and the far
+  racks' sides and strands being in the files.
+
+**Checks on the merged code**
+
+| Check | Result |
+|---|---|
+| `npm run typecheck`, `npx vitest run` | Clean. 84 files, 2,010 tests pass. |
+| `flows.mjs`, the hall | 9,705 flows, 15 scenarios, 0 defects, no page errors. |
+| `coplanar.mjs`, the hall | GB300, GB200, Vera Rubin 2 overlap groups, DGX H100 8. Unchanged. |
+| Loads: 4 generations x 3 layers, desktop and phone; GB300 with reduced motion | No page or console error, nothing unconverted, 8 lights (4 area lights). |
+| Opening view against the judged hall, one capture each | Desktop within 0.6% on all four generations and three layers. Phone power layer within 0.9%. Phone data and heat layers 8 to 12% darker, on purpose: the tiles go dark under the lines. |
+| `flights.mjs`, `views.mjs`, frame times, the phone's first step into an aisle | Not run on the merged code. |
+
+| Power layer | Draw calls, before the upgrade to now | Triangles a frame |
+|---|---|---|
+| Desktop GB300, opening | 984 to 819 | 12,572,305 to 8,943,549 |
+| Desktop GB300, in the aisle | 635 to 666 | 11,670,632 to 8,644,400 |
+| Desktop DGX H100, opening | 788 to 725 | 10,036,397 to 7,847,737 |
+| Desktop DGX H100, in the aisle | 568 to 582 | 9,128,517 to 7,257,229 |
+| Phone GB300, opening | 342 to 309 | 3,221,579 to 2,522,001 |
+| Phone GB300, in the aisle | 201 to 208 | 2,913,640 to 2,215,142 |
+| Phone DGX H100, opening | 275 to 274 | 2,785,919 to 2,202,853 |
+| Phone DGX H100, in the aisle | 178 to 181 | 2,483,988 to 1,902,122 |
+
+Hall textures are unchanged (254.6 MB on desktop GB300, 137.5 MB on the phone).
+
+**Closed from the lists above:** the lamp past the end of its row, the aisle sign under the Zoom out button, the DGX H100's
+gold mesh, the evenly lit cabinets, and the racks that all looked alike.
+
+**To know, and still open**
+
+- The fibers' own cap went from 200,000 to 350,000 triangles, and the tests' limits with it (12,000 to 15,600 for one rack's
+  strands, 28 to 360 for a far rack). The hall as a whole is far inside its budget, but the plan's share for the fibers is passed.
+- In the data and heat layers the stepped-back fibers read as tan rather than yellow: the warmer yellow and the graying
+  add up. The big bundles beside the leaf racks do not step back and stay bright yellow in the heat layer.
+- The side racks are darker than Unreal's, Vera Rubin shows too little yellow, and fewer status lights show than in Unreal.
+- The rest of what each branch left open is in its own notes.
