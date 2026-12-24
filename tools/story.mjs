@@ -24,9 +24,6 @@ await p.addStyleTag({ content: `
 await p.evaluate(async ([sc, mode]) => { await ifx.show({ scene: +sc, mode, part: null }, { scroll: false }); ifx.settle(); ifx.forceTier(0, { hold: true }); }, [scene, mode]);
 // the hall's floating row names ("replica 1" and so on) are words over the scene too
 if (scene === '2') await p.evaluate(() => { let n = 0; for (const b of Object.values(ifx.built)) (b?.group || b?.root || b?.scene || b)?.traverse?.(o => { if (o.isSprite && o.material.map?.isCanvasTexture) { o.visible = false; n++; } }); return n; }).then(n => console.log(`${n} floating labels hidden`));
-// With one hall, the feeder under the spine road (campus.js `trunk`) runs on past the battery yard's tie to where the later
-// halls would join, and ends on bare road. The part up to the tie stays; the rest goes under the ground for the picture.
-if (scene === '1') await p.evaluate(() => { let n = 0; for (const f of ifx.built[1].flows || []) { const e = f.path?.getPoint?.(1); if (e && Math.abs(e.x + 40) < 1 && Math.abs(e.z + 62) < 1) { f.warp = v => { if (v.x > -339 && v.z > -64) v.y = -60; }; f.rewarp(); n++; } } return n; }).then(n => console.log(`${n} feeder cut at the battery yard's tie`));
 await p.waitForTimeout(4000);
 mkdirSync('shots', { recursive: true }); mkdirSync(out, { recursive: true });
 for (const [i, cam] of cams.entries()) {

@@ -146,6 +146,15 @@ describe('campus: substation at the line, short feeders, diverse fiber, plant be
       });
     }
   });
+  it('the spine-road trunk ends where another feeder meets it, never on bare road', () => {
+    // one hall (10 and 100 MW), then two drawn halls, then two and a field of later ones
+    for (const scenario of [{ meterMW: 10 }, {}, { cooling: 'liquid', meterMW: 300 }, { meterMW: 1000 }, { meterMW: 5000 }]) {
+      const routes = campus.build(opts(scenario)).flows.filter((f: any) => f.cls === 'mv').map((f: any) => [f.path.getPoint(0), ...f.path.curves.map((c: any) => c.getPoint(1))]);
+      const ending = routes.map((r: any, i: number) => ({ i, p: r.at(-1) })).filter(({ p }: any) => Math.abs(p.z + 62) < 1e-6);
+      expect(ending.length).toBeGreaterThan(0);
+      for (const { i, p } of ending) expect(routes.some((r: any, j: number) => j !== i && r.some((q: any) => q.distanceTo(p) < 1e-6)), `${JSON.stringify(scenario)}: x ${p.x}`).toBe(true);
+    }
+  });
   it('two fiber entrances on opposite sides of the halls, at least 20 m apart, each route straight through its hut', () => {
     const b = campus.build(opts()), C = b.scene.userData.campusFiber;
     const [a, c] = C.vaults;

@@ -53,11 +53,14 @@ sets of changes to `src/app/stage.js` stand together.
 Reed said yes to the live site on 12/24/2026, campus and hall together, and it deploys with this commit. Vite went to 8.3.8 the
 same morning (Dependabot alert 5); on that build: type check, 2,207 tests, the production build walked in a browser (four chips,
 ten levels, three layers, three phone views, five pages: 128 states, no error) and nine flow scenarios with no defect. The five Unreal
-clips on the page still show the older halls and campus.
+clips on reedos.dev showed the older halls and campus until that afternoon.
 
 The story page's campus and hall pictures (`public/story/campus-power`, `hall-data`) were still from October. Taken again on
 12/24/2026 from this build with `tools/story.mjs` (new), 1880 pixels wide as WebP: campus from 468,200,515 to -34,58,-86, hall
-from 28,14.5,31.5 to -2,4,2, the hall's floating row names hidden. With one hall, the campus's spine-road
-feeder (`trunk` in campus.js) runs on past the battery yard's tie and ends on bare road; the picture leaves out that last part,
-and the 3D campus still has it. The other two pictures there (`die-heat`, `tray-tokens`) are
-also from October and show the older package and tray. Not live until Reed says so.
+from 28,14.5,31.5 to -2,4,2, the hall's floating row names hidden. Live since the same afternoon, at Reed's word.
+
+The same day, also at Reed's word: the other two pictures there, which showed the older package and tray, were taken again the
+same way (`die-heat`, level 5 heat, from 11.25,9.6,13.75 to 0,2.1,0; `tray-tokens`, level 4 data, from 6.61,6.5,9.21 to
+0.06,-0.3,0.91), far enough back that the desktop page's crop, the middle two thirds, keeps the subject. And with one hall the
+campus's spine-road feeder (`trunk` in campus.js) stops at the battery yard's tie; it used to run on under the road and end where
+no hall is. A design rule holds it now. The Unreal build has the same change (its `Tools/flows/trim_spine_feeder.py`).

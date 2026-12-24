@@ -311,11 +311,14 @@ export function build({ quality, model }) {
   // side's (2N, 10/31/2026 audit row C10) leave the same e-houses on their own duct banks to the rows on the far faces:
   // north of hall A, and south of hall B round the west side of the battery yard.
   const fA = hallA.z1 + usub.band, fB = hallB.z0 - usub.band, fAB = hallA.z0 - usub.band, fBB = hallB.z1 + usub.band;
-  const trunk = [[-374, uY, -151], [-340, uY, -151], [-340, uY, -62], [-40, uY, -62]];
+  const laterHalls = nHalls > 1 || extra > 0;
+  const trunk = [[-374, uY, -151], [-340, uY, -151], [-340, uY, -62], ...(laterHalls ? [[-40, uY, -62]] : [])];
   const feederA = [[-374, uY, -151], [-340, uY, -151], [-340, uY, fA], [hallX1 - 5, uY, fA]];
   flows.push(flow(feederA, 'mv', { count: 52, speed: 60, size: 1.05, trailR: 0.38 }));
-  // the spine-road trunk also carries the battery yard's tie and the expansion halls' feed
-  flows.push(flow(trunk, 'mv', { count: 40, speed: 60, size: 0.9, trailR: 0.35 }));
+  // the spine-road trunk also carries the battery yard's tie, which joins it at x -340, and the expansion halls' feed.
+  // With one hall it stops at the tie: it used to run on under the road and end where no hall is (12/24/2026). Same
+  // spacing between pulses either way.
+  flows.push(flow(trunk, 'mv', { count: laterHalls ? 40 : 12, speed: 60, size: 0.9, trailR: 0.35 }));
   if (nHalls > 1) flows.push(flow([[-40, uY, -62], [-40, uY, fB], [hallX1 - 5, uY, fB]], 'mv', { count: 30, speed: 55, size: 1.2, trailR: 0.4 }));
   const feederAB = [[-374, uY, -170], [-346, uY, -170], [-346, uY, fAB], [hallX1 - 5, uY, fAB]];
   const feederBB = [[-374, uY, -130], [-350, uY, -130], [-350, uY, fBB], [hallX1 - 5, uY, fBB]];
