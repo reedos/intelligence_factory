@@ -232,9 +232,9 @@ function buildHall({ quality, model }) {
   const dropCable = MAT.black.clone(); dropCable.name = 'Rack drop cable';
   const guideRing = moduleMetal.clone(); guideRing.name = 'Fiber guide ring'; guideRing.roughness = GLARE.ring;   // satin: at 0.28 one flared white in the close view of a front
   const patchTerm = MAT.darkSteel.clone(); patchTerm.name = 'Fiber patch termination';   // a fiber passes through its connector
-  const fiberJacket = new THREE.MeshStandardMaterial({ color: FIBER_JACKET, roughness: 0.5, metalness: 0.1 }); fiberJacket.name = 'Optical fiber jacket'; look.tint(fiberJacket, { color: AISLE_TONE.jacket }); look.tint(guideRing, { color: AISLE_TONE.ring });
+  const fiberJacket = new THREE.MeshStandardMaterial({ color: FIBER_JACKET, roughness: 0.5, metalness: 0.1 }); fiberJacket.name = 'Optical fiber jacket'; look.tint(fiberJacket, { color: AISLE_TONE.jacket }); look.tint(guideRing, { color: AISLE_TONE.ring });   // the flows ride inside it (tools/flow-audit.mjs conduit)
   // the rack uplinks' own copy: at eye level each stood before its rack's 3 mm strands as a 12 mm pipe with an elbow
-  const riserJacket = look.slim(look.tint(fiberJacket.clone(), { color: AISLE_TONE.jacket }), quality.mobile ? 0 : .0032, 2.3);   // a phone draws no strands: its riser stays as it is   // the flows ride inside it (tools/flow-audit.mjs conduit)
+  const riserJacket = look.slim(look.tint(fiberJacket.clone(), { color: AISLE_TONE.jacket }), quality.mobile ? 0 : .0032, 2.3);   // a phone draws no strands: its riser stays as it is
   const networkPorts = new Map(), fiberRoutes = [];
   let tanTabs = new Set();                             // multimode modules (hall-breakout.js) carry their own tan pull tab
   const portLedItems = [];                              // link LEDs on the switch ports (the racks keep ledItems)
@@ -358,7 +358,13 @@ function buildHall({ quality, model }) {
   // drops rise beside the face, then pass over the raceway rim before landing.
   function fiberPath(points,kind,{count=6,size=.035,particles=true,radius=.006,audit}={}) {
     const pts=managedRoute(points,.075);
-    N.pipeRoute(pts,radius,kind==='rack-to-leaf'?riserJacket:fiberJacket);   // open sleeves end to end, capped at the route's two ends (site-blender-construction.js pipeRoute)
+    // open sleeves end to end, capped at the route's two ends (site-blender-construction.js pipeRoute). A rack's uplink is
+    // in two lengths, cut where it rises past its patch termination: the one before its rack's front has its own jacket
+    const up=kind==='rack-to-leaf'?pts.findIndex((p,i)=>i>0&&pts[i-1][1]<2.5&&p[1]>=2.5):-1;
+    if(up>0){
+      const a=pts[up-1],b=pts[up],t=(2.5-a[1])/(b[1]-a[1]),cut=a.map((v,i)=>v+(b[i]-v)*t);
+      N.pipeRoute([...pts.slice(0,up),cut],radius,riserJacket,{capEnd:false});N.pipeRoute([cut,...pts.slice(up)],radius,fiberJacket,{capStart:false});
+    }else N.pipeRoute(pts,radius,fiberJacket);
     const rackLink=kind==='rack-to-leaf';
     const f=flow(pts,'eth',{count:particles?count:0,speed:rackLink?2.4:1.6,size,k:1.4,trail:false,...(audit?{audit}:{})});
     f.group.userData.fiberRoute=kind;
