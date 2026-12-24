@@ -196,7 +196,7 @@ function buildHall({ quality, model }) {
   const viewWatch = [], viewState = { p: null, inside: false, fine: !quality.mobile, eye: 0, nearTop: 5.9 };
   // the overlays' shares at eye level (set at the end of build): full effect below `full` meters of camera height, none
   // from `none` up, and none within `edge` meters of the walls' line, so walking in does not step
-  const EYE = { full: 2.3, none: 3.1, edge: 1.5, floorGlow: 1.05,
+  const EYE = { full: 2.3, none: 3.1, edge: 1.5, floorGlow: 0.92,
     // each layer's pulses and lines: [opacity, width, brightness]. The data and the heat layer are the ones a visitor picks:
     // their lines are drawn over what they run inside (`over` meters nearer the camera: a fiber's jacket, a 140 mm pipe;
     // they have their full width `at` meters away), solid but not so bright that the bloom takes them, and the dressing
@@ -207,7 +207,7 @@ function buildHall({ quality, model }) {
     dataFlows: model.accel.id === 'h100' ? { pulse: 0.6, dash: [1, 1.5, 0.5], halo: [6, 1.5, 0.8], over: 0.05, at: 24 }
       : { pulse: 0.7, dash: [1, 1.1, 0.43], halo: [6, 1.1, 0.5], over: 0.05, at: 6 },
     heatFlows: { pulse: 1, ...(model.accel.id === 'h100' ? { dash: [1, 1.6, 1.3], halo: [1.5, 1.6, 1.4] } : { dash: [1, 1.9, 2.4], halo: [1.5, 1.9, 2.6] }), over: 0.13, at: 14 },   // the water's lines are half as bright from the overview
-    heatBack: 0.5, heatFloor: 0.35,      // the heat layer's cooled air runs over the floor: the floor stays darker under it
+    heatBack: 0,                         // the heat layer's cooled air needs no backing near by: the floor is dark there
     racks: 0.85, reach: [1.2, 2.6],      // the racks' own part view keeps this much of the pulses: they are what it is about
     glowAbove: 1.25 };                   // and from above the glow is stronger: the floor it lies on is a lighter gray than the slab it was tuned on
   const X0 = -35, X1 = 25, Z0 = -18, Z1 = 18, WALL_H = 7.5, PART = -12;
@@ -1306,7 +1306,7 @@ function buildHall({ quality, model }) {
   // air's line is brighter: the opening view had lost a third of the blue on the lighter floor (12/24/2026).
   for (const f of heatFlows) {
     if (f.group.userData.cooledAirReturn) { f.ribbonIntensity = quality.mobile ? 1.3 : 1.6; f.ribbonAlpha = 1.5; }
-    else if (f.heat?.source === 'hall-water') { f.filmLift = () => 0.13; f.ribbonIntensity = quality.mobile ? 0.75 : 0.5; }
+    else if (f.heat?.source === 'hall-water') { f.filmLift = () => 0.13; f.ribbonIntensity = !quality.mobile ? 0.5 : air ? 0.72 : 0.92; }
   }
   // A separate panel port exits through the sleeve into the cross-hall duct.
   const crossPatch=[odfItems[6].x+.12,2.17,14.52];
@@ -1527,7 +1527,7 @@ function buildHall({ quality, model }) {
   // floor showed as colored smears; the hardware stays.
   if (quality.reflections) {
     const mirror = floorMirror(X1 - X0 - 1, Z1 - Z0 - 1, { x: (X0 + X1) / 2, y: 0.155, z: 0, res: 0.4, strength: 0.16, blur: 0.56, tint: '#9aaaba' });
-    try { tileMirror(mirror, { part: PART, without: () => [built.flowRibbons?.root, built.powerGlow?.mesh, ...par.children.filter(o => o.isSprite), ...[flows, dataFlows, heatFlows].flat().map(f => f.group)] }); }
+    try { tileMirror(mirror, { part: PART, state: floor.state, without: () => [built.flowRibbons?.root, built.powerGlow?.mesh, ...par.children.filter(o => o.isSprite), ...[flows, dataFlows, heatFlows].flat().map(f => f.group)] }); }
     catch (e) { console.error('The hall floor mirrors evenly, without its tiles:', e); }
     scene.add(mirror);
   }
@@ -1537,6 +1537,15 @@ function buildHall({ quality, model }) {
   // front, one checking the cables over a cabinet. ry is the way they face, turned from +z.
   const standing = [['HALL_TABLET2', -27, blocks[1].front + .7, 0.3], ['HALL_TABLET', -29.5, blocks[6].front + .7, 2.4], ['HALL_RACK', rowX0 + 6, -5.6, 0.4], ['HALL_RACK2', rowX0 + 14, -0.6, 2.6], ['HALL_LOOK', rowX0 + 3.5, 8.85, -0.1]];
   standing.forEach(([who, x, z, ry]) => { if (hasPeople('hall')) scene.add(peopleInstances(who, [mtx(x, FLOOR, z, ry - Math.PI / 2)])); else person(N, x, z, ry, FLOOR, null); });
+  {
+    // their shade on the floor, and that of the cart (hall-aisle-kit.js) and of the two who walk
+    const tech = standing.find(p => p[0] === 'HALL_RACK'), cart = quality.mobile ? [] : [[tech[1] + 1.25, -6.4 + Math.sign(tech[2] + 6.4) * .85, .55, .36]];
+    const under = floor.stand([...walking.map(() => [0, 0, .4, .3]), ...standing.map(([, x, z]) => [x, z, .5, .42]), ...cart]), mx = new THREE.Matrix4();
+    viewWatch.push(v => {
+      under.show(quality.mobile ? 1 : v.eye);
+      walking.forEach((w, i) => { const m = w.group.children.find(o => o.isInstancedMesh); m.getMatrixAt(0, mx); under.places[i].x = mx.elements[12]; under.places[i].y = mx.elements[14]; });
+    });
+  }
 
   // ---------- the cold aisles' dressing (12/22/2026, after the Unreal build's aisle) ----------
   // Three groups. `far` is drawn from every view: what reads from the overview (the yellow duct, the lamps' glow). `near`
@@ -1816,7 +1825,7 @@ function buildHall({ quality, model }) {
       const heat = !!heatFlows[0]?.group.visible, picked = heat || !!dataFlows[0]?.group.visible;
       quiet.value = picked ? k : 0;
       back?.(cooled[0].group.visible ? ease(k, EYE.heatBack) : 0);
-      floor.eye(heat ? k * EYE.heatFloor : k);
+      floor.eye(k);
       // a phone's lines are a pixel or two wide from the overview and the pale tiles took a third of their contrast: in the
       // data and the heat layer the tiles go dark there (hall-floor.js tone)
       if (quality.mobile) floor.tone(picked ? 1 - k : 0);

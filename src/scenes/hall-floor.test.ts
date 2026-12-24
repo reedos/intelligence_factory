@@ -82,6 +82,10 @@ describe('the hall floor\'s shader (hall-floor.js)', () => {
     const f = hallFloor({ rect: [-35, -18, 25, 18], part: -12 }), U = f.state.uniforms;
     f.light({ fitting: AISLE_KIT.fitting, lampXs: fittingXs(-7.2, 17.0), aisles, floorY: 0.15, blockers: [], feet: [], pods: [] });
     expect(U.uHfEye.value).toBe(0); f.eye(.5); expect(U.uHfEye.value).toBe(.5);
+    // to a visitor in an aisle the floor is a honed tile: it takes none of the lights that came through the slots between
+    // cabinets as scratches and dashes, and the soft shade under the people stands in for the shadow those cast
+    expect(U.uHfNear.value).toBe(.5); expect(FLOOR.near.direct).toBe(0); expect(FLOOR.near.rough).toBeGreaterThan(0);
+    const under = f.stand([[1, 2, .5, .25]]); expect(U.uHfFoot.value[0].toArray()).toEqual([1, 2, 2, 4]); expect(U.uHfFeet.value).toBe(0); under.show(1); expect(U.uHfFeet.value).toBe(1);
     const back = f.routes({ zs: [aisles[1].z], y: .6, x0: -7, x1: 20 }); expect(U.uHfRoute.value.x).toBe(0); expect(U.uHfAisle.value.map((v: any) => v.w)).toEqual([0, 1, 0, 0]);
     back(1); expect(U.uHfRoute.value.x).toBe(FLOOR.route.dark); back(0); expect(U.uHfRoute.value.x).toBe(0);
   });

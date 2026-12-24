@@ -51,15 +51,24 @@ export const FLOOR = Object.freeze({
   shadeM: [0.12, 0.45, 1.5],    // the dark edge at the foot, the third the aisle between two rows as a whole
   pod: 0.3,                     // a contained hot aisle: this much less of the room's light
   shadeDirect: 0.45, shadeSpec: 0.7,   // how much of the shade the lights with a direction, and the reflections, take
-  eye: [1.5, 1.34, 1.22],       // the tiles to a camera at eye level: lighter and without the blue the hall's sky light and
-                                // the lamps give them (the Unreal aisle's floor is a neutral gray of about 125 of 255). From
-                                // the overview the floor keeps its tone, which the layers' overlays need.
+  eye: [0.82, 0.77, 0.74],      // the tiles to a camera at eye level: darker, and without the blue the hall's sky light and
+                                // the lamps give them. The Unreal aisle's floor is a neutral gray of 84 to 91 of 255 down
+                                // its middle; at 1.5 this one stood at 126. From the overview the floor keeps its tone.
+  near: { rough: 0.16, direct: 0.0, pool: 1.35, mirror: 0.4, blur: 2.5, grain: 0.05 },   // and near by it is a honed tile, not
+                                // a polished one: rougher by this much, its mirror picture weaker and softer, a fine
+                                // grain in its tone. The lights with a direction reached an aisle's floor only through
+                                // the slots between cabinets and the baskets' wires: bright scratches and dashes. To a
+                                // visitor in an aisle the floor takes this share of them, and the lamps' pools a little more.
   night: [0.22, 0.29, 0.36],    // tone(): what is left of the tiles' red, green and blue. The slab the hall had until
                                 // 12/22/2026, dark and a little blue, on which every line stood out.
-  route: { width: 0.38, dark: 0.68 },   // the backing behind a layer's lines over the floor (routes() below): how far it
-                                // reaches either side of the line, and how much of the floor's light it takes at the line
+  foot: { dark: 0.62, touch: 0.5 },    // the soft shade under who and what stands on the floor (stand() below): how much of its
+                                // light it takes in the middle, and again close in
+  route: { width: 0.38, dark: 0.68, from: [9, 26] },   // the backing behind a layer's lines over the floor (routes() below): how far it
+                                // reaches either side of the line, and how much of the floor's light it takes at the line;
+                                // from the first distance to the camera on, whole at the second (nearer it was a smudge)
 });
 
+const FEET = 10;                 // as many things as can stand on the floor with a shade of their own
 const f = v => Number(v).toFixed(4);
 const lin = hex => { const c = new THREE.Color(hex); return [c.r, c.g, c.b].map(f).join(', '); };
 
@@ -161,6 +170,8 @@ vec2 hfCover(vec2 d, vec2 a, float w, vec2 s) {
 float hfFill(float d, float s, float w) { return clamp((min(d + s, w) - max(d - s, -w)) / (2.0 * s), 0.0, 1.0); }
 // the same share with a soft edge: a bell of the window's width in place of the window (the strip much narrower than it)
 float hfBell(float d, float s, float w) { float g = 0.6 * s; return min(1.0, 0.7979 * w / g) * exp(-0.5 * d * d / (g * g)); }`;
+const NOISE = `
+float hfNoise(vec2 p) { vec2 i = floor(p), u = fract(p); u = u * u * (3.0 - 2.0 * u); return mix(mix(hfHash(i), hfHash(i + vec2(1.0, 0.0)), u.x), mix(hfHash(i + vec2(0.0, 1.0)), hfHash(i + vec2(1.0)), u.x), u.y); }`;
 // one tile's values, shared by the floor and its mirror: P is the world position's xz, hall whether it is the data hall
 const tileBody = o => `
     vec2 hfQ = hfP / ${f(o.tile)}; vec2 hfCell = floor(hfQ);
@@ -186,7 +197,7 @@ export function patchFloorShader(shader, s) {
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>
 varying vec3 vHfPos; varying float vHfUp;
-uniform sampler2D uHfMap; uniform vec4 uHfRect; uniform vec4 uHfAisle[${n}]; uniform vec4 uHfLamp; uniform vec3 uHfPool; uniform vec3 uHfGlow; uniform float uHfEye; uniform vec3 uHfTone; uniform vec4 uHfRoute;${HELPERS}`)
+uniform sampler2D uHfMap; uniform vec4 uHfRect; uniform vec4 uHfAisle[${n}]; uniform vec4 uHfLamp; uniform vec3 uHfPool; uniform vec3 uHfGlow; uniform float uHfEye; uniform float uHfNear; uniform vec3 uHfTone; uniform vec4 uHfRoute; uniform vec4 uHfFoot[${FEET}]; uniform float uHfFeet;${HELPERS}${NOISE}`)
     // the two rails' light is in the map, with the cabinets' shade: the floor takes the rear fixtures' only
     .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
 #if NUM_RECT_AREA_LIGHTS > 0
@@ -202,9 +213,13 @@ void hfRectArea( const in RectAreaLight rectAreaLight, const in vec3 geometryPos
     float hfTop = step(0.5, vHfUp);
     float hfHall = hfTop * step(${f(s.part)}, vHfPos.x);
     vec2 hfP = vHfPos.xz;${tileBody(o)}
-    diffuseColor.rgb = mix(vec3(${lin(o.plain.color)}), diffuseColor.rgb * (1.0 + (hfHash(hfCell) - 0.5) * 2.0 * ${f(o.tone)} * hfSeen) * mix(1.0, ${f(o.jointTone)}, hfJoint), hfHall);`)
+    diffuseColor.rgb = mix(vec3(${lin(o.plain.color)}), diffuseColor.rgb * (1.0 + (hfHash(hfCell) - 0.5) * 2.0 * ${f(o.tone)} * hfSeen) * mix(1.0, ${f(o.jointTone)}, hfJoint), hfHall);
+    if (uHfNear > 0.0) {                                    // the grain: 6 mm and 22 mm, gone where a pixel is wider than it
+      float hfFine = max(hfPx.x, hfPx.y);
+      diffuseColor.rgb *= 1.0 + uHfNear * hfHall * ${f(o.near.grain)} * ((hfHash(floor(hfP / 0.006)) - 0.5) * 2.0 * clamp(1.5 - hfFine / 0.006, 0.0, 1.0) + (hfNoise(hfP / 0.022) - 0.5) * 2.0 * clamp(1.5 - hfFine / 0.022, 0.0, 1.0));
+    }`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-    roughnessFactor = mix(${f(o.plain.roughness)}, clamp(roughnessFactor + (hfHash(hfCell + 17.3) - 0.5) * 2.0 * ${f(o.sheen)} * hfSeen + hfJoint * 0.5, 0.04, 1.0), hfHall);`)
+    roughnessFactor = mix(${f(o.plain.roughness)}, clamp(roughnessFactor + (hfHash(hfCell + 17.3) - 0.5) * 2.0 * ${f(o.sheen)} * hfSeen + uHfNear * ${f(o.near.rough)} + hfJoint * 0.5, 0.04, 1.0), hfHall);`)
     .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
     metalnessFactor = mix(${f(o.plain.metalness)}, metalnessFactor, hfHall);`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -217,7 +232,9 @@ void hfRectArea( const in RectAreaLight rectAreaLight, const in vec3 geometryPos
       reflectedLight.directDiffuse *= mix(1.0, hfOpen, ${f(o.shadeDirect)});
       reflectedLight.indirectSpecular *= mix(1.0, hfOpen, ${f(o.shadeSpec)});
       reflectedLight.directSpecular *= mix(1.0, hfOpen, ${f(o.shadeSpec)});
-      reflectedLight.directDiffuse += uHfPool * (hfMap.r * hfTop) * BRDF_Lambert(material.diffuseContribution);
+      reflectedLight.directDiffuse *= mix(1.0, ${f(o.near.direct)}, uHfNear * hfHall);
+      reflectedLight.directSpecular *= mix(1.0, ${f(o.near.direct)}, uHfNear * hfHall);
+      reflectedLight.directDiffuse += uHfPool * (hfMap.r * hfTop * mix(1.0, ${f(o.near.pool)}, uHfNear * hfHall)) * BRDF_Lambert(material.diffuseContribution);
       // the lamps' image: the line of sight mirrored in the tile, followed up to the lamps' height
       vec3 hfV = normalize(cameraPosition - vHfPos);
       vec3 hfN = normalize(vec3(hfTilt.x, 1.0, hfTilt.y));
@@ -248,6 +265,14 @@ void hfRectArea( const in RectAreaLight rectAreaLight, const in vec3 geometryPos
     // last, on the lit floor as a whole: its tone at eye level, and the backing behind the lines a layer draws over it
     .replace('#include <opaque_fragment>', `
     outgoingLight *= mix(vec3(1.0), vec3(${o.eye.map(f).join(', ')}), uHfEye * hfHall) * mix(vec3(1.0), uHfTone, hfHall);
+    if (uHfFeet > 0.0 && vHfUp > 0.5) {
+      float hfShade = 1.0;
+      for (int i = 0; i < ${FEET}; i++) {
+        vec2 hfF = (vHfPos.xz - uHfFoot[i].xy) * uHfFoot[i].zw; float hfF2 = dot(hfF, hfF);
+        if (hfF2 < 9.0) hfShade *= (1.0 - ${f(o.foot.dark)} * exp(-hfF2)) * (1.0 - ${f(o.foot.touch)} * exp(-5.0 * hfF2));
+      }
+      outgoingLight *= mix(1.0, hfShade, uHfFeet);
+    }
     if (uHfRoute.x > 0.0) {
       // where the line of sight to this point of the floor crosses the lines' height: the backing lies behind the line
       // as the camera sees it, from wherever it looks
@@ -255,13 +280,13 @@ void hfRectArea( const in RectAreaLight rectAreaLight, const in vec3 geometryPos
       vec2 hfAt = vHfPos.xz + hfTo.xz * ((uHfRoute.y - vHfPos.y) / max(hfTo.y, 0.1));
       float hfBack = 0.0;
       for (int a = 0; a < ${n}; a++) hfBack = max(hfBack, uHfAisle[a].w * exp(-pow((hfAt.y - uHfAisle[a].x) / ${f(o.route.width)}, 2.0)));
-      hfBack *= smoothstep(uHfRoute.z - 0.6, uHfRoute.z, hfAt.x) * (1.0 - smoothstep(uHfRoute.w, uHfRoute.w + 0.6, hfAt.x));
+      hfBack *= smoothstep(uHfRoute.z - 0.6, uHfRoute.z, hfAt.x) * (1.0 - smoothstep(uHfRoute.w, uHfRoute.w + 0.6, hfAt.x)) * smoothstep(${f(o.route.from[0])}, ${f(o.route.from[1])}, length(hfTo));
       outgoingLight *= 1.0 - uHfRoute.x * hfBack * hfHall;
     }
     #include <opaque_fragment>`);
   const V = shader.vertexShader, G = shader.fragmentShader;
   if (!V.includes('vHfPos = (modelMatrix') || !G.includes('uniform sampler2D uHfMap') || !G.includes('#define RE_Direct_RectArea hfRectArea')
-    || !G.includes('float hfTop = step') || !G.includes('* hfSeen + hfJoint * 0.5') || !G.includes('metalnessFactor = mix(')
+    || !G.includes('float hfTop = step') || !G.includes('+ hfJoint * 0.5') || !G.includes('metalnessFactor = mix(')
     || !G.includes('vec3(hfTilt.x, 0.0, hfTilt.y)') || !G.includes('vec4 hfMap = texture2D') || !G.includes('uHfEye * hfHall')) throw new Error('hall floor: shader hooks moved');
   return shader;
 }
@@ -276,7 +301,8 @@ export function hallFloor({ rect, part, mobile = false, finish = FLOOR } = {}) {
       uHfMap: { value: blank }, uHfRect: { value: new THREE.Vector4(x0, z0, 1 / (x1 - x0), 1 / (z1 - z0)) },
       uHfAisle: { value: [new THREE.Vector4(0, 1, 0, 0)] }, uHfLamp: { value: new THREE.Vector4(0, 1, 1, 0) },
       uHfPool: { value: new THREE.Vector3() }, uHfGlow: { value: new THREE.Vector3() },
-      uHfEye: { value: 0 }, uHfTone: { value: new THREE.Vector3(1, 1, 1) }, uHfRoute: { value: new THREE.Vector4(0, 0, 0, 0) },
+      uHfEye: { value: 0 }, uHfNear: { value: 0 }, uHfTone: { value: new THREE.Vector3(1, 1, 1) }, uHfRoute: { value: new THREE.Vector4(0, 0, 0, 0) },
+      uHfFeet: { value: 0 }, uHfFoot: { value: Array.from({ length: FEET }, () => new THREE.Vector4(1e4, 0, 1, 1)) },   // x, z, 1 / half length, 1 / half width
     },
   };
   const material = new THREE.MeshStandardMaterial({ color: finish.color, roughness: finish.roughness, metalness: finish.metalness, envMapIntensity: 0.85 });
@@ -311,7 +337,14 @@ export function hallFloor({ rect, part, mobile = false, finish = FLOOR } = {}) {
       return map;
     },
     /** How much of its eye-level tone the floor shows: 0 from the overview, 1 to a camera standing in an aisle. */
-    eye(share) { s.uniforms.uHfEye.value = share; },
+    eye(share, near = share) { s.uniforms.uHfEye.value = share; s.uniforms.uHfNear.value = near; },
+    /** A soft shade under what stands on the floor. at: [[x, z, half length, half width]]. A figure's shadow comes from
+     *  the lights with a direction, and a phone draws none, nor does an aisle's floor take those lights (`near`): without
+     *  this they stood on nothing. Returns their places for a caller that moves them; show(share) turns the shade up. */
+    stand(at) {
+      at.slice(0, FEET).forEach(([x, z, l, w], i) => s.uniforms.uHfFoot.value[i].set(x, z, 1 / l, 1 / w));
+      return { places: s.uniforms.uHfFoot.value, show(share) { s.uniforms.uHfFeet.value = share; } };
+    },
     /** The hall's tiles darker as a whole, for a layer whose lines need it: from their own tone (0) to `finish.night`. */
     tone(share) { s.uniforms.uHfTone.value.set(1, 1, 1).lerp(night, share); },
     /** The layer's lines that run over the floor down an aisle's middle: a dark backing behind them, as the camera sees
@@ -329,11 +362,11 @@ export function hallFloor({ rect, part, mobile = false, finish = FLOOR } = {}) {
  *  West of the partition it reflects evenly, as it did; on the tiles by the angle, from `near` straight down to `far`
  *  at a glancing one. `without` returns the objects the floor does not reflect (the layers' overlays: a polished floor
  *  mirrored the route lines and the pulses as smears); they are asked for once, at the first frame. */
-export function tileMirror(mirror, { part, near = 0.06, far = 0.5, finish = FLOOR, without = null } = {}) {
+export function tileMirror(mirror, { part, near = 0.06, far = 0.5, finish = FLOOR, without = null, state = null } = {}) {
   const m = mirror.material;
   // asked before anything is changed, so that a caller who catches this still has the mirror it came with
   if (!m.vertexShader.includes('varying vec3 vW') || !m.uniforms.uStrength || !m.uniforms.uBlur) throw new Error('hall floor: the floor mirror changed');
-  m.fragmentShader = `uniform vec3 color; uniform sampler2D tDiffuse; uniform float uStrength; uniform float uBlur; varying vec4 vUv; varying vec3 vW;${HELPERS}
+  m.fragmentShader = `uniform vec3 color; uniform sampler2D tDiffuse; uniform float uStrength; uniform float uBlur; uniform float uHfNear; varying vec4 vUv; varying vec3 vW;${HELPERS}
     void main() {
       float hfHall = step(${f(part)}, vW.x);
       vec2 hfP = vW.xz;${tileBody(finish)}
@@ -344,13 +377,14 @@ export function tileMirror(mirror, { part, near = 0.06, far = 0.5, finish = FLOO
       vec2 hfOne = fwidth(uv);                              // one pixel, in the mirror picture's units
       uv += hfTilt * 2.5 * min(1.0, ${f(finish.tile)} / max(hfPx.x, hfPx.y) * max(hfOne.x, hfOne.y) / (12.0 * 2.5 * ${f(finish.tilt)}));
       vec3 c = vec3(0.0);
-      for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) c += texture2D(tDiffuse, uv + vec2(float(i), float(j)) * uBlur).rgb;
+      for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) c += texture2D(tDiffuse, uv + vec2(float(i), float(j)) * uBlur * mix(1.0, ${f(finish.near.blur)}, uHfNear * hfHall)).rgb;
       c /= 25.0;
       float glance = pow(1.0 - clamp(normalize(cameraPosition - vW).y, 0.0, 1.0), 5.0);
-      gl_FragColor = vec4(c * color, mix(uStrength, mix(${f(near)}, ${f(far)}, glance) * (1.0 - hfJoint), hfHall));
+      gl_FragColor = vec4(c * color, mix(uStrength, mix(${f(near)}, ${f(far)}, glance) * (1.0 - hfJoint) * mix(1.0, ${f(finish.near.mirror)}, uHfNear), hfHall));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`;
+  m.uniforms.uHfNear = state?.uniforms.uHfNear ?? { value: 0 };   // the floor's own: both change together
   m.needsUpdate = true;
   mirror.userData.tiles = true;
   if (without) {
