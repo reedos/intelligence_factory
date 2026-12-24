@@ -26,7 +26,7 @@ import { THREE, mtx } from '../kit.js';
 import { gltfLoader } from './gltf-loader.js';
 import { FIBER_SET, FIBER_TRIANGLES, FIBER_DRESS, FIBER_VARIANTS, RACK_FRONT, rackFiberPlan } from './hall-rack-fiber-plan.js';
 
-const FILE_VERSION = 20;                      // bump when build-hall-rack-fibers.py rewrites the files
+const FILE_VERSION = 21;                      // bump when build-hall-rack-fibers.py rewrites the files
 const FILES = { nvl: 'hall-racks', rubin: 'hall-racks-rubin' };
 const LAMP = 1.22;                            // the strands stand proud of the racks, nearer the lamps: this much brighter than the hall's lights alone leave them (measured against the Unreal aisle's yellow)
 const sets = {}, pending = {};
@@ -67,7 +67,7 @@ export function preloadRackFibers(options) {
 
 // Dressing within a hand's width of a front that already counts as solid: the camera's planner, its sight lines and
 // the flight and flow checks leave it out (the flag printed decals carry), so walking into the aisle does not rebuild
-// the hall's clearance map for 190,000 triangles of strands, and nothing is ray-tested against them.
+// the hall's clearance map for 250,000 triangles of strands, and nothing is ray-tested against them.
 function dressing(mesh) { mesh.userData.printed = true; mesh.raycast = () => {}; return mesh; }
 
 // A mesh drawn in the view's own pass only: for the floor mirror's camera (under the floor) and for a pass that

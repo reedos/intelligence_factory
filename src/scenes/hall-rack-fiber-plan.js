@@ -24,7 +24,7 @@ import { modulePorts } from './lid-labels.js';
 /** Which file a generation's fibers come from. DGX H100 has none (fiber at the rear). */
 export const FIBER_SET = Object.freeze({ gb200: 'nvl', gb300: 'nvl', rubin: 'rubin' });
 /** The four variants a file holds, and the triangle budget the nearest racks' strands share (hall-rack-fibers.js). */
-export const FIBER_VARIANTS = 'abcd', FIBER_TRIANGLES = 190000;
+export const FIBER_VARIANTS = 'abcd', FIBER_TRIANGLES = 250000;
 /** The most triangles a far rack's sides may have (the image itself is two): its manager's fingers and one band a tray and
  *  edge for the loops, without which a far row was a run of plain yellow stripes from along the aisle. */
 export const FIBER_FAR_TRIANGLES = 360;
@@ -105,7 +105,7 @@ export const RACK_FRONT = Object.freeze({
 //            one blue block, which the image leaves out
 export const FIBER_DRESS = Object.freeze({
   lead: Object.freeze({ start: RACK.D / 2 + 0.002, bootZ: RACK.D / 2 + 0.038, bootLength: 0.024, bootR: 0.0045, bootTipR: 0.0036, strandR: 0.0019, reach: 0.674, long: 0.22,
-    loop: Object.freeze({ nvl: Object.freeze({ r: 0.0029, sides: 4, points: 11, sag: Object.freeze([0.050, 0.128]) }), rubin: Object.freeze({ r: 0.0037, sides: 3, points: 9, sag: Object.freeze([0.044, 0.112]) }) }) }),
+    loop: Object.freeze({ nvl: Object.freeze({ r: 0.0029, sides: 4, points: 11, sag: Object.freeze([0.050, 0.128]) }), rubin: Object.freeze({ r: 0.0036, sides: 4, points: 9, sag: Object.freeze([0.044, 0.112]) }) }) }),
   ribbon: Object.freeze({ x0: 0.2805, x1: 0.2415, z: RACK.D / 2 + 0.077, zPitch: 0.0027, top: 2.1425 }),
   frame: Object.freeze({ x0: 0.2375, x1: 0.288, y0: 0.47, y1: 2.172, body: RACK.D / 2 + 0.073, fin: Object.freeze({ x: 0.2835, z: RACK.D / 2 + 0.124 }), bar: Object.freeze([RACK.D / 2 + 0.0895, RACK.D / 2 + 0.1435]), finger: 0.013, wrap: Object.freeze({ d: 0.003, h: 0.008 }), pitch: 3 * U }),
   strip: Object.freeze({ y: 2.150, plate: Object.freeze({ y0: 2.128, y1: 2.172, z0: RACK.D / 2 + 0.0728, z1: RACK.D / 2 + 0.0745 }),

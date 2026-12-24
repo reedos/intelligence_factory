@@ -137,7 +137,7 @@ describe('the rack-front fiber files', () => {
         const triangles = mesh.geometry.index!.count / 3;
         expect(mesh.userData.ifxLeads, mesh.name).toBe(LEADS[set]);
         expect(mesh.userData.ifxTriangles, mesh.name).toBe(triangles);
-        expect(triangles, mesh.name).toBeLessThanOrEqual(12000);
+        expect(triangles, mesh.name).toBeLessThanOrEqual(15600);
         expect(Math.floor(FIBER_TRIANGLES / triangles), `${mesh.name} racks drawn as strands`).toBeGreaterThanOrEqual(16);
         expect(mesh.userData.ifxOrder, mesh.name).toBe(order);
         expect((mesh.material as THREE.Material).name, mesh.name).toBe('Optical fiber jacket');
@@ -227,10 +227,10 @@ describe('the rack-front fiber files', () => {
         else throw new Error(`${mesh.name}: vertex ${i} has a color that is none of the dressing's`);
       }
       for (const [name, n] of Object.entries(seen)) expect(n, `${mesh.name} ${name}`).toBeGreaterThan(0);
-      // a whole frame, as the plan counts the fibers' share (200,000 triangles, 260,000 since the far racks got their fingers and loops): the strands on the nearest racks, the image
+      // a whole frame, as the plan counts the fibers' share (200,000 triangles, 350,000 since round 2 gave the far racks fingers and loops and each riser its strands; the fiber jackets' rebuild gave back 540,000): the strands on the nearest racks, the image
       // (two triangles) and the sides on every other rack, and the two stand-in boxes a rack the one-material passes draw
       const perRack = Math.max(...sets[set].map(m => m.geometry.index!.count / 3)), most = Math.floor(FIBER_TRIANGLES / perRack);
-      expect(most * perRack + (FIBER_RACKS - most) * (2 + triangles) + FIBER_RACKS * 2 * 12).toBeLessThanOrEqual(260000);
+      expect(most * perRack + (FIBER_RACKS - most) * (2 + triangles) + FIBER_RACKS * (2 * 12 + FIBER_DRESS.loom.strands * 12)).toBeLessThanOrEqual(350000);
     });
 
     it(`${set}: the strands behind a riser run from its patch termination into the duct's outlet and leave its front free`, () => {
