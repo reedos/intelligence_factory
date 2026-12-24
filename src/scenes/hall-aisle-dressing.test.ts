@@ -53,6 +53,26 @@ describe('the cold aisles\' dressing in the hall', () => {
     });
     for (const b of [desktop, phone]) expect(b.scene.userData.hallCutaway.actualAreaLights).toBe(4);
   });
+  it('lights a few fibers of each leaf bundle for an aisle visitor, and none of those touch another in front', () => {
+    const uplinks = desktop.dataFlows.filter((f: any) => f.group.userData.rackFiberUplink), leaves = new Map<number, any[]>();
+    const ends = (f: any) => f.path.curves.map((c: any) => [c.getPoint(0), c.getPoint(1)]);
+    for (const f of uplinks) { const z = +f.path.curves.at(-1).getPoint(1).z.toFixed(1); if (!leaves.has(z)) leaves.set(z, []); leaves.get(z)!.push(f); }
+    expect(leaves.size).toBe(6);
+    for (const [z, list] of leaves) {
+      const lit = list.filter((f: any) => f.ribbonSkin.at(-1) > 0);
+      expect(lit.length, `lit in the leaf rack at ${z}`).toBe(4); expect(list.length).toBeGreaterThan(24);
+      // the long upright length of each strand in its bundle, seen from above: where it stands and how thick it is
+      const upright = (f: any) => ends(f).filter(([a, b]: any) => Math.abs(a.y - b.y) > 1.5).at(-1)[0];
+      const front = Math.max(...list.map((f: any) => Math.abs(upright(f).z - z)));
+      for (const f of lit) {
+        const p = upright(f); expect(Math.abs(Math.abs(p.z - z) - front)).toBeLessThan(.002);
+        for (const o of list) if (o !== f) { const q = upright(o); expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(.0119); }
+      }
+      // the rest are dark only here: at their own racks each is lit, all the way to its connector
+      for (const f of list) { expect(f.ribbonSkin).toHaveLength(f.path.curves.length); expect(f.ribbonSkin[0]).toBeGreaterThan(0); }
+    }
+    for (const f of desktop.dataFlows) for (const r of f.ribbonSkin) expect([0, .0042, .006]).toContain(r);   // never thicker than the jacket drawn there
+  });
   it('gives a phone the lamps, their wires and the duct, and none of the near set', () => {
     expect(named(phone, 'Hall aisle dressing, near views only')?.children.length ?? 0).toBe(0);
     expect(named(phone, 'Fibers dressed on the rack fronts')).toBeUndefined();

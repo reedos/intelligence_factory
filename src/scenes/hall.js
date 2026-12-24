@@ -196,7 +196,7 @@ function buildHall({ quality, model }) {
   const viewWatch = [], viewState = { p: null, inside: false, fine: !quality.mobile, eye: 0, nearTop: 5.9 };
   // the overlays' shares at eye level (set at the end of build): full effect below `full` meters of camera height, none
   // from `none` up, and none within `edge` meters of the walls' line, so walking in does not step
-  const EYE = { full: 2.5, none: 2.9, edge: 1.5, floorGlow: 1.05,
+  const EYE = { full: 2.3, none: 3.1, edge: 1.5, floorGlow: 1.05,
     // each layer's pulses and lines: [opacity, width, brightness]. The data and the heat layer are the ones a visitor picks:
     // their lines are drawn over what they run inside (`over` meters nearer the camera: a fiber's jacket, a 140 mm pipe;
     // they have their full width `at` meters away), solid but not so bright that the bloom takes them, and the dressing
@@ -204,8 +204,8 @@ function buildHall({ quality, model }) {
     flows: { pulse: 0.8, dash: [0.7, 0.8, 1], halo: [0.4, 0.8, 1] },
     // The DGX H100's fiber runs behind the racks, so an aisle has only the drops at its far end and what shows over the
     // roofs: nothing closes up there, and they keep their width to the end of the row
-    dataFlows: model.accel.id === 'h100' ? { pulse: 1, dash: [1, 1.1, 0.6], halo: [0.8, 1.1, 0.8], over: 0.05, at: 20 }
-      : { pulse: 0.7, dash: [1, 1.1, 0.43], halo: [0.6, 1.1, 0.5], over: 0.05, at: 6 },
+    dataFlows: model.accel.id === 'h100' ? { pulse: 0.6, dash: [1, 1.5, 0.5], halo: [6, 1.5, 0.8], over: 0.05, at: 24 }
+      : { pulse: 0.7, dash: [1, 1.1, 0.43], halo: [6, 1.1, 0.5], over: 0.05, at: 6 },
     heatFlows: { pulse: 1, dash: [1, 1.6, 0.9], halo: [1.5, 1.6, 1], over: 0.13, at: 14 },
     heatBack: 0.5, heatFloor: 0.35,      // the heat layer's cooled air runs over the floor: the floor stays darker under it
     racks: 0.85, reach: [1.2, 2.6],      // the racks' own part view keeps this much of the pulses: they are what it is about
@@ -371,7 +371,7 @@ function buildHall({ quality, model }) {
   }
   // Physical jackets and particles use one route definition. Network and rack
   // drops rise beside the face, then pass over the raceway rim before landing.
-  function fiberPath(points,kind,{count=6,size=.035,particles=true,radius=.006,audit}={}) {
+  function fiberPath(points,kind,{count=6,size=.035,particles=true,radius=.006,audit,lit=true}={}) {
     const pts=managedRoute(points,.075);
     // open sleeves end to end, capped at the route's two ends (site-blender-construction.js pipeRoute). A rack's uplink is
     // in two lengths, cut where it rises past its patch termination: the one before its rack's front has its own jacket
@@ -383,6 +383,10 @@ function buildHall({ quality, model }) {
     const rackLink=kind==='rack-to-leaf';
     const f=flow(pts,'eth',{count:particles?count:0,speed:rackLink?2.4:1.6,size,k:1.4,trail:false,...(audit?{audit}:{})});
     f.group.userData.fiberRoute=kind;
+    // for a camera in an aisle a route is its fiber, lit (flow-ribbons.js ribbonSkin): as thick as the jacket that is drawn
+    // there. In a leaf rack's bundle, where every rack of the row ends, only the few `lit` ones are; the rest stay yellow
+    const skin=pts.slice(1).map((p,i)=>{const q=pts[i];return !lit&&Math.min(p[0],q[0])>leafX-.3?0:up>0&&i<up&&Math.max(p[1],q[1])<2.6?.0042:radius;});
+    f.ribbonSkin=skin;
     if(rackLink){
       f.group.userData.rackFiberUplink=true;
       // All bundles carry moving ribbons. Sample only the extra 3D particle
@@ -392,7 +396,7 @@ function buildHall({ quality, model }) {
       // The hall line represents a fiber bundle with separate Tx/Rx strands,
       // not a claim that a parallel-optics strand carries both directions.
       const back=flow([...pts].reverse(),'eth',{count:0,speed:2.4,size,k:1.4,trail:false,...(audit?{audit}:{})});
-      back.ribbonCount=ribbonCount;back.ribbonIntensity=.55;
+      back.ribbonSkin=[...skin].reverse();back.ribbonCount=ribbonCount;back.ribbonIntensity=.55;
       back.group.userData.rackFiberReturn=true;
       back.group.userData.fiberRoute='rack-return';
       dataFlows.push(back);
@@ -400,6 +404,17 @@ function buildHall({ quality, model }) {
     dataFlows.push(f);
     const route={kind,points:pts,start:pts[0],end:pts.at(-1),animated:true,particleCores:particles};
     fiberRoutes.push(route);return route;
+  }
+  // The strands of a leaf rack's two bundles that an aisle visitor sees lit: two a bundle, of the layer that stands in front
+  // (portDrop's lanes and layers) and with no other of that layer touching them, as far apart as they come.
+  function litStrands(ports) {
+    const lit=new Set();
+    for(const s of [-1,1]){
+      const front=ports.map((p,i)=>({i,lane:i%10,s:Math.sign(p.point[0]-p.cx)||1})).filter(p=>p.s===s&&p.i%3===2);
+      const free=front.filter(p=>front.every(q=>q===p||Math.abs(q.lane-p.lane)>1)),from=(free.length?free:front).sort((p,q)=>p.lane-q.lane);
+      for(const p of [from[0],from.at(-1)])if(p)lit.add(p.i);
+    }
+    return lit;
   }
   function portDrop(port,rowZ) {
     const [x,y,z]=port.point,fs=port.f;
@@ -1040,10 +1055,11 @@ function buildHall({ quality, model }) {
   }
   rowZs.forEach((z,r)=>{
     const ports=networkPorts.get(`${leafX}:${z}`),row=rackMx.filter(k=>k.z===z);
+    const lit=litStrands(ports.slice(0,row.length));
     row.forEach((k,i)=>{
       const {points:rise,audit}=rackDrop(k),drop=portDrop(ports[i],z);
       const route=fiberPath([...rise,[drop.at(-1)[0],HALL_RUNWAY.cableY,z],...drop.slice(0,-1).reverse()],
-        'rack-to-leaf',{count:10,particles:i%(quality.mobile?8:4)===0||i===10,audit});
+        'rack-to-leaf',{count:10,particles:i%(quality.mobile?8:4)===0||i===10,audit,lit:lit.has(i)});
       route.rack={x:k.x,z:k.z,f:k.f};
     });
     // the front row's leaf links to the CPO rack where the hall has one, so it carries live traffic like the rest
@@ -1773,7 +1789,7 @@ function buildHall({ quality, model }) {
   {
     const ease = (k, to) => 1 + (to - 1) * k, ramp = THREE.MathUtils.smoothstep, lerp = THREE.MathUtils.lerp;
     const lines = built.flowRibbons.batches.flatMap(b => b.group.children.map(line => ({ m: line.material, opacity: line.material.opacity, width: line.material.linewidth, color: line.material.color.r, over: EYE[b.key].over || 0, at: EYE[b.key].at, to: line.material.dashed ? EYE[b.key].dash : EYE[b.key].halo })));
-    const pulses = ['flows', 'dataFlows', 'heatFlows'].flatMap(key => built[key].map(f => [f.mesh.material, EYE[key].pulse]));
+    const pulses = ['flows', 'dataFlows', 'heatFlows'].flatMap(key => built[key].map(f => [f.mesh.material, EYE[key].pulse, f.ribbonSkin ? f : null]));
     const racksAt = new THREE.Vector3(...racksSpot.view.pos);
     // The heat layer's cooled air runs back down the middle of three cold aisles, 0.6 m over the floor: pale blue lines
     // that the lighter floor washed out from the opening view. The floor goes dark behind them, in that layer only.
@@ -1798,8 +1814,11 @@ function buildHall({ quality, model }) {
       if (quality.mobile) floor.tone(picked ? 1 - k : 0);
       if (k === was && racks === wasRacks) return;
       was = k; wasRacks = racks;
-      for (const [m, to] of pulses) m.gain.value = ease(k, Math.max(to, lerp(to, EYE.racks, racks)));
-      for (const l of lines) { l.m.opacity = l.opacity * ease(k, Math.max(l.to[0], lerp(l.to[0], EYE.racks, racks))); l.m.linewidth = l.width * ease(k, l.to[1]); l.m.color.setScalar(l.color * ease(k, l.to[2])); if (l.over) l.m.near.value.set(k, l.over, l.at); }
+      for (const [m, to, fiber] of pulses) {
+        m.gain.value = ease(k, Math.max(to, lerp(to, EYE.racks, racks)));
+        if (fiber) { m.lift.value = k * .014; fiber.mostRadius = k > 0 ? lerp(fiber.size, .008, k) : undefined; }   // near by a pulse is a bead on its fiber: hardly wider, and on the front of it
+      }
+      for (const l of lines) { l.m.opacity = l.opacity * ease(l.to[0] > 1 ? k * k : k, Math.max(l.to[0], lerp(l.to[0], EYE.racks, racks))); l.m.linewidth = l.width * ease(k, l.to[1]); l.m.color.setScalar(l.color * ease(k, l.to[2])); if (l.over) l.m.near.value.set(k, l.over, l.at); }
     });
     scene.userData.eyeLevelOverlays = EYE;
   }

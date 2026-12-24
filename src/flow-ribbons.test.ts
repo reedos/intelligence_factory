@@ -74,6 +74,20 @@ describe('batched engineering motion ribbons',()=>{
       expect(shader.fragmentShader).toContain('alpha *= vFlowAlpha');
     }
   });
+  it('draws a route that names its fiber as that fiber lit: at its own thickness, round only at its ends, and some of a bundle not at all',()=>{
+    const {built,dataFlows}=fixture(),bundled=[.0042,0];
+    const extra=fixture().flows[0] as any;extra.ribbonSkin=bundled;built.scene.add(extra.group);dataFlows.push(extra);
+    const batch=attachFlowRibbons(built).batches.find((b:any)=>b.key==='dataFlows')!,skin=batch.geometry.getAttribute('instanceFlowSkin');
+    const at=(i:number)=>[+skin.getX(i).toFixed(4),skin.getY(i)];
+    expect(at(0)).toEqual([-1,3]);                            // a route that says nothing keeps the old way (and both its ends)
+    expect(at(1)).toEqual([.0042,1]);expect(at(2)).toEqual([0,2]);
+    // The bundle's routes used to be pulled 5 cm toward the camera, through the fibers in front of them, and drawn up to 2.6
+    // times a lone line's width: flat paint. Now a line leaves its fiber's middle by the fiber's own radius and is as wide as it
+    const material=(batch.group.children[0] as any).material,base=(THREE.ShaderLib as any).line;
+    const shader={vertexShader:base.vertexShader,fragmentShader:base.fragmentShader,uniforms:{} as any};material.onBeforeCompile(shader);
+    for(const line of ['attribute vec2 instanceFlowSkin;','float flowOut = (instanceFlowSkin.x + 0.0008) * smoothstep(0.0, 0.5, uNear.x)','flowOut / (max(0.25, flowSinA)','flowOut / (max(0.25, flowSinB)','float flowFiber = instanceFlowSkin.x * projectionMatrix[1][1] * resolution.y / (flowFar * linewidth)','offset += dir * (vFlowCap > 0.5 ? 1.0 : 0.12)'])expect(shader.vertexShader,line).toContain(line);
+    expect(shader.fragmentShader).toContain('len2 > 1.0 && vFlowCap > 0.5');
+  });
   it('tracks translated, rotated and animated exploded parents without rewriting unchanged geometry',()=>{
     const {built,flows}=fixture(),board=new THREE.Group();board.position.set(2,1.5,-3);board.scale.setScalar(2);board.rotation.y=Math.PI/2;built.scene.add(board);board.add(flows[0].group);
     const effect=attachFlowRibbons(built),batch=effect.batches[0],start=batch.geometry.getAttribute('instanceStart'),end=batch.geometry.getAttribute('instanceEnd');

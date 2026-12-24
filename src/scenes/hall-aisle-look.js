@@ -1,6 +1,6 @@
 // How the data hall's cold aisles look to a camera standing in one, and only then (12/23/2026, round 2, after the Unreal
 // build's aisle). The hall's opening view was tuned as it is and stays so: everything here is scaled by one number, the
-// aisle visitor's share hall.js already works out for each view (`v.eye`: 1 below 2.5 m inside the hall, 0 from 2.9 m up
+// aisle visitor's share hall.js already works out for each view (`v.eye`: 1 below 2.3 m inside the hall, 0 from 3.1 m up
 // and outside), so at 0 every material draws exactly what it drew before.
 //
 // Two tools:
