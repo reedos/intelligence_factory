@@ -23,6 +23,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gltfLoader } from './gltf-loader.js';
 import { FIBER_JACKET } from './fiber-routing.js';
 import { printTexture, printDecals, SANS } from './print-kit.js';
+import { stepBack } from './hall-step-back.js';
 import { fittingXs, signXs, riserOf, signText, frontZ } from './hall-aisle-plan.js';
 
 let source, pending;
@@ -73,8 +74,7 @@ function materials() {
 // (a builder would drop both); every geometry carries the provenance tag the coverage check reads.
 // `offPlan` leaves a part out of the stage's flight planner and of the flights gate (both skip `userData.printed`, the
 // printed decals' flag). It is for the hung pieces a camera cannot be seen to fly through: the wires and rods (3 to
-// 5 mm), the strut at the roof steel, and the basket runs, which step aside for a camera at their height (rule 3
-// below). With them in the planner's map they filled the band between the rack roofs and the busways over every row,
+// 5 mm), and the basket runs, which step aside for a camera at their height (rule 3 below). With them in the planner's map they filled the band between the rack roofs and the busways over every row,
 // and three flights that had a clear path lost it (12/23/2026, research/hall-aisle/MERGE.md).
 function instances(name, matrices, M, { steps, offPlan = false } = {}) {
   const asset = source.getObjectByName(name); if (!asset) throw new Error(`Missing aisle kit part ${name}`);
@@ -178,8 +178,10 @@ export function addAisleKit(ctx) {
   if (!hasAisleKit()) return;
   const { scene, far, near, viewWatch, view, labels, quality, plan, aisles, rowZs, facing, rowX0, rowX1, RW, perGroup, RDZ, rackMx, cduMx, leafX, FLOOR, model, air, standing } = ctx;
   const phone = !!quality.mobile, h100 = model.accel.id === 'h100', M = materials(), steps = stepper();
+  // the yellow and the blue step back for the layer a visitor in the aisle has picked (hall-step-back.js)
+  if (ctx.quiet) for (const n of ['Yellow fiber duct', 'Yellow fiber duct outlet', 'Management blue', 'Optical fiber jacket']) stepBack(M[n], ctx.quiet);
   const put = (group, name, matrices, options) => { if (matrices.length) group.add(instances(name, matrices, M, { steps, ...options })); };
-  const rods = [], lampRods = [], bars = [], hungAt = [], aisleTag = a => `aisle:${a.n}`, rowTag = r => `row:${r}`, hungTag = r => `hung:${r}`;
+  const rods = [], lampRods = [], bars = [], hungAt = [], ductAt = [], aisleTag = a => `aisle:${a.n}`, rowTag = r => `row:${r}`, hungTag = r => `hung:${r}`, ductTag = r => `duct:${r}`;
 
   // ---------- what crosses overhead, for anything hung from the roof steel ----------
   // The facility branch mains run across the rows at 5.5 and 6.2 m, a pair over each column of coolant units, as far as
@@ -216,22 +218,28 @@ export function addAisleKit(ctx) {
     // 3.25 m lengths every 3.6 m from rowX0 + .3, housing underside 6.495 m): a wire under a length of it ends in the
     // housing; one that falls in the gap between two lengths ends on the feed strip that runs along their tops
     // (underside 6.6075 m); one past the rail's ends runs on to the crossbeam that carries it (underside 7.09 m). The
-    // outer aisles have no rail, so their lamps hang from a strut of the kit's own, its top against the roof girders'
-    // bottom flange (6.6 m).
+    // outer aisles have no rail: their lamps are bolted under a strut of the kit's own, a piece to each lamp, end to end,
+    // whose wires rise to the roof girders' bottom flange (6.6 m). The strut was up there until 12/23/2026, and any
+    // camera over the rows looked across it: it lay as a dark bar over the whole busway view and across the facility
+    // water's pipes.
     const segs = []; for (let x = rowX0 + .3; x < rowX1; x += 3.6) segs.push([x, x + Math.min(3.25, rowX1 - x)]);
     const railTop = v => (segs.some(([a, b]) => v >= a && v <= b) ? 6.5 : v > rowX0 && v < rowX1 ? 6.612 : 7.095);
     for (const a of aisles) {
       const xs = fittingXs(rowX0, rowX1), railed = RAIL_ZS.some(z => Math.abs(z - a.z) < .05), strutTop = F.wireTop;
+      const foot = F.y + F.width + (railed ? 0 : .041);
       xs.forEach((f, k) => { for (const s of [-1, 1]) {
         const v = clearX(f.x + s * .85, [a.z], railed ? 7.1 : strutTop, .003, u => Math.abs(u - f.x) < F.length / 2 - .1);   // stays on its lamp
-        if (v !== null) lampRods.push(tag(rod(v, F.y + F.width - .004, a.z, railed ? railTop(v) : strutTop - .02, .003), aisleTag(a), `lamp:${a.n}:${k}`));
+        if (v !== null) lampRods.push(tag(rod(v, foot - .004, a.z, railed ? railTop(v) : strutTop, .003), aisleTag(a), `lamp:${a.n}:${k}`));
       } });
-      if (!railed) bars.push(tag(scaled((xs[0].x + xs.at(-1).x) / 2, strutTop - .0205, a.z, xs.at(-1).x - xs[0].x + F.length + .3, .041, .041), aisleTag(a)));
+      if (!railed) xs.forEach((f, k) => {
+        const x0 = f.x - (k ? F.pitch : F.length) / 2, x1 = f.x + (k < xs.length - 1 ? F.pitch : F.length) / 2;
+        bars.push(tag(scaled((x0 + x1) / 2, F.y + F.width + .0205, a.z, x1 - x0, .041, .041), aisleTag(a), `lamp:${a.n}:${k}`));
+      });
     }
     // Drawn wherever a camera is near enough to see that a lamp needs them: the part views that stand at 6 to 10 m (the
     // fan wall, the facility water) look across lamps. From the opening view, 60 m off, a 6 mm wire is a tenth of a pixel.
     const hang = new THREE.Group(); hang.name = 'Hall aisle lamp hangers'; hang.visible = false; far.add(hang);
-    put(hang, 'KIT_ROD', lampRods, { offPlan: true }); put(hang, 'KIT_BAR', bars, { offPlan: true });
+    put(hang, 'KIT_ROD', lampRods, { offPlan: true }); put(hang, 'KIT_BAR', bars);
     viewWatch.push(v => { hang.visible = v.inside && v.p.y < 12; });
   }
 
@@ -243,7 +251,8 @@ export function addAisleKit(ctx) {
     const racks = rackMx.filter(k => k.z === z).sort((p, q) => p.x - q.x); if (!racks.length) return;
     const start = racks[0].x - RW / 2 - .12, end = Math.min(racks.at(-1).x + RW / 2 + .12, leafX - .34), risers = racks.map(k => riserOf(k, RDZ));
     // DUCT_PLAIN runs from x 0 to 1 with its rack side at -z: a row turned half a circle draws it from its far end
-    const mine = m => tag(m, rowTag(r));
+    const mine = m => tag(m, rowTag(r), ductTag(r));
+    ductAt.push({ name: ductTag(r), x0: start, x1: end, y: R.y, z: dz });
     const span = (x0, x1) => { if (x1 - x0 > 1e-3) duct.plain.push(mine(f > 0 ? scaled(x0, R.y, dz, x1 - x0, 1, 1) : new THREE.Matrix4().compose(new THREE.Vector3(x1, R.y, dz), HALF_TURN, new THREE.Vector3(x1 - x0, 1, 1)))); };
     span(start, racks[0].x - RW / 2);
     racks.forEach((k, i) => {
@@ -288,7 +297,6 @@ export function addAisleKit(ctx) {
     viewWatch.push(v => { hung.visible = v.fine; });
     const B = plan.basket, baskets = [], trapezes = [], drops = { A: [], B: [] };
     const x0 = rowX0 - B.lead, x1 = leafX + .1, pieces = Math.max(1, Math.round((x1 - x0) / B.piece)), step = (x1 - x0) / pieces;
-    const front = rowZs.indexOf(Math.max(...rowZs));          // the row that looks out on the open floor
     rowZs.forEach((_, r) => {
       const z = frontZ(rowZs, facing, r, B.off), names = [rowTag(r), hungTag(r), 'near'], f = facing[r];
       for (let n = 0; n < pieces; n++) {
@@ -302,7 +310,7 @@ export function addAisleKit(ctx) {
       // east end and falls the other way. The cords always go back over their own row, onto its end cabinet's roof
       const west = tag(mtx(x0, B.y, z), ...names), east = tag(mtx(x1, B.y, z, Math.PI), ...names);
       drops[f > 0 ? 'A' : 'B'].push(west); drops[f > 0 ? 'B' : 'A'].push(east);
-      hungAt.push({ name: hungTag(r), x0, x1, y: B.y, z, near: r === front ? 5 : 2.2 });
+      hungAt.push({ name: hungTag(r), x0, x1, y: B.y, z, near: 5 });
     });
     for (const [part, at] of [['BASKET', baskets], ['BASKET_BUNDLES', baskets], ['BASKET_TRAPEZE', trapezes], ['BASKET_DROP_A', drops.A], ['BASKET_DROP_B', drops.B]]) put(hung, part, at, { offPlan: true });
     // the stage asks what stands between a camera and a part before the camera gets there: an end that will have stepped
@@ -315,11 +323,11 @@ export function addAisleKit(ctx) {
       const placements = [];
       for (const x0 of signXs(rowX0, rowX1)) {
         const x = clearX(x0, [a.z - .38, a.z + .38], F.wireTop, .003); if (x === null) continue;
-        signs.push(whole(tag(mtx(x, G.y, a.z), aisleTag(a), 'near')));
-        for (const s of [-1, 1]) { signRods.push(tag(rod(x, G.y + .16, a.z + s * .38, F.wireTop, .003), aisleTag(a), 'near')); placements.push({ p: [x + s * G.thick / 2, G.y, a.z], n: [s, 0, 0] }); }
+        signs.push(whole(tag(mtx(x, G.y, a.z), aisleTag(a), 'signs', 'near')));
+        for (const s of [-1, 1]) { signRods.push(tag(rod(x, G.y + .16, a.z + s * .38, F.wireTop, .003), aisleTag(a), 'signs', 'near')); placements.push({ p: [x + s * G.thick / 2, G.y, a.z], n: [s, 0, 0] }); }
       }
       const lettering = printDecals(near, { texture: signTexture(signText(a)), size: [G.width - .04, (G.width - .04) * 320 / 1024], placements, lift: .0008, name: `Aisle sign lettering ${a.n}`, material: { roughness: .6, emissive: 0xe5e6e7, emissiveIntensity: .22 } });
-      if (lettering) placements.forEach((_, i) => { const m = new THREE.Matrix4(); lettering.getMatrixAt(i, m); steps.add([aisleTag(a), 'near'], lettering, i, m, true); });
+      if (lettering) placements.forEach((_, i) => { const m = new THREE.Matrix4(); lettering.getMatrixAt(i, m); steps.add([aisleTag(a), 'signs', 'near'], lettering, i, m, true); });
     }
     put(near, 'AISLE_SIGN', signs); put(near, 'KIT_ROD', signRods, { offPlan: true });
 
@@ -348,12 +356,16 @@ export function addAisleKit(ctx) {
   //    at eye level (`labels.share`), and the kit comes back by the same share.
   // 2. A lamp within a meter of the camera. It would lie across the frame as a slab: the rack uplinks' part view stands
   //    0.67 m from one, at its height. A lamp hangs alone, so one missing leaves no cut end. Its wires go with it.
-  // 3. A row's basket run, with its cords, trapezes and rods, under a camera that hovers within 2.2 m of it at the
+  // 3. A row's basket run, with its cords, trapezes and rods, under a camera that hovers within 5 m of it at the
   //    baskets' height or above (no one's eye level: the part views that look down on a row's roofs from beside it, the
   //    rack uplinks' among them, which looked through a basket at the roofs it is about). The whole run goes, as a
-  //    cutaway does; from the floor nothing changes. The front row's goes from 5 m: the view of its first coolant unit
-  //    looks in from the open floor at just that height, past the end where the cords turn down.
-  // 4. All of `near` as the camera rises the last half meter to the height where hall.js stops drawing it (view.nearTop).
+  //    cutaway does; from the floor nothing changes. From 5 m, for the views that look in past the end of a run, where
+  //    its cords turn down: the front row's first coolant unit, and the containment, which had them across a sixth of it.
+  // 4. A row's fiber duct, for a camera that hovers beside it from 0.7 to 2.5 m over it: the rack uplinks' view, which looks
+  //    along the row's roofs at the risers over them and had the duct across its lower third. Its brackets go with it.
+  // 5. The aisle signs, for a camera that has risen past them: they are for a reader on the floor. The containment's view
+  //    stands over them and had one cut by the page's Zoom out button.
+  // 6. All of `near` as the camera rises the last half meter to the height where hall.js stops drawing it (view.nearTop).
   function stepAside() {
     const aside = new Map(), at = new THREE.Vector3(), ramp = THREE.MathUtils.smoothstep;
     scene.traverse(o => {
@@ -373,6 +385,11 @@ export function addAisleKit(ctx) {
         const d = Math.hypot(Math.max(h.x0 - v.p.x, 0, v.p.x - h.x1), v.p.z - h.z), up = v.p.y - h.y;
         steps.set(h.name, ramp(up, -.4, -.05) * (1 - ramp(d, h.near, h.near * 1.25)));
       }
+      for (const h of ductAt) {
+        const d = Math.hypot(Math.max(h.x0 - v.p.x, 0, v.p.x - h.x1), v.p.z - h.z), up = v.p.y - h.y;
+        steps.set(h.name, ramp(up, .3, .7) * (1 - ramp(up, 2.5, 3.5)) * (1 - ramp(d, 2, 2.5)));
+      }
+      steps.set('signs', ramp(v.p.y, 2.9, 3.3));
       if (view?.nearTop) steps.set('near', ramp(v.p.y, view.nearTop - .5, view.nearTop));
     });
   }

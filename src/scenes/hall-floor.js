@@ -54,6 +54,8 @@ export const FLOOR = Object.freeze({
   eye: [1.5, 1.34, 1.22],       // the tiles to a camera at eye level: lighter and without the blue the hall's sky light and
                                 // the lamps give them (the Unreal aisle's floor is a neutral gray of about 125 of 255). From
                                 // the overview the floor keeps its tone, which the layers' overlays need.
+  night: [0.22, 0.29, 0.36],    // tone(): what is left of the tiles' red, green and blue. The slab the hall had until
+                                // 12/22/2026, dark and a little blue, on which every line stood out.
   route: { width: 0.38, dark: 0.68 },   // the backing behind a layer's lines over the floor (routes() below): how far it
                                 // reaches either side of the line, and how much of the floor's light it takes at the line
 });
@@ -184,7 +186,7 @@ export function patchFloorShader(shader, s) {
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>
 varying vec3 vHfPos; varying float vHfUp;
-uniform sampler2D uHfMap; uniform vec4 uHfRect; uniform vec4 uHfAisle[${n}]; uniform vec4 uHfLamp; uniform vec3 uHfPool; uniform vec3 uHfGlow; uniform float uHfEye; uniform vec4 uHfRoute;${HELPERS}`)
+uniform sampler2D uHfMap; uniform vec4 uHfRect; uniform vec4 uHfAisle[${n}]; uniform vec4 uHfLamp; uniform vec3 uHfPool; uniform vec3 uHfGlow; uniform float uHfEye; uniform vec3 uHfTone; uniform vec4 uHfRoute;${HELPERS}`)
     // the two rails' light is in the map, with the cabinets' shade: the floor takes the rear fixtures' only
     .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
 #if NUM_RECT_AREA_LIGHTS > 0
@@ -245,7 +247,7 @@ void hfRectArea( const in RectAreaLight rectAreaLight, const in vec3 geometryPos
     }`)
     // last, on the lit floor as a whole: its tone at eye level, and the backing behind the lines a layer draws over it
     .replace('#include <opaque_fragment>', `
-    outgoingLight *= mix(vec3(1.0), vec3(${o.eye.map(f).join(', ')}), uHfEye * hfHall);
+    outgoingLight *= mix(vec3(1.0), vec3(${o.eye.map(f).join(', ')}), uHfEye * hfHall) * mix(vec3(1.0), uHfTone, hfHall);
     if (uHfRoute.x > 0.0) {
       // where the line of sight to this point of the floor crosses the lines' height: the backing lies behind the line
       // as the camera sees it, from wherever it looks
@@ -274,7 +276,7 @@ export function hallFloor({ rect, part, mobile = false, finish = FLOOR } = {}) {
       uHfMap: { value: blank }, uHfRect: { value: new THREE.Vector4(x0, z0, 1 / (x1 - x0), 1 / (z1 - z0)) },
       uHfAisle: { value: [new THREE.Vector4(0, 1, 0, 0)] }, uHfLamp: { value: new THREE.Vector4(0, 1, 1, 0) },
       uHfPool: { value: new THREE.Vector3() }, uHfGlow: { value: new THREE.Vector3() },
-      uHfEye: { value: 0 }, uHfRoute: { value: new THREE.Vector4(0, 0, 0, 0) },
+      uHfEye: { value: 0 }, uHfTone: { value: new THREE.Vector3(1, 1, 1) }, uHfRoute: { value: new THREE.Vector4(0, 0, 0, 0) },
     },
   };
   const material = new THREE.MeshStandardMaterial({ color: finish.color, roughness: finish.roughness, metalness: finish.metalness, envMapIntensity: 0.85 });
@@ -286,6 +288,7 @@ export function hallFloor({ rect, part, mobile = false, finish = FLOOR } = {}) {
   };
   material.customProgramCacheKey = () => `hall-floor-${s.aisles.length}-${part}-${s.lampY}-${JSON.stringify(finish)}`;
   material.userData.hallFloor = s;
+  const night = new THREE.Vector3(...finish.night);
   let texture = blank;
   return {
     material, state: s,
@@ -309,6 +312,8 @@ export function hallFloor({ rect, part, mobile = false, finish = FLOOR } = {}) {
     },
     /** How much of its eye-level tone the floor shows: 0 from the overview, 1 to a camera standing in an aisle. */
     eye(share) { s.uniforms.uHfEye.value = share; },
+    /** The hall's tiles darker as a whole, for a layer whose lines need it: from their own tone (0) to `finish.night`. */
+    tone(share) { s.uniforms.uHfTone.value.set(1, 1, 1).lerp(night, share); },
     /** The layer's lines that run over the floor down an aisle's middle: a dark backing behind them, as the camera sees
      *  them. zs: the lines' z (each an aisle's own); y: their height; x0, x1: their ends. Off until `share` is set. */
     routes({ zs, y, x0, x1 }) {

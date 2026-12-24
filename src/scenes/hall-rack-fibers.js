@@ -24,6 +24,7 @@
 // box where each ribbon stands instead, so the ribbon is not shaded with the occlusion of the face behind it.
 import { THREE, mtx } from '../kit.js';
 import { gltfLoader } from './gltf-loader.js';
+import { stepBack } from './hall-step-back.js';
 import { FIBER_SET, FIBER_TRIANGLES, FIBER_DRESS, FIBER_VARIANTS, RACK_FRONT } from './hall-rack-fiber-plan.js';
 
 const FILE_VERSION = 9;                      // bump when build-hall-rack-fibers.py rewrites the files
@@ -85,6 +86,7 @@ export function addRackFibers(ctx) {
   const group = new THREE.Group(); group.name = 'Fibers dressed on the rack fronts'; near.add(group);
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.1 });
   material.name = 'Optical fiber jacket';     // as hall.js names its jacket; this one carries its colors on the vertices
+  if (ctx.quiet) stepBack(material, ctx.quiet);
   const place = k => mtx(k.x, 0, k.z, k.f > 0 ? 0 : Math.PI);
   // which variant a rack takes: the generator's order, rack by rack as hall.js stands them
   const variantOf = i => Math.max(0, FIBER_VARIANTS.indexOf(set.order[i % Math.max(1, set.order.length)] || FIBER_VARIANTS[i % FIBER_VARIANTS.length]));
@@ -117,6 +119,7 @@ export function addRackFibers(ctx) {
 #endif`);
     };
     paint.customProgramCacheKey = () => 'hall-rack-fiber-card-2';
+    if (ctx.quiet) stepBack(paint, ctx.quiet);
     cards = dressing(viewPassOnly(new THREE.InstancedMesh(plane, paint, racks.length)));
     cards.count = 0; cards.castShadow = cards.receiveShadow = false; cards.renderOrder = 1; cards.name = 'Rack fibers, far racks (image)';
     group.add(cards);

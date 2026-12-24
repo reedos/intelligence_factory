@@ -46,7 +46,9 @@ export const frontZ = (rowZs, facing, r, offset) => rowZs[r] + facing[r] * offse
  *  (`pool`), the others only glow: the Unreal aisle dims every second one, which is what breaks the floor into pools. */
 export function fittingXs(rowX0, rowX1) {
   const { pitch, lead, length } = AISLE_KIT.fitting, out = [];
-  for (let k = 0, x = rowX0 - lead; x - length / 2 < rowX1; k++, x = rowX0 - lead + pitch * k) out.push({ x, k, pool: k % 2 === 0 });
+  // the last one ends over the row itself: one that reached past it, if only over the leaf rack, read from above as a
+  // lamp hung alone in front of the fan wall
+  for (let k = 0, x = rowX0 - lead; x + length / 2 < rowX1; k++, x = rowX0 - lead + pitch * k) out.push({ x, k, pool: k % 2 === 0 });
   return out;
 }
 

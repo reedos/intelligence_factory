@@ -66,7 +66,9 @@ describe('batched engineering motion ribbons',()=>{
     const {built}=fixture(),effect=attachFlowRibbons(built);
     for(const line of effect.batches[0].group.children){
       const material=(line as any).material,base=(THREE.ShaderLib as any).line;
-      const shader={vertexShader:base.vertexShader,fragmentShader:base.fragmentShader};material.onBeforeCompile(shader);
+      const shader={vertexShader:base.vertexShader,fragmentShader:base.fragmentShader,uniforms:{} as any};material.onBeforeCompile(shader);
+      expect(shader.uniforms.uNear.value.x).toBe(0);         // off: a level that does not ask draws its lines as they are
+      expect(shader.vertexShader).toContain('offset *= linewidth * nearWide');
       expect(shader.vertexShader).toContain('vFlowAlpha = instanceFlowAlpha');
       expect(shader.vertexShader).toContain('instanceDistanceEnd + instanceFlowPhase');
       expect(shader.fragmentShader).toContain('alpha *= vFlowAlpha');

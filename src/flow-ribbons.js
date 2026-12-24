@@ -11,14 +11,21 @@ function material({ width, brightness, dashed, opacity }) {
     linewidth: width, vertexColors: true, dashed, dashSize: .36, gapSize: .64,
     transparent: true, opacity, depthTest: true, depthWrite: false,
     toneMapped: false, fog: false });
+  // for a camera that stands among the routes (the hall's aisles): x turns it on. A line is then drawn y nearer the camera
+  // than it is, so a route down the middle of a fiber or a hose is seen on it, and takes its width at z meters away, wider
+  // nearer by and thinner far off, where many routes close up. Zero, the default, changes nothing.
+  m.near = { value: new THREE.Vector3(0, 0.05, 6) };
   m.onBeforeCompile = shader => {
     // instanceFlowLift (the film style, 0 otherwise): the line is drawn where it is, at the depth of a point that
     // much nearer the camera, so a thin line on a route down the middle of a pipe is seen on the pipe (kit.js PulseMaterial)
-    shader.vertexShader = `attribute float instanceFlowPhase;\nattribute float instanceFlowAlpha;\nattribute float instanceFlowLift;\nvarying float vFlowAlpha;\n${shader.vertexShader}`
+    shader.uniforms.uNear = m.near;
+    shader.vertexShader = `uniform vec3 uNear;\nattribute float instanceFlowPhase;\nattribute float instanceFlowAlpha;\nattribute float instanceFlowLift;\nvarying float vFlowAlpha;\n${shader.vertexShader}`
       .replace('void main() {', 'void main() { vFlowAlpha = instanceFlowAlpha;')
       .replace('vec4 end = modelViewMatrix * vec4( instanceEnd, 1.0 );', `vec4 end = modelViewMatrix * vec4( instanceEnd, 1.0 );
-        start.xyz *= 1.0 - min(0.5, instanceFlowLift / max(1e-6, length(start.xyz)));
-        end.xyz *= 1.0 - min(0.5, instanceFlowLift / max(1e-6, length(end.xyz)));`)
+        start.xyz *= 1.0 - min(0.5, (instanceFlowLift + uNear.x * uNear.y) / max(1e-6, length(start.xyz)));
+        end.xyz *= 1.0 - min(0.5, (instanceFlowLift + uNear.x * uNear.y) / max(1e-6, length(end.xyz)));
+        float nearWide = mix(1.0, clamp(uNear.z / max(0.1, -(position.y < 0.5 ? start.z : end.z)), 0.45, 2.6), uNear.x);`)
+      .replace('offset *= linewidth;', 'offset *= linewidth * nearWide;')
       .replace('float lineDistanceStart = dashScale * instanceDistanceStart;', 'float lineDistanceStart = dashScale * instanceDistanceStart + instanceFlowPhase;')
       .replace('float lineDistanceEnd = dashScale * instanceDistanceEnd;', 'float lineDistanceEnd = dashScale * instanceDistanceEnd + instanceFlowPhase;');
     shader.fragmentShader = `varying float vFlowAlpha;\n${shader.fragmentShader}`
@@ -27,7 +34,7 @@ function material({ width, brightness, dashed, opacity }) {
           ? 'float pulseHead = pow(max(0.0, 1.0 - abs(fract(vLineDistance + dashOffset) - 0.28) / 0.10), 2.0); diffuseColor.rgb *= 1.0 + 1.2 * pulseHead;'
           : 'alpha *= 0.2 + 0.8 * pow(max(0.0, 1.0 - abs(vUv.x)), 2.0);'}\nif (alpha < 0.002) discard;\ngl_FragColor = vec4( diffuseColor.rgb, alpha );`);
   };
-  m.customProgramCacheKey = () => `ifx-flow-ribbon-v3-${dashed}`;
+  m.customProgramCacheKey = () => `ifx-flow-ribbon-v4-${dashed}`;
   return m;
 }
 

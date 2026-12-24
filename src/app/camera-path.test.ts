@@ -49,6 +49,18 @@ describe('clearing a path', () => {
     expect(clearPath(m, through(3))).toMatchObject({ clear: true, tries: 0, stretch: 1 });
     expect(m.hop).toBeNull();
   });
+  it('takes a way round the level knows of, when nothing built from the two framings is clear', () => {
+    // a wall too high and too wide for any candidate, with open floor far off to one side
+    const wall = (a: { pos: THREE.Vector3 }, b: { pos: THREE.Vector3 }) => (a.pos.x < 0) !== (b.pos.x < 0) && Math.max(a.pos.z, b.pos.z) < 45 ? 100 : 0;
+    const move = () => line(V(-20, 2, 0), V(-20, 0, -5), V(20, 2, 0), V(20, 0, -5));
+    const lost = move(), found = move(), round = [V(-22, 3, 10), V(-22, 3, 50), V(22, 3, 50), V(22, 3, 10)];
+    expect(clearPath(lost, wall, { maxTries: 320 }).clear).toBe(false);
+    expect(clearPath(found, wall, { maxTries: 320, rounds: [round] })).toMatchObject({ clear: true });
+    expect((found as { via?: THREE.Vector3[] }).via!.length).toBeGreaterThan(1);
+    const pts = samplePath(found, 32); expect(pts[32].pos.distanceTo(V(20, 2, 0))).toBeLessThan(1e-9);
+    // and a move that is clear without it does not go that way
+    const open = move(); clearPath(open, () => 0, { rounds: [round] }); expect((open as { via?: unknown }).via ?? null).toBeNull();
+  });
   it('hops a straight move up and over a wall, keeping both ends', () => {
     const p0 = V(-10, 2, 0), p1 = V(10, 2, 0), t0 = V(-10, 0, -5), t1 = V(10, 0, -5);
     const m = line(p0, t0, p1, t1), got = clearPath(m, through(4));
