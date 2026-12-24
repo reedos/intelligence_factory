@@ -169,10 +169,10 @@ function buildHall({ quality, model }) {
   // reaches the foot of the next row, so no strip of it lies in a cold aisle, striped by the trays overhead. The
   // aisles' floor is lit by their lamps; the key shapes the section from outside.
   key.position.set(-28, 55, 60); key.target.position.set(0, 0, -2);
-  // Soft to two texels and no more: at three, the filter reached past what the bias covers on a face this key grazes (the
+  // Soft to a texel and a half and no more: at three, the filter reached past what the bias covers on a face this key grazes (the
   // coolant units' west sides, the pipes' elbows) and shaded it with itself, a fine cross-hatch (12/23/2026). The frame
   // is fitted to the building and the yard's substations, so a texel is 22 mm (it was 25).
-  if (quality.shadows) { key.castShadow = true; key.shadow.mapSize.set(4096, 4096); Object.assign(key.shadow.camera, { left: -56, right: 34, top: 25, bottom: -32, near: 10, far: 180 }); key.shadow.bias = -0.0003; key.shadow.normalBias = 0.04; key.shadow.radius = 2; }
+  if (quality.shadows) { key.castShadow = true; key.shadow.mapSize.set(4096, 4096); Object.assign(key.shadow.camera, { left: -56, right: 34, top: 25, bottom: -32, near: 10, far: 180 }); key.shadow.bias = -0.0003; key.shadow.normalBias = 0.04; key.shadow.radius = 1.5; }
   scene.add(key, key.target);
   const fill = new THREE.DirectionalLight(0xadc2d5, LIGHT.fill); fill.position.set(40, 18, 60); scene.add(fill);
   // Raised to ~40 deg: at the old ~15 deg its mirror angle matched the low close-up cameras (CDU, fan wall,
@@ -195,7 +195,7 @@ function buildHall({ quality, model }) {
   const viewWatch = [], viewState = { p: null, inside: false, fine: !quality.mobile, eye: 0, nearTop: 5.9 };
   // the overlays' shares at eye level (set at the end of build): full effect below `full` meters of camera height, none
   // from `none` up, and none within `edge` meters of the walls' line, so walking in does not step
-  const EYE = { full: 2.5, none: 2.9, edge: 1.5, floorGlow: 0.8,
+  const EYE = { full: 2.5, none: 2.9, edge: 1.5, floorGlow: 1.05,
     // each layer's pulses and lines: [opacity, width, brightness]. The data and the heat layer are the ones a visitor picks:
     // their lines are drawn over what they run inside (`over` meters nearer the camera: a fiber's jacket, a 140 mm pipe;
     // they have their full width `at` meters away), solid but not so bright that the bloom takes them, and the dressing
@@ -206,7 +206,7 @@ function buildHall({ quality, model }) {
     // a phone's lines are a pixel or two wide from the overview and the pale tiles took a third of their contrast: in the
     // data and the heat layer the tiles go dark there (hall-floor.js tone)
     heatBack: 0.5, heatFloor: 0.35,      // the heat layer's cooled air runs over the floor: the floor stays darker under it
-    racks: 0.85, reach: [1.2, 2.6],      // the racks' own part view keeps this much of the glow and the pulses: they are what it is about
+    racks: 0.85, reach: [1.2, 2.6],      // the racks' own part view keeps this much of the pulses: they are what it is about
     glowAbove: 1.25 };                   // and from above the glow is stronger: the floor it lies on is a lighter gray than the slab it was tuned on
   const X0 = -35, X1 = 25, Z0 = -18, Z1 = 18, WALL_H = 7.5, PART = -12;
   viewWatch.push(v => {
@@ -1606,7 +1606,9 @@ function buildHall({ quality, model }) {
   // and the fiber duct, clear with the aisle's near pieces shown or hidden, so desktop and phone get the same place.
   // The aim sits 0.47 m under the camera: low enough to keep the glow at the cabinets' feet in the frame (the power each
   // rack draws is what the view is about), and the orbit's limit (stage.js) would lift a camera that looked up.
-  const racksSpot = { pos: [front[18].x, 2.6, rowZs[5]], view: { pos: [front[18].x + 5.5, 1.7, rowZs[5] + 2.9], target: [front[18].x - .5, 1.23, rowZs[5] + .6] } };
+  // Its pin stands over the roofs for every other view, and from the floor that falls on the hoses under the duct: while
+  // the part is picked it sits on a rack's own face.
+  const racksSpot = { pos: [front[18].x, 2.6, rowZs[5]], view: { pos: [front[18].x + 5.5, 1.7, rowZs[5] + 2.9], target: [front[18].x - .5, 1.23, rowZs[5] + .6], pin: [front[20].x, 1.98, rowZs[5] + rackD / 2 + .03] } };
   // The switch faces are true size: a lid label is 19 x 9.5 mm and a cage number 3.2 mm tall. These two part views
   // stand close (about 0.35 m on a desktop, 0.26 m on a phone, whose view is narrower), looking down ~38 degrees so
   // both the printed lids and the numbers on the face above each cage read; the stage lets the orbit come this close
@@ -1651,6 +1653,16 @@ function buildHall({ quality, model }) {
   const heroSw = slotX.swgr.x0 + slotX.swgr.n * slotX.swgr.w / 2, heroBatt = slotX.batt.x0 + slotX.batt.n * slotX.batt.w / 2, heroUps = slotX.ups.x0 + slotX.ups.n * slotX.ups.w / 2;
   const built = {
     scene, flows, powerDraw: PD,
+    // the open ways round the rows, for a flight that finds no clear one between two parts (stage.js; camera-path.js
+    // rounds): the west cross aisle, the service side and the fan wall's aisle, once low and once over the service racks;
+    // the second cold aisle round the leaf racks into the third; and from the front corner in under the roof steel,
+    // between two pairs of water mains
+    walkways: [
+      ...[[3.0, 9.0], [5.2, 15.5]].map(([y, z]) => [[-9.8, y, -13], [-9.8, y, -6], [-9.8, y, 1], [-9.8, y, 6], [-5, y, z], [1, y, z], [7, y, z], [13, y, z], [rowX1 + 2.6, y, 6], [rowX1 + 2.6, y, 0], [rowX1 + 2.6, y, -6], [rowX1 + 2.6, y, -13]]),
+      [[1, 3.35, -6.72], [5, 3.1, -6.75], [10, 2.95, -7.02], [13, 2.9, -7.08], [16, 2.75, -6.8], [rowX1 + 2.6, 2.6, -5], [rowX1 + 2.6, 2.5, -1.5], [rowX1 + 1.4, 2.1, .2]],   // above its aim all the way, since the orbit cannot look up, and beside the sign
+      [[-6, 4.6, 13], [0, 5.6, 11], [1.3, 5.9, 6], [1.4, 6, 1], [1.6, 6.2, -3]],
+      [[-8, 8, 12], [-3, 9.4, 8], [1, 9.4, 1], [2, 8.6, -4]],
+    ].map(line => line.map(p => new THREE.Vector3(...p))),
     warmHidden: true,                                      // stage.js builds the aisles' shader programs before a camera gets there
     // Desktop overview sits ~15% closer than before so the hall fills the frame. Every variant below keeps
     // its original pos-minus-target offset (so the opening frame is unchanged) but orbits around the hall's
@@ -1760,7 +1772,7 @@ function buildHall({ quality, model }) {
       const boost = built.powerGlow?.mesh.material.uniforms.uBoost;
       if (boost) {
         if (boost.value !== wrote) tierBoost = boost.value;
-        boost.value = wrote = tierBoost * ease(k, lerp(EYE.floorGlow, EYE.racks, racks)) * lerp(1, EYE.glowAbove, ramp(p.y, EYE.full, EYE.none));
+        boost.value = wrote = tierBoost * ease(k, EYE.floorGlow) * lerp(1, EYE.glowAbove, ramp(p.y, EYE.full, EYE.none));
       }
       const heat = !!heatFlows[0]?.group.visible, picked = heat || !!dataFlows[0]?.group.visible;
       quiet.value = picked ? k : 0;

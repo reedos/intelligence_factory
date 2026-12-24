@@ -1144,7 +1144,7 @@ function* planTween(tw, record) {
     const d0 = tw.p0.distanceTo(tw.t0), d1 = tw.p1.distanceTo(tw.t1);
     const home = [{ pos: tw.p0, d: d0, r: Math.max(cell, HOME * d0) }, { pos: tw.p1, d: d1, r: Math.max(cell, HOME * d1) }];
     home.limits = limitsFor(tw);
-    const got = yield* planPath(tw, (a, c) => stepHits(cl, home, a, c), { n: 32, through: 100, maxTries: 320, goodEnough: BAND });
+    const got = yield* planPath(tw, (a, c) => stepHits(cl, home, a, c), { n: 32, through: 100, maxTries: 320, goodEnough: BAND, rounds: b.walkways });
     plan = { sig: cl.sig, arc: tw.arc && { xlift: tw.arc.xlift || 0, xpull: tw.arc.xpull || 0, xturn: tw.arc.xturn || 0 }, hop: tw.hop || null, via: tw.via || null,
       stretch: got.stretch, good: got.good, tries: got.tries, costs: got.costs, ms: performance.now() - t0 };
     if (plans.size > 96) plans.delete(plans.keys().next().value);
@@ -1801,6 +1801,10 @@ function syncPinGroups(groups, w, h) {
 }
 // a tap anywhere else in the view folds an opened group back up
 view.addEventListener('pointerdown', e => { if (expandedPins && !e.target.closest?.('.pin, .pin-group')) expandedPins = null; });
+// where a pin stands: its part's place, or, while that part is picked, the spot its own view names (`view.pin`), for a
+// view that looks at the part from where that place falls behind it (the racks from the aisle's floor)
+const _pin = new THREE.Vector3();
+const pinAt = p => (p.id === ui.selected && p.hs?.view?.pin ? _pin.set(...p.hs.view.pin) : p.pos);
 function updatePins() {
   const w = view.clientWidth, h = view.clientHeight, placed = [], shown = [];
   const vr = view.getBoundingClientRect(), reserved = [];
@@ -1814,7 +1818,7 @@ function updatePins() {
   const compact = presentation?.compactPins || isSide(ui.scene);
   const ordered = [...pins].sort((a, b) => Number(b.id === ui.selected) - Number(a.id === ui.selected));
   const pinPoints = ordered.map(p => {
-    pv.copy(p.pos).project(camera);
+    pv.copy(pinAt(p)).project(camera);
     return { id: p.id, x: (pv.x + 1) / 2 * w, y: (1 - pv.y) / 2 * h, z: pv.z };
   });
   // Pins that pile up are fanned out (declutterPins) instead of overlapping or being dropped; on small screens a big
@@ -1835,7 +1839,7 @@ function updatePins() {
   }
   syncPinGroups(clutter?.groups || [], w, h);
   for (const p of ordered) {
-    pv.copy(p.pos).project(camera);
+    pv.copy(pinAt(p)).project(camera);
     let x = (pv.x + 1) / 2 * w, y = (1 - pv.y) / 2 * h;
     const spot = clutter?.placements.get(p.id);
     const fanned = !!spot && (Math.abs(spot.x - x) > .5 || Math.abs(spot.y - y) > .5);

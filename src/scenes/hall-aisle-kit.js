@@ -297,7 +297,6 @@ export function addAisleKit(ctx) {
     viewWatch.push(v => { hung.visible = v.fine; });
     const B = plan.basket, baskets = [], trapezes = [], drops = { A: [], B: [] };
     const x0 = rowX0 - B.lead, x1 = leafX + .1, pieces = Math.max(1, Math.round((x1 - x0) / B.piece)), step = (x1 - x0) / pieces;
-    const front = rowZs.indexOf(Math.max(...rowZs));          // the row that looks out on the open floor
     rowZs.forEach((_, r) => {
       const z = frontZ(rowZs, facing, r, B.off), names = [rowTag(r), hungTag(r), 'near'], f = facing[r];
       for (let n = 0; n < pieces; n++) {
@@ -311,7 +310,7 @@ export function addAisleKit(ctx) {
       // east end and falls the other way. The cords always go back over their own row, onto its end cabinet's roof
       const west = tag(mtx(x0, B.y, z), ...names), east = tag(mtx(x1, B.y, z, Math.PI), ...names);
       drops[f > 0 ? 'A' : 'B'].push(west); drops[f > 0 ? 'B' : 'A'].push(east);
-      hungAt.push({ name: hungTag(r), x0, x1, y: B.y, z, near: r === front ? 5 : 2.2 });
+      hungAt.push({ name: hungTag(r), x0, x1, y: B.y, z, near: 5 });
     });
     for (const [part, at] of [['BASKET', baskets], ['BASKET_BUNDLES', baskets], ['BASKET_TRAPEZE', trapezes], ['BASKET_DROP_A', drops.A], ['BASKET_DROP_B', drops.B]]) put(hung, part, at, { offPlan: true });
     // the stage asks what stands between a camera and a part before the camera gets there: an end that will have stepped
@@ -357,11 +356,11 @@ export function addAisleKit(ctx) {
   //    at eye level (`labels.share`), and the kit comes back by the same share.
   // 2. A lamp within a meter of the camera. It would lie across the frame as a slab: the rack uplinks' part view stands
   //    0.67 m from one, at its height. A lamp hangs alone, so one missing leaves no cut end. Its wires go with it.
-  // 3. A row's basket run, with its cords, trapezes and rods, under a camera that hovers within 2.2 m of it at the
+  // 3. A row's basket run, with its cords, trapezes and rods, under a camera that hovers within 5 m of it at the
   //    baskets' height or above (no one's eye level: the part views that look down on a row's roofs from beside it, the
   //    rack uplinks' among them, which looked through a basket at the roofs it is about). The whole run goes, as a
-  //    cutaway does; from the floor nothing changes. The front row's goes from 5 m: the view of its first coolant unit
-  //    looks in from the open floor at just that height, past the end where the cords turn down.
+  //    cutaway does; from the floor nothing changes. From 5 m, for the views that look in past the end of a run, where
+  //    its cords turn down: the front row's first coolant unit, and the containment, which had them across a sixth of it.
   // 4. A row's fiber duct, for a camera that hovers beside it from 0.7 to 2.5 m over it: the rack uplinks' view, which looks
   //    along the row's roofs at the risers over them and had the duct across its lower third. Its brackets go with it.
   // 5. The aisle signs, for a camera that has risen past them: they are for a reader on the floor. The containment's view
