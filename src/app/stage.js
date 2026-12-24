@@ -577,6 +577,7 @@ function disposeScene(b) {
   b.dispose?.();                                          // anything the scene holds outside its graph (cached textures)
   b.scene.traverse(o => {
     o.shadow?.dispose();                                  // a shadow-casting light owns a render target of its own
+    if (o.isReflector || o.isInstancedMesh) o.dispose();  // a mirror owns its picture, instances their places: neither is on the geometry or the material
     o.geometry?.dispose();
     const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
     const owned = new Set([...mats, o.customDepthMaterial, o.customDistanceMaterial].filter(Boolean));

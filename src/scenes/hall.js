@@ -34,6 +34,10 @@ import { RACK_FRONT, rackFiberPlan } from './hall-rack-fiber-plan.js';
 import { tagHeat, balanceHeat, heatIntensity, heatWeight, PART_W } from '../heat.js';
 import { ledgerW } from '../power-glow.js';
 import { FABRICS } from '../model/engine.ts';
+// The two tables an area light is shaded with, made once for the page. init() makes a new pair each time it is called, and
+// nothing frees the old one: every change of chip left 128 KB on the graphics card (12/24/2026).
+let tabled = false;
+const areaLightTables = () => { if (!tabled) { RectAreaLightUniformsLib.init(); tabled = true; } };
 
 // Cabinet front textures (drawn once).
 function frontTex(kind) {
@@ -1372,7 +1376,7 @@ function buildHall({ quality, model }) {
   // alone do not illuminate equipment in Three.js. This is presentation lighting,
   // not a lux calculation or an asserted installed fixture inventory.
   if(hasHallFinish()) {
-    RectAreaLightUniformsLib.init();
+    areaLightTables();
     const hallLight=new THREE.RectAreaLight(0xdcecff,LIGHT.rearHall,31,.3);
     hallLight.name='Data hall rear fixture contribution';hallLight.position.set(5,6.85,-17.15);hallLight.lookAt(5,0,1);scene.add(hallLight);
     const roomLight=new THREE.RectAreaLight(0xffdfb8,LIGHT.rearRoom,20,.3);
@@ -1418,7 +1422,7 @@ function buildHall({ quality, model }) {
     // The rail's light comes from where the aisle's strip lamps hang (hall-aisle-plan.js), over their whole run: it
     // was at the rail, 3 m higher, and lit the rack tops more than the aisle. The floor takes its lamp light from its
     // own map instead (hall-floor.js), with the cabinets' shade, which an area light cannot cast.
-    RectAreaLightUniformsLib.init();
+    areaLightTables();
     const lampXs=fittingXs(rowX0,rowX1),lampX0=lampXs[0].x-AISLE_KIT.fitting.length/2,lampX1=lampXs.at(-1).x+AISLE_KIT.fitting.length/2;
     const light=new THREE.RectAreaLight(0xcfe4ff,LIGHT.rail,lampX1-lampX0,.14);
     light.name=`Aisle light rail ${ri+1}`;light.position.set((lampX0+lampX1)/2,AISLE_KIT.fitting.y,z);light.lookAt((lampX0+lampX1)/2,0,z);scene.add(light);

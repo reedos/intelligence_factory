@@ -53,6 +53,12 @@ describe('the cold aisles\' dressing in the hall', () => {
     });
     for (const b of [desktop, phone]) expect(b.scene.userData.hallCutaway.actualAreaLights).toBe(4);
   });
+  it('shades its area lights from one pair of tables, however often the hall is rebuilt', () => {
+    // three.js makes a new pair at each init(), and nothing frees the old one: a change of chip left it on the graphics card
+    const lib = THREE.UniformsLib as any, was = [lib.LTC_FLOAT_1, lib.LTC_FLOAT_2]; expect(was[0]?.isTexture).toBe(true);
+    hall.build({ quality: { mobile: true, shadows: false }, model });
+    expect(lib.LTC_FLOAT_1).toBe(was[0]); expect(lib.LTC_FLOAT_2).toBe(was[1]);
+  });
   it('lights a few fibers of each leaf bundle for an aisle visitor, and none of those touch another in front', () => {
     const uplinks = desktop.dataFlows.filter((f: any) => f.group.userData.rackFiberUplink), leaves = new Map<number, any[]>();
     const ends = (f: any) => f.path.curves.map((c: any) => [c.getPoint(0), c.getPoint(1)]);
