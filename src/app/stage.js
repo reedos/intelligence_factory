@@ -507,6 +507,24 @@ function getComposer(i) {
   composers[i].flowBloom.strength = Math.min(L.bloomByMode?.[ui.mode] ?? L.bloom, L.bloomCap ?? Infinity) * .7;
   return composers[i];
 }
+// The programs a level's opening view draws with, all asked for at once, as soon as the level is built. Drawn without this,
+// the first frame asks for them one at a time and waits for each in turn: the hall's 40-odd took 6 to 8 s with an empty
+// shader cache. The driver builds them side by side, while the level's clearance map is made (12/24/2026).
+function warmOpening(b, c) {
+  const was = renderer.getRenderTarget(), seen = new Set();
+  try {
+    renderer.setRenderTarget(c.renderTarget1);
+    b.scene.traverseVisible(o => {
+      if (!o.isMesh && !o.isSprite && !o.isPoints && !o.isLine) return;
+      for (const m of [o.material].flat()) {
+        const kind = m && [m.uuid, !!o.isInstancedMesh, !!o.instanceColor, !!o.receiveShadow, !!o.isSkinnedMesh, Object.keys(o.geometry?.attributes ?? {}).join()].join('|');
+        if (!m || seen.has(kind)) continue;
+        seen.add(kind); renderer.compile(o, camera, b.scene);
+      }
+    });
+  } catch (e) { console.warn('Shader programs not built ahead', e); }     // each is built when it is first drawn
+  finally { renderer.setRenderTarget(was); }
+}
 // A level that hides part of itself until the camera is near (the hall's aisles) has that part's shader programs built
 // here, once the level has drawn, instead of in the frame that first shows it: a first-time visitor's step into an aisle
 // froze the page for about 1.9 s (12/23/2026). compileAsync covers hidden objects and leaves the waiting to the driver.
@@ -1611,6 +1629,7 @@ export async function go(i, fromId, { force = false, keepCamera = false, fromSho
     return;
   }
   const b = getScene(i); getComposer(i);
+  if (b.warmHidden) warmOpening(b, composers[i]);
   ui.scene = i;
   b.inspection?.setView?.('diagram');
   if (b.inspection) b.inspection.currentView = 'diagram';
