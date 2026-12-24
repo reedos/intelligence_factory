@@ -24,9 +24,9 @@ export const AISLE_TONE = Object.freeze({
 
 /** The rack fronts' shading, in the shader's own terms. */
 export const FRONT_LOOK = Object.freeze({
-  desktop: Object.freeze({ low: 0.98, high: 1.70, top: 0.60, side: 0.42, gap: 0.9, post: 0.20, warm: 0.88, dark: 0.55, lit: 1.20, rack: 0.36, tray: 0.36, lip: 0.42, sled: 0.55, graze: 0.55, halo: 0.26, far: 1.7 }),
+  desktop: Object.freeze({ low: 1.06, high: 1.68, top: 0.74, side: 0.54, gap: 0.8, post: 0.34, warm: 0.88, dark: 0.68, lit: 1.20, rack: 0.36, tray: 0.36, lip: 0.42, sled: 0.50, graze: 0.76, halo: 0.34, far: 3.4, lamp: 1.45 }),
   // a phone's picture is half the size and has no occlusion map: gentler, so the trays still read on a small screen
-  phone: Object.freeze({ low: 0.80, high: 1.76, top: 0.75, side: 0.52, gap: 0, post: 0.35, warm: 0.6, dark: 0.60, lit: 1.12, rack: 0.24, tray: 0.2, lip: 0.4, sled: 0.35, graze: 0.75, halo: 0, far: 0.4 }),
+  phone: Object.freeze({ low: 0.80, high: 1.76, top: 0.75, side: 0.52, gap: 0, post: 0.35, warm: 0.6, dark: 0.60, lit: 1.12, rack: 0.24, tray: 0.2, lip: 0.4, sled: 0.35, graze: 0.75, halo: 0, far: 0.4, lamp: 1.15 }),
 });
 
 const f = v => { const s = (+v).toFixed(5); return s.includes('.') ? s : `${s}.0`; };
@@ -113,11 +113,11 @@ ${h100 ? '' : `  rfColor *= 1.0 - 0.16 * max( ${between(lower)}, ${between(upper
     // elsewhere a tray's lights together. None is ever put out altogether.
     float rfSled = ${h100 ? '0.0' : 'rfSleds'};
     float rfPick = rfHash( rfSeed + vec2( rfRow * 5.0 + 1.0, mix( sign( rfX ) * 2.0, 10.0 + floor( ( rfX + 0.0909 ) / 0.031 ), rfSled ) ) );
-    float rfLit = ${h100 ? 'rfPick < 0.3 ? 0.7 : 1.15' : 'rfPick < 0.18 ? 0.16 : rfPick < 0.42 ? 0.55 : 1.15'};
+    float rfLit = ${h100 ? `rfPick < 0.3 ? 0.7 : ${f(L.lamp)}` : `rfPick < 0.18 ? 0.16 : rfPick < 0.42 ? 0.55 : ${f(L.lamp)}`};
     // a light smaller than a pixel is averaged with the dark round it and goes out: it is given back part of what it lost
     vec2 rfDx = dFdx( vEmissiveMapUv ) * vec2( textureSize( emissiveMap, 0 ) ), rfDy = dFdy( vEmissiveMapUv ) * vec2( textureSize( emissiveMap, 0 ) );
     float rfSmall = clamp( ( 0.5 * log2( max( 1.0, max( dot( rfDx, rfDx ), dot( rfDy, rfDy ) ) ) ) - 1.2 ) / 2.5, 0.0, 1.0 );
-    vec3 rfGlow = totalEmissiveRadiance * rfLit * ( ${h100 ? '1.0' : `mix( 0.55, 1.0, max( ${between(lower)}, ${between(upper)} ) )`} + ${f(L.far)} * rfSmall * ${h100 ? '0.6' : `max( ${between(lower)}, ${between(upper)} )`} );
+    vec3 rfGlow = totalEmissiveRadiance * rfLit * ( ${h100 ? '1.0' : `mix( ${f(L.lamp > 1.2 ? 0.8 : 0.55)}, 1.0, max( ${between(lower)}, ${between(upper)} ) )`} + ${f(L.far)} * rfSmall * ${h100 ? '0.6' : `max( ${between(lower)}, ${between(upper)} )`} );
 ${L.halo ? `    rfGlow += emissive * texture2D( emissiveMap, vEmissiveMapUv, 3.0 ).rgb * ${f(L.halo)} * ( 0.35 + rfLit * 0.65 ) * mix( 0.45, 1.0, step( ${f(h100 ? 0 : bandsOf('compute')[0] - U)}, rfY ) * step( rfY, ${f(h100 ? 9 : bandsOf('compute').at(-1) + U)} ) );   // the soft light each throws on the tray round it` : ''}
     totalEmissiveRadiance = mix( totalEmissiveRadiance, rfGlow, uAisleEye );
   }
@@ -189,7 +189,7 @@ totalEmissiveRadiance *= mix( 1.0, mix( ${f(under.back)}, ${f(under.front)}, pow
         try { patchRackFront(shader, eye, { ...options, look }); }
         catch (e) { Object.assign(shader, { vertexShader, fragmentShader }); console.error('The rack fronts are lit evenly:', e); }
       };
-      material.customProgramCacheKey = () => `hall-rack-front-look-2-${options.gen}-${phone ? 'phone' : 'desktop'}`;
+      material.customProgramCacheKey = () => `hall-rack-front-look-3-${options.gen}-${phone ? 'phone' : 'desktop'}`;
       return material;
     },
   };

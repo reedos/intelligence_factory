@@ -110,7 +110,7 @@ export const RACK_FRONT = Object.freeze({
 export const FIBER_DRESS = Object.freeze({
   lead: Object.freeze({ start: RACK.D / 2 + 0.002, bootZ: RACK.D / 2 + 0.038, bootLength: 0.024, bootR: 0.0045, bootTipR: 0.0036, strandR: 0.0019, reach: 0.674, long: 0.22,
     fall: Object.freeze([0.14, 0.52]), bend: 38, probe: Object.freeze([0, 3, 6, 10]), patience: 160, tries: 1200,
-    loop: Object.freeze({ nvl: Object.freeze({ r: 0.0029, sides: 4, points: 13, sag: Object.freeze([0.050, 0.128]) }), rubin: Object.freeze({ r: 0.0036, sides: 4, points: 9, sag: Object.freeze([0.044, 0.112]) }) }) }),
+    loop: Object.freeze({ nvl: Object.freeze({ r: 0.0029, sides: 4, points: 13, sag: Object.freeze([0.050, 0.128]) }), rubin: Object.freeze({ r: 0.0040, sides: 4, points: 9, sag: Object.freeze([0.046, 0.124]) }) }) }),
   ribbon: Object.freeze({ x0: 0.2805, x1: 0.2415, z: RACK.D / 2 + 0.077, zPitch: 0.0027, top: 2.1425 }),
   frame: Object.freeze({ x0: 0.2375, x1: 0.288, y0: 0.47, y1: 2.172, body: RACK.D / 2 + 0.073, fin: Object.freeze({ x: 0.2835, z: RACK.D / 2 + 0.124 }), bar: Object.freeze([RACK.D / 2 + 0.0895, RACK.D / 2 + 0.1435]), finger: 0.013, wrap: Object.freeze({ d: 0.003, h: 0.008 }), pitch: 3 * U }),
   strip: Object.freeze({ y: 2.150, plate: Object.freeze({ y0: 2.128, y1: 2.172, z0: RACK.D / 2 + 0.0728, z1: RACK.D / 2 + 0.0745 }),
