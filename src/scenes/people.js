@@ -7,7 +7,7 @@ const source = {}, pending = {};
 // where: 'hall' or 'site', one file each, so a level loads only its own people
 export function preloadPeople(where) {
   if (source[where]) return Promise.resolve(source[where]);
-  return pending[where] ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/people-${where}.glb?v=1`).then(g => { g.scene.updateMatrixWorld(true); return source[where] = g.scene; }).catch(e => { delete pending[where]; throw e; });
+  return pending[where] ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/people-${where}.glb?v=2`).then(g => { g.scene.updateMatrixWorld(true); return source[where] = g.scene; }).catch(e => { delete pending[where]; throw e; });
 }
 export const hasPeople = where => !!source[where];
 function figure(name) {

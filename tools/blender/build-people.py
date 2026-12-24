@@ -73,11 +73,11 @@ def hair(cut):
         return d
     return mesh_of(f,(-.10,-.13,-.16),(.10,.17,.15),.004,'hair',420)
 def cap():
-    """a plain work cap, low on the brow, with a curved peak that shades the face; no badge or lettering"""
+    """a plain work cap, with a slightly curved peak that stands clear of the brow (a lower one hid the eyes like a blindfold); no badge or lettering"""
     crown=ell((0,.012,.036),(.090,.110,.103))
     def f(X):
         x,y,z=X[:,0],X[:,1],X[:,2]; d=np.maximum(crown(X),np.interp(y,[-.10,.0,.11],[.030,.020,.002])-z)
-        top=.034-7.5*x*x-.22*np.clip(-.085-y,0,1); r=np.hypot(x/.072,(y+.088)/.082); peak=np.maximum(np.maximum((r-1)*.072,np.abs(z-top)-.0028),y+.060)
+        top=.041-3.6*x*x-.10*np.clip(-.085-y,0,1); r=np.hypot(x/.072,(y+.088)/.082); peak=np.maximum(np.maximum((r-1)*.072,np.abs(z-top)-.0028),y+.060)
         return smin(d,peak,.014)
     return mesh_of(f,(-.11,-.19,-.03),(.11,.14,.16),.0025,'cap',620)
 def hand(sg):
