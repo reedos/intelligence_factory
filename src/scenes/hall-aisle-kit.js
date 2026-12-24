@@ -191,7 +191,7 @@ export function addAisleKit(ctx) {
     look.tint(M['Management blue'], { color: AISLE_TONE.bundle });
     // the hung pieces are lit from above: a duct's side falls off toward its lower corner, a bundle sinks into its basket,
     // a sign is a little brighter under its rail
-    for (const k of ['Yellow fiber duct', 'Yellow fiber duct outlet']) look.grade(M[k], { y0: 0, y1: .095, low: .5 });
+    for (const k of ['Yellow fiber duct', 'Yellow fiber duct outlet']) look.grade(M[k], { y0: 0, y1: .095, low: .5, under: { z0: -.11, z1: .12, back: .7, front: 3.6 } });
     for (const k of ['Cable black', 'Management blue']) look.grade(M[k], { y0: 0, y1: .07, low: .3 });
     look.grade(M['Sign face'], { y0: -.17, y1: .12, low: .55 });
   }

@@ -198,6 +198,18 @@ def far(plan, sag):
     return M
 
 
+def loom():
+    """The strands behind a rack's riser, from its patch termination into the duct's outlet. Origin: on the riser (x, z)."""
+    L = DRESS['loom']; M = Mesh(); rng = random.Random(97); n = L['strands']; ya, ym, yb = L['y']
+    for k in range(n):
+        back = k % 2 == 0; t = 2 * k / (n - 1) - 1; z = L['z'][0 if back else 1] + rng.uniform(-.001, .001)
+        if not back and abs(t) < .45: t = math.copysign(.45 + rng.uniform(0, .2), t)                      # the riser itself stands in the middle of the front row
+        tone = rng.uniform(.78, 1.12); col = mul(JACKET, tone)
+        pts = [(t * L['half'][0], ya, z * .6), (t * L['half'][1] + rng.uniform(-.001, .001), ym, z), (t * L['half'][2], yb, z)]
+        M.tube(pts, [L['r']] * 3, [col, col], roll=rng.uniform(0, math.tau), light=lambda p: 1 - .72 * smooth(ym - .02, yb - .02, p[1]))
+    return M
+
+
 def variant(name, plan, seed, image=False):
     rng = random.Random(seed); M = Mesh()
     rows = plan['rows']; half = plan['U'] / 2
@@ -257,13 +269,13 @@ def variant(name, plan, seed, image=False):
                 s0 = (u0, y0, LEAD['bootZ'])
                 near = [b for b in boots if abs(b[0][1] - y0) < .12 and (b[0][0], b[0][1]) != (u0, y0) and b[0] != s0]
                 best = None
-                for attempt in range(1600):
+                for attempt in range(900):
                     wide = 1 + attempt / 80                                       # a port hemmed in gets steeper and odder loops as tries run out
                     sag = rng.uniform(*LOOP['sag']) * (rng.uniform(1.25, 1.6) if rng.random() < LEAD['long'] and attempt < 60 else rng.uniform(.8, 1.2)); reach = rng.uniform(.018, .046) * rng.uniform(.85, 1.2)
                     turn = rng.uniform(.08, .40) * rng.uniform(.7, 1.3); lift = rng.uniform(.014, .05)
                     d = unit((turn, -rng.uniform(.10, .45) * wide if rng.random() < .85 else rng.uniform(.05, .3) * wide, 1))
                     b1 = add(s0, mul(d, LEAD['bootLength'])); e = (cu, y0 + lift, cz)
-                    p1 = add(add(b1, mul(d, reach)), (0, -sag * .35, 0)); p2 = add(e, (-rng.uniform(0, .008), -sag * rng.uniform(.9, 1.2), rng.uniform(0, .004)))
+                    p1 = add(add(b1, mul(d, reach * 1.15)), (0, -sag * .12, 0)); p2 = add(e, (-rng.uniform(0, .012), -sag * rng.uniform(1.12, 1.45), rng.uniform(0, .004)))   # it leaves its boot straight on, then falls
                     dense = [bez(b1, p1, p2, e, k / 32) for k in range(33)]
                     bad = sum(blocked(*p, cu + .0015, near, r=thin(k) + .0012, side=s) for k, p in enumerate(dense) if 0 < k < 32) + 4 * sum(blocked(*add(s0, mul(d, LEAD['bootLength'] * k / 4)), cu, near, RB + .001, s) for k in (2, 3, 4))
                     bad += 8 * sum(p[2] < LEAD['bootZ'] + .004 for p in dense)   # a loop does not turn back into the face
@@ -334,9 +346,10 @@ for name, plan in REF['sets'].items():
         o['ifxSet'] = name; o['ifxVariant'] = v; o['ifxTriangles'] = M.triangles(); o['ifxLeads'] = stats['leads']; o['ifxOrder'] = ORDER
         objects.append(o); rep[v] = {'triangles': M.triangles(), 'vertices': len(M.v), **stats}
     K = far(plan, LOOPS[name]['sag']); sides = place(K, f'{name.upper()}_far', mat); sides['ifxSet'] = name; sides['ifxTriangles'] = K.triangles()
+    O = loom(); up = place(O, f'{name.upper()}_loom', mat); up['ifxTriangles'] = O.triangles(); rep['loom'] = {'triangles': O.triangles()}
     rep['far'] = {'triangles': K.triangles(), 'vertices': len(K.v)}
     report['sets'][name] = rep
-    for o in bpy.data.objects: o.select_set(o in objects or o == sides)
+    for o in bpy.data.objects: o.select_set(o in objects or o in (sides, up))
     bpy.ops.export_scene.gltf(filepath=str(OUT / f'{FILES[name]}.glb'), use_selection=True, export_format='GLB', export_yup=True, export_apply=False,
                               export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_extras=True, export_animations=False)
     if not CARDS: continue

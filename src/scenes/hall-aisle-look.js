@@ -19,7 +19,7 @@ import { AISLE_JACKET_HEX, AISLE_CORD_HEX } from './hall-rack-fiber-plan.js';
  *  names; they are the shades the Unreal aisle's lamps give those jackets: its yellow reads at hue 43, ours read at 52. */
 export const AISLE_TONE = Object.freeze({
   jacket: AISLE_JACKET_HEX, cord: AISLE_CORD_HEX, frame: 0x242b34, latch: 0x1c1b1a, ring: 0x23262b,
-  duct: 0xc79f54, ductGlow: 0xb98a36, bundle: 0x18397c, ladder: 0xd98a30, toolbox: 0xa81a1e,
+  duct: 0xcf9f48, ductGlow: 0xb98a36, bundle: 0x18397c, ladder: 0xd98a30, toolbox: 0xa81a1e,
 });
 
 /** The rack fronts' shading, in the shader's own terms. */
@@ -83,7 +83,8 @@ ${h100 ? `
     * mix( 0.62, 1.0, smoothstep( 0.0, 0.06, ${f(DGX_RACK.bezel.w / 2)} - abs( rfX ) ) ), rfServer );` : `
   rfColor = mix( rfColor, rfLum * vec3( 1.34, 1.0, 0.70 ), ${f(L.warm)} * rfPlain );`}
   rfColor *= mix( ${f(L.dark)}, ${f(L.lit)}, smoothstep( 0.02, 0.26, rfLum ) )${gen === 'rubin' ? ' * mix( 1.0, 0.7, smoothstep( 0.10, 0.30, rfLum ) )' : ''};
-  rfColor *= 1.0 / ( 1.0 + 4.0 * max( 0.0, rfLum - 0.13 ) );                    // the palest parts (sled handles, the tray cage's rails) stop short of white
+${h100 ? '' : `  rfColor *= 1.0 - 0.16 * max( ${between(lower)}, ${between(upper)} );                       // a compute tray's own faces a shade below the switches'
+`}  rfColor *= 1.0 / ( 1.0 + 4.0 * max( 0.0, rfLum - 0.13 ) );                    // the palest parts (sled handles, the tray cage's rails) stop short of white
   ${h100 ? '' : `// a compute tray's middle, where its sleds' pale handles stand: darker, and darkest at the foot of each
   float rfSleds = max( ${between(lower)}, ${between(upper)} ) * step( abs( rfX + 0.0289 ), 0.0621 );
   rfColor *= 1.0 - rfSleds * mix( ${f(L.sled)}, ${f(L.sled * 0.45)}, smoothstep( 0.15, 0.85, rfIn ) );`}
@@ -143,7 +144,6 @@ export function aisleLook(viewWatch, quality) {
       for (const [k, v] of Object.entries(look)) (material[k]?.isColor ? t.colors : t.numbers).push([k, material[k]?.isColor ? [material[k].clone(), new THREE.Color(v)] : [material[k], v]]);
       tints.push(t); return material;
     },
-    /** A hung piece's own shade: `low` of its color at y0 of the part (its own meters), all of it from y1 up. */
     /** A bundle's jacket drawn thinner by `by` meters at eye level, below the height `top` (its tubes' own normals point out from their axes). */
     slim(material, by, top) {
       material.onBeforeCompile = shader => {
@@ -156,22 +156,30 @@ transformed -= normalize( objectNormal ) * ${f(by)} * uAisleEye * ( 1.0 - smooth
       material.customProgramCacheKey = () => `hall-aisle-slim-${by}-${top}`;
       return material;
     },
-    grade(material, { y0, y1, low }) {
+    /** A hung piece's own shade: `low` of its color at y0 of the part (its own meters), all of it from y1 up. `under`: how
+     *  much of its own glow its underside keeps from the edge at z0 (`back`) to the one the aisle's lamps reach, z1 (`front`). */
+    grade(material, { y0, y1, low, under }) {
       const plain = material.onBeforeCompile;
       material.onBeforeCompile = (shader, renderer) => {
         plain?.call(material, shader, renderer);
         const v = shader.vertexShader.replace('#include <common>', `#include <common>
-varying float vGradeY;`).replace('#include <begin_vertex>', `#include <begin_vertex>
-vGradeY = position.y;`);
+varying float vGradeY;
+varying float vGradeUnder;
+varying float vGradeZ;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+vGradeY = position.y; vGradeZ = position.z; vGradeUnder = step( objectNormal.y, -0.7 );`);
         const p = shader.fragmentShader.replace('#include <common>', `#include <common>
 varying float vGradeY;
+varying float vGradeUnder;
+varying float vGradeZ;
 uniform float uAisleEye;`)
           .replace('#include <color_fragment>', `#include <color_fragment>
-diffuseColor.rgb *= mix( 1.0, mix( ${f(low)}, 1.0, smoothstep( ${f(y0)}, ${f(y1)}, vGradeY ) ), uAisleEye );`);
+diffuseColor.rgb *= mix( 1.0, mix( ${f(low)}, 1.0, smoothstep( ${f(y0)}, ${f(y1)}, vGradeY ) ), uAisleEye );`)
+          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>${under ? `
+totalEmissiveRadiance *= mix( 1.0, mix( ${f(under.back)}, ${f(under.front)}, pow( smoothstep( ${f(under.z0)}, ${f(under.z1)}, vGradeZ ), 1.6 ) ), uAisleEye * step( 0.5, vGradeUnder ) );` : ''}`);
         if (!v.includes('vGradeY = ') || !p.includes('smoothstep( ' + f(y0))) return;
         shader.uniforms.uAisleEye = eye; shader.vertexShader = v; shader.fragmentShader = p;
       };
-      material.customProgramCacheKey = () => `hall-aisle-grade-${y0}-${y1}-${low}`;
+      material.customProgramCacheKey = () => `hall-aisle-grade-${y0}-${y1}-${low}-${under ? Object.values(under).join('_') : ''}`;
       return material;
     },
     rackFront(material, options) {

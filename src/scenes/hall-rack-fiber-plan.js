@@ -94,6 +94,10 @@ export const RACK_FRONT = Object.freeze({
 //            manager, up it to the brush strip over the management switches. The top tray takes the innermost column
 //            and the back of it, as at the rack level, so no cord crosses another. The harness stays behind GB200's
 //            multimode risers (x + 0.232, from 0.6018)
+//   loom     the strands behind each rack's riser from its patch termination up into the duct's outlet, as the Unreal
+//            aisle's bundles leave their racks: `y` its two ends and its widest height, `half` half its width there and
+//            in the outlet's mouth (hall-aisle's DUCT_OUTLET: 40 mm wide). It stands behind the riser, so the riser and
+//            the flow in it stay in front. One small mesh, one instanced draw
 //   card     the far racks' image of the same fibers: its rectangle on the front, and the plane it stands on (`z`:
 //            the front of the ribbons, behind the managers' bars). An image seen from along the aisle has no depth,
 //            so each far rack also carries a few flat faces behind that plane (`<SET>_far` in the file, at most
@@ -109,6 +113,7 @@ export const FIBER_DRESS = Object.freeze({
   cord: Object.freeze({ r: 0.0012, bootR: 0.0027, bootZ: RACK.D / 2 + 0.047, band: 0.004,
     sag: Object.freeze({ compute: Object.freeze([0.008, 0.015]), switch: Object.freeze([0.014, 0.026]) }), bow: Object.freeze([0.004, 0.012]), flat: 0.198,
     harness: Object.freeze({ x: 0.2245, xPitch: 0.0027, z: RACK.D / 2 + 0.0425, zPitch: 0.0021, columns: 4, deep: 7 }) }),
+  loom: Object.freeze({ y: Object.freeze([2.343, 2.42, 2.64]), half: Object.freeze([0.0105, 0.0225, 0.0165]), z: Object.freeze([-0.0125, -0.0045]), strands: 12, r: 0.0027 }),
   // y at most `y - slope (z - z0)`: the sight line from the aisle's eye to the foot of the parallelism bands, less 5 mm
   ceiling: Object.freeze({ y: 2.320, z0: 0.5, slope: (2.325 - 1.68) / 1.15 }),
   card: Object.freeze({ x0: -0.296, x1: 0.296, y0: 0.40, y1: 0.40 + 0.592 * 624 / 192, z: RACK.D / 2 + 0.0895 }),

@@ -114,7 +114,7 @@ describe('the rack-front fiber plan', () => {
 });
 
 describe('the rack-front fiber files', () => {
-  const sets: Record<string, THREE.Mesh[]> = {}, far: Record<string, THREE.Mesh> = {};
+  const sets: Record<string, THREE.Mesh[]> = {}, far: Record<string, THREE.Mesh> = {}, loom: Record<string, THREE.Mesh> = {};
   beforeAll(async () => {
     for (const [set, file] of Object.entries(FILES)) {
       const b = bytes(`../../public/models/${file}.glb`);
@@ -122,6 +122,7 @@ describe('the rack-front fiber files', () => {
       g.scene.updateMatrixWorld(true);
       sets[set] = [...FIBER_VARIANTS].map(v => g.scene.getObjectByName(`${set.toUpperCase()}_${v}`) as THREE.Mesh);
       far[set] = g.scene.getObjectByName(`${set.toUpperCase()}_far`) as THREE.Mesh;
+      loom[set] = g.scene.getObjectByName(`${set.toUpperCase()}_loom`) as THREE.Mesh;
     }
   });
 
@@ -212,7 +213,7 @@ describe('the rack-front fiber files', () => {
       expect(box.max.z).toBeCloseTo(F.bar[1], 5); expect(F.fin.z).toBeLessThan(F.bar[1]); expect(F.bar[1]).toBeLessThanOrEqual(RACK_FRONT.reach);
       expect(F.fin.x).toBeGreaterThan(RACK_FRONT.riser.railX + 0.018);
       expect(box.min.x).toBeCloseTo(-F.x1, 5); expect(box.max.x).toBeCloseTo(F.x1, 5);
-      expect(box.min.y).toBeGreaterThanOrEqual(F.y0 - 1e-6); expect(box.max.y).toBeLessThanOrEqual(F.y1 + 1e-6);
+      expect(box.min.y).toBeGreaterThanOrEqual(C.y0 - 1e-6); expect(box.max.y).toBeLessThanOrEqual(F.y1 + 1e-6);
       // black manager, yellow ribbon, blue harness: each there, nothing else
       const col = mesh.geometry.attributes.color, pos = mesh.geometry.attributes.position, seen = { yellow: 0, blue: 0, black: 0 };
       const jacket = rgb(AISLE_JACKET_HEX), cord = rgb(AISLE_CORD_HEX), p = new THREE.Vector3();
@@ -230,6 +231,15 @@ describe('the rack-front fiber files', () => {
       // (two triangles) and the sides on every other rack, and the two stand-in boxes a rack the one-material passes draw
       const perRack = Math.max(...sets[set].map(m => m.geometry.index!.count / 3)), most = Math.floor(FIBER_TRIANGLES / perRack);
       expect(most * perRack + (FIBER_RACKS - most) * (2 + triangles) + FIBER_RACKS * 2 * 12).toBeLessThanOrEqual(260000);
+    });
+
+    it(`${set}: the strands behind a riser run from its patch termination into the duct's outlet and leave its front free`, () => {
+      const mesh = loom[set], L = FIBER_DRESS.loom, R = RACK_FRONT.riser;
+      expect(mesh?.isMesh).toBe(true); expect(mesh.geometry.index!.count / 3).toBe(L.strands * 12);
+      const box = new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position as THREE.BufferAttribute).applyMatrix4(mesh.matrixWorld);
+      expect(box.min.y).toBeCloseTo(L.y[0], 2); expect(L.y[0]).toBeGreaterThanOrEqual(R.patch.y + R.patch.h / 2 - 0.002);   // on the termination's top
+      expect(box.max.y).toBeCloseTo(L.y[2], 2); expect(box.max.x).toBeLessThan(0.0265); expect(box.min.x).toBeGreaterThan(-0.0265);
+      expect(box.max.z, 'behind the riser: the flow in it stays in view').toBeLessThan(0.001); expect(box.min.z).toBeGreaterThan(-0.0165);
     });
 
     it(`${set}: the far racks' image holds the four variants side by side, in the card's own shape`, () => {

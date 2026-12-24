@@ -26,7 +26,7 @@ import { THREE, mtx } from '../kit.js';
 import { gltfLoader } from './gltf-loader.js';
 import { FIBER_SET, FIBER_TRIANGLES, FIBER_DRESS, FIBER_VARIANTS, RACK_FRONT, rackFiberPlan } from './hall-rack-fiber-plan.js';
 
-const FILE_VERSION = 18;                      // bump when build-hall-rack-fibers.py rewrites the files
+const FILE_VERSION = 20;                      // bump when build-hall-rack-fibers.py rewrites the files
 const FILES = { nvl: 'hall-racks', rubin: 'hall-racks-rubin' };
 const LAMP = 1.22;                            // the strands stand proud of the racks, nearer the lamps: this much brighter than the hall's lights alone leave them (measured against the Unreal aisle's yellow)
 const sets = {}, pending = {};
@@ -59,7 +59,9 @@ export function preloadRackFibers(options) {
     // the far racks' sides: a file without them still dresses its racks
     const side = gltf.scene.getObjectByName(`${set.toUpperCase()}_far`); let far = null;
     if (side?.isMesh) { far = side.geometry.clone().applyMatrix4(side.matrixWorld); far.userData.blender = { asset: FILES[set], part: side.name }; }
-    sets[set] = { variants, order: variants[0].order || '', card, far };
+    const riser = gltf.scene.getObjectByName(`${set.toUpperCase()}_loom`); let loom = null;
+    if (riser?.isMesh) { loom = riser.geometry.clone().applyMatrix4(riser.matrixWorld); loom.userData.blender = { asset: FILES[set], part: riser.name }; }
+    sets[set] = { variants, order: variants[0].order || '', card, far, loom };
   }).catch(() => { delete pending[set]; });
 }
 
@@ -160,6 +162,13 @@ export function addRackFibers(ctx) {
       sides.count = 0; sides.castShadow = false; sides.receiveShadow = true; sides.name = 'Blender far-rack fiber sides'; sides.userData.blenderAsset = set.far.userData.blender.part;
       group.add(sides);
     }
+  }
+  // the strands behind each rack's riser, up into the duct's outlet: hall.js stands the riser at the world's +x edge
+  if (set.loom) {
+    const R = RACK_FRONT.riser, up = dressing(viewPassOnly(new THREE.InstancedMesh(set.loom, material, racks.length)));
+    racks.forEach((k, i) => up.setMatrixAt(i, place(k).multiply(new THREE.Matrix4().makeTranslation((k.f > 0 ? 1 : -1) * R.railX, 0, R.topZ))));
+    up.castShadow = false; up.receiveShadow = true; up.name = 'Blender rack riser looms'; up.userData.blenderAsset = set.loom.userData.blender.part;
+    group.add(up);
   }
   // ---- the ribbons' stand-ins for the passes that redraw the scene with one material: a box where each rack's two
   // ribbons and their managers stand. Without them those passes see through to the face, and the pulls' corners
