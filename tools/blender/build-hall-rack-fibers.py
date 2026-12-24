@@ -119,7 +119,10 @@ def frame(M, finger_y):
         M.box((lo, FRAME['y0'], FRONT['cabinet'] + .001), (hi, FRAME['y1'], FRAME['body']), BLACK)                     # body
         a0, a1 = sorted((s * FRAME['fin']['x'], s * x1)); b0, b1 = sorted((s * x0, s * (FRAME['fin']['x'] + .0004)))
         M.box((a0, FRAME['y0'], FRAME['body'] - .0004), (a1, FRAME['y1'], FRAME['fin']['z']), BLACK)                    # fin
-        for y in finger_y: M.box((b0, y - FRAME['finger'] / 2, FRAME['bar'][0]), (b1, y + FRAME['finger'] / 2, FRAME['bar'][1]), BLACK)  # finger
+        for y in finger_y:
+            M.box((b0, y - FRAME['finger'] / 2, FRAME['bar'][0]), (b1, y + FRAME['finger'] / 2, FRAME['bar'][1]), BLACK)                # finger
+            w0, w1 = sorted((s * (x0 - FRAME['wrap']['d']), s * (x0 - .0002)))
+            M.box((w0, y - FRAME['wrap']['h'] / 2, FRAME['body'] - .004), (w1, y + FRAME['wrap']['h'] / 2, FRAME['bar'][1] - .0006), BLACK)   # its wrap down the ribbon's inner side
         M.box((lo, P['y0'], P['z0']), (hi, P['y1'], P['z1']), STEEL)                                                   # the strip's plate
         g0, g1 = sorted((s * G['x0'], s * G['x1']))
         M.box((g0, STRIP['y'] - G['h'] / 2, G['z0']), (g1, STRIP['y'] + G['h'] / 2, G['z1']), SHELL)                    # its row of shells
@@ -145,11 +148,19 @@ def cords(M, plan, rng, strand, rise=True):
     return met
 
 
-def far(plan):
+def finger_rows(plan):
+    """The heights of the managers' fingers: from under the lowest compute tray, `pitch` apart, to below the patch strip."""
+    ys = []; y = min(r['y'] for r in plan['rows'] if r['kind'] == 'compute') - plan['U'] / 2
+    while y < STRIP['plate']['y0'] - .07: ys.append(round(y, 6)); y += FRAME['pitch']
+    return ys
+
+
+def far(plan, sag):
     """What a far rack carries behind its image, which has no depth: the two sides of each cable manager (black to the
     body's front; on the inner side the ribbon's yellow from there to the image's plane, dark at its back), the fin that
     stands past the ribbon on the outer side, and the management harness as one block (its front and its inner side; it
-    thins toward the lowest tray, as the cords join it one by one)."""
+    thins toward the lowest tray, as the cords join it one by one). And what breaks up the yellow from along the aisle:
+    the managers' fingers (two faces each), and one band a tray and edge where its loops hang."""
     M = Mesh(); zc = CARD['z'] - .0005; z0 = FRONT['cabinet'] + .001; H = CORD['harness']; half = plan['U'] / 2
     yb = min(r['y'] for r in plan['rows'] if r['kind'] == 'compute') - half
     for s in (-1, 1):
@@ -158,8 +169,24 @@ def far(plan):
                                            (s * FRAME['x1'], s, FRAME['y0'], FRAME['y1'], z0, fin['z'], BLACK), (s * fin['x'], -s, FRAME['y0'], FRAME['y1'], FRAME['body'], fin['z'], BLACK)):
             M.quad([(x, ya, za), (x, yt, za), (x, yt, zb), (x, ya, zb)] if nx > 0 else [(x, ya, zb), (x, yt, zb), (x, yt, za), (x, ya, za)], (nx, 0, 0), col)
             if col is JACKET:
-                for i in range(-4, 0): M.c[i] = mul(JACKET, .92 * shade((x, *M.v[i][1:])))
+                for i in range(-4, 0): M.c[i] = mul(JACKET, 1.12 * shade((x, *M.v[i][1:])))
         M.quad([(xf0, FRAME['y0'], fin['z']), (xf1, FRAME['y0'], fin['z']), (xf1, FRAME['y1'], fin['z']), (xf0, FRAME['y1'], fin['z'])], (0, 0, 1), BLACK)
+        xi = s * (FRAME['x0'] - FRAME['wrap']['d']); fa, fb = sorted((xi, s * FRAME['x1'])); z1 = FRAME['bar'][1]
+        for y in finger_rows(plan):
+            a, b = y - FRAME['finger'] / 2, y + FRAME['finger'] / 2; zs = (FRAME['body'], z1) if -s > 0 else (z1, FRAME['body'])
+            M.quad([(xi, a, zs[0]), (xi, b, zs[0]), (xi, b, zs[1]), (xi, a, zs[1])], (-s, 0, 0), BLACK)
+            M.quad([(fa, a, z1), (fb, a, z1), (fb, b, z1), (fa, b, z1)], (0, 0, 1), BLACK)
+        # the loops of each tray at this edge as one band, as wide as two of them, hanging the way they do
+        rng = random.Random(71 + s); nz = unit((-s * .5, 0, .87))
+        for r in (r for r in plan['rows'] if r['kind'] == 'compute'):
+            here = sorted({(abs(p['x']), p['y']) for p in plan['ports'] if p['row'] == r['i'] and p['x'] * s > 0}); u0, y0 = here[-1]
+            deep = rng.uniform(*sag) * rng.uniform(.8, 1.25); tone = rng.uniform(.62, .92); ue = FRAME['x0'] + rng.uniform(.004, .03); z0b = LEAD['bootZ'] + .02
+            line = [(u0, y0, z0b), (u0 + (ue - u0) * .30, y0 - deep * .80, z0b + .036), (u0 + (ue - u0) * .74, y0 - deep, FRAME['bar'][1] - .010), (ue, y0 - deep * .40, CARD['z'] + .004)]
+            for (a, b) in zip(line, line[1:]):
+                a, b = (s * a[0], a[1], a[2]), (s * b[0], b[1], b[2]); o = mul(unit(cross(nz, unit(sub(b, a)))), LOOPS[plan['set']]['r'] * 1.5)
+                q = [sub(a, o), sub(b, o), add(b, o), add(a, o)]
+                if dot(cross(sub(q[1], q[0]), sub(q[2], q[0])), nz) < 0: q.reverse()
+                M.quad(q, nz, mul(JACKET, tone))
     y_of = {r['i']: r['y'] for r in plan['rows']}
     bands = sorted(y_of[j['row']] + half - CORD['band'] for j in plan['jacks'])      # where each cord joins, bottom up
     r = CORD['r']; xi, xo = H['x'] - r, H['x'] + (H['columns'] - 1) * H['xPitch'] + r; zb, zf = H['z'] - r, H['z'] + (H['deep'] - 1) * H['zPitch'] + r
@@ -167,7 +194,7 @@ def far(plan):
     M.quad([(xo - 2 * r, yl, zf), (xo, yl, zf), (xo, yt, zf), (xi, yt, zf)], (0, 0, 1), BLUE)                    # front: one column wide at its foot
     M.quad([(xi, yl, zf), (xi, ym, zf), (xi, ym, zb), (xi, yl, zf - 2 * r)], (-1, 0, 0), BLUE)                   # inner side: one cord deep at its foot
     M.quad([(xi, ym, zf), (xi, yt, zf), (xi, yt, zb), (xi, ym, zb)], (-1, 0, 0), BLUE)
-    assert max(p[2] for p in M.v) < FRAME['fin']['z'] + 1e-6 and min(p[2] for p in M.v) > FRONT['cabinet']
+    assert max(p[2] for p in M.v) < FRAME['bar'][1] + 1e-6 and min(p[2] for p in M.v) > FRONT['cabinet']
     return M
 
 
@@ -176,15 +203,23 @@ def variant(name, plan, seed, image=False):
     rows = plan['rows']; half = plan['U'] / 2
     compute = [r for r in rows if r['kind'] == 'compute']; tray = {r['i']: t for t, r in enumerate(compute)}
     pulled = [r['y'] for r in rows if r['kind'] in ('ps', 'compute')]
-    finger_y = []; y = compute[0]['y'] - half
-    while y < STRIP['plate']['y0'] - .07: finger_y.append(round(y, 6)); y += FRAME['pitch']
+    finger_y = finger_rows(plan)
     frame(M, finger_y)
     LOOP = LOOPS[name]; R = LOOP['r']
     met = cords(M, plan, rng, R, rise=not image); HN = CORD['harness']
     harness = (HN['x'] - CORD['r'], HN['z'] + (HN['deep'] - 1) * HN['zPitch'] + CORD['r'], plan['harnessTop'] + .01)   # its inner edge, its front, its top
     RB, RR, m = LEAD['bootR'], LEAD['strandR'], R + .0012          # RR: the strand's own radius, which a loop thins to as it meets the ribbon
     thin = lambda k: R + (RR - R) * max(0, (k - 22) / 10)           # a loop's radius at point k of its 33
-    col_x = lambda t: RIBBON['x0'] + (RIBBON['x1'] - RIBBON['x0']) * t / (len(compute) - 1)
+    # the two groups of compute trays (the switch trays part them), and each tray's place in its own group
+    groups = [[]]
+    for a, r in enumerate(compute):
+        if a and r['y'] - compute[a - 1]['y'] > plan['U'] * 1.5: groups.append([])
+        groups[-1].append(a)
+    assert len(groups) == 2, 'the ribbon has one sheet a group of compute trays'
+    sheet = {t: (g, k, len(ts)) for g, ts in enumerate(groups) for k, t in enumerate(ts)}
+    def column(t, j):
+        g, k, n = sheet[t]; step = (RIBBON['x1'] - RIBBON['x0']) / (n - .5)
+        return RIBBON['x0'] + step * (k + .5 * (j // 2)), RIBBON['z'] + (2 * g + j % 2 + (k % 2) * .5) * RIBBON['zPitch']
     # what a strand keeps clear of besides the manager, in edge-ward coordinates (u = x toward the strand's own edge);
     # the riser and the breakout stand at one edge only, but one set of strands serves racks facing either way
     y_r = RISER['y']
@@ -201,6 +236,7 @@ def variant(name, plan, seed, image=False):
         if RELIEF['pullX'][0] - r < u < RELIEF['pullX'][1] + r and z < RELIEF['pullZ'] + r and any(abs(y - py) < RELIEF['pullHalf'] + r for py in pulled): return True
         if u > FRAME['x0'] - r:                                                  # at the manager: in front of its body, behind its bars
             if z < FRAME['body'] + r: return True
+            if u < FRAME['x0'] + r and any(abs(y - fy) < FRAME['wrap']['h'] / 2 + r for fy in finger_y): return True       # a finger's wrap
             if z > FRAME['bar'][0] - r and any(abs(y - fy) < FRAME['finger'] / 2 + r for fy in finger_y): return True
         p = (u, y, z)
         if any(seg_dist(p, a, b) < rr for a, b, rr in caps): return True
@@ -217,11 +253,11 @@ def variant(name, plan, seed, image=False):
             t = tray[row]; ports = sorted(leads[(row, s)], key=lambda q: (-abs(q['x']), q['y']))          # nearest the edge first: it takes the back of the column
             for j, q in enumerate(ports):
                 u0, y0 = abs(q['x']), q['y']
-                cu, cz = col_x(t), RIBBON['z'] + (j + (t % 2) * .5) * RIBBON['zPitch']
+                cu, cz = column(t, j)
                 s0 = (u0, y0, LEAD['bootZ'])
                 near = [b for b in boots if abs(b[0][1] - y0) < .12 and (b[0][0], b[0][1]) != (u0, y0) and b[0] != s0]
                 best = None
-                for attempt in range(400):
+                for attempt in range(1600):
                     wide = 1 + attempt / 80                                       # a port hemmed in gets steeper and odder loops as tries run out
                     sag = rng.uniform(*LOOP['sag']) * (rng.uniform(1.25, 1.6) if rng.random() < LEAD['long'] and attempt < 60 else rng.uniform(.8, 1.2)); reach = rng.uniform(.018, .046) * rng.uniform(.85, 1.2)
                     turn = rng.uniform(.08, .40) * rng.uniform(.7, 1.3); lift = rng.uniform(.014, .05)
@@ -297,7 +333,7 @@ for name, plan in REF['sets'].items():
         o = place(M, f'{name.upper()}_{v}', mat)
         o['ifxSet'] = name; o['ifxVariant'] = v; o['ifxTriangles'] = M.triangles(); o['ifxLeads'] = stats['leads']; o['ifxOrder'] = ORDER
         objects.append(o); rep[v] = {'triangles': M.triangles(), 'vertices': len(M.v), **stats}
-    K = far(plan); sides = place(K, f'{name.upper()}_far', mat); sides['ifxSet'] = name; sides['ifxTriangles'] = K.triangles()
+    K = far(plan, LOOPS[name]['sag']); sides = place(K, f'{name.upper()}_far', mat); sides['ifxSet'] = name; sides['ifxTriangles'] = K.triangles()
     rep['far'] = {'triangles': K.triangles(), 'vertices': len(K.v)}
     report['sets'][name] = rep
     for o in bpy.data.objects: o.select_set(o in objects or o == sides)

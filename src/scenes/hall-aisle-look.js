@@ -24,9 +24,9 @@ export const AISLE_TONE = Object.freeze({
 
 /** The rack fronts' shading, in the shader's own terms. */
 export const FRONT_LOOK = Object.freeze({
-  desktop: Object.freeze({ low: 0.78, high: 1.70, top: 0.60, side: 0.42, gap: 0.9, post: 0.20, warm: 0.88, dark: 0.55, lit: 1.20, rack: 0.36, tray: 0.36, lip: 0.42, sled: 0.55, halo: 0.34 }),
+  desktop: Object.freeze({ low: 0.98, high: 1.70, top: 0.60, side: 0.42, gap: 0.9, post: 0.20, warm: 0.88, dark: 0.55, lit: 1.20, rack: 0.36, tray: 0.36, lip: 0.42, sled: 0.55, graze: 0.55, halo: 0.26, far: 1.7 }),
   // a phone's picture is half the size and has no occlusion map: gentler, so the trays still read on a small screen
-  phone: Object.freeze({ low: 0.80, high: 1.76, top: 0.75, side: 0.52, gap: 0, post: 0.35, warm: 0.6, dark: 0.60, lit: 1.12, rack: 0.24, tray: 0.2, lip: 0.4, sled: 0.35, halo: 0 }),
+  phone: Object.freeze({ low: 0.80, high: 1.76, top: 0.75, side: 0.52, gap: 0, post: 0.35, warm: 0.6, dark: 0.60, lit: 1.12, rack: 0.24, tray: 0.2, lip: 0.4, sled: 0.35, graze: 0.75, halo: 0, far: 0.4 }),
 });
 
 const f = v => { const s = (+v).toFixed(5); return s.includes('.') ? s : `${s}.0`; };
@@ -99,6 +99,9 @@ ${h100 ? `
 #ifdef USE_ROUGHNESSMAP
   rfShade *= mix( 1.0, pow( texture2D( roughnessMap, vRoughnessMapUv ).r, ${f(L.gap)} ) * 1.18, ${L.gap ? '1.0' : '0.0'} );
 #endif
+  // seen from along the aisle a tray's front is its modules' shaded sides, not their faces
+  float rfFacing = abs( dot( normalize( vViewPosition ), normalize( vNormal ) ) );
+  rfShade *= mix( mix( 1.0, ${f(L.graze)}, ${h100 ? '0.5' : `max( 0.45, max( ${between(lower)}, ${between(upper)} ) )`} ), 1.0, smoothstep( 0.08, 0.62, rfFacing ) );
   rfShade = mix( 1.0, rfShade, uAisleEye );
   reflectedLight.directDiffuse *= rfShade; reflectedLight.indirectDiffuse *= rfShade;
   reflectedLight.directSpecular *= rfShade; reflectedLight.indirectSpecular *= rfShade;`);
@@ -110,7 +113,10 @@ ${h100 ? `
     float rfSled = ${h100 ? '0.0' : 'rfSleds'};
     float rfPick = rfHash( rfSeed + vec2( rfRow * 5.0 + 1.0, mix( sign( rfX ) * 2.0, 10.0 + floor( ( rfX + 0.0909 ) / 0.031 ), rfSled ) ) );
     float rfLit = ${h100 ? 'rfPick < 0.3 ? 0.7 : 1.15' : 'rfPick < 0.18 ? 0.16 : rfPick < 0.42 ? 0.55 : 1.15'};
-    vec3 rfGlow = totalEmissiveRadiance * rfLit;
+    // a light smaller than a pixel is averaged with the dark round it and goes out: it is given back part of what it lost
+    vec2 rfDx = dFdx( vEmissiveMapUv ) * vec2( textureSize( emissiveMap, 0 ) ), rfDy = dFdy( vEmissiveMapUv ) * vec2( textureSize( emissiveMap, 0 ) );
+    float rfSmall = clamp( ( 0.5 * log2( max( 1.0, max( dot( rfDx, rfDx ), dot( rfDy, rfDy ) ) ) ) - 1.2 ) / 2.5, 0.0, 1.0 );
+    vec3 rfGlow = totalEmissiveRadiance * rfLit * ( ${h100 ? '1.0' : `mix( 0.55, 1.0, max( ${between(lower)}, ${between(upper)} ) )`} + ${f(L.far)} * rfSmall * ${h100 ? '0.6' : `max( ${between(lower)}, ${between(upper)} )`} );
 ${L.halo ? `    rfGlow += emissive * texture2D( emissiveMap, vEmissiveMapUv, 3.0 ).rgb * ${f(L.halo)} * ( 0.35 + rfLit * 0.65 ) * mix( 0.45, 1.0, step( ${f(h100 ? 0 : bandsOf('compute')[0] - U)}, rfY ) * step( rfY, ${f(h100 ? 9 : bandsOf('compute').at(-1) + U)} ) );   // the soft light each throws on the tray round it` : ''}
     totalEmissiveRadiance = mix( totalEmissiveRadiance, rfGlow, uAisleEye );
   }
@@ -138,6 +144,18 @@ export function aisleLook(viewWatch, quality) {
       tints.push(t); return material;
     },
     /** A hung piece's own shade: `low` of its color at y0 of the part (its own meters), all of it from y1 up. */
+    /** A bundle's jacket drawn thinner by `by` meters at eye level, below the height `top` (its tubes' own normals point out from their axes). */
+    slim(material, by, top) {
+      material.onBeforeCompile = shader => {
+        const v = shader.vertexShader.replace('#include <common>', `#include <common>
+uniform float uAisleEye;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+transformed -= normalize( objectNormal ) * ${f(by)} * uAisleEye * ( 1.0 - smoothstep( ${f(top - 0.1)}, ${f(top)}, position.y ) );`);
+        if (!v.includes('transformed -= ')) return;
+        shader.uniforms.uAisleEye = eye; shader.vertexShader = v;
+      };
+      material.customProgramCacheKey = () => `hall-aisle-slim-${by}-${top}`;
+      return material;
+    },
     grade(material, { y0, y1, low }) {
       const plain = material.onBeforeCompile;
       material.onBeforeCompile = (shader, renderer) => {
@@ -163,7 +181,7 @@ diffuseColor.rgb *= mix( 1.0, mix( ${f(low)}, 1.0, smoothstep( ${f(y0)}, ${f(y1)
         try { patchRackFront(shader, eye, { ...options, look }); }
         catch (e) { Object.assign(shader, { vertexShader, fragmentShader }); console.error('The rack fronts are lit evenly:', e); }
       };
-      material.customProgramCacheKey = () => `hall-rack-front-look-1-${options.gen}-${phone ? 'phone' : 'desktop'}`;
+      material.customProgramCacheKey = () => `hall-rack-front-look-2-${options.gen}-${phone ? 'phone' : 'desktop'}`;
       return material;
     },
   };

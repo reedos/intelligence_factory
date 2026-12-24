@@ -26,8 +26,9 @@ import { THREE, mtx } from '../kit.js';
 import { gltfLoader } from './gltf-loader.js';
 import { FIBER_SET, FIBER_TRIANGLES, FIBER_DRESS, FIBER_VARIANTS, RACK_FRONT, rackFiberPlan } from './hall-rack-fiber-plan.js';
 
-const FILE_VERSION = 14;                      // bump when build-hall-rack-fibers.py rewrites the files
+const FILE_VERSION = 18;                      // bump when build-hall-rack-fibers.py rewrites the files
 const FILES = { nvl: 'hall-racks', rubin: 'hall-racks-rubin' };
+const LAMP = 1.22;                            // the strands stand proud of the racks, nearer the lamps: this much brighter than the hall's lights alone leave them (measured against the Unreal aisle's yellow)
 const sets = {}, pending = {};
 
 /** Loads the generation's own set, on a desktop only. Never rejects: without its files the hall stands as before. */
@@ -109,6 +110,7 @@ export function addRackFibers(ctx) {
   if (!set || !near || !viewWatch || quality?.mobile !== false || !racks?.length) return;
   const group = new THREE.Group(); group.name = 'Fibers dressed on the rack fronts'; near.add(group);
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 });   // a jacket's soft PVC, not a gloss
+  material.color.setScalar(LAMP);
   material.name = 'Optical fiber jacket';     // as hall.js names its jacket; this one carries its colors on the vertices
   const plan = rackFiberPlan(model.accel.id), trays = plan.rows.filter(r => r.kind === 'compute');
   material.onBeforeCompile = shader => hollows(shader, trays, plan.U / 2);
@@ -132,7 +134,7 @@ export function addRackFibers(ctx) {
     plane.setAttribute('aTile', new THREE.InstancedBufferAttribute(new Float32Array(racks.length), 1));
     const paint = new THREE.MeshStandardMaterial({ map: set.card, transparent: true, depthWrite: false, alphaTest: 0.02, roughness: 0.6, metalness: 0,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    paint.name = 'Optical fiber jacket (far racks, image)';
+    paint.color.setScalar(LAMP); paint.name = 'Optical fiber jacket (far racks, image)';
     // one image holds the four variants side by side: each rack's copy reads its own quarter
     paint.onBeforeCompile = shader => {
       hollows(shader, trays, plan.U / 2);

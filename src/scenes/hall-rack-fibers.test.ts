@@ -207,8 +207,10 @@ describe('the rack-front fiber files', () => {
       expect(C.z).toBeGreaterThan(R.z + 3.5 * R.zPitch + FIBER_DRESS.lead.strandR); expect(C.z).toBeLessThanOrEqual(F.bar[0] + 1e-9);
       const box = new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position as THREE.BufferAttribute).applyMatrix4(mesh.matrixWorld);
       expect(box.min.z).toBeGreaterThan(RACK_FRONT.cabinet); 
-      // all but the fin, which parts one rack's yellow from the next one's and stands past the image
-      expect(box.max.z).toBeCloseTo(F.fin.z, 5); expect(F.fin.z).toBeGreaterThan(F.bar[1]); expect(F.fin.z).toBeLessThan(RACK_FRONT.riser.out);
+      // all but the manager's fin, which parts one rack's yellow from the next one's, its fingers, which stand past the
+      // fin and part it top to bottom, and the bands its loops hang in. The fin stands outside the riser, not in its way
+      expect(box.max.z).toBeCloseTo(F.bar[1], 5); expect(F.fin.z).toBeLessThan(F.bar[1]); expect(F.bar[1]).toBeLessThanOrEqual(RACK_FRONT.reach);
+      expect(F.fin.x).toBeGreaterThan(RACK_FRONT.riser.railX + 0.018);
       expect(box.min.x).toBeCloseTo(-F.x1, 5); expect(box.max.x).toBeCloseTo(F.x1, 5);
       expect(box.min.y).toBeGreaterThanOrEqual(F.y0 - 1e-6); expect(box.max.y).toBeLessThanOrEqual(F.y1 + 1e-6);
       // black manager, yellow ribbon, blue harness: each there, nothing else
@@ -218,16 +220,16 @@ describe('the rack-front fiber files', () => {
         const like = (c: number[], tol: number) => Math.abs(col.getX(i) - c[0]) < tol && Math.abs(col.getY(i) - c[1]) < tol && Math.abs(col.getZ(i) - c[2]) < tol;
         p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
         const tone = col.getX(i) / jacket[0];
-        if (tone > 0.3 && tone < 0.95 && like(jacket.map(c => c * tone), 0.01)) seen.yellow++;
+        if (tone > 0.3 && tone < 1.15 && like(jacket.map(c => c * tone), 0.01)) seen.yellow++;
         else if (like(cord, 0.01)) { seen.blue++; expect(p.x, 'the harness stands between the right-hand pulls and the cable manager at that edge').toBeGreaterThan(RACK_FRONT.relief.pullX[1]); expect(p.x).toBeLessThan(F.x0); expect(p.z).toBeLessThan(H.z + H.deep * H.zPitch); }
         else if (like(BLACK, 0.004)) seen.black++;
         else throw new Error(`${mesh.name}: vertex ${i} has a color that is none of the dressing's`);
       }
       for (const [name, n] of Object.entries(seen)) expect(n, `${mesh.name} ${name}`).toBeGreaterThan(0);
-      // a whole frame, as the plan counts the fibers' share (200,000 triangles): the strands on the nearest racks, the image
+      // a whole frame, as the plan counts the fibers' share (200,000 triangles, 260,000 since the far racks got their fingers and loops): the strands on the nearest racks, the image
       // (two triangles) and the sides on every other rack, and the two stand-in boxes a rack the one-material passes draw
       const perRack = Math.max(...sets[set].map(m => m.geometry.index!.count / 3)), most = Math.floor(FIBER_TRIANGLES / perRack);
-      expect(most * perRack + (FIBER_RACKS - most) * (2 + triangles) + FIBER_RACKS * 2 * 12).toBeLessThanOrEqual(200000);
+      expect(most * perRack + (FIBER_RACKS - most) * (2 + triangles) + FIBER_RACKS * 2 * 12).toBeLessThanOrEqual(260000);
     });
 
     it(`${set}: the far racks' image holds the four variants side by side, in the card's own shape`, () => {
