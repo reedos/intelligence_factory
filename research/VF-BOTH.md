@@ -49,3 +49,8 @@ with an empty shader cache, a real phone.
 
 If the two levels go live one after the other, the second push must be this branch, not the other level's own: only here do both
 sets of changes to `src/app/stage.js` stand together.
+
+Reed said yes to the live site on 12/24/2026, campus and hall together, and it deploys with this commit. Vite went to 8.3.8 the
+same morning (Dependabot alert 5); on that build: type check, 2,207 tests, the production build walked in a browser (four chips,
+ten levels, three layers, three phone views, five pages: 128 states, no error) and nine flow scenarios with no defect. The five Unreal
+clips on the page still show the older halls and campus.
