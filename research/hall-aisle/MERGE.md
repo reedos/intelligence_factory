@@ -303,7 +303,7 @@ The last judge's list, on `vf/hall` from `2d8a9f7`. Nothing is pushed or deploye
 | `coplanar.mjs`, the hall | GB300, GB200, Vera Rubin 2 overlap groups, DGX H100 8. Unchanged. |
 | `flights.mjs`, the hall | 13 of 29 through geometry, the same 13 as before. |
 | Loads: 4 generations x 3 layers, desktop and phone | No page or console error, nothing unconverted, 8 lights (4 area lights). |
-| Opening view's brightness against the judged hall | Within 1.6% everywhere. Same cameras. |
+| Opening view's brightness against the judged hall | Within 1.9% everywhere (the largest: Vera Rubin, phone, heat layer). Same cameras. |
 
 | Power layer, GB300 | Draw calls, live to now | Triangles a frame |
 |---|---|---|
