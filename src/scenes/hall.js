@@ -30,6 +30,7 @@ import { CPO_SWITCH, CPO_RACK, cpoInHall } from './cpo-switch.js';
 import { hallMarks } from './electrical-marks.js';
 import { hallPipeMarks } from './cooling-marks.js';
 import { hallIds, cduPlates } from './site-signs.js';
+import { RACK_FRONT, rackFiberPlan } from './hall-rack-fiber-plan.js';
 import { tagHeat, balanceHeat, heatIntensity, heatWeight, PART_W } from '../heat.js';
 import { ledgerW } from '../power-glow.js';
 import { FABRICS } from '../model/engine.ts';
@@ -452,6 +453,7 @@ function buildHall({ quality, model }) {
         audit:{within:[[k.x-.31,0,Math.min(k.z+fs*(.5+RDZ),k.z+fs*(.71+RDZ)),k.x+.31,2.32,Math.max(k.z+fs*(.5+RDZ),k.z+fs*(.71+RDZ))]],why:'through the rear door into the rack, up its rear cable manager to the roof grommet'}};
     }
     N.box(.025,.035,.018,patchTerm,rail,2.327,k.z+fs*(.70+RDZ));
+    { const L=RACK_FRONT.label,d=L.stand-RACK_FRONT.cabinet+.003;N.box(L.halfWidth*2+.004,L.y1-L.y0+.004,d,MAT.darkSteel,k.x,(L.y0+L.y1)/2,k.z+k.f*(L.stand-d/2)); }   // the holder the rack's label stands on
     N.box(.004,1.08,.012,MAT.darkSteel,rail+.016,1.81,k.z+fs*(.708+RDZ));
     for(let yy=1.4;yy<2.31;yy+=.18)N.box(.032,.006,.012,guideRing,rail,yy,k.z+fs*(.712+RDZ));   // the riser's fibers pass through these
     return {points:[[x,y,z+fs*.036],[x,y,z+fs*.10],[rail,y,z+fs*.10],
@@ -1628,8 +1630,9 @@ function buildHall({ quality, model }) {
   for (const [form, placements] of facePrints) printDecals(scene, { texture: faceTexture(form), size: [.438, SWITCH_FORMS[form].h - .002],
     placements, lift: .0002, name: `Switch face print ${form}`, material: { roughness: .6 } });
   // Rack labels and the hall's name over the back-wall pipework (site-signs.js).
-  // on the baked front the label lies back on the cabinet's top bar; over the painted face's relief it stands clear of it
-  hallIds(scene, { rackMx, rowZs, rowX0, d: rackD, wall: { p: [-4, 6.98, Z0 + .03] }, proud: rackFrontMaps(model.accel.id, quality) ? .017 : .045 });
+  // the label stands on a holder just behind the riser: back on the cabinet's top bar, the riser hung in front of it from
+  // most of the aisle. A DGX H100 rack has its riser at the back: there it lies on the bar, or clear of the painted face's relief
+  hallIds(scene, { rackMx, rowZs, rowX0, d: rackD, wall: { p: [-4, 6.98, Z0 + .03] }, proud: rackFiberPlan(model.accel.id) ? RACK_FRONT.label.stand - rackD / 2 : rackFrontMaps(model.accel.id, quality) ? .017 : .045 });
   if (!air) cduPlates(scene, { cduMx });
   // Nameplates, voltage stencils and hazard signs on the power gear (electrical-marks.js).
   hallMarks(scene, model, { units: blocks.map(b => b.us), lineups: blocks.map(b => ({ k: b.k, x0: slotX.swgr.x0, w: slotX.swgr.w, n: slotX.swgr.n, zFront: b.front })),

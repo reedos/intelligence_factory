@@ -53,8 +53,8 @@ export const RACK_FRONT = Object.freeze({
   cabinet: RACK.D / 2, face: RACK.D / 2 + 0.032, reach: 0.68, halfWidth: 0.29,
   riser: Object.freeze({ plugX: 0.20, y: 1.333375, railX: 0.255, out: RACK.D / 2 + 0.12, top: 2.34, topZ: RACK.D / 2 + 0.10, r: 0.006,
     patch: Object.freeze({ y: 2.327, w: 0.025, h: 0.035, d: 0.018 }) }),
-  // the label plate site-signs.js hallIds() prints over the face
-  label: Object.freeze({ y0: 2.18, y1: 2.25, halfWidth: 0.23 }),
+  // the label plate site-signs.js hallIds() prints over the face, on a holder that stands it at `stand`, just behind the riser
+  label: Object.freeze({ y0: 2.18, y1: 2.25, halfWidth: 0.23, stand: RACK.D / 2 + 0.082 }),
   // the face relief hall.js draws on desktop (build-hall-finish.py drawer()): a captive pull at each end of every power
   // and compute row, `pullZ` proud, and a rolled lip along each row's top
   relief: Object.freeze({ pullX: Object.freeze([0.202, 0.220]), pullHalf: (U - 0.018) / 2, pullZ: RACK.D / 2 + 0.0675, lipZ: RACK.D / 2 + 0.040 }),

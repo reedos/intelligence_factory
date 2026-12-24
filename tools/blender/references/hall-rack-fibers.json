@@ -23,7 +23,8 @@
   "label": {
    "y0": 2.18,
    "y1": 2.25,
-   "halfWidth": 0.23
+   "halfWidth": 0.23,
+   "stand": 0.617
   },
   "relief": {
    "pullX": [

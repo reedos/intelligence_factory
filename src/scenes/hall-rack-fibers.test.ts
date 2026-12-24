@@ -107,6 +107,12 @@ describe('the rack-front fiber plan', () => {
     expect(under(FIBER_DRESS.strip.plate.y1, FIBER_DRESS.strip.plate.z1)).toBe(true);
     expect(under(FIBER_DRESS.strip.y + FIBER_DRESS.strip.shells.h / 2, FIBER_DRESS.strip.shells.z1)).toBe(true);
     expect(under(FIBER_DRESS.ribbon.top, FIBER_DRESS.frame.bar[1])).toBe(true);
+    // the rack's label, on its holder: under that line too, over the dressing, and as near behind the riser as leaves it
+    // clear. Further back, the riser hangs in front of the letters from most of the aisle
+    const label = RACK_FRONT.label, riser = RACK_FRONT.riser;
+    expect(under(label.y1 + 0.002, label.stand)).toBe(true); expect(label.y0 - 0.002).toBeGreaterThan(FIBER_DRESS.frame.y1);
+    expect(riser.topZ - riser.patch.d / 2 - label.stand).toBeGreaterThan(0.005); expect(riser.topZ - label.stand).toBeLessThan(0.02);
+    expect(label.halfWidth + 0.002).toBeLessThan(riser.railX - riser.patch.w / 2);
     // the bands themselves: hall.js lays them at y 2.34, 0.03 thick, 1.0 deep
     expect(text('./hall.js')).toContain('const tintGeo = new THREE.BoxGeometry(RW - 0.08, 0.03, 1.0)');
     expect(text('./hall.js')).toContain('tints[i % 4].push(mtx(k.x, 2.34, z));');
