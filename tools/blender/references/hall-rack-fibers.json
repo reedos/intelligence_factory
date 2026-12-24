@@ -52,11 +52,24 @@
    "strandR": 0.0019,
    "reach": 0.674,
    "long": 0.22,
+   "fall": [
+    0.14,
+    0.52
+   ],
+   "bend": 38,
+   "probe": [
+    0,
+    3,
+    6,
+    10
+   ],
+   "patience": 160,
+   "tries": 1200,
    "loop": {
     "nvl": {
      "r": 0.0029,
      "sides": 4,
-     "points": 11,
+     "points": 13,
      "sag": [
       0.05,
       0.128

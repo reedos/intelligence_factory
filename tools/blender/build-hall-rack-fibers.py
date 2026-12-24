@@ -20,7 +20,7 @@ tools/blender/references/hall-rack-fibers.json, which tools/blender/export-hall-
 level's own records. The method is the Unreal build's (Tools/blender_hd/aisle_fiber.py): each loop is a cubic drawn
 from random sag, reach, turn and lift, tried again until it clears what stands on the front; four seeds make four
 variants; a rack takes one its predecessor did not (the same rule and seed, written to the file as `ifxOrder`).
-Reduced for the web: three or four sides a strand, nine or eleven points a loop (the plan's `lead.loop`), one segment
+Reduced for the web: three or four sides a strand, nine or thirteen points a loop (the plan's `lead.loop`), one segment
 for a straight rise, no end caps.
 
 Run (Blender 5.2, CPU):
@@ -50,6 +50,7 @@ lin = lambda c: c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4
 rgb = lambda h: tuple(lin(((h >> s) & 255) / 255) for s in (16, 8, 0))
 JACKET, SHELL, STEEL, BLUE = rgb(REF['jacket']), rgb(REF['shell']), rgb(REF['steel']), rgb(REF['cord'])
 BOOT, BLACK = (.62, .62, .59), (.022, .022, .024)
+VIEWS = [(math.cos(math.radians(a)), math.sin(math.radians(a))) for a in (0, 35, -35)]
 smooth = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(max(0, min(1, (v - a) / (b - a))))
 def shade(p):
     """How much light a strand has at p: least at the back of the ribbon, where the other strands stand in front of it,
@@ -68,6 +69,39 @@ def unit(a):
 def seg_dist(p, a, b):
     ab = sub(b, a); t = max(0, min(1, dot(sub(p, a), ab) / max(1e-12, dot(ab, ab)))); d = sub(p, add(a, mul(ab, t))); return math.sqrt(dot(d, d))
 bez = lambda a, b, c, d, t: tuple(a[k] * (1 - t) ** 3 + 3 * b[k] * (1 - t) ** 2 * t + 3 * c[k] * (1 - t) * t * t + d[k] * t ** 3 for k in range(3))
+
+
+def sharpest(line, cosine=False):
+    """The sharpest turn along a line of points, in degrees (or its cosine)."""
+    ds = [unit(sub(b, a)) for a, b in zip(line, line[1:])]; c = max(-1, min(1, min(dot(a, b) for a, b in zip(ds, ds[1:]))))
+    return c if cosine else math.degrees(math.acos(c))
+
+
+def covers(dense, s0, b1):
+    """How many of a loop's points lie over its own boot as the aisle sees it, square on and from either side: a boot
+    behind its own strand reads as a strand cut off in the air."""
+    n = 0
+    for c, s in VIEWS:
+        flat = lambda p: (p[0] * c - p[2] * s, p[1], 0)
+        a, b = flat(s0), flat(add(s0, mul(sub(b1, s0), .8)))
+        n += sum(seg_dist(flat(p), a, b) < LEAD['strandR'] + LEAD['bootR'] * .5 for p in dense[3:])
+    return n
+
+
+def drawn(dense, before, after, count):
+    """Which of a loop's points are drawn: its ends, then again and again a point into the sharpest turn that is left,
+    so a loop's few segments go where it bends and none of its turns shows as a kink."""
+    keep = [0, len(dense) - 1]
+    while len(keep) < count:
+        line = [before, *(dense[k] for k in keep), after]; ds = [unit(sub(b, a)) for a, b in zip(line, line[1:])]
+        best = None
+        for i, (a, b) in enumerate(zip(keep, keep[1:])):                      # segment i + 1 of the line, with a turn at either end
+            if b - a < 2: continue
+            turn = 2 - dot(ds[i], ds[i + 1]) - dot(ds[i + 1], ds[i + 2])
+            if best is None or turn > best[0]: best = (turn, a, b)
+        if best is None: break
+        keep = sorted(keep + [(best[1] + best[2]) // 2])
+    return keep
 
 
 class Mesh:
@@ -256,7 +290,7 @@ def variant(name, plan, seed, image=False):
     leads = {}
     for port in plan['ports']: leads.setdefault((port['row'], 1 if port['x'] > 0 else -1), []).append(port)
     bundle = {-1: rng.uniform(.90, 1.04), 1: rng.uniform(.90, 1.04)}                # one bundle a shade off the next
-    stats = {'leads': 0, 'tries': 0, 'worst': 0, 'unclear': 0}
+    stats = {'leads': 0, 'tries': 0, 'worst': 0, 'unclear': 0, 'bend': 0, 'covered': 0}
     for s in (-1, 1):
         # every connector on this side, and the boots as they are placed: a loop passes none of them
         boots = [((abs(q['x']), q['y'], LEAD['start']), (abs(q['x']), q['y'], LEAD['bootZ']), RB + R + .0008) for k, v in leads.items() if k[1] == s for q in v]
@@ -269,31 +303,25 @@ def variant(name, plan, seed, image=False):
                 s0 = (u0, y0, LEAD['bootZ'])
                 near = [b for b in boots if abs(b[0][1] - y0) < .12 and (b[0][0], b[0][1]) != (u0, y0) and b[0] != s0]
                 best = None
-                for attempt in range(900):
-                    wide = 1 + attempt / 80                                       # a port hemmed in gets steeper and odder loops as tries run out
+                for attempt in range(LEAD['tries']):
+                    wide = 1 + min(attempt, LEAD['patience']) / 80                                       # a port hemmed in gets steeper and odder loops as tries run out
                     sag = rng.uniform(*LOOP['sag']) * (rng.uniform(1.25, 1.6) if rng.random() < LEAD['long'] and attempt < 60 else rng.uniform(.8, 1.2)); reach = rng.uniform(.018, .046) * rng.uniform(.85, 1.2)
-                    turn = rng.uniform(.08, .40) * rng.uniform(.7, 1.3); lift = rng.uniform(.014, .05)
-                    d = unit((turn, -rng.uniform(.10, .45) * wide if rng.random() < .85 else rng.uniform(.05, .3) * wide, 1))
+                    turn = rng.uniform(.08, .40) * rng.uniform(.7, 1.3); lift = rng.uniform(.014, .05 * min(wide, 1.7))
+                    d = unit((turn, -rng.uniform(*LEAD['fall']) * wide, 1))      # never upward: the loop would fold over its own boot and hide it
                     b1 = add(s0, mul(d, LEAD['bootLength'])); e = (cu, y0 + lift, cz)
                     p1 = add(add(b1, mul(d, reach * 1.15)), (0, -sag * .12, 0)); p2 = add(e, (-rng.uniform(0, .012), -sag * rng.uniform(1.12, 1.45), rng.uniform(0, .004)))   # it leaves its boot straight on, then falls
                     dense = [bez(b1, p1, p2, e, k / 32) for k in range(33)]
                     bad = sum(blocked(*p, cu + .0015, near, r=thin(k) + .0012, side=s) for k, p in enumerate(dense) if 0 < k < 32) + 4 * sum(blocked(*add(s0, mul(d, LEAD['bootLength'] * k / 4)), cu, near, RB + .001, s) for k in (2, 3, 4))
                     bad += 8 * sum(p[2] < LEAD['bootZ'] + .004 for p in dense)   # a loop does not turn back into the face
+                    bad += covers(dense, s0, b1) + 2 * (sharpest([s0, *(dense[k] for k in LEAD['probe'])]) > LEAD['bend'])   # nor over its boot, nor sharply out of it
                     if best is None or bad < best[0]: best = (bad, d, b1, dense, e)
                     if not bad: break
                 bad, d, b1, dense, e = best
                 stats['leads'] += 1; stats['tries'] += attempt + 1; stats['worst'] = max(stats['worst'], attempt + 1); stats['unclear'] += bad > 0
                 boots.append((s0, b1, RB + R + .0008))
-                # the loop's points: start, end, then whichever dense point lies farthest from the line drawn so far
-                keep = [0, len(dense) - 1]
-                while len(keep) < LOOP['points']:
-                    far, at = -1, None
-                    for a, b in zip(keep, keep[1:]):
-                        for k in range(a + 1, b):
-                            dd = seg_dist(dense[k], dense[a], dense[b])
-                            if dd > far: far, at = dd, k
-                    if at is None: break
-                    keep = sorted(keep + [at])
+                keep = drawn(dense, s0, (e[0], RIBBON['top'], e[2]), LOOP['points'])
+                line = [s0, *(dense[k] for k in keep), (e[0], RIBBON['top'], e[2])]
+                stats['bend'] = max(stats['bend'], round(math.degrees(math.acos(sharpest(line, True))), 1)); stats['covered'] += covers(dense, s0, b1) > 0
                 tone = rng.uniform(.80, 1.14) * bundle[s]; warm = rng.uniform(.95, 1.03); yellow = (JACKET[0] * tone, JACKET[1] * tone * warm, JACKET[2] * tone); wear = rng.uniform(.92, 1.06); pale = tuple(c * wear for c in BOOT)
                 pts = [(u0, y0, LEAD['start']), s0] + [dense[k] for k in keep] + [(e[0], RIBBON['top'], e[2])]
                 radii = [RB, RB, LEAD['bootTipR']] + [thin(k) for k in keep[1:]] + [RR]

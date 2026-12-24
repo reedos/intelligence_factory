@@ -27,7 +27,7 @@ import { gltfLoader } from './gltf-loader.js';
 import { stepBack } from './hall-step-back.js';
 import { FIBER_SET, FIBER_TRIANGLES, FIBER_DRESS, FIBER_VARIANTS, RACK_FRONT, rackFiberPlan } from './hall-rack-fiber-plan.js';
 
-const FILE_VERSION = 21;                      // bump when build-hall-rack-fibers.py rewrites the files
+const FILE_VERSION = 22;                      // bump when build-hall-rack-fibers.py rewrites the files
 const FILES = { nvl: 'hall-racks', rubin: 'hall-racks-rubin' };
 const LAMP = 1.22;                            // the strands stand proud of the racks, nearer the lamps: this much brighter than the hall's lights alone leave them (measured against the Unreal aisle's yellow)
 const sets = {}, pending = {};

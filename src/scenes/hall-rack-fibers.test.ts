@@ -174,6 +174,43 @@ describe('the rack-front fiber files', () => {
       }
     });
 
+    it(`${set}: every lead leaves its own pale boot at its port, falling and straight on, and never folds back over it or kinks`, () => {
+      // read from the file: a boot is one pale piece of two rings, and its strand starts on the boot's outer ring. A loop
+      // that rose out of its boot fell back across it, so the aisle saw a yellow strand cut off in the air (12/24/2026)
+      const plan = rackFiberPlan(set === 'rubin' ? 'rubin' : 'gb300')!, L = FIBER_DRESS.lead, sides = L.loop[set as 'nvl' | 'rubin'].sides;
+      for (const mesh of sets[set]) {
+        const pos = mesh.geometry.attributes.position, col = mesh.geometry.attributes.color, index = mesh.geometry.index!;
+        const at = (i: number) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+        const mid = (ids: number[]) => ids.reduce((m, i) => m.add(at(i)), new THREE.Vector3()).divideScalar(ids.length);
+        const next: Set<number>[] = Array.from({ length: pos.count }, () => new Set());
+        for (let t = 0; t < index.count; t += 3) { const [a, b, c] = [0, 1, 2].map(k => index.getX(t + k)); next[a].add(b).add(c); next[b].add(a).add(c); next[c].add(a).add(b); }
+        // the rings of a strand in order, walked from its first one
+        const rings = (first: number[]) => { const out = [first], seen = new Set(first); for (;;) { const ring = [...new Set(out[out.length - 1].flatMap(i => [...next[i]]))].filter(i => !seen.has(i)); if (!ring.length) return out; ring.forEach(i => seen.add(i)); out.push(ring); } };
+        const pale = (i: number) => col.getX(i) > 0.46 && col.getX(i) < 0.68 && Math.abs(col.getX(i) - col.getY(i)) < 0.02 && col.getX(i) - col.getZ(i) < 0.05;
+        const key = (v: THREE.Vector3) => v.toArray().map(c => Math.round(c * 2e4)).join();
+        const where = new Map<string, number[]>(); for (let i = 0; i < pos.count; i++) { const k = key(at(i)); where.set(k, [...(where.get(k) || []), i]); }
+        let sharpest = 0, folded = 0, nearest = Infinity;
+        for (const q of plan.ports) {
+          const foot: number[] = [];
+          for (let i = 0; i < pos.count; i++) if (pale(i)) { const p = at(i); if (Math.abs(p.z - L.bootZ) < 4e-3 && Math.hypot(p.x - q.x, p.y - q.y) < L.bootR + 5e-4) foot.push(i); }
+          expect(foot.length, `${mesh.name} port ${q.row} ${q.x.toFixed(3)}: a pale boot`).toBe(sides);
+          const boot = rings(foot); expect(boot).toHaveLength(2);
+          const start = boot[1].flatMap(i => where.get(key(at(i)))!.filter(k => !pale(k)));
+          expect(start.length, `${mesh.name} port ${q.row} ${q.x.toFixed(3)}: a strand on the boot's end`).toBe(sides);
+          const line = [mid(foot), ...rings(start).map(mid)], turns = line.slice(1).map((p, i) => p.clone().sub(line[i]).normalize());
+          expect(line[1].distanceTo(line[0]), 'the boot has its length').toBeCloseTo(L.bootLength, 3);
+          expect(turns[0].y, `${mesh.name} port ${q.row} ${q.x.toFixed(3)}: the boot falls`).toBeLessThan(-0.1);
+          for (let i = 1; i < turns.length; i++) sharpest = Math.max(sharpest, THREE.MathUtils.radToDeg(turns[i].angleTo(turns[i - 1])));
+          // square on from the aisle: the strand past its first 8 mm stays off the boot
+          const flat = (v: THREE.Vector3) => new THREE.Vector3(v.x, v.y, 0), body = new THREE.Line3(flat(line[0]), flat(line[0].clone().lerp(line[1], 0.8))), foot2 = new THREE.Vector3();
+          let near = Infinity, along = 0; for (let i = 2; i < line.length; along += line[i].distanceTo(line[i - 1]), i++) for (let t = 0; t <= 1; t += 0.125) { if (along + t * line[i].distanceTo(line[i - 1]) < 0.008) continue; const p = flat(line[i - 1].clone().lerp(line[i], t)); near = Math.min(near, body.closestPointToPoint(p, true, foot2).distanceTo(p)); }
+          nearest = Math.min(nearest, near); if (near < L.strandR + L.bootR * 0.4) folded++;
+        }
+        expect(folded, `${mesh.name}: strands lying over their own boots (nearest ${(nearest * 1000).toFixed(1)} mm)`).toBe(0);
+        expect(sharpest, `${mesh.name}: the sharpest turn between two segments, degrees`).toBeLessThan(set === 'rubin' ? 48 : 38);
+      }
+    });
+
     it(`${set}: yellow strands, pale boots, blue management cords, black managers, the patch strip's steel and green; no aqua`, () => {
       // the aisle's shades of the two jackets, strand by strand, and darker where a strand lies behind the others or low on the rack
       const jacket = rgb(AISLE_JACKET_HEX), shell = rgb(APC_SHELL_HEX), steel = rgb(STRIP_STEEL_HEX), cord = rgb(AISLE_CORD_HEX);

@@ -69,6 +69,10 @@ export const RACK_FRONT = Object.freeze({
 //            `loop`, by set: how thick a loop is drawn, on how many sides, through how many points, and how deep it sags.
 //            A loop is drawn thicker than the strand it becomes in the ribbon (`strandR`), as the Unreal aisle's are: at a
 //            true 3 mm the four leads of a GB300 tray were hairs from the aisle
+//            Every loop leaves its boot straight on and falling (`fall`: the boot's slope), and is drawn again (`tries`) while
+//            it folds back over the boot as the aisle sees it, or turns by more than `bend` degrees within its first points
+//            (`probe`): both read as a strand cut off in the air beside a port with no boot. `patience` is how many tries
+//            a hemmed-in lead's boot goes on getting steeper for
 //   ribbon   each edge's flat bundle, in two sheets: the lower group of compute trays fills the back one, the upper group
 //            the front one, each group across the whole width with its lowest tray outermost (a strand then reaches its
 //            column across columns still empty in its own sheet). So the upper trays' loops hang across the bundle that
@@ -105,7 +109,8 @@ export const RACK_FRONT = Object.freeze({
 //            one blue block, which the image leaves out
 export const FIBER_DRESS = Object.freeze({
   lead: Object.freeze({ start: RACK.D / 2 + 0.002, bootZ: RACK.D / 2 + 0.038, bootLength: 0.024, bootR: 0.0045, bootTipR: 0.0036, strandR: 0.0019, reach: 0.674, long: 0.22,
-    loop: Object.freeze({ nvl: Object.freeze({ r: 0.0029, sides: 4, points: 11, sag: Object.freeze([0.050, 0.128]) }), rubin: Object.freeze({ r: 0.0036, sides: 4, points: 9, sag: Object.freeze([0.044, 0.112]) }) }) }),
+    fall: Object.freeze([0.14, 0.52]), bend: 38, probe: Object.freeze([0, 3, 6, 10]), patience: 160, tries: 1200,
+    loop: Object.freeze({ nvl: Object.freeze({ r: 0.0029, sides: 4, points: 13, sag: Object.freeze([0.050, 0.128]) }), rubin: Object.freeze({ r: 0.0036, sides: 4, points: 9, sag: Object.freeze([0.044, 0.112]) }) }) }),
   ribbon: Object.freeze({ x0: 0.2805, x1: 0.2415, z: RACK.D / 2 + 0.077, zPitch: 0.0027, top: 2.1425 }),
   frame: Object.freeze({ x0: 0.2375, x1: 0.288, y0: 0.47, y1: 2.172, body: RACK.D / 2 + 0.073, fin: Object.freeze({ x: 0.2835, z: RACK.D / 2 + 0.124 }), bar: Object.freeze([RACK.D / 2 + 0.0895, RACK.D / 2 + 0.1435]), finger: 0.013, wrap: Object.freeze({ d: 0.003, h: 0.008 }), pitch: 3 * U }),
   strip: Object.freeze({ y: 2.150, plate: Object.freeze({ y0: 2.128, y1: 2.172, z0: RACK.D / 2 + 0.0728, z1: RACK.D / 2 + 0.0745 }),
