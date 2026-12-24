@@ -9,7 +9,7 @@ import { preloadCampusCatalog, hasCampusCatalog, campusCatalogBuilder, campusCat
 import { preloadHallFinish, hasHallFinish, hallFinishInstances } from './hall-blender-finish.js';
 import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people.js';
 import { buildBreakout, multimodeTabKeys } from './hall-breakout.js';
-import { stepShare } from './hall-step-back.js';
+import { stepShare, stepBack } from './hall-step-back.js';
 import { AISLE_KIT, coldAisles, fittingXs } from './hall-aisle-plan.js';
 import { hallFloor, tileMirror } from './hall-floor.js';
 import { preloadAisleKit, addAisleKit } from './hall-aisle-kit.js';
@@ -206,7 +206,7 @@ function buildHall({ quality, model }) {
     // roofs: nothing closes up there, and they keep their width to the end of the row
     dataFlows: model.accel.id === 'h100' ? { pulse: 0.6, dash: [1, 1.5, 0.5], halo: [6, 1.5, 0.8], over: 0.05, at: 24 }
       : { pulse: 0.7, dash: [1, 1.1, 0.43], halo: [6, 1.1, 0.5], over: 0.05, at: 6 },
-    heatFlows: { pulse: 1, dash: [1, 1.6, 0.9], halo: [1.5, 1.6, 1], over: 0.13, at: 14 },
+    heatFlows: { pulse: 1, ...(model.accel.id === 'h100' ? { dash: [1, 1.6, 1.3], halo: [1.5, 1.6, 1.4] } : { dash: [1, 1.9, 2.4], halo: [1.5, 1.9, 2.6] }), over: 0.13, at: 14 },   // the water's lines are half as bright from the overview
     heatBack: 0.5, heatFloor: 0.35,      // the heat layer's cooled air runs over the floor: the floor stays darker under it
     racks: 0.85, reach: [1.2, 2.6],      // the racks' own part view keeps this much of the pulses: they are what it is about
     glowAbove: 1.25 };                   // and from above the glow is stronger: the floor it lies on is a lighter gray than the slab it was tuned on
@@ -214,6 +214,7 @@ function buildHall({ quality, model }) {
   viewWatch.push(v => {
     const p = v.p, ramp = THREE.MathUtils.smoothstep;
     v.eye = v.inside ? (1 - ramp(p.y, EYE.full, EYE.none)) * ramp(Math.min(p.x - PART, X1 - p.x, p.z - Z0, Z1 - p.z), 0, EYE.edge) : 0;
+    v.water = heatFlows[0]?.group.visible && !dataFlows[0]?.group.visible ? v.eye : 0;   // and in the heat layer: what hangs in front of the water overhead steps aside
   });
 
   const look = aisleLook(viewWatch, quality);             // what an aisle visitor sees and the opening view does not (hall-aisle-look.js)
@@ -1301,6 +1302,12 @@ function buildHall({ quality, model }) {
     heatFlows.at(-1).group.userData.cooledAirReturn = { z: zc + 3.3 };
   }
   balanceHeat(heatFlows);
+  // The water's lines lie on their pipes and not down the middle of them, where only the pulses came out; and the cooled
+  // air's line is brighter: the opening view had lost a third of the blue on the lighter floor (12/24/2026).
+  for (const f of heatFlows) {
+    if (f.group.userData.cooledAirReturn) { f.ribbonIntensity = quality.mobile ? 1.3 : 1.6; f.ribbonAlpha = 1.5; }
+    else if (f.heat?.source === 'hall-water') { f.filmLift = () => 0.13; f.ribbonIntensity = quality.mobile ? 0.75 : 0.5; }
+  }
   // A separate panel port exits through the sleeve into the cross-hall duct.
   const crossPatch=[odfItems[6].x+.12,2.17,14.52];
   N.box(.08,.06,.04,mpoBody,...crossPatch);
@@ -1544,6 +1551,7 @@ function buildHall({ quality, model }) {
   const FIBERS_TOP = 8;
   viewWatch.push(v => { const desk = !quality.mobile && v.inside; aisleNear.visible = desk && v.p.y < v.nearTop; aisleFibers.visible = desk && v.p.y < FIBERS_TOP; });
   const quiet = stepShare();                             // how far the dressing has stepped back for a picked layer (0 to 1)
+  for (const m of new Set([fiberJacket, riserJacket])) stepBack(m, quiet);   // the hall's own fiber too: the leaf racks' bundles stood bright yellow among muted ones
   const aisleCtx = { scene, look, quiet, far: aisleFar, near: aisleNear, viewWatch, view: viewState, labels: stageLabels, quality, model, nvl, air, plan: AISLE_KIT, aisles: coldAisles(rowZs, facing),
     rowZs, facing, rowX0, rowX1, groups, perGroup, RW, CW, GAP, groupW, rackD, RDZ, rackMx, cduMx, leafX, FLOOR_TOP, FLOOR,
     X0, X1, Z0, Z1, WALL_H, standing, walkers };
@@ -1814,6 +1822,8 @@ function buildHall({ quality, model }) {
       if (quality.mobile) floor.tone(picked ? 1 - k : 0);
       if (k === was && racks === wasRacks) return;
       was = k; wasRacks = racks;
+      // the cooled air's is not; and in an aisle blue is all round, the warm return is what a visitor has to find
+      for (const f of heatFlows) if (f.cls === 'cool') f.ribbonAlpha = f.group.userData.cooledAirReturn ? lerp(1.5, 0.35, k) : lerp(1, 0.6, k);
       for (const [m, to, fiber] of pulses) {
         m.gain.value = ease(k, Math.max(to, lerp(to, EYE.racks, racks)));
         if (fiber) { m.lift.value = k * .014; fiber.mostRadius = k > 0 ? lerp(fiber.size, .008, k) : undefined; }   // near by a pulse is a bead on its fiber: hardly wider, and on the front of it

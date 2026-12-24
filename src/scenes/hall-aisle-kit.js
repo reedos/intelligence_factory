@@ -386,7 +386,9 @@ export function addAisleKit(ctx) {
   //    so do the strands that rise into its outlets (hall-rack-fibers.js, by `ctx.ductSteps`): they ended in the air.
   // 5. The aisle signs, for a camera that has risen past them: they are for a reader on the floor. The containment's view
   //    stands over them and had one cut by the page's Zoom out button.
-  // 6. All of `near` as the camera rises the last half meter to the height where hall.js stops drawing it (view.nearTop).
+  // 6. The runs of 3 and 4 and the signs, for a visitor in an aisle who has picked the heat layer (view.water): its water
+  //    runs overhead, and they hung in front of it. Red was down to a seventh of what the aisle showed without them.
+  // 7. All of `near` as the camera rises the last half meter to the height where hall.js stops drawing it (view.nearTop).
   function stepAside() {
     const aside = new Map(), at = new THREE.Vector3(), ramp = THREE.MathUtils.smoothstep;
     scene.traverse(o => {
@@ -404,13 +406,13 @@ export function addAisleKit(ctx) {
       }
       for (const h of hungAt) {
         const d = Math.hypot(Math.max(h.x0 - v.p.x, 0, v.p.x - h.x1), v.p.z - h.z), up = v.p.y - h.y;
-        steps.set(h.name, ramp(up, -.4, -.05) * (1 - ramp(d, h.near, h.near * 1.25)));
+        steps.set(h.name, Math.max(v.water || 0, ramp(up, -.4, -.05) * (1 - ramp(d, h.near, h.near * 1.25))));
       }
       for (const h of ductAt) {
         const d = Math.hypot(Math.max(h.x0 - v.p.x, 0, v.p.x - h.x1), v.p.z - h.z), up = v.p.y - h.y;
-        steps.set(h.name, ramp(up, .3, .7) * (1 - ramp(up, 2.5, 3.5)) * (1 - ramp(d, 2, 2.5)));
+        steps.set(h.name, Math.max(v.water || 0, ramp(up, .3, .7) * (1 - ramp(up, 2.5, 3.5)) * (1 - ramp(d, 2, 2.5))));
       }
-      steps.set('signs', ramp(v.p.y, 2.9, 3.3));
+      steps.set('signs', Math.max(v.water || 0, ramp(v.p.y, 2.9, 3.3)));
       if (view?.nearTop) steps.set('near', ramp(v.p.y, view.nearTop - .5, view.nearTop));
     });
   }

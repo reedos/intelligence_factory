@@ -160,7 +160,7 @@ export function attachFlowRibbons(built, { width = 2.3, glow = 5.5, brightness =
         // the film style's lift follows the bead's radius, which the art direction may set after these lines are built
         const lifted = flow.filmLift?.() ?? 0;
         if (lifted !== (entry.lift ?? 0)) { batch.lift.array.fill(lifted, start, end); entry.lift = lifted; batch.lift.needsUpdate = true; }
-        const value = on ? Math.min(1, Math.max(0, flow.bright * (flow.base.opacity ?? 1))) : 0;
+        const value = on ? Math.min(1, Math.max(0, flow.bright * (flow.base.opacity ?? 1) * (flow.ribbonAlpha ?? 1))) : 0;
         any ||= on;
         // Modulo keeps GPU floats precise on long-running presentation clocks.
         // Accelerated explanatory motion still pauses/slows with the source

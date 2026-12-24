@@ -107,6 +107,17 @@ describe('the cold aisles\' dressing in the hall', () => {
     look(desktop, [-1.2, 3.4, -7], [4.5, 3.2, -4.9]); expect(away(outlets)).toBeGreaterThan(0); expect(away(looms)).toBe(away(outlets));
     look(desktop, inAisle, along); expect(away(looms)).toBe(0);
   });
+  it('clears the way to the water overhead for a visitor in an aisle who has picked the heat layer, and only for that', () => {
+    const m = new THREE.Matrix4(), size = new THREE.Vector3(), pieces = ['BASKET', 'DUCT_OUTLET', 'AISLE_SIGN'].map(n => named(desktop, `Blender hall aisle ${n}`).children[0]);
+    const away = () => pieces.map(mesh => { let n = 0; for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, m); if (size.setFromMatrixScale(m).y < .01) n++; } return n / mesh.count; });
+    const water = desktop.heatFlows.filter((f: any) => f.heat?.source === 'hall-water'); expect(water.length).toBeGreaterThan(10);
+    for (const f of water) expect(f.filmLift(), 'its line lies on the pipe').toBeGreaterThan(.07);
+    for (const f of desktop.dataFlows) f.group.visible = false;
+    look(desktop, inAisle, along); expect(away()).toEqual([1, 1, 1]);
+    look(desktop, [-7.35, 4.4, -6.55], along); expect(away()[1]).toBeLessThan(1);
+    for (const f of desktop.dataFlows) f.group.visible = true;
+    look(desktop, inAisle, along); expect(away()).toEqual([0, 0, 0]);
+  });
   it('changes nothing in a pass that draws the scene with one material', () => {
     look(desktop, inAisle, along); const was = state(desktop);
     look(desktop, [36.4, 28.4, 41], [-5.6, 3.9, 0], new THREE.MeshNormalMaterial());
