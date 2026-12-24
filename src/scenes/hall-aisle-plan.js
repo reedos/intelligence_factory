@@ -45,9 +45,10 @@ export const frontZ = (rowZs, facing, r, offset) => rowZs[r] + facing[r] * offse
 /** Centers of the strip fittings over one aisle, west to east. Alternate fittings carry the pool of light on the floor
  *  (`pool`), the others only glow: the Unreal aisle dims every second one, which is what breaks the floor into pools. */
 export function fittingXs(rowX0, rowX1) {
-  const { pitch, lead } = AISLE_KIT.fitting, out = [];
-  // the last one stands over the row or the leaf rack at its end: one more, wholly past them, hung alone over open floor
-  for (let k = 0, x = rowX0 - lead; x < rowX1 + 0.3; k++, x = rowX0 - lead + pitch * k) out.push({ x, k, pool: k % 2 === 0 });
+  const { pitch, lead, length } = AISLE_KIT.fitting, out = [];
+  // the last one ends over the row itself: one that reached past it, if only over the leaf rack, read from above as a
+  // lamp hung alone in front of the fan wall
+  for (let k = 0, x = rowX0 - lead; x + length / 2 < rowX1; k++, x = rowX0 - lead + pitch * k) out.push({ x, k, pool: k % 2 === 0 });
   return out;
 }
 
