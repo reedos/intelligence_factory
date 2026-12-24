@@ -57,5 +57,7 @@ clips on the page still show the older halls and campus.
 
 The story page's campus and hall pictures (`public/story/campus-power`, `hall-data`) were still from October. Taken again on
 12/24/2026 from this build with `tools/story.mjs` (new), 1880 pixels wide as WebP: campus from 468,200,515 to -34,58,-86, hall
-from 28,14.5,31.5 to -2,4,2, the hall's floating row names hidden. The other two pictures there (`die-heat`, `tray-tokens`) are
+from 28,14.5,31.5 to -2,4,2, the hall's floating row names hidden. With one hall, the campus's spine-road
+feeder (`trunk` in campus.js) runs on past the battery yard's tie and ends on bare road; the picture leaves out that last part,
+and the 3D campus still has it. The other two pictures there (`die-heat`, `tray-tokens`) are
 also from October and show the older package and tray. Not live until Reed says so.
