@@ -277,3 +277,40 @@ gold mesh, the evenly lit cabinets, and the racks that all looked alike.
   add up. The big bundles beside the leaf racks do not step back and stay bright yellow in the heat layer.
 - The side racks are darker than Unreal's, Vera Rubin shows too little yellow, and fewer status lights show than in Unreal.
 - The rest of what each branch left open is in its own notes.
+
+# Round 3 (12/24/2026)
+
+The last judge's list, on `vf/hall` from `2d8a9f7`. Nothing is pushed or deployed.
+
+| Item | What was wrong | Now |
+|---|---|---|
+| Lit routes in the data layer | Each lit route was pulled 5 cm toward the camera, through the bundle beside it, and drawn up to 2.6 times wider near by. | In an aisle a route is its own fiber lit: round, clean ends, soft pulses. The fade on the way up out of an aisle has no jump. |
+| Heat layer in an aisle | The water's lines ran inside their pipes, behind the duct, the signs and the hung kit. | The lines lie on the pipes, and what hangs in front steps aside. On the opening view the blue reads again, on the phone too. |
+| DGX H100 data lines | Too faint at eye level (1.12 times what is beside them). | 3.2 to 3.5 times. |
+| Floor at eye level | Scratches, dashes and smears of light. | A honed tile, 96 to 108 of 255 (Unreal's open tiles 108 to 118), with a soft shade under people and the cart, on the phone too. |
+| Fiber leads | A loop whose boot pointed up fell back over it and looked cut off (16 of 288 leads on the NVL72 racks, 83 of 576 on Vera Rubin). | Every lead leaves a visible boot at its port. `hall-rack-fibers.test.ts` reads every lead from the files. `FILE_VERSION` 23. |
+| Racks | Median of the side racks 22 of 255, status lights 0.0043 of the picture, Vera Rubin's yellow 0.162. | 28, 0.0074 and 0.169. Unreal: 30 (35 on Vera Rubin), 0.0078 and 0.205. |
+| Rack labels | The riser hung in front of the letters. | Each label stands on a holder 8 cm out, just behind the riser. All read. |
+| The band across the walkers' eyes | The cap's peak hung over the eyes. | The peak stands clear of the brow. Only the caps' vertices changed. Its own commit, so it can be dropped alone. |
+| Opening time, empty shader cache | Some 40 shader programs built one after another. | All asked for at once (`warmOpening` in `src/app/stage.js`, for a level with `warmHidden`). Desktop 14.5 s to 6.1 to 8.0 s (live build 11.3 s), phone 4.0 to 4.5 s (live build 12.6 s). First step into an aisle 21 to 31 ms. |
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `npm run typecheck`, `npx vitest run` | Clean. 84 files, 2,015 tests pass. |
+| `flows.mjs`, the hall | 9,705 flows, 15 scenarios, 0 defects. |
+| `coplanar.mjs`, the hall | GB300, GB200, Vera Rubin 2 overlap groups, DGX H100 8. Unchanged. |
+| `flights.mjs`, the hall | 13 of 29 through geometry, the same 13 as before. |
+| Loads: 4 generations x 3 layers, desktop and phone | No page or console error, nothing unconverted, 8 lights (4 area lights). |
+| Opening view's brightness against the judged hall | Within 1.6% everywhere. Same cameras. |
+
+| Power layer, GB300 | Draw calls, live to now | Triangles a frame |
+|---|---|---|
+| Desktop, opening | 984 to 819 | 12,572,305 to 8,950,461 |
+| Desktop, in the aisle | 635 to 666 | 11,670,632 to 8,648,336 |
+| Phone, opening | 342 to 309 | 3,221,579 to 2,524,305 |
+| Phone, in the aisle | 201 to 208 | 2,913,640 to 2,217,446 |
+
+**Still open:** Vera Rubin still shows less yellow and stands a little darker than in Unreal, and its loops, nine points each,
+show their corners from under a meter. A rack's strands there are at the file's limit of 15,600 triangles.

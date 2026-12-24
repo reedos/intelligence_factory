@@ -51,9 +51,10 @@ export const FLOOR = Object.freeze({
   shadeM: [0.12, 0.45, 1.5],    // the dark edge at the foot, the third the aisle between two rows as a whole
   pod: 0.3,                     // a contained hot aisle: this much less of the room's light
   shadeDirect: 0.45, shadeSpec: 0.7,   // how much of the shade the lights with a direction, and the reflections, take
-  eye: [0.82, 0.77, 0.74],      // the tiles to a camera at eye level: darker, and without the blue the hall's sky light and
-                                // the lamps give them. The Unreal aisle's floor is a neutral gray of 84 to 91 of 255 down
-                                // its middle; at 1.5 this one stood at 126. From the overview the floor keeps its tone.
+  eye: [0.99, 0.93, 0.895],      // the tiles to a camera at eye level: without the blue the hall's sky light and the lamps
+                                // give them. The Unreal aisle's open tiles are a neutral gray of 108 to 118 of 255 (its
+                                // 84 to 91 counted the walker in the frame); these stand at 96 to 108. From the overview
+                                // the floor keeps its tone.
   near: { rough: 0.16, direct: 0.0, pool: 1.35, mirror: 0.4, blur: 2.5, grain: 0.05 },   // and near by it is a honed tile, not
                                 // a polished one: rougher by this much, its mirror picture weaker and softer, a fine
                                 // grain in its tone. The lights with a direction reached an aisle's floor only through

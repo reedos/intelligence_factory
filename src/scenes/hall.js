@@ -1308,7 +1308,7 @@ function buildHall({ quality, model }) {
   // air's line is brighter: the opening view had lost a third of the blue on the lighter floor (12/24/2026).
   for (const f of heatFlows) {
     if (f.group.userData.cooledAirReturn) { f.ribbonIntensity = quality.mobile ? 1.3 : 1.6; f.ribbonAlpha = 1.5; }
-    else if (f.heat?.source === 'hall-water') { f.filmLift = () => 0.13; f.ribbonIntensity = !quality.mobile ? 0.5 : air ? 0.72 : 0.92; }
+    else if (f.heat?.source === 'hall-water') { f.filmLift = () => 0.13; f.ribbonIntensity = !quality.mobile ? 0.5 : air ? 0.72 : 0.95; }
   }
   // A separate panel port exits through the sleeve into the cross-hall duct.
   const crossPatch=[odfItems[6].x+.12,2.17,14.52];
