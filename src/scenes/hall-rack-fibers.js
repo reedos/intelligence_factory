@@ -24,7 +24,7 @@
 // box where each ribbon stands instead, so the ribbon is not shaded with the occlusion of the face behind it.
 import { THREE, mtx } from '../kit.js';
 import { gltfLoader } from './gltf-loader.js';
-import { FIBER_SET, FIBER_TRIANGLES, FIBER_DRESS, FIBER_VARIANTS, RACK_FRONT } from './hall-rack-fiber-plan.js';
+import { FIBER_SET, FIBER_TRIANGLES, FIBER_DRESS, FIBER_VARIANTS, RACK_FRONT, rackFiberPlan } from './hall-rack-fiber-plan.js';
 
 const FILE_VERSION = 14;                      // bump when build-hall-rack-fibers.py rewrites the files
 const FILES = { nvl: 'hall-racks', rubin: 'hall-racks-rubin' };
@@ -77,6 +77,31 @@ function viewPassOnly(mesh) {
   return mesh;
 }
 
+// The dark hollows in a ribbon where the loops join it: beside each group of compute trays the ribbon's strands stand
+// apart to let the loops in, and the light falls between them. A strand there is one long piece with no point to paint
+// between its ends, so its material paints it by height. Nothing is drawn for it, and the loops keep their color.
+function hollows(shader, rows, half) {
+  const f = v => (+v).toFixed(5), groups = [];
+  for (const r of rows) { const g = groups.at(-1); if (g && r.y - g.at(-1) < half * 3) g.push(r.y); else groups.push([r.y]); }
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
+varying vec3 vFiberAt;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+  vFiberAt = vec3( position.xy, 0.0 );
+#ifdef USE_INSTANCING
+  vFiberAt.z = instanceMatrix[ 3 ].x * 1.7 + instanceMatrix[ 3 ].z * 3.1;
+#endif`);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vFiberAt;
+float fiberHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( .1031, .1030, .0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+float fiberNoise( vec2 p ) { vec2 i = floor( p ), t = fract( p ); t = t * t * ( 3.0 - 2.0 * t );
+  return mix( mix( fiberHash( i ), fiberHash( i + vec2( 1.0, 0.0 ) ), t.x ), mix( fiberHash( i + vec2( 0.0, 1.0 ) ), fiberHash( i + 1.0 ), t.x ), t.y ); }`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+  {
+    float fiberIn = ${groups.map(g => `smoothstep( ${f(g[0] - half - 0.02)}, ${f(g[0] + half)}, vFiberAt.y ) * ( 1.0 - smoothstep( ${f(g.at(-1))}, ${f(g.at(-1) + half + 0.05)}, vFiberAt.y ) )`).join(' + ')};
+    float fiberDark = smoothstep( 0.42, 0.78, fiberNoise( vec2( vFiberAt.y * 24.0 + abs( vFiberAt.x ) * 90.0, abs( vFiberAt.x ) * 150.0 + sign( vFiberAt.x ) * 7.0 + vFiberAt.z ) ) );
+    diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.55, 0.47, 0.37 ), fiberIn * fiberDark * smoothstep( ${f(FIBER_DRESS.frame.x0 - 0.001)}, ${f(FIBER_DRESS.frame.x0 + 0.003)}, abs( vFiberAt.x ) ) );
+  }`);
+}
+
 /** ctx: see the call in hall.js. */
 export function addRackFibers(ctx) {
   const { model, quality, near, viewWatch, rackMx: racks, scene, view, top = Infinity } = ctx;
@@ -85,6 +110,9 @@ export function addRackFibers(ctx) {
   const group = new THREE.Group(); group.name = 'Fibers dressed on the rack fronts'; near.add(group);
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 });   // a jacket's soft PVC, not a gloss
   material.name = 'Optical fiber jacket';     // as hall.js names its jacket; this one carries its colors on the vertices
+  const plan = rackFiberPlan(model.accel.id), trays = plan.rows.filter(r => r.kind === 'compute');
+  material.onBeforeCompile = shader => hollows(shader, trays, plan.U / 2);
+  material.customProgramCacheKey = () => `hall-rack-fiber-${plan.set}-1`;
   const place = k => mtx(k.x, 0, k.z, k.f > 0 ? 0 : Math.PI);
   // which variant a rack takes: the generator's order, rack by rack as hall.js stands them
   const variantOf = i => Math.max(0, FIBER_VARIANTS.indexOf(set.order[i % Math.max(1, set.order.length)] || FIBER_VARIANTS[i % FIBER_VARIANTS.length]));
@@ -107,6 +135,7 @@ export function addRackFibers(ctx) {
     paint.name = 'Optical fiber jacket (far racks, image)';
     // one image holds the four variants side by side: each rack's copy reads its own quarter
     paint.onBeforeCompile = shader => {
+      hollows(shader, trays, plan.U / 2);
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTile;')
         .replace('#include <uv_vertex>', `#include <uv_vertex>\n#ifdef USE_MAP\n  vMapUv.x += aTile / ${FIBER_VARIANTS.length}.0;\n#endif`);
       // the stored color back from its alpha, then from sRGB to linear (see preloadRackFibers)
@@ -117,7 +146,7 @@ export function addRackFibers(ctx) {
   diffuseColor *= vec4( cardColor, cardTexel.a );
 #endif`);
     };
-    paint.customProgramCacheKey = () => 'hall-rack-fiber-card-2';
+    paint.customProgramCacheKey = () => `hall-rack-fiber-card-${plan.set}-3`;
     cards = dressing(viewPassOnly(new THREE.InstancedMesh(plane, paint, racks.length)));
     cards.setColorAt(0, new THREE.Color(1, 1, 1));
     cards.count = 0; cards.castShadow = cards.receiveShadow = false; cards.renderOrder = 1; cards.name = 'Rack fibers, far racks (image)';

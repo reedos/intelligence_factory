@@ -24,9 +24,9 @@ export const AISLE_TONE = Object.freeze({
 
 /** The rack fronts' shading, in the shader's own terms. */
 export const FRONT_LOOK = Object.freeze({
-  desktop: Object.freeze({ low: 0.78, high: 1.70, top: 0.60, side: 0.42, gap: 0.9, post: 0.20, warm: 0.88, dark: 0.55, lit: 1.20, rack: 0.36, tray: 0.36, lip: 0.42, halo: 0.34 }),
+  desktop: Object.freeze({ low: 0.78, high: 1.70, top: 0.60, side: 0.42, gap: 0.9, post: 0.20, warm: 0.88, dark: 0.55, lit: 1.20, rack: 0.36, tray: 0.36, lip: 0.42, sled: 0.55, halo: 0.34 }),
   // a phone's picture is half the size and has no occlusion map: gentler, so the trays still read on a small screen
-  phone: Object.freeze({ low: 0.80, high: 1.76, top: 0.75, side: 0.52, gap: 0, post: 0.35, warm: 0.6, dark: 0.60, lit: 1.12, rack: 0.24, tray: 0.2, lip: 0.4, halo: 0 }),
+  phone: Object.freeze({ low: 0.80, high: 1.76, top: 0.75, side: 0.52, gap: 0, post: 0.35, warm: 0.6, dark: 0.60, lit: 1.12, rack: 0.24, tray: 0.2, lip: 0.4, sled: 0.35, halo: 0 }),
 });
 
 const f = v => { const s = (+v).toFixed(5); return s.includes('.') ? s : `${s}.0`; };
@@ -81,9 +81,12 @@ ${h100 ? `
   rfColor = mix( rfLum * vec3( 0.52, 0.52, 0.54 ), rfColor * mix( vec3( 0.48, 0.43, 0.35 ), vec3( 0.74, 0.64, 0.50 ), rfFoam ), rfServer );
   rfColor *= mix( 1.0, mix( 0.62, 1.12, smoothstep( 0.0, 1.0, rfV ) ) * smoothstep( -0.03, 0.07, rfV ) * smoothstep( -0.02, 0.05, 1.0 - rfV )
     * mix( 0.62, 1.0, smoothstep( 0.0, 0.06, ${f(DGX_RACK.bezel.w / 2)} - abs( rfX ) ) ), rfServer );` : `
-  rfColor = mix( rfColor, rfLum * vec3( 1.21, 1.0, 0.76 ), ${f(L.warm)} * rfPlain );`}
+  rfColor = mix( rfColor, rfLum * vec3( 1.34, 1.0, 0.70 ), ${f(L.warm)} * rfPlain );`}
   rfColor *= mix( ${f(L.dark)}, ${f(L.lit)}, smoothstep( 0.02, 0.26, rfLum ) )${gen === 'rubin' ? ' * mix( 1.0, 0.7, smoothstep( 0.10, 0.30, rfLum ) )' : ''};
   rfColor *= 1.0 / ( 1.0 + 4.0 * max( 0.0, rfLum - 0.13 ) );                    // the palest parts (sled handles, the tray cage's rails) stop short of white
+  ${h100 ? '' : `// a compute tray's middle, where its sleds' pale handles stand: darker, and darkest at the foot of each
+  float rfSleds = max( ${between(lower)}, ${between(upper)} ) * step( abs( rfX + 0.0289 ), 0.0621 );
+  rfColor *= 1.0 - rfSleds * mix( ${f(L.sled)}, ${f(L.sled * 0.45)}, smoothstep( 0.15, 0.85, rfIn ) );`}
   rfColor *= mix( 1.0, ${f(h100 ? 0.45 : L.post)}, rfPost );${h100 ? '' : `
   rfColor *= 1.0 + 1.1 * rfPlain * ( 1.0 - rfPost ) * smoothstep( 0.80, 0.88, rfIn ) * ( 1.0 - smoothstep( 0.93, 0.99, rfIn ) );   // a tray's top edge catches the lamps`}
   rfColor *= 1.0 + ${f(L.rack)} * ( rfRack - 0.5 ) + ${f(h100 ? 0 : L.tray)} * ( rfTray - 0.5 );
@@ -104,7 +107,7 @@ ${h100 ? `
   {
     // which lights are lit, by cabinet: a sled's own light on a compute tray (the cells' edges fall between two lights),
     // elsewhere a tray's lights together. None is ever put out altogether.
-    float rfSled = max( ${between(lower)}, ${between(upper)} ) * step( abs( rfX + 0.0289 ), 0.0621 );
+    float rfSled = ${h100 ? '0.0' : 'rfSleds'};
     float rfPick = rfHash( rfSeed + vec2( rfRow * 5.0 + 1.0, mix( sign( rfX ) * 2.0, 10.0 + floor( ( rfX + 0.0909 ) / 0.031 ), rfSled ) ) );
     float rfLit = ${h100 ? 'rfPick < 0.3 ? 0.7 : 1.15' : 'rfPick < 0.18 ? 0.16 : rfPick < 0.42 ? 0.55 : 1.15'};
     vec3 rfGlow = totalEmissiveRadiance * rfLit;
