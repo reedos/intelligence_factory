@@ -14,14 +14,18 @@ export const AISLE_KIT = Object.freeze({
   // suspended linear LED fitting: an aluminium channel 72 mm square, the diffuser on its lower face (y is that face);
   // `lead` is how far the first fitting's center stands before the row's start, `pitch` the spacing of centers
   fitting: Object.freeze({ y: 3.52, length: 2.3, width: 0.072, pitch: 2.9, lead: 1.3, wireTop: 6.6 }),
-  // wire basket for the copper bundles (management cords), one run over each row's side of its aisle; y is the wire floor
-  basket: Object.freeze({ off: 1.06, y: 3.12, width: 0.30, height: 0.105, piece: 3.0, lead: 3.0 }),
+  // wire basket for the copper bundles (management cords), one run over each row's side of its aisle; y is
+  // the wire floor, `lead` how far the run starts before the row (its cords turn down there, to the first unit's roof)
+  basket: Object.freeze({ off: 1.06, y: 3.12, width: 0.30, height: 0.105, piece: 3.0, lead: 0.2 }),
   // yellow fiber duct along the rack fronts; y is its underside. The rack's own fiber riser (hall.js rackDrop) stands
   // 0.70 + RDZ from the centerline, inside the duct's rack-side half, so the duct has an outlet at every riser.
   raceway: Object.freeze({ off: 0.73, y: 2.62, width: 0.24, height: 0.10, piece: 2.0 }),
   // hanging aisle sign: a blade across the aisle, read from either end; y is the face's center, `inset` how far in
-  // from each end of the row a sign hangs
-  sign: Object.freeze({ y: 2.86, width: 0.92, height: 0.30, thick: 0.022, inset: [3.9, 4.0] }),
+  // from each end of the row a sign hangs. The west one hangs 5.95 m in, in the gap between the third and fourth
+  // fittings. For a visitor at the mouth of the aisle (0.15 m outside the row's west end, eye at 1.68 m, 35 degree
+  // lens, looking level down the aisle) a blade nearer than about 4.8 m is cut by the top of the frame: at 3.9 m in,
+  // only its lowest third showed. At 6.1 m it is whole, and below the page's title and buttons.
+  sign: Object.freeze({ y: 2.86, width: 0.92, height: 0.30, thick: 0.022, inset: [5.95, 4.0] }),
 });
 
 /** The four cold aisles as { z, rows, side, n }: rows are indexes into rowZs, n is the aisle's number from the back wall. */
@@ -42,7 +46,9 @@ export const frontZ = (rowZs, facing, r, offset) => rowZs[r] + facing[r] * offse
  *  (`pool`), the others only glow: the Unreal aisle dims every second one, which is what breaks the floor into pools. */
 export function fittingXs(rowX0, rowX1) {
   const { pitch, lead, length } = AISLE_KIT.fitting, out = [];
-  for (let k = 0, x = rowX0 - lead; x - length / 2 < rowX1; k++, x = rowX0 - lead + pitch * k) out.push({ x, k, pool: k % 2 === 0 });
+  // the last one ends over the row itself: one that reached past it, if only over the leaf rack, read from above as a
+  // lamp hung alone in front of the fan wall
+  for (let k = 0, x = rowX0 - lead; x + length / 2 < rowX1; k++, x = rowX0 - lead + pitch * k) out.push({ x, k, pool: k % 2 === 0 });
   return out;
 }
 

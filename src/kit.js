@@ -347,7 +347,7 @@ export class Flow {
         if (least) radius = Math.max(radius, Math.min(this.size * 1.6, perPixel * least));
         // Screen-size ceiling: a pulse passing close to the camera stays a droplet about 14 px across instead of
         // swelling into a blob that covers the part it sits on (additive pulses also pile up less).
-        radius = Math.min(radius, perPixel * PULSE_MAX_PX);
+        radius = Math.min(radius, perPixel * PULSE_MAX_PX, this.mostRadius ?? Infinity);   // mostRadius: a level's own ceiling, in its units
       }
       // Keep a visible gap even on legacy rails whose original pulse count is
       // already high. Preserve that count instead of turning it into a bar.

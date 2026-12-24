@@ -3,29 +3,34 @@ import { attachFlowRibbons } from '../flow-ribbons.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { SiteBuilder as Builder, preloadSiteConstruction, finalizeSiteGeometry, hasSiteConstruction } from './site-blender-construction.js';
 // Scene 2: power room & data hall, drawn as a section cut. Units are meters.
-import { THREE, MAT, mtx, flow, laneFlow, insulator, canvasTex, sky, person, glowMat, textSprite, spinners, surfaceDetail } from '../kit.js';
+import { THREE, MAT, mtx, flow, laneFlow, insulator, canvasTex, sky, person, glowMat as kitGlowMat, textSprite, spinners, surfaceDetail } from '../kit.js';
 import { panelFinish, SHELL_WALL, SHELL_DECK } from './panel-finish.js';
 import { preloadCampusCatalog, hasCampusCatalog, campusCatalogBuilder, campusCatalogRotor, campusCatalogInstances } from './campus-blender-catalog.js';
 import { preloadHallFinish, hasHallFinish, hallFinishInstances } from './hall-blender-finish.js';
 import { preloadPeople, hasPeople, personBuild, peopleInstances } from './people.js';
 import { buildBreakout, multimodeTabKeys } from './hall-breakout.js';
-import { AISLE_KIT, coldAisles } from './hall-aisle-plan.js';
+import { stepShare, stepBack } from './hall-step-back.js';
+import { AISLE_KIT, coldAisles, fittingXs } from './hall-aisle-plan.js';
+import { hallFloor, tileMirror } from './hall-floor.js';
 import { preloadAisleKit, addAisleKit } from './hall-aisle-kit.js';
-import { preloadRackFronts, rackFrontMaps } from './hall-rack-fronts.js';
+import { aisleLook, AISLE_TONE } from './hall-aisle-look.js';
+import { preloadRackFronts, rackFrontMaps, rackFrontLedSpots, rackFrontLedSize } from './hall-rack-fronts.js';
 import { preloadRackFibers, addRackFibers } from './hall-rack-fibers.js';
 // options: { model, quality } from the stage; the tests call preload() bare
-export const preload=options=>Promise.all([preloadCampusCatalog(),preloadSiteConstruction(),preloadHallFinish(),preloadPeople('hall'),preloadAisleKit(options),preloadRackFronts(options),preloadRackFibers(options)]);
+// The aisles' kit is dressing: if its file does not come, the hall opens without it and the next visit asks again.
+export const preload=options=>Promise.all([preloadCampusCatalog(),preloadSiteConstruction(),preloadHallFinish(),preloadPeople('hall'),preloadAisleKit(options).catch(()=>null),preloadRackFronts(options),preloadRackFibers(options)]);
 import { rbox, bundle, blinkers, lamps, plumes, movers, floorMirror } from '../fx.js';
-import { printDecals, textTexture, printTexture, SANS } from './print-kit.js';
+import { printDecals, textTexture, printTexture, limitPrints, SANS } from './print-kit.js';
 import { switchLabel, labelLines } from './lid-labels.js';
 import { OSFP } from './osfp-size.js';
 import { RACK } from './nvl72-layout.js';
 import { HALL_SLICE, hallSliceFor } from './hall-slice.js';
-import { paintNvlFace, paintH100Face } from './hall-rack-face.js';
+import { paintNvlFace, paintH100Face, FACE, FACE_H100 } from './hall-rack-face.js';
 import { CPO_SWITCH, CPO_RACK, cpoInHall } from './cpo-switch.js';
 import { hallMarks } from './electrical-marks.js';
 import { hallPipeMarks } from './cooling-marks.js';
 import { hallIds, cduPlates } from './site-signs.js';
+import { RACK_FRONT, rackFiberPlan } from './hall-rack-fiber-plan.js';
 import { tagHeat, balanceHeat, heatIntensity, heatWeight, PART_W } from '../heat.js';
 import { ledgerW } from '../power-glow.js';
 import { FABRICS } from '../model/engine.ts';
@@ -133,31 +138,87 @@ function uprightFaceUVs(scene) {
     uv.needsUpdate = true;
   });
 }
-export function build({ quality, model }) {
+/** A phone's picture is at most 1.5 times its screen's width, so its printed marks are drawn at half the size: the hall's
+ *  rack labels, switch faces and pipe marks alone took 105 MB of a phone's memory at a desktop's (12/23/2026). */
+export function build(options) {
+  const restore = limitPrints(options.quality?.mobile ? 2048 : Infinity);
+  try { return buildHall(options); } finally { restore(); }
+}
+function buildHall({ quality, model }) {
   const dc = model.power.id === 'dc800', air = model.cooling.id === 'air', nvl = model.accel.gpusPerRack === 72;
   const itV = dc ? 'hvdc' : 'lv';
   const scene = new THREE.Scene();
   scene.add(sky('#020305', '#05080d', '#0b111a', 800));
   // Architectural cutaway lighting: broad cool fill keeps cabinet construction legible;
   // the warm ceiling fixtures remain the visible light sources, without burying services in black.
-  scene.add(new THREE.HemisphereLight(0xaabed1, 0x20262b, 0.67));
-  const key = new THREE.DirectionalLight(0xe4edff, 1.65);
-  key.position.set(-40, 60, 45); key.target.position.set(0, 0, -2);
-  if (quality.shadows) { key.castShadow = true; key.shadow.mapSize.set(4096, 4096); Object.assign(key.shadow.camera, { left: -48, right: 48, top: 32, bottom: -32, near: 10, far: 180 }); key.shadow.bias = -0.0003; key.shadow.normalBias = 0.04; }
+  // Relit 12/22/2026 with the same eight lights (LIGHT below). The fittings carry more: the rear fixtures five and four
+  // times what they gave, the two aisle rails twelve times, hung at the strip lamps' height over the lamps' whole run.
+  // The hemisphere and the key went up as well (0.67 and 1.65 before), since over half of the opening frame is the dark
+  // stage and the hall has to carry the frame's brightness. The key stops at 1.8. Above 2.0 the polished pipes on the
+  // back wall bloom to white from the opening view, and a camera that looks back toward the key (from the back wall,
+  // over the rows) sees its highlight on every polished pipe: the DGX H100 hall has the most pipe overhead, and from
+  // there it had six times the blown pixels of before the relight with the key at 2.0. The key's direction is what
+  // makes that (below), so 1.8 only eases it. The edge light went down from 0.5 to 0.32: the white cabinet roofs now
+  // sit close under white, and its glint on them, seen from the front-left over the DGX H100 rows, had grown from a
+  // thin streak to a blown patch 25 times the size. The fill stays at 0.48: it stands low in the south-east, and more
+  // of it is a white glare on the containment's glazed roof for any camera that looks its way (the rack uplinks'
+  // view). What the hemisphere cannot know, that an aisle between two rows gets less of the room's light than open
+  // floor, the floor's own light map supplies (hall-floor.js).
+  const LIGHT = { hemisphere: 1.2, key: 1.8, fill: 0.48, edge: 0.32, rearHall: 16, rearRoom: 14, rail: 26 };
+  scene.add(new THREE.HemisphereLight(0xaabed1, 0x20262b, LIGHT.hemisphere));
+  const key = new THREE.DirectionalLight(0xe4edff, LIGHT.key);
+  // The key comes in more across the rows and a little lower than it did (it stood at -40, 60, 45): a row's shadow now
+  // reaches the foot of the next row, so no strip of it lies in a cold aisle, striped by the trays overhead. The
+  // aisles' floor is lit by their lamps; the key shapes the section from outside.
+  key.position.set(-28, 55, 60); key.target.position.set(0, 0, -2);
+  // Soft to a texel and a half and no more: at three, the filter reached past what the bias covers on a face this key grazes (the
+  // coolant units' west sides, the pipes' elbows) and shaded it with itself, a fine cross-hatch (12/23/2026). The frame
+  // is fitted to the building and the yard's substations, so a texel is 22 mm (it was 25).
+  if (quality.shadows) { key.castShadow = true; key.shadow.mapSize.set(4096, 4096); Object.assign(key.shadow.camera, { left: -56, right: 34, top: 25, bottom: -32, near: 10, far: 180 }); key.shadow.bias = -0.0003; key.shadow.normalBias = 0.04; key.shadow.radius = 1.5; }
   scene.add(key, key.target);
-  const fill = new THREE.DirectionalLight(0xadc2d5, 0.48); fill.position.set(40, 18, 60); scene.add(fill);
+  const fill = new THREE.DirectionalLight(0xadc2d5, LIGHT.fill); fill.position.set(40, 18, 60); scene.add(fill);
   // Raised to ~40 deg: at the old ~15 deg its mirror angle matched the low close-up cameras (CDU, fan wall,
   // busway), so it painted a glare hotspot on flat cabinet tops, tray and floor.
-  const edgeLight=new THREE.DirectionalLight(0xffddba,.5);edgeLight.position.set(30,34,-30);edgeLight.target.position.set(4,1,0);scene.add(edgeLight,edgeLight.target);
+  const edgeLight=new THREE.DirectionalLight(0xffddba,LIGHT.edge);edgeLight.position.set(30,34,-30);edgeLight.target.position.set(4,1,0);scene.add(edgeLight,edgeLight.target);
 
   const flows = [], dataFlows = [], heatFlows = [];
   const S = new Builder(), N = new Builder();
+  // One glowing material for each color and strength (12/22/2026). kit.js's glowMat makes a new one on every call and
+  // the builders merge by material, so each status light was a mesh of its own: 36 of them, drawn in three passes a
+  // frame. Nothing changes one of these after it is made (the layers switch groups, not materials).
+  const glows = new Map();
+  const glowMat = (css, k = 1.4, opacity = 1) => { const id = `${css} ${k} ${opacity}`; if (!glows.has(id)) glows.set(id, kitGlowMat(css, k, opacity)); return glows.get(id); };
   // What the view's camera decides: the building above the cutaway, the aisles' fine detail, how strong the overlays
   // are at eye level. Each asks through this one list, run from scene.onBeforeRender (set below the shell). A watcher
   // gets { p, inside, fine }: the camera's position, whether it stands inside the hall's footprint, and whether the
   // frame rate affords fine detail (render tiers 0 to 2; phones start below them).
-  const viewWatch = [], viewState = { p: null, inside: false, fine: !quality.mobile };
+  // `eye` is how far the camera is an aisle visitor's: 1 below EYE.full meters over the data hall's floor, 0 from EYE.none
+  // up, outside the hall and in the power room. `nearTop` is the height under which the aisles' fine detail is drawn.
+  const viewWatch = [], viewState = { p: null, inside: false, fine: !quality.mobile, eye: 0, nearTop: 5.9 };
+  // the overlays' shares at eye level (set at the end of build): full effect below `full` meters of camera height, none
+  // from `none` up, and none within `edge` meters of the walls' line, so walking in does not step
+  const EYE = { full: 2.3, none: 3.1, edge: 1.5, floorGlow: 0.92,
+    // each layer's pulses and lines: [opacity, width, brightness]. The data and the heat layer are the ones a visitor picks:
+    // their lines are drawn over what they run inside (`over` meters nearer the camera: a fiber's jacket, a 140 mm pipe;
+    // they have their full width `at` meters away), solid but not so bright that the bloom takes them, and the dressing
+    // steps back for them (hall-step-back.js)
+    flows: { pulse: 0.8, dash: [0.7, 0.8, 1], halo: [0.4, 0.8, 1] },
+    // The DGX H100's fiber runs behind the racks, so an aisle has only the drops at its far end and what shows over the
+    // roofs: nothing closes up there, and they keep their width to the end of the row
+    dataFlows: model.accel.id === 'h100' ? { pulse: 0.6, dash: [1, 1.5, 0.5], halo: [6, 1.5, 0.8], over: 0.05, at: 24 }
+      : { pulse: 0.7, dash: [1, 1.1, 0.43], halo: [6, 1.1, 0.5], over: 0.05, at: 6 },
+    heatFlows: { pulse: 1, ...(model.accel.id === 'h100' ? { dash: [1, 1.6, 1.3], halo: [1.5, 1.6, 1.4] } : { dash: [1, 1.9, 2.4], halo: [1.5, 1.9, 2.6] }), over: 0.13, at: 14 },   // the water's lines are half as bright from the overview
+    heatBack: 0,                         // the heat layer's cooled air needs no backing near by: the floor is dark there
+    racks: 0.85, reach: [1.2, 2.6],      // the racks' own part view keeps this much of the pulses: they are what it is about
+    glowAbove: 1.25 };                   // and from above the glow is stronger: the floor it lies on is a lighter gray than the slab it was tuned on
   const X0 = -35, X1 = 25, Z0 = -18, Z1 = 18, WALL_H = 7.5, PART = -12;
+  viewWatch.push(v => {
+    const p = v.p, ramp = THREE.MathUtils.smoothstep;
+    v.eye = v.inside ? (1 - ramp(p.y, EYE.full, EYE.none)) * ramp(Math.min(p.x - PART, X1 - p.x, p.z - Z0, Z1 - p.z), 0, EYE.edge) : 0;
+    v.water = heatFlows[0]?.group.visible && !dataFlows[0]?.group.visible ? v.eye : 0;   // and in the heat layer: what hangs in front of the water overhead steps aside
+  });
+
+  const look = aisleLook(viewWatch, quality);             // what an aisle visitor sees and the opening view does not (hall-aisle-look.js)
 
   // ---------- network faceplates: pluggable OSFP modules, or one CPO switch with on-chassis MPO + ELS ----------
   // Sources: research/interconnect-sources.md section 2 (Scale-out): DSP pluggables ~17 W (800G DR8) to ~25-30 W
@@ -175,11 +236,22 @@ export function build({ quality, model }) {
   // multimode on single-mode cords. The green is the one hall-breakout.js already uses for its APC shells.
   const mpoBody = new THREE.MeshStandardMaterial({ color: 0x3fae4a, roughness: 0.45, metalness: 0.05, name: 'MPO-12/APC shell (green), single-mode' });
   const elsMetal = new THREE.MeshStandardMaterial({ color: 0xbcc2c9, roughness: 0.3, metalness: 0.7 });
-  const busway = MAT.alu.clone(); busway.name = 'Busway and bus duct';           // the IT power flows ride inside it
+  // Glare (12/23/2026). The relit key stands in the south, so a camera over the rows that looks back toward it saw the
+  // key's mirror image on every glossy level surface: a white haze over the cabinet roofs and the busways, a hard glint
+  // along the overhead pipes (the DGX H100 hall has the most of them). Counted on the picture, the frame's share over
+  // 245 of 255 from behind the rows was 0.29 % on both halls, against 0.004 % and 0.011 % before the relight. These
+  // three finishes are rougher in this hall only: the busway's (its own copy of the aluminium already), the coolant
+  // pipes' (a copy of the kit's pipe steel, which the tray level also uses and keeps) and the cabinets' frame and roof
+  // (instanced() below: the catalog's steel, copied for each call). Mill-finish and painted parts, not polished ones.
+  const GLARE = { busway: 0.55, pipe: 0.55, pipeSky: 0.6, cabinet: 0.6, ring: 0.6 };
+  const busway = MAT.alu.clone(); busway.name = 'Busway and bus duct'; busway.roughness = GLARE.busway;   // the IT power flows ride inside it
+  const pipeSteel = MAT.pipeSteel.clone(); pipeSteel.roughness = GLARE.pipe; pipeSteel.envMapIntensity = GLARE.pipeSky;   // under the bloom's threshold from the riser's view, where the mains glowed along their length
   const dropCable = MAT.black.clone(); dropCable.name = 'Rack drop cable';
-  const guideRing = moduleMetal.clone(); guideRing.name = 'Fiber guide ring';
+  const guideRing = moduleMetal.clone(); guideRing.name = 'Fiber guide ring'; guideRing.roughness = GLARE.ring;   // satin: at 0.28 one flared white in the close view of a front
   const patchTerm = MAT.darkSteel.clone(); patchTerm.name = 'Fiber patch termination';   // a fiber passes through its connector
-  const fiberJacket = new THREE.MeshStandardMaterial({ color: FIBER_JACKET, roughness: 0.5, metalness: 0.1 }); fiberJacket.name = 'Optical fiber jacket';   // the flows ride inside it (tools/flow-audit.mjs conduit)
+  const fiberJacket = new THREE.MeshStandardMaterial({ color: FIBER_JACKET, roughness: 0.5, metalness: 0.1 }); fiberJacket.name = 'Optical fiber jacket'; look.tint(fiberJacket, { color: AISLE_TONE.jacket }); look.tint(guideRing, { color: AISLE_TONE.ring });   // the flows ride inside it (tools/flow-audit.mjs conduit)
+  // the rack uplinks' own copy: at eye level each stood before its rack's 3 mm strands as a 12 mm pipe with an elbow
+  const riserJacket = quality.mobile ? fiberJacket : look.slim(look.tint(fiberJacket.clone(), { color: AISLE_TONE.jacket }), .0032, 2.3);   // a phone draws no strands: its riser stays as it is, in one length and one draw
   const networkPorts = new Map(), fiberRoutes = [];
   let tanTabs = new Set();                             // multimode modules (hall-breakout.js) carry their own tan pull tab
   const portLedItems = [];                              // link LEDs on the switch ports (the racks keep ledItems)
@@ -250,7 +322,7 @@ export function build({ quality, model }) {
   // either side. Until 12/16 the hall drew one comparison switch, not deployed, as an 8U stack with a 2U coolant panel of
   // four capped couplings on its front. Returns the ports a hall route can leave from (portDrop), one per corner column.
   const mpoCable = MAT.black.clone(); mpoCable.name = 'MPO connector boot';
-  const mgmtCord = new THREE.MeshStandardMaterial({ color: 0x2f6fb5, roughness: .55, metalness: .05, name: 'Management patch cord (blue)' });
+  const mgmtCord = new THREE.MeshStandardMaterial({ color: 0x2f6fb5, roughness: .55, metalness: .05, name: 'Management patch cord (blue)' }); look.tint(mgmtCord, { color: AISLE_TONE.cord });
   const cpoDrawn = { switches: 0, mpoAdapters: 0, laserModules: 0 };                        // what cpoFace drew, for scene.userData.cpoSwitch
   function cpoFace(cx, cz, fs, yf) {
     cpoDrawn.switches++;
@@ -275,11 +347,10 @@ export function build({ quality, model }) {
         N.box(.0135, .0085, .012, MAT.black, x, y, fz + fs * .006); cpoDrawn.mpoAdapters++;
         N.box(.011, .0065, .016, mpoBody, x, y, fz + fs * .02);                              // the plugged connector's shell (green, APC)
         N.box(.007, .0052, .012, mpoCable, x, y, fz + fs * .034);                            // its boot
-        N.strut([x, y, fz + fs * .04], [x, y - .007, bundleZ], .0016, fiberJacket, 5);      // the cable, down into its column's bundle
+        N.pipe([x, y, fz + fs * .04], [x, y - .007, bundleZ], .0016, fiberJacket, { sides: 5 });   // the cable, down into its column's bundle (an open sleeve: its ends are in the boot and the bundle)
       }
       const top = yf - .068 + (CPO_SWITCH.mpoRows - 1) * .0135 - .007;
-      N.strut([x, top, bundleZ], [x, yb + .004, bundleZ], .0042, fiberJacket, 6);            // the column's bundle, down to the strip
-      N.strut([x, yb + .004, bundleZ], [x, yb, frontZ + fs * .006], .0042, fiberJacket, 6);   // and through the brushes
+      N.pipeRoute([[x, top, bundleZ], [x, yb + .004, bundleZ], [x, yb, frontZ + fs * .006]], .0042, fiberJacket, { capEnd: false });   // the column's bundle, down to the strip and through the brushes (capped at its top; its foot is in the strip)
     }
     for (const c of [0, CPO_SWITCH.mpoCols - 1]) ports.push({ point: [colX(c), yb, bundleZ + fs * .004], f: fs, cx, i: ports.length, under: yb - U / 2 - .012, noBoot: true });
     for (let i = 0; i < CPO_SWITCH.els; i++) {                                              // the hot-swap ELS modules
@@ -302,12 +373,22 @@ export function build({ quality, model }) {
   }
   // Physical jackets and particles use one route definition. Network and rack
   // drops rise beside the face, then pass over the raceway rim before landing.
-  function fiberPath(points,kind,{count=6,size=.035,particles=true,radius=.006,audit}={}) {
+  function fiberPath(points,kind,{count=6,size=.035,particles=true,radius=.006,audit,lit=true}={}) {
     const pts=managedRoute(points,.075);
-    for(let i=1;i<pts.length;i++)N.strut(pts[i-1],pts[i],radius,fiberJacket,6);
+    // open sleeves end to end, capped at the route's two ends (site-blender-construction.js pipeRoute). A rack's uplink is
+    // in two lengths, cut where it rises past its patch termination: the one before its rack's front has its own jacket
+    const up=kind==='rack-to-leaf'&&riserJacket!==fiberJacket?pts.findIndex((p,i)=>i>0&&pts[i-1][1]<2.5&&p[1]>=2.5):-1;
+    if(up>0){
+      const a=pts[up-1],b=pts[up],t=(2.5-a[1])/(b[1]-a[1]),cut=a.map((v,i)=>v+(b[i]-v)*t);
+      N.pipeRoute([...pts.slice(0,up),cut],radius,riserJacket,{capEnd:false});N.pipeRoute([cut,...pts.slice(up)],radius,fiberJacket,{capStart:false});
+    }else N.pipeRoute(pts,radius,fiberJacket);
     const rackLink=kind==='rack-to-leaf';
     const f=flow(pts,'eth',{count:particles?count:0,speed:rackLink?2.4:1.6,size,k:1.4,trail:false,...(audit?{audit}:{})});
     f.group.userData.fiberRoute=kind;
+    // for a camera in an aisle a route is its fiber, lit (flow-ribbons.js ribbonSkin): as thick as the jacket that is drawn
+    // there. In a leaf rack's bundle, where every rack of the row ends, only the few `lit` ones are; the rest stay yellow
+    const skin=pts.slice(1).map((p,i)=>{const q=pts[i];return !lit&&Math.min(p[0],q[0])>leafX-.3?0:up>0&&i<up&&Math.max(p[1],q[1])<2.6?.0042:radius;});
+    f.ribbonSkin=skin;
     if(rackLink){
       f.group.userData.rackFiberUplink=true;
       // All bundles carry moving ribbons. Sample only the extra 3D particle
@@ -317,7 +398,7 @@ export function build({ quality, model }) {
       // The hall line represents a fiber bundle with separate Tx/Rx strands,
       // not a claim that a parallel-optics strand carries both directions.
       const back=flow([...pts].reverse(),'eth',{count:0,speed:2.4,size,k:1.4,trail:false,...(audit?{audit}:{})});
-      back.ribbonCount=ribbonCount;back.ribbonIntensity=.55;
+      back.ribbonSkin=[...skin].reverse();back.ribbonCount=ribbonCount;back.ribbonIntensity=.55;
       back.group.userData.rackFiberReturn=true;
       back.group.userData.fiberRoute='rack-return';
       dataFlows.push(back);
@@ -325,6 +406,17 @@ export function build({ quality, model }) {
     dataFlows.push(f);
     const route={kind,points:pts,start:pts[0],end:pts.at(-1),animated:true,particleCores:particles};
     fiberRoutes.push(route);return route;
+  }
+  // The strands of a leaf rack's two bundles that an aisle visitor sees lit: two a bundle, of the layer that stands in front
+  // (portDrop's lanes and layers) and with no other of that layer touching them, as far apart as they come.
+  function litStrands(ports) {
+    const lit=new Set();
+    for(const s of [-1,1]){
+      const front=ports.map((p,i)=>({i,lane:i%10,s:Math.sign(p.point[0]-p.cx)||1})).filter(p=>p.s===s&&p.i%3===2);
+      const free=front.filter(p=>front.every(q=>q===p||Math.abs(q.lane-p.lane)>1)),from=(free.length?free:front).sort((p,q)=>p.lane-q.lane);
+      for(const p of [from[0],from.at(-1)])if(p)lit.add(p.i);
+    }
+    return lit;
   }
   function portDrop(port,rowZ) {
     const [x,y,z]=port.point,fs=port.f;
@@ -361,6 +453,7 @@ export function build({ quality, model }) {
         audit:{within:[[k.x-.31,0,Math.min(k.z+fs*(.5+RDZ),k.z+fs*(.71+RDZ)),k.x+.31,2.32,Math.max(k.z+fs*(.5+RDZ),k.z+fs*(.71+RDZ))]],why:'through the rear door into the rack, up its rear cable manager to the roof grommet'}};
     }
     N.box(.025,.035,.018,patchTerm,rail,2.327,k.z+fs*(.70+RDZ));
+    { const L=RACK_FRONT.label,d=L.stand-RACK_FRONT.cabinet+.003;N.box(L.halfWidth*2+.004,L.y1-L.y0+.004,d,MAT.darkSteel,k.x,(L.y0+L.y1)/2,k.z+k.f*(L.stand-d/2)); }   // the holder the rack's label stands on
     N.box(.004,1.08,.012,MAT.darkSteel,rail+.016,1.81,k.z+fs*(.708+RDZ));
     for(let yy=1.4;yy<2.31;yy+=.18)N.box(.032,.006,.012,guideRing,rail,yy,k.z+fs*(.712+RDZ));   // the riser's fibers pass through these
     return {points:[[x,y,z+fs*.036],[x,y,z+fs*.10],[rail,y,z+fs*.10],
@@ -372,8 +465,10 @@ export function build({ quality, model }) {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({color:0x05070a,roughness:.88,metalness:.02})); ground.name='Hall dark studio surround'; ground.rotation.x = -Math.PI / 2; ground.position.y = -0.35; ground.receiveShadow = true; scene.add(ground);   // below the site pad, never flush with it
   // the site pad reaches 22 m west of the wall, under the two columns of unit substations (power blocks below)
   S.slab(X1 - X0 + 32, 0.3, Z1 - Z0 + 14, new THREE.MeshStandardMaterial({color:0x131a22,roughness:.52,metalness:.15}), (X0 - 22 + X1 + 10) / 2, -0.3, 0);
-  const hallFloor=new THREE.MeshStandardMaterial({color:0x343e49,roughness:.3,metalness:.2,envMapIntensity:.85});
-  S.slab(X1 - X0, 0.35, Z1 - Z0, hallFloor, (X0 + X1) / 2, -0.2, 0);                 // floor slab
+  // the floor: pale tiles in the data hall, the plain slab in the power room, and on both the strip lamps' light and
+  // the cabinets' shade from one generated map (hall-floor.js; it gets the layout below, once the rows are placed)
+  const floor = hallFloor({ rect: [X0, Z0, X1, Z1], part: PART, mobile: quality.mobile });
+  S.slab(X1 - X0, 0.35, Z1 - Z0, floor.material, (X0 + X1) / 2, -0.2, 0);            // floor slab
   const cut = MAT.concrete, cutTop = glowMat('#d9dde2', 0.9);
   if(hasHallFinish())scene.add(hallFinishInstances('SERVICE_WALL',[mtx((X0+X1)/2,0,Z0-.15)]));
   else S.slab(X1 - X0 + 0.6, WALL_H, 0.3, MAT.wall, (X0 + X1) / 2, 0, Z0 - 0.15);          // back wall
@@ -575,9 +670,13 @@ export function build({ quality, model }) {
     // the cabinets' own front, baked from the rack level (hall-rack-fronts.js), where it has landed; else the painted face
     const baked = tex === TEX.rack ? rackFrontMaps(model.accel.id, quality) : null;
     const front = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.43, metalness: 0.3, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.12, ...baked });
+    if (baked) look.rackFront(front, { face: nvl ? FACE : FACE_H100, h100: !nvl, gen: model.accel.id });
     const side = new THREE.MeshStandardMaterial({ color: sideColor, roughness: 0.34, metalness: 0.55 });
     const trim = new THREE.MeshStandardMaterial({ color: 0x69747b, roughness: 0.31, metalness: 0.72 });
     const enclosure = hasCampusCatalog() ? campusCatalogBuilder('HALL_RACK') : new Builder();
+    // the cabinet's frame and roof, rougher in the hall (GLARE above); the builder holds its own copies of the catalog's materials
+    if (hasCampusCatalog()) for (const m of enclosure.parts.keys()) if (m.name === 'Mechanical brushed steel') { m.roughness = Math.max(m.roughness, GLARE.cabinet); if (tex === TEX.rack) look.tint(m, { color: AISLE_TONE.frame }); }
+    if (hasCampusCatalog() && tex === TEX.rack) for (const m of enclosure.parts.keys()) if (/bronze/i.test(m.name)) look.tint(m, { color: AISLE_TONE.latch });
     if (!hasCampusCatalog()) {
     rbox(enclosure, w, h, d, side, 0, h / 2, 0, { r: 0.025 });
     for (const x of [-w / 2 + .026, w / 2 - .026]) {
@@ -593,7 +692,9 @@ export function build({ quality, model }) {
     // front instead of stretching with the body, so it stays on the face texture's plane
     // (the DGX H100 face is authored at true size, 19-inch chassis inside the 800 mm cabinet, so it never stretches across)
     const reliefMx = items.map(it => { const matrix = mtx(it.x, 0, it.z, it.f > 0 ? 0 : Math.PI).multiply(new THREE.Matrix4().makeTranslation(0, 0, d / 2 - .6)); return hasCampusCatalog() ? matrix.scale(new THREE.Vector3(tex === TEX.rack && !nvl ? 1 : w / .58, h / 2.3, 1)) : matrix; });
-    const computeFace=tex===TEX.rack&&hasHallFinish()&&!quality.mobile; // phones rely on the face texture: the relief is sub-centimetre and repeats 192x
+    // phones rely on the face texture: the relief is sub-centimetre and repeats 192x. So does the baked front, whose normal
+    // map carries the cabinet's own depth: the relief's dark boxes would cover it, so it stands only on the painted face.
+    const computeFace=tex===TEX.rack&&hasHallFinish()&&!quality.mobile&&!baked;
     const geo = new THREE.PlaneGeometry(w - .06, h - .1); geo.translate(0, h / 2, d / 2 + (computeFace ? .032 : .003));
     if(computeFace)scene.add(hallFinishInstances(nvl?'NVL_FACE':'H100_FACE',reliefMx));
     else if(tex===TEX.storage&&hasHallFinish())scene.add(hallFinishInstances('STORAGE_FACE',reliefMx)); // representative shelf bezels over the drive-bay rows
@@ -957,10 +1058,11 @@ export function build({ quality, model }) {
   }
   rowZs.forEach((z,r)=>{
     const ports=networkPorts.get(`${leafX}:${z}`),row=rackMx.filter(k=>k.z===z);
+    const lit=litStrands(ports.slice(0,row.length));
     row.forEach((k,i)=>{
       const {points:rise,audit}=rackDrop(k),drop=portDrop(ports[i],z);
       const route=fiberPath([...rise,[drop.at(-1)[0],HALL_RUNWAY.cableY,z],...drop.slice(0,-1).reverse()],
-        'rack-to-leaf',{count:10,particles:i%(quality.mobile?8:4)===0||i===10,audit});
+        'rack-to-leaf',{count:10,particles:i%(quality.mobile?8:4)===0||i===10,audit,lit:lit.has(i)});
       route.rack={x:k.x,z:k.z,f:k.f};
     });
     // the front row's leaf links to the CPO rack where the hall has one, so it carries live traffic like the rest
@@ -1029,15 +1131,15 @@ export function build({ quality, model }) {
     };
     const rH = .26, eH = 3 * rH, rD = .07, eD = 3 * rD;
     // supply: header west end turns up into its riser
-    bend([X0 + 2, hdrY, -16.4], [-1, 0, 0], [0, 1, 0], rH, MAT.pipeSteel);
-    run([X0 + 2 + eH, hdrY, -16.4], [headerEndX, hdrY, -16.4], rH, MAT.pipeSteel);
-    run([X0 + 2, hdrY + eH, -16.4], [X0 + 2, 8.9, -16.4], rH, MAT.pipeSteel);
+    bend([X0 + 2, hdrY, -16.4], [-1, 0, 0], [0, 1, 0], rH, pipeSteel);
+    run([X0 + 2 + eH, hdrY, -16.4], [headerEndX, hdrY, -16.4], rH, pipeSteel);
+    run([X0 + 2, hdrY + eH, -16.4], [X0 + 2, 8.9, -16.4], rH, pipeSteel);
     // return: header, a jog toward the room, then its riser
-    run([X0 + 2.8 + eH, hdrY - .7, -16.4], [headerEndX, hdrY - .7, -16.4], rH, MAT.pipeSteel);
-    bend([X0 + 2.8, hdrY - .7, -16.4], [-1, 0, 0], [0, 0, 1], rH, MAT.pipeSteel);
-    run([X0 + 2.8, hdrY - .7, -16.4 + eH], [X0 + 2.8, hdrY - .7, returnRiserZ - eH], rH, MAT.pipeSteel);
-    bend([X0 + 2.8, hdrY - .7, returnRiserZ], [0, 0, 1], [0, 1, 0], rH, MAT.pipeSteel);
-    run([X0 + 2.8, hdrY - .7 + eH, returnRiserZ], [X0 + 2.8, 8.9, returnRiserZ], rH, MAT.pipeSteel);
+    run([X0 + 2.8 + eH, hdrY - .7, -16.4], [headerEndX, hdrY - .7, -16.4], rH, pipeSteel);
+    bend([X0 + 2.8, hdrY - .7, -16.4], [-1, 0, 0], [0, 0, 1], rH, pipeSteel);
+    run([X0 + 2.8, hdrY - .7, -16.4 + eH], [X0 + 2.8, hdrY - .7, returnRiserZ - eH], rH, pipeSteel);
+    bend([X0 + 2.8, hdrY - .7, returnRiserZ], [0, 0, 1], [0, 1, 0], rH, pipeSteel);
+    run([X0 + 2.8, hdrY - .7 + eH, returnRiserZ], [X0 + 2.8, 8.9, returnRiserZ], rH, pipeSteel);
     for (let x = X0 + 6; x < headerEndX - 1; x += 6) for (const y of [hdrY, hdrY - .7]) flanges.push(place(frame([1, 0, 0]), [x, y, -16.4], rH, rH, rH));
     // trapeze hangers: two rods from under the wall crown, a strut under each header, a band on each pipe
     for (let x = X0 + 4.5; x < headerEndX - .5; x += 3) {
@@ -1049,7 +1151,7 @@ export function build({ quality, model }) {
     const columns = new Map(); cduMx.forEach(c => { const k = c.x.toFixed(3); if (!columns.has(k)) columns.set(k, []); columns.get(k).push(c); });
     for (const list of columns.values()) {
       const far = list.reduce((a, b) => (fwZ(b) > fwZ(a) ? b : a));
-      for (const [dx, y, mat, side, valveDrop] of [[-.15, hdrY, MAT.pipeSteel, -1, .6], [.15, hdrY - .7, MAT.pipeSteel, 1, .6]]) {
+      for (const [dx, y, mat, side, valveDrop] of [[-.15, hdrY, pipeSteel, -1, .6], [.15, hdrY - .7, pipeSteel, 1, .6]]) {
         const x = far.x + dx;
         flanges.push(place(frame([0, 0, 1]), [x, y, -16.4 + rH + .01], rD, rD, rD));
         run([x, y, -16.4], [x, y, fwZ(far) - eD], rD, mat);
@@ -1080,13 +1182,13 @@ export function build({ quality, model }) {
     N.box(3.2, .02, curbL, cutTop, X0 + 2.4, beamTop + .005 + .23, curbZc);
     for (const [x, z] of [[X0 + 2, -16.4], [X0 + 2.8, returnRiserZ]]) N.cyl(.34, .14, MAT.galv, x, beamTop + .31, z, 24);
   } else {
-    S.cylX(0.26, headerEndX-facilitySupplyX, MAT.pipeSteel, (headerEndX+facilitySupplyX)/2, hdrY, -16.4, 16);
-    S.cylX(0.26, headerEndX-facilityReturnX, MAT.pipeSteel, (headerEndX+facilityReturnX)/2, hdrY-.7, -16.4, 16);
+    S.cylX(0.26, headerEndX-facilitySupplyX, pipeSteel, (headerEndX+facilitySupplyX)/2, hdrY, -16.4, 16);
+    S.cylX(0.26, headerEndX-facilityReturnX, pipeSteel, (headerEndX+facilityReturnX)/2, hdrY-.7, -16.4, 16);
     for (let x = rowX0 - 9; x < rowX1 + 3; x += 5) N.strut([x, hdrY + 0.2, -16.4], [x, WALL_H - 0.9, -16.4], 0.03, MAT.darkSteel, 4);
     cduMx.forEach(c => {
       const z = fwZ(c);
-      N.strut([c.x - 0.15, hdrY, -16.4], [c.x - 0.15, hdrY, z], 0.07, MAT.pipeSteel, 8); N.strut([c.x - 0.15, hdrY, z], [c.x - 0.15, 2.3, z], 0.07, MAT.pipeSteel, 8);
-      N.strut([c.x + 0.15, hdrY - 0.7, -16.4], [c.x + 0.15, hdrY - 0.7, z], 0.07, MAT.pipeSteel, 8); N.strut([c.x + 0.15, hdrY - 0.7, z], [c.x + 0.15, 2.3, z], 0.07, MAT.pipeSteel, 8);
+      N.strut([c.x - 0.15, hdrY, -16.4], [c.x - 0.15, hdrY, z], 0.07, pipeSteel, 8); N.strut([c.x - 0.15, hdrY, z], [c.x - 0.15, 2.3, z], 0.07, pipeSteel, 8);
+      N.strut([c.x + 0.15, hdrY - 0.7, -16.4], [c.x + 0.15, hdrY - 0.7, z], 0.07, pipeSteel, 8); N.strut([c.x + 0.15, hdrY - 0.7, z], [c.x + 0.15, 2.3, z], 0.07, pipeSteel, 8);
       for (const dx of [-.15, .15]) coolantAudit.facilityDrops.push([[c.x + dx, dx < 0 ? hdrY : hdrY - .7, z], [c.x + dx, 2.3, z]]);
       N.cylZ(0.12, 0.08, MAT.orange, c.x - 0.15, hdrY - 0.35, z, 12);                      // valve handwheel
     });
@@ -1104,7 +1206,7 @@ export function build({ quality, model }) {
       // Two isolated secondary circuits exit the CDU; every rack has paired
       // drops. Facility water terminates separately on the CDU top, at its front.
       const cx=x0+CW/2;
-      for(const [lzz,dx,side,mat] of [[zS,-.18,-1,MAT.pipeSteel],[zR,.18,1,MAT.pipeSteel]]){
+      for(const [lzz,dx,side,mat] of [[zS,-.18,-1,pipeSteel],[zR,.18,1,pipeSteel]]){
         // NPS 5 up out of the CDU and over the first four racks, a reducer, NPS 4 over the last four
         const xm=x0+CW+perGroup/2*RW;
         N.strut([cx+dx,2.3,lzz],[cx+dx,TCS.y,lzz],TCS.r5,mat,12);N.strut([cx+dx,TCS.y,lzz],[xm,TCS.y,lzz],TCS.r5,mat,12);
@@ -1153,7 +1255,7 @@ export function build({ quality, model }) {
         const a = new THREE.Vector3(...pts[i - 1]), b = new THREE.Vector3(...pts[i]), d = b.clone().sub(a).normalize();
         if (i > 1) a.addScaledVector(d, -r);
         if (i < pts.length - 1) b.addScaledVector(d, r);
-        N.strut(a.toArray(), b.toArray(), r, MAT.pipeSteel, 10);
+        N.strut(a.toArray(), b.toArray(), r, pipeSteel, 10);
       }
       for (const p of [pts[0], pts.at(-1)]) N.cyl(.032, .04, MAT.alu, p[0], 2.315, p[2], 10);   // quick-disconnect collars, representative
       coolantAudit.network.push(pts);
@@ -1199,8 +1301,15 @@ export function build({ quality, model }) {
     const zc = (rowZs[p * 2] + rowZs[p * 2 + 1]) / 2;
     for (const y of [0.8, 1.5, 2.1]) heatFlows.push(hallAir(flow([[rowX0 + 1, y, zc], [rowX1 + 1.2, y + 0.4, zc], [X1 - 1.8, y + 1.2, zc]], 'air', { count: 16, speed: 2.2, size: 0.13, k: 1.5, opacity: 0.9, trail: false })));
     heatFlows.push(hallAir(flow([[X1 - 2.2, 0.7, zc + 3.3], [rowX0 + 2, 0.5, zc + 3.3]], 'cool', { count: 14, speed: 2.0, size: 0.12, k: 2.0, opacity: 0.6, trail: false })));
+    heatFlows.at(-1).group.userData.cooledAirReturn = { z: zc + 3.3 };
   }
   balanceHeat(heatFlows);
+  // The water's lines lie on their pipes and not down the middle of them, where only the pulses came out; and the cooled
+  // air's line is brighter: the opening view had lost a third of the blue on the lighter floor (12/24/2026).
+  for (const f of heatFlows) {
+    if (f.group.userData.cooledAirReturn) { f.ribbonIntensity = quality.mobile ? 1.3 : 1.6; f.ribbonAlpha = 1.5; }
+    else if (f.heat?.source === 'hall-water') { f.filmLift = () => 0.13; f.ribbonIntensity = !quality.mobile ? 0.5 : air ? 0.72 : 0.95; }
+  }
   // A separate panel port exits through the sleeve into the cross-hall duct.
   const crossPatch=[odfItems[6].x+.12,2.17,14.52];
   N.box(.08,.06,.04,mpoBody,...crossPatch);
@@ -1220,9 +1329,17 @@ export function build({ quality, model }) {
     });
   });
   tints.forEach((list, c) => { const m = new THREE.InstancedMesh(tintGeo, stageMats[c], list.length); list.forEach((mx, n) => m.setMatrixAt(n, mx)); par.add(m); });
+  // The stage numbers and replica names are for the views from above. To a camera at eye level they stand one behind
+  // another down the row, each over the next one's number, so there they fade out (`stageLabels.share`; the aisle kit,
+  // which steps aside for them, comes back by the same share).
+  const stageLabels = { share: 1, sprites: [] };
   const front = rackMx.filter(k => k.z === rowZs[5]);
-  ['1', '2', '3', '4'].forEach((t, i) => { const s = textSprite(t, stageCol[i], 0.28); s.position.set(front[i].x, 2.75, rowZs[5] + 0.6); par.add(s); });
-  for (let g = 0; g < 4; g++) { const s = textSprite(`replica ${g + 1}`, g ? '#a6f35a' : '#e8ecf2', 0.3); s.position.set((front[g * 4 + 1].x + front[g * 4 + 2].x) / 2, 3.25, rowZs[5] + 0.6); par.add(s); }
+  ['1', '2', '3', '4'].forEach((t, i) => { const s = textSprite(t, stageCol[i], 0.28); s.position.set(front[i].x, 2.75, rowZs[5] + 0.6); par.add(s); stageLabels.sprites.push(s); });
+  for (let g = 0; g < 4; g++) { const s = textSprite(`replica ${g + 1}`, g ? '#a6f35a' : '#e8ecf2', 0.3); s.position.set((front[g * 4 + 1].x + front[g * 4 + 2].x) / 2, 3.25, rowZs[5] + 0.6); par.add(s); stageLabels.sprites.push(s); }
+  viewWatch.push(v => {
+    const share = 1 - v.eye; if (share === stageLabels.share) return;
+    stageLabels.share = share; for (const s of stageLabels.sprites) { s.visible = share > 0.02; s.material.opacity = share; }
+  });
   scene.add(par);
   buildBreakout({ model, scene, layer: par, leafX, rowZs, ports: networkPorts.get(`${leafX}:${rowZs[1]}`), racks: rackMx.filter(k => k.z === rowZs[1]), quality, rackDz: RDZ });
   scene.userData.hallCoolant=coolantAudit;
@@ -1235,7 +1352,7 @@ export function build({ quality, model }) {
   scene.userData.hallPlan = { ...HALL_PLAN, rackDepth: rackD, busY: BUS.y, busHalfDepth: BUS.w / 2, busHalfHeight: BUS.h / 2, runwayY: HALL_RUNWAY.floorY, runwayHalfWidth: .15, tcsY: TCS.y, tcsRadius: TCS.r5, busRuns: runs.length,
     rowX0, rowX1, rows: rowZs.map((z, r) => ({ z, f: facing[r], busZ: busZOf(r), busZB: busZBOf(r), runwayZ: z, ...(air ? {} : { tcsSupplyZ: tcsZ(r).supply, tcsReturnZ: tcsZ(r).ret }) })) };
   // headers leave through the roof to the facility cooling plant
-  if (!hasHallFinish()) { S.cyl(0.26, 3, MAT.pipeSteel, X0 + 2, hdrY + 1.4, -16.4, 16); S.cylZ(0.26, 1.6, MAT.pipeSteel, X0 + 2.8, hdrY - .7, -15.6, 16); S.cyl(0.26, 3.6, MAT.pipeSteel, X0 + 2.8, hdrY + 1.1, returnRiserZ, 16); }
+  if (!hasHallFinish()) { S.cyl(0.26, 3, pipeSteel, X0 + 2, hdrY + 1.4, -16.4, 16); S.cylZ(0.26, 1.6, pipeSteel, X0 + 2.8, hdrY - .7, -15.6, 16); S.cyl(0.26, 3.6, pipeSteel, X0 + 2.8, hdrY + 1.1, returnRiserZ, 16); }
 
   // ---------- lighting fixtures, activity and finishing detail ----------
   // ceiling fixtures: warm pools over the power room, cool white rows over the data hall aisles
@@ -1256,9 +1373,9 @@ export function build({ quality, model }) {
   // not a lux calculation or an asserted installed fixture inventory.
   if(hasHallFinish()) {
     RectAreaLightUniformsLib.init();
-    const hallLight=new THREE.RectAreaLight(0xdcecff,3.2,31,.3);
+    const hallLight=new THREE.RectAreaLight(0xdcecff,LIGHT.rearHall,31,.3);
     hallLight.name='Data hall rear fixture contribution';hallLight.position.set(5,6.85,-17.15);hallLight.lookAt(5,0,1);scene.add(hallLight);
-    const roomLight=new THREE.RectAreaLight(0xffdfb8,3.5,20,.3);
+    const roomLight=new THREE.RectAreaLight(0xffdfb8,LIGHT.rearRoom,20,.3);
     roomLight.name='Power room rear fixture contribution';roomLight.position.set(-25,6.85,-17.15);roomLight.lookAt(-25,0,-2);scene.add(roomLight);
     scene.userData.hallCutaway={roofRemoved:true,fixturesRetainedAtRear:true,actualAreaLights:2,engineeringServicesRetained:true};
   }
@@ -1298,9 +1415,13 @@ export function build({ quality, model }) {
     supportBuilder.strut([frameX[0],frameY+.11,z],[railStart+.3,frameY+.11,z],.018,MAT.black,6);
     supportBuilder.strut([railStart+.3,frameY+.11,z],[railStart+.3,railY+.055,z],.018,MAT.black,6);
     supportBuilder.box(railEnd-railStart,.025,.035,MAT.black,(railStart+railEnd)/2,railY+.07,z);
+    // The rail's light comes from where the aisle's strip lamps hang (hall-aisle-plan.js), over their whole run: it
+    // was at the rail, 3 m higher, and lit the rack tops more than the aisle. The floor takes its lamp light from its
+    // own map instead (hall-floor.js), with the cabinets' shade, which an area light cannot cast.
     RectAreaLightUniformsLib.init();
-    const light=new THREE.RectAreaLight(0xcfe4ff,2.2,railEnd-railStart,.14);
-    light.name=`Aisle light rail ${ri+1}`;light.position.set((railStart+railEnd)/2,railY-.075,z);light.lookAt((railStart+railEnd)/2,0,z);scene.add(light);
+    const lampXs=fittingXs(rowX0,rowX1),lampX0=lampXs[0].x-AISLE_KIT.fitting.length/2,lampX1=lampXs.at(-1).x+AISLE_KIT.fitting.length/2;
+    const light=new THREE.RectAreaLight(0xcfe4ff,LIGHT.rail,lampX1-lampX0,.14);
+    light.name=`Aisle light rail ${ri+1}`;light.position.set((lampX0+lampX1)/2,AISLE_KIT.fitting.y,z);light.lookAt((lampX0+lampX1)/2,0,z);scene.add(light);
   });
   // Feed descends the retained wall into a dedicated building-lighting box.
   supportBuilder.box(.35,.55,.14,MAT.darkSteel,frameX[0],2,-17.9);
@@ -1339,18 +1460,26 @@ export function build({ quality, model }) {
   // No light strip along the rack tops (Reed, 11/19/2026, carried from the Unreal build 12/04/2026): the cyan line read as a
   // band floating over each row; the roofs are plain, and the rack fronts' own status lights below stay.
 
-  // rack-front status LEDs, blinking at their own rate; modest count, fewer on phones
+  // rack-front status LEDs, blinking at their own rate; modest count, fewer on phones. Each covers one of the lit green
+  // LEDs the baked front shows (rackFrontLedSpots, found by the bake in its own glow map: a storage sled's light pipe, an
+  // NVLink tray's link LED, a server's power LED), just proud of the face plane (`facePlane` past the cabinet's
+  // front) and no larger than it takes to cover that LED, so it is the front's own LED that blinks. The glow map
+  // lights the rest steady.
   const perRackLed = quality.mobile ? 1 : 3;
-  const ledItems = [];
+  const facePlane = hasHallFinish() && !quality.mobile && !rackFrontMaps(model.accel.id, quality) ? .032 : .003;   // instanced(): the painted face stands farther out on a desktop
+  const ledItems = [], ledSpots = rackFrontLedSpots(model.accel.id), ledSize = rackFrontLedSize(model.accel.id, quality);
   rackMx.forEach((k, i) => {
-    if (quality.mobile && i % 2) return;
-    for (let j = 0; j < perRackLed; j++) ledItems.push({
-      p: [k.x + (j - (perRackLed - 1) / 2) * 0.1, 0.3 + ((i * 7 + j * 5) % 15) / 15 * 1.6, k.z + k.f * (0.61 + RDZ)],
-      color: (i * 3 + j) % 11 === 0 ? '#ff5a5a' : '#5cf29a',
-      rate: 0.25 + ((i * 13 + j * 5) % 10) / 10 * 1.3, duty: 0.5,
-    });
+    if ((quality.mobile && i % 2) || !ledSpots.length) return;
+    for (let j = 0; j < perRackLed; j++) {
+      const spot = ledSpots[(i * 7 + j * (ledSpots.length > 8 ? 11 : 1)) % ledSpots.length];
+      ledItems.push({
+        p: [k.x + k.f * spot.x, spot.y, k.z + k.f * (rackD / 2 + facePlane + .001 + ledSize / 2)],
+        color: (i * 3 + j) % 11 === 0 ? '#ff5a5a' : '#5cf29a',
+        rate: 0.25 + ((i * 13 + j * 5) % 10) / 10 * 1.3, duty: 0.5,
+      });
+    }
   });
-  const rackLeds = blinkers(ledItems, { size: 0.022, k: 3 });
+  const rackLeds = blinkers(ledItems, { size: ledSize, k: 2.2 });
   scene.add(rackLeds.mesh);
 
   // people walking the aisles (in addition to the standing figures below)
@@ -1370,33 +1499,81 @@ export function build({ quality, model }) {
   const hotPlumes = plumes(plumeEmitters, { perEmitter: quality.mobile ? 8 : 16, size: 0.5, grow: 2.4, life: 5, rise: 0.35, drift: [0.15, 0, 0], spread: 0.5, color: '#ffb37a', opacity: heatIntensity(0.16, airW, Math.max(airW, waterW)), additive: true });
   scene.add(hotPlumes.points);
 
-  // polished-concrete floor tile joints
-  const tileTex = canvasTex(64, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(8,10,12,0.4)'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2); }, { repeat: [Math.round((X1 - X0) / 0.6), Math.round((Z1 - Z0) / 0.6)] });
-  const tiles = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0, Z1 - Z0), new THREE.MeshBasicMaterial({ map: tileTex, transparent: true, depthWrite: false, opacity: 0.9 }));
-  tiles.rotation.x = -Math.PI / 2; tiles.position.set((X0 + X1) / 2, 0.17, 0); scene.add(tiles);
+  // The floor's light and shade (hall-floor.js): the strip lamps over the four cold aisles, as hall-aisle-plan.js places
+  // them for the kit that hangs them; what stands in their light (the rows, the cabinets past them, the partition);
+  // and every footprint, for the shade at its foot. The tile joints are drawn in the floor's own material now (they
+  // were a sheet of lines 2 cm over the slab, one more draw in the view and one in the mirror).
+  {
+    const half = rackD / 2, lampXs = fittingXs(rowX0, rowX1), box = (x, z, w, d) => [x - w / 2, z - d / 2, x + w / 2, z + d / 2];
+    const rows = rowZs.map(z => [rowX0, z - half, rowX1, z + half]);
+    const stands = [...rowZs.map(z => box(leafX, z, .6, 1.2)), ...netItems.map(it => box(it.x, it.z, .6, 1.2)),
+      ...[...storageMx, ...controlMx].map(it => box(it.x, it.z, SW, 1.2)), ...odfItems.map(it => box(it.x, it.z, .88, .6))];
+    const lineups = blocks.flatMap(b => LINEUP.map(([kind, n, w, , d]) => [slotX[kind].x0, b.front - d, slotX[kind].x0 + n * w, b.front]));
+    const partition = [[PART - .15, Z0, PART + .15, Z0 + 14], [PART - .15, Z1 - 12, PART + .15, Z1]];
+    floor.light({ fitting: AISLE_KIT.fitting, lampXs, floorY: FLOOR_TOP,
+      // each aisle's lamps and the strip of floor that sees them: between its two rows' fronts, or from its one row's
+      // front out over the open floor on the other side
+      aisles: coldAisles(rowZs, facing).map(a => {
+        const fronts = a.rows.map(r => rowZs[r] + facing[r] * half), open = 2 * a.z - fronts[0] + Math.sign(a.z - fronts[0]) * 1.5;
+        const ends = a.rows.length === 2 ? fronts : [fronts[0], open];
+        return { z: a.z, from: Math.min(...ends), to: Math.max(...ends) };
+      }),
+      blockers: [...rows, ...stands].map(b => [...b, 2.3]).concat(partition.map(b => [...b, 99])),
+      feet: [...rackMx.map(k => box(k.x, k.z, RW, rackD)), ...cduMx.map(c => box(c.x, c.z, CW, coolerD)), ...stands, ...lineups, ...partition],
+      pods: [0, 1, 2].map(p => [rowX0, rowZs[p * 2] + half, rowX1, rowZs[p * 2 + 1] - half]) });
+  }
 
-  // polished-concrete floor reflection, a hair above the slab, desktop only
-  if (quality.reflections) scene.add(floorMirror(X1 - X0 - 1, Z1 - Z0 - 1, { x: (X0 + X1) / 2, y: 0.155, z: 0, res: 0.4, strength: 0.16, blur: 0.56, tint: '#9aaaba' }));
+  // The floor's mirror, a hair above the slab, desktop only (hall-floor.js tileMirror): on the data hall's tiles it
+  // reflects by the angle, tile by tile and not in a joint; over the power room's slab it is as it was. It leaves out
+  // the layers' own graphics (the route lines, the pulses, the power glow, the data layer's labels), which a polished
+  // floor showed as colored smears; the hardware stays.
+  if (quality.reflections) {
+    const mirror = floorMirror(X1 - X0 - 1, Z1 - Z0 - 1, { x: (X0 + X1) / 2, y: 0.155, z: 0, res: 0.4, strength: 0.16, blur: 0.56, tint: '#9aaaba' });
+    try { tileMirror(mirror, { part: PART, state: floor.state, without: () => [built.flowRibbons?.root, built.powerGlow?.mesh, ...par.children.filter(o => o.isSprite), ...[flows, dataFlows, heatFlows].flat().map(f => f.group)] }); }
+    catch (e) { console.error('The hall floor mirrors evenly, without its tiles:', e); }
+    scene.add(mirror);
+  }
 
   // light fixtures over the aisles: standing figures for scale
   // Technicians at work in plain clothes, as in the Unreal build: two with a tablet in the power rooms, two at a rack's
   // front, one checking the cables over a cabinet. ry is the way they face, turned from +z.
   const standing = [['HALL_TABLET2', -27, blocks[1].front + .7, 0.3], ['HALL_TABLET', -29.5, blocks[6].front + .7, 2.4], ['HALL_RACK', rowX0 + 6, -5.6, 0.4], ['HALL_RACK2', rowX0 + 14, -0.6, 2.6], ['HALL_LOOK', rowX0 + 3.5, 8.85, -0.1]];
   standing.forEach(([who, x, z, ry]) => { if (hasPeople('hall')) scene.add(peopleInstances(who, [mtx(x, FLOOR, z, ry - Math.PI / 2)])); else person(N, x, z, ry, FLOOR, null); });
+  {
+    // their shade on the floor, and that of the cart (hall-aisle-kit.js) and of the two who walk
+    const tech = standing.find(p => p[0] === 'HALL_RACK'), cart = quality.mobile ? [] : [[tech[1] + 1.25, -6.4 + Math.sign(tech[2] + 6.4) * .85, .55, .36]];
+    const under = floor.stand([...walking.map(() => [0, 0, .4, .3]), ...standing.map(([, x, z]) => [x, z, .5, .42]), ...cart]), mx = new THREE.Matrix4();
+    viewWatch.push(v => {
+      under.show(quality.mobile ? 1 : v.eye);
+      walking.forEach((w, i) => { const m = w.group.children.find(o => o.isInstancedMesh); m.getMatrixAt(0, mx); under.places[i].x = mx.elements[12]; under.places[i].y = mx.elements[14]; });
+    });
+  }
 
   // ---------- the cold aisles' dressing (12/22/2026, after the Unreal build's aisle) ----------
-  // Two groups. `far` is drawn from every view: what reads from the overview (the yellow duct, the lamps' glow). `near`
-  // holds what only a camera standing in the hall can make out (hangers, basket wires, fibers on the rack fronts, the
-  // cart): it shows inside the footprint below the roof steel while the frame rate affords it, like the shell above.
-  const aisleFar = new THREE.Group(), aisleNear = new THREE.Group();
+  // Three groups. `far` is drawn from every view: what reads from the overview (the yellow duct, the lamps' glow). `near`
+  // holds what only a camera standing in the hall can make out (signs, baskets, the cart): it shows inside the footprint
+  // below the roof steel, on a desktop. The fibers on the rack fronts show a little higher (their image stays on the
+  // fronts, so a front does not go bare as the camera rises past the strands' height). A desktop whose frame rate drops
+  // keeps the aisle and sheds the heavy part of it: the baskets, and the strands in place of their image.
+  const aisleFar = new THREE.Group(), aisleNear = new THREE.Group(), aisleFibers = new THREE.Group();
   aisleFar.name = 'Hall aisle dressing'; aisleNear.name = 'Hall aisle dressing, near views only'; aisleNear.visible = false;
-  scene.add(aisleFar, aisleNear);
-  viewWatch.push(v => { aisleNear.visible = v.fine && v.inside && v.p.y < WALL_H - 1.6; });
-  const aisleCtx = { scene, far: aisleFar, near: aisleNear, viewWatch, quality, model, nvl, air, plan: AISLE_KIT, aisles: coldAisles(rowZs, facing),
+  aisleFibers.name = 'Hall aisle fibers, views from inside only'; aisleFibers.visible = false;
+  scene.add(aisleFar, aisleNear, aisleFibers);
+  const FIBERS_TOP = 8;
+  viewWatch.push(v => { const desk = !quality.mobile && v.inside; aisleNear.visible = desk && v.p.y < v.nearTop; aisleFibers.visible = desk && v.p.y < FIBERS_TOP; });
+  const quiet = stepShare();                             // how far the dressing has stepped back for a picked layer (0 to 1)
+  for (const m of new Set([fiberJacket, riserJacket])) stepBack(m, quiet);   // the hall's own fiber too: the leaf racks' bundles stood bright yellow among muted ones
+  const aisleCtx = { scene, look, quiet, far: aisleFar, near: aisleNear, viewWatch, view: viewState, labels: stageLabels, quality, model, nvl, air, plan: AISLE_KIT, aisles: coldAisles(rowZs, facing),
     rowZs, facing, rowX0, rowX1, groups, perGroup, RW, CW, GAP, groupW, rackD, RDZ, rackMx, cduMx, leafX, FLOOR_TOP, FLOOR,
     X0, X1, Z0, Z1, WALL_H, standing, walkers };
-  addAisleKit(aisleCtx);
-  addRackFibers(aisleCtx);
+  // Dressing: whatever goes wrong in it, the hall stands without it. Thrown out of the build it would leave a visitor
+  // on the level's title screen with no way to another level.
+  const dress = (what, groups, add) => {
+    const watching = viewWatch.length;
+    try { add(); } catch (e) { console.error(`The hall opens without its ${what}:`, e); viewWatch.length = watching; for (const g of groups) g.clear(); }
+  };
+  dress('aisle kit', [aisleFar, aisleNear], () => addAisleKit(aisleCtx));
+  dress('rack fibers', [aisleFibers], () => addRackFibers({ ...aisleCtx, near: aisleFibers, top: FIBERS_TOP }));
 
   // ---------- the building above the cutaway (12/04/2026, after the Unreal build's hall shell) ----------
   // The hall is drawn as a section: three walls cut low and no roof, so from outside and above everything is in view. From
@@ -1433,9 +1610,12 @@ export function build({ quality, model }) {
     viewWatch.push(v => { shell.visible = v.p.y < gB - 0.7 && v.inside; });
     scene.userData.sectionShell = { eave, shownInside: [X0, Z0, X1, Z1], representative: true };
   }
-  // the view's camera decides (the floor mirror's camera is under the floor and is not asked)
+  // The view's camera decides. The floor mirror's camera is under the floor and is not asked. Nor is a pass that draws the
+  // whole scene in one material (ambient occlusion, depth of field): the stage hides the labels for those passes
+  // (hardware-depth.js), and the kit that steps aside for a label came back in them, so the picture carried the shade
+  // of lamps and duct it did not show. Those passes, and the next frame's mirror, see what the view decided.
   scene.onBeforeRender = (renderer, _scene, camera) => {
-    const p = camera.position; if (p.y < 0.2) return;
+    const p = camera.position; if (p.y < 0.2 || scene.overrideMaterial) return;
     viewState.p = p; viewState.inside = p.x > X0 && p.x < X1 && p.z > Z0 && p.z < Z1;
     for (const watch of viewWatch) watch(viewState);
   };
@@ -1450,7 +1630,9 @@ export function build({ quality, model }) {
   for (const [form, placements] of facePrints) printDecals(scene, { texture: faceTexture(form), size: [.438, SWITCH_FORMS[form].h - .002],
     placements, lift: .0002, name: `Switch face print ${form}`, material: { roughness: .6 } });
   // Rack labels and the hall's name over the back-wall pipework (site-signs.js).
-  hallIds(scene, { rackMx, rowZs, rowX0, d: rackD, wall: { p: [-4, 6.98, Z0 + .03] } });
+  // the label stands on a holder just behind the riser: back on the cabinet's top bar, the riser hung in front of it from
+  // most of the aisle. A DGX H100 rack has its riser at the back: there it lies on the bar, or clear of the painted face's relief
+  hallIds(scene, { rackMx, rowZs, rowX0, d: rackD, wall: { p: [-4, 6.98, Z0 + .03] }, proud: rackFiberPlan(model.accel.id) ? RACK_FRONT.label.stand - rackD / 2 : rackFrontMaps(model.accel.id, quality) ? .017 : .045 });
   if (!air) cduPlates(scene, { cduMx });
   // Nameplates, voltage stencils and hazard signs on the power gear (electrical-marks.js).
   hallMarks(scene, model, { units: blocks.map(b => b.us), lineups: blocks.map(b => ({ k: b.k, x0: slotX.swgr.x0, w: slotX.swgr.w, n: slotX.swgr.n, zFront: b.front })),
@@ -1468,6 +1650,16 @@ export function build({ quality, model }) {
   // below the light rails so no diffuser sits in the line of sight (the back-row unit faced the wall).
   const cduHero = cduMx.find(c => c.z === rowZs.at(-1));
   const cduSpot = { pos: [cduHero.x, 2.75, cduHero.z], view: { pos: [cduHero.x - 3.4, 3.1, cduHero.z + 4.6], target: [cduHero.x + .2, 1.35, cduHero.z] } };
+  const eastX = Math.min(rowX1 + 2.6, 22.5);              // the middle of the fan wall's aisle (the DGX H100 rows leave it 1 m wide)
+  // The racks: from the floor of the last cold aisle at standing eye height, looking along row 6's fronts past the
+  // pinned rack. Until 12/23/2026 the view stood 3.5 m up and 7 m out, and the stage lifted it to 5.2 m to see the pin
+  // over the hung trays, so it looked down on the roofs. From here the line to the pin runs between the cabinet roofs
+  // and the fiber duct, clear with the aisle's near pieces shown or hidden, so desktop and phone get the same place.
+  // The aim sits 0.47 m under the camera: low enough to keep the glow at the cabinets' feet in the frame (the power each
+  // rack draws is what the view is about), and the orbit's limit (stage.js) would lift a camera that looked up.
+  // Its pin stands over the roofs for every other view, and from the floor that falls on the hoses under the duct: while
+  // the part is picked it sits on a rack's own face.
+  const racksSpot = { pos: [front[18].x, 2.6, rowZs[5]], view: { pos: [front[18].x + 5.5, 1.7, rowZs[5] + 2.9], target: [front[18].x - .5, 1.23, rowZs[5] + .6], pin: [front[20].x, 1.98, rowZs[5] + rackD / 2 + .03] } };
   // The switch faces are true size: a lid label is 19 x 9.5 mm and a cage number 3.2 mm tall. These two part views
   // stand close (about 0.35 m on a desktop, 0.26 m on a phone, whose view is narrower), looking down ~38 degrees so
   // both the printed lids and the numbers on the face above each cage read; the stage lets the orbit come this close
@@ -1512,6 +1704,17 @@ export function build({ quality, model }) {
   const heroSw = slotX.swgr.x0 + slotX.swgr.n * slotX.swgr.w / 2, heroBatt = slotX.batt.x0 + slotX.batt.n * slotX.batt.w / 2, heroUps = slotX.ups.x0 + slotX.ups.n * slotX.ups.w / 2;
   const built = {
     scene, flows, powerDraw: PD,
+    // the open ways round the rows, for a flight that finds no clear one between two parts (stage.js; camera-path.js
+    // rounds): the west cross aisle, the service side and the fan wall's aisle, once low and once over the service racks;
+    // the second cold aisle round the leaf racks into the third; and from the front corner in under the roof steel,
+    // between two pairs of water mains
+    walkways: [
+      ...[[3.0, 9.0], [5.2, 15.5]].map(([y, z]) => [[-9.8, y, -13], [-9.8, y, -6], [-9.8, y, 1], [-9.8, y, 6], [-5, y, z], [1, y, z], [7, y, z], [13, y, z], [eastX, y, 6], [eastX, y, 0], [eastX, y, -6], [eastX, y, -13]]),
+      [[1, 3.35, -6.72], [5, 3.1, -6.75], [10, 2.95, -7.02], [13, 2.9, -7.08], [16, 2.75, -6.8], [eastX, 2.6, -5], [eastX, 2.5, -1.5], [leafX + .95, 2.1, .2]],   // above its aim all the way, since the orbit cannot look up, and beside the sign
+      [[-6, 4.6, 13], [0, 5.6, 11], [1.3, 5.9, 6], [1.4, 6, 1], [1.6, 6.2, -3]],
+      [[-8, 8, 12], [-3, 9.4, 8], [1, 9.4, 1], [2, 8.6, -4]],
+    ].map(line => line.map(p => new THREE.Vector3(...p))),
+    warmHidden: true,                                      // stage.js builds the aisles' shader programs before a camera gets there
     // Desktop overview sits ~15% closer than before so the hall fills the frame. Every variant below keeps
     // its original pos-minus-target offset (so the opening frame is unchanged) but orbits around the hall's
     // actual bounding-box centre (measured with tools/orbit-center.mjs: [-5.6, 3.94, 0], mesh union excluding
@@ -1538,7 +1741,7 @@ export function build({ quality, model }) {
       [dc ? 'sst' : 'ups']: { pos: [heroUps, 2.7, heroBlk.z], view: { pos: [heroUps + 1.2, 4.4, heroBlk.z + 6.2], target: [heroUps, 1.0, heroBlk.front - .4] } },
       batt: { pos: [heroBatt, 2.4, heroBlk.z], view: { pos: [heroBatt + 1.4, 4.2, heroBlk.z + 5.8], target: [heroBatt, 1.0, heroBlk.front - .4] } },
       busway: { pos: [0, 3.9, -8.0], view: { pos: [-6, 7, 8], target: [2, 3.2, -8] } },
-      racks: { pos: [front[18].x, 2.6, rowZs[5]], view: { pos: [front[18].x + 1.6, 3.5, 12], target: [front[18].x, 1.25, rowZs[5]] } },
+      racks: racksSpot,
       containment: { pos: [rowX0 + 2.5, 1.7, -9.7], view: { pos: [rowX0 - 4.4, 2.5, -7.2], target: [rowX0 + 2.5, 1.3, -9.7] } },   // through the pod's end doors, down the contained aisle
       [air ? 'inrow' : 'cdu']: cduSpot,
       fwater: { pos: [4, 6.8, -16.4], view: { pos: [2, 7, -6], target: [4, 5.8, -16.4] } },
@@ -1569,19 +1772,22 @@ export function build({ quality, model }) {
       dp: { pos: [front[6].x, 2.6, rowZs[5]], view: { pos: [front[10].x, 9, rowZs[5] + 10], target: [front[12].x, 2, rowZs[3]] } },
       // on that rack's own fiber riser, between its roof and the runway (rackDrop). Until 12/03/2026 the pin stood over the
       // row's centerline, on a busway tap-off box beside the voltage lettering.
-      uplinks: { pos: (() => { const k = rackMx.filter(k => k.z === -4.6)[10], h = model.accel.id === 'h100', fs = h ? -k.f : k.f; return [k.x + .255, 3.4, k.z + fs * ((h ? .55 : .70) + RDZ)]; })(), view: { pos: [-1.2, 2.9, -7.0], target: [4.5, 3.2, -4.9] } },
+      // The camera stands where the orbit's limit always put it (3.39 m; it was asked for at 2.9 m). The row's fiber duct,
+      // which lay across the lower third of the frame, steps aside for it (hall-aisle-kit.js stepAside, 4; 12/23/2026).
+      uplinks: { pos: (() => { const k = rackMx.filter(k => k.z === -4.6)[10], h = model.accel.id === 'h100', fs = h ? -k.f : k.f; return [k.x + .255, 3.4, k.z + fs * ((h ? .55 : .70) + RDZ)]; })(), view: { pos: [-1.2, model.accel.id === 'h100' ? 2.9 : 3.4, -7.0], target: [4.5, 3.2, -4.9] } },
       leaf: leafSpot,
       spine: { pos: [rowX0 + 4, 2.7, 10.5], view: { pos: [rowX0 + 5, 5, 18], target: [rowX0 + 5, 1.2, 10.5] } },
       runways: { pos: [rowX1 + 0.45, 4.7, 4], view: { pos: [rowX1 - 6, 8, 12], target: [rowX1, 4, 2] } },
       optics: opticsSpot,
       ...cpoHot,
-      racks: { pos: [front[18].x, 2.6, rowZs[5]], view: { pos: [front[18].x + 1.6, 3.5, 12], target: [front[18].x, 1.25, rowZs[5]] } },
+      racks: racksSpot,
     },
     // bloom stays a small bump over the family default (0.5) for mood; threshold stays near the family
     // default (1.0) rather than dropping, so ceiling fixtures and the shared dataFlow/heatFlow markers
     // don't clip into blown discs at close range (see fx.lamps' own k/halo tuning above for the fixtures)
-    look: { exposure: 1.0, bloom: 0.4, threshold: 1.15, ao: 0.42, env: 'indoor', envIntensity: 0.75, dof: true },
+    look: { exposure: 1.0, bloom: 0.4, threshold: 1.15, ao: 0.42, env: 'indoor', envIntensity: 0.85, dof: true },
     update(t) { fans.update(t); rackLeds.update(t); strollers.update(t); hotPlumes.update(t); leds.update(t); },
+    dispose() { floor.dispose(); },                         // the floor's light map is not on a material's own slot
     // the stage's quality governor (render-quality.js): fine aisle detail is for tiers 0 to 2, the ones that keep 4x antialiasing
     setRenderTier(t) { viewState.fine = !quality.mobile && t.msaa > 0; },
   };
@@ -1592,5 +1798,51 @@ export function build({ quality, model }) {
       pixels: quality.mobile ? 1 : 1.2, stretch: 2.2 });
   }
   attachFlowRibbons(built, { width: 2.2, glow: 4.4, brightness: 2.65, mobile: quality.mobile, layers: { dataFlows: { haloOpacity: .20 } } });
+  // Overlays at eye level (12/22/2026). The power layer's floor glow, the pulses and the route lines are tuned for the
+  // overview, where they are the explanation. To a camera standing in an aisle they filled the frame: an orange band
+  // along every row's foot, a wall of lime lines where the far racks' routes close up (a line keeps its width on
+  // screen however far off it is), pulses the bloom swelled. So below EYE.full meters inside the hall each is held to
+  // a share of its strength, and has all of it again by EYE.none; outside the hall, in the power room and from above
+  // nothing changes, but that the floor glow is a quarter stronger from above, on a floor lighter than it was tuned on.
+  // The racks' own part view, which stands at eye level, keeps most of their strength.
+  // Routes, counts and places are not touched: only how bright a pulse is and how wide and solid a line is drawn.
+  {
+    const ease = (k, to) => 1 + (to - 1) * k, ramp = THREE.MathUtils.smoothstep, lerp = THREE.MathUtils.lerp;
+    const lines = built.flowRibbons.batches.flatMap(b => b.group.children.map(line => ({ m: line.material, opacity: line.material.opacity, width: line.material.linewidth, color: line.material.color.r, over: EYE[b.key].over || 0, at: EYE[b.key].at, to: line.material.dashed ? EYE[b.key].dash : EYE[b.key].halo })));
+    const pulses = ['flows', 'dataFlows', 'heatFlows'].flatMap(key => built[key].map(f => [f.mesh.material, EYE[key].pulse, f.ribbonSkin ? f : null]));
+    const racksAt = new THREE.Vector3(...racksSpot.view.pos);
+    // The heat layer's cooled air runs back down the middle of three cold aisles, 0.6 m over the floor: pale blue lines
+    // that the lighter floor washed out from the opening view. The floor goes dark behind them, in that layer only.
+    const cooled = heatFlows.filter(f => f.group.userData.cooledAirReturn);
+    const back = cooled.length ? floor.routes({ zs: cooled.map(f => f.group.userData.cooledAirReturn.z), y: 0.6, x0: rowX0 + 2, x1: X1 - 2.2 }) : null;
+    let was = -1, wasRacks = -1, wrote = NaN, tierBoost = 1;
+    viewWatch.push(v => {
+      const p = v.p, k = v.eye, racks = k > 0 ? 1 - ramp(p.distanceTo(racksAt), ...EYE.reach) : 0;
+      // the floor glow's strength belongs to the render tier too (power-glow.js setTier): what is found there that this
+      // did not write is the tier's value
+      const boost = built.powerGlow?.mesh.material.uniforms.uBoost;
+      if (boost) {
+        if (boost.value !== wrote) tierBoost = boost.value;
+        boost.value = wrote = tierBoost * ease(k, EYE.floorGlow) * lerp(1, EYE.glowAbove, ramp(p.y, EYE.full, EYE.none));
+      }
+      const heat = !!heatFlows[0]?.group.visible, picked = heat || !!dataFlows[0]?.group.visible;
+      quiet.value = picked ? k : 0;
+      back?.(cooled[0].group.visible ? ease(k, EYE.heatBack) : 0);
+      floor.eye(k);
+      // a phone's lines are a pixel or two wide from the overview and the pale tiles took a third of their contrast: in the
+      // data and the heat layer the tiles go dark there (hall-floor.js tone)
+      if (quality.mobile) floor.tone(picked ? 1 - k : 0);
+      if (k === was && racks === wasRacks) return;
+      was = k; wasRacks = racks;
+      // the cooled air's is not; and in an aisle blue is all round, the warm return is what a visitor has to find
+      for (const f of heatFlows) if (f.cls === 'cool') f.ribbonAlpha = f.group.userData.cooledAirReturn ? lerp(1.5, 0.35, k) : lerp(1, 0.6, k);
+      for (const [m, to, fiber] of pulses) {
+        m.gain.value = ease(k, Math.max(to, lerp(to, EYE.racks, racks)));
+        if (fiber) { m.lift.value = k * .014; fiber.mostRadius = k > 0 ? lerp(fiber.size, .008, k) : undefined; }   // near by a pulse is a bead on its fiber: hardly wider, and on the front of it
+      }
+      for (const l of lines) { l.m.opacity = l.opacity * ease(l.to[0] > 1 ? k * k : k, Math.max(l.to[0], lerp(l.to[0], EYE.racks, racks))); l.m.linewidth = l.width * ease(k, l.to[1]); l.m.color.setScalar(l.color * ease(k, l.to[2])); if (l.over) l.m.near.value.set(k, l.over, l.at); }
+    });
+    scene.userData.eyeLevelOverlays = EYE;
+  }
   return built;
 }

@@ -98,15 +98,26 @@ for i,phase in enumerate([(.4,1.9,3.1),(2.3,.2,4.4),(4.6,3.3,.9)]):
  ground(f'BED_{i}',96,[.25,.5,.7,.85,.94,1],2.6,WAVE,phase,lambda r:1-r*r)
 for i,phase in enumerate([(1.1,2.6,.3),(3.7,.8,5.2)]):
  ground(f'MOUND_{i}',72,[i/12 for i in range(1,13)],2.0,[(2,.06),(3,.08),(5,.04)],phase,lambda r:math.cos(r*math.pi/2)**2)
+# ---- cable jackets, 12/22/2026: an open sleeve in place of a capped cylinder ----
+# A fiber jacket in the hall is laid strut by strut along its route (hall.js fiberPath), 22,360 struts on GB300. As
+# CYLINDER_12 each cost 44 triangles, 20 of them end caps buried in the next strut. PIPE_6 is the sleeve alone: six
+# smooth sides, radius 1, length 1, centered like CYLINDER, its corners where three.js puts a six-sided cylinder's
+# (viewer x = sin, z = cos), so it takes a strut's matrix unchanged. PIPE_CAP_6 is the hexagon that closes a free end:
+# at the origin, facing the viewer's +Y. The viewer lays both in SiteBuilder.pipe (site-blender-construction.js).
+N=6;ring=[(math.sin(i/N*math.tau),-math.cos(i/N*math.tau)) for i in range(N)]
+custom('PIPE_6',[(x,y,z) for z in (-.5,.5) for x,y in ring],[(i,(i+1)%N,(i+1)%N+N,i+N) for i in range(N)])
+custom('PIPE_CAP_6',[(x,y,0) for x,y in ring],[tuple(range(N))])
 # Recalculate consistently outward normals, smooth curved modules.
 import bmesh
 for o in S.objects:
  if o.type!='MESH':continue
  bm=bmesh.new();bm.from_mesh(o.data);bmesh.ops.recalc_face_normals(bm,faces=bm.faces);bm.to_mesh(o.data);bm.free()
+ if o.name=='PIPE_CAP_6':                                   # one flat face has no outside to find: face it up by rule
+  if o.data.polygons[0].normal.z<0:o.data.flip_normals()
  if o.name in ['SPHERE','DOME','COOLING_TOWER'] or o.name.startswith(('BED_','MOUND_')):
   for p in o.data.polygons:p.use_smooth=True
  # turned modules: smooth sides, flat caps (a cap's normal is along the axis), so glTF keeps a crisp rim
- if o.name.startswith('CYLINDER') or o.name in ['TAPERED_CYLINDER','CONE','TUBE']:
+ if o.name.startswith('CYLINDER') or o.name in ['TAPERED_CYLINDER','CONE','TUBE','PIPE_6']:
   for p in o.data.polygons:p.use_smooth=abs(p.normal.z)<.99
  o['ifxConstructionModule']=o.name
 bpy.ops.wm.save_as_mainfile(filepath=str(HERE/'site-construction.blend'))

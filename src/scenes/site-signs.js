@@ -34,11 +34,15 @@ export function campusSigns(scene, { halls, hallX0, hallX1, fibers, height = 22 
     size: [1.0, .5], placements: fibers.map(([x, z]) => ({ p: [x, .785, z], face: 'top' })), lift: .004, name: 'Fiber vault lid lettering', material: { roughness: .7, metalness: .4 } });
 }
 
-/** Hall: a label at the top of every rack's front ("ROW 3" over "R12") and the hall's name on its back wall. */
-export function hallIds(scene, { rackMx, rowZs, rowX0, h = 2.3, d = 1.2, wall }) {
+/** Hall: a label at the top of every rack's front ("ROW 3" over "R12") and the hall's name on its back wall.
+ *  `proud` is how far the label's plate stands from the cabinet's front. 45 mm clears the authored face relief (the
+ *  painted face, 32 mm out, with pulls beyond it). On the baked front, which lies 3 mm out, hall.js asks for 17 mm:
+ *  the cabinet's own top bar crosses behind the label (y 2.185 to 2.215, 14.7 mm out on the 1.07 m rack), and with the
+ *  print's 2 mm lift the plate then lies on that bar, 4 mm proud of it, where at 45 mm it hovered 44 mm off the face. */
+export function hallIds(scene, { rackMx, rowZs, rowX0, h = 2.3, d = 1.2, wall, proud = .045 }) {
   const placements = rackMx.map(it => {
     const row = rowZs.indexOf(it.z) + 1, inRow = rackMx.filter(r => r.z === it.z), n = inRow.indexOf(it) + 1;
-    return { p: [it.x, h - .085, it.z + it.f * (d / 2 + .045)], n: [0, 0, it.f], text: `ROW ${row} · R${String(n).padStart(2, '0')}` };
+    return { p: [it.x, h - .085, it.z + it.f * (d / 2 + proud)], n: [0, 0, it.f], text: `ROW ${row} · R${String(n).padStart(2, '0')}` };
   });
   printAtlas(scene, { placements, size: [.46, .07], cell: [384, 64], lines: t => [{ text: t, size: .62, weight: 700 }],
     text: { ink: '#e4e8ec', plate: '#1d2228' }, lift: .002, name: 'Rack labels', material: { roughness: .55 } });

@@ -73,6 +73,9 @@ export const pathLength = pts => pts.reduce((s, p, k) => (k ? s + p.pos.distance
 // more than `goodEnough`. If none is clear, the least obstructed
 // one does (the authored path on a tie), so a detour never makes a move worse; with `through`, a detour whose cost
 // still reaches it (it passes through something) is dropped for the authored path, a smaller change no less sure.
+// A level may know a way round that no candidate built from the two framings finds (the hall's walkways: open floor on
+// three sides of the rows). `rounds` lists such ways, each a line of points; when all of the above leaves a move
+// obstructed, the stretch of a round between the points nearest the two ends is tried as waypoints too.
 // The search is bounded by a count of candidates (`maxTries`), not by time, so a slow device finds the same path
 // as a fast one. The end framing never changes. Leaves the chosen detour on the move and returns
 // { clear, good, tries, stretch, costs } (good: clear, or no step worse than `goodEnough`): `stretch` is how much longer the path got, for the caller to lengthen the move;
@@ -83,7 +86,7 @@ export function clearPath(m, blocked, opts) {
   for (;;) { const r = g.next(); if (r.done) return r.value; }
 }
 // the same search, one candidate per step: a caller with time to spare (a page between frames) can run it in slices
-export function* planPath(m, blocked, { n = 32, through = Infinity, maxTries = Infinity, goodEnough = 0 } = {}) {
+export function* planPath(m, blocked, { n = 32, through = Infinity, maxTries = Infinity, goodEnough = 0, rounds = [] } = {}) {
   const first = samplePath(m, n), base = pathLength(first) || 1, coarse = Math.max(4, n >> 1);
   let peak = 0;                                            // the worst single step of the last full measure
   const cost = (pts, worst) => {
@@ -135,9 +138,14 @@ export function* planPath(m, blocked, { n = 32, through = Infinity, maxTries = I
   const cands = [...local.slice(0, 90), ...wide, ...local.slice(90)];
   const a0 = m.arc && { xlift: 0, xpull: 0, xturn: 0 };
   const apply = c => { if (m.arc) Object.assign(m.arc, c.arc || a0); m.hop = c.hop || null; m.via = c.via || null; };
-  let t = 0;
-  for (const c of cands) {
-    if (t >= maxTries) break;
+  let t = 0, last = Math.min(cands.length, maxTries);
+  // the rounds come last, whatever the bound: they are few, and only a move that is still obstructed gets to them
+  const nearest = (line, p) => line.map((q, i) => [q.distanceToSquared(p), i]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(q => q[1]);
+  for (const line of rounds) for (const i of nearest(line, m.p0)) for (const j of nearest(line, m.p1)) {
+    const way = i <= j ? line.slice(i, j + 1) : line.slice(j, i + 1).reverse();
+    if (pathLength([m.p0, ...way, m.p1].map(pos => ({ pos }))) <= 4 * base) cands.splice(last++, 0, { via: way });
+  }
+  for (const c of cands.slice(0, last)) {
     if (t) yield t;
     t++; apply(c);
     // screened at half the samples (no fewer obstructions than that can pass), then measured in full
