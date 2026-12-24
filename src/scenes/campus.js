@@ -4,7 +4,7 @@ import { SiteBuilder as Builder, preloadSiteConstruction, finalizeSiteGeometry, 
 import { THREE, MAT, mtx, flow, insulator, latticeTower, catenary, wires, canvasTex, person, glowMat, spinners, surfaceDetail, textSprite } from '../kit.js';
 import { rbox, lamps, plumes, movers } from '../fx.js';
 import { terrainTexture, treeMatrices, carBuild, parkedCarBuild, truckBuild, walkerBuild } from './campus-detail.js';
-import { campusRoadPlan, addCampusRoads, containsPlan, paintLine } from './campus-roads.js';
+import { campusRoadPlan, addCampusRoads, containsPlan } from './campus-roads.js';
 import { campusMaterials, addCampusArchitecture } from './campus-architecture.js';
 import { campusHorizon, campusLightPools, campusTreeBelt, campusSkyDome, CAMPUS_KEY_LIGHT } from './campus-atmosphere.js';
 import { campusTrees, campusContactShade } from './campus-landscape.js';
@@ -94,11 +94,16 @@ export function build({ quality, model }) {
   const rslab = (B, w, h, d, mat, x, y0, z, ry = 0, r = 0.1) => rbox(B, w, h, d, mat, x, y0 + h / 2, z, { r, ry });
 
   // ---------- ground, roads, pads ----------
+  // The meadow lies at 0.08 m and every pad's top at 0.19. Whatever stands beside a pad reaches down past the grass: things set
+  // at 0.15 hung 7 cm over it, and from a crouch there was daylight under them (12/23/2026).
+  const PAD_FOOT = 0.05, PAD = 0.14;
   // surrounding terrain: crop-field patchwork under the campus itself, so the graded pad reads
   // as carved out of real farmland rather than floating on a flat dark plate
   // The terrain plane and the feathered meadow over the compound, with the grass shader (campus-ground.js).
   const groundCover = campusGround(scene, { terrainMap: terrainTexture(), mobile: quality.mobile, lawns: quality.mobile ? null : campusLandscapePlan({ S: sZ }) });
-  addCampusRoads(scene,roadPlan,asphalt);
+  // the car park's stall lines are paint like the road's, and drawn with it
+  const stalls = []; for (let x = -76; x <= 76; x += 3.2) for (const z of [150, 160, 180, 190]) stalls.push([0.12, 4.6, x, sZ(z)]);
+  addCampusRoads(scene, roadPlan, asphalt, { stalls, mobile: quality.mobile });
 
   // perimeter fence: posts and top rail, and on a desktop the chain-link fabric between them (campus-fence.js)
   const fencing = campusFence(MAT.galv, { mobile: quality.mobile });
@@ -165,7 +170,7 @@ export function build({ quality, model }) {
   }
 
   // ---------- substation yard ----------
-  S.slab(210, 0.3, 170, gravel, -462, 0.1, -150);
+  S.slab(210, 0.36, 170, gravel, -462, 0.04, -150);
   fence(-567, -235, -357, -235); fence(-357, -235, -357, -65);
   fence(-357, -65, -439, -65); fence(-451, -65, -567, -65); fence(-567, -65, -567, -235);
   // The connected road plan meets the 12 m substation gate opening.
@@ -319,7 +324,7 @@ export function build({ quality, model }) {
     unitSubLines: [[fA, hallA], ...(nHalls > 1 ? [[fB, hallB]] : [])].map(([z, h]) => ({ z, x0: hallX0 + 8, hall: h })),
     bSide: [feederAB, ...(nHalls > 1 ? [feederBB] : [])].map(p => p.map(([x, , z]) => [x, z])), redundancy: '2N', representative: true };
   // duct bank manholes along the routes
-  [[-340, -130], [-250, fA], [-150, fA], [-340, -90], [-250, -62], [-150, -62], [-40, -62], [-40, fB - 18], [-346, fAB + 30], [-150, fAB]].forEach(([x, z]) => N.cyl(0.9, 0.3, MAT.concrete, x, 0.3, z, 16));
+  [[-340, -130], [-250, fA], [-150, fA], [-340, -90], [-250, -62], [-150, -62], [-40, -62], [-40, fB - 18], [-346, fAB + 30], [-150, fAB]].forEach(([x, z]) => N.cyl(0.9, 0.42, MAT.concrete, x, 0.24, z, 16));
 
   // ---------- data halls ----------
   const facade = canvasTex(1024, 256, (g, w, h) => {
@@ -398,7 +403,7 @@ export function build({ quality, model }) {
   hallList.forEach((h, hi) => {
     const cz = (h.z0 + h.z1) / 2, cx = (hallX0 + hallX1) / 2, W = hallX1 - hallX0, D = h.z1 - h.z0, H = hallH;
     hallCentersZ.push(cz);
-    S.slab(W + 42, 0.04, D + 28, architectureMaterials.paving, cx - 10, 0.15, cz);
+    S.slab(W + 42, PAD, D + 28, architectureMaterials.paving, cx - 10, PAD_FOOT, cz);
     const shell = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), [wallEnd, wallEnd, architectureMaterials.roof, MAT.roof, wallMat, wallMat]);
     shell.name = `Campus hall ${hi + 1}`;
     shell.position.set(cx, H / 2 + 0.15, cz); shell.castShadow = shell.receiveShadow = true; if (!authoredCampus) scene.add(shell); else { shell.geometry.dispose(); }
@@ -507,10 +512,10 @@ export function build({ quality, model }) {
   const trimToHallB = () => chilledToHallB(TRIM.hallB.s, { x0R: TRIM.hallB.r, from: TRIM.z });
   function drawCorridorPair({ supply, ret }) {
     for (const [path, mat] of [[supply, MAT.pipeBlue], [ret, MAT.pipeRed]]) for (let i = 1; i < path.length; i++) N.strut(path[i - 1], path[i], 0.6, mat, 12);
-    for (let z = nZ(-235); z < 4; z += 12) if (z < PIPE_BRIDGE.z0 - 1 || z > PIPE_BRIDGE.z1 + 1) S.slab(6.5, 1.5, 0.6, MAT.concrete, -75, 0.15, z);   // sleepers
+    for (let z = nZ(-235); z < 4; z += 12) if (z < PIPE_BRIDGE.z0 - 1 || z > PIPE_BRIDGE.z1 + 1) S.slab(6.5, 1.6, 0.6, MAT.concrete, -75, PAD_FOOT, z);   // sleepers
     // pipe-bridge portals either side of the road: two steel legs and a crossbeam under the pair
     for (const z of [PIPE_BRIDGE.z0 + 3, PIPE_BRIDGE.z1 - 3]) {
-      for (const x of [-79.5, -70.5]) N.box(0.4, PIPE_BRIDGE.y - 0.45, 0.4, MAT.darkSteel, x, (PIPE_BRIDGE.y - 0.45) / 2 + 0.15, z);
+      for (const x of [-79.5, -70.5]) N.slab(0.4, PIPE_BRIDGE.y - 0.35, 0.4, MAT.darkSteel, x, PAD_FOOT, z);
       N.box(9.4, 0.4, 0.4, MAT.darkSteel, -75, PIPE_BRIDGE.y - 0.8, z);
     }
   }
@@ -547,9 +552,9 @@ export function build({ quality, model }) {
 
   // ---------- generator yard and fuel (a campus whose operator names batteries as its backup has neither) ----------
   if (L.gensets) {
-    S.slab(94, 0.04, 50, gravel, eX(320), 0.15, -187);
-    if (L.gensets > 20) S.slab(94, 0.04, 50, gravel, eX(320), 0.15, 38);
-    S.slab(42, 0.04, 68, gravel, eX(397), 0.15, -103);
+    S.slab(94, PAD, 50, gravel, eX(320), PAD_FOOT, -187);
+    if (L.gensets > 20) S.slab(94, PAD, 50, gravel, eX(320), PAD_FOOT, 38);
+    S.slab(42, PAD, 68, gravel, eX(397), PAD_FOOT, -103);
     // Standby sets at their published size (10/30/2026 hardware audit): a 14.0 x 3.6 x 4.1 m enclosure on a 0.9 m sub-base
     // tank (surplusrecord-cummins-dqkan-enclosed, surplusrecord-cummins-c3000d6eb), each with the campus's own 2.5 MVA
     // pad-mount (UNITSUB) beside it as its step-up transformer, 4.4 m between sets at the 8 m row pitch.
@@ -586,7 +591,7 @@ export function build({ quality, model }) {
       }
       for (const [dz, y] of [[0, 1.25], [-.7, 1.55]]) { N.strut([mx + (dz ? .35 : -.35), y, -140 + dz], [eX(403) + dz, y, -140 + dz], 0.11, MAT.steel, 8); N.strut([eX(403) + dz, y, -140 + dz], [eX(403) + dz, y, -143.4], 0.11, MAT.steel, 8); }
     }
-    S.slab(6, 2.4, 3, MAT.steel, eX(405), 0.15, -145);                         // fuel polishing skid
+    S.slab(6, 2.5, 3, MAT.steel, eX(405), PAD_FOOT, -145);                         // fuel polishing skid
     // standby flow: generators to the MV network (dim, slow)
     flows.push(flow([[eX(285), uY, -170], [eX(262), uY, -170], [eX(262), uY, fA], [hallX1 - 5, uY, fA]], 'mv', { count: 10, speed: 12, size: 1.0, k: 0.8, opacity: 0.45, trailK: 0.15, role: 'standby' }));
     if (gensetMx.length > 20 && nHalls > 1) flows.push(flow([[eX(285), uY, 40], [eX(262), uY, 40], [eX(262), uY, fB], [hallX1 - 5, uY, fB]], 'mv', { count: 10, speed: 12, size: 1.0, k: 0.8, opacity: 0.45, trailK: 0.15, role: 'standby' }));
@@ -594,7 +599,7 @@ export function build({ quality, model }) {
 
   // ---------- battery storage yard ----------
   const bessBox = new Builder();
-  S.slab(80, 0.04, 72, gravel, -305, 0.15, 77);
+  S.slab(80, PAD, 72, gravel, -305, PAD_FOOT, 77);
   bessBox.slab(6.5, 0.3, 3.2, MAT.concrete, 0, 0, 0);
   rslab(bessBox, 6.06, 2.6, 2.44, MAT.white, 0, 0.3, 0, 0, 0.05);
   for (let x = -2.8; x <= 2.8; x += 0.7) bessBox.slab(0.1, 2.5, 0.06, MAT.white, x, 0.35, 1.25);
@@ -604,7 +609,7 @@ export function build({ quality, model }) {
   for (let c = 0; c < 5; c++) for (let r = 0; r < 4; r++) if (bessMx.length < Y.bessBoxesDrawn) bessMx.push(mtx(-335 + c * 9, 0.15, 55 + r * 14));
   scene.add(authoredCampus ? campusCatalogInstances('BESS',bessMx) : bessBox.instance(bessMx));                  // the group itself: adding its meshes one by one skips every other one
   if (batteryYard) {
-    S.slab(145, 0.04, 124, gravel, eX(350), 0.15, -154);
+    S.slab(145, PAD, 124, gravel, eX(350), PAD_FOOT, -154);
     // battery backup: the yard where the generators would stand is a battery field too, rows of containers with their
     // MV step-up transformers, drawn at a scale that reads (schematic: a 3.3 GWh pack is several hundred containers)
     const bigMx = [];
@@ -638,7 +643,7 @@ export function build({ quality, model }) {
   } });
   if (towerMx.length) scene.add(campusCatalogInstances('TOWER_CELL', towerMx, { cast: true }));
   const towerPadX0 = -2.5, towerPadX1 = F.makeupX + 12.5;
-  if (towerRows.length) S.slab(towerPadX1 - towerPadX0, 0.04, 55, gravel, (towerPadX0 + towerPadX1) / 2, 0.15, nZ(-280));
+  if (towerRows.length) S.slab(towerPadX1 - towerPadX0, PAD, 55, gravel, (towerPadX0 + towerPadX1) / 2, PAD_FOOT, nZ(-280));
   if (warm && towerRows.length) {
     const a = trimToHallA();
     for (const [path, mat] of [[a.supply, MAT.pipeBlue], [a.ret, MAT.pipeRed]]) N.strut(path[0], path[1], 0.6, mat, 12);
@@ -647,7 +652,7 @@ export function build({ quality, model }) {
   if (!warm) {
     // chiller plant: a long shed with louvered walls, headers to hall A and to the towers
     const louvers = Math.floor((plantLen - 6) / 5.6);
-    S.slab(plantLen, 11, 18, MAT.white, plantX, 0.15, nZ(-245)); S.slab(plantLen + 1, 0.5, 19, MAT.roof, plantX, 11.15, nZ(-245));
+    S.slab(plantLen, 11.1, 18, MAT.white, plantX, PAD_FOOT, nZ(-245)); S.slab(plantLen + 1, 0.5, 19, MAT.roof, plantX, 11.15, nZ(-245));
     for (let i = 0; i < louvers; i++) N.slab(4, 3.2, 0.1, MAT.darkSteel, plantX - (louvers - 1) * 2.8 + i * 5.6, 6, nZ(-235.95));
     for (let i = 0; i < plantFans; i++) N.cyl(1.1, 1.2, MAT.galv, plantX - (plantFans - 1) * 4.75 + i * 9.5, 12.2, nZ(-245), 14);
     // supply and return straight south to hall A, through the gap the B row leaves for them
@@ -702,8 +707,8 @@ export function build({ quality, model }) {
   const fiberA = F.fiberA, fiberB = F.fiberB;
   // fiber vaults: flush concrete box with a steel lid, and orange route-marker posts where the cable enters
   for (const [x, z] of [fiberA, fiberB]) {
-    S.slab(3, 0.6, 3, MAT.concrete, x, 0.15, z); N.slab(1.2, 0.05, 1.2, MAT.darkSteel, x, 0.76, z);
-    for (const dz of [2.6, 6.5]) { N.cyl(0.05, 1.5, MAT.orange, x + 1.9, 0.9, z + dz, 8); N.cyl(0.055, 0.2, MAT.white, x + 1.9, 1.45, z + dz, 8); }
+    S.slab(3, 0.7, 3, MAT.concrete, x, PAD_FOOT, z); N.slab(1.2, 0.05, 1.2, MAT.darkSteel, x, 0.76, z);
+    for (const dz of [2.6, 6.5]) { N.cyl(0.05, 1.62, MAT.orange, x + 1.9, 0.84, z + dz, 8); N.cyl(0.055, 0.2, MAT.white, x + 1.9, 1.45, z + dz, 8); }
   }
   // data: long-haul fiber in, through the line-terminal huts, to the halls; hall-to-hall fabric fiber
   // Each line-terminal hut stands on its route between the vault and the hall, so the cable never doubles back
@@ -719,7 +724,7 @@ export function build({ quality, model }) {
   // Representative meet-me/border-router annex at the existing fiber landing.
   const borderX=hallX1+6,borderZ=hallA.z0+5,fiberNZ=hallA.z0-usub.band-4;
   // Line-terminal huts and the annex share the Blender prefab kit (HVAC end toward the old wall-pack side).
-  if (authoredCampus) scene.add(campusCatalogInstances('SHELTER', [...[hutA, hutB].map(([x, z]) => mtx(x, 0.15, z, Math.PI / 2)), mtx(borderX, 0.15, borderZ, -Math.PI / 2)], { cast: true }));
+  if (authoredCampus) scene.add(campusCatalogInstances('SHELTER', [...[hutA, hutB].map(([x, z]) => mtx(x, PAD_FOOT, z, Math.PI / 2)), mtx(borderX, 0.15, borderZ, -Math.PI / 2)], { cast: true }));
   else {
   S.slab(12,3.6,7,MAT.white,borderX,.15,borderZ);S.slab(12.6,.4,7.6,MAT.roof,borderX,3.75,borderZ);
   N.slab(1.4,1.2,.6,MAT.darkSteel,borderX-6.5,1.2,borderZ);N.slab(1.4,1.2,.6,MAT.darkSteel,borderX-6.5,1.2,borderZ-2);
@@ -832,8 +837,7 @@ export function build({ quality, model }) {
 
   // ---------- parking, gatehouse, gate, lights, people, trees ----------
   // Parking pavement/entry curb are part of the connected road union.
-  // Stall lines are paint: 2 cm proud, as the road markings are. (They stood 6 cm high and read as planks from eye level.)
-  for (let x = -76; x <= 76; x += 3.2) for (const z of [150, 160, 180, 190]) paintLine(N, 0.12, 4.6, x, 0.3, sZ(z));   // as the road markings lie (campus-roads.js): 3 cm over the paving, which depth can tell apart from the air
+  // Its stall lines are painted with the road's (addCampusRoads, above).
   // No separate full-length lot curb crossing its entrance.
   // Parked cars. On a desktop they are the catalog's car, the one that drives the site roads, with its headlamps off,
   // in a handful of muted paints, nosed in or backed in and not quite square in their stalls: from eye level the lot is
@@ -862,13 +866,13 @@ export function build({ quality, model }) {
   scene.add(parkedCars);
   const gardenMotion = addCampusArchitecture({ scene, hallList, hallX0, hallX1, extra, quality, materials: architectureMaterials, authoredHall: authoredCampus, F });
   if (authoredCampus) addBlenderCampusArchitecture(scene, hallList, hallX0, hallX1, quality, F, wear);
-  if (authoredCampus) scene.add(campusCatalogInstances('GATEHOUSE', [mtx(-96, 0.15, sZ(232))], { cast: true }));
+  if (authoredCampus) scene.add(campusCatalogInstances('GATEHOUSE', [mtx(-96, PAD_FOOT, sZ(232))], { cast: true }));
   else { S.slab(8, 3.6, 5, MAT.beige, -96, 0.15, sZ(232)); S.slab(10, 0.4, 7, MAT.roof, -96, 3.75, sZ(232)); }
   // Barrier arm on the inbound lane beside the gatehouse: an operator housing at the lane edge and a
   // 6 m red/white boom raised about 75 degrees, so the checkpoint reads as open and staffed (generic, representative).
   const boomRed = new THREE.MeshStandardMaterial({ color: 0xc8322a, roughness: 0.45 });
   const pivot = [-102.9, 1.12, sZ(228.6)], boomA = 75 * Math.PI / 180, boomDir = [-Math.cos(boomA), Math.sin(boomA), 0];
-  rslab(N, 0.42, 1.0, 0.42, MAT.white, pivot[0] + 0.12, 0.15, pivot[2], 0, 0.04);
+  rslab(N, 0.42, 1.1, 0.42, MAT.white, pivot[0] + 0.12, PAD_FOOT, pivot[2], 0, 0.04);
   N.cylX(0.09, 0.14, MAT.darkSteel, pivot[0] - 0.14, pivot[1], pivot[2], 12);
   for (let i = 0; i < 8; i++) {
     const at = t => pivot.map((v, k) => v + boomDir[k] * t);

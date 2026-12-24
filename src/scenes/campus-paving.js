@@ -39,11 +39,13 @@ export const PAVING = {
   gravel: { stones: 2.7, tone: 0.62, relief: 0.95, mottle: 11.9, mottleTone: 0.14, rough: 0.06, lift: 0, calm: [0.65, 0.7], mid: [1.9, 0.34, 0.55], fine: [6.5, 0.36, 0.6] },
   concrete: { stones: 0.9, tone: 0.05, relief: 0.05, mottle: 5.3, mottleTone: 0.1, rough: 0.05, lift: 0, calm: [1, 1], mid: [3, 0.1, 0.14], fine: [8, 0.22, 0.3], broom: [2.6, 0.17, 0.14, 0.24] },
   // Years of use (12/23/2026): from eye level half the picture was one even grain. `age`, near the ground only: [metres the
-  // tile covers, tone of the slow stains it leaves, how dark a sealed crack or a run of damp is, its half width in metres].
-  // The cracks are the lines where the slow stain passes its mean, in the parts where the mottle is over its own, so they
-  // wander and end as cracks do. The same one lookup gives both. `ageEye`: whole below the first camera height (m), gone by the
+  // tile covers, tone of the slow stains it leaves, how dark a sealed crack is, its half width in metres].
+  // The cracks are drawn once into a tile of their own (`crackPixels`): long ones that keep their heading, with short branches
+  // that leave at an angle and thin out. `cracks`: metres that tile covers, how far from a crack it still tells the distance,
+  // long cracks in it. They show in the parts where the mottle is over its mean, so the tile does not repeat to the eye.
+  // (Until the third pass they were the line where the stain passes its mean: a contour, which closes in long loops.) `ageEye`: whole below the first camera height (m), gone by the
   // second; `ageFar`: the cracks are gone by the second of these distances, before they are thinner than a pixel.
-  age: { asphalt: [19, 0.5, 0.45, 0.022], concrete: [13, 0.34, 0.2, 0.006] }, ageEye: [12, 60], ageFar: [18, 45],
+  age: { asphalt: [19, 0.5, 0.45, 0.016], concrete: [13, 0.34, 0.2, 0.005] }, cracks: { meters: 26, reach: 0.3, count: 6 }, ageEye: [12, 60], ageFar: [18, 45],
   // Concrete in shade was a smooth blue sheet: at a low angle most of what the eye got was the sky's sheen, as on the grass.
   // Near the ground it keeps these shares of its red, green and blue, and the sky's soft light loses a little blue.
   sheen: [0.55, 0.5, 0.36], sky: [1.16, 0.97, 0.8],
@@ -93,16 +95,56 @@ export function pavingTile() {
   return tile;
 }
 
+// The cracks' tile: each pixel holds how far it is from the nearest crack, 0 on one to 1 at `reach` metres and beyond, so a
+// crack's edge stays sharp however close the eye is. Near its tips a crack's distance is counted a little longer, and it
+// thins to nothing. It wraps. `lines` (for the test): the cracks as drawn, [x, z, x, z, ...] in metres.
+export function crackPixels(n = 1024, seed = 911, lines = []) {
+  const { meters, reach, count } = PAVING.cracks, r = rng(seed), px = meters / n, far = new Float32Array(n * n).fill(reach), wide = 0.03;
+  const wrap = i => ((i % n) + n) % n;
+  const draw = (x, z, heading, length, sharpEnd, depth) => {
+    const path = [x, z], turns = []; let gone = 0, drift = 0, next = 1 + r() * 2.5;
+    while (gone < length) {
+      // short straight pieces, each a little off the crack's own heading and never adding up to a curve
+      const step = 0.1 + 0.3 * r() * r(); drift = 0.8 * drift + 0.12 * (r() - 0.5);
+      const a = heading + drift + (r() - 0.5) * 0.9, x1 = x + Math.cos(a) * step, z1 = z + Math.sin(a) * step;
+      const thin = t => wide * (1 - Math.min(1, (length - t) / (0.35 * length))) + (sharpEnd ? wide * (1 - Math.min(1, t / (0.2 * length))) : 0), t0 = thin(gone), t1 = thin(Math.min(length, gone + step));
+      const u0 = Math.floor((Math.min(x, x1) - reach) / px), u1 = Math.ceil((Math.max(x, x1) + reach) / px), v0 = Math.floor((Math.min(z, z1) - reach) / px), v1 = Math.ceil((Math.max(z, z1) + reach) / px);
+      for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) {
+        const dx = (u + 0.5) * px - x, dz = (v + 0.5) * px - z, k = Math.max(0, Math.min(1, (dx * (x1 - x) + dz * (z1 - z)) / (step * step)));
+        const d = Math.hypot(dx - k * (x1 - x), dz - k * (z1 - z)) + t0 + (t1 - t0) * k, i = wrap(v) * n + wrap(u); if (d < far[i]) far[i] = d;
+      }
+      x = x1; z = z1; gone += step; path.push(x, z);
+      if (depth && gone > next && gone < 0.85 * length) { turns.push([x, z, a]); next = gone + 1.6 + r() * 3.5; }
+    }
+    lines.push(path);
+    for (const [bx, bz, a] of turns) draw(bx, bz, a + (r() < 0.5 ? -1 : 1) * (0.7 + 0.5 * r()), 0.6 + 2.2 * r() * r(), false, 0);
+  };
+  // half of them run along the road and half across it, near enough
+  for (let k = 0; k < count; k++) draw((k + r()) / count * meters, ((k * 0.62 + 0.2 * r()) % 1) * meters, (k % 2) * Math.PI / 2 + (r() - 0.5) * 0.5, 5 + 6 * r(), true, 1);
+  const out = new Uint8Array(n * n); for (let i = 0; i < out.length; i++) out[i] = Math.round(255 * far[i] / reach);
+  return out;
+}
+let cracks = null;
+export function crackTile() {
+  if (!cracks) {
+    cracks = new THREE.DataTexture(crackPixels(), 1024, 1024, THREE.RedFormat);
+    cracks.name = 'Campus paving cracks'; cracks.wrapS = cracks.wrapT = THREE.RepeatWrapping; cracks.colorSpace = THREE.NoColorSpace;
+    cracks.magFilter = THREE.LinearFilter; cracks.minFilter = THREE.LinearMipmapLinearFilter; cracks.generateMipmaps = true;
+    cracks.anisotropy = Math.max(TEX.anisotropy, 8); cracks.needsUpdate = true;
+  }
+  return cracks;
+}
+
 const f = v => Number(v).toFixed(4);
 // Adds the finish to a shader that kit.js's world-space detail has already patched (it supplies vDWPos, vDWNormal and
 // the grain `dn`). Exported for the test: the hooks are that patch's own lines and three's chunk names, and a change
 // to either would otherwise leave the paving plain without a word.
 export function patchPavingShader(shader, kind = 'asphalt') {
   const P = PAVING, K = P[kind];
-  shader.uniforms.uPaving = { value: pavingTile() }; if (P.age[kind]) shader.uniforms.uPavingAge = years;
+  shader.uniforms.uPaving = { value: pavingTile() }; if (P.age[kind]) { shader.uniforms.uPavingAge = years; shader.uniforms.uPavingCracks = { value: crackTile() }; }
   const grain = /diffuseColor\.rgb \*= 1\.0 \+ \(dn - 0\.5\) \* ([0-9.]+);/;
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\nuniform sampler2D uPaving;${P.age[kind] ? '\nuniform float uPavingAge;' : ''}`)
+    .replace('#include <common>', `#include <common>\nuniform sampler2D uPaving;${P.age[kind] ? '\nuniform float uPavingAge; uniform sampler2D uPavingCracks;' : ''}`)
     .replace(grain, (_, amount) => `
         vec3 pvTo = cameraPosition - vDWPos; float pvFar = length(pvTo);
         float pvLow = smoothstep(${f(P.low[0])}, ${f(P.low[1])}, abs(pvTo.y) / max(pvFar, 1e-4));
@@ -132,11 +174,11 @@ export function patchPavingShader(shader, kind = 'asphalt') {
 ${P.age[kind] ? `        float pvAged = uPavingAge * pvUp * (1.0 - smoothstep(${f(P.ageEye[0])}, ${f(P.ageEye[1])}, cameraPosition.y - vDWPos.y)), pvCrack = 0.0;
         if (uPavingAge > 0.0) {
           float pvG = texture2D(uPaving, vec2(0.96 * vDWPos.x - 0.28 * vDWPos.z, 0.96 * vDWPos.z + 0.28 * vDWPos.x) / ${f(P.age[kind][0])} + vec2(0.11, 0.83)).g - 0.5;
-          float pvPx = max(length(fwidth(vDWPos.xz)), 1e-4), pvSlow = max(length(vec2(dFdx(pvG), dFdy(pvG))), 1e-5);
-          // how far the line is, in metres, and the share of the pixel it covers
-          float pvLine = abs(pvG) / pvSlow * pvPx * 0.7;
+          float pvPx = max(length(fwidth(vDWPos.xz)), 1e-4);
+          // how far the nearest crack is, in metres (its edge a little rough), and the share of the pixel it covers
+          float pvLine = texture2D(uPavingCracks, vDWPos.xz / ${f(P.cracks.meters)}).r * ${f(P.cracks.reach)} + (pvM.r - 0.5) * 0.012 * pvMid;
           pvCrack = clamp((${f(P.age[kind][3])} + 0.5 * pvPx - pvLine) / pvPx, 0.0, 1.0) * min(1.0, ${f(2 * P.age[kind][3])} / pvPx + 0.2)
-            * smoothstep(0.0, 0.06, pvB.g - 0.5) * (1.0 - smoothstep(${f(P.ageFar[0])}, ${f(P.ageFar[1])}, pvFar));
+            * smoothstep(-0.05, 0.05, pvB.g - 0.5) * (1.0 - smoothstep(${f(P.ageFar[0])}, ${f(P.ageFar[1])}, pvFar));
           diffuseColor.rgb *= 1.0 + (clamp(pvG * ${f(P.age[kind][1] * 2)}, -0.6, 0.6) * pvLow - ${f(P.age[kind][2])} * pvCrack) * pvAged;
         }` : ''}
         // a bent normal is shorter along the light than the flat one by its own length: give that back (as the grass does)
@@ -166,10 +208,10 @@ export function pavingMaterial(mat, kind = 'asphalt', { mobile = false, base = k
   const B = PAVING.base[base];
   surfaceDetail(mat, B);
   if (mobile) return mat;
-  pavingTile();                  // drawn now, with the level, rather than at the first frame
+  pavingTile(); crackTile();     // drawn now, with the level, rather than at the first frame
   const grain = mat.onBeforeCompile, key = mat.customProgramCacheKey;
   mat.onBeforeCompile = (shader, renderer) => { grain.call(mat, shader, renderer); patchPavingShader(shader, kind); };
-  mat.customProgramCacheKey = () => `${key.call(mat)}-campus-paving-5-${kind}`;
+  mat.customProgramCacheKey = () => `${key.call(mat)}-campus-paving-6-${kind}`;
   mat.userData = { ...mat.userData, campusPaving: kind };
   return mat;
 }

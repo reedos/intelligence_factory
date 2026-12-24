@@ -387,6 +387,9 @@ class Pieces {
       const p = []; for (let i = 0; i < 6; i += 2) { const dx = s.xz[i] - x, dz = s.xz[i + 1] - z; p.push(dz * dir[0] - dx * dir[1], dx * dir[0] + dz * dir[1]); }
       const q = s.xz; return { ...s, x0: Math.min(q[0], q[2], q[4]), x1: Math.max(q[0], q[2], q[4]), z0: Math.min(q[1], q[3], q[5]), z1: Math.max(q[1], q[3], q[5]), poly: polyArea(p) < 0 ? [p[4], p[5], p[2], p[3], p[0], p[1]] : p };
     });
+    // A painted line lies 3 cm over its asphalt and hides nothing of it from standing height: what is laid on the asphalt goes
+    // on under it. Cut out there, a lamp's light left a dark strip along every stall line and the paint read as a thin board.
+    const painted = (o, s) => o.pale > .5 && o.h > s.h && o.h < s.h + .05;
     const first = this.count, level = new Map();      // the pieces, by the surface they lie on: its height and its paint
     for (const s of all) {
       if (s.h > max) continue;
@@ -394,7 +397,7 @@ class Pieces {
       if (polyArea(parts[0]) <= SLIVER) continue;
       for (const o of all) {
         if (o.x1 <= s.x0 || o.x0 >= s.x1 || o.z1 <= s.z0 || o.z0 >= s.z1) continue;
-        if (o === s || !(o.h > s.h + 1e-3 || (Math.abs(o.h - s.h) <= 1e-3 && o.t < s.t))) continue;
+        if (o === s || painted(o, s) || !(o.h > s.h + 1e-3 || (Math.abs(o.h - s.h) <= 1e-3 && o.t < s.t))) continue;
         parts = parts.flatMap(p => polygonWithout(p, o.poly));
         if (!parts.length) break;
       }
@@ -592,8 +595,10 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < .02) return;
     // the frame looks out along n; u runs to its left, so the end with the smaller u comes first
     const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], turn = (a[1] - mid[1]) * n[0] - (a[0] - mid[0]) * n[1] > 0, [s0, s1] = turn ? [e1, e0] : [e0, e1], half = len / 2;
-    const deep = s0 < 0 && s1 < 0 ? Math.min(w, half) : w, wide = len + (s0 + s1) * deep, dims = [half, w, 0, 0];      // two walls facing: each keeps its own half
-    P.lay(mid[0], mid[1], n, wide < 1e-3 ? [-half, 0, half, 0, 0, deep] : [-half, 0, half, 0, half + s1 * deep, deep, -half - s0 * deep, deep], ground, max, G.lift, [KIND.foot, peak, 0, 0], dims);
+    // At an inner corner both walls' shade runs the whole way to the other wall: the picture keeps the darker of the two. (Cut on
+    // the slant there, a short run beside a long one left a bright wedge with hard edges on the walk by the operations building.)
+    const o0 = Math.max(s0, 0), o1 = Math.max(s1, 0), dims = [half, w, 0, 0];
+    P.lay(mid[0], mid[1], n, [-half, 0, half, 0, half + o1 * w, w, -half - o0 * w, w], ground, max, G.lift, [KIND.foot, peak, 0, 0], dims);
     // A blade of grass at the wall stands in front of the wall, not of the ground, so nothing of the above lies behind it
     // and it stayed bright against the shade. For those pixels alone the shade goes on under the thing. A thing whose
     // foot hangs a few centimeters over the ground shows that ground too: there the shade goes on for every pixel.
@@ -649,7 +654,7 @@ export function campusGrounding(scene, { quality = {}, sun, moverGroups = [], pa
         // things at one height share an outline; each run is as wide as the tallest thing it borders asks for
         const groups = new Map(); for (const s of square) { const k = Math.round(s.p.min[1] * 4); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
         for (const group of groups.values()) {
-          const runs = footOutline(group.map(({ p, h, w, d }) => ({ x0: p.rect[0], z0: p.rect[1], x1: p.rect[2], z1: p.rect[3], h: Math.min(h * U.sy, F.slim * Math.sqrt(Math.max(w, .05) * Math.max(d, .05)) * U.sx) })));
+          const runs = footOutline(group.map(({ p, h, w, d }) => ({ x0: p.rect[0], z0: p.rect[1], x1: p.rect[2], z1: p.rect[3], corner: p.corner, h: Math.min(h * U.sy, F.slim * Math.sqrt(Math.max(w, .05) * Math.max(d, .05)) * U.sx) })));
           // four runs are a box. Not a big one (its piece runs under all of it), nor a slab so low that the shade would climb onto it
           if (runs.length === 4 && runs.every(q => Math.abs(q.h - runs[0].h) < .01) && (o.isInstancedMesh || group.every(({ p }) => (p.max[1] - p.min[1]) * U.sy > F.step))) {
             const x0 = Math.min(...runs.map(q => q.ax)), x1 = Math.max(...runs.map(q => q.bx)), z0 = Math.min(...runs.map(q => q.az)), z1 = Math.max(...runs.map(q => q.bz)), w = (x1 - x0) * U.sx, d = (z1 - z0) * U.sz;

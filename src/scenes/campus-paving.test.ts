@@ -42,6 +42,19 @@ describe('the campus paving (campus-paving.js)', () => {
       expect(down(n - 1, 0), `channel ${c} down`).toBeLessThan(1.6 * Math.max(down(0, 1), down(n - 2, n - 1), 1));
     }
   });
+  it('draws cracks that keep their heading, branch and thin out, on a tile that wraps', () => {
+    const lines: number[][] = [], n = 256, data = P.crackPixels(n, 911, lines), { count, meters, reach } = P.PAVING.cracks;
+    expect(lines.length).toBeGreaterThan(count);                       // the long ones and their branches
+    for (const l of lines) {
+      let gone = 0; for (let i = 2; i < l.length; i += 2) gone += Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1]);
+      expect(Math.hypot(l[l.length - 2] - l[0], l[l.length - 1] - l[1]) / gone, 'no loops').toBeGreaterThan(0.8);
+    }
+    const near = (m: number) => data.reduce((s: number, v: number) => s + (v / 255 * reach < m ? 1 : 0), 0) / data.length;
+    expect(near(0.06)).toBeGreaterThan(0.002); expect(near(0.06), 'few of them').toBeLessThan(0.02);
+    for (let y = 0; y < n; y++) expect(Math.abs(data[y * n + n - 1] - data[y * n])).toBeLessThanOrEqual(Math.ceil(255 * meters / n / reach) + 1);   // a distance changes by no more than the step, over the seam too
+    const asphalt = compiled(P.pavingMaterial(std(), 'asphalt')), gravel = compiled(P.pavingMaterial(std(), 'gravel'));
+    expect(asphalt.fragmentShader.match(/texture2D\(uPavingCracks/g)?.length).toBe(1); expect(gravel.fragmentShader).not.toContain('uPavingCracks');
+  });
   it('finds its hooks in three\u2019s standard shader and in the grain kit.js lays first, for asphalt and gravel', () => {
     for (const kind of ['asphalt', 'gravel']) {
       const s = compiled(P.pavingMaterial(std(), kind));
@@ -51,7 +64,7 @@ describe('the campus paving (campus-paving.js)', () => {
       expect(F).toContain(`dn = 0.5 + (dn - 0.5) * pvLow;\n        diffuseColor.rgb *= 1.0 + (dn - 0.5) * ${(B.amount * 2).toFixed(3)};`);
       // stones and mottle from one tile, on faces that look up, the stones only near the camera
       expect(s.uniforms.uPaving.value.isDataTexture).toBe(true);
-      expect((F.match(/texture2D\(uPaving/g) || []).length).toBe(kind === 'asphalt' ? 5 : 4);       // stones, mottle, the tile twice more, smaller; asphalt's years of use, once
+      expect((F.match(/texture2D\(uPaving,/g) || []).length).toBe(kind === 'asphalt' ? 5 : 4);       // stones, mottle, the tile twice more, smaller; asphalt's years of use, once
       expect(F).toContain(`vDWPos.xz / ${K.stones.toFixed(4)}`);
       expect(F).toContain(`float pvStone = (pvA.r - 0.5) * pvNear * pvUp * mix(1.0, ${K.calm[0].toFixed(4)}, pvClose);`);
       expect(F).toContain('#include <normal_fragment_maps>\n        normal = normalize(normal - mat3(viewMatrix) * vec3(pvSlope.x, 0.0, pvSlope.y));');
@@ -111,7 +124,7 @@ describe('the campus paving (campus-paving.js)', () => {
     expect(K.tone).toBeLessThan(0.1); expect(K.lift).toBe(0); expect(K.broom).toHaveLength(4);
     expect(K.broom[0] / K.broom[1]).toBeGreaterThan(8);                                 // the tile drawn out one way: streaks
     expect(F).toContain(`vDWPos.xz / vec2(${K.broom[0].toFixed(4)}, ${K.broom[1].toFixed(4)})`);
-    expect((F.match(/texture2D\(uPaving/g) || []).length).toBe(6);
+    expect((F.match(/texture2D\(uPaving,/g) || []).length).toBe(6);
     expect(F).toContain(`vDWPos * uDetailUnit / ${P.PAVING.base.concrete.meters.toFixed(4)}`);                              // the kit's own grain under it
     // the halls' pads keep the grain they had (2 m) under the same finish
     const pad = compiled(P.pavingMaterial(std(), 'concrete', { base: 'pad' })).fragmentShader;

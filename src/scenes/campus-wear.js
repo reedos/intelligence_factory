@@ -41,7 +41,7 @@ const DEFAULTS = {
   dust: 0.3,                  // on faces that look up
   edge: [0.45, 6, 22],        // [amount, curvature (1/m) where it starts, where it is full]
   tanks: null,                // { at: [[x, z], [x, z]], radius, top, plate: [along (m), up (m)], seam (m), tone, streak: [amount, length] }
-  glass: null,                // { x, pane: [along (m), up (m)], foot (m), rough, mirror, tilt }: a curtain wall's panes; x: the building's own centre line
+  glass: null,                // { x, pane: [along (m), up (m)], foot (m), rough, mirror, tilt }: a curtain wall's panes; x: the building's own centre line; lobby: its entry doors show the room behind them (WEAR_LOBBY)
   // linear colours: dry dust (on tops, and what runs leave on a dark finish), grime (what runs leave on a light one),
   // and the soil thrown up at the foot
   dustColor: [0.30, 0.27, 0.22], grimeColor: [0.085, 0.078, 0.066], soilColor: [0.15, 0.13, 0.105],
@@ -51,18 +51,51 @@ const DEFAULTS = {
 // and one for thin cloud; no second picture and no mirror pass.
 const lin = css => { const c = new THREE.Color(css); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
 const sky = () => `
-vec3 wearSky(vec3 r, float bend) {
-  float up = max(r.y, 0.0); vec2 b = r.xz * inversesqrt(max(dot(r.xz, r.xz), 1e-6));
+// How high the hills (x) and the tree crowns (y) stand in direction b, as a slope.
+vec2 wearTrees(vec2 b) {
+  return vec2(0.01 + 0.062 * smoothstep(0.25, 0.75, textureLod(uWearNoise, b * 0.8, 4.0).r) + 0.006 * textureLod(uWearNoise, b * 3.7, 2.0).r,
+    0.03 * sqrt(smoothstep(0.42, 0.62, textureLod(uWearNoise, b * 2.3 + 0.31, 3.0).r)) + 0.013 * sqrt(textureLod(uWearNoise, b * 5.3, 2.5).r) + 0.006 * (textureLod(uWearNoise, b * 14.0, 1.0).r - 0.5) - 0.004);
+}
+// The sky's color comes from r. The outline comes from the two flat walls either side: rx and rz are what a wall facing x and
+// one facing z would reflect here, turn how far round from the one to the other this is. A corner turns through the whole
+// horizon in a few panes; read from r there, the outline was squeezed into spikes, and stepped from pane to pane. Bent from
+// one wall's outline into the other's, it runs on round the corner in one line, and on a flat wall it is the plain reflection.
+vec3 wearSky(vec3 r, vec2 rx, vec2 rz, float turn) {
+  float up = max(r.y, 0.0);
   vec3 c = mix(${lin('#9b807a')}, ${lin('#254675')}, smoothstep(0.0, 0.18, up)); c = mix(c, ${lin('#081a3b')}, smoothstep(0.18, 0.7, up));
   float cloud = smoothstep(0.5, 0.66, textureLod(uWearNoise, r.xz / (up + 0.12) * vec2(0.045, 0.07), 3.0).r) * smoothstep(0.03, 0.1, up) * (1.0 - smoothstep(0.3, 0.6, up));
   c = mix(c, ${lin('#c9988f')}, 0.3 * cloud);
-  float tops = 0.01 + mix(0.062 * smoothstep(0.25, 0.75, textureLod(uWearNoise, b * 0.8, 4.0).r) + 0.006 * textureLod(uWearNoise, b * 3.7, 2.0).r, 0.034, bend);   // a rounded corner squeezes the whole horizon into a few panes: level there, or it turns to spikes
-  c = mix(${lin('#23403a')}, c, smoothstep(tops - 0.003, tops + 0.006, r.y));
+  rx = normalize(rx + 1e-5); rz = normalize(rz + 1e-5);
+  vec2 trees = turn <= 0.0 ? wearTrees(rx) : turn >= 1.0 ? wearTrees(rz) : mix(wearTrees(rx), wearTrees(rz), turn);
+  c = mix(${lin('#23403a')}, c, smoothstep(trees.x - 0.003, trees.x + 0.006, r.y));
   // in front of the hills, the trees at the campus's edge: crowns with gaps between them, darker and with a sharper outline
-  float crowns = mix(0.03 * sqrt(smoothstep(0.42, 0.62, textureLod(uWearNoise, b * 2.3 + 0.31, 3.0).r)) + 0.013 * sqrt(textureLod(uWearNoise, b * 5.3, 2.5).r) + 0.006 * (textureLod(uWearNoise, b * 14.0, 1.0).r - 0.5) - 0.004, 0.02, bend);
-  c = mix(${lin('#0f1d17')}, c, smoothstep(crowns - 0.0015, crowns + 0.003, r.y));
+  c = mix(${lin('#0f1d17')}, c, smoothstep(trees.y - 0.0015, trees.y + 0.003, r.y));
   return mix(${lin('#2c3a35')}, c, smoothstep(-0.03, 0.0, r.y));
 }`;
+
+// The lobby behind the entry doors: the line of sight goes on through the glass into a room and shows what it meets there, so
+// the room shifts behind the frame as the camera walks by. Dim and plain: a stone floor, a timber wall at the far end with a
+// low desk in front of it, two rows of light in the ceiling. Nothing is added to the scene, and the rest of the building
+// stays unlit. rough: the door sheet's own roughness, which is how the shader knows it (the curtain wall's glass is 0.07);
+// x, z, half, top: where the doors stand in the office's own frame (m); room: its depth, half width, floor and ceiling.
+export const WEAR_LOBBY = { rough: 0.03, mirror: 0.45, x: -17.23, z: [21], half: 0.9, top: 2.5, room: [7.5, 3.4, 0.2, 3.1] };
+const lobby = () => { const [deep, wide, floor, ceiling] = WEAR_LOBBY.room.map(v => v.toFixed(2)); return `
+vec3 wearLobby(vec3 p, vec3 d, float far) {       // p: on the door, x into the building, z along the wall from the door's middle
+  d.x = max(d.x, 1e-3); vec3 k = 1.0 / (abs(d) + 1e-4);
+  float tx = ${deep} * k.x, ty = (d.y < 0.0 ? p.y - ${floor} : ${ceiling} - p.y) * k.y, tz = (${wide} - p.z * sign(d.z)) * k.z, t = min(tx, min(ty, tz));
+  vec3 q = p + d * t; float soft = 0.004 + 0.0016 * far, in2 = q.x / ${deep};
+  float wash = 0.35 + 0.65 * smoothstep(0.2, 1.0, in2);                       // the light is over the desk
+  vec3 c;
+  if (t == tx) { float slat = abs(fract(q.z * 3.2) - 0.5); c = vec3(0.30, 0.165, 0.085) * (0.72 + 0.28 * smoothstep(0.03, 0.03 + 3.2 * soft, slat)) * (0.45 + 0.6 * smoothstep(0.4, 2.9, q.y)); }
+  else if (t == tz) c = vec3(0.115, 0.10, 0.09) * wash * (0.6 + 0.4 * smoothstep(0.2, 2.6, q.y));
+  else {
+    float row = 1.0 - smoothstep(0.05, 0.05 + soft * 2.0, abs(abs(q.z) - 1.25)); row *= smoothstep(0.8, 0.8 + soft * 4.0, q.x);
+    c = d.y < 0.0 ? vec3(0.10, 0.092, 0.085) * wash * (1.0 + 1.6 * (1.0 - smoothstep(0.0, 0.5, abs(abs(q.z) - 1.25)))) : mix(vec3(0.085, 0.08, 0.075) * wash, vec3(0.95, 0.78, 0.58), row);
+  }
+  float td = 5.4 * k.x; vec3 e = p + d * td;                                   // the desk's front, and its top in a line of light
+  if (td < t) { float w = (1.0 - smoothstep(1.55, 1.55 + soft * 2.0, abs(e.z + 0.5))) * (1.0 - smoothstep(1.08, 1.08 + soft, e.y)); c = mix(c, mix(vec3(0.05, 0.047, 0.045), vec3(0.42, 0.33, 0.25), smoothstep(1.0 - soft, 1.0, e.y)), w); }
+  return c * 0.62;                                                              // through tinted glass
+}`; };
 
 // The sun's glint on a rounded corner or a canopy's edge went twenty times over what the bloom starts at, and near the
 // camera it burst into a white ball. Within the wear's range the brightest a glint gets is this, in the scene's light units.
@@ -143,14 +176,17 @@ ${glass ? `
       if (${palette ? 'vIfxRM.x' : 'roughness'} < uWearGl.w && wearVert > 0.5) {
         vec2 wearGc = vec2(wearA.x > wearA.z ? ${own ? '0.5 * uWearGl.x + 0.25 * vWearP.z' : 'vWearP.z - vWearP.w'} : vWearP.x - uWearGo.x, wearP.y - uWearGo.y) / uWearGl.xy;
         vec2 wearGi = floor(wearGc), wearGf = fract(wearGc) - 0.5;
-        vec2 wearGj = wearCover((0.5 - abs(wearGf)) * uWearGl.xy, max(vec2(length(wearUd), length(vec2(wearQx.y, wearQy.y))), vec2(1e-5)), ${own ? '0.0' : '0.022'}, uWearGl.xy);
+${o.glass.lobby ? `        bool wearDoor = ${palette ? 'vIfxRM.x' : 'roughness'} < ${(WEAR_LOBBY.rough + 0.01).toFixed(3)};\n` : ''}        vec2 wearGj = wearCover((0.5 - abs(wearGf)) * uWearGl.xy, max(vec2(length(wearUd), length(vec2(wearQx.y, wearQy.y))), vec2(1e-5)), ${own ? '0.0' : '0.022'}, uWearGl.xy);
         // each pane a little out of true, and a little bowed (a sealed unit always is)
         vec2 wearGt = (vec2(wearHash(wearGi + 3.1), wearHash(wearGi + 57.3)) - 0.5) * 2.0 * uWearGl.z + wearGf * 0.01;
         // (less of both seen along the wall, where a little tilt threw the tree line up and down into spikes)
         vec3 wearGv = inverseTransformDirection(normalize(-vViewPosition), viewMatrix); wearGt *= clamp(-1.4 * dot(wearGv, wearN) - 0.35, 0.0, 1.0);
-        vec3 wearGn = normalize(wearN + (wearA.x > wearA.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)) * wearGt.x + vec3(0.0, wearGt.y, 0.0));
+        // round a corner the panes are bent, not set side by side: no step from one to the next
+        float wearRound = smoothstep(0.0, 0.25, min(wearA.x, wearA.z)), wearTurn = smoothstep(0.01, 0.99, atan(wearA.z, wearA.x) / 1.5708); wearGt *= 1.0 - wearRound;
+${o.glass.lobby ? '        if (wearDoor) { wearGj = vec2(0.0); wearGt = vec2(0.0); }   // a door leaf is one sheet, with no joints of its own\n' : ''}        vec3 wearGn = normalize(wearN + (wearA.x > wearA.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)) * wearGt.x + vec3(0.0, wearGt.y, 0.0));
         float wearGo = pow(1.0 - clamp(-dot(wearGv, wearGn), 0.0, 1.0), 5.0), wearGs = max(wearGj.x, wearGj.y);
-        totalEmissiveRadiance += wearSky(reflect(wearGv, wearGn), smoothstep(0.02, 0.15, wearCurve)) * mix(uWearGo.z * (0.94 + 0.12 * wearHash(wearGi + 9.7)), 0.95, wearGo) * (1.0 - 0.9 * wearGs) * (1.0 - 0.5 * wearFoot) * wearNear;
+        totalEmissiveRadiance += wearSky(reflect(wearGv, wearGn), reflect(wearGv, normalize(vec3(wearN.x < 0.0 ? -1.0 : 1.0, wearGt.y, wearGt.x))).xz, reflect(wearGv, normalize(vec3(wearGt.x, wearGt.y, wearN.z < 0.0 ? -1.0 : 1.0))).xz, wearTurn) * mix(uWearGo.z * (0.94 + 0.12 * wearHash(wearGi + 9.7) * (1.0 - wearRound)), 0.95, wearGo) * (1.0 - 0.9 * wearGs) * (1.0 - 0.5 * wearFoot) * wearNear${o.glass.lobby ? ` * (wearDoor ? ${WEAR_LOBBY.mirror.toFixed(2)} : 1.0);
+        if (wearDoor) totalEmissiveRadiance += wearLobby(vec3(0.0, wearP.y, abs(vWearP.z - vWearP.w) - ${WEAR_LOBBY.z[0].toFixed(1)}), vec3(wearGv.xy, wearGv.z * sign(vWearP.z - vWearP.w)), length(vViewPosition)) * (1.0 - wearGo) * wearNear` : ''};
         diffuseColor.rgb *= 1.0 - 0.45 * wearNear;
       }` : ''}
       wearDull = max(max(wearD, wearFilm), wearDirt);
@@ -203,7 +239,7 @@ export function patchWearShader(shader, o, range) {
   shader.fragmentShader = F
     .replace('#include <common>', `#include <common>\n${pars}
       uniform vec2 uWearRange; uniform sampler2D uWearNoise; uniform sampler2D uWearWeather;
-      uniform vec4 uWearA; uniform vec4 uWearB; uniform vec4 uWearC; uniform vec4 uWearD; uniform float uWearFoot; uniform vec3 uWearDust; uniform vec3 uWearGrime; uniform vec3 uWearSoil;${T ? '\n      uniform vec4 uWearE; uniform vec4 uWearF; uniform vec4 uWearG; uniform vec4 uWearT;' : ''}${o.glass ? '\n      uniform vec4 uWearGl; uniform vec3 uWearGo;' : ''}${HELPERS}${o.glass ? sky() : ''}`)
+      uniform vec4 uWearA; uniform vec4 uWearB; uniform vec4 uWearC; uniform vec4 uWearD; uniform float uWearFoot; uniform vec3 uWearDust; uniform vec3 uWearGrime; uniform vec3 uWearSoil;${T ? '\n      uniform vec4 uWearE; uniform vec4 uWearF; uniform vec4 uWearG; uniform vec4 uWearT;' : ''}${o.glass ? '\n      uniform vec4 uWearGl; uniform vec3 uWearGo;' : ''}${HELPERS}${o.glass ? sky() : ''}${o.glass?.lobby ? lobby() : ''}`)
     .replace('#include <color_fragment>', `#include <color_fragment>${body(o, palette)}`)
     .replace(rough, `${rough}\n    roughnessFactor = clamp(roughnessFactor + wearRough, 0.04, 1.0);`)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${GLINT}`)
@@ -217,9 +253,9 @@ export function patchWearShader(shader, o, range) {
 export function wearFinish(mat, options, range) {
   const o = { ...DEFAULTS, ...options }, before = mat.onBeforeCompile, keyBefore = mat.customProgramCacheKey;
   // only what changes the shader's text is in the key: the numbers are uniforms
-  const key = `${o.foot === null ? 'unit' : 'world'}${o.tanks ? '-tanks' : ''}${o.glass ? '-glass' : ''}`;
+  const key = `${o.foot === null ? 'unit' : 'world'}${o.tanks ? '-tanks' : ''}${o.glass ? '-glass' : ''}${o.glass?.lobby ? '-lobby' : ''}`;
   mat.onBeforeCompile = function (shader, renderer) { before.call(this, shader, renderer); patchWearShader(shader, o, range); };
-  mat.customProgramCacheKey = function () { return `${keyBefore.call(this)}|campus-wear-4-${key}`; };
+  mat.customProgramCacheKey = function () { return `${keyBefore.call(this)}|campus-wear-5-${key}`; };
   mat.userData = { ...mat.userData, campusWear: o };
   return mat;
 }

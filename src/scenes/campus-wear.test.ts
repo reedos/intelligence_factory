@@ -117,11 +117,22 @@ describe('the fences\' chain-link (campus-fence.js)', () => {
 });
 
 describe('shapes that read wrong from eye level', () => {
-  it('a painted line takes one light all round, so its sides are not a brown plank', async () => {
+  it('a painted line is one flat sheet that looks up: no sides, no bevel, nothing to read as a plank', async () => {
     const { paintLine } = await import('./campus-roads.js'), B = new kit.Builder(); paintLine(B, .12, 4.6, 3, .3, 7, .4);
     const [g] = [...B.parts.values()][0] as any[], n = g.attributes.normal; g.computeBoundingBox();
     for (let i = 0; i < n.count; i++) expect(n.getY(i)).toBeCloseTo(1, 3);
-    expect(g.boundingBox.max.y).toBeCloseTo(.3); expect(g.boundingBox.min.y).toBeGreaterThan(.27);     // on the paving, not in it
+    expect((g.index ? g.index.count : n.count) / 3).toBe(2);
+    expect(g.boundingBox.max.y).toBeCloseTo(.3); expect(g.boundingBox.min.y).toBeCloseTo(.3);     // over the paving, far enough for the depth of the air view
+    // each corner knows the way out to its own edge, square to the line and half its width long: the shader widens it by that
+    const p = g.attributes.position, q = g.attributes.aAcross; expect(q.count).toBe(p.count);
+    for (let i = 0; i < q.count; i++) { expect(Math.hypot(q.getX(i), q.getY(i))).toBeCloseTo(.06, 5); expect((p.getX(i) - 3) * q.getX(i) + (p.getZ(i) - 7) * q.getY(i)).toBeCloseTo(.06 * .06, 5); }
+    // a phone keeps the thin box it had, every side lit as the top
+    const M = new kit.Builder(); paintLine(M, .12, 4.6, 3, .3, 7, .4, { mobile: true }); const h = ([...M.parts.values()][0] as any[])[0]; expect(h.attributes.aAcross).toBeUndefined(); expect(h.attributes.normal.getY(0)).toBe(1); h.computeBoundingBox(); expect(h.boundingBox.min.y).toBeCloseTo(.272);
+  });
+  it('the paint finds its hooks in three’s standard shader, and is the paint it was from the air', async () => {
+    const { linePaint, LINE } = await import('./campus-roads.js'), m = linePaint(), s: any = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+    m.onBeforeCompile(s, null as any); expect(m.color.getHex()).toBe(kit.MAT.paint.color.getHex()); expect(s.uniforms.uLineView.value).toBe(m.userData.view);
+    expect(s.vertexShader).toContain('transformed += lineA * (grow - 1.0)'); expect(s.fragmentShader).toContain('diffuseColor.rgb *= mix(1.0, vLine'); expect(LINE.far[1]).toBeLessThan(400);
   });
   it('a fuel tank’s shell looks out all round, whichever way the file had it, and its fittings are left alone', async () => {
     const { outwardTankShell } = await import('./campus-blender-catalog.js') as any, T = { radius: 1.83, centre: 3.08, half: 8.65, deep: .5 };

@@ -138,14 +138,14 @@ export function addCampusArchitecture({ scene, hallList, hallX0, hallX1, extra, 
   // Arrival portal spans the existing staffed gate, with every support outside
   // the vehicle corridor. Underside > 6 m; no bridge or utility connection.
   for (const x of [-123, -88]) {
-    B.slab(0.7, 7.3, 0.7, M.bronze, x, 0.15, sZ(233));
-    B.slab(1.8, 0.5, 1.8, M.paving, x, 0.15, sZ(233));
+    B.slab(0.7, 7.4, 0.7, M.bronze, x, 0.05, sZ(233));
+    B.slab(1.8, 0.6, 1.8, M.paving, x, 0.05, sZ(233));
   }
   rbox(B, 40, .65, 10, M.fin, -106, 7.6, sZ(233), { r: .2 });
   B.box(37, .1, 8.5, M.recess, -106, 7.22, sZ(233));
   F.box(35, 0.12, 0.15, M.fixture, -106, 7.15, sZ(237.7));
   // A freestanding identification blade at the arrival garden; no equipment claim.
-  B.slab(1.4, 11, 7, M.recess, -137, 0.15, sZ(215));
+  B.slab(1.4, 11.1, 7, M.recess, -137, 0.05, sZ(215));
   const identity = canvasTex(256, 512, (g, w, h) => {
     g.fillStyle = '#162b34'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#d7b481'; g.fillRect(26, 44, 112, 8); g.fillRect(26, 61, 72, 8);
@@ -171,7 +171,7 @@ export function addCampusArchitecture({ scene, hallList, hallX0, hallX1, extra, 
   for (const p of [...land.beds, ...land.mounds]) B.add(groundGeometry(p.kind, p.shape), M.planted, p.x, p.y, p.z, 0, p.ry, 0, p.w / 2, p.h, p.d / 2);
   const treeMx = land.trees.map(t => mtx(t.x, t.y, t.z, t.ry, t.s));
   // A pedestrian strip and warm bollards along the front garden.
-  B.slab(140, 0.1, 3, M.paving, 10, 0.16, sZ(230));
+  B.slab(140, 0.21, 3, M.paving, 10, 0.05, sZ(230));
   for (let x = -55; x < 80; x += 14) {
     B.slab(0.25, 0.9, 0.25, M.recess, x, 0.25, sZ(229));
     F.box(0.3, 0.12, 0.3, M.fixture, x, 1.1, sZ(229));

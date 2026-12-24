@@ -49,6 +49,10 @@ export const VEHICLE_FINISH = {
 export const CABIN = {
   A: [-1.12, 1.0, .97, 1.36], B: [-1.86, .95, 1.06, 1.57], C: [-.27, 1.55, 1.19, 1.74], TRUCK: [6.0, 8.3, 2.05, 3.45],
 };
+// The wipers: black trim standing this close over the foot of the windscreen (x, in each vehicle's own metres), given this
+// roughness. A blade is 14 mm high and its flat top, seen along the glass, mirrored the bright sky: from standing height a
+// row of windscreens had a dotted white line along the bottom. The shader takes the grazing shine off at this roughness.
+export const WIPER = { rough: .97, A: [1.13, 1.25], B: [1.07, 1.19], C: [1.71, 1.84] };
 const PLAIN = { color: [.3, .3, .3], rough: .6, metal: 0 };
 
 // One whole vehicle, in metres with y up, facing +x. Attributes: position, normal, color (the finish's base colour),
@@ -60,6 +64,7 @@ export function campusVehicleGeometry(name, { turn = false } = {}) {
   const asset = source?.getObjectByName(name);
   if (!asset) throw new Error(`Missing campus vehicle ${name}`);
   const cabin = CABIN[name.split('_')[0] === 'TRUCK' ? 'TRUCK' : name.split('_')[1]];
+  const wiper = WIPER[name.split('_')[1]];
   const position = [], normal = [], color = [], finish = [], glow = [], index = [];
   const v = new THREE.Vector3(), n = new THREE.Vector3(), nm = new THREE.Matrix3();
   asset.traverse(o => {
@@ -74,7 +79,7 @@ export function campusVehicleGeometry(name, { turn = false } = {}) {
         if (Math.abs(v.z) < 2e-4) { v.z = 0; n.z = 0; }                     // on the centre line the two halves meet smoothly
         n.normalize();
         position.push(v.x, v.y, v.z * side); normal.push(n.x, n.y, n.z * side);
-        color.push(f.color[0], f.color[1], f.color[2]); finish.push(f.rough, f.metal, f.paint ?? 0, f.pane ? 2 + cabin[3] : f.coat ?? 0);   // a pane has no coat and no lamp: both say where its cabin is
+        color.push(f.color[0], f.color[1], f.color[2]); finish.push(wiper && o.material.name === 'Vehicle black trim' && v.x > wiper[0] && v.x < wiper[1] && v.y > cabin[2] - .06 && Math.abs(v.z) < .95 ? WIPER.rough : f.rough, f.metal, f.paint ?? 0, f.pane ? 2 + cabin[3] : f.coat ?? 0);   // a pane has no coat and no lamp: both say where its cabin is
         glow.push(...(f.pane ? cabin.slice(0, 3) : f.glow ?? [0, 0, 0]));
       }
       for (let i = 0; i < ids.length; i += 3) index.push(base + ids[i], base + ids[side > 0 ? i + 1 : i + 2], base + ids[side > 0 ? i + 2 : i + 1]);

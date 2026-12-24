@@ -19,6 +19,7 @@ export const FOOT = {
   solid: 0.5,         // share of the foot rectangle's edge the part must touch to be a solid foot
   thin: 0.05,         // a wall with no thickness still gets this much, m
   snap: 0.01,         // outline corners closer than this are one corner, m
+  round: [0.6, 8],    // a foot with corners rounded wider than this keeps them, each as this many straight pieces (the modeled wall's own count)
 };
 
 // ---------- the parts of a geometry ----------
@@ -87,9 +88,38 @@ export function standingParts(geometry, { slice = FOOT.slice, tall = FOOT.tall, 
     let touched = 0; for (const v of seen) touched += v;
     const cover = touched / seen.length;
     if (!round && cover < solid) continue;
-    out.push({ min: p.min, max: p.max, rect: p.rect, round, cover });
+    out.push({ min: p.min, max: p.max, rect: p.rect, round, cover, corner: round ? 0 : cornerRadius(p.low, p.rect) });
   }
   return out;
+}
+
+// How far a foot's corners are rounded, all four alike (a building with rounded corners), or 0. Its straight sides end that
+// far short of the rectangle's corner, and its points in between lie on the arc.
+function cornerRadius(low, [x0, z0, x1, z1]) {
+  let radius = 0, out = 0;
+  for (const [x, z, sx, sz] of [[x0, z0, 1, 1], [x1, z0, -1, 1], [x0, z1, 1, -1], [x1, z1, -1, -1]]) {
+    let u = Infinity, v = Infinity;                       // where the two sides that meet here end
+    for (let i = 0; i < low.length; i += 2) { const a = (low[i] - x) * sx, b = (low[i + 1] - z) * sz; if (b < 0.004 && a < u) u = a; if (a < 0.004 && b < v) v = b; }
+    if (!(u >= FOOT.round[0] && Math.abs(u - v) < 0.05 * u) || (radius && Math.abs(u - radius) > 0.05 * radius)) return 0;
+    radius ||= u;
+    for (let i = 0; i < low.length; i += 2) { const a = u - (low[i] - x) * sx, b = u - (low[i + 1] - z) * sz; if (a > 0 && b > 0) out = Math.max(out, Math.hypot(a, b) / u); }
+  }
+  return out > 0.97 && out < 1.03 ? radius : 0;
+}
+// Brings the foot of every part that ends a little over the ground down to it: a part whose lowest point is between `to`
+// and `from` has the vertices of its lowest `slice` moved down together, so its bevel keeps its shape. In place; returns
+// how many parts were moved.
+export function reachGround(geometry, { from = 0.35, to = 0.05, slice = 0.1 } = {}) {
+  const pos = geometry.attributes.position, n = pos.count, index = geometry.index, count = index ? index.count : n, corner = i => index ? index.getX(i) : i;
+  const parent = Int32Array.from({ length: n }, (_, i) => i), at = new Map();
+  const find = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
+  for (let i = 0; i < n; i++) { const k = `${Math.round(pos.getX(i) * 500)},${Math.round(pos.getY(i) * 500)},${Math.round(pos.getZ(i) * 500)}`; if (at.has(k)) parent[i] = at.get(k); else at.set(k, i); }
+  for (let i = 0; i + 2 < count; i += 3) { const a = find(corner(i)); for (const j of [i + 1, i + 2]) { const b = find(corner(j)); if (a !== b) parent[b] = a; } }
+  const low = new Map(); for (let i = 0; i < n; i++) { const r = find(i), y = pos.getY(i); if (!(low.get(r) <= y)) low.set(r, y); }
+  let moved = 0; for (const y of low.values()) if (y > to && y <= from) moved++;
+  for (let i = 0; i < n; i++) { const y = low.get(find(i)); if (y > to && y <= from && pos.getY(i) < y + slice) pos.setY(i, pos.getY(i) - y + to); }
+  if (moved) { pos.needsUpdate = true; geometry.boundingBox = geometry.boundingSphere = null; }
+  return moved;
 }
 
 // ---------- the outline of several rectangles ----------
@@ -104,7 +134,7 @@ export function footOutline(rects, { snap = FOOT.snap, thin = FOOT.thin } = {}) 
     let x0 = q(r.x0), x1 = q(r.x1), z0 = q(r.z0), z1 = q(r.z1);
     if (x1 - x0 < thin) { const m = (x0 + x1) / 2; x0 = q(m - thin / 2); x1 = x0 + q(thin); }
     if (z1 - z0 < thin) { const m = (z0 + z1) / 2; z0 = q(m - thin / 2); z1 = z0 + q(thin); }
-    return { x0, x1, z0, z1, h: r.h ?? 1 };
+    return { x0, x1, z0, z1, h: r.h ?? 1, corner: r.corner ?? 0 };
   });
   const uniq = a => { a.sort((p, s) => p - s); const o = []; for (const v of a) if (!o.length || v - o[o.length - 1] > snap / 2) o.push(v); return o; };
   const xs = uniq(R.flatMap(r => [r.x0, r.x1])), zs = uniq(R.flatMap(r => [r.z0, r.z1]));
@@ -135,6 +165,20 @@ export function footOutline(rects, { snap = FOOT.snap, thin = FOOT.thin } = {}) 
     const io = s > 0 ? i : i - 1, ii = s > 0 ? i - 1 : i;
     runs.push({ ax: xs[i], az: zs[j], bx: xs[i], bz: zs[k], nx: s, nz: 0, e0: end(H(io, j) !== 0, H(ii, j) !== 0), e1: end(H(io, k) !== 0, H(ii, k) !== 0), h });
     j = k;
+  }
+  // a rectangle with rounded corners: where a corner of it is a corner of the outline, the two runs stop short and short
+  // pieces go round the arc. Where one piece turns into the next each is cut on half the turn.
+  const steps = FOOT.round[1], half = Math.tan(Math.PI / 8 / steps), full = Math.tan(Math.PI / 4 / steps), same = (a, b) => Math.abs(a - b) < snap / 2;
+  for (const { x0, x1, z0, z1, h, corner: c } of R) if (c > 0) for (const [x, z, sx, sz] of [[x0, z0, 1, 1], [x1, z0, -1, 1], [x0, z1, 1, -1], [x1, z1, -1, -1]]) {
+    const along = runs.find(r => r.nz === -sz && same(r.az, z) && same(sx > 0 ? r.ax : r.bx, x)), down = runs.find(r => r.nx === -sx && same(r.ax, x) && same(sz > 0 ? r.az : r.bz, z));
+    if (!along || !down || along.bx - along.ax < c || down.bz - down.az < c) continue;
+    if (sx > 0) { along.ax += c; along.e0 = half; } else { along.bx -= c; along.e1 = half; }
+    if (sz > 0) { down.az += c; down.e0 = half; } else { down.bz -= c; down.e1 = half; }
+    const cx = x + sx * c, cz = z + sz * c, on = k => { const a = Math.PI / 2 * k / steps; return [cx - sx * c * Math.cos(a), cz - sz * c * Math.sin(a)]; };
+    for (let k = 0; k < steps; k++) {
+      const [ax, az] = on(k), [bx, bz] = on(k + 1), a = Math.PI / 2 * (k + 0.5) / steps;
+      runs.push({ ax, az, bx, bz, nx: -sx * Math.cos(a), nz: -sz * Math.sin(a), e0: k ? full : half, e1: k < steps - 1 ? full : half, h });
+    }
   }
   return runs;
 }

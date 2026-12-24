@@ -448,8 +448,35 @@ The opening view of every chip and layer is within 0.4 percent of round 1 in ton
 
 - **Wheels sparkle** a little in a slow slide. Rougher spokes were tried and did not lower it, so that was taken out.
 - **The fuel tanks' weld lines** are still about a pixel wide from far off.
-- **The entry box** of the operations building shows the same reflection as the wall behind it, and its door is black.
+- **The entry box** of the operations building shows the same reflection as the wall behind it. (Its door was black: fixed below.)
 - **No tire tracks, repair patches or oil spots** on the paving.
 - **The lamp table** is sent once for each shader, not once a frame. The vehicle file still loads before the level opens.
 - **Moving cars** are all white. The far car is still the box car. Tier 2 keeps the old cars and has no grass blades.
 - **The substation yard's edge** that faces away from its lamps is dark.
+
+## The final judge's list (12/23/2026)
+
+| Fault | Cause | Fix |
+|---|---|---|
+| Canopy posts float over the grass | The office was built to stand on a slab at 0.2 to 0.3 m; the grass is at 0.08 | `reachGround` (campus-footprints.js) moves the feet of its posts, plinth and entry boxes down to 0.05. The gate's columns, sign, huts, gatehouse, vaults, manholes, pads, road and kerbs stood 7 cm up and now go down too |
+| Reflected skyline steps at the rounded corner | Each pane had its own tilt there, and the corner squeezed the whole horizon into a few panes | `wearSky` bends the outline of one flat wall into the other's round the corner, with no tilt per pane |
+| Painted lines read as planks | They were boxes; and the lamp light laid on the asphalt was cut out under them, which drew a dark strip along each | One flat sheet a line, and the light goes on under it. A sheet that thin broke into dashes from 20 m, so the shader keeps it at least 1.3 pixels wide out to 120 m, gone by 240 m. Phones keep the thin box |
+| Staircase on the walk | It was the painted shade at the wall's foot, cut on a square corner where the wall is round, and cut again beside the entry box | The shade follows the rounded corner (`FOOT.round`), and at an inner corner both walls' shades run through |
+| Black door | One plain sheet | Frame, two leaves, two pull handles, kick rail, threshold; the glass shows a dim lobby drawn by the shader (`WEAR_LOBBY`). Desktop only |
+| Dotted line under windshields | The wipers' flat tops mirrored the sky | The wipers no longer shine at a grazing angle (`WIPER`) |
+| Hand-drawn cracks | They were a contour of the stain, which closes in loops | A tile of long cracks that keep their heading, with short branches that thin out (`crackPixels`), and fewer of them |
+
+Draw calls are the same in every view. Desktop triangles are down 10,500 to 19,400; a phone's are the same to the triangle.
+A desktop reads one more texture (1 MB) and one more lookup on asphalt and concrete near the ground.
+
+| Check | Result |
+|---|---|
+| `npm run typecheck`, `npx vitest run` | pass: 90 files, 2,129 tests |
+| `tools/coplanar.mjs` (campus, GB300) | the one group at height 0 as before |
+| Fresh loads: desktop, phone, H100 | no errors, no broken shader (the two driver warnings as before) |
+| Change of chip on an open page, then fly down | no errors; tanks and posts stay |
+| Opening view, power, data and heat | average tone within 0.1 percent. A phone's is within 1.1, all of it along the moving pulses |
+
+Still open: the bottom step of one annex hut hangs 11 cm over the grass, and those of the control house and switchgear houses
+4 cm over gravel. From far off the flat walls' panes still show a small step from one to the next, which is meant. The line of
+shade where a wall meets the walk is still a pixel wide, and breaks into dashes from low down. Frame time was not measured again.

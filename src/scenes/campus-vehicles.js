@@ -94,7 +94,8 @@ export function vehicleMaterial() {
       .replace('vec3 totalEmissiveRadiance = emissive;', 'bool pane = vFinish.w > 1.5;\nvec3 totalEmissiveRadiance = pane ? vec3(0.0) : vGlow;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.x;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;')
-      .replace('#include <lights_physical_fragment>', THREE.ShaderChunk.lights_physical_fragment.replace('material.clearcoat = clearcoat;', 'material.clearcoat = pane ? 0.0 : clearcoat * vFinish.w;'))
+      .replace('#include <lights_physical_fragment>', THREE.ShaderChunk.lights_physical_fragment.replace('material.clearcoat = clearcoat;', 'material.clearcoat = pane ? 0.0 : clearcoat * vFinish.w;')
+        + '\nif (vFinish.x > .94) material.specularF90 = .08;   // a wiper is rubber: no bright sky along its top (WIPER)')
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         #ifdef USE_ENVMAP
         radiance = dusk(radiance); iblIrradiance = dusk(iblIrradiance);
@@ -128,7 +129,7 @@ export function vehicleMaterial() {
     for (const mark of ['aGlow * aPaint.w', 'vec3(0.0) : vGlow;', 'vSight = (vec4', 'float phi = 0.7;', 'vFinish.x;', 'vFinish.y;', 'clearcoat * vFinish.w;', 'cabinView(vOwn', 'radiance = dusk(radiance)', 'vec3(1.1)) + totalEmissiveRadiance'])
       if (!(shader.vertexShader + shader.fragmentShader).includes(mark)) throw new Error('campus vehicles: shader hooks moved');
   };
-  m.customProgramCacheKey = () => 'ifx-campus-vehicles-v4';
+  m.customProgramCacheKey = () => 'ifx-campus-vehicles-v5';
   return m;
 }
 
