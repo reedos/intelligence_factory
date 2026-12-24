@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from './gltf-loader.js';
+import { FIBER_TRIANGLES } from './hall-rack-fiber-plan.js';
 import { compute, DEFAULT_SCENARIO } from '../model/engine';
 
 let hall: any, kit: any, print: any, desktop: any, phone: any; const said: string[] = [], canvases: any[] = [];
@@ -88,7 +89,7 @@ describe('the cold aisles\' dressing in the hall', () => {
     const group = named(desktop, 'Fibers dressed on the rack fronts'), info = desktop.scene.userData.rackFibers;
     const strands = group.children.filter((m: any) => /^Blender rack fibers/.test(m.name)), cards = group.getObjectByName('Rack fibers, far racks (image)');
     const n = strands.reduce((a: number, m: any) => a + m.count, 0), racks = desktop.scene.userData.hallPlan?.racks ?? 192;
-    expect(n).toBeGreaterThan(8); expect(n * info.perRack).toBeLessThanOrEqual(200000);
+    expect(n).toBeGreaterThan(8); expect(n * info.perRack).toBeLessThanOrEqual(FIBER_TRIANGLES);
     expect(n + cards.count).toBe(typeof racks === 'number' ? racks : racks.length);
     const m = new THREE.Matrix4(), at = new THREE.Vector3(), out = new THREE.Vector3(), eye = new THREE.Vector3(...inAisle as [number, number, number]);
     for (const s of strands) for (let i = 0; i < s.count; i++) { s.getMatrixAt(i, m); at.setFromMatrixPosition(m); out.set(0, 0, 1).transformDirection(m); expect((eye.z - at.z) * out.z).toBeGreaterThan(0); }

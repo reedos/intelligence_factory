@@ -25,10 +25,11 @@
 import { THREE, mtx } from '../kit.js';
 import { gltfLoader } from './gltf-loader.js';
 import { stepBack } from './hall-step-back.js';
-import { FIBER_SET, FIBER_TRIANGLES, FIBER_DRESS, FIBER_VARIANTS, RACK_FRONT } from './hall-rack-fiber-plan.js';
+import { FIBER_SET, FIBER_TRIANGLES, FIBER_DRESS, FIBER_VARIANTS, RACK_FRONT, rackFiberPlan } from './hall-rack-fiber-plan.js';
 
-const FILE_VERSION = 9;                      // bump when build-hall-rack-fibers.py rewrites the files
+const FILE_VERSION = 21;                      // bump when build-hall-rack-fibers.py rewrites the files
 const FILES = { nvl: 'hall-racks', rubin: 'hall-racks-rubin' };
+const LAMP = 1.22;                            // the strands stand proud of the racks, nearer the lamps: this much brighter than the hall's lights alone leave them (measured against the Unreal aisle's yellow)
 const sets = {}, pending = {};
 
 /** Loads the generation's own set, on a desktop only. Never rejects: without its files the hall stands as before. */
@@ -59,13 +60,15 @@ export function preloadRackFibers(options) {
     // the far racks' sides: a file without them still dresses its racks
     const side = gltf.scene.getObjectByName(`${set.toUpperCase()}_far`); let far = null;
     if (side?.isMesh) { far = side.geometry.clone().applyMatrix4(side.matrixWorld); far.userData.blender = { asset: FILES[set], part: side.name }; }
-    sets[set] = { variants, order: variants[0].order || '', card, far };
+    const riser = gltf.scene.getObjectByName(`${set.toUpperCase()}_loom`); let loom = null;
+    if (riser?.isMesh) { loom = riser.geometry.clone().applyMatrix4(riser.matrixWorld); loom.userData.blender = { asset: FILES[set], part: riser.name }; }
+    sets[set] = { variants, order: variants[0].order || '', card, far, loom };
   }).catch(() => { delete pending[set]; });
 }
 
 // Dressing within a hand's width of a front that already counts as solid: the camera's planner, its sight lines and
 // the flight and flow checks leave it out (the flag printed decals carry), so walking into the aisle does not rebuild
-// the hall's clearance map for 190,000 triangles of strands, and nothing is ray-tested against them.
+// the hall's clearance map for 250,000 triangles of strands, and nothing is ray-tested against them.
 function dressing(mesh) { mesh.userData.printed = true; mesh.raycast = () => {}; return mesh; }
 
 // A mesh drawn in the view's own pass only: for the floor mirror's camera (under the floor) and for a pass that
@@ -78,21 +81,51 @@ function viewPassOnly(mesh) {
   return mesh;
 }
 
+// The dark hollows in a ribbon where the loops join it: beside each group of compute trays the ribbon's strands stand
+// apart to let the loops in, and the light falls between them. A strand there is one long piece with no point to paint
+// between its ends, so its material paints it by height. Nothing is drawn for it, and the loops keep their color.
+function hollows(shader, rows, half) {
+  const f = v => (+v).toFixed(5), groups = [];
+  for (const r of rows) { const g = groups.at(-1); if (g && r.y - g.at(-1) < half * 3) g.push(r.y); else groups.push([r.y]); }
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
+varying vec3 vFiberAt;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+  vFiberAt = vec3( position.xy, 0.0 );
+#ifdef USE_INSTANCING
+  vFiberAt.z = instanceMatrix[ 3 ].x * 1.7 + instanceMatrix[ 3 ].z * 3.1;
+#endif`);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vFiberAt;
+float fiberHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( .1031, .1030, .0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+float fiberNoise( vec2 p ) { vec2 i = floor( p ), t = fract( p ); t = t * t * ( 3.0 - 2.0 * t );
+  return mix( mix( fiberHash( i ), fiberHash( i + vec2( 1.0, 0.0 ) ), t.x ), mix( fiberHash( i + vec2( 0.0, 1.0 ) ), fiberHash( i + 1.0 ), t.x ), t.y ); }`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+  {
+    float fiberIn = ${groups.map(g => `smoothstep( ${f(g[0] - half - 0.02)}, ${f(g[0] + half)}, vFiberAt.y ) * ( 1.0 - smoothstep( ${f(g.at(-1))}, ${f(g.at(-1) + half + 0.05)}, vFiberAt.y ) )`).join(' + ')};
+    float fiberDark = smoothstep( 0.42, 0.78, fiberNoise( vec2( vFiberAt.y * 24.0 + abs( vFiberAt.x ) * 90.0, abs( vFiberAt.x ) * 150.0 + sign( vFiberAt.x ) * 7.0 + vFiberAt.z ) ) );
+    diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.55, 0.47, 0.37 ), fiberIn * fiberDark * smoothstep( ${f(FIBER_DRESS.frame.x0 - 0.001)}, ${f(FIBER_DRESS.frame.x0 + 0.003)}, abs( vFiberAt.x ) ) );
+  }`);
+}
+
 /** ctx: see the call in hall.js. */
 export function addRackFibers(ctx) {
   const { model, quality, near, viewWatch, rackMx: racks, scene, view, top = Infinity } = ctx;
   const set = sets[FIBER_SET[model?.accel?.id]];
   if (!set || !near || !viewWatch || quality?.mobile !== false || !racks?.length) return;
   const group = new THREE.Group(); group.name = 'Fibers dressed on the rack fronts'; near.add(group);
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.1 });
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 });   // a jacket's soft PVC, not a gloss
+  material.color.setScalar(LAMP);
   material.name = 'Optical fiber jacket';     // as hall.js names its jacket; this one carries its colors on the vertices
-  if (ctx.quiet) stepBack(material, ctx.quiet);
+  const plan = rackFiberPlan(model.accel.id), trays = plan.rows.filter(r => r.kind === 'compute');
+  material.onBeforeCompile = shader => hollows(shader, trays, plan.U / 2);
+  material.customProgramCacheKey = () => `hall-rack-fiber-${plan.set}-1`;
+  if (ctx.quiet) stepBack(material, ctx.quiet);          // over the two lines above: it keeps what they set
   const place = k => mtx(k.x, 0, k.z, k.f > 0 ? 0 : Math.PI);
   // which variant a rack takes: the generator's order, rack by rack as hall.js stands them
   const variantOf = i => Math.max(0, FIBER_VARIANTS.indexOf(set.order[i % Math.max(1, set.order.length)] || FIBER_VARIANTS[i % FIBER_VARIANTS.length]));
   const perRack = Math.max(...set.variants.map(v => v.triangles)), most = Math.max(1, Math.min(racks.length, Math.floor(FIBER_TRIANGLES / perRack)));
   const strands = set.variants.map((v, n) => {
     const mesh = dressing(viewPassOnly(new THREE.InstancedMesh(v.geometry, material, most)));
+    mesh.setColorAt(0, new THREE.Color(1, 1, 1));      // the shader is built with it, before the first pick
     mesh.count = 0; mesh.castShadow = false; mesh.receiveShadow = true; mesh.name = `Blender rack fibers ${FIBER_VARIANTS[n]}`; mesh.userData.blenderAsset = v.geometry.userData.blender.part;
     group.add(mesh); return mesh;
   });
@@ -105,9 +138,10 @@ export function addRackFibers(ctx) {
     plane.setAttribute('aTile', new THREE.InstancedBufferAttribute(new Float32Array(racks.length), 1));
     const paint = new THREE.MeshStandardMaterial({ map: set.card, transparent: true, depthWrite: false, alphaTest: 0.02, roughness: 0.6, metalness: 0,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    paint.name = 'Optical fiber jacket (far racks, image)';
+    paint.color.setScalar(LAMP); paint.name = 'Optical fiber jacket (far racks, image)';
     // one image holds the four variants side by side: each rack's copy reads its own quarter
     paint.onBeforeCompile = shader => {
+      hollows(shader, trays, plan.U / 2);
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTile;')
         .replace('#include <uv_vertex>', `#include <uv_vertex>\n#ifdef USE_MAP\n  vMapUv.x += aTile / ${FIBER_VARIANTS.length}.0;\n#endif`);
       // the stored color back from its alpha, then from sRGB to linear (see preloadRackFibers)
@@ -118,18 +152,26 @@ export function addRackFibers(ctx) {
   diffuseColor *= vec4( cardColor, cardTexel.a );
 #endif`);
     };
-    paint.customProgramCacheKey = () => 'hall-rack-fiber-card-2';
+    paint.customProgramCacheKey = () => `hall-rack-fiber-card-${plan.set}-3`;
     if (ctx.quiet) stepBack(paint, ctx.quiet);
     cards = dressing(viewPassOnly(new THREE.InstancedMesh(plane, paint, racks.length)));
+    cards.setColorAt(0, new THREE.Color(1, 1, 1));
     cards.count = 0; cards.castShadow = cards.receiveShadow = false; cards.renderOrder = 1; cards.name = 'Rack fibers, far racks (image)';
     group.add(cards);
     // what the image cannot show from along the aisle, on the same racks: drawn from the image's own instances
     if (set.far) {
       sides = dressing(viewPassOnly(new THREE.InstancedMesh(set.far, material, racks.length)));
-      sides.instanceMatrix = cards.instanceMatrix;
+      sides.instanceMatrix = cards.instanceMatrix; sides.instanceColor = cards.instanceColor;
       sides.count = 0; sides.castShadow = false; sides.receiveShadow = true; sides.name = 'Blender far-rack fiber sides'; sides.userData.blenderAsset = set.far.userData.blender.part;
       group.add(sides);
     }
+  }
+  // the strands behind each rack's riser, up into the duct's outlet: hall.js stands the riser at the world's +x edge
+  if (set.loom) {
+    const R = RACK_FRONT.riser, up = dressing(viewPassOnly(new THREE.InstancedMesh(set.loom, material, racks.length)));
+    racks.forEach((k, i) => up.setMatrixAt(i, place(k).multiply(new THREE.Matrix4().makeTranslation((k.f > 0 ? 1 : -1) * R.railX, 0, R.topZ))));
+    up.castShadow = false; up.receiveShadow = true; up.name = 'Blender rack riser looms'; up.userData.blenderAsset = set.loom.userData.blender.part;
+    group.add(up);
   }
   // ---- the ribbons' stand-ins for the passes that redraw the scene with one material: a box where each rack's two
   // ribbons and their managers stand. Without them those passes see through to the face, and the pulls' corners
@@ -152,6 +194,8 @@ export function addRackFibers(ctx) {
   // second at most (a camera in flight passes a rack in a frame or two), and written to the instances only when the
   // choice has changed ----
   const at = new THREE.Vector3(Infinity, 0, 0), looked = new THREE.Vector3(), look = new THREE.Vector3(), order = racks.map((_, i) => i), dist = new Float32Array(racks.length);
+  // each rack's dressing a shade of its own, so that a run of racks is not one yellow
+  const tones = racks.map((_, i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453, t = 0.86 + 0.2 * (s - Math.floor(s)); return new THREE.Color(t, t * (0.97 + 0.05 * ((i * 7) % 5) / 4), t); });
   const placed = racks.map(place), carries = new Uint8Array(racks.length), carried = new Uint8Array(racks.length).fill(2);
   const frustum = new THREE.Frustum(), clip = new THREE.Matrix4(), box = new THREE.Box3();
   const REPICK_MS = 120, OUTSIDE = 1e3, HIDDEN = 1e6;
@@ -190,11 +234,11 @@ export function addRackFibers(ctx) {
     const n = strands.map(() => 0); let far = 0;
     for (const i of order) {
       const v = variantOf(i);
-      if (carries[i]) strands[v].setMatrixAt(n[v]++, placed[i]);
-      else if (cards) { cards.setMatrixAt(far, placed[i]); cards.geometry.attributes.aTile.setX(far++, v); }
+      if (carries[i]) { strands[v].setColorAt(n[v], tones[i]); strands[v].setMatrixAt(n[v]++, placed[i]); }
+      else if (cards) { cards.setColorAt(far, tones[i]); cards.setMatrixAt(far, placed[i]); cards.geometry.attributes.aTile.setX(far++, v); }
     }
-    strands.forEach((m, v) => { m.count = n[v]; m.instanceMatrix.needsUpdate = true; });
-    if (cards) { cards.count = far; cards.instanceMatrix.needsUpdate = true; cards.geometry.attributes.aTile.needsUpdate = true; }
+    strands.forEach((m, v) => { m.count = n[v]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+    if (cards) { cards.count = far; cards.instanceMatrix.needsUpdate = true; if (cards.instanceColor) cards.instanceColor.needsUpdate = true; cards.geometry.attributes.aTile.needsUpdate = true; }
     if (sides) sides.count = far;
   }
   viewWatch.push(v => {

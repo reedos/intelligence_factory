@@ -24,11 +24,16 @@ import { modulePorts } from './lid-labels.js';
 /** Which file a generation's fibers come from. DGX H100 has none (fiber at the rear). */
 export const FIBER_SET = Object.freeze({ gb200: 'nvl', gb300: 'nvl', rubin: 'rubin' });
 /** The four variants a file holds, and the triangle budget the nearest racks' strands share (hall-rack-fibers.js). */
-export const FIBER_VARIANTS = 'abcd', FIBER_TRIANGLES = 190000;
-/** The most triangles a far rack's sides may have (the image itself is two): 176 racks of them stay inside the fibers' share of a frame. */
-export const FIBER_FAR_TRIANGLES = 28;
+export const FIBER_VARIANTS = 'abcd', FIBER_TRIANGLES = 250000;
+/** The most triangles a far rack's sides may have (the image itself is two): its manager's fingers and one band a tray and
+ *  edge for the loops, without which a far row was a run of plain yellow stripes from along the aisle. */
+export const FIBER_FAR_TRIANGLES = 360;
 /** The strands' color: fiber-routing.js FIBER_JACKET, the hall's own jacket (that module needs the scene kit; the test compares the two). */
 export const FIBER_JACKET_HEX = 0xd3b940;
+/** The same two jackets as the aisle draws them: the shades the Unreal aisle's lamps give a yellow and a blue jacket
+ *  (12/23/2026). Under this hall's cool lamps the site's own yellow read greenish at eye level (hue 52 on the picture,
+ *  where the Unreal aisle's reads 43). hall-aisle-look.js brings hall.js's own risers and cords to them at eye level. */
+export const AISLE_JACKET_HEX = 0xecba48, AISLE_CORD_HEX = 0x1a3e88;
 /** The order hall.js stands its racks in (rackMx): rows, then groups, then racks, 192 in all. The generator draws one variant a rack in this order. */
 export const FIBER_RACKS = 192;
 
@@ -63,11 +68,16 @@ export const RACK_FRONT = Object.freeze({
 //            pale boot from `bootZ`, then the strand; `reach` is the farthest any loop may stand from the centerline.
 //            `loop`, by set: how thick a loop is drawn, on how many sides, through how many points, and how deep it sags.
 //            A loop is drawn thicker than the strand it becomes in the ribbon (`strandR`), as the Unreal aisle's are: at a
-//            true 3 mm the four leads of a GB300 tray were hairs from the aisle. Vera Rubin has twice as many, so less so
-//   ribbon   each edge's flat bundle: one column a compute tray, the lowest tray outermost (a strand then reaches its
-//            column across columns still empty at that height), a tray's leads one behind another from `z`
+//            true 3 mm the four leads of a GB300 tray were hairs from the aisle
+//   ribbon   each edge's flat bundle, in two sheets: the lower group of compute trays fills the back one, the upper group
+//            the front one, each group across the whole width with its lowest tray outermost (a strand then reaches its
+//            column across columns still empty in its own sheet). So the upper trays' loops hang across the bundle that
+//            rises behind them, as the Unreal aisle's do. A tray's leads stand one behind another from `z`, two to a sheet
 //   frame    the black cable manager at each edge: a body from the cabinet's front to just behind the ribbon, and
-//            fingers every `pitch` (an arm at the outer edge, a bar across the ribbon's front)
+//            fingers every `pitch` (a shelf across the ribbon's front, out past the fin, with a short `wrap` down the
+//            ribbon's inner side: from along the aisle each one parts the yellow with a black line); `fin` is the manager's outer side, a black
+//            plate that stands past the ribbon toward the aisle, as the Unreal aisle's managers do. From along the
+//            aisle it covers the ribbon's outer side, so each rack's yellow is parted from the next one's by black
 //   strip    the passive patch strip each ribbon ends in, as the rack level ends its leads in one (rack-optics.js: a
 //            green termination on a steel plate): a steel plate and the row of green APC shells, in the hall's own
 //            shell green. It stands just under the rack's label plate: beside it, the managers stood 9 cm proud at both ends
@@ -84,21 +94,26 @@ export const RACK_FRONT = Object.freeze({
 //            manager, up it to the brush strip over the management switches. The top tray takes the innermost column
 //            and the back of it, as at the rack level, so no cord crosses another. The harness stays behind GB200's
 //            multimode risers (x + 0.232, from 0.6018)
+//   loom     the strands behind each rack's riser from its patch termination up into the duct's outlet, as the Unreal
+//            aisle's bundles leave their racks: `y` its two ends and its widest height, `half` half its width there and
+//            in the outlet's mouth (hall-aisle's DUCT_OUTLET: 40 mm wide). It stands behind the riser, so the riser and
+//            the flow in it stay in front. One small mesh, one instanced draw
 //   card     the far racks' image of the same fibers: its rectangle on the front, and the plane it stands on (`z`:
 //            the front of the ribbons, behind the managers' bars). An image seen from along the aisle has no depth,
 //            so each far rack also carries a few flat faces behind that plane (`<SET>_far` in the file, at most
 //            FIBER_FAR_TRIANGLES): the two sides of each cable manager and its ribbon, and the management harness as
 //            one blue block, which the image leaves out
 export const FIBER_DRESS = Object.freeze({
-  lead: Object.freeze({ start: RACK.D / 2 + 0.002, bootZ: RACK.D / 2 + 0.038, bootLength: 0.020, bootR: 0.0045, bootTipR: 0.0036, strandR: 0.0019, reach: 0.662,
-    loop: Object.freeze({ nvl: Object.freeze({ r: 0.0029, sides: 4, points: 11, sag: Object.freeze([0.045, 0.095]) }), rubin: Object.freeze({ r: 0.0024, sides: 3, points: 9, sag: Object.freeze([0.035, 0.080]) }) }) }),
+  lead: Object.freeze({ start: RACK.D / 2 + 0.002, bootZ: RACK.D / 2 + 0.038, bootLength: 0.024, bootR: 0.0045, bootTipR: 0.0036, strandR: 0.0019, reach: 0.674, long: 0.22,
+    loop: Object.freeze({ nvl: Object.freeze({ r: 0.0029, sides: 4, points: 11, sag: Object.freeze([0.050, 0.128]) }), rubin: Object.freeze({ r: 0.0036, sides: 4, points: 9, sag: Object.freeze([0.044, 0.112]) }) }) }),
   ribbon: Object.freeze({ x0: 0.2805, x1: 0.2415, z: RACK.D / 2 + 0.077, zPitch: 0.0027, top: 2.1425 }),
-  frame: Object.freeze({ x0: 0.2375, x1: 0.288, y0: 0.47, y1: 2.172, body: RACK.D / 2 + 0.073, arm: 0.0035, bar: Object.freeze([RACK.D / 2 + 0.0895, RACK.D / 2 + 0.093]), finger: 0.009, pitch: 3 * U }),
+  frame: Object.freeze({ x0: 0.2375, x1: 0.288, y0: 0.47, y1: 2.172, body: RACK.D / 2 + 0.073, fin: Object.freeze({ x: 0.2835, z: RACK.D / 2 + 0.124 }), bar: Object.freeze([RACK.D / 2 + 0.0895, RACK.D / 2 + 0.1435]), finger: 0.013, wrap: Object.freeze({ d: 0.003, h: 0.008 }), pitch: 3 * U }),
   strip: Object.freeze({ y: 2.150, plate: Object.freeze({ y0: 2.128, y1: 2.172, z0: RACK.D / 2 + 0.0728, z1: RACK.D / 2 + 0.0745 }),
     shells: Object.freeze({ x0: 0.2405, x1: 0.2815, h: 0.020, z0: RACK.D / 2 + 0.0743, z1: RACK.D / 2 + 0.090 }) }),
-  cord: Object.freeze({ r: 0.0014, bootR: 0.0027, bootZ: RACK.D / 2 + 0.047, band: 0.004,
+  cord: Object.freeze({ r: 0.0012, bootR: 0.0027, bootZ: RACK.D / 2 + 0.047, band: 0.004,
     sag: Object.freeze({ compute: Object.freeze([0.008, 0.015]), switch: Object.freeze([0.014, 0.026]) }), bow: Object.freeze([0.004, 0.012]), flat: 0.198,
-    harness: Object.freeze({ x: 0.2230, xPitch: 0.0033, z: RACK.D / 2 + 0.0425, zPitch: 0.0024, columns: 4, deep: 7 }) }),
+    harness: Object.freeze({ x: 0.2245, xPitch: 0.0027, z: RACK.D / 2 + 0.0425, zPitch: 0.0021, columns: 4, deep: 7 }) }),
+  loom: Object.freeze({ y: Object.freeze([2.343, 2.42, 2.64]), half: Object.freeze([0.0105, 0.0225, 0.0165]), z: Object.freeze([-0.0125, -0.0045]), strands: 12, r: 0.0027 }),
   // y at most `y - slope (z - z0)`: the sight line from the aisle's eye to the foot of the parallelism bands, less 5 mm
   ceiling: Object.freeze({ y: 2.320, z0: 0.5, slope: (2.325 - 1.68) / 1.15 }),
   card: Object.freeze({ x0: -0.296, x1: 0.296, y0: 0.40, y1: 0.40 + 0.592 * 624 / 192, z: RACK.D / 2 + 0.0895 }),
@@ -133,6 +148,6 @@ export function rackFiberPlan(accel) {
 
 /** The record the Blender generator reads: one plan a set (GB200 and GB300 share theirs), and the hall's own places. */
 export function rackFiberReference() {
-  return { unit: 1, front: RACK_FRONT, dress: FIBER_DRESS, variants: FIBER_VARIANTS, racks: FIBER_RACKS, jacket: FIBER_JACKET_HEX, shell: APC_SHELL_HEX, steel: STRIP_STEEL_HEX, cord: MGMT_CORD_HEX,
+  return { unit: 1, front: RACK_FRONT, dress: FIBER_DRESS, variants: FIBER_VARIANTS, racks: FIBER_RACKS, jacket: AISLE_JACKET_HEX, shell: APC_SHELL_HEX, steel: STRIP_STEEL_HEX, cord: AISLE_CORD_HEX,
     sets: { nvl: rackFiberPlan('gb300'), rubin: rackFiberPlan('rubin') } };
 }
