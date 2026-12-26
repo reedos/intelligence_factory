@@ -1,7 +1,7 @@
 import { LAYOUT as NVL_LAYOUT, PULLED as NVL_PULLED, trayY as nvlTrayY } from './nvl72-layout.js';
 import { THREE, MAT, Builder, flow } from '../kit.js';
 
-import { managedRoute, RACK_RUNWAY, ROW_RUNWAY, FIBER_JACKET } from './fiber-routing.js';
+import { managedRoute, fiberTube, RACK_RUNWAY, ROW_RUNWAY, FIBER_JACKET } from './fiber-routing.js';
 import { printDecals, textTexture } from './print-kit.js';
 import { nicLabel, labelLines, modulePorts } from './lid-labels.js';
 import { OSFP, QSFP } from './osfp-size.js';
@@ -14,11 +14,13 @@ import { etch } from './package-marks.js';
 // GB200/GB300: four compute-fabric OSFP cages; H100: four twin-port OSFP
 // cages for eight HCAs. Optical patch leads stay separate from NVLink copper.
 // Sources: NVIDIA DGX GB hardware/networking guide and DGX H100 user guide.
-export function addRackOptics(built, accel) {
+export function addRackOptics(built, accel, quality = {}) {
   const h100 = accel === 'h100', rubin = accel === 'rubin', U = .04445;
-  const hardware = new Builder(), modules = [], links = [], storageCages = [];
+  // The leads' and looms' jackets are drawn here, not baked into the rack's GLB (nativeOverlay, below): baked and thinned
+  // for the download they kept about 40 triangles a meter, and close up every bend was a corner between two rods.
+  const hardware = new Builder(), fibers = new Builder(), modules = [], links = [], storageCages = [];
   const lidLabels = [];
-  const mpoTags = [];   // cable flags on each patch lead, just behind its connector boot
+  const mpoTags = [], sleeves = new Builder();   // cable flags on each patch lead, where it turns along the tray's front
   const portNumbers = new Map();   // printed cage numbers on the tray faces, by number (realized on the authored hardware)
   const jacket = new THREE.MeshStandardMaterial({ color: FIBER_JACKET, roughness: .48, metalness: .08 });
   jacket.name = 'Optical patch cable jacket';
@@ -59,6 +61,8 @@ export function addRackOptics(built, accel) {
   const ZOFF = h100 ? DGX_RACK.cabinet.D / 2 - .535 : 0;
   const RAIL0 = .2685, RAIL_PITCH = .003, COL0 = .5505 + ZOFF, COL_PITCH = .003;
   const colMax = COL0 + (rows.length-1)*COL_PITCH;
+  const TAG = connectorCount > 1 ? [OSFP.label[0], .0059] : [.0154, .0059], climb = [];   // the flag tags' size; where each tray's leads start up the riser
+  const sleeve = new THREE.MeshStandardMaterial({ color: 0xb9bcbf, roughness: .7, metalness: 0, side: THREE.DoubleSide }); sleeve.name = 'MPO cable tag sleeve';
   rows.forEach((row,index) => {
     const pulled = row === (h100 ? 2 : NVL_PULLED);
     const floor = floorOf(row);
@@ -93,6 +97,7 @@ export function addRackOptics(built, accel) {
         hardware.box(.025,.003,.075,shell,x,y+.009,z+.042);
         for(let fin=0;fin<8;fin++)hardware.box(.0012,.010,.073,shell,x-.0105+fin*.003,y+.015,z+.042);
       }
+      let tagAt=null;
       for (let lane=0;lane<connectorCount;lane++) {
         const lead = leadList.find(l => l.port === port && l.lane === lane), slot = slotOf.get(lead), side = Math.sign(x);
         const cx=lead.x;
@@ -101,31 +106,48 @@ export function addRackOptics(built, accel) {
         const rail = side*(RAIL0 + slot*RAIL_PITCH);
         const tCol = COL0 + index*COL_PITCH, managerZ = direction*tCol;
         const start=[cx,y,z+direction*.044], end=[rail,2.32,managerZ];
-        // one tag per module, hanging under its lead or straddling a twin pair, clear of the connector faces
-        if (lane === 0) mpoTags.push({ p: [x, y - .0058, z + direction * .066], n: [0, 0, direction] });
         // Short faceplate run, then a controlled side return for the extended
         // service tray. Neighboring leads share a narrow, combed riser corridor.
         const tNatural = z*direction + .085 + slot*.008, tRun = Math.max(tNatural, colMax + .004 + slot*.004);
-        const exitZ = h100 ? z + direction*(.085 + slot*.008) : direction*tRun;
+        const exitZ = h100 ? z + direction*(.085 + slot*.008) : pulled ? z + direction*(.105 + slot*.008) : direction*tRun;   // the pulled tray has room for a wider first bend
         // the run into the manager passes between its comb fingers (every .18 from .22), never through one
         const finger=.22+Math.round((y-.22)/.18)*.18,runY=Math.abs(y-finger)<.013?finger+(y>=finger?.014:-.014):y;
+        climb[index]=Math.max(climb[index]??0,runY);
         // DGX H100 (rear cages): the leads run straight back past the rear rails (DGX_RACK.rail, x +-.22-.26, 0.23 m behind
         // the cabinet's center) to behind them and only then turn out to the manager; the pulled server's leads come back into
         // the rack inboard of the front rails the same way. The power cords keep to the side channels outboard of x +-.3
         // (rack.js). Other generations keep their front-side corridor.
         // (the pulled server's leads come back through its empty slot, inboard of the DGX cabinet's 19-inch rails at x +-.22)
         const behind=-(Math.max(.535 + ZOFF, colMax + .004) + slot*.004), inX=side*(.214-slot*.003);
-        const via=h100 ? (pulled ? [[cx,runY,exitZ+direction*.004],[inX,runY,exitZ+direction*.004],[inX,runY,behind],[rail,runY,behind]]
-          : [[cx,runY,behind],[rail,runY,behind]]) : [[cx,runY,exitZ+direction*.004],[rail,runY,exitZ+direction*.004]];
-        const points=managedRoute([start,[cx,y,exitZ],...via,
-          [rail,runY,managerZ],[rail,runY+.10,managerZ],end]);
+        // The step to a clear height is taken over the whole of a run, and the last few millimeters back to the lead's own
+        // column while it climbs its first 45 mm: until 12/25/2026 each was a run of its own, 4 mm long, so its bend was a corner.
+        const via=h100 ? (pulled ? [[cx,y,exitZ+direction*.02],[inX,runY,exitZ+direction*.02],[inX,runY,behind],[rail,runY,behind]]
+          : [[cx,y,exitZ],[cx,runY,behind],[rail,runY,behind]])
+          : pulled ? [[cx,y,exitZ],[rail,runY,exitZ],[rail,runY,managerZ]]
+          : [[cx,y,exitZ+direction*.004],...(runY===y?[]:[[side*.226,runY,exitZ+direction*.004]]),[rail,runY,exitZ+direction*.004]];
+        const points=managedRoute([start,...via,...(pulled&&!h100?[]:[[rail,runY+.045,managerZ]]),end],
+          pulled?.05:.035,{limit:.48,steps:quality.mobile?4:pulled?14:7});
+        // one tag per module: a printed sleeve wrapped round its lead (both leads of a twin pair) with the flag standing
+        // on it, on the lead's first run along the tray's front, where it faces the aisle. The aisle looks down on the leads, so
+        // a neighbor passing in front lies under the flag, not across its words.
+        const turn=points.findIndex((p,i)=>i&&Math.abs(points[i][0]-points[i-1][0])>.97*Math.hypot(...points[i].map((v,a)=>v-points[i-1][a])));
+        if(turn>0) {
+          const from=points[turn-1],to=points[turn],w=TAG[0],room=Math.abs(to[0]-from[0]);
+          const tagX=lane&&tagAt!==null?tagAt:from[0]+side*Math.min(w/2+.002,Math.max(room/2,.001)); tagAt=tagX;
+          const u=(tagX-from[0])/((to[0]-from[0])||1),ty=from[1]+(to[1]-from[1])*u,tz=from[2]+(to[2]-from[2])*u;
+          const slope=(to[1]-from[1])/((to[0]-from[0])||1);
+          sleeves.addM(fiberTube([-1,1].map(e=>[tagX+e*w/2,ty+e*w/2*slope,tz]),.0019,pulled?16:8),sleeve,new THREE.Matrix4());
+          // the frontmost lead of a pair carries the flag
+          const flag={ p: [tagX, ty+.0012+TAG[1]/2, tz], n: [0,0,direction], z: tz*direction };
+          if(!lane) mpoTags.push(flag); else if(flag.z>mpoTags.at(-1).z) mpoTags[mpoTags.length-1]=flag;
+        }
         const motion=flow(points,'eth',{count:8,speed:.30,size:.0013,k:1,trail:false});
         // Many neighboring fibers must remain individually readable; their
         // moving cores use less ribbon emission than the single backbone.
         motion.ribbonIntensity=.28;
         motion.rackOpticalLink={row,port,lane,start,end,managed:true};
-        // the pulled tray's leads are the ones the uplinks camera sees up close: rounder there, 5 sides elsewhere
-        hardware.addM(new THREE.TubeGeometry(motion.path,96,.0014,pulled?8:5,false),jacket,new THREE.Matrix4());
+        // the pulled tray's leads are the ones the uplinks camera sees up close: rounder there
+        fibers.addM(fiberTube(points,.0014,quality.mobile?(pulled?6:4):pulled?14:rubin?5:7),jacket,new THREE.Matrix4());
         built.dataFlows.push(motion);built.scene.add(motion.group);
         // A visible passive patch termination prevents fibers ending in air.
         hardware.box(.004,.020,.012,connector,rail,2.327,end[2]);
@@ -168,6 +190,15 @@ export function addRackOptics(built, accel) {
   });
   // Dark hook-and-loop straps gather the yellow patch leads in each riser corridor every 180 mm, between the
   // comb fingers (representative dressing; lead and connector counts unchanged).
+  // The leads of the riser stand 3 mm apart and are 2.8 mm thick, so the dark plate behind them showed through as rows of
+  // black pinholes. Each column is closed to the next one by a strip of jacket through their middles, and the front column
+  // across its own width: what shows between two leads is now fiber in shade.
+  for (const side of [-1,1]) rows.forEach((row,index) => {
+    const dir=h100?-1:1, from=climb[index]+.06, to=2.318, next=index+1<rows.length?climb[index+1]+.06:to, slots=Math.max(...slotOf.values());
+    const z=dir*(COL0+index*COL_PITCH), xIn=side*RAIL0, xOut=side*(RAIL0+slots*RAIL_PITCH);
+    if(index) fibers.box(.0006,to-from,COL_PITCH,jacket,xIn,(to+from)/2,z-dir*COL_PITCH/2);
+    fibers.box(Math.abs(xOut-xIn),next-from,.0006,jacket,(xIn+xOut)/2,(next+from)/2,z);
+  });
   const strap = new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: .92, metalness: 0 });
   strap.name = 'Hook-and-loop cable strap';
   const leadTop = Math.min(...rows.map(row => floorOf(row) + lowestCage)) + .12;
@@ -189,36 +220,43 @@ export function addRackOptics(built, accel) {
     // runway. This is a cable bundle, not an optical combiner or active switch.
     for(let strand=0;strand<4;strand++) {
       const x=center+(strand-1.5)*.0035,z=managerZ;
-      let f;
+      let f, points;
       if (h100) {
         const laneX=RACK_RUNWAY.x+(side<0?-.085:.035)+strand*.012;
         // Pass above the side lip before settling inside the yellow raceway.
         // the right-hand loom, which sits under the runway, crosses over the rack top and rises in the gap inboard of
         // the runway (x < .05), then drops in over the side wall like the left one, not through the runway floor
         const out = side>0 ? [[-.03+strand*.004,2.34,z],[-.03+strand*.004,RACK_RUNWAY.rimTop+.10,z]] : [[x,RACK_RUNWAY.rimTop+.10,z]];
-        f=flow(managedRoute([[x,2.34,z],...out,
+        points=managedRoute([[x,2.34,z],...out,
           [laneX,RACK_RUNWAY.rimTop+.10,z],[laneX,RACK_RUNWAY.cableY,z-.12],
-          [laneX,RACK_RUNWAY.cableY,-1.58]],.055),'eth',{count:9,speed:.4,size:.0017,k:1,trail:false});
+          [laneX,RACK_RUNWAY.cableY,-1.58]],.055);
+        f=flow(points,'eth',{count:9,speed:.4,size:.0017,k:1,trail:false});
         f.rackOpticalTrunk={laneX,runway:RACK_RUNWAY};
       } else {
         // NVL72: up the front manager, back over the B busway (above its hanger rods) to the runway along the row,
         // over its front lip, then along the row toward the leaf switches, each strand in its own lane.
         const RW=ROW_RUNWAY,laneZ=RW.z+(side<0?-.085:.035)+strand*.012,top=RW.rimTop+.14;
-        f=flow(managedRoute([[x,2.34,z],[x,top,z],[x,top,laneZ+.12],[x,RW.cableY,laneZ],
-          [RW.end,RW.cableY,laneZ]],.055),'eth',{count:9,speed:.4,size:.0017,k:1,trail:false});
+        points=managedRoute([[x,2.34,z],[x,top,z],[x,top,laneZ+.12],[x,RW.cableY,laneZ],
+          [RW.end,RW.cableY,laneZ]],.055);
+        f=flow(points,'eth',{count:9,speed:.4,size:.0017,k:1,trail:false});
         f.rackOpticalTrunk={laneZ,runway:RW};
       }
       f.ribbonIntensity=.30;
-      hardware.addM(new THREE.TubeGeometry(f.path,64,.0018,5,false),jacket,new THREE.Matrix4());
+      fibers.addM(fiberTube(points,.0018,quality.mobile?4:7),jacket,new THREE.Matrix4());
       built.dataFlows.push(f);built.scene.add(f.group);
     }
   }
   const mesh=hardware.build();mesh.name='Rack optical population and passive patch terminations';built.scene.add(mesh);
-  // MPO-12 flag tags: thin printed sleeves hanging off each lead, readable from either side (MPO-12/APC leads, as the
+  // nativeOverlay (compute-blender.js): kept as drawn here, beside the Blender hardware, and skipped by its exporter
+  const leads=fibers.build({cast:!quality.mobile});leads.name='Optical patch leads and looms';
+  leads.traverse(o=>{if(o.isMesh)o.userData.nativeOverlay=true;});built.scene.add(leads);
+  const wraps=sleeves.build({cast:false});wraps.name='MPO cable tag sleeves';
+  wraps.traverse(o=>{if(o.isMesh)o.userData.nativeOverlay=true;});built.scene.add(wraps);
+  // MPO-12 flag tags: thin printed flags on each lead's sleeve, readable from either side (MPO-12/APC leads, as the
   // module datasheets give; the tag form is representative).
   const pair = connectorCount > 1;
   printDecals(built.scene, { texture: textTexture([{ text: pair ? '2× MPO-12' : 'MPO-12', size: .62, weight: 700 }], { px: 64, aspect: pair ? 3.2 : 2.6, ink: '#1b1e22', align: 'center', plate: '#eef0f1' }),
-    size: pair ? [OSFP.label[0], .0059] : [.0154, .0059], placements: mpoTags, name: 'MPO patch lead tags', material: { roughness: .7, side: THREE.DoubleSide } });
+    size: TAG, placements: mpoTags, name: 'MPO patch lead tags', material: { roughness: .7, side: THREE.DoubleSide } });
   // Lid print: the NIC-side module class for this scenario (lid-labels.js), etched dark on the nickel shell.
   printDecals(built.scene, { texture: textTexture(labelLines(nicLabel(accel)), { px: 72, aspect: 2, ink: '#474d55', pad: .05 }),
     size: OSFP.label, placements: lidLabels, lift: .00008, name: 'NIC module lid labels', material: { roughness: .7, metalness: .25 } });

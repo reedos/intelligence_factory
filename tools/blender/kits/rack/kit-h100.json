@@ -1,14 +1,13 @@
 {
  "variant": "h100",
  "checked_against": "h100",
- "written": "12/09/2026",
- "script": "Tools/blender_hd/rack_parts_kit_hd.py",
+ "written": "12/25/2026",
+ "script": "tools/blender/rack-parts-kit.py",
  "frame": "metres, the site frame (x right, y up, z toward the viewer of the rack's front); the GLBs are +Y up and hold these numbers: place each at the rack's root, no offset",
  "source": {
   "accel": "h100",
-  "explode": "C:/Users/reedo/projects/if_unreal_59/SourceArt/hd/explode-rack-h100.glb",
-  "explode_triangles": 1885134,
-  "hd_triangles": 1885134
+  "explode": "rack-kit-base/h100.glb",
+  "explode_triangles": 44276
  },
  "take_apart_moves_m": {
   "frame": [
@@ -39,7 +38,7 @@
     "Parts screw zinc": 10856
    },
    "bounds_min": [
-    -0.4454,
+    -0.4104,
     0.328,
     -0.471
    ],
@@ -244,7 +243,7 @@
  },
  "chosen_dimensions_m": {
   "shelf": {
-   "back_air": 0.0002,
+   "back_air": 0.0001,
    "nose": 0.0106,
    "lip": 0.0012,
    "reveal": 0.0005,
@@ -311,9 +310,7 @@
    "frame": {
     "steps": 8,
     "crossings_over_0.3_mm": {},
-    "enclosed_stand_in_that_leaves": {
-     "top": 441
-    }
+    "enclosed_stand_in_that_leaves": {}
    }
   },
   "round_parts": {
@@ -321,9 +318,7 @@
    "fewest_sides": 24
   }
  },
- "notes": [
-  "take-apart: 441 triangles of the site's detail in group \"top\" are enclosed by a kit piece in file \"frame\" and pass through it when the rack is taken apart (the site moves that detail; the enclosure moves as group \"frame\")"
- ],
+ "notes": [],
  "failures": [],
  "pieces": {
   "tap-off 0 enclosure": {
@@ -390,8 +385,7 @@
      "z+": 0.016
     },
     "site_detail_groups": [
-     "frame",
-     "top"
+     "frame"
     ],
     "box_group": [
      "frame"
@@ -424,13 +418,13 @@
     },
     "saddle_and_jaws": [
      [
-      -0.2612,
+      -0.25953,
       3.078,
       -0.315
      ],
      [
       -0.144,
-      3.7993,
+      3.8,
       -0.185
      ]
     ],
@@ -458,9 +452,9 @@
    "show_on_layers": "as the rack feed (power)",
    "riders": "the site's breaker toggles, panel and upper screws are in take-apart group \"top\", which lifts 0.35 m: taken apart they leave this enclosure through its roof. The site's letter label (A or B) is inside the door and no longer shows. The lamps are emissive. A busway hanger crosses the site's saddle here: the mast stops beside the hanger and the saddle's end shows between them",
    "checks": {
-    "existing_triangles_near": 7466,
+    "existing_triangles_near": 514,
     "deepest_into_existing_mm": 0.0,
-    "crossings_with_its_own_stand_in": 364,
+    "crossings_with_its_own_stand_in": 144,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -528,8 +522,7 @@
      "z+": 0.016
     },
     "site_detail_groups": [
-     "frame",
-     "top"
+     "frame"
     ],
     "box_group": [
      "frame"
@@ -567,8 +560,8 @@
       -0.315
      ],
      [
-      0.2612,
-      3.7993,
+      0.25953,
+      3.8,
       -0.185
      ]
     ],
@@ -596,9 +589,9 @@
    "show_on_layers": "as the rack feed (power)",
    "riders": "the site's breaker toggles, panel and upper screws are in take-apart group \"top\", which lifts 0.35 m: taken apart they leave this enclosure through its roof. The site's letter label (A or B) is inside the door and no longer shows. The lamps are emissive. A busway hanger crosses the site's saddle here: the mast stops beside the hanger and the saddle's end shows between them",
    "checks": {
-    "existing_triangles_near": 7466,
+    "existing_triangles_near": 514,
     "deepest_into_existing_mm": 0.0,
-    "crossings_with_its_own_stand_in": 364,
+    "crossings_with_its_own_stand_in": 144,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -610,12 +603,12 @@
     {
      "what": "the side cover's plain skin between its stiffeners",
      "lo": [
-      -0.434,
+      -0.399,
       0.143,
       -0.52
      ],
      "hi": [
-      -0.433,
+      -0.398,
       2.157,
       0.52
      ]
@@ -630,17 +623,17 @@
     "Parts label plate": 164
    },
    "bounds_min": [
-    -0.4454,
+    -0.4104,
     0.328,
     -0.471
    ],
    "bounds_max": [
-    -0.4329,
+    -0.3979,
     1.972,
     0.471
    ],
    "measured": {
-    "cover_face_x": -0.433,
+    "cover_face_x": -0.398,
     "cover_y": [
      0.143,
      2.157
@@ -684,7 +677,7 @@
    "show_on_layers": "all (cabinet)",
    "riders": "the cover's skin is in the group named here; the rack's inner side panel (skin_l) slides out from behind it when the rack is taken apart",
    "checks": {
-    "existing_triangles_near": 82,
+    "existing_triangles_near": 30,
     "deepest_into_existing_mm": 0.1,
     "gap_to_what_carries_it_mm": 0.1
    }

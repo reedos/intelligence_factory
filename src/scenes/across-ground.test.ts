@@ -1,6 +1,7 @@
 import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
 // @ts-expect-error Vitest provides Node builtins.
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
+import { LINES, acrossLines, parseLines } from './across-lines.js';
 import * as THREE from 'three';
 import { compute, DEFAULT_SCENARIO } from '../model/engine';
 import { STATE_CARBON } from '../model/sites';
@@ -29,7 +30,7 @@ describe('the Scale across ground', () => {
     expect([far[1] - far[0], far[3] - far[2]]).toEqual([18432, 14336]);
   });
   it('ships its pictures at a desktop and a phone size', () => {
-    for (const [name, min] of [['ground-col', 500e3], ['ground-col-s', 100e3], ['ground-emit', 400e3], ['ground-emit-s', 100e3], ['far-col', 50e3], ['far-col-s', 15e3]] as const) {
+    for (const [name, min] of [['ground-col', 500e3], ['ground-col-s', 100e3], ['ground-emit', 300e3], ['ground-emit-s', 100e3], ['far-col', 50e3], ['far-col-s', 15e3]] as const) {
       const size = statSync(new URL(`../../public/textures/across/${name}.webp`, import.meta.url)).size;
       expect(size, name).toBeGreaterThan(min);
       expect(size, name).toBeLessThan(1.6e6);                        // the whole desktop set stays near 2 MB
@@ -51,12 +52,12 @@ describe('the Scale across ground', () => {
     // the flat vector map's metro glows are gone: the ground carries the towns' own lights
     expect(built.scene.getObjectByName('Metro night light')).toBeUndefined();
   });
-  it('draws the towns, the transmission grid, the borders and the carbon tint in its material', () => {
+  it('draws the towns and the carbon tint in its material', () => {
     const inner = built.scene.getObjectByName('Scale across ground').children[2];
     const shader: any = { uniforms: {}, vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader };
     inner.material.onBeforeCompile(shader);
     expect(shader.vertexShader).toContain('vGroundPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    for (const word of ['uEmit', 'uCarbon', 'uLights', 'uLines', 'uBorders', 'uField', 'uSpeck']) expect(shader.fragmentShader, word).toContain(word);
+    for (const word of ['uEmit', 'uCarbon', 'uLights', 'uField', 'uSpeck']) expect(shader.fragmentShader, word).toContain(word);
     expect(shader.fragmentShader.indexOf('uniform sampler2D uEmit')).toBeLessThan(shader.fragmentShader.indexOf('texture2D(uEmit, vMapUv)'));
     expect(shader.uniforms.uEmit.value.colorSpace).toBe(THREE.NoColorSpace);       // data, not colour
     expect(shader.uniforms.uCarbon.value.name).toBe('State grid carbon');
@@ -64,16 +65,40 @@ describe('the Scale across ground', () => {
     const shaded = Object.values(STATE_CARBON).map((c: any) => across.carbonColor(c.g));
     for (const c of shaded) expect(fills).toContain(c);
   });
+  it('draws the grid, the borders and the coast as vectors, one quad a segment, in a file under 300 KB', () => {
+    const file = readFileSync(new URL('../../public/textures/across/lines.bin', import.meta.url));
+    expect(file.byteLength).toBeLessThan(300e3);
+    const d: any = parseLines(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
+    const count = (k: number) => d.lines.filter((l: any) => l.kind === k).reduce((n: number, l: any) => n + l.count - 1, 0);
+    expect(count(0)).toBeGreaterThan(10000); expect(count(1)).toBeGreaterThan(2000); expect(count(2)).toBeGreaterThan(4000);
+    expect(d.xz.length / 2).toBe(d.lines.reduce((n: number, l: any) => n + l.count, 0));
+    // without the file (a failed load, a unit test) the map stands without its lines
+    expect(acrossLines({ inner: ground.GROUND.inner }).segments).toBe(0);
+    const mesh = built.scene.getObjectByName('Map lines: grid, borders, coast');
+    expect(mesh.material.blendEquation).toBe(THREE.MaxEquation);              // crossings never add up to bright dots
+    expect(mesh.position.y).toBe(0);
+  });
+  it('gives every campus the same graded ground, over its own glow and under its roads', () => {
+    const pads = built.scene.getObjectByName('Campus graded pads'), halo = built.scene.getObjectByName('Campus night-light halo');
+    expect(pads.count).toBe(halo.count);
+    const y = (m: THREE.InstancedMesh, i: number) => m.instanceMatrix.array[16 * i + 13];
+    for (let i = 0; i < pads.count; i++) {
+      const lift = y(pads, i) - y(halo, i);
+      expect(lift).toBeGreaterThan(0); expect(lift).toBeLessThan(0.05);
+      expect(built.powerDraw[i].at[1]).toBeCloseTo(y(halo, i), 5);
+    }
+    expect(pads.renderOrder).toBeGreaterThan(halo.renderOrder);
+  });
   it('lets the real grid stand out in the Power layer and step back in the other two', () => {
     const g = ground.acrossGround({ unit: () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), carbon: new THREE.Texture() });
     g.update('power');
-    expect(g.uniforms.uLines.value.w).toBeCloseTo(ground.LOOK.lines.gain, 6);
+    expect(g.lines.uniforms.uPower.value.w).toBeCloseTo(LINES.power.gain, 6);
     for (let i = 0; i < 200; i++) g.update('data', 0.016);
-    expect(g.uniforms.uLines.value.w).toBeCloseTo(ground.LOOK.lines.gain * ground.LINE_BY_MODE.data, 4);
+    expect(g.lines.uniforms.uPower.value.w).toBeCloseTo(LINES.power.gain * ground.LINE_BY_MODE.data, 4);
     g.update('heat', 0.016);
-    expect(g.uniforms.uLines.value.w).toBeCloseTo(ground.LOOK.lines.gain * ground.LINE_BY_MODE.heat, 4);
+    expect(g.lines.uniforms.uPower.value.w).toBeCloseTo(LINES.power.gain * ground.LINE_BY_MODE.heat, 4);
     for (let i = 0; i < 200; i++) g.update('power', 0.016);
-    expect(g.uniforms.uLines.value.w).toBeCloseTo(ground.LOOK.lines.gain, 4);
+    expect(g.lines.uniforms.uPower.value.w).toBeCloseTo(LINES.power.gain, 4);
   });
   it('tints the states by grid carbon where their tags show: the Power and Heat layers, not the Data layer', () => {
     const g = ground.acrossGround({ unit: () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), carbon: new THREE.Texture() });

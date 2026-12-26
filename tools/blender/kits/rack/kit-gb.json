@@ -1,14 +1,13 @@
 {
  "variant": "gb",
  "checked_against": "gb200",
- "written": "12/09/2026",
- "script": "Tools/blender_hd/rack_parts_kit_hd.py",
+ "written": "12/25/2026",
+ "script": "tools/blender/rack-parts-kit.py",
  "frame": "metres, the site frame (x right, y up, z toward the viewer of the rack's front); the GLBs are +Y up and hold these numbers: place each at the rack's root, no offset",
  "source": {
   "accel": "gb200",
-  "explode": "C:/Users/reedo/projects/if_unreal_59/SourceArt/hd/explode-rack-gb200.glb",
-  "explode_triangles": 5794162,
-  "hd_triangles": 5794162
+  "explode": "rack-kit-base/gb200.glb",
+  "explode_triangles": 145324
  },
  "take_apart_moves_m": {
   "frame": [
@@ -19,7 +18,7 @@
   "trays": [
    0.0,
    0.0,
-   0.55
+   0.0
   ]
  },
  "files": {
@@ -84,12 +83,12 @@
    "bounds_min": [
     -0.222,
     0.29498,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.222,
     1.93418,
-    0.5082
+    0.5081
    ]
   }
  },
@@ -503,7 +502,7 @@
  },
  "chosen_dimensions_m": {
   "shelf": {
-   "back_air": 0.0002,
+   "back_air": 0.0001,
    "nose": 0.0106,
    "lip": 0.0012,
    "reveal": 0.0005,
@@ -570,9 +569,7 @@
    "frame": {
     "steps": 8,
     "crossings_over_0.3_mm": {},
-    "enclosed_stand_in_that_leaves": {
-     "top": 398
-    }
+    "enclosed_stand_in_that_leaves": {}
    },
    "trays": {
     "steps": 8,
@@ -585,9 +582,7 @@
    "fewest_sides": 24
   }
  },
- "notes": [
-  "take-apart: 398 triangles of the site's detail in group \"top\" are enclosed by a kit piece in file \"frame\" and pass through it when the rack is taken apart (the site moves that detail; the enclosure moves as group \"frame\")"
- ],
+ "notes": [],
  "failures": [],
  "pieces": {
   "shelf 0 cage": {
@@ -617,12 +612,12 @@
    "bounds_min": [
     -0.222,
     0.29498,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.222,
     0.33398,
-    0.4922
+    0.4921
    ],
    "measured": {
     "shelf_x": [
@@ -675,9 +670,10 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 196,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.273
+    "crossings_with_its_own_stand_in": 160,
+    "gap_to_what_carries_it_mm": 0.29
    }
   },
   "shelf 0 module 0": {
@@ -714,14 +710,14 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    -0.18641,
+    -0.18642,
     0.29618,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.11952,
+    -0.11953,
     0.33277,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
@@ -745,7 +741,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.008
    }
   },
   "shelf 0 module 1": {
@@ -784,16 +780,16 @@
    "bounds_min": [
     -0.11852,
     0.29618,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     -0.05163,
     0.33277,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     -0.11902,
+     -0.11903,
      -0.05113
     ],
     "over_site_panel_x": [
@@ -813,7 +809,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.001
    }
   },
   "shelf 0 module 2": {
@@ -852,17 +848,17 @@
    "bounds_min": [
     -0.05063,
     0.29618,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.01626,
     0.33277,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
      -0.05113,
-     0.01676
+     0.01675
     ],
     "over_site_panel_x": [
      -0.04426,
@@ -881,7 +877,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.005
+    "gap_to_what_carries_it_mm": 0.006
    }
   },
   "shelf 0 module 3": {
@@ -918,19 +914,19 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    0.01726,
+    0.01725,
     0.29618,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    0.08415,
+    0.08414,
     0.33277,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.01676,
-     0.08465
+     0.01675,
+     0.08464
     ],
     "over_site_panel_x": [
      0.02363,
@@ -949,7 +945,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.004
+    "gap_to_what_carries_it_mm": 0.003
    }
   },
   "shelf 0 module 4": {
@@ -986,19 +982,19 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    0.08515,
+    0.08514,
     0.29618,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    0.15204,
+    0.15203,
     0.33277,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.08465,
-     0.15254
+     0.08464,
+     0.15253
     ],
     "over_site_panel_x": [
      0.09152,
@@ -1056,17 +1052,17 @@
    "bounds_min": [
     0.15304,
     0.29618,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.21993,
     0.33277,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.15254,
-     0.22043
+     0.15253,
+     0.22042
     ],
     "over_site_panel_x": [
      0.15941,
@@ -1083,8 +1079,9 @@
    "show_on_layers": "as the power shelves",
    "riders": "the green and amber light pipes are their own materials (the green is emissive)",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -1121,12 +1118,12 @@
    "bounds_min": [
     -0.2208,
     0.29618,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.18741,
+    -0.18742,
     0.33277,
-    0.4948
+    0.4947
    ],
    "measured": {},
    "chosen": {
@@ -1134,8 +1131,9 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -1166,12 +1164,12 @@
    "bounds_min": [
     -0.222,
     0.33943,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.222,
     0.37843,
-    0.4922
+    0.4921
    ],
    "measured": {
     "shelf_x": [
@@ -1224,9 +1222,10 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 196,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.273
+    "crossings_with_its_own_stand_in": 160,
+    "gap_to_what_carries_it_mm": 0.29
    }
   },
   "shelf 1 module 0": {
@@ -1263,14 +1262,14 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    -0.18641,
+    -0.18642,
     0.34063,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.11952,
+    -0.11953,
     0.37722,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
@@ -1294,7 +1293,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.008
    }
   },
   "shelf 1 module 1": {
@@ -1333,16 +1332,16 @@
    "bounds_min": [
     -0.11852,
     0.34063,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     -0.05163,
     0.37722,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     -0.11902,
+     -0.11903,
      -0.05113
     ],
     "over_site_panel_x": [
@@ -1362,7 +1361,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.001
    }
   },
   "shelf 1 module 2": {
@@ -1401,17 +1400,17 @@
    "bounds_min": [
     -0.05063,
     0.34063,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.01626,
     0.37722,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
      -0.05113,
-     0.01676
+     0.01675
     ],
     "over_site_panel_x": [
      -0.04426,
@@ -1430,7 +1429,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.005
+    "gap_to_what_carries_it_mm": 0.006
    }
   },
   "shelf 1 module 3": {
@@ -1467,19 +1466,19 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    0.01726,
+    0.01725,
     0.34063,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    0.08415,
+    0.08414,
     0.37722,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.01676,
-     0.08465
+     0.01675,
+     0.08464
     ],
     "over_site_panel_x": [
      0.02363,
@@ -1498,7 +1497,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.004
+    "gap_to_what_carries_it_mm": 0.003
    }
   },
   "shelf 1 module 4": {
@@ -1535,19 +1534,19 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    0.08515,
+    0.08514,
     0.34063,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    0.15204,
+    0.15203,
     0.37722,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.08465,
-     0.15254
+     0.08464,
+     0.15253
     ],
     "over_site_panel_x": [
      0.09152,
@@ -1605,17 +1604,17 @@
    "bounds_min": [
     0.15304,
     0.34063,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.21993,
     0.37722,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.15254,
-     0.22043
+     0.15253,
+     0.22042
     ],
     "over_site_panel_x": [
      0.15941,
@@ -1632,8 +1631,9 @@
    "show_on_layers": "as the power shelves",
    "riders": "the green and amber light pipes are their own materials (the green is emissive)",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -1670,12 +1670,12 @@
    "bounds_min": [
     -0.2208,
     0.34063,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.18741,
+    -0.18742,
     0.37722,
-    0.4948
+    0.4947
    ],
    "measured": {},
    "chosen": {
@@ -1683,8 +1683,9 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -1715,12 +1716,12 @@
    "bounds_min": [
     -0.222,
     0.38388,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.222,
     0.42287,
-    0.4922
+    0.4921
    ],
    "measured": {
     "shelf_x": [
@@ -1773,9 +1774,10 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 196,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.273
+    "crossings_with_its_own_stand_in": 160,
+    "gap_to_what_carries_it_mm": 0.29
    }
   },
   "shelf 2 module 0": {
@@ -1812,14 +1814,14 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    -0.18641,
+    -0.18642,
     0.38508,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.11952,
+    -0.11953,
     0.42167,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
@@ -1843,7 +1845,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.008
    }
   },
   "shelf 2 module 1": {
@@ -1882,16 +1884,16 @@
    "bounds_min": [
     -0.11852,
     0.38508,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     -0.05163,
     0.42167,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     -0.11902,
+     -0.11903,
      -0.05113
     ],
     "over_site_panel_x": [
@@ -1911,7 +1913,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.001
    }
   },
   "shelf 2 module 2": {
@@ -1950,17 +1952,17 @@
    "bounds_min": [
     -0.05063,
     0.38508,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.01626,
     0.42167,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
      -0.05113,
-     0.01676
+     0.01675
     ],
     "over_site_panel_x": [
      -0.04426,
@@ -1979,7 +1981,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.001
+    "gap_to_what_carries_it_mm": 0.006
    }
   },
   "shelf 2 module 3": {
@@ -2016,19 +2018,19 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    0.01726,
+    0.01725,
     0.38508,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    0.08415,
+    0.08414,
     0.42167,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.01676,
-     0.08465
+     0.01675,
+     0.08464
     ],
     "over_site_panel_x": [
      0.02363,
@@ -2047,7 +2049,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.005
+    "gap_to_what_carries_it_mm": 0.003
    }
   },
   "shelf 2 module 4": {
@@ -2084,19 +2086,19 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    0.08515,
+    0.08514,
     0.38508,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    0.15204,
+    0.15203,
     0.42167,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.08465,
-     0.15254
+     0.08464,
+     0.15253
     ],
     "over_site_panel_x": [
      0.09152,
@@ -2154,17 +2156,17 @@
    "bounds_min": [
     0.15304,
     0.38508,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.21993,
     0.42167,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.15254,
-     0.22043
+     0.15253,
+     0.22042
     ],
     "over_site_panel_x": [
      0.15941,
@@ -2181,8 +2183,9 @@
    "show_on_layers": "as the power shelves",
    "riders": "the green and amber light pipes are their own materials (the green is emissive)",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -2219,12 +2222,12 @@
    "bounds_min": [
     -0.2208,
     0.38508,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.18741,
+    -0.18742,
     0.42167,
-    0.4948
+    0.4947
    ],
    "measured": {},
    "chosen": {
@@ -2232,8 +2235,9 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -2264,12 +2268,12 @@
    "bounds_min": [
     -0.222,
     0.42832,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.222,
     0.46732,
-    0.4922
+    0.4921
    ],
    "measured": {
     "shelf_x": [
@@ -2322,9 +2326,10 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 196,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.273
+    "crossings_with_its_own_stand_in": 160,
+    "gap_to_what_carries_it_mm": 0.29
    }
   },
   "shelf 3 module 0": {
@@ -2361,14 +2366,14 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    -0.18641,
+    -0.18642,
     0.42952,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.11952,
+    -0.11953,
     0.46612,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
@@ -2392,7 +2397,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.008
    }
   },
   "shelf 3 module 1": {
@@ -2431,16 +2436,16 @@
    "bounds_min": [
     -0.11852,
     0.42952,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     -0.05163,
     0.46612,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     -0.11902,
+     -0.11903,
      -0.05113
     ],
     "over_site_panel_x": [
@@ -2460,7 +2465,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.001
    }
   },
   "shelf 3 module 2": {
@@ -2499,17 +2504,17 @@
    "bounds_min": [
     -0.05063,
     0.42952,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.01626,
     0.46612,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
      -0.05113,
-     0.01676
+     0.01675
     ],
     "over_site_panel_x": [
      -0.04426,
@@ -2528,7 +2533,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.001
+    "gap_to_what_carries_it_mm": 0.006
    }
   },
   "shelf 3 module 3": {
@@ -2565,19 +2570,19 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    0.01726,
+    0.01725,
     0.42952,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    0.08415,
+    0.08414,
     0.46612,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.01676,
-     0.08465
+     0.01675,
+     0.08464
     ],
     "over_site_panel_x": [
      0.02363,
@@ -2596,7 +2601,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.005
+    "gap_to_what_carries_it_mm": 0.003
    }
   },
   "shelf 3 module 4": {
@@ -2633,19 +2638,19 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    0.08515,
+    0.08514,
     0.42952,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    0.15204,
+    0.15203,
     0.46612,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.08465,
-     0.15254
+     0.08464,
+     0.15253
     ],
     "over_site_panel_x": [
      0.09152,
@@ -2703,17 +2708,17 @@
    "bounds_min": [
     0.15304,
     0.42952,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.21993,
     0.46612,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.15254,
-     0.22043
+     0.15253,
+     0.22042
     ],
     "over_site_panel_x": [
      0.15941,
@@ -2730,8 +2735,9 @@
    "show_on_layers": "as the power shelves",
    "riders": "the green and amber light pipes are their own materials (the green is emissive)",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -2768,12 +2774,12 @@
    "bounds_min": [
     -0.2208,
     0.42952,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.18741,
+    -0.18742,
     0.46612,
-    0.4948
+    0.4947
    ],
    "measured": {},
    "chosen": {
@@ -2781,8 +2787,9 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -2813,12 +2820,12 @@
    "bounds_min": [
     -0.222,
     1.76183,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.222,
     1.80082,
-    0.4922
+    0.4921
    ],
    "measured": {
     "shelf_x": [
@@ -2871,9 +2878,10 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 196,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.273
+    "crossings_with_its_own_stand_in": 160,
+    "gap_to_what_carries_it_mm": 0.29
    }
   },
   "shelf 4 module 0": {
@@ -2910,14 +2918,14 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    -0.18641,
+    -0.18642,
     1.76303,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.11952,
+    -0.11953,
     1.79962,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
@@ -2941,7 +2949,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.008
    }
   },
   "shelf 4 module 1": {
@@ -2980,16 +2988,16 @@
    "bounds_min": [
     -0.11852,
     1.76303,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     -0.05163,
     1.79962,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     -0.11902,
+     -0.11903,
      -0.05113
     ],
     "over_site_panel_x": [
@@ -3009,7 +3017,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.001
    }
   },
   "shelf 4 module 2": {
@@ -3048,17 +3056,17 @@
    "bounds_min": [
     -0.05063,
     1.76303,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.01626,
     1.79962,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
      -0.05113,
-     0.01676
+     0.01675
     ],
     "over_site_panel_x": [
      -0.04426,
@@ -3077,7 +3085,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.001
+    "gap_to_what_carries_it_mm": 0.006
    }
   },
   "shelf 4 module 3": {
@@ -3114,19 +3122,19 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    0.01726,
+    0.01725,
     1.76303,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    0.08415,
+    0.08414,
     1.79962,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.01676,
-     0.08465
+     0.01675,
+     0.08464
     ],
     "over_site_panel_x": [
      0.02363,
@@ -3145,7 +3153,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.005
+    "gap_to_what_carries_it_mm": 0.003
    }
   },
   "shelf 4 module 4": {
@@ -3182,19 +3190,19 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    0.08515,
+    0.08514,
     1.76303,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    0.15204,
+    0.15203,
     1.79962,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.08465,
-     0.15254
+     0.08464,
+     0.15253
     ],
     "over_site_panel_x": [
      0.09152,
@@ -3252,17 +3260,17 @@
    "bounds_min": [
     0.15304,
     1.76303,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.21993,
     1.79962,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.15254,
-     0.22043
+     0.15253,
+     0.22042
     ],
     "over_site_panel_x": [
      0.15941,
@@ -3279,8 +3287,9 @@
    "show_on_layers": "as the power shelves",
    "riders": "the green and amber light pipes are their own materials (the green is emissive)",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -3317,12 +3326,12 @@
    "bounds_min": [
     -0.2208,
     1.76303,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.18741,
+    -0.18742,
     1.79962,
-    0.4948
+    0.4947
    ],
    "measured": {},
    "chosen": {
@@ -3330,8 +3339,9 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -3362,12 +3372,12 @@
    "bounds_min": [
     -0.222,
     1.80628,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.222,
     1.84527,
-    0.4922
+    0.4921
    ],
    "measured": {
     "shelf_x": [
@@ -3420,9 +3430,10 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 196,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.273
+    "crossings_with_its_own_stand_in": 160,
+    "gap_to_what_carries_it_mm": 0.29
    }
   },
   "shelf 5 module 0": {
@@ -3459,14 +3470,14 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    -0.18641,
+    -0.18642,
     1.80747,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.11952,
+    -0.11953,
     1.84407,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
@@ -3490,7 +3501,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.008
    }
   },
   "shelf 5 module 1": {
@@ -3529,16 +3540,16 @@
    "bounds_min": [
     -0.11852,
     1.80747,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     -0.05163,
     1.84407,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     -0.11902,
+     -0.11903,
      -0.05113
     ],
     "over_site_panel_x": [
@@ -3558,7 +3569,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.001
    }
   },
   "shelf 5 module 2": {
@@ -3597,17 +3608,17 @@
    "bounds_min": [
     -0.05063,
     1.80747,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.01626,
     1.84407,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
      -0.05113,
-     0.01676
+     0.01675
     ],
     "over_site_panel_x": [
      -0.04426,
@@ -3626,7 +3637,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.001
+    "gap_to_what_carries_it_mm": 0.006
    }
   },
   "shelf 5 module 3": {
@@ -3663,19 +3674,19 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    0.01726,
+    0.01725,
     1.80747,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    0.08415,
+    0.08414,
     1.84407,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.01676,
-     0.08465
+     0.01675,
+     0.08464
     ],
     "over_site_panel_x": [
      0.02363,
@@ -3694,7 +3705,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.005
+    "gap_to_what_carries_it_mm": 0.003
    }
   },
   "shelf 5 module 4": {
@@ -3731,19 +3742,19 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    0.08515,
+    0.08514,
     1.80747,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    0.15204,
+    0.15203,
     1.84407,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.08465,
-     0.15254
+     0.08464,
+     0.15253
     ],
     "over_site_panel_x": [
      0.09152,
@@ -3801,17 +3812,17 @@
    "bounds_min": [
     0.15304,
     1.80747,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.21993,
     1.84407,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.15254,
-     0.22043
+     0.15253,
+     0.22042
     ],
     "over_site_panel_x": [
      0.15941,
@@ -3828,8 +3839,9 @@
    "show_on_layers": "as the power shelves",
    "riders": "the green and amber light pipes are their own materials (the green is emissive)",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -3866,12 +3878,12 @@
    "bounds_min": [
     -0.2208,
     1.80747,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.18741,
+    -0.18742,
     1.84407,
-    0.4948
+    0.4947
    ],
    "measured": {},
    "chosen": {
@@ -3879,8 +3891,9 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -3911,12 +3924,12 @@
    "bounds_min": [
     -0.222,
     1.85073,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.222,
     1.88972,
-    0.4922
+    0.4921
    ],
    "measured": {
     "shelf_x": [
@@ -3969,9 +3982,10 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 196,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.273
+    "crossings_with_its_own_stand_in": 160,
+    "gap_to_what_carries_it_mm": 0.29
    }
   },
   "shelf 6 module 0": {
@@ -4008,14 +4022,14 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    -0.18641,
+    -0.18642,
     1.85193,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.11952,
+    -0.11953,
     1.88852,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
@@ -4039,7 +4053,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.008
    }
   },
   "shelf 6 module 1": {
@@ -4078,16 +4092,16 @@
    "bounds_min": [
     -0.11852,
     1.85193,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     -0.05163,
     1.88852,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     -0.11902,
+     -0.11903,
      -0.05113
     ],
     "over_site_panel_x": [
@@ -4107,7 +4121,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.001
    }
   },
   "shelf 6 module 2": {
@@ -4146,17 +4160,17 @@
    "bounds_min": [
     -0.05063,
     1.85193,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.01626,
     1.88852,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
      -0.05113,
-     0.01676
+     0.01675
     ],
     "over_site_panel_x": [
      -0.04426,
@@ -4175,7 +4189,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.001
+    "gap_to_what_carries_it_mm": 0.006
    }
   },
   "shelf 6 module 3": {
@@ -4212,19 +4226,19 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    0.01726,
+    0.01725,
     1.85193,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    0.08415,
+    0.08414,
     1.88852,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.01676,
-     0.08465
+     0.01675,
+     0.08464
     ],
     "over_site_panel_x": [
      0.02363,
@@ -4243,7 +4257,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.005
+    "gap_to_what_carries_it_mm": 0.003
    }
   },
   "shelf 6 module 4": {
@@ -4280,19 +4294,19 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    0.08515,
+    0.08514,
     1.85193,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    0.15204,
+    0.15203,
     1.88852,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.08465,
-     0.15254
+     0.08464,
+     0.15253
     ],
     "over_site_panel_x": [
      0.09152,
@@ -4350,17 +4364,17 @@
    "bounds_min": [
     0.15304,
     1.85193,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.21993,
     1.88852,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.15254,
-     0.22043
+     0.15253,
+     0.22042
     ],
     "over_site_panel_x": [
      0.15941,
@@ -4377,8 +4391,9 @@
    "show_on_layers": "as the power shelves",
    "riders": "the green and amber light pipes are their own materials (the green is emissive)",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -4415,12 +4430,12 @@
    "bounds_min": [
     -0.2208,
     1.85193,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.18741,
+    -0.18742,
     1.88852,
-    0.4948
+    0.4947
    ],
    "measured": {},
    "chosen": {
@@ -4428,8 +4443,9 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -4460,12 +4476,12 @@
    "bounds_min": [
     -0.222,
     1.89518,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.222,
     1.93418,
-    0.4922
+    0.4921
    ],
    "measured": {
     "shelf_x": [
@@ -4518,9 +4534,10 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 196,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.273
+    "crossings_with_its_own_stand_in": 160,
+    "gap_to_what_carries_it_mm": 0.29
    }
   },
   "shelf 7 module 0": {
@@ -4557,14 +4574,14 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    -0.18641,
+    -0.18642,
     1.89638,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.11952,
+    -0.11953,
     1.93297,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
@@ -4588,7 +4605,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.008
    }
   },
   "shelf 7 module 1": {
@@ -4627,16 +4644,16 @@
    "bounds_min": [
     -0.11852,
     1.89638,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     -0.05163,
     1.93297,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     -0.11902,
+     -0.11903,
      -0.05113
     ],
     "over_site_panel_x": [
@@ -4656,7 +4673,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.001
    }
   },
   "shelf 7 module 2": {
@@ -4695,17 +4712,17 @@
    "bounds_min": [
     -0.05063,
     1.89638,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.01626,
     1.93297,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
      -0.05113,
-     0.01676
+     0.01675
     ],
     "over_site_panel_x": [
      -0.04426,
@@ -4724,7 +4741,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.001
+    "gap_to_what_carries_it_mm": 0.006
    }
   },
   "shelf 7 module 3": {
@@ -4761,19 +4778,19 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    0.01726,
+    0.01725,
     1.89638,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    0.08415,
+    0.08414,
     1.93297,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.01676,
-     0.08465
+     0.01675,
+     0.08464
     ],
     "over_site_panel_x": [
      0.02363,
@@ -4792,7 +4809,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.005
+    "gap_to_what_carries_it_mm": 0.003
    }
   },
   "shelf 7 module 4": {
@@ -4829,19 +4846,19 @@
     "Parts LED amber": 142
    },
    "bounds_min": [
-    0.08515,
+    0.08514,
     1.89638,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    0.15204,
+    0.15203,
     1.93297,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.08465,
-     0.15254
+     0.08464,
+     0.15253
     ],
     "over_site_panel_x": [
      0.09152,
@@ -4899,17 +4916,17 @@
    "bounds_min": [
     0.15304,
     1.89638,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.21993,
     1.93297,
-    0.5082
+    0.5081
    ],
    "measured": {
     "cell_x": [
-     0.15254,
-     0.22043
+     0.15253,
+     0.22042
     ],
     "over_site_panel_x": [
      0.15941,
@@ -4926,8 +4943,9 @@
    "show_on_layers": "as the power shelves",
    "riders": "the green and amber light pipes are their own materials (the green is emissive)",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -4964,12 +4982,12 @@
    "bounds_min": [
     -0.2208,
     1.89638,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.18741,
+    -0.18742,
     1.93297,
-    0.4948
+    0.4947
    ],
    "measured": {},
    "chosen": {
@@ -4977,8 +4995,9 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -5046,8 +5065,7 @@
      "z+": 0.016
     },
     "site_detail_groups": [
-     "frame",
-     "top"
+     "frame"
     ],
     "box_group": [
      "frame"
@@ -5086,7 +5104,7 @@
      ],
      [
       -0.064,
-      3.16868,
+      3.169,
       -0.185
      ]
     ],
@@ -5111,9 +5129,9 @@
    "show_on_layers": "as the rack feed (power)",
    "riders": "the site's breaker toggles, panel and upper screws are in take-apart group \"top\", which lifts 0.35 m: taken apart they leave this enclosure through its roof. The site's letter label (A or B) is inside the door and no longer shows. The lamps are emissive",
    "checks": {
-    "existing_triangles_near": 7234,
+    "existing_triangles_near": 470,
     "deepest_into_existing_mm": 0.0,
-    "crossings_with_its_own_stand_in": 216,
+    "crossings_with_its_own_stand_in": 20,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -5181,8 +5199,7 @@
      "z+": 0.016
     },
     "site_detail_groups": [
-     "frame",
-     "top"
+     "frame"
     ],
     "box_group": [
      "frame"
@@ -5221,7 +5238,7 @@
      ],
      [
       0.176,
-      3.16868,
+      3.169,
       0.315
      ]
     ],
@@ -5246,9 +5263,9 @@
    "show_on_layers": "as the rack feed (power)",
    "riders": "the site's breaker toggles, panel and upper screws are in take-apart group \"top\", which lifts 0.35 m: taken apart they leave this enclosure through its roof. The site's letter label (A or B) is inside the door and no longer shows. The lamps are emissive",
    "checks": {
-    "existing_triangles_near": 7234,
+    "existing_triangles_near": 470,
     "deepest_into_existing_mm": 0.0,
-    "crossings_with_its_own_stand_in": 216,
+    "crossings_with_its_own_stand_in": 20,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -5299,7 +5316,7 @@
      -0.46
     ],
     "coupler_r": 0.024,
-    "hose_r": 0.01815,
+    "hose_r": 0.019,
     "nothing_stood_over_it": true,
     "coupler_group": [
      "frame"
@@ -5312,7 +5329,7 @@
    "show_on_layers": "as the manifolds (heat)",
    "riders": "\"Loop ...\" materials only: leave the whole loop out by leaving those meshes out",
    "checks": {
-    "existing_triangles_near": 108,
+    "existing_triangles_near": 36,
     "deepest_into_existing_mm": 0.0,
     "gap_to_what_carries_it_mm": 0.2
    }
@@ -5364,7 +5381,7 @@
      -0.46
     ],
     "coupler_r": 0.024,
-    "hose_r": 0.01815,
+    "hose_r": 0.019,
     "nothing_stood_over_it": true,
     "coupler_group": [
      "frame"
@@ -5377,7 +5394,7 @@
    "show_on_layers": "as the manifolds (heat)",
    "riders": "\"Loop ...\" materials only: leave the whole loop out by leaving those meshes out",
    "checks": {
-    "existing_triangles_near": 108,
+    "existing_triangles_near": 36,
     "deepest_into_existing_mm": 0.0,
     "gap_to_what_carries_it_mm": 0.2
    }
@@ -5496,7 +5513,7 @@
    },
    "show_on_layers": "as the manifolds (heat)",
    "checks": {
-    "existing_triangles_near": 46,
+    "existing_triangles_near": 8,
     "deepest_into_existing_mm": 0.0,
     "gap_to_what_carries_it_mm": 0.181
    }
@@ -5620,12 +5637,12 @@
     {
      "what": "the side cover's plain skin between its stiffeners",
      "lo": [
-      -0.334,
+      -0.299,
       0.143,
       -0.455
      ],
      "hi": [
-      -0.333,
+      -0.298,
       2.157,
       0.455
      ]
@@ -5640,17 +5657,17 @@
     "Parts label plate": 164
    },
    "bounds_min": [
-    -0.3454,
+    -0.3104,
     0.328,
     -0.406
    ],
    "bounds_max": [
-    -0.3329,
+    -0.2979,
     1.972,
     0.406
    ],
    "measured": {
-    "cover_face_x": -0.333,
+    "cover_face_x": -0.298,
     "cover_y": [
      0.143,
      2.157
@@ -5694,7 +5711,7 @@
    "show_on_layers": "all (cabinet)",
    "riders": "the cover's skin is in the group named here; the rack's inner side panel (skin_l) slides out from behind it when the rack is taken apart",
    "checks": {
-    "existing_triangles_near": 82,
+    "existing_triangles_near": 30,
     "deepest_into_existing_mm": 0.1,
     "gap_to_what_carries_it_mm": 0.1
    }

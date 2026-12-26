@@ -2,26 +2,26 @@
 // the Unreal build's). The pictures are baked by tools/across-ground.py from the Unreal build's ground textures, in this
 // level's own map frame (Albers km, x east, z south), so the campuses, plants and lines sit where they did:
 //   ground-col   the land and sea at night: Blue Marble colour, moonlit relief, the coast's glow (LIFT times brighter)
-//   ground-emit  R town and city lights (VIIRS, square root of their energy), G transmission lines of 220 kV and up,
-//                B state and national borders
+//   ground-emit  R town and city lights (VIIRS, square root of their energy)
 //   far-col      the same night picture out to the horizon
+// The transmission grid, the borders and the coast are vectors over it (across-lines.js).
 // The material is the Unreal ground's (if_unreal_59 Tools/geo/ue_across_ground.py BASE and EMIT) in three's terms: the
 // states' carbon colours tint the land from far off and fade close in, where half-mile fields with section roads appear
 // and each town's glow breaks into points of light.
 import * as THREE from 'three';
 import META from './across-ground.json';
+import { acrossLines, preloadAcrossLines } from './across-lines.js';
 
 export const GROUND = { inner: META.inner, far: META.far, rect: META.rect, lift: META.lift };
 // the night sea as drawn (tools/across-ground.py WATER): the plane past the far ground carries it to the horizon
 export const SEA = [0.0025, 0.0040, 0.0120];
 // one site km is 1 m in the Unreal build, so its distances and cell sizes carry over divided by 100
 export const LOOK = {
-  lights: { color: [1.0, 0.62, 0.30], gain: 1.7 },
-  lines: { color: [0.62, 0.45, 1.0], gain: 0.12, near: 200, far: 800, nearAmt: 0.05 },
-  borders: { color: [0.55, 0.6, 0.72], gain: 0.06, nearAmt: 0.05 },
+  lights: { color: [1.0, 0.62, 0.30], gain: 1.7, roll: 1.1 },   // roll: how soon a dense city's centre stops getting brighter
   carbon: { amt: 0.4, level: 0.07, glow: 0.016, near: 150, far: 600 },
   fields: { cell: 0.8, road: 0.02, near: 120, far: 600 },
   specks: { cell: 0.7, sharp: 20, gain: 4.5, near: 150, far: 700 },
+  districts: { cell: 2.7, sharp: 9, gain: 2.6, amt: 0.8 },   // farther off: a city as a web of brighter and darker districts
 };
 // the layer sets how far the real grid stands out: it is the Power layer's subject, context in the other two
 export const LINE_BY_MODE = { power: 1, data: 0.35, heat: 0.35 };
@@ -30,7 +30,7 @@ export const LINE_BY_MODE = { power: 1, data: 0.35, heat: 0.35 };
 export const CARBON_BY_MODE = { power: 1, data: 0, heat: 1 };
 
 const cache = new Map();
-const url = file => `${import.meta.env?.BASE_URL || '/'}textures/across/${file}.webp?v=1`;
+const url = file => `${import.meta.env?.BASE_URL || '/'}textures/across/${file}.webp?v=2`;
 function picture(file, srgb) {
   const t = new THREE.Texture();
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -51,7 +51,7 @@ function pictures(mobile) {
 // before the level is built, so its first frame has the ground; a picture that fails to load leaves that part dark
 export function preloadAcrossGround(mobile = false) {
   const p = pictures(mobile);
-  return Promise.all([p.col, p.emit, p.far].map(t => t.userData.ready));
+  return Promise.all([preloadAcrossLines(), ...[p.col, p.emit, p.far].map(t => t.userData.ready)]);
 }
 
 const VERTEX = /* glsl */`
@@ -82,11 +82,28 @@ const FRAGMENT = /* glsl */`
       float road = 1.0 - clamp(min(e2.x, e2.y) / max(0.001, uField.y), 0.0, 1.0);
       gC = mix(gC, gC * crop * mix(1.0, 0.55, road), gNear);
     }
-    // what glows: towns, the transmission grid, borders, the carbon tint
+    // what glows: towns, the carbon tint
     vec3 gE = texture2D(uEmit, vMapUv).rgb;
-    float lit = gE.r * gE.r * uLights.a;
+    float lit = gE.r * gE.r; lit *= uLights.a / (1.0 + uLightRoll * lit);      // bright centres keep their streets
     vec2 sP = vGroundPos.xz / uSpeck.x;
     float sK = clamp((uSpeckK.y - gD) / max(1.0, uSpeckK.y - uSpeckK.x), 0.0, 1.0) * (1.0 - smoothstep(0.45, 1.0, max(fwidth(sP.x), fwidth(sP.y))));
+    // from orbit the streets are under a pixel, and a dense city's picture is one flat bright patch: broken into districts
+    vec2 dP = vGroundPos.xz / uDistrict.x;
+    float dK = uDistrict.w * (1.0 - sK) * (1.0 - smoothstep(0.4, 1.0, max(fwidth(dP.x), fwidth(dP.y)))) * smoothstep(0.12, 0.6, gE.r);
+    if (dK > 0.001) {
+      vec2 ip = floor(dP), fp = dP - ip;
+      float acc = 0.0;
+      for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+        uvec2 q = uvec2(ivec2(ip) + ivec2(i, j) + 1000000);
+        uint h = (q.x * 73856093u) ^ (q.y * 19349663u);
+        h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
+        vec2 o = vec2(float(h & 0xffffu), float(h >> 16)) / 65535.0;
+        vec2 d = vec2(float(i), float(j)) + o - fp;
+        float b = fract(o.x * 7.31 + o.y * 3.17);
+        acc += b * b * exp(-dot(d, d) * uDistrict.y);
+      }
+      lit *= mix(1.0, 0.25 + acc * uDistrict.z, dK);
+    }
     if (sK > 0.001 && lit > 0.0) {                 // close range: the glow breaks into points, one jittered point a cell
       vec2 ip = floor(sP), fp = sP - ip;
       float acc = 0.0;
@@ -101,10 +118,7 @@ const FRAGMENT = /* glsl */`
       }
       lit *= mix(1.0, acc * uSpeck.z, sK);
     }
-    float gLineFade = clamp((gD - uLineK.x) / max(1.0, uLineK.y - uLineK.x), 0.0, 1.0);
     vec3 e = uLights.rgb * lit;
-    e += uLines.rgb * gE.g * uLines.a * mix(uLineK.z, 1.0, gLineFade);
-    e += uBorders.rgb * gE.b * uBorders.a * mix(uLineK.w, 1.0, gFade);
     e += gCarbon.rgb * gCarbon.a * uCarbonLook.z * gFade;
     diffuseColor.rgb = gC + e;
   }
@@ -119,13 +133,12 @@ export function acrossGround({ mobile = false, unit, carbon }) {
   const uniforms = {
     uEmit: { value: p.emit }, uCarbon: { value: carbon },
     uLights: { value: new THREE.Vector4(...L.lights.color, L.lights.gain) },
-    uLines: { value: new THREE.Vector4(...L.lines.color, L.lines.gain) },
-    uBorders: { value: new THREE.Vector4(...L.borders.color, L.borders.gain) },
-    uLineK: { value: new THREE.Vector4(L.lines.near, L.lines.far, L.lines.nearAmt, L.borders.nearAmt) },
+    uLightRoll: { value: L.lights.roll },
     uCarbonLook: { value: new THREE.Vector3(L.carbon.amt, L.carbon.level, L.carbon.glow) },
     uCarbonK: { value: new THREE.Vector2(L.carbon.near, L.carbon.far) },
     uField: { value: new THREE.Vector4(L.fields.cell, L.fields.road, L.fields.near, L.fields.far) },
     uSpeck: { value: new THREE.Vector3(L.specks.cell, L.specks.sharp, L.specks.gain) },
+    uDistrict: { value: new THREE.Vector4(L.districts.cell, L.districts.sharp, L.districts.gain, L.districts.amt) },
     uSpeckK: { value: new THREE.Vector2(L.specks.near, L.specks.far) },
   };
   const material = new THREE.MeshBasicMaterial({ map: p.col, color: night });
@@ -139,11 +152,11 @@ export function acrossGround({ mobile = false, unit, carbon }) {
       .replace('#include <common>', `#include <common>
         varying vec3 vGroundPos;
         uniform sampler2D uEmit; uniform sampler2D uCarbon;
-        uniform vec4 uLights; uniform vec4 uLines; uniform vec4 uBorders; uniform vec4 uLineK;
-        uniform vec3 uCarbonLook; uniform vec2 uCarbonK; uniform vec4 uField; uniform vec3 uSpeck; uniform vec2 uSpeckK;`)
+        uniform vec4 uLights; uniform float uLightRoll;
+        uniform vec3 uCarbonLook; uniform vec2 uCarbonK; uniform vec4 uField; uniform vec3 uSpeck; uniform vec2 uSpeckK; uniform vec4 uDistrict;`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${FRAGMENT}`);
   };
-  material.customProgramCacheKey = () => 'across-night-ground-1';
+  material.customProgramCacheKey = () => 'across-night-ground-2';
 
   const sheet = (ext, mat, y, name) => {
     const m = new THREE.Mesh(unit(), mat);
@@ -160,14 +173,15 @@ export function acrossGround({ mobile = false, unit, carbon }) {
   const R = 60000;
   const sea = sheet([-R, R, -R, R], back(new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...SEA, THREE.LinearSRGBColorSpace) }), 80), -0.5, 'Scale across sea');
   const group = new THREE.Group(); group.name = 'Scale across ground'; group.add(sea, far, inner);
+  const lines = acrossLines({ inner: GROUND.inner, mobile });
   let lineK = null, carbonK = null;
   const ease = (now, goal, dt) => now == null ? goal : now + (goal - now) * Math.min(1, dt * 4);
   return {
-    group, inner, far, sea, material, uniforms,
+    group, inner, far, sea, material, uniforms, lines,
     // the grid lines and the carbon tint ease to the layer's level
     update(mode, dt = 0.016) {
       lineK = ease(lineK, LINE_BY_MODE[mode] ?? 1, dt); carbonK = ease(carbonK, CARBON_BY_MODE[mode] ?? 1, dt);
-      uniforms.uLines.value.w = L.lines.gain * lineK;
+      lines.setGrid(lineK);
       uniforms.uCarbonLook.value.x = L.carbon.amt * carbonK; uniforms.uCarbonLook.value.z = L.carbon.glow * carbonK;
     },
   };

@@ -7,8 +7,8 @@ HIFLD transmission lines) and writes four pictures to public/textures/across/, e
 
   ground-col    sRGB, lossy    the land and sea at night: Blue Marble colour, moonlit relief from the north-west,
                                the coast's glow; LIFT times brighter than drawn, so the dark tones keep their steps
-  ground-emit   linear, exact  R town and city lights (square root of their energy), G power lines of 220 kV and up
-                               (345 kV and up at full strength, 220 to 287 kV at a third), B state and national borders
+  ground-emit   linear, exact  R town and city lights (square root of their energy). G and B are empty: the power
+                               lines, borders and coast are vectors since 12/25/2026 (tools/across-lines.py)
   far-col       sRGB, lossy    the same night picture out to the horizon, without relief
 
 Both grounds are in the site's own map frame (src/scenes/across.js world(): Albers km from albers(-92, 37), x east,
@@ -47,7 +47,7 @@ MOON_ALT = 22.0
 SKY = 0.30                                       # sky light, as a share of the flat ground's moonlight
 RELIEF = 1.0                                     # slope strength on the heights (already exaggerated x12)
 WATER = (0.0025, 0.0040, 0.0120)                 # the night sea as drawn
-COAST = (0.35, 0.55, 1.0); COAST_GAIN = 0.016    # coast glow, as drawn
+COAST = (0.35, 0.55, 1.0); COAST_GAIN = 0.004    # coast glow, as drawn (0.016 before 12/25/2026: a neon rim)
 FEATHER_KM = 220.0                               # the inner ground's edge blends into the far ground over this
 
 
@@ -135,25 +135,19 @@ col = far_here * (1 - k) + col * k; del far_here
 col8 = srgb8(col * LIFT); del col
 save(col8, 'ground-col', lossless=False, quality=90); del col8
 
-say('lights, lines and borders')
-emit = read('T_Across_Emit')                                          # R lights, G 345 kV and up, B 220-287 kV
+say('lights')
+emit = read('T_Across_Emit')                                          # R lights (G and B are lines)
 HE, WE = emit.shape[:2]
 out_w = SIZES['']; out_h = round(out_w * H / W)
 chan = []
 energy = (emit[..., 0].astype(np.float32) / 255) ** 2                 # the material's LightsGamma 2, before averaging
 kk = np.clip(edge / FEATHER_KM, 0, 1)
 energy *= cv2.resize(kk, (WE, HE), interpolation=cv2.INTER_LINEAR)    # the far ground carries its own towns
-lines = np.maximum(emit[..., 1].astype(np.float32), emit[..., 2].astype(np.float32) / 3) / 255
 del emit
 for tag, w in SIZES.items():
     hgt = round(w * H / W)
     e = np.sqrt(cv2.resize(energy, (w, hgt), interpolation=cv2.INTER_AREA))
-    # a line one pixel wide in the source averages to a quarter or an eighth here; scaled back so it still reads as
-    # a line (the Unreal ground draws them from a 16K texture)
-    ln = np.clip(cv2.resize(lines, (w, hgt), interpolation=cv2.INTER_AREA) * (WE / w) * 0.5, 0, 1)
-    bd = np.clip(cv2.resize(mask[..., 1], (w, hgt), interpolation=cv2.INTER_AREA).astype(np.float32) / 255 * (W / w) * 0.75, 0, 1)
-    bd *= cv2.resize(kk, (w, hgt), interpolation=cv2.INTER_AREA)
-    img = (np.dstack([e, ln, bd]) * 255 + 0.5).astype(np.uint8)
+    img = (np.dstack([e, e * 0, e * 0]) * 255 + 0.5).astype(np.uint8)
     p = OUT / f'ground-emit{tag}.webp'
     Image.fromarray(img).save(p, 'WEBP', lossless=True, quality=100, method=6, exact=True)
     say(f'  {p.name}: {w} x {hgt}, {p.stat().st_size / 1024:.0f} KB')

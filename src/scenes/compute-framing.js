@@ -60,7 +60,7 @@ export function frameCompute(built, kind, accel) {
     feed: [.55,.7,.45], shelves: [.55,.18,.30], busbar: [.18,1.15,.15],
     spine: [.48,1.15,.22], manifold: [.20,.55,.23], nvswitch: [.48,.12,.85],
     mgmt: [.52,.10,.22], pdu: [.50,.25,.30], cabling: [.3,1.6,.35],
-    uplinks: [.48,.75,.40], front: [.6,1.4,.8], rearair: [.65,1.5,.85], psus: [.46,.16,.22],
+    uplinks: [.48,.75,.40], front: [.6,1.4,.8], rearair: [.65,1.5,.85],
   };
   const traySizes = {
     osfp: [1.4,.65,1.8], clip: [1.4,.6,.9], ibc: [1.6,.7,1.3],
@@ -108,11 +108,6 @@ export function frameCompute(built, kind, accel) {
       // Inspect below the extended compute tray instead of looking through it.
       const y=nvlTrayY(NVL_SWITCH_PULLED, accel);
       h.view=componentView([0,y+.018,.665],[.45,.17,1.1],[.48,.09,.82]);
-      continue;
-    }
-    if (kind === 'rack' && h100 && id === 'psus') {
-      const T = built.scene.userData.pulledTray;   // the pulled server's supplies, under its rear (rack.js)
-      h.view = componentView([.03,T.floor+.121,T.z-.3], [.7,.6,.15], [.46,.18,.24]);
       continue;
     }
     if (kind === 'tray' && accel === 'rubin' && id === 'c2c') {
