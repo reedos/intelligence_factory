@@ -337,7 +337,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const pmrem = new THREE.PMREMGenerator(renderer);
 const envs = {};
 function envScene(kind) {
-  const WAFER_AT = 3.35, s = new THREE.Scene(), box = (w, h, d, color, k, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.BackSide })); m.position.set(x, y, z); s.add(m); return m; };
+  const WAFER_AT = 3.1, s = new THREE.Scene(), box = (w, h, d, color, k, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.BackSide })); m.position.set(x, y, z); s.add(m); return m; };
   const panel = (w, h, color, k, x, y, z, rx, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); s.add(m); };
   if (kind === 'studio') {            // a dark stage: a big softbox overhead-front, cool and warm rim strips, a dim floor
     // the walls darken toward the floor, so glossy silicon and lids pick up a soft reflection gradient at any angle
@@ -369,9 +369,10 @@ function envScene(kind) {
     // at a low angle, with two soft boxes overhead for a sheen.
     if (kind === 'bench') shell((up, a) => 0.018 + rise(up, 0.3, 0.8) * (0.1 + 0.45 * lobe(a, 0.5, 0.75) + 0.45 * lobe(a, -2.5, 0.75)));
     // wafer: the bench, and one long soft light low behind the tray, leaning, that the big dies catch from the part views in front
-    // of them: a sheen across a corner of the glass-smooth silicon, the rest of it dark.
+    // of them: a sheen across a corner of the glass-smooth silicon, the rest of it dark. It starts well above the horizon: a die
+    // seen at a shallow angle from further off would mirror its foot over the whole face and go pale.
     else if (kind === 'wafer') shell((up, a) => 0.018 + rise(up, 0.3, 0.8) * (0.1 + 0.45 * lobe(a, 0.5, 0.75) + 0.45 * lobe(a, -2.5, 0.75))
-      + 0.85 * lobe(a + up * 0.9, WAFER_AT, 0.25) * rise(up, 0.12, 0.34) * (1 - rise(up, 0.5, 0.85)));
+      + 0.8 * lobe(a + up * 0.9, WAFER_AT, 0.25) * rise(up, 0.19, 0.36) * (1 - rise(up, 0.5, 0.85)));
     // tent: what bare metal mirrors. Soft upright lights with dark between them all the way round, above and below, so a
     // flat face runs from dark to light whichever way it looks and the light slides along it as the view goes round.
     else shell((up, a) => {
