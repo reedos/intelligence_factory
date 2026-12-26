@@ -3,7 +3,8 @@
 import { detailTexture } from '../kit.js';
 
 // Rolled sheet has a faint grain along the tray's length (the front's is across it): one lookup, value and roughness only.
-export function rolledSteel(material) {
+// `fine`: the grain's scale, for a small part (a chip's lid) in place of a chassis wall.
+export function rolledSteel(material, fine = 1) {
   if (Object.hasOwn(material, 'onBeforeCompile')) return;
   material.onBeforeCompile = shader => {
     shader.uniforms.uGrain = { value: detailTexture('brushed') };
@@ -20,10 +21,10 @@ export function rolledSteel(material) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 grainN = abs(normalize(vGrainN));
         vec2 grainUv = grainN.z > .7 ? vGrainAt.xy : grainN.x > .7 ? vGrainAt.zy : vGrainAt.zx;
-        float grain = texture2D(uGrain, grainUv * vec2(.35, 1.7)).r - .5;
+        float grain = texture2D(uGrain, grainUv * vec2(${(.35 * fine).toFixed(3)}, ${(1.7 * fine).toFixed(3)})).r - .5;
         diffuseColor.rgb *= 1.0 + grain * .16;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor + grain * .22, .08, 1.0);`);
   };
-  material.customProgramCacheKey = () => 'tray-rolled-grain';
+  material.customProgramCacheKey = () => `tray-rolled-grain|${fine}`;
 }
