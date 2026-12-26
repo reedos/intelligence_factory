@@ -135,7 +135,7 @@ export function applyComputeArtDirection({ built, level, quality = {}, matched =
   if (level === 5) {
     // Solder is a grey metal: dark where it reflects the dark of the studio, a small sharp light where it meets the lamps
     // (close-up review 12/25/2026, L5.10). The family's value, .70 and half rough, made pearls of the balls.
-    built.metalFinish = { dress: (m, family) => { if (family === 'solder' && /SAC/.test(m.name)) { m.color.setRGB(.36, .365, .37); m.roughness = .24; } } };
+    built.metalFinish = { dress: (m, family) => { if (family === 'solder' && /SAC/.test(m.name)) { m.color.setRGB(.41, .415, .42); m.roughness = .3; m.metalness = .88; } } };
   }
   scene.userData.computeArtDirection = 'studio-streams-v2';
   // Keep the polished enclosure treatment while restoring conspicuous moving
