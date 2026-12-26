@@ -8,13 +8,13 @@ export const EARTH = {
   glow: '#2a1f15',       // and in the site's own lamps: with the two it reads as dark brown on screen
   reach: 14,             // real metres past the campus's outermost yard before the edge starts to fade
   lift: 0.03,            // km of map height over the campus's own glow, and under its roads and yards
-  soft: 2.6,             // km the edge fades over
-  wobble: 1.6,           // km the edge wanders by, peak to peak
+  soft: 11,              // km the edge fades over, from the footprint outward: worked ground thins out into the land round it
+  wobble: 1.8,           // km the edge wanders by, peak to peak, in long soft bays
 };
 
 // pads: [{ x, z, y, w, d, k }] in map km, y the glow's height, k the campus's size on the map
 export function campusPads(pads) {
-  const n = pads.length, over = EARTH.soft / 2 + EARTH.wobble / 2 + .1;
+  const n = pads.length, over = EARTH.soft + EARTH.wobble / 2 + .1;
   const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), half = new Float32Array(3 * n);
   const mat = new THREE.MeshLambertMaterial({ color: EARTH.color, emissive: EARTH.glow, transparent: true, depthWrite: false });
   mat.name = 'Campus graded earth';
@@ -39,18 +39,26 @@ export function campusPads(pads) {
         float pK = vPad.z, pCorner = 0.12 * min(vPad.x, vPad.y);
         vec2 pQ = abs(vPadAt) - vPad.xy + pCorner;
         float pD = length(max(pQ, 0.0)) + min(max(pQ.x, pQ.y), 0.0) - pCorner;
-        float pBig = padNoise(vPadWorld / (3.6 * pK)), pMid = padNoise(vPadWorld / (1.3 * pK)), pFine = padNoise(vPadWorld / (0.22 * pK));
-        pD += (pBig * 0.75 + pMid * 0.25 - 0.5) * ${EARTH.wobble.toFixed(2)} * pK;
-        diffuseColor.a = 1.0 - smoothstep(-0.5, 0.5, pD / (${EARTH.soft.toFixed(2)} * pK));
-        // worked ground: broad patches, a hint of the grader's passes along the site, a fine grain that goes before it can shimmer
-        float pPass = padNoise(vec2(vPadWorld.x / (2.4 * pK), vPadWorld.y / (0.55 * pK)));
-        float pGrain = 1.0 - smoothstep(0.25, 0.6, fwidth(vPadWorld.x) / (0.22 * pK));
-        float pTone = 0.6 + 0.4 * pBig + 0.22 * pMid + 0.1 * pPass + 0.35 * (pFine - 0.5) * pGrain;
+        float pBay = padNoise(vPadWorld / (7.0 * pK));
+        pD += (pBay - 0.5) * ${EARTH.wobble.toFixed(2)} * pK;
+        // the fade follows a cosine, so neither end of it shows as a line
+        float pFade = clamp(pD / (${EARTH.soft.toFixed(2)} * pK), 0.0, 1.0);
+        // worked ground: five octaves of grain down to 40 m, each turned from the last and gone before it is under a pixel,
+        // over a faint broad change of tone and the grader's passes along the site. No octave is strong enough to blotch.
+        vec2 pP = vPadWorld / pK; float pPix = max(fwidth(pP.x), fwidth(pP.y)), pGrain = 0.0, pCell = 0.62, pAmp = 1.0;
+        for (int i = 0; i < 5; i++) {
+          float show = 1.0 - smoothstep(0.35, 0.9, pPix / pCell);
+          pGrain += (padNoise(pP / pCell) - 0.5) * pAmp * show;
+          pP = mat2(0.8, -0.6, 0.6, 0.8) * pP + 17.3; pCell *= 0.5; pAmp *= 0.97;
+        }
+        float pPass = padNoise(vec2(vPadWorld.x / (3.0 * pK), vPadWorld.y / (0.34 * pK))) - 0.5;
+        float pTone = 0.93 + 0.1 * (pBay - 0.5) + 0.19 * pGrain + 0.12 * pPass * (1.0 - smoothstep(0.35, 0.9, pPix / 0.34));
+        diffuseColor.a = 0.5 + 0.5 * cos(3.14159 * clamp(pFade + 0.03 * pGrain * smoothstep(0.0, 0.25, pFade), 0.0, 1.0));
         diffuseColor.rgb *= pTone;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance *= pTone;`);
   };
-  mat.customProgramCacheKey = () => 'across-campus-pad-1';
+  mat.customProgramCacheKey = () => 'across-campus-pad-2';
   m.name = 'Campus graded pads'; m.renderOrder = 2.5; m.frustumCulled = false; m.castShadow = m.receiveShadow = false;
   return m;
 }

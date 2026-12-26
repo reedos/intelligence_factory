@@ -839,5 +839,7 @@ export function build({ quality, model, state = {} }) {
     },
   };
   attachFlowRibbons(built, { width: 2.4, glow: 4.6, brightness: 2.3, mobile: quality.mobile });
+  // over the campuses' graded ground (across-pads.js), whose soft edge reaches under the lines that land there
+  built.flowRibbons?.root?.traverse(o => { if (o.renderOrder) o.renderOrder += 2; });
   return built;
 }
