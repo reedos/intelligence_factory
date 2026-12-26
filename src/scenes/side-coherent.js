@@ -256,6 +256,9 @@ export function build({ quality, state, authoredHardware = false }) {
       : [[x, yT, -0.02], [x, yT, z - Math.sign(z) * 0.36], [x, Y.top + into, z - Math.sign(z) * 0.3]];
     flows.push(flow([...chan, ...end], 'core', { ...FLOW.power, audit: railIn }));
   }
+  // The main run of all of the above as one line for the closed module (closed-flows.js lineThrough): from the card edge
+  // down the centre channel, dying away before the laser's branch steps aside. A null role is no light.
+  const powerRuns = [{ points: [[MX0 - .55, yT, 0], [LX[1] - .15, yT, 0], [LX[1] + .15, yT, 0], [TAPX - 1.6, yT, -0.02], [TAPX - .35, yT, -0.02]], role: ['v33', 'v33', 'core', 'core', null] }];
   // Heat streams follow the site's one log rule (src/heat.js) on each part's assumed watts (PART_W.coherent):
   // the DSP, the laser, the driver and the TIA. The modulator's and photodiodes' bias, well under half a watt, draws none.
   const P = PART_W.coherent;
@@ -331,7 +334,7 @@ export function build({ quality, state, authoredHardware = false }) {
   for (const [id, [offset, size, shift = [0, 0, 0]]] of Object.entries(detail))
     hs[id].view = componentView(hs[id].pos.map((v, i) => v + shift[i]), offset, size);
   return {
-    scene, flows, dataFlows, heatFlows, powerDraw,
+    scene, flows, dataFlows, heatFlows, powerDraw, powerRuns,
     camera: { pos: [1.2, 10.5, 14.5], target: [0, 1.3, 0], near: 0.05, far: 300, min: 1.2, max: 40, portrait: { pos: [0.6, 12.5, 16.5], target: [0, 0.9, 0.4] } },
     hotspots: { cdsp: hs.cdsp, itla: hs.itla, driver: hs.driver, cdm: hs.cdm, icr: hs.icr, tia: hs.tia },
     dataHotspots: { cdsp: hs.cdsp, driver: hs.driver, cdm: hs.cdm, itla: hs.itla, icr: hs.icr, tia: hs.tia, lc: hs.lc, pluggable: hs.pluggable },

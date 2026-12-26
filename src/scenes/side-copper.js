@@ -90,7 +90,7 @@ export function build({ quality, state, authoredHardware = false }) {
   const drain = new THREE.MeshStandardMaterial({ name: 'Tinned drain wire', color: 0xc9ccd0, metalness: 0.85, roughness: 0.3 });
   const solder = new THREE.MeshStandardMaterial({ name: 'Solder fillet', color: 0xd9dbde, metalness: 0.85, roughness: 0.22 });
   const card = cardGeometry(C);
-  const heads = [], powerGlows = [], heatGlows = [], powerDraw = [];
+  const heads = [], powerGlows = [], heatGlows = [], powerDraw = [], powerRuns = [];
   // the lights that lie on the cards, and how lit they are: the wrapper lowers and dims them as the plugs close
   const boardLights = new THREE.Group(), boardLightK = { value: 1 }; scene.add(boardLights);
   COPPER_HEADS.forEach(([kind, hx]) => {
@@ -198,6 +198,9 @@ export function build({ quality, state, authoredHardware = false }) {
       if (kind !== 'aec') trace(N, [hx + 0.02, zc], [end[0], zc], cardTop + 0.002, 0.04);
       const f = flow(supply, 'v33', { ...FLOW.power, count: 8, size: 0.042 });
       flows.push(f);
+      // the same supply as one run, up to the chip, for the closed plug (closed-flows.js lineThrough): the capacitors in front of
+      // the AEC's chip, where the route above hands over, are out of sight in there, and their trace goes on under them
+      powerRuns.push({ points: [[hx, yS, C.front + .3], ...(kind === 'aec' ? [[hx, yS, chipFront - .1]] : [[hx, yS, zc], [end[0] - .1, yS, zc]])], role: 'v33' });
       // Power layer only: the supply trace glows as energized copper, and the port's power pad pulses where it enters.
       // Lit just under white: at 2.2 times the flow's own (already lifted) color it bloomed into a white bar as wide as
       // the chip's leads, with no edge and no color (close-up review 12/25/2026, L9.8).
@@ -276,7 +279,7 @@ export function build({ quality, state, authoredHardware = false }) {
     if (h.chip) heatHotspots[h.kind] = hs[h.kind];
   }
   return {
-    scene, flows, dataFlows, heatFlows, powerDraw, boardLights, boardLightK,
+    scene, flows, dataFlows, heatFlows, powerDraw, powerRuns, boardLights, boardLightK,
     camera: { pos: [0, 12.5, 14], target: [0, 0.9, 0], near: 0.05, far: 300, min: 1.5, max: 60, portrait: { pos: [0, 18, 22], target: [0, 0.6, 0.5] } },
     hotspots: { dac: hs.dac, acc: hs.acc, aec: hs.aec },
     dataHotspots: { dac: hs.dac, acc: hs.acc, aec: hs.aec },

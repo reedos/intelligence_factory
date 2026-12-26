@@ -35,78 +35,29 @@ export function rideFlows(flows, drop) {
   };
 }
 
-// The soft drawing of a hidden power route, for the end of the line material's fragment stage (xrayFlows' `soft`). No round
-// ends: where two runs meet they would add up to a bead.
-function softLight(dashed, through) {
-  const n = v => v.toFixed(3), pulse = dashed ? 'float pulse = 0.5 - 0.5 * cos(6.2831853 * fract(vLineDistance + dashOffset + 0.22));' : 'float pulse = 1.0;';
-  const base = `if (abs(vUv.y) > 1.0) discard;
-    ${pulse} float rest = opacity * vFlowAlpha, across = max(0.0, 1.0 - vUv.x * vUv.x); alpha *= across * across * pulse;`;
-  if (!through) return `${base} if (alpha < 0.002) discard;`;
-  const [x0, z0, x1, z1] = through.rect;
-  // where the line of sight goes in through the top plane, and how far inside the finned field that is
-  const top = `vec3 sight = vFlowAt - cameraPosition;
-    vec2 door = cameraPosition.xz + sight.xz * ((${n(through.top)} - cameraPosition.y) / min(sight.y, -1e-4));
-    ${through.pitch ? `door.x -= ${n(through.pitch)} * floor(door.x / ${n(through.pitch)} + 0.5);` : ''}
-    vec2 inside = min(door - vec2(${n(x0)}, ${n(z0)}), vec2(${n(x1)}, ${n(z1)}) - door);
-    float run = smoothstep(0.9, 0.99, vFlowAlong), lit = step(sight.y, 0.0) * smoothstep(0.0, 0.25, min(inside.x, inside.y)) * run;`;
-  // or through the long side wall that faces the eye. A near-white light is held down there and a colored one keeps its
-  // color: added to bright metal at full strength either is a chalk line
-  const wall = through.wall ? `float side = cameraPosition.z > 0.0 ? ${n(through.wall)} : -${n(through.wall)};
-    vec3 gate = cameraPosition + sight * ((side - cameraPosition.z) / (abs(sight.z) > 1e-4 ? sight.z : 1e-4));
-    float byWall = step(${n(through.wall)}, abs(cameraPosition.z)) * (1.0 - smoothstep(${n(through.top - .06)}, ${n(through.top)}, gate.y))
-      * smoothstep(${n(x0)}, ${n(x0 + .6)}, gate.x) * (1.0 - smoothstep(${n(x1 - .5)}, ${n(x1 + .3)}, gate.x));
-    float even = (1.0 - smoothstep(0.0, 1.0, abs(vUv.x) * 1.7)) * run * (0.25 + 0.75 * pulse);
-    float most = max(1e-4, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))), pale = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)) / most;
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * diffuseColor.rgb / most * (1.1 - 0.6 * pale), byWall);
-    alpha = mix(alpha, rest * even, byWall) * max(lit, byWall);` : 'alpha *= lit;';
-  return `${base} ${top} ${wall} if (alpha < 0.002) discard;`;
-}
-
 export const XRAY = 0.35;   // the Unreal build's FlowXRay
 // The see-through pass: a twin of every route ribbon and pulse cloud that draws only where something is in front of
 // it. Returns set(shut). Twins share their source's geometry and instance data, so they cost a draw each and no
 // memory; they are hidden while the hardware is open. `floor`: nothing shows through below this height (a feed that
 // comes up from under the board is hidden by the stage floor, and would otherwise hang under the hardware as a streak).
-// `soft`: { width, strength } for the power routes alone. Their light is near white, and a crisp white line a pixel or two
-// wide, broken wherever the metal has an edge, reads as a crack in a bright housing. The hidden part is drawn this many
-// pixels wide instead, fading out to its edges, and added to the metal over it, without the beads. `through`: { top, rect:
-// [x0, z0, x1, z1], pitch } shows it only where the line of sight goes in through the finned top, between those edges (and
-// again every `pitch` along x): light comes up between fins, and a solid end or a printed label hides it. `wall`: the long
-// side walls stand this far out along z; seen through one of them the route is one even line with a slow pulse in it. `along`: the housing's long axis; only
-// what runs along it shows, none of the short branches, which read as scratches and puffs on the metal.
+// `skip`: layers it leaves alone (the links' power routes are drawn as one line, lineThrough below).
 // `order`: when the twins are drawn, for hardware whose see-through half has a place of its own in the order: after it. `layers`: { dataFlows: k } a
 // strength of its own for one layer. `over`: { keys, plane, order } for routes that rise over a see-through half drawn after
 // them: the half would paint them out as it turns solid, so what is above the plane (normal up; the level moves it with the
 // half) is drawn after the half, and the route itself only below it.
-export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null, soft = null, order = null, layers = {}, over = null } = {}) {
+export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null, skip = [], order = null, layers = {}, over = null } = {}) {
   const twins = [], clip = floor === null ? null : [new THREE.Plane(new THREE.Vector3(0, 1, 0), -floor)];
   const hidden = m => { m.depthFunc = THREE.GreaterDepth; if (clip) m.clippingPlanes = clip; return m; };
-  for (const batch of built.flowRibbons?.batches || []) for (const line of [...batch.group.children]) {
-    const gentle = batch.key === 'flows' && soft;
+  for (const batch of built.flowRibbons?.batches || []) if (!skip.includes(batch.key)) for (const line of [...batch.group.children]) {
     const m = line.material.clone();
     m.onBeforeCompile = line.material.onBeforeCompile; m.customProgramCacheKey = line.material.customProgramCacheKey;
     hidden(m);
-    if (gentle) {
-      m.linewidth = gentle.width; m.blending = THREE.AdditiveBlending;
-      const compile = m.onBeforeCompile, through = gentle.through, key = m.customProgramCacheKey;
-      m.onBeforeCompile = (shader, renderer) => {
-        compile.call(m, shader, renderer);
-        if (through) {
-          shader.vertexShader = `varying vec3 vFlowAt; varying float vFlowAlong; ${shader.vertexShader}`.replace('void main() {', `void main() { vFlowAlong = abs(normalize(instanceEnd - instanceStart).${through.along || 'x'}); vFlowAt = position.y < 0.5 ? instanceStart : instanceEnd;`);
-          shader.fragmentShader = `varying vec3 vFlowAt; varying float vFlowAlong; ${shader.fragmentShader}`;
-        }
-        shader.fragmentShader = shader.fragmentShader
-          .replace('if ( mod( vLineDistance + dashOffset, dashSize + gapSize ) > dashSize ) discard;', '')
-          .replace('if (alpha < 0.002) discard;', softLight(line.material.dashed, through));
-      };
-      m.customProgramCacheKey = () => `${key()}-soft-${through ? [through.top, ...through.rect, through.pitch, through.along].join() : ''}`;
-    }
     const twin = new LineSegments2(line.geometry, m);
     twin.name = `${line.name} (seen through closed hardware)`; twin.frustumCulled = false; twin.renderOrder = order ?? line.renderOrder; twin.visible = false;
     batch.group.add(twin);
-    twins.push({ twin, source: line, opacity: line.material.opacity, color: line.material.color.clone(), strength: gentle ? gentle.strength : layers[batch.key] ?? strength });
+    twins.push({ twin, source: line, opacity: line.material.opacity, color: line.material.color.clone(), strength: layers[batch.key] ?? strength });
   }
-  if (pulses) for (const key of soft ? ['dataFlows', 'heatFlows'] : ['flows', 'dataFlows', 'heatFlows']) for (const f of built[key] || []) {
+  if (pulses) for (const key of ['flows', 'dataFlows', 'heatFlows'].filter(k => !skip.includes(k))) for (const f of built[key] || []) {
     const m = hidden(f.mesh.material.clone());
     const twin = new THREE.InstancedMesh(f.mesh.geometry, m, f.mesh.count);
     twin.name = 'Pulses seen through closed hardware'; if (order !== null) twin.renderOrder = order; twin.frustumCulled = false; twin.visible = false;
@@ -146,5 +97,99 @@ export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null,
   };
   const set = value => { shut = value; sync(); };
   set.sync = sync;                                            // call each frame: a twin follows its source's on and off
+  return set;
+}
+
+// Power seen through a closed metal housing, as one even line a run (close-up review 12/25/2026, L8.1). The twins above serve
+// thin routes in a dark package; a power route is near white, and several of them share a run: each brought its own beads, its
+// own square end and its own share of the brightness, and in bright nickel the lot read as a chain of milky blocks. So each
+// run is drawn once, from the level's own points for it, as a ribbon facing the eye: a clear middle, a soft edge, soft ends,
+// and a slow swell that travels with the current.
+//   runs      [{ points: [[x, y, z], ...], color: [r, g, b], or one a point }] in the open pose; the light it adds, linear
+//   drop      as for rideFlows: how far a point comes down
+//   through   { top, rect: [x0, z0, x1, z1], pitch, wall }: it shows only where the line of sight goes in through the finned
+//             top, inside those edges (and again every `pitch` along x), or through one of the long side walls, which stand
+//             `wall` out along z. A printed label or a solid end hides it. An edge left out (Infinity) hides nothing.
+//   width     cm; never drawn thinner than `least` pixels, so it holds on a phone
+// Returns set(shut) like xrayFlows, with sync().
+const THROUGH_VERT = `
+attribute vec3 before, after, color; attribute vec2 place;   // place: side (-1, 1), distance along the run
+attribute float runLength;
+uniform vec2 uSize; uniform float uWidth, uLeast;
+varying vec3 vAt, vColor; varying vec3 vPlace; varying float vShow;
+void main() {
+  vAt = (modelMatrix * vec4(position, 1.0)).xyz; vColor = color; vPlace = vec3(place, runLength);
+  mat4 mvp = projectionMatrix * modelViewMatrix;
+  vec4 here = mvp * vec4(position, 1.0), a = mvp * vec4(before, 1.0), b = mvp * vec4(after, 1.0);
+  vShow = step(0.05, here.w) * step(0.05, a.w) * step(0.05, b.w);
+  vec2 p = here.xy / max(here.w, 0.05) * uSize, d0 = p - a.xy / max(a.w, 0.05) * uSize, d1 = b.xy / max(b.w, 0.05) * uSize - p;
+  d0 = length(d0) > 1e-4 ? normalize(d0) : (length(d1) > 1e-4 ? normalize(d1) : vec2(1.0, 0.0)); d1 = length(d1) > 1e-4 ? normalize(d1) : d0;
+  vec2 n = normalize(d0 + d1 + vec2(1e-6)); float miter = 1.0 / max(0.6, dot(n, d0));
+  float wide = max(uLeast, uWidth * projectionMatrix[1][1] * uSize.y / max(here.w, 0.05));   // uSize is half the view: this is the full width
+  gl_Position = here; gl_Position.xy += vec2(-n.y, n.x) * place.x * 0.5 * wide * miter / uSize * here.w;
+}`;
+const throughFrag = ({ top, rect: [x0, z0, x1, z1], pitch, wall }) => {
+  const n = v => v.toFixed(3), edges = [[`door.x - ${n(x0)}`, x0], [`door.y - ${n(z0)}`, z0], [`${n(x1)} - door.x`, x1], [`${n(z1)} - door.y`, z1]].filter(([, v]) => Number.isFinite(v)).map(([e]) => e);
+  return `
+uniform float uShow, uTravel; varying vec3 vAt, vColor; varying vec3 vPlace; varying float vShow;
+void main() {
+  vec3 sight = vAt - cameraPosition;
+  vec2 door = cameraPosition.xz + sight.xz * ((${n(top)} - cameraPosition.y) / min(sight.y, -1e-4));   // where it goes in through the top plane
+  ${pitch ? `door.x -= ${n(pitch)} * floor(door.x / ${n(pitch)} + 0.5);` : ''}
+  float inside = 1e3; ${edges.map(e => `inside = min(inside, ${e});`).join(' ')}
+  float open = step(sight.y, 0.0) * smoothstep(0.0, 0.12, inside);
+  ${wall ? `float side = cameraPosition.z > 0.0 ? ${n(wall)} : -${n(wall)};
+  vec3 gate = cameraPosition + sight * ((side - cameraPosition.z) / (abs(sight.z) > 1e-4 ? sight.z : 1e-4));
+  open = max(open, step(${n(wall)}, abs(cameraPosition.z)) * (1.0 - smoothstep(${n(top - .06)}, ${n(top)}, gate.y))
+    * smoothstep(${n(x0)}, ${n(x0 + .6)}, gate.x) * (1.0 - smoothstep(${n(x1 - .5)}, ${n(x1 + .3)}, gate.x)));` : ''}
+  float u = abs(vPlace.x), across = 0.8 * (1.0 - smoothstep(0.2, 0.6, u)) + 0.2 * (1.0 - u) * (1.0 - u);
+  float ends = smoothstep(0.0, 0.16, vPlace.y) * smoothstep(0.0, 0.16, vPlace.z - vPlace.y);
+  float swell = 0.86 + 0.14 * cos(6.2831853 * (vPlace.y - uTravel) / 1.6);
+  float k = uShow * vShow * open * across * ends * swell;
+  if (k < 0.002) discard;
+  gl_FragColor = vec4(vColor * k, 1.0);
+}`;
+};
+export function lineThrough(built, runs, { drop = () => 0, through, width = .1, least = 3, order = 0 } = {}) {
+  const at = [], before = [], after = [], color = [], place = [], total = [], index = [], open = [], STEP = .15;
+  for (const run of runs) {
+    const P = run.points.map(p => new THREE.Vector3(...p)), C = Array.isArray(run.color[0]) ? run.color : P.map(() => run.color), points = [], colors = [], along = [];
+    let length = 0;
+    for (let i = 0; i < P.length; i++) {
+      const parts = i ? Math.max(1, Math.ceil(P[i].distanceTo(P[i - 1]) / STEP)) : 1, from = P[Math.max(0, i - 1)], base = length, span = from.distanceTo(P[i]);
+      for (let k = i ? 1 : 0; k <= (i ? parts : 0); k++) {
+        const t = i ? k / parts : 0;
+        points.push(from.clone().lerp(P[i], t)); colors.push(C[Math.max(0, i - 1)].map((v, j) => v + (C[i][j] - v) * t)); along.push(base + span * t);
+      }
+      length += span;
+    }
+    const first = open.length / 2;
+    points.forEach((p, i) => { for (const side of [-1, 1]) {
+      open.push({ p, a: points[Math.max(0, i - 1)], b: points[Math.min(points.length - 1, i + 1)] });
+      color.push(...colors[i]); place.push(side, along[i]); total.push(length);
+    } if (i) { const v = (first + i - 1) * 2; index.push(v, v + 1, v + 2, v + 2, v + 1, v + 3); } });
+  }
+  const geometry = new THREE.BufferGeometry(), v = new THREE.Vector3();
+  for (const name of ['position', 'before', 'after']) geometry.setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(open.length * 3), 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3)); geometry.setAttribute('place', new THREE.Float32BufferAttribute(place, 2));
+  geometry.setAttribute('runLength', new THREE.Float32BufferAttribute(total, 1)); geometry.setIndex(index);
+  const uniforms = { uSize: { value: new THREE.Vector2(1, 1) }, uWidth: { value: width }, uLeast: { value: least }, uShow: { value: 0 }, uTravel: { value: 0 } };
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ name: 'Power seen through closed hardware', vertexShader: THROUGH_VERT, fragmentShader: throughFrag(through), uniforms,
+    transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false }));
+  mesh.name = 'Power seen through closed hardware'; mesh.frustumCulled = false; mesh.renderOrder = order; mesh.visible = false; mesh.raycast = () => {};
+  Object.assign(mesh.userData, { runtimeOverlay: true, flowAuditIgnore: 'the power routes, seen through closed hardware' });
+  mesh.onBeforeRender = renderer => { renderer.getSize(uniforms.uSize.value).multiplyScalar(.5); };
+  const batch = built.flowRibbons?.batches.find(b => b.key === 'flows'), flow = built.flows[0];
+  (batch?.group || built.scene).add(mesh);                     // on and off with the power routes
+  let shut = 0, placed = -1;
+  const sync = () => {
+    mesh.visible = shut > 0; if (!mesh.visible) return;
+    uniforms.uShow.value = shut; uniforms.uTravel.value = flow.acc * 1.6;
+    if (placed === shut) return; placed = shut;
+    const put = (name, key) => { const a = geometry.attributes[name]; open.forEach((o, i) => { v.copy(o[key]); a.setXYZ(i, v.x, v.y - drop(v.y, v) * shut, v.z); }); a.needsUpdate = true; };
+    put('position', 'p'); put('before', 'a'); put('after', 'b');
+  };
+  const set = value => { shut = value; sync(); };
+  set.sync = sync; set.mesh = mesh;
   return set;
 }

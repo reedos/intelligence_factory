@@ -8,7 +8,8 @@ import { attachFlowRibbons } from '../flow-ribbons.js';
 import { filmFor } from '../flow-film.js';
 import { finishKit } from './kit-finish.js';
 import { paintBoards } from './board-atlas.js';
-import { dropCurve, rideFlows, xrayFlows } from './closed-flows.js';
+import { dropCurve, rideFlows, xrayFlows, lineThrough } from './closed-flows.js';
+import { VOLT } from '../data.js';
 import { hardwareBounds } from '../app/housing-frame.js';
 import { THREE } from './side-kit.js';
 import { printDecals, textTexture, surfaceHit, MONO } from './print-kit.js';
@@ -362,7 +363,7 @@ function build(name, nativeBuilder, options) {
   // Closed, the upper housing is solid metal (its x-ray treatment belongs to the open view) and the pins wait. The
   // routes show closed as well as open (12/12/2026; until then they waited): each point drops with the layer at its
   // height, and what the housing hides shows through it dimmed (closed-flows.js).
-  let presentation = null, presentationStep = () => false, rideRoutes = () => {}, seeThrough = null, overHalf = null, shutNow = () => 0;
+  let presentation = null, presentationStep = () => false, rideRoutes = () => {}, seeThrough = null, powerThrough = null, powerDrop = null, overHalf = null, shutNow = () => 0;
   {
     const CLOSE = name === 'coherent' ? { cover: -3.17, pad: -3.17, board: -1.19 } : { cover: -1.45, top: -1.65, board: -.51, cable: -.2 }, moving = [], box = new THREE.Box3();
     // copper: what is on the card (its own layers, the chips, the passives the base file carries, the pair terminations)
@@ -385,15 +386,16 @@ function build(name, nativeBuilder, options) {
     if (name === 'coherent') {
       // the board's parts reach from its underside to `hi`; under them the gap to the case's ledges closes, over them the gap to the housing
       const board = span('board'), lid = span('cover'), hi = Math.min(board.max.y, lid.min.y - .2);
-      rideRoutes = rideFlows(flowsOf, dropCurve([[board.min.y + CLOSE.board, 0], [board.min.y, -CLOSE.board], [hi, -CLOSE.board], [lid.min.y, -CLOSE.cover]]));
+      powerDrop = dropCurve([[board.min.y + CLOSE.board, 0], [board.min.y, -CLOSE.board], [hi, -CLOSE.board], [lid.min.y, -CLOSE.cover]]);
     } else {
       // what runs on the card comes down with it, and over the chips the gap to the upper half's ceiling (1 mm above
       // its rim) closes; along the fanned-out pairs the drop eases to the cable's own. The rim is the skirt's lower
       // edge: the mouth wall inside the cover hangs lower, to just over the seated card.
       const rim = box.setFromObject(moving.find(m => /_cover_edge$/.test(m.node.name)).node).min.y, byHeight = dropCurve([[chipTop, -CLOSE.board], [rim + .095, -CLOSE.cover]]);
       overHalf = { keys: ['heatFlows'], plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -rim), order: 6.5, rim };
-      rideRoutes = rideFlows(flowsOf, (y, v) => THREE.MathUtils.lerp(-CLOSE.cable, byHeight(y), THREE.MathUtils.smoothstep(v.z, -3.1, -1.8)));
+      powerDrop = (y, v) => THREE.MathUtils.lerp(-CLOSE.cable, byHeight(y), THREE.MathUtils.smoothstep(v.z, -3.1, -1.8));
     }
+    rideRoutes = rideFlows(flowsOf, powerDrop);
     // captions about the opened layers show with the open view only
     const openNotes = new THREE.Group(); openNotes.name = 'Open-view notes'; built.scene.add(openNotes);
     { const notes = []; built.scene.traverse(o => { if (/pulled apart|opened for illustration/.test(o.userData.caption?.text || '')) notes.push(o); }); for (const o of notes) openNotes.add(o); }
@@ -421,7 +423,7 @@ function build(name, nativeBuilder, options) {
       for (const s of shells) s.setTentY(THREE.MathUtils.lerp(s.middle, SHUT_MIDDLE, shut));
       if (overHalf) overHalf.plane.constant = -(overHalf.rim + CLOSE.cover * shut);
       for (const l of lit) l.o.position.y = l.y + CLOSE.board * shut;
-      rideRoutes(shut); seeThrough?.(shut);
+      rideRoutes(shut); seeThrough?.(shut); powerThrough?.(shut);
     };
     shutNow = () => 1 - amount;
     const xray = coverOpacity;
@@ -458,7 +460,7 @@ function build(name, nativeBuilder, options) {
   const update = built.update;
   built.update = (t, dt) => {
     const stepped = presentationStep(dt), changed = update(t, dt) || stepped, visible = true;   // the step first and always: Power and Heat change every frame, and the plugs never moved there
-    seeThrough?.sync();
+    seeThrough?.sync(); powerThrough?.sync();
     for (const [target, source] of diagramTargets) target.emissiveIntensity = source.emissiveIntensity;
     let moved = coversDirty; coversDirty = false;
     for (const cover of covers) {
@@ -487,7 +489,17 @@ function build(name, nativeBuilder, options) {
   built.update(0, 0);
   attachFlowRibbons(built, { width: name === 'copper' ? 1.6 : 2.2, glow: name === 'copper' ? 3.5 : 5.0, brightness: 2.8, mobile: options.quality.mobile,
     film: filmFor(name === 'copper' ? 9 : 8) });
-  if (presentation) { seeThrough = xrayFlows(built, { soft: { width: options.quality.mobile ? 6 : 13, strength: .1, through: name === 'coherent' ? { top: 1.25, rect: [-5.3, -1.08, 1.4, 1.08], wall: 1.13, along: 'x' } : { top: 1.32, rect: [-1.05, -1.9, 1.05, 2.5], pitch: 4.6, along: 'z' } }, order: name === 'copper' ? 6.5 : null, over: overHalf, layers: name === 'copper' ? { dataFlows: .7 } : {} }); seeThrough(1 - presentation.amount); }
+  if (presentation) {
+    seeThrough = xrayFlows(built, { skip: ['flows'], order: name === 'copper' ? 6.5 : null, over: overHalf, layers: name === 'copper' ? { dataFlows: .7 } : {} }); seeThrough(1 - presentation.amount);
+    // the power inside a shut housing: one line a run, in the supply's own color, held under white so that it reads as light on
+    // the metal and not as a scratch in it
+    const THROUGH = name === 'coherent'
+      ? { light: { v33: .6, core: .4 }, width: .15, least: 4, through: { top: 1.25, rect: [-5.9, -1.08, 1.4, 1.08], wall: 1.13 } }
+      : { light: { v33: .55 }, width: .11, least: 4, order: 6.5, through: { top: 1.32, rect: [-1.05, -1.9, 1.05, Infinity], pitch: 4.6 } };
+    const light = role => role ? new THREE.Color(VOLT[role].css).multiplyScalar(THROUGH.light[role]).toArray() : [0, 0, 0];
+    powerThrough = lineThrough(built, built.powerRuns.map(run => ({ points: run.points, color: [run.role].flat().length > 1 ? run.role.map(light) : light(run.role) })), { drop: powerDrop, ...THROUGH });
+    powerThrough(1 - presentation.amount);
+  }
   built.scene.userData.authoredMechanicalHardware = { asset: `${name}-hardware.glb`, representative: true, units: 'cm', nativeSignalsRetained: true,
     staticGeometry: 'Complete Blender-authored hardware', runtimeExceptions: ['animated flows', 'caption sprites', 'hotspots', 'diagram textures', 'lighting'], replacedNativeMeshes: staticMeshes.length };
   return built;

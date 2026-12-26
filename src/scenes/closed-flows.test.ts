@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 // @ts-ignore: plain JavaScript modules
-import { dropCurve, rideFlows, XRAY } from './closed-flows.js';
+import { dropCurve, rideFlows, lineThrough, XRAY } from './closed-flows.js';
 
 describe('flows in closed hardware', () => {
   // the GPU package's stack as chip.js gives it: each layer's seat (the top of the layer below) and underside
@@ -31,4 +31,14 @@ describe('flows in closed hardware', () => {
   });
 
   it('shows hidden routes at the strength the Unreal build uses', () => { expect(XRAY).toBe(0.35); });
+
+  it('draws the power of a shut housing as one line that rides down with it', () => {
+    const built: any = { scene: new THREE.Scene(), flows: [{ acc: 0 }] };
+    const set = lineThrough(built, [{ points: [[0, 1, 0], [0, 1, 2], [1, 1, 2]], color: [[1, 0, 0], [1, 0, 0], [0, 0, 1]] }], { drop: () => .5, through: { top: 1, rect: [-1, -1, 1, Infinity] } });
+    const at = set.mesh.geometry.getAttribute('position'), color = set.mesh.geometry.getAttribute('color'), last = at.count - 1;
+    set(1); expect(set.mesh.visible).toBe(true); expect([at.getX(last), at.getY(last), at.getZ(last)]).toEqual([1, .5, 2]);
+    expect(color.getX(last)).toBeCloseTo(0); expect(color.getZ(last)).toBeCloseTo(1);
+    expect(set.mesh.material.fragmentShader).not.toContain('Infinity');   // an open side is left out of the shader
+    set(0); expect(set.mesh.visible).toBe(false);
+  });
 });
