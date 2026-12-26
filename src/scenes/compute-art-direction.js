@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { attachFlowRibbons } from '../flow-ribbons.js';
 import { filmFor } from '../flow-film.js';
+import { reflectNearby } from './near-reflections.js';
 
 const PROFILES = {
   3: { target: [0, 1.05, 0], span: 2.2, bloom: .34, ao: .12 },
@@ -15,6 +16,7 @@ const PROFILES = {
 // hard light is let down as the camera comes round to its mirror angle, and when that is the key, the soft light behind
 // the camera comes up in its place. With no hot spot left to hide, the metals drop most of the roughness the site had
 // added, and what they reflect is a plain dark-to-light tent ('bench', app/stage.js) in place of blue and amber strips.
+const SILICON = 0x5f6878;   // kit.js MAT.silicon, as exported
 const TRAY = {
   lights: [[0xfff9f2, 2], [0xeceff2, .62], [0xf3efe9, .5], [0x84878b, .4]],   // key, rim, tray.js's fill and under light
   layer: { 'Tray layer rim': [0xe4e9ee, .55], 'Tray layer counter-fill': [0xf3e6d3, .8] },   // colour, share of tray.js's strength
@@ -22,7 +24,9 @@ const TRAY = {
   sky: 0xd6d9dd, ground: 0x17191c, hemisphere: .5,
   env: { intensity: 1.0, mobile: .9 },
   bloom: .4, bloomMobile: .3, threshold: 2.2,
-  rough: .05, families: { zinc_steel: [[.42, .424, .43], .44], alu_fins: [[.66, .665, .67], .46], alu_machined: [[.68, .685, .69], .34],
+  tent: { intensity: .9, radius: 6.6, direct: .4, center: [0, .6, -.4] },
+  dieGlow: .05, dieTone: .65, dieRoom: { intensity: 1, radius: 5, center: [0, .1, -1], direct: .45 }, bare: 0x252a33, boardSheen: .3,
+  rough: 0, families: { zinc_steel: [[.42, .424, .43], .4], alu_fins: [[.56, .565, .57], .38], alu_machined: [[.62, .625, .63], .34],
     // pipes and fittings: round, so some line of them always mirrors a light
     stainless: [[.46, .46, .457], .5], nickel_satin: [[.47, .458, .44], .5] },
 };
@@ -130,12 +134,36 @@ export function applyComputeArtDirection({ built, level, quality = {}, matched =
     };
     Object.assign(built.look, { env: 'bench', envIntensity: quality.mobile ? T.env.mobile : T.env.intensity, threshold: T.threshold,
       bloom: quality.mobile ? T.bloomMobile : T.bloom });
+    // Bare metal mirrors the tent, from where each point of it stands: a wide flat face then sweeps across the soft lights
+    // from dark to light. Everything else keeps the dark bench, so boards and silicon hold their own colour.
+    built.dressReflections = envFor => {
+      // the dies' glow, a light of their own baked in the file, made blue tiles of them: polished silicon is dark
+      scene.traverse(o => { if (o.isMesh && /^(GPU die silicon backside|Vera die silicon)/.test(o.material.name) && o.material.envMap === null) { o.material.emissiveIntensity = T.dieGlow; o.material.color.multiplyScalar(T.dieTone); o.material.envMap = envFor('bench'); o.material.envMapIntensity = T.dieRoom.intensity; reflectNearby(o.material, T.dieRoom); } });
+      // the other bare silicon (the network chips' dies, the base under H100's dies, die flanks) shares one pale blue-grey in the
+      // file; and a hard light at a low angle laid one milky sheet over a whole board or package. Colour first, a faint sheen left.
+      const dull = new Set();
+      scene.traverse(o => { if (o.isMesh && !o.userData.studioStage) for (const m of [].concat(o.material)) {
+        if (dull.has(m) || !m.isMeshStandardMaterial) continue;
+        const bare = m.metalness === .5 && m.color.getHex() === SILICON;
+        if (!bare && !/solder mask|board mask|interposer/i.test(m.name)) continue;
+        dull.add(m);
+        if (bare) { m.color.setHex(T.bare); m.roughness = .42; }
+        reflectNearby(m, { center: [0, 0, 0], radius: 400, direct: bare ? .5 : T.boardSheen });   // so far off that only the share of the lights changes
+      } });
+      const tent = envFor('tent'), seen = new Set();
+      scene.traverse(o => { if (o.isMesh && !o.userData.studioStage) for (const m of [].concat(o.material)) {
+        if (seen.has(m) || !m.isMeshStandardMaterial || m.metalness < .6 || m.metalnessMap || m.transparent || /silicon/i.test(m.name)) continue;
+        seen.add(m);
+        if (!m.userData.metalFamily && /^Tray /.test(m.name) && m.metalness === 1) { m.color.multiplyScalar(Math.min(1, .5 / Math.max(m.color.r, .01))); m.roughness = Math.max(m.roughness, .44); }   // the parts kit's fittings, screws and cages: as the families above
+        m.envMap = tent; m.envMapIntensity = T.tent.intensity * (quality.mobile ? T.env.mobile : 1); reflectNearby(m, T.tent);
+      } });
+    };
     built.metalFinish = { rough: T.rough, families: T.families, dress: (m, family) => { if (family === 'zinc_steel') built.rolledSteel?.(m); } };
   }
   if (level === 5) {
     // Solder is a grey metal: dark where it reflects the dark of the studio, a small sharp light where it meets the lamps
     // (close-up review 12/25/2026, L5.10). The family's value, .70 and half rough, made pearls of the balls.
-    built.metalFinish = { dress: (m, family) => { if (family === 'solder' && /SAC/.test(m.name)) { m.color.setRGB(.41, .415, .42); m.roughness = .3; m.metalness = .88; } } };
+    built.metalFinish = { dress: (m, family) => { if (family === 'solder' && /SAC/.test(m.name)) { m.color.setRGB(.36, .363, .366); m.roughness = .42; m.metalness = .55; } } };
   }
   scene.userData.computeArtDirection = 'studio-streams-v2';
   // Keep the polished enclosure treatment while restoring conspicuous moving

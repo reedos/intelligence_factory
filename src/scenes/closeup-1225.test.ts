@@ -1,9 +1,18 @@
 // Close-up review of 12/25/2026, the compute tray and the GPU package: what its fixes promise.
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { roundBall, roundNearest } from './solder-near.js';
 import { mirroredInLens } from './compute-art-direction.js';
 import { powerGlowLayer } from '../power-glow.js';
+import { reflectNearby } from './near-reflections.js';
+
+let blinkers: any, Flow: any;       // kit.js draws its textures when it is loaded, so it wants a canvas first
+beforeAll(async () => {
+  const context: any = new Proxy({}, { get: (o: any, k) => k in o ? o[k] : k === 'measureText' ? () => ({ width: 1 }) : /Gradient/.test(String(k)) ? () => ({ addColorStop() {} }) : k === 'getImageData' || k === 'createImageData' ? (_a: any, _b: any, w = 1, h = 1) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => {}, set: (o: any, k, v) => { o[k] = v; return true; } });
+  vi.stubGlobal('document', { createElement: () => ({ width: 1, height: 1, getContext: () => context }) });
+  // @ts-ignore untyped source
+  ({ blinkers } = await import('../fx.js')); ({ Flow } = await import('../kit.js') as any);
+});
 
 const field = (n: number) => {
   const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial(), n * n), at = new THREE.Matrix4();
@@ -45,5 +54,24 @@ describe('close-up review 12/25/2026', () => {
     const plain = powerGlowLayer(part)!.mesh.material as THREE.ShaderMaterial, held = powerGlowLayer(part, { bounds: { min: [-1, -1, -1], max: [1, 1, 1] } })!.mesh.material as THREE.ShaderMaterial;
     expect(plain.defines?.GLOW_BOUNDS).toBeUndefined(); expect(plain.uniforms.uMin).toBeUndefined();
     expect(held.defines.GLOW_BOUNDS).toBe(1); expect(held.uniforms.uMax.value.toArray()).toEqual([1, 1, 1]);
+  });
+  // round 2
+  it('a status light keeps its old look unless a level asks for a deeper color and a glow', () => {
+    const led = [{ p: [0, 0, 0], color: '#5cf29a', rate: 0, duty: 1 }], color = (m: any) => { const c = new THREE.Color(); m.mesh.getColorAt(0, c); return c; };
+    const plain = blinkers(led), green = blinkers(led, { k: 1.5, deep: 1.9, halo: .075 }), own = new THREE.Color('#5cf29a');
+    expect(plain.mesh.children).toHaveLength(0); expect(color(plain).r / color(plain).g).toBeCloseTo(own.r / own.g, 4);
+    expect(green.mesh.children.map((o: any) => o.name)).toEqual(['Status light glow']); expect(color(green).r / color(green).g).toBeLessThan(.5 * own.r / own.g);
+  });
+  it('a line drawn on a pipe is lifted to the skin only where its route says so', () => {
+    const lift = (o: any) => Flow.prototype.filmLift.call({ size: .02, film: { lift: 1 }, motionStyle: { radius: 1 }, ...o });
+    expect(lift({})).toBeCloseTo(.02, 9); expect(lift({ skin: .09 })).toBeCloseTo(.09, 9); expect(lift({ skin: .001 })).toBeCloseTo(.02, 9);
+    expect(lift({ skin: .09, film: null })).toBe(0);
+  });
+  it('near reflections keep the shader patch a material already has', () => {
+    const m = new THREE.MeshStandardMaterial(); let own = 0; m.onBeforeCompile = () => { own++; };
+    reflectNearby(m, { center: [0, 0, 0], radius: 5, direct: .4 });
+    const s: any = { uniforms: {}, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
+    m.onBeforeCompile(s, null as any);
+    expect(own).toBe(1); expect(s.fragmentShader).toContain('roomFrom'); expect(s.fragmentShader).toContain('directSpecular *= 0.400'); expect(s.vertexShader).toContain('vRoomAt = ');
   });
 });
