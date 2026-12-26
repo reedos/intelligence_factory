@@ -3,7 +3,7 @@ import { gltfLoader } from './gltf-loader.js';
 import { build as buildCoherent } from './side-coherent.js';
 import { build as buildCopper } from './side-copper.js';
 import { directLink } from './link-art-direction.js';
-import { platedShell, smoothCurves } from './link-shell.js';
+import { platedShell, rolledGlint, smoothCurves } from './link-shell.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
 import { filmFor } from '../flow-film.js';
 import { finishKit } from './kit-finish.js';
@@ -280,6 +280,12 @@ function build(name, nativeBuilder, options) {
     shell(/^Satin nickel lifted cover/, { fins: { top: 2.77, depth: .39, along: 'z', centres: [0, 4.6], half: 1.1, run: [-2.65, 2.7] },
       extra: `float ifxGraze = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
         diffuseColor.a = mix(diffuseColor.a, min(max(0.75, diffuseColor.a), diffuseColor.a * 5.0), ifxGraze * ifxGraze);   // a solid (closed) half stays solid` });
+  }
+  // the cables' foil and braid and the bar that grounds them, from the ACC's own view (close-up review 12/25/2026)
+  if (name === 'copper') {
+    const bright = new Set();
+    model.traverse(o => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (/^Plug (ground (bar|land)|twinax tape|cable (wrap|braid)|drain wire|crimp ferrule|solder)$/i.test(m.name)) bright.add(m); });
+    for (const m of bright) rolledGlint(m);
   }
   built.look.shells = { materials: shells.map(s => s.material), env: 'plated', intensity: options.quality.mobile ? .75 : .9 };
   // Copper: the twinax shield, insulation and drain are solid in Power and Heat. In Data they take the same x-ray

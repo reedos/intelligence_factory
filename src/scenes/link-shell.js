@@ -98,6 +98,23 @@ export function platedShell(material, { color = PLATED.color, roughness = PLATED
 }
 
 /**
+ * Small bright metal round the cards (the pairs' foil, the ground bar, the braid): the stage's lamps are points, and where
+ * one is mirrored straight at the eye the metal went far past white and bloomed over its neighbours. Their mirror image
+ * rolls off below that instead; metal lit less than `knee` is as it was. Presentation only.
+ */
+export function rolledGlint(material, { knee = 0.4, span = 0.6, reach = 1.6 } = {}) {
+  const base = material.onBeforeCompile, key = material.customProgramCacheKey(), n = v => v.toFixed(3);
+  material.onBeforeCompile = (shader, renderer) => {
+    base.call(material, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        { float glint = max(reflectedLight.directSpecular.r, max(reflectedLight.directSpecular.g, reflectedLight.directSpecular.b));
+          if (glint > ${n(knee)}) reflectedLight.directSpecular *= (${n(knee)} + ${n(span)} * (1.0 - exp(-(glint - ${n(knee)}) / ${n(reach)}))) / glint; }`);
+  };
+  material.customProgramCacheKey = () => `${key}-rolled-${knee}-${span}-${reach}`;
+  material.needsUpdate = true;
+}
+
+/**
  * Smooth the shading of the curved faces of a mesh, in place: corners that share a point take one normal wherever their
  * facets meet at less than `crease` degrees (weighted by area, so a flat face stays flat beside its bevel). The shape is
  * unchanged. Plated metal mirrors each facet of a curve separately, which turned the lid's scoop and the round posts of
