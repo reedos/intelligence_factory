@@ -40,19 +40,35 @@ export const XRAY = 0.35;   // the Unreal build's FlowXRay
 // it. Returns set(shut). Twins share their source's geometry and instance data, so they cost a draw each and no
 // memory; they are hidden while the hardware is open. `floor`: nothing shows through below this height (a feed that
 // comes up from under the board is hidden by the stage floor, and would otherwise hang under the hardware as a streak).
-export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null } = {}) {
+// `soft`: { width, strength } for the power routes alone. Their light is near white, and a crisp white line a pixel or two
+// wide, broken wherever the metal has an edge, reads as a crack in a bright housing. The hidden part is drawn this many
+// pixels wide instead, fading out to its edges and along each pulse, and added to the metal over it, without the beads.
+export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null, soft = null } = {}) {
   const twins = [], clip = floor === null ? null : [new THREE.Plane(new THREE.Vector3(0, 1, 0), -floor)];
   const hidden = m => { m.depthFunc = THREE.GreaterDepth; if (clip) m.clippingPlanes = clip; return m; };
   for (const batch of built.flowRibbons?.batches || []) for (const line of [...batch.group.children]) {
+    const gentle = batch.key === 'flows' && soft;
     const m = line.material.clone();
     m.onBeforeCompile = line.material.onBeforeCompile; m.customProgramCacheKey = line.material.customProgramCacheKey;
     hidden(m);
+    if (gentle) {
+      m.linewidth = gentle.width; m.blending = THREE.AdditiveBlending;
+      const compile = m.onBeforeCompile, key = m.customProgramCacheKey;
+      m.onBeforeCompile = (shader, renderer) => {
+        compile.call(m, shader, renderer);
+        shader.fragmentShader = shader.fragmentShader
+          .replace('if ( mod( vLineDistance + dashOffset, dashSize + gapSize ) > dashSize ) discard;', '')
+          .replace('if (alpha < 0.002) discard;', `float across = max(0.0, 1.0 - vUv.x * vUv.x); alpha *= across * across;
+            ${line.material.dashed ? 'alpha *= 0.5 - 0.5 * cos(6.2831853 * fract(vLineDistance + dashOffset + 0.22));' : ''} if (alpha < 0.002) discard;`);
+      };
+      m.customProgramCacheKey = () => `${key()}-soft`;
+    }
     const twin = new LineSegments2(line.geometry, m);
     twin.name = `${line.name} (seen through closed hardware)`; twin.frustumCulled = false; twin.renderOrder = line.renderOrder; twin.visible = false;
     batch.group.add(twin);
-    twins.push({ twin, source: line, opacity: line.material.opacity, color: line.material.color.clone() });
+    twins.push({ twin, source: line, opacity: line.material.opacity, color: line.material.color.clone(), strength: gentle ? gentle.strength : strength });
   }
-  if (pulses) for (const key of ['flows', 'dataFlows', 'heatFlows']) for (const f of built[key] || []) {
+  if (pulses) for (const key of soft ? ['dataFlows', 'heatFlows'] : ['flows', 'dataFlows', 'heatFlows']) for (const f of built[key] || []) {
     const m = hidden(f.mesh.material.clone());
     const twin = new THREE.InstancedMesh(f.mesh.geometry, m, f.mesh.count);
     twin.name = 'Pulses seen through closed hardware'; twin.frustumCulled = false; twin.visible = false;
@@ -71,7 +87,7 @@ export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null 
         if (t.twin.instanceMatrix !== t.source.instanceMatrix) t.twin.instanceMatrix = t.source.instanceMatrix;
         t.twin.count = t.source.count; t.twin.material.color.copy(t.source.material.color).multiplyScalar(strength);
         t.twin.material.opacity = t.source.material.opacity * shut;
-      } else { t.twin.material.color.copy(t.color).multiplyScalar(strength); t.twin.material.opacity = t.opacity * shut; }
+      } else { t.twin.material.color.copy(t.color).multiplyScalar(t.strength); t.twin.material.opacity = t.opacity * shut; }
     }
   };
   const set = value => { shut = value; sync(); };

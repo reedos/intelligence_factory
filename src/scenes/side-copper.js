@@ -91,6 +91,8 @@ export function build({ quality, state, authoredHardware = false }) {
   const solder = new THREE.MeshStandardMaterial({ name: 'Solder fillet', color: 0xd9dbde, metalness: 0.85, roughness: 0.22 });
   const card = cardGeometry(C);
   const heads = [], powerGlows = [], heatGlows = [], powerDraw = [];
+  // the lights that lie on the cards, and how lit they are: the wrapper lowers and dims them as the plugs close
+  const boardLights = new THREE.Group(), boardLightK = { value: 1 }; scene.add(boardLights);
   COPPER_HEADS.forEach(([kind, hx]) => {
     const T = COPPER_TWINAX[kind], DIEL = T.diel, COND = T.cond, K = T.diel / 0.036, DRAIN = 0.0175 * K;
     const stopZ = H.back - H.stop[COPPER_HEAD_KIND[kind].top];
@@ -195,7 +197,10 @@ export function build({ quality, state, authoredHardware = false }) {
       const f = flow(supply, 'v33', { ...FLOW.power, count: 8, size: 0.042 });
       flows.push(f);
       // Power layer only: the supply trace glows as energized copper, and the port's power pad pulses where it enters.
-      const hot = new THREE.MeshBasicMaterial({ color: f.base.color.clone().multiplyScalar(2.2), transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false });
+      // Lit just under white: at 2.2 times the flow's own (already lifted) color it bloomed into a white bar as wide as
+      // the chip's leads, with no edge and no color (close-up review 12/25/2026, L9.8).
+      const lit = f.base.color.clone(); lit.multiplyScalar(1.05 / Math.max(lit.r, lit.g, lit.b));
+      const hot = new THREE.MeshBasicMaterial({ color: lit, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false });
       const line = new THREE.Group();
       for (let k = 0; k < supply.length - 1; k++) {
         const a = new THREE.Vector3(...supply[k]).setY(cardTop + 0.0055), b = new THREE.Vector3(...supply[k + 1]).setY(cardTop + 0.0055);
@@ -204,10 +209,10 @@ export function build({ quality, state, authoredHardware = false }) {
         const bar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.002, len), hot);
         bar.position.copy(a).add(b).multiplyScalar(0.5); bar.lookAt(b); line.add(bar);
       }
-      const pad = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: softTex(), color: f.base.color.clone().multiplyScalar(2.2), transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+      const pad = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: softTex(), color: lit, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
       pad.rotation.x = -Math.PI / 2; pad.position.set(hx, cardTop + 0.006, C.front - 0.21);
       line.add(pad); line.userData.pad = pad; line.visible = false;
-      scene.add(line); powerGlows.push(line);
+      boardLights.add(line); powerGlows.push(line);
     }
     // Energy transfer, not coolant or a claimed thermal-interface construction. The display gap to the lifted cover
     // is deliberately schematic. Strands, glow and haze follow the site's one log rule (src/heat.js) on each chip's
@@ -223,19 +228,21 @@ export function build({ quality, state, authoredHardware = false }) {
       });
       const hot = heatFlows[heatFlows.length - 1].base.color;
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: softTex(), color: hot.clone().multiplyScalar(1.8), transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
-      glow.rotation.x = -Math.PI / 2; glow.scale.set(chip.w * 1.5, chip.d * 1.6, 1); glow.position.set(chip.x, ctop + 0.004, zc);
+      glow.rotation.x = -Math.PI / 2; glow.scale.set(Math.min(chip.w * 1.5, C.body - 2 * Math.abs(chip.x - hx)), chip.d * 1.6, 1); glow.position.set(chip.x, ctop + 0.004, zc);
       const haze = [0, 1, 2, 3].map(i => {
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex(), color: hot.clone().multiplyScalar(1.2), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
         sp.userData.phase = i / 4; return sp;
       });
       const g = new THREE.Group(); g.add(glow, ...haze); g.visible = false;
       g.userData = { glow, haze, x: chip.x, z: zc, top: ctop, w: chip.w, k: chipK };
-      scene.add(g); heatGlows.push(g);
+      boardLights.add(g); heatGlows.push(g);
     }
     // where the power is spent: the shared power-draw glow on the card around the active package (src/power-glow.js);
     // the passive DAC end's 0.1 W is under the rule's threshold and draws none
     powerDraw.push({ id: kind, part: kind, watts: PART_W.copper[kind], at: chip ? [chip.x, cardTop + 0.0065, zc] : [hx, cardTop + 0.0065, zc],
-      size: chip ? [chip.w, chip.d] : [0.4, 0.4] });
+      size: chip ? [chip.w, chip.d] : [0.4, 0.4],
+      // a tint on the card round the package, stopping at the card's edge: the AEC's reached through the side wall
+      margin: 0.22 * Math.sqrt(chip ? chip.w * chip.d : 0.16), gain: 0.5, fill: 0.02, clip: [hx - C.body / 2, C.rear, hx + C.body / 2, C.neckAt[1]] });
     heads.push({ kind, x: hx, chip });
   });
   scene.add(S.build()); scene.add(N.build({ cast: false }));
@@ -267,7 +274,7 @@ export function build({ quality, state, authoredHardware = false }) {
     if (h.chip) heatHotspots[h.kind] = hs[h.kind];
   }
   return {
-    scene, flows, dataFlows, heatFlows, powerDraw,
+    scene, flows, dataFlows, heatFlows, powerDraw, boardLights, boardLightK,
     camera: { pos: [0, 12.5, 14], target: [0, 0.9, 0], near: 0.05, far: 300, min: 1.5, max: 60, portrait: { pos: [0, 18, 22], target: [0, 0.6, 0.5] } },
     hotspots: { dac: hs.dac, acc: hs.acc, aec: hs.aec },
     dataHotspots: { dac: hs.dac, acc: hs.acc, aec: hs.aec },
@@ -278,7 +285,8 @@ export function build({ quality, state, authoredHardware = false }) {
         g.visible = on;
         if (on) {
           const k = 0.8 + 0.2 * Math.sin(t * 3.2);
-          g.userData.pad.scale.setScalar(k); g.userData.pad.material.opacity = 0.35 + 0.35 * k;
+          g.userData.pad.scale.setScalar(k); g.userData.pad.material.opacity = (0.25 + 0.25 * k) * boardLightK.value;
+          for (const bar of g.children) if (bar !== g.userData.pad) bar.material.opacity = 0.8 * boardLightK.value;
         }
       }
       warm.intensity = on ? 1.4 : 0;
@@ -287,11 +295,12 @@ export function build({ quality, state, authoredHardware = false }) {
       // In a part close-up the camera sits low over one package, so the full plume would climb behind the level
       // title and wash out the pin caption: there the haze stays short and faint and the package glow dims.
       const close = !!state?.selected;
-      const rise = close ? 0.75 : 2.1, hazeK = close ? 0.06 : 0.15, grow = close ? 0.6 : 1.3;
+      // From the overview it is a breath of warmth, not a cloud: at 0.15 it hid the very chip that makes the heat (L9.8).
+      const lit = boardLightK.value, rise = close ? 0.75 : 1.5, hazeK = (close ? 0.05 : 0.055) * lit, grow = close ? 0.6 : 0.9;
       for (const g of heatGlows) {
         g.visible = heat; if (!heat) continue;
         const { glow, haze, x, z, top, w, k } = g.userData;
-        glow.material.opacity = k * (close ? 0.16 + 0.05 * Math.sin(t * 2.1) : 0.3 + 0.1 * Math.sin(t * 2.1));
+        glow.material.opacity = k * lit * (close ? 0.16 + 0.05 * Math.sin(t * 2.1) : 0.2 + 0.05 * Math.sin(t * 2.1));
         for (const sp of haze) {
           const p = (t * 0.32 + sp.userData.phase) % 1;
           sp.position.set(x, top + 0.15 + p * rise, z - p * 0.2);

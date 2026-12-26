@@ -375,6 +375,11 @@ function build(name, nativeBuilder, options) {
     // prints on the lifted housing come down with it; the edge outline belongs to the x-ray view
     const prints = [], outlines = [];
     built.scene.traverse(o => { if (/lid (label|print)$/.test(o.name)) prints.push({ o, y: o.position.y }); if (o.name === 'Copper lifted cover outline') outlines.push(o); });
+    // What glows on the board (the power draw halos of power-glow.js, the copper cards' lit supply line and warm chip tops)
+    // hangs on it: it stayed where the open board had been, on top of the closed housing (L8.1, 12/25/2026).
+    const boardLights = built.boardLights || new THREE.Group(), glowK = built.boardLightK || { value: 1 };
+    boardLights.name = 'Lights on the board'; if (!boardLights.parent) built.scene.add(boardLights);
+    built.powerDrawParent = boardLights; built.powerDrawWhen = () => glowK.value > 0;
     let amount = 1, target = 1, from = 1, time = 1;
     const apply = () => {
       const shut = 1 - amount;
@@ -383,6 +388,11 @@ function build(name, nativeBuilder, options) {
       for (const p of prints) p.o.position.y = p.y + CLOSE.cover * shut;
       for (const o of outlines) o.visible = amount > .5;
       openNotes.visible = amount === 1 && target === 1;
+      // the card's lights go down with it and are out before the housing shuts over them
+      boardLights.position.y = CLOSE.board * shut; glowK.value = THREE.MathUtils.smoothstep(amount, .45, 1); boardLights.visible = glowK.value > 0;
+      built.powerGlow?.setNear(glowK.value);
+      if (name === 'coherent') { shells[0].setCoverY(0, 1.25 + CLOSE.board * shut); shells[0].setCoverY(1, 3.55 + CLOSE.cover * shut); shells[1].setFinTop(4.42 + CLOSE.cover * shut); }
+      else { for (let i = 0; i < 3; i++) shells[0].setCoverY(i, .85 + CLOSE.board * shut); shells[1].setFinTop(2.77 + CLOSE.cover * shut); }
       rideRoutes(shut); seeThrough?.(shut);
     };
     shutNow = () => 1 - amount;
@@ -449,7 +459,7 @@ function build(name, nativeBuilder, options) {
   built.update(0, 0);
   attachFlowRibbons(built, { width: name === 'copper' ? 1.6 : 2.2, glow: name === 'copper' ? 3.5 : 5.0, brightness: 2.8, mobile: options.quality.mobile,
     film: filmFor(name === 'copper' ? 9 : 8) });
-  if (presentation) { seeThrough = xrayFlows(built); seeThrough(1 - presentation.amount); }
+  if (presentation) { seeThrough = xrayFlows(built, { soft: { width: 13, strength: .1 } }); seeThrough(1 - presentation.amount); }
   built.scene.userData.authoredMechanicalHardware = { asset: `${name}-hardware.glb`, representative: true, units: 'cm', nativeSignalsRetained: true,
     staticGeometry: 'Complete Blender-authored hardware', runtimeExceptions: ['animated flows', 'caption sprites', 'hotspots', 'diagram textures', 'lighting'], replacedNativeMeshes: staticMeshes.length };
   return built;

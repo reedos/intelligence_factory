@@ -8,12 +8,14 @@
 // power-glow.test.ts and scenes/power-glow.test.ts check it.
 //
 // A level declares its parts as `powerDraw` on what build() returns:
-//   { id, part?, watts, at: [x, y, z], size: [a, b], normal?: [x, y, z], yaw?, margin?, fill?, volt?, variants? }
+//   { id, part?, watts, at: [x, y, z], size: [a, b], normal?: [x, y, z], yaw?, margin?, fill?, gain?, clip?, volt?, variants? }
 // `at` is the centre of the footprint on the surface the part sits on (or the face the halo lies behind), `size` the
 // footprint along the plane's two axes (x and z for an upward normal), `normal` which way the surface faces (default
 // up), `yaw` a turn of the footprint about that normal, `margin` how far the halo reaches past the footprint at full weight, `volt` a VOLT key when the part is fed
 // at a different voltage from the level's own color, `fill` how much the inside glows (default 0.22: a halo under a
-// part is hidden there anyway; a halo laid over a face sets it low so only the rim reads). One InstancedMesh draws a whole level: one draw call.
+// part is hidden there anyway; a halo laid over a face sets it low so only the rim reads), `gain` a share of the rule's
+// brightness for a level seen from close by (the same for every part of it, so rank order holds), `clip` the surface the
+// halo lies on, [a0, b0, a1, b1] in the level's own x and z: light stops at the board's edge. One InstancedMesh draws a whole level: one draw call.
 import * as THREE from 'three';
 import { powerWeight } from './heat.js';
 import { VOLT } from './data.js';
@@ -40,18 +42,22 @@ attribute vec4 aRect;      // half extents a, b; margin; gain
 attribute vec3 aColor;
 attribute float aPhase;
 attribute float aFill;
+attribute vec4 aClip;       // the surface it lies on, from the footprint's centre
+varying vec4 vClip;
 varying vec2 vP; varying vec4 vRect; varying vec3 vColor; varying float vPhase; varying float vFill;
 void main() {
   vec2 ext = aRect.xy + aRect.z;
   vec3 local = vec3(position.x * ext.x, 0.0, position.z * ext.y);
-  vP = local.xz; vRect = aRect; vColor = aColor; vPhase = aPhase; vFill = aFill;
+  vP = local.xz; vRect = aRect; vColor = aColor; vPhase = aPhase; vFill = aFill; vClip = aClip;
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(local, 1.0);
 }`;
 const FRAG = `
 uniform float uTime, uPulse, uBoost, uNear;
+varying vec4 vClip;
 varying vec2 vP; varying vec4 vRect; varying vec3 vColor; varying float vPhase; varying float vFill;
 float sdBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 void main() {
+  if (vP.x < vClip.x || vP.y < vClip.y || vP.x > vClip.z || vP.y > vClip.w) discard;
   vec2 half_ = vRect.xy; float m = vRect.z;
   float r = min(half_.x, half_.y) * 0.3;
   float d = sdBox(vP, half_, r);
@@ -74,7 +80,7 @@ export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, re
     .sort((a, b) => b.glow.weight - a.glow.weight);           // brightest first: a saver tier draws a prefix
   if (!parts.length) return null;
   const n = parts.length, geo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-  const rect = new Float32Array(n * 4), col = new Float32Array(n * 3), phase = new Float32Array(n), fill = new Float32Array(n);
+  const rect = new Float32Array(n * 4), col = new Float32Array(n * 3), phase = new Float32Array(n), fill = new Float32Array(n), clip = new Float32Array(n * 4);
   const mat = new THREE.ShaderMaterial({
     name: 'Power draw glow', vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false,
     blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
@@ -85,7 +91,8 @@ export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, re
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qy = new THREE.Quaternion(), c = new THREE.Color(), one = new THREE.Vector3(1, 1, 1);
   parts.forEach((e, i) => {
     const [a, b] = e.size, m0 = e.margin ?? 0.4 * Math.sqrt(a * b);
-    e.glow.margin = m0 * e.glow.reach;
+    e.glow.margin = m0 * e.glow.reach; e.glow.gain *= e.gain ?? 1;
+    clip.set(e.clip ? [e.clip[0] - e.at[0], e.clip[1] - e.at[2], e.clip[2] - e.at[0], e.clip[3] - e.at[2]] : [-1e6, -1e6, 1e6, 1e6], i * 4);
     // turn the footprint about its normal first (yaw), then lay the plane on its surface
     q.setFromUnitVectors(UP, new THREE.Vector3(...(e.normal || [0, 1, 0])).normalize()).multiply(qy.setFromAxisAngle(UP, e.yaw || 0));
     mesh.setMatrixAt(i, m4.compose(new THREE.Vector3(...e.at), q, one));
@@ -99,6 +106,7 @@ export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, re
   geo.setAttribute('aColor', new THREE.InstancedBufferAttribute(col, 3));
   geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phase, 1));
   geo.setAttribute('aFill', new THREE.InstancedBufferAttribute(fill, 1));
+  geo.setAttribute('aClip', new THREE.InstancedBufferAttribute(clip, 4));
   mesh.instanceMatrix.needsUpdate = true;
   let drawn = n, active = n;
   return {

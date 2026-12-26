@@ -269,7 +269,10 @@ export function build({ quality, state, authoredHardware = false }) {
   [flows, dataFlows, heatFlows].forEach(a => a.forEach(f => scene.add(f.group)));
   // The power layer's glow (src/power-glow.js): each powered part's footprint on the board, on the same watts. The
   // modulator's and photodiodes' bias are declared too and fall under the rule's threshold, so they draw none.
-  const onBoard = Y.top + 0.004;
+  // Seen from a few centimetres the halo is a tint on the board, not a light over it (close-up review 12/25/2026, L8.3):
+  // about half as bright and half as wide as the rule draws it by default, nothing inside the part's own outline, and it
+  // stops at the board's edge. Every part has the same share, so the order by watts holds.
+  const onBoard = Y.top + 0.004, half = (MW - 0.24) / 2;
   const powerDraw = [
     { id: 'cdsp', watts: P.dsp, at: [DSPX, onBoard, 0], size: [2 * DH, 2 * DH] },
     { id: 'itla', watts: P.itla, at: [ITX, onBoard, 0], size: [ITL, ITW] },
@@ -278,7 +281,7 @@ export function build({ quality, state, authoredHardware = false }) {
     { id: 'cdm', watts: P.modulator, at: [CX_, onBoard, cdmZ], size: [CL + 0.08, 0.72] },
     { id: 'icr', watts: P.receiverOptics, at: [RX_, onBoard, icrZ], size: [RL + 0.08, 0.72] },
     { id: 'dcdc', watts: P.dcdc, at: [(INDX[0] + INDX[1]) / 2, onBoard, 0], size: [INDX[1] - INDX[0] + IND, 0.44 + IND] },
-  ];
+  ].map(e => ({ ...e, margin: 0.2 * Math.sqrt(e.size[0] * e.size[1]), gain: 0.45, fill: 0.02, clip: [MX0 + 0.05, -half, MX1 - 0.85, half] }));
 
   label(scene, 'Coherent pluggable · 800ZR, OSFP', [0, -0.35, 2.6], '#e8ecf2', 0.34);
   label(scene, 'Footprint to scale · layers pulled apart · the rest representative', [0, -0.75, 2.6], note, 0.18);
