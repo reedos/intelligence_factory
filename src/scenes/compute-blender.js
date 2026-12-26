@@ -239,6 +239,10 @@ function build(kind, native, options) {
       target.geometry.scale(radius, radius, radius);
       target.geometry.userData.authoredIn = 'Blender';
       target.name = `Blender-authored ${target.userData.computeDynamic}`;
+      if (target.userData.computeDynamic === 'bga') {
+        const focus = roundNearest(target, { radius, count: options.quality.mobile ? 48 : 90 }), before = built.scene.onBeforeRender;
+        built.scene.onBeforeRender = function (renderer, scene, camera, ...rest) { before?.call(this, renderer, scene, camera, ...rest); if (camera.isPerspectiveCamera && camera.position.y > 0) focus(camera); };
+      }
     }
   }
   // Board surfaces: the painted PCB atlas, projected by position (tray-pcb.js).
@@ -248,10 +252,6 @@ function build(kind, native, options) {
   if (kind === 'rack') {
     // The pulled tray is the tray level's own hardware, the same GLB, seated where rack.js pulled it out (scene.userData.pulledTray):
     // every part, size, orientation and material the tray level draws, nothing rebuilt beside it. Only its boards' painted surface is
-      if (target.userData.computeDynamic === 'bga') {
-        const focus = roundNearest(target, { radius, count: options.quality.mobile ? 48 : 90 }), before = built.scene.onBeforeRender;
-        built.scene.onBeforeRender = function (renderer, scene, camera, ...rest) { before?.call(this, renderer, scene, camera, ...rest); if (camera.isPerspectiveCamera && camera.position.y > 0) focus(camera); };
-      }
     // the rack's lighter one (tray-pcb.js 'rack' level of detail), painted while the file is still in tray units, as the tray level does.
     const frame = built.scene.userData.pulledTray, seated = ownedClone(cache.get(assetKey('tray', options.model)));
     seated.name = 'Blender complete tray hardware, pulled (the tray level\'s own)';
@@ -281,10 +281,17 @@ function build(kind, native, options) {
   built.scene.traverse(o => { if (o.userData.computeCoverOutline === 'ihs') covers.push(o); });
   const showCovers = () => { for (const o of covers) o.visible = options.state.mode === 'heat'; };
   showCovers();
+  // In the data layer the dies are the dark ground the traffic is drawn on: seen from the opening angle their polished
+  // backs mirrored a studio panel and went pale grey under it (close-up review 12/25/2026, L5.8).
+  const dies = new Set();
+  if (kind === 'chip') hardware.traverse(o => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (DIE.test(m.name) && m.isMeshPhysicalMaterial) dies.add(m); });
+  const polish = new Map([...dies].map(m => [m, { clearcoat: m.clearcoat, specularIntensity: m.specularIntensity, metalness: m.metalness }]));
+  const quietDies = () => { const data = options.state.mode === 'data';
+    for (const [m, p] of polish) { m.clearcoat = data ? Math.min(p.clearcoat, .15) : p.clearcoat; m.specularIntensity = data ? .3 : p.specularIntensity; m.metalness = data ? .2 : p.metalness; } };
   const update = built.update;
   built.update = (t, dt) => {
     const result = update?.(t, dt);
-    showCovers();
+    showCovers(); quietDies();
     for (const [target, source] of pulses) if (source.emissive) {
       target.emissive.copy(source.emissive); target.emissiveIntensity = source.emissiveIntensity;
     }

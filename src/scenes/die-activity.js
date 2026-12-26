@@ -30,10 +30,10 @@ void main() {
   float calm = 0.35 + 0.25 * sin(uTime * 0.6 + vSeed.x * 6.2832);
   float act = mix(calm, (0.08 + 1.9 * burst) * (0.5 + 0.7 * pour), uWaves) * (0.45 + 1.0 * vSeed.y);
   vec2 d = vLocal - 0.5;
-  float core = exp(-dot(d, d) * (90.0 - 40.0 * uFar));                // the bright point at the tile's centre
+  float core = exp(-dot(d, d) * (110.0 - 30.0 * uFar));               // the point at the tile's centre: small, so the silicon stays dark
   float wash = smoothstep(0.5, 0.36, max(abs(d.x), abs(d.y))) * 0.07;   // the tile, faintly lit
-  vec3 c = mix(uColor, vec3(1.0), core * 0.7);
-  gl_FragColor = vec4(c * (core * 3.6 * (1.0 + 0.7 * uFar) + wash) * act * uGain, 1.0);
+  vec3 c = mix(uColor, vec3(1.0), core * 0.4);
+  gl_FragColor = vec4(c * (core * 1.7 * (1.0 + 0.3 * uFar) + wash) * act * uGain, 1.0);
 }`;
 const streakVert = /* glsl */`
 attribute float aU; attribute float aV; attribute float aSeed; attribute vec3 aSide; attribute float aHalf;
