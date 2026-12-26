@@ -8,6 +8,7 @@ import { buildRubin } from './tray-rubin.js';
 import { computeMaterials, finishCompute, coldPlateDetail, boardFinish } from './compute-finish.js';
 import { frameCompute } from './compute-framing.js';
 import { componentView } from '../app/housing-frame.js';
+import { rolledSteel } from './rolled-steel.js';
 import { printDecals, textTexture } from './print-kit.js';
 import { nicLabel, labelLines, modulePorts } from './lid-labels.js';
 import { OSFP_U, QSFP_U, OSFP } from './osfp-size.js';
@@ -278,6 +279,7 @@ export function build(opts) {
   const result = opts.model.accel.id === 'rubin' ? buildRubin(opts, { lights, pkgTex, dieTex, nvConnector, trayLidLabels }) : opts.model.accel.gpusPerRack === 72 ? buildNVL(opts) : buildHGX(opts);
   frameCompute(result, 'tray', opts.model.accel.id);
   modeAccents(result, opts.state);
+  result.rolledSteel = rolledSteel;
   return result;
 }
 
@@ -289,12 +291,15 @@ function modeAccents(result, state) {
   rim.name = 'Tray layer rim'; warm.name = 'Tray layer counter-fill';
   rim.position.set(7, 3.2, -8); warm.position.set(-7, 2.4, 6);
   result.scene.add(rim, warm);
-  const apply = () => { const mode = state?.mode; rim.intensity = mode === 'heat' ? 0 : 0.95; warm.intensity = mode === 'power' ? 0.55 : mode === 'data' ? 0.3 : 0; };
+  // userData.base: the light's own strength, for the art direction to scale from by where the camera stands
+  const set = (light, value) => { light.intensity = light.userData.base = value; };
+  const apply = () => { const mode = state?.mode; set(rim, mode === 'heat' ? 0 : 0.95); set(warm, mode === 'power' ? 0.55 : mode === 'data' ? 0.3 : 0); };
   apply();
   const update = result.update;
   result.update = (t, dt) => { apply(); return update?.(t, dt); };
 }
 
+const STATUS_LIGHT = { k: 1.5, deep: 1.9, halo: 0.075, haloK: 0.55 };   // green stays green, with a small glow of its own (close-up review 12/25/2026)
 function lights(scene, quality) {
   scene.background = new THREE.Color(0x0a0d13);
   scene.add(new THREE.HemisphereLight(0xb8c6e4, 0x121418, 0.85));
@@ -541,6 +546,8 @@ function buildHGX({ quality, model }) {
   const coolMat = (base, name) => Object.assign(base.clone(), { name: `Cooling layer: ${name}` });
   const sinkMat = { copper: coolMat(MAT.copper, 'sink copper'), fins: coolMat(MAT.alu, 'sink fins'), shroud: coolMat(MAT.galv, 'sink shroud'), screw: coolMat(MAT.nickel, 'sink screw') };
   const dieM = texMat(dieTex(), { rough: 0.22, metal: 0.3 });
+  const finFaces = scene.userData.finFaces = [];
+  scene.userData.finStacks = { above: gy + 0.02, stacks: [...gpus.map(([x, z]) => ({ x, z, half: 0.4605, deep: 0.84 })), ...swX.map(x => ({ x, z: swZ, half: 0.42, deep: 0.55 }))] };
   gpus.forEach(([x, z], i) => {
     const fy = gy - 0.03;                               // the former baseboard top; the module stack is unchanged above it
     S.box(0.9, 0.03, 1.4, MAT.pcbBlack, x, fy + 0.05, z);
@@ -567,6 +574,9 @@ function buildHGX({ quality, model }) {
     }
     for (const sz of [-1, 1]) { B.box(0.96, 0.014, 0.1, M.shroud, x, y0 + 1.635, z + sz * 0.6); B.box(0.96, 0.14, 0.014, M.shroud, x, y0 + 1.56, z + sz * 0.843); }
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.cyl(0.022, 0.05, M.screw, x + sx * 0.38, y0 + 0.105, z + sz * 0.58, 12);
+    // the stack's front, rear and top as the far view draws them (fin-faces.js), against the fins' own edges
+    for (const f of [{ corner: [x - 0.464, y0 + 0.08, z + 0.8312], across: [0.048, 0, 0], along: [0, 1.47, 0] }, { corner: [x + 0.464, y0 + 0.08, z - 0.8312], across: [-0.048, 0, 0], along: [0, 1.47, 0] },
+      { corner: [x - 0.464, y0 + 1.6312, z + 0.83], across: [0.048, 0, 0], along: [0, 0, -1.66] }]) finFaces.push({ ...f, fins: 20, share: 1 / 3, lifted: mine });
     hotTops.push([x, y0 + 1.65, z]);
   });
   // NVSwitch chips behind the GPUs, under wide finned sinks
@@ -664,7 +674,7 @@ function buildHGX({ quality, model }) {
   balanceHeat(heatFlows);
   heatFlows.forEach(f => scene.add(f.group));
 
-  const leds = blinkers(statusLeds); scene.add(leds.mesh);
+  const leds = blinkers(statusLeds, STATUS_LIGHT); scene.add(leds.mesh);
   const shimmer = heavy ? plumes(hotTops.map(p => ({ p, dir: [0, 1, 0] })), { perEmitter: 10, size: 0.16, grow: 2.2, life: 2.2, rise: 0.35, drift: [0.04, 0, 0.02], spread: 0.18, color: '#ffddb0', opacity: 0.12, additive: true }) : null;
   if (shimmer) scene.add(shimmer.points);
 
@@ -712,6 +722,9 @@ function buildHGX({ quality, model }) {
   return {
     printSpots: [etch('GPU package marking', GPU_NAME.h100, [.16, .036], gpus.map(([x, z]) => ({ from: [x, fy + .104, z + (PKG.interposer.d + PKG.substrate.d) / 4], dir: [0, -1, 0] })))],
     scene, flows, powerDraw: PD,
+    // the glow stays inside the chassis: the supplies' reached past the rear and the side wall onto the floor, and the fans' stays
+    // inside the fan modules' own walls (0.52 out from a module's middle): a hair past them it ruled a green line across the closed boxes
+    powerDrawBounds: { min: [fanX[0] - 0.49, -0.06, ZB], max: [fanX.at(-1) + 0.49, fanY.at(-1) + 0.46, ZF] },
     look: { env: 'studio', envIntensity: 0.5, exposure: 0.95, bloom: 0.38, threshold: 2.0, ao: 0.14, dof: true },
     camera: { pos: [9.2, 6.4, 6.6], target: [0, 1.4, -0.2], near: 0.02, far: 400, min: 1, max: 30 },
     hotspots: {
@@ -790,7 +803,8 @@ export function dgxNvlRoute(i) {   // GPU i in the order the server level lists 
 
 // ---------- NVL72 compute tray (GB200, GB300): two superchip boards, liquid-cooled ----------
 // Layout: nvl-tray-layout.js (NVIDIA's DGX GB top and front views, Lenovo LP2357), shared with the board atlas, the rack and Blender.
-import { NVL_TRAY, NVL_ZF, NVL_ZB, NVL_FLOOR_Y, NVL_PLATE_LIFT, NVL_BOARD_X, NVL_BOARD, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_COLD_PLATES, NVL_FANS, NVL_FAN_ROTORS, NVL_MANIFOLD, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_REAR, NVL_MEZZ, DENSILINK, MCIO, NVL_SIDE_CHANNEL, nvlHose, nvlWallTube } from './nvl-tray-layout.js';
+import { NVL_TRAY, NVL_ZF, NVL_ZB, NVL_FLOOR_Y, NVL_PLATE_LIFT, NVL_BOARD_X, NVL_BOARD, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_COLD_PLATES, NVL_FANS, NVL_FAN_ROTORS, NVL_MANIFOLD, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_REAR, NVL_MEZZ, DENSILINK, MCIO, NVL_SIDE_CHANNEL, NVL_PORT_DZ, nvlHose, nvlWallTube } from './nvl-tray-layout.js';
+import { nvlCoolingParts, PLUMB } from './nvl-cooling-parts.js';
 export { NVL_TRAY, NVL_BOARD_X, NVL_BOARD, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_COLD_PLATES, NVL_FANS, NVL_FAN_ROTORS, NVL_MANIFOLD, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_REAR, NVL_MEZZ, DENSILINK, MCIO, nvlHose, nvlWallTube, nvlFrontForBlender } from './nvl-tray-layout.js';
 
 function buildNVL({ quality, model }) {
@@ -941,10 +955,11 @@ function buildNVL({ quality, model }) {
   const M = NVL_MANIFOLD;
   for (const s of [-1, 1]) {
     rbox(S, M.w, M.h, M.d, MAT.nickel, s * M.x, floorY + M.h / 2, M.z, { r: 0.12 });
-    for (const dz of [-0.06, 0.06]) N.cyl(0.035, 0.06, MAT.galv, s * M.x - s * 0.04, floorY + M.h + 0.03, M.z + dz, 20);   // supply and return ports
-    tube(N, nvlWallTube(s), 0.034, wallTube, { seg: 16 });
+    for (const dz of [-NVL_PORT_DZ, NVL_PORT_DZ]) N.cyl(0.035, 0.06, MAT.galv, s * M.x, floorY + M.h + 0.03, M.z + dz, 20);   // supply and return ports: inside the hose fittings while the layer is seated
     S.cylZ(0.07, 0.2, MAT.nickel, s < 0 ? NVL_REAR.qd.inlet : NVL_REAR.qd.outlet, NVL_REAR.qd.y, ZB - 0.1, 24);   // rear quick disconnect
   }
+  const plumbing = nvlCoolingParts(), here = new THREE.Matrix4();   // hoses, fittings, ID bands and wall tubes (nvl-cooling-parts.js)
+  N.addM(plumbing.wall, wallTube, here);
   for (const z of M.crossZ) S.strut([-M.x + M.w / 2, floorY + 0.04, z], [M.x - M.w / 2, floorY + 0.04, z], 0.028, MAT.nickel, 10);
 
   // ---------- the cooling layer: cold plates seated on their chips, their fittings and the two hose loops ----------
@@ -961,42 +976,22 @@ function buildNVL({ quality, model }) {
   const plateWatts = p => p.kind === 'gpu' ? gpuW : p.kind === 'cpu' ? cpuW : nicEach;
   NVL_COLD_PLATES.forEach((p, k) => {
     coldPlateDetail(S, finish, p.x, p.y, p.z, p.w, heavy && p.kind !== 'nic', p.d);
-    CL.cyl(0.035, 0.08, cool.fitting, p.x, p.y + 0.13, p.z, 20);                                   // fitting up to the hose (20 sides: at 10 it read as a decagon in close views)
     const part = `${p.kind}-${k}`;
     // heat out of the package top into the plate's copper face
     for (const [dx, dz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) heatFlows.push(tagHeat(flow([[p.x + dx * p.w, floorY + 0.09, p.z + dz * p.d], [p.x + dx * p.w, p.y - 0.04, p.z + dz * p.d]], 'hot', { count: 3, speed: 0.5, size: 0.028, k: 2.6, trail: false }), part, plateWatts(p)));
   });
+  // Braided hoses through an upright fitting over each plate and on each port of the manifold blocks, with a nut and a
+  // colored ID band on the hose either side of each (nvl-cooling-parts.js; representative: the fittings follow no one product).
+  CL.addM(plumbing.hose, cool.hose, here); CL.addM(plumbing.fitting, cool.fitting, here); CL.addM(plumbing.supply, cool.sup, here); CL.addM(plumbing.return, cool.ret, here);
   const coolingFlows = [];                                 // the beads that ride in the hoses lift with the layer
   for (const bx of NVL_BOARD_X) {
     const boardW = 2 * gpuW + cpuW + 2 * nicEach;
-    const { sup, ret, supFit, retFit } = nvlHose(bx);
-    // braided hose with a turned fitting over each plate and a colored ID band either side of it
-    for (const [pts, band, fit] of [[sup, cool.sup, supFit], [ret, cool.ret, retFit]]) {
-      tube(CL, pts, 0.034, cool.hose, { seg: 16 });
-      const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
-      for (const i of fit) {
-        const t = i / (pts.length - 1), p = curve.getPoint(t), d = curve.getTangent(t).multiplyScalar(0.05);
-        CL.strut(p.clone().sub(d).toArray(), p.clone().add(d).toArray(), 0.048, cool.fitting, 6);
-        for (const s of [-1, 1]) CL.strut(p.clone().addScaledVector(d, s * 2.2).toArray(), p.clone().addScaledVector(d, s * 3.0).toArray(), 0.037, band, 16);
-      }
-    }
-    // Where the two hoses end (12/03/2026, as the Unreal build has them since 11/19): at the inner GPU plate the supply hose
-    // stopped at the fitting and the return hose began one hose diameter above it, joined by nothing; at the manifold block
-    // both ended bare. A capped tee stands on that plate, from its lid to above the return hose, and both hoses enter it; a
-    // ferrule sits round each hose where it meets its manifold port. Representative: the tee follows no one product.
-    {
-      const tee = sup.at(-1), top = ret[0][1] + 0.05, foot = tee[1] - 0.12;
-      CL.cyl(0.064, top - foot, cool.fitting, tee[0], (top + foot) / 2, tee[2], 20);
-      CL.cyl(0.05, 0.022, cool.fitting, tee[0], top + 0.011, tee[2], 20);
-      for (const [pts, end] of [[sup, 0], [ret, 1]]) {
-        const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), p = curve.getPoint(end), d = curve.getTangent(end).multiplyScalar(end ? -0.11 : 0.11);
-        CL.strut(p.toArray(), p.clone().add(d).toArray(), 0.047, cool.fitting, 16);
-      }
-    }
+    const { sup, ret } = nvlHose(bx);
     // power-mode coolant beads stay small and below clipping: the heat layer carries the coolant story
     const beads = [flow(sup, 'cool', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false }), flow(ret, 'warm', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false })];
     const carriers = [tagHeat(flow(sup, 'cool', { count: 20, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), `water-${bx}`, boardW, 'carrier'),
       tagHeat(flow(ret, 'warm', { count: 20, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), `water-${bx}`, boardW, 'carrier')];
+    for (const f of [...beads, ...carriers]) f.skin = PLUMB.hose * 1.5;   // drawn on the hose they run in (kit.js filmLift), out of sight in its fittings
     flows.push(...beads); heatFlows.push(...carriers); coolingFlows.push(...beads, ...carriers);
   }
   const trayWaterW = 4 * gpuW + 2 * cpuW + 4 * nicEach;
@@ -1441,8 +1436,10 @@ function buildNVL({ quality, model }) {
   balanceHeat(heatFlows);
   heatFlows.forEach(f => scene.add(f.group));
 
-  // status LEDs on the NICs, DPUs, drives and converters; a faint warm-air shimmer over the bus converters
-  const leds = blinkers(statusLeds); scene.add(leds.mesh);
+  // status LEDs on the NICs, DPUs, drives and converters; a faint warm-air shimmer over the bus converters. The front frame's top and
+  // bottom rails stand ahead of the face the jack and drive lights sit on (their round edges left out of the boxes).
+  const rail = (y0, y1) => [[-2.2, y0, ZF - 0.028], [2.2, y1, ZF + 0.038]];
+  const leds = blinkers(statusLeds, { ...STATUS_LIGHT, behind: [rail(0.388, 0.434), rail(0.012, 0.059)] }); scene.add(leds.mesh);
   // each bus converter's loss (the rack's over 18 trays and two converters) against a GPU: on the one log rule
   const ibcW = model.rack.ibcLossKW * 1000 / 18 / P.ibcX.length;
   const shimmer = heavy ? plumes(warmTops.map(p => ({ p, dir: [0, 1, 0] })), { perEmitter: 8, size: 0.13, grow: 2.0, life: 1.8, rise: 0.3, drift: [0.03, 0, 0.015], spread: 0.14, color: '#ffddb0', opacity: heatIntensity(0.1, ibcW, gpuW), additive: true }) : null;
@@ -1476,8 +1473,11 @@ function buildNVL({ quality, model }) {
   const cooling = coolingLift(scene, { liftOnPick: ['gpu', 'grace', 'nic', 'gpuheat', 'cx'], seatOnPick: ['coldplates'] });
   const coldplatesHot = { pos: [NVL_GPU[1][0], 0.42, NVL_GPU[1][1]], rides: 'cooling', view: { pos: [-3.2, 2.3, -0.4], target: [-0.9, 0.22, -2.4] } };
   // GPU close-up: from the front, in the gap between the board and the lifted plates, looking down on the package (dies and
-  // HBM), as on H100 and Rubin. Picking the part lifts the cooling layer first (cooling-lift.js).
-  const gpuClose = { pos: [gpus[3][0], 0.2, gpus[3][1]], exposure: 0.7, view: componentView([gpus[3][0], 0.07, gpus[3][1]], [-0.25, 0.55, 1.3], [0.6, 0.2, 0.6]) };
+  // HBM), as on H100 and Rubin. Picking the part lifts the cooling layer first (cooling-lift.js). Farther out along the same
+  // line Grace's lifted plate stands in the way, so the view stays inside it; a phone, which has to stand back, looks from the rear.
+  const gpuClose = { pos: [gpus[3][0], 0.2, gpus[3][1]], exposure: 0.9,
+    view: { exact: true, pos: [gpus[3][0] - 0.16, 0.62, gpus[3][1] + 0.96], target: [gpus[3][0], 0.07, gpus[3][1] - 0.02],
+      portrait: { pos: [gpus[3][0] + 0.06, 0.98, gpus[3][1] - 1.01], target: [gpus[3][0], 0.07, gpus[3][1] - 0.02] } } };
   finishCompute(scene, finish);
   scene.userData.gpuPackageDrawn = pkgLog;
   scene.userData.computeGeneration = { id: model.accel.id, gpus: 4, cpus: 2, fans: NVL_FANS.length, fanRotors: NVL_FAN_ROTORS.length, dpuCount: dpuX.length, nicCount: 4, nic: ultra ? 'ConnectX-8' : 'ConnectX-7',

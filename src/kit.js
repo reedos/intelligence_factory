@@ -383,7 +383,9 @@ Flow.prototype.setLevel = function (gain, bright = 1) {
 // How far toward the camera a filmed path is drawn (PulseMaterial's lift): the radius its bead had in the first look
 // (size x the art direction's radius), times the style's `lift`. So a path shows through exactly what its bead used
 // to poke through, the pipe it runs in, and nothing more: a wide air stream with a small bead gets a small lift.
-Flow.prototype.filmLift = function () { return this.film ? this.size * (this.motionStyle?.radius ?? 1) * (this.film.lift ?? 0) : 0; };
+// A route down the middle of a pipe thicker than its bead says how far out the pipe's skin is (`skin`): the line is then seen on the
+// pipe from every side.
+Flow.prototype.filmLift = function () { return this.film ? Math.max(this.skin ?? 0, this.size * (this.motionStyle?.radius ?? 1) * (this.film.lift ?? 0)) : 0; };
 // The film style for a level's light paths (flow-film.js; the Unreal build's flow-meshes.mjs `film`, 12/06/2026):
 // a thinner core drawn out into a streak, with its own least width on screen, and a thinner dim tube along the
 // route. It is one look for every flow of a level, so it leaves count, size, motionStyle and opacity alone: the heat

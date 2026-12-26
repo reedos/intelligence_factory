@@ -1,0 +1,67 @@
+// The open faces of a tall heat sink, seen from far enough off that its fins are a few pixels apart (12/25/2026, close-up
+// review): each fin's edge is then thinner than a pixel and the stack broke into a dotted weave. A flat sheet laid on the fins'
+// edges draws the same stack as clean lines, each pixel holding the exact share of edge and gap it covers, so the lines melt
+// into one even tone as they close up. Near by the sheet is gone and the modelled fins show.
+import * as THREE from 'three';
+
+// the sheet comes in while neighbouring fins are between these many pixels apart
+const NEAR = 11, FAR = 7;
+// One stack's face. corner: where the first fin starts; across: the step from fin to fin; along: the fins' length. u counts fins.
+export function finFace({ corner, across, along, fins, share }) {
+  const a = new THREE.Vector3(...corner), u = new THREE.Vector3(...across), v = new THREE.Vector3(...along), n = fins - 1 + share, g = new THREE.BufferGeometry();
+  const pts = [a, a.clone().addScaledVector(u, n), a.clone().addScaledVector(u, n).add(v), a.clone().add(v)], out = u.clone().cross(v).normalize();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap(p => p.toArray()), 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pts.flatMap(() => out.toArray()), 3));
+  g.setAttribute('aFin', new THREE.Float32BufferAttribute([0, n, n, 0], 1)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  return g;
+}
+export function finLines(material, { share, gap }) {
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFin;\nvarying float vFin;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFin = aFin;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+varying float vFin;
+float finsTo(float u) { return floor(u) * ${share.toFixed(4)} + min(fract(u), ${share.toFixed(4)}); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  float finStep = max(length(vec2(dFdx(vFin), dFdy(vFin))), 1e-4), finW = finStep * 1.5;
+  float finShare = (finsTo(vFin + finW * 0.5 + 4.0) - finsTo(vFin - finW * 0.5 + 4.0)) / finW;
+  diffuseColor.rgb *= mix(${gap.toFixed(3)}, 1.0, mix(finShare, ${share.toFixed(4)}, smoothstep(0.36, 0.62, finStep)));
+  diffuseColor.a *= smoothstep(${(1 / NEAR).toFixed(4)}, ${(1 / FAR).toFixed(4)}, finStep);`);
+  };
+  material.customProgramCacheKey = () => `fin-lines|${share.toFixed(4)}|${gap}`;
+  return material;
+}
+// Between two fins a metal side sees mostly the next fin, not the room: it keeps this share of what an open face mirrors.
+// stacks: each one's middle (x, z), half: from there across to the outer fins' inner sides, deep: half its depth. above: the stacks' foot.
+export function shadeGaps(material, { stacks, above, share }) {
+  const inside = stacks.map(({ x, z, half, deep }) => `(abs(vGapAt.x - (${x.toFixed(4)})) < ${half.toFixed(4)} && abs(vGapAt.z - (${z.toFixed(4)})) < ${deep.toFixed(4)})`).join(' || ');
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vGapAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGapAt = vec4((modelMatrix * vec4(transformed, 1.0)).xyz, abs(normalize(mat3(modelMatrix) * objectNormal).x));');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vGapAt;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  if (vGapAt.w > 0.7 && vGapAt.y > ${above.toFixed(3)} && (${inside})) { reflectedLight.directSpecular *= ${share.toFixed(3)}; reflectedLight.indirectSpecular *= ${share.toFixed(3)}; }`);
+  };
+  material.customProgramCacheKey = () => `fin-gaps|${inside}|${above}|${share}`;
+}
+// The fins' spacing in pixels at the face's nearest and farthest corner, for the frame at hand.
+const p = new THREE.Vector3(), q = new THREE.Vector3(), size = new THREE.Vector2();
+function spacing(mesh, camera, renderer) {
+  const at = mesh.geometry.attributes.position; renderer.getDrawingBufferSize(size); let lo = Infinity, hi = 0;
+  for (const [i, j] of [[0, 1], [3, 2]]) {
+    p.fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld); q.fromBufferAttribute(at, j).applyMatrix4(mesh.matrixWorld);
+    const step = p.distanceTo(q) / mesh.geometry.attributes.aFin.getX(1), px = size.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    for (const e of [p, q]) { const s = step * px / Math.max(1e-3, e.distanceTo(camera.position)); lo = Math.min(lo, s); hi = Math.max(hi, s); }
+  }
+  return [lo, hi];
+}
+// Opaque where the whole face is far (so the soft shading in the corners sees one flat face and not the fins behind it), see-through while it
+// comes in, gone up close. `hi` is the spacing seen square on; seen from the side it is less, so "far" is judged on that alone.
+export function tendFinFaces(faces, camera, renderer) {
+  for (const f of faces) {
+    const [lo, hi] = spacing(f, camera, renderer), full = hi < FAR;
+    const { solid, sheer } = f.userData.finMaterials, m = full ? solid : sheer;
+    if (f.material !== m) f.material = m;
+    f.visible = lo < NEAR * 6;
+  }
+}

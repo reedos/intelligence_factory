@@ -318,7 +318,8 @@ function buildPackage({ quality, state, model }) {
   const hbmTopMat = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.42, metalness: 0.1 }); hbmTopMat.name = 'HBM molded top';
   const dramMat = new THREE.MeshStandardMaterial({ color: 0x59616c, roughness: 0.3, metalness: 0.35 }); dramMat.name = 'HBM DRAM die edge';
   const baseDieMat = new THREE.MeshStandardMaterial({ color: 0x7a6a52, roughness: 0.34, metalness: 0.4 }); baseDieMat.name = 'HBM logic base die edge';
-  const spacerMat = new THREE.MeshPhysicalMaterial({ color: 0x8a929c, roughness: 0.12, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.08 }); spacerMat.name = 'Blank silicon spacer';
+  // the blank site's silicon: as dark as the stacks beside it, as in photos of the part (close-up review 12/25/2026, L5.11)
+  const spacerMat = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.42, metalness: 0.1 }); spacerMat.name = 'Blank silicon spacer';
   const hbmPos = P.hbm.sites;
   const spare = P.hbm.spare;                             // H100: six sites, five working stacks and a spacer
   const HW = P.hbm.w, HD = P.hbm.d, hb = Y.dies - 0.04;  // stack footprint and underside, level with the die underside
@@ -397,10 +398,12 @@ function buildPackage({ quality, state, model }) {
   for (const [x, z] of live) lidGlow(1.3, 1.2, x, z, 0.2);
   scene.add(lidOutline);
   scene.add(S.build()); scene.add(N.build({ cast: false }));
+  const siteOutlines = [];
   for (const [x, z] of spacerOutlines) {
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(HW + 0.04, stackH + 0.02, HD + 0.04)),
       new THREE.LineDashedMaterial({ color: 0xdfe6ee, dashSize: 0.06, gapSize: 0.045, transparent: true, opacity: 0.85 }));
-    edge.computeLineDistances(); edge.position.set(x, hb + stackH / 2, z); edge.name = 'Unpopulated HBM site outline'; scene.add(edge);
+    edge.computeLineDistances(); edge.position.set(x, hb + stackH / 2, z); edge.name = 'Unpopulated HBM site outline'; edge.visible = false; scene.add(edge);
+    siteOutlines.push(edge);                               // shown while the HBM part is picked (update)
   }
   finishCompute(scene, finish);
 
@@ -616,12 +619,23 @@ function buildPackage({ quality, state, model }) {
     }
     if (targetOut >= tokens.length && buf.words.length > 0) { spawnChunk(lane, buf.words, buf.startIdx); buf.words = []; }
   }
-  // the KV cache: a thin emissive sheath that climbs each live HBM stack as the context grows, and empties on
-  // restart. Data layer only, and only slightly larger than the stack, so the stack itself still reads as hardware.
-  const fillGeo = new THREE.BoxGeometry(1, 1, 1); fillGeo.translate(0, 0.5, 0);
-  // additive, so it reads as light on the dark mold rather than a colored plastic shell
-  const fillMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#c86bff').multiplyScalar(.9), transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending });
+  // the KV cache: the memory layers of each live HBM stack light up as the context grows, from the base die up to a soft
+  // edge at the fill level, and go dark on restart. Data layer only. The light is on the stack's own side faces, additive
+  // over the DRAM bands, so the stack still reads as hardware (it was a purple box a little larger than the stack).
+  const fillGeo = new THREE.BoxGeometry(HW + 0.006, 1, HD + 0.006); fillGeo.translate(0, 0.5, 0);
+  fillGeo.setIndex([...fillGeo.index.array].filter((_, i) => i < 12 || i >= 24));   // the four sides: no top, no bottom
+  const fillMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
+    uniforms: { uLevel: { value: 0 }, uColor: { value: new THREE.Color('#c86bff') } },
+    vertexShader: 'varying float vY; void main() { vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uLevel; uniform vec3 uColor; varying float vY;
+      void main() {
+        float below = uLevel - vY;                                             // under the fill level, in stack heights
+        float lit = smoothstep(-0.10, 0.10, below), edge = exp(-below * below * 90.0);
+        gl_FragColor = vec4(uColor * (lit * 0.09 + edge * 0.3 * smoothstep(0.0, 0.08, uLevel)), 1.0);
+      }` });
   const hbmFill = new THREE.InstancedMesh(fillGeo, fillMat, Math.max(1, live.length));
+  hbmFill.name = 'HBM fill, side faces (schematic)'; hbmFill.userData.flowAuditIgnore = 'schematic overlay';
+  live.forEach(([x, z], i) => hbmFill.setMatrixAt(i, new THREE.Matrix4().makeScale(1, stackH, 1).setPosition(x, hb + 0.002, z)));
   hbmFill.frustumCulled = false; hbmFill.count = live.length; scene.add(hbmFill);
   let genCycle = buildCycle(model), genLen = genCycle.timings.totalS, genLastE = -1;
   const genShown = { prompt: 0, reasoning: 0, answer: 0 };
@@ -767,12 +781,8 @@ function buildPackage({ quality, state, model }) {
       } else {
         for (const item of Object.values(pools).flat()) item.sp.visible = false;
       }
-      live.forEach(([x, z], i) => {
-        const h = Math.max(0.02, stackH * s.contextFrac);
-        o.position.set(x, hb + 0.002, z); o.rotation.set(0, 0, 0); o.scale.set(HW + 0.03, h, HD + 0.03); o.updateMatrix();
-        hbmFill.setMatrixAt(i, o.matrix);
-      });
-      hbmFill.instanceMatrix.needsUpdate = true;
+      fillMat.uniforms.uLevel.value = s.contextFrac;
+      for (const e of siteOutlines) e.visible = state.selected === 'hbm';
       stream.update(t, state.mode !== 'heat' && state.selected !== 'tokens');
       hbmFill.visible = state.mode === 'data';          // the cache is a data-layer idea: hardware stays hardware in power and heat
       waterfall.update(t, state.mode === 'data');

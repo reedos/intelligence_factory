@@ -1,5 +1,6 @@
 // Complete static compute hardware authored in Blender. Native builders supply
 // the teaching contract only: routes, scenario counts, cameras and animations.
+import { roundNearest } from './solder-near.js';
 import { gltfLoader } from './gltf-loader.js';
 import { build as rack } from './rack.js';
 import { build as tray } from './tray.js';
@@ -21,7 +22,7 @@ const assetKey = (kind, model) => `compute-${kind}-${variant(kind, model)}`;
 
 async function load(key) {
   if (cache.has(key)) return;
-  if (!pending.has(key)) pending.set(key, gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${key}.glb?v=${/^compute-rack-/.test(key) ? 'kit1225' : 'kit1210'}`)
+  if (!pending.has(key)) pending.set(key, gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${key}.glb?v=cu1225`)
     .then(gltf => { cache.set(key, gltf.scene); pending.delete(key); })
     .catch(error => { pending.delete(key); throw error; }));
   await pending.get(key);
@@ -93,7 +94,7 @@ function ownedClone(source) {
 // backgrind texture - wide concentric arcs left by the grinding wheel - breaks the key light across it (roughness
 // about 0.12 to 0.25). Dies carry no usable UVs in the tray file, so the arcs are projected by position, top-down,
 // over each die's own footprint. Emissive (the data/heat cues) and the animated-surface key are left untouched.
-const DIE = /^GPU die silicon backside/;
+const DIE = /^(GPU die silicon backside|Vera die silicon)/;
 function backgrind() {
   return canvasTex(512, 512, (g, w, h) => {
     g.fillStyle = 'rgb(46,46,46)'; g.fillRect(0, 0, w, h);
@@ -131,6 +132,15 @@ function finishDies(root) {
     }
     mesh.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   }
+}
+
+// H100's sixth memory site holds a plain piece of silicon. The file has it pale, under full clearcoat, the brightest thing in
+// the opening view; photos show it as dark as the stacks (close-up review 12/25/2026, L5.11): the stacks' molded-top finish.
+function finishSpacer(root) {
+  root.traverse(o => {
+    const m = o.isMesh && !Array.isArray(o.material) && /^Blank silicon spacer/.test(o.material.name) ? o.material : null;
+    if (m) { m.color.set(0x1d2024); m.roughness = .42; m.metalness = .1; m.clearcoat = 0; m.needsUpdate = true; }
+  });
 }
 
 // Round 6 (graphics): the tray's package substrates were a flat black slab across a third of the d4-gpu close-up. Their
@@ -209,7 +219,7 @@ function build(kind, native, options) {
     }
   });
   dress(hardware);
-  finishDies(hardware); finishSubstrates(hardware); finishKit(hardware);
+  finishDies(hardware); finishSubstrates(hardware); finishKit(hardware); if (kind === 'chip') finishSpacer(hardware);
   for (const o of obsolete) { o.removeFromParent(); o.geometry.dispose(); }
   // The tray's cooling layer is authored as one node of its own (build-compute.py IFX_COOLING_LAYER): the level's lift
   // control (cooling-lift.js) moves that node in place of the native group it stood in for. The file is in metres.
@@ -229,6 +239,10 @@ function build(kind, native, options) {
       target.geometry.scale(radius, radius, radius);
       target.geometry.userData.authoredIn = 'Blender';
       target.name = `Blender-authored ${target.userData.computeDynamic}`;
+      if (target.userData.computeDynamic === 'bga') {
+        const focus = roundNearest(target, { radius, count: options.quality.mobile ? 48 : 90 }), before = built.scene.onBeforeRender;
+        built.scene.onBeforeRender = function (renderer, scene, camera, ...rest) { before?.call(this, renderer, scene, camera, ...rest); if (camera.isPerspectiveCamera && camera.position.y > 0) focus(camera); };
+      }
     }
   }
   // Board surfaces: the painted PCB atlas, projected by position (tray-pcb.js).
@@ -267,10 +281,17 @@ function build(kind, native, options) {
   built.scene.traverse(o => { if (o.userData.computeCoverOutline === 'ihs') covers.push(o); });
   const showCovers = () => { for (const o of covers) o.visible = options.state.mode === 'heat'; };
   showCovers();
+  // In the data layer the dies are the dark ground the traffic is drawn on: seen from the opening angle their polished
+  // backs mirrored a studio panel and went pale grey under it (close-up review 12/25/2026, L5.8).
+  const dies = new Set();
+  if (kind === 'chip') hardware.traverse(o => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (DIE.test(m.name) && m.isMeshPhysicalMaterial) dies.add(m); });
+  const polish = new Map([...dies].map(m => [m, { clearcoat: m.clearcoat, specularIntensity: m.specularIntensity, metalness: m.metalness }]));
+  const quietDies = () => { const data = options.state.mode === 'data';
+    for (const [m, p] of polish) { m.clearcoat = data ? Math.min(p.clearcoat, .15) : p.clearcoat; m.specularIntensity = data ? .3 : p.specularIntensity; m.metalness = data ? .2 : p.metalness; } };
   const update = built.update;
   built.update = (t, dt) => {
     const result = update?.(t, dt);
-    showCovers();
+    showCovers(); quietDies();
     for (const [target, source] of pulses) if (source.emissive) {
       target.emissive.copy(source.emissive); target.emissiveIntensity = source.emissiveIntensity;
     }

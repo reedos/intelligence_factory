@@ -59,12 +59,17 @@ describe('the hose loops at the seated plates', () => {
       const { sup, ret, supFit, retFit } = L.nvlHose(bx);
       const over = (pt: number[]) => L.NVL_COLD_PLATES.find((p: any) => Math.abs(pt[0] - p.x) <= p.w / 2 && Math.abs(pt[2] - p.z) <= p.d / 2);
       const fitted = new Set<any>(), passed = new Set<any>();
-      // the fittings stand over plates, but for the one on the supply's rise out of the block and the one on the return's
-      // run back to it (as the hoses had them before they were seated)
-      for (const i of supFit.slice(1)) { const p = over(sup[i]); expect(p, `supply fitting ${i} at ${sup[i]}`).toBeTruthy(); fitted.add(p); }
-      for (const i of retFit.slice(0, -1)) { const p = over(ret[i]); expect(p, `return fitting ${i} at ${ret[i]}`).toBeTruthy(); fitted.add(p); }
-      expect(over(sup[supFit[0]])).toBeUndefined(); expect(over(ret[retFit.at(-1)])).toBeUndefined();
-      expect(fitted.size).toBe(4);                                    // outer NIC, outer GPU, Grace, inner NIC
+      // the fittings stand over the middle of plates, but for the two on the block's ports, one at each hose's far end
+      expect(supFit[0]).toBe(0); expect(retFit.at(-1)).toBe(ret.length - 1);
+      for (const [pts, fit] of [[sup, supFit.slice(1)], [ret, retFit.slice(0, -1)]]) for (const i of fit) {
+        const p = over(pts[i]); expect(p, `fitting ${i} at ${pts[i]}`).toBeTruthy(); fitted.add(p);
+        expect(Math.hypot(pts[i][0] - p.x, pts[i][2] - p.z)).toBeLessThan(0.001);
+      }
+      expect(over(sup[0])).toBeUndefined(); expect(over(ret.at(-1)!)).toBeUndefined();
+      expect(fitted.size).toBe(5);                                    // every plate of the board; both hoses meet over the inner GPU
+      // no two fittings crowd each other: their feet (0.066) and the nuts on their hoses (to 0.088) stay apart
+      const at = [...supFit.map((i: number) => sup[i]), ...retFit.slice(1).map((i: number) => ret[i])];
+      for (let i = 0; i < at.length; i++) for (let j = 0; j < i; j++) expect(Math.hypot(at[i][0] - at[j][0], at[i][2] - at[j][2])).toBeGreaterThan(0.155);
       for (const pts of [sup, ret]) for (const pt of pts) {
         const p = over(pt); if (!p) continue;
         passed.add(p);
@@ -72,9 +77,23 @@ describe('the hose loops at the seated plates', () => {
         expect(pt[1] - 0.034).toBeGreaterThan(p.y + LID_TOP + 0.011);
       }
       expect(passed.size).toBe(5);                                    // the board's two GPUs, Grace and two NICs
-      // both ends are the manifold block's ports
-      for (const end of [sup[0], ret.at(-1)]) { expect(end[1]).toBeCloseTo(L.NVL_FLOOR_Y + L.NVL_MANIFOLD.h, 6); expect(Math.abs(Math.abs(end[0]) - L.NVL_MANIFOLD.x)).toBeLessThan(L.NVL_MANIFOLD.w / 2); }
+      // both ends stop in a fitting that stands on the manifold block
+      for (const end of [sup[0], ret.at(-1)!]) { expect(end[1] - (L.NVL_FLOOR_Y + L.NVL_MANIFOLD.h)).toBeGreaterThan(0.034); expect(Math.abs(end[0])).toBeCloseTo(L.NVL_MANIFOLD.x, 6); expect(Math.abs(end[2] - L.NVL_MANIFOLD.z)).toBeCloseTo(L.NVL_PORT_DZ, 6); expect(L.NVL_PORT_DZ + 0.066).toBeLessThan(L.NVL_MANIFOLD.d / 2); }
     }
+  });
+});
+
+describe('the pieces on the hoses (nvl-cooling-parts.js)', () => {
+  it('every ID band and nut wraps its hose, and each wall tube ends inside its manifold block', async () => {
+    const C = await import('./nvl-cooling-parts.js'), parts = C.nvlCoolingParts(), v = new THREE.Vector3();
+    const near = (lines: any[], q: THREE.Vector3) => Math.min(...lines.map(l => Math.min(...l.map((p: THREE.Vector3) => p.distanceTo(q)))));
+    for (const [id, key] of [['supply', 'sup'], ['return', 'ret']] as const) {
+      const lines = L.NVL_BOARD_X.map((bx: number) => { const l = C.hoseLine(L.nvlHose(bx)[key]); return Array.from({ length: 800 }, (_, i) => l.at(i / 799 * l.length).p); });
+      const pos = parts[id].attributes.position; let lo = 9, hi = 0;
+      for (let i = 0; i < pos.count; i += 7) { const d = near(lines, v.fromBufferAttribute(pos, i)); lo = Math.min(lo, d); hi = Math.max(hi, d); }
+      expect(lo).toBeGreaterThan(C.PLUMB.hose - 0.004); expect(hi).toBeLessThan(C.PLUMB.band.r + 0.002);   // on the hose all round, everywhere along it
+    }
+    for (const s of [-1, 1]) { const pts = L.nvlWallTube(s), e = s < 0 ? pts.at(-1) : pts[0], M = L.NVL_MANIFOLD; expect(Math.abs(Math.abs(e[0]) - M.x)).toBeLessThan(M.w / 2 - 0.034); expect(Math.abs(e[2] - M.z)).toBeLessThan(M.d / 2); expect(e[1]).toBeGreaterThan(L.NVL_FLOOR_Y + 0.034); expect(e[1]).toBeLessThan(L.NVL_FLOOR_Y + M.h - 0.034); }
   });
 });
 

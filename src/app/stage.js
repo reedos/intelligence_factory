@@ -178,7 +178,7 @@ const isInward = (from, to) => isSide(to) ? true : isSide(from) ? false : to > f
 
 // per scene defaults: bloom, ambient occlusion radius (world units, 0 = off), exposure. A scene can override any of
 // these, and pick its lighting environment and depth of field, by returning `look` from build():
-//   look: { bloom, bloomRadius, threshold, ao, exposure, env: 'room' | 'studio' | 'indoor' | 'sky' | 'night', envIntensity, dof: true }
+//   look: { bloom, bloomRadius, threshold, ao, exposure, env: 'room' | 'studio' | 'bench' | 'wafer' | 'tent' | 'indoor' | 'sky' | 'night', envIntensity, dof: true }
 // `bloomCap` (stage only) caps whatever bloom the level's own look asks for.
 // `lift` here (stage only) multiplies a level's own lights and environment after its art direction has set them.
 const LOOK = [
@@ -269,7 +269,9 @@ const stageRegion = document.querySelector('.stage');
 const stageActive = () => !!stageRegion && (stageRegion.contains(document.activeElement) || stageRegion.matches(':hover'));
 // what a scene may spend: shadows, the floor mirror (renders the scene twice) and depth of field are desktop only
 const quality = { shadows: !mobile, mobile, reflections: !mobile, dof: !mobile };
-const CLOSE_GLOW = { 5: .3, 7: .3 };   // the power glow's share on close-up levels (getScene)
+// the power glow's share on close-up levels, and while a part is selected there if not half of that (getScene). The
+// tray's chips glow in the core rail's near-white, which turned the deep green board beside them milky (round 2 of 12/25)
+const CLOSE_GLOW = { 4: [.26, .06], 5: [.3], 7: [.3] };
 const lookOf = i => ({ envIntensity: 0.35, env: 'room', dof: true, ...LOOK[i], ...(built[i]?.look || {}) });
 
 // ---------- renderer ----------
@@ -335,7 +337,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const pmrem = new THREE.PMREMGenerator(renderer);
 const envs = {};
 function envScene(kind) {
-  const s = new THREE.Scene(), box = (w, h, d, color, k, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.BackSide })); m.position.set(x, y, z); s.add(m); return m; };
+  const WAFER_AT = 3.1, s = new THREE.Scene(), box = (w, h, d, color, k, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.BackSide })); m.position.set(x, y, z); s.add(m); return m; };
   const panel = (w, h, color, k, x, y, z, rx, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); s.add(m); };
   if (kind === 'studio') {            // a dark stage: a big softbox overhead-front, cool and warm rim strips, a dim floor
     // the walls darken toward the floor, so glossy silicon and lids pick up a soft reflection gradient at any angle
@@ -355,6 +357,29 @@ function envScene(kind) {
     for (let i = 0; i < fp.count; i++) { const r = Math.abs(fp.getY(i)) / 10, c = near.clone().lerp(far, r); fc.push(c.r, c.g, c.b); }
     floor.setAttribute('color', new THREE.Float32BufferAttribute(fc, 3));
     const fm = new THREE.Mesh(floor, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); fm.position.set(0, -2.9, 0); fm.rotation.x = -Math.PI / 2; s.add(fm);
+  } else if (kind === 'bench' || kind === 'wafer' || kind === 'tent') {   // the compute tray's surroundings (scenes/compute-art-direction.js), both neutral, no hot panel
+    const shell = at => {
+      const geo = new THREE.SphereGeometry(10, 96, 64), p = geo.attributes.position, c = [];
+      for (let i = 0; i < p.count; i++) { const k = at(p.getY(i) / 10, Math.atan2(p.getX(i), p.getZ(i))); c.push(k, k * 1.003, k * 1.012); }   // height, and the angle round from the front (+z)
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+      s.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+    };
+    const rise = THREE.MathUtils.smoothstep, lobe = (a, at, wide) => Math.exp(-((Math.atan2(Math.sin(a - at), Math.cos(a - at)) / wide) ** 2));
+    // bench: what boards, silicon and plastic mirror. Dark to well above the horizon, so nothing lies over their own colour
+    // at a low angle, with two soft boxes overhead for a sheen.
+    if (kind === 'bench') shell((up, a) => 0.018 + rise(up, 0.3, 0.8) * (0.1 + 0.45 * lobe(a, 0.5, 0.75) + 0.45 * lobe(a, -2.5, 0.75)));
+    // wafer: the bench, and one long soft light low behind the tray, leaning, that the big dies catch from the part views in front
+    // of them: a sheen across a corner of the glass-smooth silicon, the rest of it dark. It starts well above the horizon: a die
+    // seen at a shallow angle from further off would mirror its foot over the whole face and go pale.
+    else if (kind === 'wafer') shell((up, a) => 0.018 + rise(up, 0.3, 0.8) * (0.1 + 0.45 * lobe(a, 0.5, 0.75) + 0.45 * lobe(a, -2.5, 0.75))
+      + 0.8 * lobe(a + up * 0.9, WAFER_AT, 0.25) * rise(up, 0.19, 0.36) * (1 - rise(up, 0.5, 0.85)));
+    // tent: what bare metal mirrors. Soft upright lights with dark between them all the way round, above and below, so a
+    // flat face runs from dark to light whichever way it looks and the light slides along it as the view goes round.
+    else shell((up, a) => {
+      const turn = a + up * 0.5;                       // each light leans a little, so its edge crosses a face at a slant
+      const lights = lobe(turn, 0.3, 0.25) + 0.7 * lobe(turn, 1.5, 0.27) + 0.9 * lobe(turn, 2.75, 0.24) + 0.7 * lobe(turn, 3.95, 0.27) + 0.85 * lobe(turn, 5.2, 0.25);
+      return 0.02 + lights * (up < 0 ? 0.2 + 0.6 * rise(up, -0.95, -0.05) : 0.95 + 0.25 * rise(up, 0, 0.8)) + 0.15 * rise(up, 0.7, 1);
+    });
   } else if (kind === 'indoor') {     // a hall: rows of ceiling panels over grey walls
     box(40, 8, 40, '#3a3e44', 1, 0, 3, 0);
     for (let x = -15; x <= 15; x += 6) for (let z = -15; z <= 15; z += 6) panel(3, 1, '#fff4e6', 6, x, 6.9, z, Math.PI / 2, 0);
@@ -412,9 +437,9 @@ function getScene(i) {
     const glowCut = CLOSE_GLOW[i];
     if (glowCut && b.powerGlow) {
       // and halved again (about 0.15) while a part is selected, so the selection does not sit in white fog (round 5)
-      const g = b.powerGlow, boost = g.mesh.material.uniforms.uBoost, setTier = g.setTier.bind(g), update = g.update.bind(g);
+      const [free, picked = free / 2] = glowCut, g = b.powerGlow, boost = g.mesh.material.uniforms.uBoost, setTier = g.setTier.bind(g), update = g.update.bind(g);
       let base = boost.value;
-      const apply = () => { boost.value = base * glowCut * (ui.selected ? 0.5 : 1); };
+      const apply = () => { boost.value = base * (ui.selected ? picked : free); };
       g.setTier = t => { setTier(t); base = boost.value; apply(); };
       g.update = (...a) => { apply(); return update(...a); };
     }
@@ -428,10 +453,11 @@ function getScene(i) {
     // the hardware levels stand on the studio stage: a tiled floor and a lit ring wall (studio-stage.js)
     if (i >= 3 && params.get('stage') !== '0') { b.stage = addStudioStage(b.scene, { unit: SCENES()[i].unit, camera: b.camera, rack: i === 3 }); b.scene.fog = null; }
     // and every bare or plated metal on them takes its family's one set of values (metal-library.js)
-    if (i >= 3 && params.get('metals') !== '0') b.metals = applyMetalLibrary(b.scene);
+    if (i >= 3 && params.get('metals') !== '0') b.metals = applyMetalLibrary(b.scene, b.metalFinish);
     b.afterMetals?.(b);   // a level's own last word on its finish, once the shared passes above have run (rack-metal.js)
     const L = lookOf(i);
     b.scene.environment = envFor(L.env); b.scene.environmentIntensity = L.envIntensity; b.model = store.M;
+    b.dressReflections?.(envFor);                      // a level may give some of its materials other surroundings to mirror
     if (i >= 3 && b.scene.background?.isColor) {
       b.scene.background = backdrop();
       b.scene.fog?.color.set(0x11161f);   // the rack's floor fades into the backdrop at the horizon, not to a darker band
@@ -843,7 +869,8 @@ function fitFrame(b, h) {
   let pos = V(preset.pos), target = V(preset.target);
   // 1. on screen: slide the aim toward the part until it lands in the clear area
   for (let k = 0.25; k <= 1.001 && !onScreen(pos, target, part, box); k += 0.25) target = V(hv.target).lerp(part, k);
-  if (clearLine(b, pos, part)) return { pos: pos.toArray(), target: target.toArray() };
+  // (an `exact` view is set by hand in the gap under a lifted layer, which may still be seated when this is asked)
+  if (hv.exact || clearLine(b, pos, part)) return { pos: pos.toArray(), target: target.toArray() };
   // 2. line of sight: orbit the camera about the aim point, keeping the distance
   const off = pos.clone().sub(target), s = new THREE.Spherical().setFromVector3(off);
   // higher first; then lower, to look in under something lifted (the tray's cold plates), never below the floor

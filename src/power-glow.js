@@ -14,6 +14,8 @@
 // up), `yaw` a turn of the footprint about that normal, `margin` how far the halo reaches past the footprint at full weight, `volt` a VOLT key when the part is fed
 // at a different voltage from the level's own color, `fill` how much the inside glows (default 0.22: a halo under a
 // part is hidden there anyway; a halo laid over a face sets it low so only the rim reads). One InstancedMesh draws a whole level: one draw call.
+// A level in an enclosure can add `powerDrawBounds` ({ min, max } in the glow's own frame): no halo is drawn past it, and
+// one that would cross it fades out over the last GLOW_EDGE before it. Without it nothing changes.
 import * as THREE from 'three';
 import { powerWeight } from './heat.js';
 import { VOLT } from './data.js';
@@ -25,6 +27,8 @@ export const POWER_GLOW = {
   saverParticles: 0.6, // a tier at or under this particle budget is a saver tier
   pulse: 0.1,          // a slow breath, ±10%; none with reduced motion
 };
+
+const GLOW_EDGE = 0.06;
 
 // how one part's glow follows its weight: brightness and reach both grow as the square root, so their product (what
 // the eye reads as "more glow") follows the weight itself
@@ -41,15 +45,24 @@ attribute vec3 aColor;
 attribute float aPhase;
 attribute float aFill;
 varying vec2 vP; varying vec4 vRect; varying vec3 vColor; varying float vPhase; varying float vFill;
+#ifdef GLOW_BOUNDS
+varying vec3 vAt;
+#endif
 void main() {
   vec2 ext = aRect.xy + aRect.z;
   vec3 local = vec3(position.x * ext.x, 0.0, position.z * ext.y);
   vP = local.xz; vRect = aRect; vColor = aColor; vPhase = aPhase; vFill = aFill;
+  #ifdef GLOW_BOUNDS
+  vAt = (instanceMatrix * vec4(local, 1.0)).xyz;
+  #endif
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(local, 1.0);
 }`;
 const FRAG = `
 uniform float uTime, uPulse, uBoost, uNear;
 varying vec2 vP; varying vec4 vRect; varying vec3 vColor; varying float vPhase; varying float vFill;
+#ifdef GLOW_BOUNDS
+uniform vec3 uMin, uMax; uniform float uEdge; varying vec3 vAt;
+#endif
 float sdBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 void main() {
   vec2 half_ = vRect.xy; float m = vRect.z;
@@ -61,14 +74,18 @@ void main() {
                     : mix(vFill, 1.0, exp(5.0 * d / max(1e-4, min(half_.x, half_.y))));
   float breath = 1.0 + uPulse * sin(uTime * 2.2 + vPhase);
   float k = a * vRect.w * breath * uBoost * uNear;
+  #ifdef GLOW_BOUNDS
+  vec3 in_ = min(vAt - uMin, uMax - vAt);
+  k *= smoothstep(0.0, uEdge, min(in_.x, min(in_.y, in_.z)));
+  #endif
   if (k < 0.002) discard;
   gl_FragColor = vec4(vColor * k, 1.0);
 }`;
 
 const UP = new THREE.Vector3(0, 1, 0);
 // The layer for one view. entries: the level's powerDraw. Returns null when nothing in the view draws power.
-/** @param {any[]} entries @param {{ color?: string, reduced?: boolean, refWatts?: number, when?: () => boolean }} [opts] */
-export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, refWatts, when } = {}) {
+/** @param {any[]} entries @param {{ color?: string, reduced?: boolean, refWatts?: number, when?: () => boolean, bounds?: { min: number[], max: number[], edge?: number } }} [opts] */
+export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, refWatts, when, bounds } = {}) {
   const ref = refWatts ?? Math.max(0, ...(entries || []).map(e => e.watts || 0));
   const parts = (entries || []).map(e => ({ ...e, glow: glowFor(e.watts, ref) })).filter(e => e.glow)
     .sort((a, b) => b.glow.weight - a.glow.weight);           // brightest first: a saver tier draws a prefix
@@ -80,6 +97,10 @@ export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, re
     blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
     uniforms: { uTime: { value: 0 }, uPulse: { value: reduced ? 0 : POWER_GLOW.pulse }, uBoost: { value: 1 }, uNear: { value: 1 } },
   });
+  if (bounds) {
+    mat.defines = { GLOW_BOUNDS: 1 };
+    Object.assign(mat.uniforms, { uMin: { value: new THREE.Vector3(...bounds.min) }, uMax: { value: new THREE.Vector3(...bounds.max) }, uEdge: { value: bounds.edge ?? GLOW_EDGE } });
+  }
   const mesh = new THREE.InstancedMesh(geo, mat, n);
   mesh.name = 'Power draw glow'; mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.visible = false;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qy = new THREE.Quaternion(), c = new THREE.Color(), one = new THREE.Vector3(1, 1, 1);
@@ -131,7 +152,7 @@ export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, re
 /** @param {any} built @param {{ color?: string, reduced?: boolean, mode?: string }} [opts] */
 export function attachPowerGlow(built, { color, reduced = false, mode = 'power' } = {}) {
   if (built.powerGlow || !built.powerDraw?.length) return built.powerGlow || null;
-  const layer = powerGlowLayer(built.powerDraw, { color, reduced, refWatts: built.powerDrawRef, when: built.powerDrawWhen });
+  const layer = powerGlowLayer(built.powerDraw, { color, reduced, refWatts: built.powerDrawRef, when: built.powerDrawWhen, bounds: built.powerDrawBounds });
   if (!layer) return null;
   (built.powerDrawParent || built.scene).add(layer.mesh);   // a parent that moves (an exploding board) carries its glow
   built.powerGlow = layer;

@@ -13,27 +13,31 @@
 //   set(on)   lift or seat (eased by step); pick(id) lifts for a part that lies under the layer and seats for the
 //   layer's own part; step(dt) advances the motion and returns true while it moves (the stage redraws shadows then);
 //   height    the layer's present height above its seat, level units (pins that ride the layer add it).
+// `clear: { ids, by }`: while one of these parts is picked the layer goes this much higher still, out of the way of a camera that
+// looks down on it (the plates of a wide loop otherwise fill the picture when the reader tilts the view up).
 const ease = t => t * t * (3 - 2 * t);
 export const COOLING_LIFT_SECONDS = 0.6;
 
-export function coolingLift(scene, { liftOnPick = [], seatOnPick = [] } = {}) {
+export function coolingLift(scene, { liftOnPick = [], seatOnPick = [], clear = null } = {}) {
   const c = scene.userData.cooling;
   if (!c) return null;
-  let value = 0, target = 0;
+  let value = 0, target = 0, extra = 0, wide = 0;   // the lift, and the extra height on top of it: where each is, where each goes
+  const height = () => ease(value) * c.lift + (clear ? ease(extra) * clear.by : 0);
   const apply = () => {
-    const y = ease(value) * c.lift;
+    const y = height();
     c.layer.position.y = y * (c.unit ?? 1);
     for (const f of c.flows || []) f.group.position.y = y;
   };
   const api = {
     liftOnPick, seatOnPick, travel: c.lift,
     get lifted() { return target === 1; },
-    get height() { return ease(value) * c.lift; },
-    set(on, { immediate = false } = {}) { target = on ? 1 : 0; if (immediate) { value = target; apply(); } return api; },
-    pick(id) { if (liftOnPick.includes(id)) api.set(true); else if (seatOnPick.includes(id)) api.set(false); },
+    get height() { return height(); },
+    set(on, { immediate = false } = {}) { target = on ? 1 : 0; wide = 0; if (immediate) { value = target; extra = wide; apply(); } return api; },
+    pick(id) { if (liftOnPick.includes(id)) api.set(true); else if (seatOnPick.includes(id)) api.set(false); wide = target && clear?.ids.includes(id) ? 1 : 0; },
     step(dt) {
-      if (value === target) return false;
-      value += Math.sign(target - value) * Math.min(Math.abs(target - value), (dt > 0 ? dt : 1 / 60) / COOLING_LIFT_SECONDS);
+      if (value === target && extra === wide) return false;
+      const most = (dt > 0 ? dt : 1 / 60) / COOLING_LIFT_SECONDS, near = (from, to) => from + Math.sign(to - from) * Math.min(Math.abs(to - from), most);
+      value = near(value, target); extra = near(extra, wide);
       apply();
       return true;
     },
