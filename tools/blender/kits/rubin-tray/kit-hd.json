@@ -1,0 +1,3628 @@
+{
+ "kit": "rubin-tray",
+ "detail": "hd",
+ "accel": "rubin",
+ "frame": "metres, +Y up, the tray level's own frame: place at the tray root",
+ "files": [
+  {
+   "file": "rubin-tray-base-hd.glb",
+   "group": "base",
+   "bytes": 2731992,
+   "triangles": 70004
+  },
+  {
+   "file": "rubin-tray-packages-hd.glb",
+   "group": "packages",
+   "bytes": 1323840,
+   "triangles": 39712
+  },
+  {
+   "file": "rubin-tray-cold-hd.glb",
+   "group": "cold",
+   "bytes": 3214668,
+   "triangles": 122124
+  },
+  {
+   "file": "rubin-tray-covers-hd.glb",
+   "group": "covers",
+   "bytes": 287800,
+   "triangles": 10792
+  },
+  {
+   "file": "rubin-tray-front-hd.glb",
+   "group": "front",
+   "bytes": 3505796,
+   "triangles": 106820
+  },
+  {
+   "file": "rubin-tray-modules-hd.glb",
+   "group": "modules",
+   "bytes": 498960,
+   "triangles": 19776
+  }
+ ],
+ "triangles": 369228,
+ "groups": {
+  "base": {
+   "node": "IFX_TRAY_BASE",
+   "word": "hardware",
+   "apart_move_m": [
+    0,
+    0,
+    0
+   ],
+   "meshes": {
+    "Tray board edge": 624,
+    "Tray busbar copper": 1152,
+    "Tray chip black": 3900,
+    "Tray chip lid": 1584,
+    "Tray connector polymer": 11316,
+    "Tray connector shell": 5360,
+    "Tray connector white": 1440,
+    "Tray contact gold": 8832,
+    "Tray contact silver": 1704,
+    "Tray coupler silver": 216,
+    "Tray cover black": 360,
+    "Tray cover black deep": 120,
+    "Tray fitting black": 1056,
+    "Tray gasket black": 1760,
+    "Tray inductor": 5052,
+    "Tray passive tan": 2664,
+    "Tray screw black": 3240,
+    "Tray screw steel": 12760,
+    "Tray solder mask": 2916,
+    "Tray wall steel": 3948
+   },
+   "triangles": 70004
+  },
+  "packages": {
+   "node": "IFX_PACKAGE_LAYER",
+   "word": "packages",
+   "apart_move_m": [
+    0,
+    0.085,
+    0
+   ],
+   "meshes": {
+    "CoWoS-L organic redistribution interposer": 144,
+    "GPU die silicon backside": 576,
+    "GPU package substrate solder mask": 1776,
+    "HBM molded top": 1152,
+    "Tray chip black": 2304,
+    "Tray chip lid": 4276,
+    "Tray connector polymer": 576,
+    "Tray gasket black": 2112,
+    "Tray package substrate": 4884,
+    "Tray passive tan": 3984,
+    "Tray screw steel": 17280,
+    "Tray solder mask": 576,
+    "Vera die silicon": 72
+   },
+   "triangles": 39712
+  },
+  "cold": {
+   "node": "IFX_COOLING_LAYER",
+   "word": "cooling",
+   "apart_move_m": [
+    0,
+    0.2,
+    0
+   ],
+   "meshes": {
+    "Tray busbar copper": 6660,
+    "Tray connector white": 276,
+    "Tray coupler silver": 17696,
+    "Tray cover black": 18148,
+    "Tray cover black deep": 3040,
+    "Tray fitting black": 15924,
+    "Tray gasket black": 5604,
+    "Tray hose black": 43004,
+    "Tray plate black": 1332,
+    "Tray screw black": 10440
+   },
+   "triangles": 122124
+  },
+  "covers": {
+   "node": "IFX_COVER_LAYER",
+   "word": "covers",
+   "apart_move_m": [
+    0,
+    0.2,
+    0
+   ],
+   "meshes": {
+    "Tray coupler silver": 652,
+    "Tray cover black": 4500,
+    "Tray cover black deep": 1068,
+    "Tray fitting black": 2576,
+    "Tray gasket black": 556,
+    "Tray screw black": 1440
+   },
+   "triangles": 10792
+  },
+  "front": {
+   "node": "IFX_FRONT_LAYER",
+   "word": "front",
+   "apart_move_m": [
+    0,
+    0,
+    0.22
+   ],
+   "meshes": {
+    "Tray cage steel": 8208,
+    "Tray champagne": 23208,
+    "Tray champagne door": 5776,
+    "Tray chip lid": 2808,
+    "Tray connector polymer": 792,
+    "Tray contact silver": 192,
+    "Tray coupler silver": 36,
+    "Tray cover black": 1776,
+    "Tray cover black deep": 60,
+    "Tray fitting black": 192,
+    "Tray frame white": 4480,
+    "Tray gasket black": 43312,
+    "Tray hose black": 120,
+    "Tray link light": 1044,
+    "Tray port light amber": 24,
+    "Tray screw steel": 2160,
+    "Tray spring white": 12452,
+    "Tray wall steel": 180
+   },
+   "triangles": 106820
+  },
+  "modules": {
+   "node": "IFX_MODULE_LAYER",
+   "word": "modules",
+   "apart_move_m": [
+    0,
+    0,
+    0.22
+   ],
+   "meshes": {
+    "Tray connector polymer": 1024,
+    "Tray ferrule": 96,
+    "Tray gasket black": 576,
+    "Tray module shell": 10720,
+    "Tray pull tab": 7360
+   },
+   "triangles": 19776
+  }
+ },
+ "looks": {
+  "Tray champagne": {
+   "base_color_linear": [
+    0.355,
+    0.292,
+    0.205
+   ],
+   "metallic": 0.92,
+   "roughness": 0.4,
+   "finish": "Blast",
+   "what": "the front face, handles and end posts: champagne anodized metal"
+  },
+  "Tray champagne door": {
+   "base_color_linear": [
+    0.375,
+    0.312,
+    0.222
+   ],
+   "metallic": 0.92,
+   "roughness": 0.36,
+   "finish": "Brushed",
+   "what": "the four cache-drive doors, a touch lighter"
+  },
+  "Tray cover black": {
+   "base_color_linear": [
+    0.0235,
+    0.024,
+    0.025
+   ],
+   "metallic": 0.0,
+   "roughness": 0.4,
+   "finish": "Peel",
+   "what": "satin black covers: GPU plates, Vera, manifold, busbar, power board"
+  },
+  "Tray cover black deep": {
+   "base_color_linear": [
+    0.013,
+    0.0133,
+    0.014
+   ],
+   "metallic": 0.0,
+   "roughness": 0.52,
+   "finish": "Peel",
+   "what": "lower and recessed black: bay plates, ledges, liners"
+  },
+  "Tray plate black": {
+   "base_color_linear": [
+    0.039,
+    0.0405,
+    0.0402
+   ],
+   "metallic": 0.2,
+   "roughness": 0.44,
+   "finish": "Blast",
+   "what": "the cold blocks over ConnectX-9 and BlueField-4: anodized, a shade lighter"
+  },
+  "Tray hose black": {
+   "base_color_linear": [
+    0.0165,
+    0.0168,
+    0.0175
+   ],
+   "metallic": 0.0,
+   "roughness": 0.5,
+   "finish": "Grain",
+   "what": "hoses, elbows and flat hoses"
+  },
+  "Tray fitting black": {
+   "base_color_linear": [
+    0.028,
+    0.0285,
+    0.03
+   ],
+   "metallic": 0.0,
+   "roughness": 0.34,
+   "finish": "Grain",
+   "what": "hose blocks, elbows, latches: glossier moulding"
+  },
+  "Tray gasket black": {
+   "base_color_linear": [
+    0.0055,
+    0.0055,
+    0.006
+   ],
+   "metallic": 0.0,
+   "roughness": 0.82,
+   "finish": "none",
+   "what": "gaskets, seams, holes"
+  },
+  "Tray screw black": {
+   "base_color_linear": [
+    0.03,
+    0.031,
+    0.033
+   ],
+   "metallic": 0.85,
+   "roughness": 0.3,
+   "finish": "Machined",
+   "what": "black-oxide screws"
+  },
+  "Tray screw steel": {
+   "base_color_linear": [
+    0.62,
+    0.63,
+    0.64
+   ],
+   "metallic": 1.0,
+   "roughness": 0.34,
+   "finish": "Machined",
+   "what": "zinc-plated screws"
+  },
+  "Tray wall steel": {
+   "base_color_linear": [
+    0.66,
+    0.67,
+    0.68
+   ],
+   "metallic": 1.0,
+   "roughness": 0.3,
+   "finish": "Brushed",
+   "what": "the bright side walls and the pan"
+  },
+  "Tray spring white": {
+   "base_color_linear": [
+    0.8,
+    0.81,
+    0.8
+   ],
+   "metallic": 0.35,
+   "roughness": 0.36,
+   "finish": "none",
+   "what": "cage and drive springs, bright plated"
+  },
+  "Tray frame white": {
+   "base_color_linear": [
+    0.76,
+    0.77,
+    0.77
+   ],
+   "metallic": 0.25,
+   "roughness": 0.42,
+   "finish": "Blast",
+   "what": "the BlueField frame"
+  },
+  "Tray coupler silver": {
+   "base_color_linear": [
+    0.8,
+    0.81,
+    0.82
+   ],
+   "metallic": 0.9,
+   "roughness": 0.3,
+   "finish": "Machined",
+   "what": "quick couplers and coolant couplings"
+  },
+  "Tray cage steel": {
+   "base_color_linear": [
+    0.47,
+    0.44,
+    0.375
+   ],
+   "metallic": 1.0,
+   "roughness": 0.34,
+   "finish": "Brushed",
+   "what": "port cages"
+  },
+  "Tray solder mask": {
+   "base_color_linear": [
+    0.007,
+    0.011,
+    0.01
+   ],
+   "metallic": 0.1,
+   "roughness": 0.46,
+   "finish": "none",
+   "what": "boards: near-black green solder mask (tray-pcb.js paints this material on the site)"
+  },
+  "Tray board edge": {
+   "base_color_linear": [
+    0.03,
+    0.052,
+    0.036
+   ],
+   "metallic": 0.05,
+   "roughness": 0.55,
+   "finish": "none",
+   "what": "the bits of bare board the figure shows green"
+  },
+  "GPU package substrate solder mask": {
+   "base_color_linear": [
+    0.005,
+    0.018,
+    0.014
+   ],
+   "metallic": 0.05,
+   "roughness": 0.45,
+   "finish": "none",
+   "what": "GPU package substrate (compute-blender.js finishSubstrates)"
+  },
+  "Tray package substrate": {
+   "base_color_linear": [
+    0.0075,
+    0.0095,
+    0.0105
+   ],
+   "metallic": 0.1,
+   "roughness": 0.5,
+   "finish": "none",
+   "what": "Vera, ConnectX-9 and BlueField-4 substrates"
+  },
+  "CoWoS-L organic redistribution interposer": {
+   "base_color_linear": [
+    0.012,
+    0.01,
+    0.01
+   ],
+   "metallic": 0.1,
+   "roughness": 0.5,
+   "finish": "none",
+   "what": "GPU interposer"
+  },
+  "GPU die silicon backside": {
+   "base_color_linear": [
+    0.068,
+    0.084,
+    0.122
+   ],
+   "metallic": 0.35,
+   "roughness": 0.3,
+   "finish": "none",
+   "what": "Rubin compute and I/O dies"
+  },
+  "Vera die silicon": {
+   "base_color_linear": [
+    0.068,
+    0.084,
+    0.122
+   ],
+   "metallic": 0.6,
+   "roughness": 0.34,
+   "finish": "none",
+   "what": "Vera die"
+  },
+  "HBM molded top": {
+   "base_color_linear": [
+    0.035,
+    0.038,
+    0.045
+   ],
+   "metallic": 0.05,
+   "roughness": 0.5,
+   "finish": "none",
+   "what": "HBM4 stacks"
+  },
+  "Tray chip lid": {
+   "base_color_linear": [
+    0.36,
+    0.365,
+    0.37
+   ],
+   "metallic": 1.0,
+   "roughness": 0.36,
+   "finish": "Brushed",
+   "what": "ConnectX-9 and BlueField-4 lids"
+  },
+  "Tray chip black": {
+   "base_color_linear": [
+    0.013,
+    0.013,
+    0.015
+   ],
+   "metallic": 0.05,
+   "roughness": 0.48,
+   "finish": "none",
+   "what": "moulded parts: memory, power stages, controllers"
+  },
+  "Tray inductor": {
+   "base_color_linear": [
+    0.055,
+    0.058,
+    0.064
+   ],
+   "metallic": 0.35,
+   "roughness": 0.5,
+   "finish": "none",
+   "what": "inductors and transformer cores"
+  },
+  "Tray passive tan": {
+   "base_color_linear": [
+    0.36,
+    0.3,
+    0.2
+   ],
+   "metallic": 0.05,
+   "roughness": 0.6,
+   "finish": "none",
+   "what": "ceramic capacitors"
+  },
+  "Tray busbar copper": {
+   "base_color_linear": [
+    0.9,
+    0.52,
+    0.36
+   ],
+   "metallic": 1.0,
+   "roughness": 0.3,
+   "finish": "Brushed",
+   "what": "bare copper bars and the cold plates' contact faces"
+  },
+  "Tray contact gold": {
+   "base_color_linear": [
+    0.83,
+    0.61,
+    0.22
+   ],
+   "metallic": 1.0,
+   "roughness": 0.3,
+   "finish": "none",
+   "what": "gold-plated contacts"
+  },
+  "Tray contact silver": {
+   "base_color_linear": [
+    0.93,
+    0.91,
+    0.86
+   ],
+   "metallic": 1.0,
+   "roughness": 0.24,
+   "finish": "none",
+   "what": "silver-plated busbar fingers"
+  },
+  "Tray connector polymer": {
+   "base_color_linear": [
+    0.012,
+    0.012,
+    0.014
+   ],
+   "metallic": 0.0,
+   "roughness": 0.52,
+   "finish": "Grain",
+   "what": "connector housings"
+  },
+  "Tray connector white": {
+   "base_color_linear": [
+    0.7,
+    0.69,
+    0.64
+   ],
+   "metallic": 0.0,
+   "roughness": 0.5,
+   "finish": "Grain",
+   "what": "white connectors on the management board"
+  },
+  "Tray connector shell": {
+   "base_color_linear": [
+    0.075,
+    0.078,
+    0.084
+   ],
+   "metallic": 0.9,
+   "roughness": 0.42,
+   "finish": "Blast",
+   "what": "rear connector shells, dark nickel"
+  },
+  "Tray module shell": {
+   "base_color_linear": [
+    0.53,
+    0.53,
+    0.52
+   ],
+   "metallic": 1.0,
+   "roughness": 0.38,
+   "finish": "Blast",
+   "what": "optical module shells"
+  },
+  "Tray pull tab": {
+   "base_color_linear": [
+    0.02,
+    0.021,
+    0.023
+   ],
+   "metallic": 0.0,
+   "roughness": 0.6,
+   "finish": "Grain",
+   "what": "module pull tabs, black"
+  },
+  "Tray ferrule": {
+   "base_color_linear": [
+    0.5,
+    0.45,
+    0.34
+   ],
+   "metallic": 0.0,
+   "roughness": 0.5,
+   "finish": "none",
+   "what": "MPO ferrules"
+  },
+  "Tray link light": {
+   "base_color_linear": [
+    0.38,
+    0.8,
+    0.36
+   ],
+   "metallic": 0.0,
+   "roughness": 0.4,
+   "finish": "none",
+   "what": "link lights (emissive .3)"
+  },
+  "Tray port light amber": {
+   "base_color_linear": [
+    0.8,
+    0.32,
+    0.26
+   ],
+   "metallic": 0.0,
+   "roughness": 0.4,
+   "finish": "none",
+   "what": "RJ45 activity lights (emissive .2)"
+  }
+ },
+ "parts": [
+  {
+   "name": "pan",
+   "group": "base",
+   "triangles": 120,
+   "materials": [
+    "Tray cover black deep",
+    "Tray wall steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.22,
+     0.0,
+     -0.37356
+    ],
+    "hi": [
+     0.22,
+     0.0042,
+     0.433
+    ]
+   }
+  },
+  {
+   "name": "side wall left",
+   "group": "base",
+   "triangles": 1944,
+   "materials": [
+    "Tray wall steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.22325,
+     0.0,
+     -0.37356
+    ],
+    "hi": [
+     -0.2105,
+     0.043,
+     0.433
+    ]
+   }
+  },
+  {
+   "name": "side wall right",
+   "group": "base",
+   "triangles": 1944,
+   "materials": [
+    "Tray wall steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.2105,
+     0.0,
+     -0.37356
+    ],
+    "hi": [
+     0.22325,
+     0.043,
+     0.433
+    ]
+   }
+  },
+  {
+   "name": "bay dividers",
+   "group": "base",
+   "triangles": 3472,
+   "materials": [
+    "Tray cover black",
+    "Tray gasket black",
+    "Tray screw black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.08775,
+     0.0035,
+     0.09282
+    ],
+    "hi": [
+     0.08851,
+     0.0351,
+     0.43
+    ]
+   }
+  },
+  {
+   "name": "superchip board 1",
+   "group": "base",
+   "triangles": 2868,
+   "materials": [
+    "Tray gasket black",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.209,
+     0.00625,
+     -0.352
+    ],
+    "hi": [
+     -0.009,
+     0.01035,
+     -0.036
+    ]
+   }
+  },
+  {
+   "name": "superchip board 2",
+   "group": "base",
+   "triangles": 2868,
+   "materials": [
+    "Tray gasket black",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.009,
+     0.00625,
+     -0.352
+    ],
+    "hi": [
+     0.209,
+     0.01035,
+     -0.036
+    ]
+   }
+  },
+  {
+   "name": "GPU 1 regulators",
+   "group": "base",
+   "triangles": 876,
+   "materials": [
+    "Tray chip black",
+    "Tray chip lid",
+    "Tray inductor",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.1939,
+     0.0087,
+     -0.3495
+    ],
+    "hi": [
+     -0.1121,
+     0.01595,
+     -0.2205
+    ]
+   }
+  },
+  {
+   "name": "GPU 2 regulators",
+   "group": "base",
+   "triangles": 876,
+   "materials": [
+    "Tray chip black",
+    "Tray chip lid",
+    "Tray inductor",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.1059,
+     0.0087,
+     -0.3495
+    ],
+    "hi": [
+     -0.0241,
+     0.01595,
+     -0.2205
+    ]
+   }
+  },
+  {
+   "name": "GPU 3 regulators",
+   "group": "base",
+   "triangles": 876,
+   "materials": [
+    "Tray chip black",
+    "Tray chip lid",
+    "Tray inductor",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.0241,
+     0.0087,
+     -0.3495
+    ],
+    "hi": [
+     0.1059,
+     0.01595,
+     -0.2205
+    ]
+   }
+  },
+  {
+   "name": "GPU 4 regulators",
+   "group": "base",
+   "triangles": 876,
+   "materials": [
+    "Tray chip black",
+    "Tray chip lid",
+    "Tray inductor",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.1121,
+     0.0087,
+     -0.3495
+    ],
+    "hi": [
+     0.1939,
+     0.01595,
+     -0.2205
+    ]
+   }
+  },
+  {
+   "name": "Vera 1 regulators",
+   "group": "base",
+   "triangles": 372,
+   "materials": [
+    "Tray chip black",
+    "Tray chip lid",
+    "Tray inductor"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.1435,
+     0.0087,
+     -0.1815
+    ],
+    "hi": [
+     -0.0745,
+     0.01595,
+     -0.0785
+    ]
+   }
+  },
+  {
+   "name": "Vera 2 regulators",
+   "group": "base",
+   "triangles": 372,
+   "materials": [
+    "Tray chip black",
+    "Tray chip lid",
+    "Tray inductor"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.0745,
+     0.0087,
+     -0.1815
+    ],
+    "hi": [
+     0.1435,
+     0.01595,
+     -0.0785
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 board 1",
+   "group": "base",
+   "triangles": 3236,
+   "materials": [
+    "Tray chip black",
+    "Tray gasket black",
+    "Tray inductor",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.213,
+     0.00625,
+     0.022
+    ],
+    "hi": [
+     -0.0885,
+     0.01455,
+     0.344
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 board 2",
+   "group": "base",
+   "triangles": 3236,
+   "materials": [
+    "Tray chip black",
+    "Tray gasket black",
+    "Tray inductor",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.0885,
+     0.00625,
+     0.022
+    ],
+    "hi": [
+     0.213,
+     0.01455,
+     0.344
+    ]
+   }
+  },
+  {
+   "name": "BlueField-4 board",
+   "group": "base",
+   "triangles": 1152,
+   "materials": [
+    "Tray chip black",
+    "Tray inductor",
+    "Tray passive tan",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.08169,
+     0.00625,
+     0.172
+    ],
+    "hi": [
+     0.04977,
+     0.0137,
+     0.378
+    ]
+   }
+  },
+  {
+   "name": "Rubin GPU 1",
+   "group": "packages",
+   "triangles": 1344,
+   "materials": [
+    "CoWoS-L organic redistribution interposer",
+    "GPU die silicon backside",
+    "GPU package substrate solder mask",
+    "HBM molded top",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.195,
+     0.01125,
+     -0.334
+    ],
+    "hi": [
+     -0.111,
+     0.02175,
+     -0.236
+    ]
+   }
+  },
+  {
+   "name": "Rubin GPU 2",
+   "group": "packages",
+   "triangles": 1344,
+   "materials": [
+    "CoWoS-L organic redistribution interposer",
+    "GPU die silicon backside",
+    "GPU package substrate solder mask",
+    "HBM molded top",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.107,
+     0.01125,
+     -0.334
+    ],
+    "hi": [
+     -0.023,
+     0.02175,
+     -0.236
+    ]
+   }
+  },
+  {
+   "name": "Rubin GPU 3",
+   "group": "packages",
+   "triangles": 1344,
+   "materials": [
+    "CoWoS-L organic redistribution interposer",
+    "GPU die silicon backside",
+    "GPU package substrate solder mask",
+    "HBM molded top",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.023,
+     0.01125,
+     -0.334
+    ],
+    "hi": [
+     0.107,
+     0.02175,
+     -0.236
+    ]
+   }
+  },
+  {
+   "name": "Rubin GPU 4",
+   "group": "packages",
+   "triangles": 1344,
+   "materials": [
+    "CoWoS-L organic redistribution interposer",
+    "GPU die silicon backside",
+    "GPU package substrate solder mask",
+    "HBM molded top",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.111,
+     0.01125,
+     -0.334
+    ],
+    "hi": [
+     0.195,
+     0.02175,
+     -0.236
+    ]
+   }
+  },
+  {
+   "name": "Vera CPU 1",
+   "group": "packages",
+   "triangles": 1568,
+   "materials": [
+    "Tray chip lid",
+    "Tray package substrate",
+    "Tray passive tan",
+    "Vera die silicon"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.1465,
+     0.01125,
+     -0.1685
+    ],
+    "hi": [
+     -0.0715,
+     0.0212,
+     -0.0915
+    ]
+   }
+  },
+  {
+   "name": "Vera CPU 2",
+   "group": "packages",
+   "triangles": 1568,
+   "materials": [
+    "Tray chip lid",
+    "Tray package substrate",
+    "Tray passive tan",
+    "Vera die silicon"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.0715,
+     0.01125,
+     -0.1685
+    ],
+    "hi": [
+     0.1465,
+     0.0212,
+     -0.0915
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 1",
+   "group": "packages",
+   "triangles": 864,
+   "materials": [
+    "Tray chip lid",
+    "Tray package substrate",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.193,
+     0.01125,
+     0.171
+    ],
+    "hi": [
+     -0.155,
+     0.0212,
+     0.209
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 2",
+   "group": "packages",
+   "triangles": 864,
+   "materials": [
+    "Tray chip lid",
+    "Tray package substrate",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.193,
+     0.01125,
+     0.213
+    ],
+    "hi": [
+     -0.155,
+     0.0212,
+     0.251
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 3",
+   "group": "packages",
+   "triangles": 864,
+   "materials": [
+    "Tray chip lid",
+    "Tray package substrate",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.151,
+     0.01125,
+     0.171
+    ],
+    "hi": [
+     -0.113,
+     0.0212,
+     0.209
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 4",
+   "group": "packages",
+   "triangles": 864,
+   "materials": [
+    "Tray chip lid",
+    "Tray package substrate",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.151,
+     0.01125,
+     0.213
+    ],
+    "hi": [
+     -0.113,
+     0.0212,
+     0.251
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 5",
+   "group": "packages",
+   "triangles": 864,
+   "materials": [
+    "Tray chip lid",
+    "Tray package substrate",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.113,
+     0.01125,
+     0.171
+    ],
+    "hi": [
+     0.151,
+     0.0212,
+     0.209
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 6",
+   "group": "packages",
+   "triangles": 864,
+   "materials": [
+    "Tray chip lid",
+    "Tray package substrate",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.113,
+     0.01125,
+     0.213
+    ],
+    "hi": [
+     0.151,
+     0.0212,
+     0.251
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 7",
+   "group": "packages",
+   "triangles": 864,
+   "materials": [
+    "Tray chip lid",
+    "Tray package substrate",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.155,
+     0.01125,
+     0.171
+    ],
+    "hi": [
+     0.193,
+     0.0212,
+     0.209
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 8",
+   "group": "packages",
+   "triangles": 864,
+   "materials": [
+    "Tray chip lid",
+    "Tray package substrate",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.155,
+     0.01125,
+     0.213
+    ],
+    "hi": [
+     0.193,
+     0.0212,
+     0.251
+    ]
+   }
+  },
+  {
+   "name": "BlueField-4",
+   "group": "packages",
+   "triangles": 864,
+   "materials": [
+    "Tray chip lid",
+    "Tray package substrate",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.032,
+     0.01125,
+     0.179
+    ],
+    "hi": [
+     0.032,
+     0.0212,
+     0.243
+    ]
+   }
+  },
+  {
+   "name": "SOCAMM 1-L1",
+   "group": "packages",
+   "triangles": 1464,
+   "materials": [
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.162,
+     0.0088,
+     -0.175
+    ],
+    "hi": [
+     -0.149,
+     0.0174,
+     -0.085
+    ]
+   }
+  },
+  {
+   "name": "SOCAMM 1-L2",
+   "group": "packages",
+   "triangles": 1464,
+   "materials": [
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.176,
+     0.0088,
+     -0.175
+    ],
+    "hi": [
+     -0.163,
+     0.0174,
+     -0.085
+    ]
+   }
+  },
+  {
+   "name": "SOCAMM 1-L3",
+   "group": "packages",
+   "triangles": 1464,
+   "materials": [
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.19,
+     0.0088,
+     -0.175
+    ],
+    "hi": [
+     -0.177,
+     0.0174,
+     -0.085
+    ]
+   }
+  },
+  {
+   "name": "SOCAMM 1-L4",
+   "group": "packages",
+   "triangles": 1464,
+   "materials": [
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.204,
+     0.0088,
+     -0.175
+    ],
+    "hi": [
+     -0.191,
+     0.0174,
+     -0.085
+    ]
+   }
+  },
+  {
+   "name": "SOCAMM 1-R1",
+   "group": "packages",
+   "triangles": 1464,
+   "materials": [
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.069,
+     0.0088,
+     -0.175
+    ],
+    "hi": [
+     -0.056,
+     0.0174,
+     -0.085
+    ]
+   }
+  },
+  {
+   "name": "SOCAMM 1-R2",
+   "group": "packages",
+   "triangles": 1464,
+   "materials": [
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.055,
+     0.0088,
+     -0.175
+    ],
+    "hi": [
+     -0.042,
+     0.0174,
+     -0.085
+    ]
+   }
+  },
+  {
+   "name": "SOCAMM 1-R3",
+   "group": "packages",
+   "triangles": 1464,
+   "materials": [
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.041,
+     0.0088,
+     -0.175
+    ],
+    "hi": [
+     -0.028,
+     0.0174,
+     -0.085
+    ]
+   }
+  },
+  {
+   "name": "SOCAMM 1-R4",
+   "group": "packages",
+   "triangles": 1464,
+   "materials": [
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.027,
+     0.0088,
+     -0.175
+    ],
+    "hi": [
+     -0.014,
+     0.0174,
+     -0.085
+    ]
+   }
+  },
+  {
+   "name": "SOCAMM 2-L1",
+   "group": "packages",
+   "triangles": 1464,
+   "materials": [
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.056,
+     0.0088,
+     -0.175
+    ],
+    "hi": [
+     0.069,
+     0.0174,
+     -0.085
+    ]
+   }
+  },
+  {
+   "name": "SOCAMM 2-L2",
+   "group": "packages",
+   "triangles": 1464,
+   "materials": [
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.042,
+     0.0088,
+     -0.175
+    ],
+    "hi": [
+     0.055,
+     0.0174,
+     -0.085
+    ]
+   }
+  },
+  {
+   "name": "SOCAMM 2-L3",
+   "group": "packages",
+   "triangles": 1464,
+   "materials": [
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.028,
+     0.0088,
+     -0.175
+    ],
+    "hi": [
+     0.041,
+     0.0174,
+     -0.085
+    ]
+   }
+  },
+  {
+   "name": "SOCAMM 2-L4",
+   "group": "packages",
+   "triangles": 1464,
+   "materials": [
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.014,
+     0.0088,
+     -0.175
+    ],
+    "hi": [
+     0.027,
+     0.0174,
+     -0.085
+    ]
+   }
+  },
+  {
+   "name": "SOCAMM 2-R1",
+   "group": "packages",
+   "triangles": 1464,
+   "materials": [
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.149,
+     0.0088,
+     -0.175
+    ],
+    "hi": [
+     0.162,
+     0.0174,
+     -0.085
+    ]
+   }
+  },
+  {
+   "name": "SOCAMM 2-R2",
+   "group": "packages",
+   "triangles": 1464,
+   "materials": [
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.163,
+     0.0088,
+     -0.175
+    ],
+    "hi": [
+     0.176,
+     0.0174,
+     -0.085
+    ]
+   }
+  },
+  {
+   "name": "SOCAMM 2-R3",
+   "group": "packages",
+   "triangles": 1464,
+   "materials": [
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.177,
+     0.0088,
+     -0.175
+    ],
+    "hi": [
+     0.19,
+     0.0174,
+     -0.085
+    ]
+   }
+  },
+  {
+   "name": "SOCAMM 2-R4",
+   "group": "packages",
+   "triangles": 1464,
+   "materials": [
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray passive tan",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.191,
+     0.0088,
+     -0.175
+    ],
+    "hi": [
+     0.204,
+     0.0174,
+     -0.085
+    ]
+   }
+  },
+  {
+   "name": "busbar clip",
+   "group": "base",
+   "triangles": 3364,
+   "materials": [
+    "Tray connector polymer",
+    "Tray contact silver",
+    "Tray gasket black",
+    "Tray screw steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.017,
+     0.006,
+     -0.44685
+    ],
+    "hi": [
+     0.017,
+     0.0347,
+     -0.37
+    ]
+   }
+  },
+  {
+   "name": "busbar",
+   "group": "base",
+   "triangles": 1796,
+   "materials": [
+    "Tray busbar copper",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray screw steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.0092,
+     0.0148,
+     -0.375
+    ],
+    "hi": [
+     0.0092,
+     0.0226,
+     0.074
+    ]
+   }
+  },
+  {
+   "name": "12 V bars",
+   "group": "base",
+   "triangles": 600,
+   "materials": [
+    "Tray busbar copper"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.08,
+     0.00895,
+     -0.352
+    ],
+    "hi": [
+     0.08,
+     0.0112,
+     0.05
+    ]
+   }
+  },
+  {
+   "name": "power distribution board",
+   "group": "base",
+   "triangles": 2380,
+   "materials": [
+    "Tray gasket black",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.08,
+     0.0035,
+     0.04
+    ],
+    "hi": [
+     0.08,
+     0.0116,
+     0.156
+    ]
+   }
+  },
+  {
+   "name": "bus converter 1",
+   "group": "base",
+   "triangles": 996,
+   "materials": [
+    "Tray busbar copper",
+    "Tray chip black",
+    "Tray chip lid",
+    "Tray inductor",
+    "Tray passive tan",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.073,
+     0.0103,
+     0.08
+    ],
+    "hi": [
+     -0.011,
+     0.0214,
+     0.124
+    ]
+   }
+  },
+  {
+   "name": "bus converter 2",
+   "group": "base",
+   "triangles": 996,
+   "materials": [
+    "Tray busbar copper",
+    "Tray chip black",
+    "Tray chip lid",
+    "Tray inductor",
+    "Tray passive tan",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.011,
+     0.0103,
+     0.08
+    ],
+    "hi": [
+     0.073,
+     0.0214,
+     0.124
+    ]
+   }
+  },
+  {
+   "name": "power board parts",
+   "group": "base",
+   "triangles": 3132,
+   "materials": [
+    "Tray busbar copper",
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray inductor"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.073,
+     0.01,
+     0.05
+    ],
+    "hi": [
+     0.073,
+     0.0193,
+     0.14575
+    ]
+   }
+  },
+  {
+   "name": "NVLink connector 1",
+   "group": "base",
+   "triangles": 3800,
+   "materials": [
+    "Tray connector polymer",
+    "Tray connector shell",
+    "Tray contact gold",
+    "Tray screw steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.183,
+     0.007,
+     -0.3767
+    ],
+    "hi": [
+     -0.123,
+     0.0335,
+     -0.351
+    ]
+   }
+  },
+  {
+   "name": "NVLink connector 2",
+   "group": "base",
+   "triangles": 3800,
+   "materials": [
+    "Tray connector polymer",
+    "Tray connector shell",
+    "Tray contact gold",
+    "Tray screw steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.095,
+     0.007,
+     -0.3767
+    ],
+    "hi": [
+     -0.035,
+     0.0335,
+     -0.351
+    ]
+   }
+  },
+  {
+   "name": "NVLink connector 3",
+   "group": "base",
+   "triangles": 3800,
+   "materials": [
+    "Tray connector polymer",
+    "Tray connector shell",
+    "Tray contact gold",
+    "Tray screw steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.035,
+     0.007,
+     -0.3767
+    ],
+    "hi": [
+     0.095,
+     0.0335,
+     -0.351
+    ]
+   }
+  },
+  {
+   "name": "NVLink connector 4",
+   "group": "base",
+   "triangles": 3800,
+   "materials": [
+    "Tray connector polymer",
+    "Tray connector shell",
+    "Tray contact gold",
+    "Tray screw steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.123,
+     0.007,
+     -0.3767
+    ],
+    "hi": [
+     0.183,
+     0.0335,
+     -0.351
+    ]
+   }
+  },
+  {
+   "name": "PCIe midplane",
+   "group": "base",
+   "triangles": 240,
+   "materials": [
+    "Tray cover black",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.21,
+     0.0035,
+     -0.0175
+    ],
+    "hi": [
+     0.21,
+     0.0228,
+     -0.0025
+    ]
+   }
+  },
+  {
+   "name": "midplane connector 1",
+   "group": "base",
+   "triangles": 936,
+   "materials": [
+    "Tray connector polymer",
+    "Tray contact gold"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.208,
+     0.0066,
+     -0.0292
+    ],
+    "hi": [
+     -0.17,
+     0.0215,
+     0.0092
+    ]
+   }
+  },
+  {
+   "name": "midplane connector 2",
+   "group": "base",
+   "triangles": 936,
+   "materials": [
+    "Tray connector polymer",
+    "Tray contact gold"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.155,
+     0.0066,
+     -0.0292
+    ],
+    "hi": [
+     -0.117,
+     0.0215,
+     0.0092
+    ]
+   }
+  },
+  {
+   "name": "midplane connector 3",
+   "group": "base",
+   "triangles": 936,
+   "materials": [
+    "Tray connector polymer",
+    "Tray contact gold"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.101,
+     0.0066,
+     -0.0292
+    ],
+    "hi": [
+     -0.063,
+     0.0215,
+     0.0092
+    ]
+   }
+  },
+  {
+   "name": "midplane connector 4",
+   "group": "base",
+   "triangles": 936,
+   "materials": [
+    "Tray connector polymer",
+    "Tray contact gold"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.059,
+     0.0066,
+     -0.0292
+    ],
+    "hi": [
+     -0.021,
+     0.0215,
+     0.0092
+    ]
+   }
+  },
+  {
+   "name": "midplane connector 5",
+   "group": "base",
+   "triangles": 936,
+   "materials": [
+    "Tray connector polymer",
+    "Tray contact gold"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.021,
+     0.0066,
+     -0.0292
+    ],
+    "hi": [
+     0.059,
+     0.0215,
+     0.0092
+    ]
+   }
+  },
+  {
+   "name": "midplane connector 6",
+   "group": "base",
+   "triangles": 936,
+   "materials": [
+    "Tray connector polymer",
+    "Tray contact gold"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.063,
+     0.0066,
+     -0.0292
+    ],
+    "hi": [
+     0.101,
+     0.0215,
+     0.0092
+    ]
+   }
+  },
+  {
+   "name": "midplane connector 7",
+   "group": "base",
+   "triangles": 936,
+   "materials": [
+    "Tray connector polymer",
+    "Tray contact gold"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.117,
+     0.0066,
+     -0.0292
+    ],
+    "hi": [
+     0.155,
+     0.0215,
+     0.0092
+    ]
+   }
+  },
+  {
+   "name": "midplane connector 8",
+   "group": "base",
+   "triangles": 936,
+   "materials": [
+    "Tray connector polymer",
+    "Tray contact gold"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.17,
+     0.0066,
+     -0.0292
+    ],
+    "hi": [
+     0.208,
+     0.0215,
+     0.0092
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 bay connector 1",
+   "group": "base",
+   "triangles": 1032,
+   "materials": [
+    "Tray connector polymer",
+    "Tray fitting black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.19263,
+     0.00875,
+     0.037
+    ],
+    "hi": [
+     -0.11056,
+     0.0215,
+     0.06615
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 bay connector 2",
+   "group": "base",
+   "triangles": 1032,
+   "materials": [
+    "Tray connector polymer",
+    "Tray fitting black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.11132,
+     0.00875,
+     0.037
+    ],
+    "hi": [
+     0.19339,
+     0.0215,
+     0.06615
+    ]
+   }
+  },
+  {
+   "name": "system management board",
+   "group": "base",
+   "triangles": 1648,
+   "materials": [
+    "Tray board edge",
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray connector white",
+    "Tray coupler silver",
+    "Tray cover black deep",
+    "Tray gasket black",
+    "Tray passive tan",
+    "Tray screw black",
+    "Tray screw steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.05085,
+     0.0042,
+     0.22849
+    ],
+    "hi": [
+     0.08061,
+     0.029,
+     0.426
+    ]
+   }
+  },
+  {
+   "name": "E1.S boot drive",
+   "group": "base",
+   "triangles": 644,
+   "materials": [
+    "Tray chip black",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray screw steel",
+    "Tray solder mask"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.05573,
+     0.0235,
+     0.32448
+    ],
+    "hi": [
+     0.07573,
+     0.0287,
+     0.412
+    ]
+   }
+  },
+  {
+   "name": "system management parts",
+   "group": "base",
+   "triangles": 3696,
+   "materials": [
+    "Tray chip black",
+    "Tray chip lid",
+    "Tray connector polymer",
+    "Tray connector white",
+    "Tray contact silver",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.05275,
+     0.0235,
+     0.25838
+    ],
+    "hi": [
+     0.07871,
+     0.0285,
+     0.42325
+    ]
+   }
+  },
+  {
+   "name": "GPU covers 1",
+   "group": "cold",
+   "triangles": 5056,
+   "materials": [
+    "Tray busbar copper",
+    "Tray cover black",
+    "Tray fitting black",
+    "Tray gasket black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.19149,
+     0.02215,
+     -0.34362
+    ],
+    "hi": [
+     -0.02698,
+     0.0302,
+     -0.21438
+    ]
+   }
+  },
+  {
+   "name": "GPU hoses 1",
+   "group": "cold",
+   "triangles": 9308,
+   "materials": [
+    "Tray fitting black",
+    "Tray hose black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.16877,
+     0.0262,
+     -0.3235
+    ],
+    "hi": [
+     -0.05184,
+     0.0394,
+     -0.21186
+    ]
+   }
+  },
+  {
+   "name": "GPU covers 2",
+   "group": "cold",
+   "triangles": 5056,
+   "materials": [
+    "Tray busbar copper",
+    "Tray cover black",
+    "Tray fitting black",
+    "Tray gasket black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.02622,
+     0.02215,
+     -0.34362
+    ],
+    "hi": [
+     0.19073,
+     0.0302,
+     -0.21438
+    ]
+   }
+  },
+  {
+   "name": "GPU hoses 2",
+   "group": "cold",
+   "triangles": 9308,
+   "materials": [
+    "Tray fitting black",
+    "Tray hose black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.04893,
+     0.0262,
+     -0.3235
+    ],
+    "hi": [
+     0.16586,
+     0.0394,
+     -0.21186
+    ]
+   }
+  },
+  {
+   "name": "Vera cover 1",
+   "group": "cold",
+   "triangles": 7524,
+   "materials": [
+    "Tray busbar copper",
+    "Tray cover black",
+    "Tray cover black deep",
+    "Tray gasket black",
+    "Tray screw black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.19605,
+     0.0216,
+     -0.22344
+    ],
+    "hi": [
+     -0.02128,
+     0.0386,
+     -0.05205
+    ]
+   }
+  },
+  {
+   "name": "superchip board edge 1",
+   "group": "base",
+   "triangles": 336,
+   "materials": [
+    "Tray board edge",
+    "Tray connector white",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.15957,
+     0.03,
+     -0.05638
+    ],
+    "hi": [
+     -0.05927,
+     0.0328,
+     -0.05008
+    ]
+   }
+  },
+  {
+   "name": "Vera cover 2",
+   "group": "cold",
+   "triangles": 7524,
+   "materials": [
+    "Tray busbar copper",
+    "Tray cover black",
+    "Tray cover black deep",
+    "Tray gasket black",
+    "Tray screw black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.02166,
+     0.0216,
+     -0.22344
+    ],
+    "hi": [
+     0.19643,
+     0.0386,
+     -0.05205
+    ]
+   }
+  },
+  {
+   "name": "superchip board edge 2",
+   "group": "base",
+   "triangles": 336,
+   "materials": [
+    "Tray board edge",
+    "Tray connector white",
+    "Tray passive tan"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.05813,
+     0.03,
+     -0.05638
+    ],
+    "hi": [
+     0.15843,
+     0.0328,
+     -0.05008
+    ]
+   }
+  },
+  {
+   "name": "internal manifold",
+   "group": "cold",
+   "triangles": 5212,
+   "materials": [
+    "Tray cover black",
+    "Tray cover black deep",
+    "Tray gasket black",
+    "Tray screw black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.2165,
+     0.0236,
+     -0.09106
+    ],
+    "hi": [
+     0.2165,
+     0.0405,
+     0.05433
+    ]
+   }
+  },
+  {
+   "name": "manifold quick couplers",
+   "group": "cold",
+   "triangles": 14848,
+   "materials": [
+    "Tray coupler silver",
+    "Tray fitting black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.21186,
+     0.02185,
+     -0.11982
+    ],
+    "hi": [
+     0.21186,
+     0.04055,
+     0.07579
+    ]
+   }
+  },
+  {
+   "name": "cold inlet coupling",
+   "group": "cold",
+   "triangles": 3412,
+   "materials": [
+    "Tray coupler silver",
+    "Tray cover black",
+    "Tray gasket black",
+    "Tray screw black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.2168,
+     0.0045,
+     -0.4502
+    ],
+    "hi": [
+     -0.1862,
+     0.042,
+     -0.34756
+    ]
+   }
+  },
+  {
+   "name": "cold inlet hose",
+   "group": "cold",
+   "triangles": 2272,
+   "materials": [
+    "Tray hose black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.211,
+     0.0221,
+     -0.34992
+    ],
+    "hi": [
+     -0.1951,
+     0.0379,
+     -0.0883
+    ]
+   }
+  },
+  {
+   "name": "hot outlet coupling",
+   "group": "cold",
+   "triangles": 3412,
+   "materials": [
+    "Tray coupler silver",
+    "Tray cover black",
+    "Tray gasket black",
+    "Tray screw black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.1862,
+     0.0045,
+     -0.4502
+    ],
+    "hi": [
+     0.2168,
+     0.042,
+     -0.34756
+    ]
+   }
+  },
+  {
+   "name": "hot outlet hose",
+   "group": "cold",
+   "triangles": 2272,
+   "materials": [
+    "Tray hose black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.1951,
+     0.0221,
+     -0.34992
+    ],
+    "hi": [
+     0.211,
+     0.0379,
+     -0.0883
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 bay plate 1",
+   "group": "cold",
+   "triangles": 4688,
+   "materials": [
+    "Tray busbar copper",
+    "Tray cover black",
+    "Tray cover black deep",
+    "Tray gasket black",
+    "Tray screw black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.21809,
+     0.0216,
+     0.06852
+    ],
+    "hi": [
+     -0.08739,
+     0.0349,
+     0.34827
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 cold block 1",
+   "group": "cold",
+   "triangles": 888,
+   "materials": [
+    "Tray cover black",
+    "Tray plate black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.194,
+     0.024,
+     0.17411
+    ],
+    "hi": [
+     -0.11147,
+     0.0384,
+     0.27892
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 bay hoses 1",
+   "group": "cold",
+   "triangles": 14464,
+   "materials": [
+    "Tray fitting black",
+    "Tray gasket black",
+    "Tray hose black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.21733,
+     0.0245,
+     0.07561
+    ],
+    "hi": [
+     -0.09004,
+     0.0354,
+     0.35299
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 bay plate 2",
+   "group": "cold",
+   "triangles": 4688,
+   "materials": [
+    "Tray busbar copper",
+    "Tray cover black",
+    "Tray cover black deep",
+    "Tray gasket black",
+    "Tray screw black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.08777,
+     0.0216,
+     0.06852
+    ],
+    "hi": [
+     0.21847,
+     0.0349,
+     0.34827
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 cold block 2",
+   "group": "cold",
+   "triangles": 888,
+   "materials": [
+    "Tray cover black",
+    "Tray plate black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.11185,
+     0.024,
+     0.17411
+    ],
+    "hi": [
+     0.19438,
+     0.0384,
+     0.27892
+    ]
+   }
+  },
+  {
+   "name": "ConnectX-9 bay hoses 2",
+   "group": "cold",
+   "triangles": 14464,
+   "materials": [
+    "Tray fitting black",
+    "Tray gasket black",
+    "Tray hose black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.08852,
+     0.0245,
+     0.07561
+    ],
+    "hi": [
+     0.21581,
+     0.0354,
+     0.35299
+    ]
+   }
+  },
+  {
+   "name": "BlueField-4 bay plate",
+   "group": "cold",
+   "triangles": 2804,
+   "materials": [
+    "Tray busbar copper",
+    "Tray cover black",
+    "Tray cover black deep",
+    "Tray gasket black",
+    "Tray screw black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.08321,
+     0.0216,
+     0.15284
+    ],
+    "hi": [
+     0.08283,
+     0.0349,
+     0.3396
+    ]
+   }
+  },
+  {
+   "name": "BlueField-4 cold block",
+   "group": "cold",
+   "triangles": 444,
+   "materials": [
+    "Tray plate black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.05851,
+     0.024,
+     0.17411
+    ],
+    "hi": [
+     0.05813,
+     0.0384,
+     0.24819
+    ]
+   }
+  },
+  {
+   "name": "BlueField-4 bay hoses",
+   "group": "cold",
+   "triangles": 3592,
+   "materials": [
+    "Tray connector white",
+    "Tray cover black",
+    "Tray fitting black",
+    "Tray gasket black",
+    "Tray hose black",
+    "Tray screw black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.07807,
+     0.0253,
+     0.18593
+    ],
+    "hi": [
+     0.03685,
+     0.0343,
+     0.37506
+    ]
+   }
+  },
+  {
+   "name": "busbar cover",
+   "group": "covers",
+   "triangles": 2892,
+   "materials": [
+    "Tray cover black",
+    "Tray gasket black",
+    "Tray screw black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.03244,
+     0.0236,
+     -0.41848
+    ],
+    "hi": [
+     0.03358,
+     0.0403,
+     -0.05047
+    ]
+   }
+  },
+  {
+   "name": "rear connector cover",
+   "group": "covers",
+   "triangles": 2444,
+   "materials": [
+    "Tray coupler silver",
+    "Tray cover black deep",
+    "Tray fitting black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.18731,
+     0.0222,
+     -0.37317
+    ],
+    "hi": [
+     0.18655,
+     0.0388,
+     0.07719
+    ]
+   }
+  },
+  {
+   "name": "power board cover",
+   "group": "covers",
+   "triangles": 5456,
+   "materials": [
+    "Tray coupler silver",
+    "Tray cover black",
+    "Tray fitting black",
+    "Tray gasket black",
+    "Tray screw black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.10227,
+     0.0225,
+     0.03227
+    ],
+    "hi": [
+     0.10303,
+     0.0376,
+     0.15008
+    ]
+   }
+  },
+  {
+   "name": "left bay face",
+   "group": "front",
+   "triangles": 1376,
+   "materials": [
+    "Tray champagne",
+    "Tray gasket black",
+    "Tray wall steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.21955,
+     0.0042,
+     0.424
+    ],
+    "hi": [
+     -0.08542,
+     0.04375,
+     0.45
+    ]
+   }
+  },
+  {
+   "name": "center bay face",
+   "group": "front",
+   "triangles": 2712,
+   "materials": [
+    "Tray champagne",
+    "Tray gasket black",
+    "Tray wall steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.08429,
+     0.0042,
+     0.424
+    ],
+    "hi": [
+     0.08446,
+     0.04375,
+     0.45
+    ]
+   }
+  },
+  {
+   "name": "right bay face",
+   "group": "front",
+   "triangles": 1376,
+   "materials": [
+    "Tray champagne",
+    "Tray gasket black",
+    "Tray wall steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.08574,
+     0.0042,
+     0.424
+    ],
+    "hi": [
+     0.21971,
+     0.04375,
+     0.45
+    ]
+   }
+  },
+  {
+   "name": "bay seams",
+   "group": "front",
+   "triangles": 24,
+   "materials": [
+    "Tray gasket black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.08536,
+     0.0051,
+     0.437
+    ],
+    "hi": [
+     0.0856,
+     0.04325,
+     0.449
+    ]
+   }
+  },
+  {
+   "name": "port cages left lower",
+   "group": "front",
+   "triangles": 11776,
+   "materials": [
+    "Tray cage steel",
+    "Tray connector polymer",
+    "Tray fitting black",
+    "Tray gasket black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.18314,
+     0.00781,
+     0.338
+    ],
+    "hi": [
+     -0.13545,
+     0.01916,
+     0.4488
+    ]
+   }
+  },
+  {
+   "name": "link lights",
+   "group": "front",
+   "triangles": 960,
+   "materials": [
+    "Tray link light"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.18674,
+     0.00971,
+     0.4426
+    ],
+    "hi": [
+     0.172,
+     0.03756,
+     0.4432
+    ]
+   }
+  },
+  {
+   "name": "port cages left upper",
+   "group": "front",
+   "triangles": 11776,
+   "materials": [
+    "Tray cage steel",
+    "Tray connector polymer",
+    "Tray fitting black",
+    "Tray gasket black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.18314,
+     0.02816,
+     0.338
+    ],
+    "hi": [
+     -0.13545,
+     0.03951,
+     0.4488
+    ]
+   }
+  },
+  {
+   "name": "cage stand 1",
+   "group": "front",
+   "triangles": 300,
+   "materials": [
+    "Tray chip lid"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.18199,
+     0.0042,
+     0.35
+    ],
+    "hi": [
+     -0.1366,
+     0.02821,
+     0.438
+    ]
+   }
+  },
+  {
+   "name": "cage springs 1",
+   "group": "front",
+   "triangles": 4304,
+   "materials": [
+    "Tray gasket black",
+    "Tray spring white"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.18324,
+     0.03656,
+     0.348
+    ],
+    "hi": [
+     -0.13535,
+     0.04236,
+     0.43
+    ]
+   }
+  },
+  {
+   "name": "port cages right lower",
+   "group": "front",
+   "triangles": 11776,
+   "materials": [
+    "Tray cage steel",
+    "Tray connector polymer",
+    "Tray fitting black",
+    "Tray gasket black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.12054,
+     0.00781,
+     0.338
+    ],
+    "hi": [
+     0.1684,
+     0.01916,
+     0.4488
+    ]
+   }
+  },
+  {
+   "name": "port cages right upper",
+   "group": "front",
+   "triangles": 11776,
+   "materials": [
+    "Tray cage steel",
+    "Tray connector polymer",
+    "Tray fitting black",
+    "Tray gasket black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.12054,
+     0.02816,
+     0.338
+    ],
+    "hi": [
+     0.1684,
+     0.03951,
+     0.4488
+    ]
+   }
+  },
+  {
+   "name": "cage stand 2",
+   "group": "front",
+   "triangles": 300,
+   "materials": [
+    "Tray chip lid"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.12169,
+     0.0042,
+     0.35
+    ],
+    "hi": [
+     0.16725,
+     0.02821,
+     0.438
+    ]
+   }
+  },
+  {
+   "name": "cage springs 2",
+   "group": "front",
+   "triangles": 4304,
+   "materials": [
+    "Tray gasket black",
+    "Tray spring white"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.12044,
+     0.03656,
+     0.348
+    ],
+    "hi": [
+     0.1685,
+     0.04236,
+     0.43
+    ]
+   }
+  },
+  {
+   "name": "E1.S cache drive left lower",
+   "group": "front",
+   "triangles": 1372,
+   "materials": [
+    "Tray champagne door",
+    "Tray cover black",
+    "Tray gasket black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.12648,
+     0.00819,
+     0.34
+    ],
+    "hi": [
+     -0.09178,
+     0.01809,
+     0.44828
+    ]
+   }
+  },
+  {
+   "name": "E1.S cache drive left upper",
+   "group": "front",
+   "triangles": 1372,
+   "materials": [
+    "Tray champagne door",
+    "Tray cover black",
+    "Tray gasket black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.12648,
+     0.02838,
+     0.34
+    ],
+    "hi": [
+     -0.09178,
+     0.03828,
+     0.44828
+    ]
+   }
+  },
+  {
+   "name": "drive spring 1",
+   "group": "front",
+   "triangles": 2588,
+   "materials": [
+    "Tray spring white"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.12968,
+     0.03403,
+     0.34001
+    ],
+    "hi": [
+     -0.09183,
+     0.03983,
+     0.40105
+    ]
+   }
+  },
+  {
+   "name": "E1.S cache drive right lower",
+   "group": "front",
+   "triangles": 1372,
+   "materials": [
+    "Tray champagne door",
+    "Tray cover black",
+    "Tray gasket black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.17752,
+     0.00819,
+     0.34
+    ],
+    "hi": [
+     0.21222,
+     0.01809,
+     0.44828
+    ]
+   }
+  },
+  {
+   "name": "E1.S cache drive right upper",
+   "group": "front",
+   "triangles": 1372,
+   "materials": [
+    "Tray champagne door",
+    "Tray cover black",
+    "Tray gasket black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.17752,
+     0.02838,
+     0.34
+    ],
+    "hi": [
+     0.21222,
+     0.03828,
+     0.44828
+    ]
+   }
+  },
+  {
+   "name": "drive spring 2",
+   "group": "front",
+   "triangles": 2588,
+   "materials": [
+    "Tray spring white"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.17617,
+     0.03403,
+     0.34001
+    ],
+    "hi": [
+     0.21403,
+     0.03983,
+     0.40105
+    ]
+   }
+  },
+  {
+   "name": "BlueField-4 ports",
+   "group": "front",
+   "triangles": 1344,
+   "materials": [
+    "Tray cage steel",
+    "Tray connector polymer",
+    "Tray gasket black",
+    "Tray hose black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.03692,
+     0.00766,
+     0.37
+    ],
+    "hi": [
+     0.01,
+     0.02006,
+     0.4485
+    ]
+   }
+  },
+  {
+   "name": "RJ45 ports",
+   "group": "front",
+   "triangles": 864,
+   "materials": [
+    "Tray chip lid",
+    "Tray connector polymer",
+    "Tray contact silver",
+    "Tray link light",
+    "Tray port light amber"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.06882,
+     0.00762,
+     0.4175
+    ],
+    "hi": [
+     0.08052,
+     0.01962,
+     0.44455
+    ]
+   }
+  },
+  {
+   "name": "USB-C ports",
+   "group": "front",
+   "triangles": 1680,
+   "materials": [
+    "Tray chip lid",
+    "Tray connector polymer"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.05261,
+     0.00749,
+     0.426
+    ],
+    "hi": [
+     0.06181,
+     0.01933,
+     0.4438
+    ]
+   }
+  },
+  {
+   "name": "panel holes",
+   "group": "front",
+   "triangles": 2160,
+   "materials": [
+    "Tray champagne door",
+    "Tray gasket black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.04198,
+     0.00722,
+     0.436
+    ],
+    "hi": [
+     0.03914,
+     0.01302,
+     0.4433
+    ]
+   }
+  },
+  {
+   "name": "buttons",
+   "group": "front",
+   "triangles": 1788,
+   "materials": [
+    "Tray champagne door",
+    "Tray link light"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.05497,
+     0.02366,
+     0.4427
+    ],
+    "hi": [
+     0.07804,
+     0.03381,
+     0.4449
+    ]
+   }
+  },
+  {
+   "name": "pull tag",
+   "group": "front",
+   "triangles": 444,
+   "materials": [
+    "Tray spring white"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.06928,
+     0.0366,
+     0.441
+    ],
+    "hi": [
+     -0.05188,
+     0.04,
+     0.4522
+    ]
+   }
+  },
+  {
+   "name": "BlueField-4 frame",
+   "group": "front",
+   "triangles": 4540,
+   "materials": [
+    "Tray cover black deep",
+    "Tray frame white"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.08289,
+     0.006,
+     0.33369
+    ],
+    "hi": [
+     0.04939,
+     0.0371,
+     0.42864
+    ]
+   }
+  },
+  {
+   "name": "end posts",
+   "group": "front",
+   "triangles": 7328,
+   "materials": [
+    "Tray champagne",
+    "Tray gasket black",
+    "Tray screw steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.25203,
+     0.002,
+     0.376
+    ],
+    "hi": [
+     0.25203,
+     0.04391,
+     0.47578
+    ]
+   }
+  },
+  {
+   "name": "bow handles",
+   "group": "front",
+   "triangles": 13248,
+   "materials": [
+    "Tray champagne",
+    "Tray coupler silver",
+    "Tray gasket black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.247,
+     0.0,
+     0.433
+    ],
+    "hi": [
+     0.247,
+     0.0047,
+     0.4832
+    ]
+   }
+  },
+  {
+   "name": "optical module 1",
+   "group": "modules",
+   "triangles": 2472,
+   "materials": [
+    "Tray connector polymer",
+    "Tray ferrule",
+    "Tray gasket black",
+    "Tray module shell",
+    "Tray pull tab"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.18228,
+     0.00871,
+     0.366
+    ],
+    "hi": [
+     -0.1597,
+     0.01821,
+     0.476
+    ]
+   }
+  },
+  {
+   "name": "optical module 2",
+   "group": "modules",
+   "triangles": 2472,
+   "materials": [
+    "Tray connector polymer",
+    "Tray ferrule",
+    "Tray gasket black",
+    "Tray module shell",
+    "Tray pull tab"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.18228,
+     0.02906,
+     0.366
+    ],
+    "hi": [
+     -0.1597,
+     0.03856,
+     0.476
+    ]
+   }
+  },
+  {
+   "name": "optical module 3",
+   "group": "modules",
+   "triangles": 2472,
+   "materials": [
+    "Tray connector polymer",
+    "Tray ferrule",
+    "Tray gasket black",
+    "Tray module shell",
+    "Tray pull tab"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.15889,
+     0.00871,
+     0.366
+    ],
+    "hi": [
+     -0.13631,
+     0.01821,
+     0.476
+    ]
+   }
+  },
+  {
+   "name": "optical module 4",
+   "group": "modules",
+   "triangles": 2472,
+   "materials": [
+    "Tray connector polymer",
+    "Tray ferrule",
+    "Tray gasket black",
+    "Tray module shell",
+    "Tray pull tab"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.15889,
+     0.02906,
+     0.366
+    ],
+    "hi": [
+     -0.13631,
+     0.03856,
+     0.476
+    ]
+   }
+  },
+  {
+   "name": "optical module 5",
+   "group": "modules",
+   "triangles": 2472,
+   "materials": [
+    "Tray connector polymer",
+    "Tray ferrule",
+    "Tray gasket black",
+    "Tray module shell",
+    "Tray pull tab"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.1214,
+     0.00871,
+     0.366
+    ],
+    "hi": [
+     0.14398,
+     0.01821,
+     0.476
+    ]
+   }
+  },
+  {
+   "name": "optical module 6",
+   "group": "modules",
+   "triangles": 2472,
+   "materials": [
+    "Tray connector polymer",
+    "Tray ferrule",
+    "Tray gasket black",
+    "Tray module shell",
+    "Tray pull tab"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.1214,
+     0.02906,
+     0.366
+    ],
+    "hi": [
+     0.14398,
+     0.03856,
+     0.476
+    ]
+   }
+  },
+  {
+   "name": "optical module 7",
+   "group": "modules",
+   "triangles": 2472,
+   "materials": [
+    "Tray connector polymer",
+    "Tray ferrule",
+    "Tray gasket black",
+    "Tray module shell",
+    "Tray pull tab"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.14496,
+     0.00871,
+     0.366
+    ],
+    "hi": [
+     0.16754,
+     0.01821,
+     0.476
+    ]
+   }
+  },
+  {
+   "name": "optical module 8",
+   "group": "modules",
+   "triangles": 2472,
+   "materials": [
+    "Tray connector polymer",
+    "Tray ferrule",
+    "Tray gasket black",
+    "Tray module shell",
+    "Tray pull tab"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.14496,
+     0.02906,
+     0.366
+    ],
+    "hi": [
+     0.16754,
+     0.03856,
+     0.476
+    ]
+   }
+  }
+ ],
+ "failures": []
+}
