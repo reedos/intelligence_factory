@@ -45,13 +45,24 @@ export function bundle(B, a, b, { n = 6, r = 0.01, spread = 0.04, sag = 0.1, mat
 
 // ---------- status LEDs ----------
 // items: { p: [x, y, z], color: '#5cf29a', rate: blinks per second (0 = steady), duty: 0-1 on share }
-export function blinkers(items, { size = 0.01, k = 3.2 } = {}) {
+// `halo` (world units, off by default): a soft round glow that size about each lit LED. `deep` (1 by default) raises a color's own
+// contrast between channels, so a lit LED keeps its color through the tone mapping instead of running to white.
+export function blinkers(items, { size = 0.01, k = 3.2, halo = 0, deep = 1, haloK = 0.6 } = {}) {
   const geo = new THREE.BoxGeometry(size, size, size);
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   const m = new THREE.InstancedMesh(geo, mat, Math.max(1, items.length));
-  const c = new THREE.Color(), base = items.map(it => new THREE.Color(it.color || '#5cf29a').multiplyScalar(k));
+  const c = new THREE.Color(), base = items.map(it => { const b = new THREE.Color(it.color || '#5cf29a'); if (deep !== 1) { const m = Math.max(b.r, b.g, b.b); b.setRGB(...[b.r, b.g, b.b].map(v => m * (v / m) ** deep)); } return b.multiplyScalar(k); });
   items.forEach((it, i) => { m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(...it.p)); m.setColorAt(i, base[i]); });
   m.count = items.length;
+  let glow = null;
+  if (halo && items.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(items.flatMap(it => it.p), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(base.flatMap(b => b.toArray()), 3));
+    const gm = new THREE.PointsMaterial({ map: _haloTex, size: halo, sizeAttenuation: true, vertexColors: true, color: new THREE.Color().setScalar(haloK), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    // drawn at the depth of a point a little nearer the camera, so the face the LED sits on does not cut its glow in half
+    gm.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n  gl_Position = projectionMatrix * vec4(mvPosition.xyz * (1.0 - min(0.4, ${(halo * 0.5).toFixed(4)} / length(mvPosition.xyz))), 1.0);`); };
+    glow = new THREE.Points(g, gm); glow.name = 'Status light glow'; glow.raycast = () => {}; glow.userData.runtimeOverlay = true; glow.renderOrder = 3; m.add(glow);
+  }
   const phase = items.map((_, i) => (i * 0.7548) % 1);
   // Most frames flip only a few LEDs, so keep each one's last state, rewrite just the ones that flipped, and upload the
   // color buffer only when something did (every LED starts lit, as set above).
@@ -64,6 +75,7 @@ export function blinkers(items, { size = 0.01, k = 3.2 } = {}) {
       if (on === lit[i]) continue;
       lit[i] = on; changed = true;
       m.setColorAt(i, on ? base[i] : c.copy(base[i]).multiplyScalar(0.08));
+      if (glow) { const a = glow.geometry.attributes.color; on ? a.setXYZ(i, base[i].r, base[i].g, base[i].b) : a.setXYZ(i, 0, 0, 0); a.needsUpdate = true; }
     }
     if (changed && m.instanceColor) m.instanceColor.needsUpdate = true;
   };

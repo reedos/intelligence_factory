@@ -299,6 +299,7 @@ function modeAccents(result, state) {
   result.update = (t, dt) => { apply(); return update?.(t, dt); };
 }
 
+const STATUS_LIGHT = { k: 1.5, deep: 1.9, halo: 0.075, haloK: 0.55 };   // green stays green, with a small glow of its own (close-up review 12/25/2026)
 function lights(scene, quality) {
   scene.background = new THREE.Color(0x0a0d13);
   scene.add(new THREE.HemisphereLight(0xb8c6e4, 0x121418, 0.85));
@@ -668,7 +669,7 @@ function buildHGX({ quality, model }) {
   balanceHeat(heatFlows);
   heatFlows.forEach(f => scene.add(f.group));
 
-  const leds = blinkers(statusLeds); scene.add(leds.mesh);
+  const leds = blinkers(statusLeds, STATUS_LIGHT); scene.add(leds.mesh);
   const shimmer = heavy ? plumes(hotTops.map(p => ({ p, dir: [0, 1, 0] })), { perEmitter: 10, size: 0.16, grow: 2.2, life: 2.2, rise: 0.35, drift: [0.04, 0, 0.02], spread: 0.18, color: '#ffddb0', opacity: 0.12, additive: true }) : null;
   if (shimmer) scene.add(shimmer.points);
 
@@ -716,8 +717,9 @@ function buildHGX({ quality, model }) {
   return {
     printSpots: [etch('GPU package marking', GPU_NAME.h100, [.16, .036], gpus.map(([x, z]) => ({ from: [x, fy + .104, z + (PKG.interposer.d + PKG.substrate.d) / 4], dir: [0, -1, 0] })))],
     scene, flows, powerDraw: PD,
-    // the glow stays inside the chassis: the supplies' reached past the rear and the side wall onto the floor, the fans' over the top
-    powerDrawBounds: { min: [-W / 2 + 0.02, -0.06, ZB], max: [W / 2 - 0.02, fanY.at(-1) + 0.5, ZF] },
+    // the glow stays inside the chassis: the supplies' reached past the rear and the side wall onto the floor, and the fans' stays
+    // inside the fan modules' own walls (0.52 out from a module's middle): a hair past them it ruled a green line across the closed boxes
+    powerDrawBounds: { min: [fanX[0] - 0.49, -0.06, ZB], max: [fanX.at(-1) + 0.49, fanY.at(-1) + 0.46, ZF] },
     look: { env: 'studio', envIntensity: 0.5, exposure: 0.95, bloom: 0.38, threshold: 2.0, ao: 0.14, dof: true },
     camera: { pos: [9.2, 6.4, 6.6], target: [0, 1.4, -0.2], near: 0.02, far: 400, min: 1, max: 30 },
     hotspots: {
@@ -1429,7 +1431,7 @@ function buildNVL({ quality, model }) {
   heatFlows.forEach(f => scene.add(f.group));
 
   // status LEDs on the NICs, DPUs, drives and converters; a faint warm-air shimmer over the bus converters
-  const leds = blinkers(statusLeds); scene.add(leds.mesh);
+  const leds = blinkers(statusLeds, STATUS_LIGHT); scene.add(leds.mesh);
   // each bus converter's loss (the rack's over 18 trays and two converters) against a GPU: on the one log rule
   const ibcW = model.rack.ibcLossKW * 1000 / 18 / P.ibcX.length;
   const shimmer = heavy ? plumes(warmTops.map(p => ({ p, dir: [0, 1, 0] })), { perEmitter: 8, size: 0.13, grow: 2.0, life: 1.8, rise: 0.3, drift: [0.03, 0, 0.015], spread: 0.14, color: '#ffddb0', opacity: heatIntensity(0.1, ibcW, gpuW), additive: true }) : null;
