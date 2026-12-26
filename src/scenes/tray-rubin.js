@@ -163,10 +163,10 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
   // heat out of the package top into the plate
   heatFlows.push(tagHeat(flow([[x,.22,z],[x,y+.047,z]],'hot',{count:4,speed:.4,size:.028,trail:false}),...plateW[ci]));
  }
- const railY=+(.662-RUBIN_SEAT.rail).toFixed(4),over=.135;           // over: the schematic motion's height above a branch
+ const railY=+(.662-RUBIN_SEAT.rail).toFixed(4),ride=.062+.022,over=.028+.034;   // the schematic motion's height above a rail's and a branch's axis: on the skin of the pipe, and just over the branch's fittings
  for(const [side,x] of [[-1,RUBIN_REAR.manifoldX[0]],[1,RUBIN_REAR.manifoldX[1]]]){
   CS.cylZ(.062,8.55,nickel,x,railY,-.05,24);
-  const path=[[x,railY+.135,-4.55],[x,railY+.135,4.20]];if(side===1)path.reverse();
+  const path=[[x,railY+ride,-4.55],[x,railY+ride,4.20]];if(side===1)path.reverse();
   flows.push(riding(flow(path,side===-1?'cool':'warm',{count:20,speed:.8,size:.022,k:1.5,trail:false})));
   heatFlows.push(riding(tagHeat(flow(path,side===-1?'cool':'warm',{count:26,speed:.8,size:.040,trailR:.015}),'manifold',plateW.reduce((a,p)=>a+p[1],0),'carrier')));
   // the rear blind-mate coupling the rack's manifold nozzle meets: fixed to the tray, it stays when the loop lifts
@@ -300,8 +300,11 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  // The cooling loop's control: seated to start; picking a part that lies under a plate lifts it, picking the loop's own
  // parts seats it (cooling-lift.js).
  const cooling=coolingLift(scene,{liftOnPick:['gpu','grace','nic','gpuheat','cx','dpu'],seatOnPick:['coldplates','manifold','qd']});
- // the GPU name etched on each package's front substrate margin, ahead of the interposer (package-marks.js)
- return {cooling,printSpots:[etch('GPU package marking','Rubin',[.3,.065],gp.map(([x,z])=>({from:[x,.4,z+(PKG.interposer.d+PKG.substrate.d)/4],dir:[0,-1,0]})))],scene,flows,dataFlows,heatFlows,hotspots,powerDraw:PD,
+ // the GPU name etched on each package's front substrate margin, ahead of the interposer (package-marks.js). The ray starts
+ // under the seated cold plate (its copper is at .221): from above it the name landed on the plate and hung in the air
+ return {cooling,printSpots:[etch('GPU package marking','Rubin',[.3,.065],gp.map(([x,z])=>({from:[x,.19,z+(PKG.interposer.d+PKG.substrate.d)/4],dir:[0,-1,0]})))],scene,flows,dataFlows,heatFlows,hotspots,powerDraw:PD,
+  // the glow stays between the side walls (their inner faces at 2.1825): the outer GPUs' and SOCAMMs' halos reached past them
+  powerDrawBounds:{min:[-2.18,-1,-4.5],max:[2.18,1,4.5]},
   heatHotspots:{osfp:hotspots.osfp,coldplates:hotspots.coldplates,gpuheat:hotspots.gpu,manifold:{...hs([-2.02,.69,0]),rides:'cooling'},qd:{...hs([2.02,.69,-4.48],[2,2,-3]),rides:'cooling'}},
   // tools/flows.mjs: NVLink and C2C stay over a board (the two compute boards and the power board)
   flowAudit:{floatR:.25,boardCls:['nvl','c2c'],boards:[[-2.11,-.09,-3.97,.93],[.09,2.11,-3.97,.93],[-2.05,2.05,-4.34,-3.76]]},

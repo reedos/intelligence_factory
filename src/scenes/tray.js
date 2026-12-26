@@ -716,6 +716,8 @@ function buildHGX({ quality, model }) {
   return {
     printSpots: [etch('GPU package marking', GPU_NAME.h100, [.16, .036], gpus.map(([x, z]) => ({ from: [x, fy + .104, z + (PKG.interposer.d + PKG.substrate.d) / 4], dir: [0, -1, 0] })))],
     scene, flows, powerDraw: PD,
+    // the glow stays inside the chassis: the supplies' reached past the rear and the side wall onto the floor, the fans' over the top
+    powerDrawBounds: { min: [-W / 2 + 0.02, -0.06, ZB], max: [W / 2 - 0.02, fanY.at(-1) + 0.5, ZF] },
     look: { env: 'studio', envIntensity: 0.5, exposure: 0.95, bloom: 0.38, threshold: 2.0, ao: 0.14, dof: true },
     camera: { pos: [9.2, 6.4, 6.6], target: [0, 1.4, -0.2], near: 0.02, far: 400, min: 1, max: 30 },
     hotspots: {

@@ -364,7 +364,9 @@ describe('generation-specific compute hardware',()=>{
   expect(b.heatFlows.filter((f:any)=>f.cls==='air')).toHaveLength(0);
   const hardware=b.scene.getObjectByName('Blender complete tray hardware');hardware.updateMatrixWorld(true);
   const ray=new THREE.Raycaster();
-  for(const f of b.heatFlows.filter((f:any)=>['cool','warm'].includes(f.cls)))for(let u=.05;u<.96;u+=.10){const p=f.path.getPoint(u);ray.set(p,new THREE.Vector3(0,-1,0));const hit=ray.intersectObject(hardware,true)[0];expect(hit?.distance??99).toBeGreaterThan(f.size*1.6);}
+  // the coolant's dashes ride on the pipe's skin (close-up review 12/25/2026, L4.10; they stood .135 over its axis): clear of
+  // the metal by at least half their own size
+  for(const f of b.heatFlows.filter((f:any)=>['cool','warm'].includes(f.cls)))for(let u=.05;u<.96;u+=.10){const p=f.path.getPoint(u);ray.set(p,new THREE.Vector3(0,-1,0));const hit=ray.intersectObject(hardware,true)[0];expect(hit?.distance??99).toBeGreaterThan(f.size*.5);}
  }, 60000);
  it('H100 optical-module and NIC cameras clear the physical enclosure walls',()=>{
   const b=wrappers[1].build(options('h100')),hardware=b.scene.getObjectByName('Blender complete tray hardware');hardware.updateMatrixWorld(true);
