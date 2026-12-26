@@ -134,6 +134,15 @@ function finishDies(root) {
   }
 }
 
+// H100's sixth memory site holds a plain piece of silicon. The file has it pale, under full clearcoat, the brightest thing in
+// the opening view; photos show it as dark as the stacks (close-up review 12/25/2026, L5.11): the stacks' molded-top finish.
+function finishSpacer(root) {
+  root.traverse(o => {
+    const m = o.isMesh && !Array.isArray(o.material) && /^Blank silicon spacer/.test(o.material.name) ? o.material : null;
+    if (m) { m.color.set(0x1d2024); m.roughness = .42; m.metalness = .1; m.clearcoat = 0; m.needsUpdate = true; }
+  });
+}
+
 // Round 6 (graphics): the tray's package substrates were a flat black slab across a third of the d4-gpu close-up. Their
 // tops carry 'GPU package substrate solder mask' (build-compute.py tray_package_finish), painted here with the chip
 // level's solder mask (chip.js maskTex: dark green-black, trace bundles, a via field) at the chip's 2.8 cm tile, projected
@@ -210,7 +219,7 @@ function build(kind, native, options) {
     }
   });
   dress(hardware);
-  finishDies(hardware); finishSubstrates(hardware); finishKit(hardware);
+  finishDies(hardware); finishSubstrates(hardware); finishKit(hardware); if (kind === 'chip') finishSpacer(hardware);
   for (const o of obsolete) { o.removeFromParent(); o.geometry.dispose(); }
   // The tray's cooling layer is authored as one node of its own (build-compute.py IFX_COOLING_LAYER): the level's lift
   // control (cooling-lift.js) moves that node in place of the native group it stood in for. The file is in metres.

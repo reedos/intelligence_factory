@@ -318,7 +318,8 @@ function buildPackage({ quality, state, model }) {
   const hbmTopMat = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.42, metalness: 0.1 }); hbmTopMat.name = 'HBM molded top';
   const dramMat = new THREE.MeshStandardMaterial({ color: 0x59616c, roughness: 0.3, metalness: 0.35 }); dramMat.name = 'HBM DRAM die edge';
   const baseDieMat = new THREE.MeshStandardMaterial({ color: 0x7a6a52, roughness: 0.34, metalness: 0.4 }); baseDieMat.name = 'HBM logic base die edge';
-  const spacerMat = new THREE.MeshPhysicalMaterial({ color: 0x8a929c, roughness: 0.12, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.08 }); spacerMat.name = 'Blank silicon spacer';
+  // the blank site's silicon: as dark as the stacks beside it, as in photos of the part (close-up review 12/25/2026, L5.11)
+  const spacerMat = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.42, metalness: 0.1 }); spacerMat.name = 'Blank silicon spacer';
   const hbmPos = P.hbm.sites;
   const spare = P.hbm.spare;                             // H100: six sites, five working stacks and a spacer
   const HW = P.hbm.w, HD = P.hbm.d, hb = Y.dies - 0.04;  // stack footprint and underside, level with the die underside
@@ -397,10 +398,12 @@ function buildPackage({ quality, state, model }) {
   for (const [x, z] of live) lidGlow(1.3, 1.2, x, z, 0.2);
   scene.add(lidOutline);
   scene.add(S.build()); scene.add(N.build({ cast: false }));
+  const siteOutlines = [];
   for (const [x, z] of spacerOutlines) {
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(HW + 0.04, stackH + 0.02, HD + 0.04)),
       new THREE.LineDashedMaterial({ color: 0xdfe6ee, dashSize: 0.06, gapSize: 0.045, transparent: true, opacity: 0.85 }));
-    edge.computeLineDistances(); edge.position.set(x, hb + stackH / 2, z); edge.name = 'Unpopulated HBM site outline'; scene.add(edge);
+    edge.computeLineDistances(); edge.position.set(x, hb + stackH / 2, z); edge.name = 'Unpopulated HBM site outline'; edge.visible = false; scene.add(edge);
+    siteOutlines.push(edge);                               // shown while the HBM part is picked (update)
   }
   finishCompute(scene, finish);
 
@@ -767,12 +770,8 @@ function buildPackage({ quality, state, model }) {
       } else {
         for (const item of Object.values(pools).flat()) item.sp.visible = false;
       }
-      live.forEach(([x, z], i) => {
-        const h = Math.max(0.02, stackH * s.contextFrac);
-        o.position.set(x, hb + 0.002, z); o.rotation.set(0, 0, 0); o.scale.set(HW + 0.03, h, HD + 0.03); o.updateMatrix();
-        hbmFill.setMatrixAt(i, o.matrix);
-      });
-      hbmFill.instanceMatrix.needsUpdate = true;
+      fillMat.uniforms.uLevel.value = s.contextFrac;
+      for (const e of siteOutlines) e.visible = state.selected === 'hbm';
       stream.update(t, state.mode !== 'heat' && state.selected !== 'tokens');
       hbmFill.visible = state.mode === 'data';          // the cache is a data-layer idea: hardware stays hardware in power and heat
       waterfall.update(t, state.mode === 'data');
