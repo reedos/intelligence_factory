@@ -7,6 +7,7 @@ import { computeMaterials, finishCompute } from './compute-finish.js';
 import { frameCompute } from './compute-framing.js';
 import { addRackOptics } from './rack-optics.js';
 import { addRackMgmt } from './rack-mgmt.js';
+import { holdMetal } from './rack-metal.js';
 import { etch } from './package-marks.js';
 import { rackUnits } from './site-signs.js';
 import { RACK, LAYOUT as NVL_LAYOUT, trayY as nvlTrayY, rowH as nvlRowH, bracingTop, usedTop, U_FLOOR, UNITS, ROWS as NVL_ROWS, PULLED as NVL_PULLED, SWITCH_PULLED as NVL_SWITCH_PULLED } from './nvl72-layout.js';
@@ -181,6 +182,7 @@ export function build(opts) {
   // the busway housing's front face and, on NVL72 racks, the busbar's free span at the management slot.
   result.printMarks = { manifolds: result.manifoldTags || [], busway: { x0: -0.6 - 1.6, x1: -0.6 + 1.6, y: 3.2 - 0.035, zFront: -0.25 + 0.075 }, busbar: result.busbarTag || null };
   frameCompute(result, 'rack', opts.model.accel.id);
+  result.afterMetals = holdMetal;
   return result;
 }
 

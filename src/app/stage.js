@@ -429,6 +429,7 @@ function getScene(i) {
     if (i >= 3 && params.get('stage') !== '0') { b.stage = addStudioStage(b.scene, { unit: SCENES()[i].unit, camera: b.camera, rack: i === 3 }); b.scene.fog = null; }
     // and every bare or plated metal on them takes its family's one set of values (metal-library.js)
     if (i >= 3 && params.get('metals') !== '0') b.metals = applyMetalLibrary(b.scene);
+    b.afterMetals?.(b);   // a level's own last word on its finish, once the shared passes above have run (rack-metal.js)
     const L = lookOf(i);
     b.scene.environment = envFor(L.env); b.scene.environmentIntensity = L.envIntensity; b.model = store.M;
     if (i >= 3 && b.scene.background?.isColor) {
