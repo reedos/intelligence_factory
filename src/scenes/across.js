@@ -235,7 +235,7 @@ export function build({ quality, model, state = {} }) {
   const ground = acrossGround({ mobile: quality.mobile, carbon: carbonTexture(),
     unit: () => authored ? acrossSurfaceGeometry() : new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2) });
   ground.update(state.mode);
-  scene.add(ground.group);
+  scene.add(ground.group, ground.lines.mesh);
 
   const power = new THREE.Group(), data = new THREE.Group();
   scene.add(power, data);
@@ -281,8 +281,6 @@ export function build({ quality, model, state = {} }) {
   const campus = ([x, z], main, watts, id, campusModel) => {
     const k = main ? 1 : 0.85;
     // the power layer's glow (src/power-glow.js): each campus hugged by its meter power, the heat streams' watts
-    powerDraw.push({ id, part: id, watts, at: [x, 0.2, z], size: [40 * k, 32 * k], margin: 36 });
-    halos.push([x, z, (main ? 150 : 125) * k, main ? 1 : 0.8]);
     // Local heat rejection on exaggerated campus icons, not regional heat
     // transport, exhaust specifications or a quantified thermal simulation.
     for (const dz of [-6, 6]) {
@@ -700,6 +698,8 @@ export function build({ quality, model, state = {} }) {
       const f = flow(pp, 'dci', { count: Math.round(L / 22), speed: 240, size: 1.4, k: 1.7, trailR: 0.38, trailK: 0.4, audit: { through: /MAP_HUT|HUT_SITE/, why: 'the fiber runs through each in-line amplifier hut' } });
       // Keep a readable moving map symbol at long range, without a huge marker
       // covering an amplifier shelter when the user inspects it close up.
+      // Drawn over everything from far off, a symbol on a map; within about 300 km the scene is a place, so the pulses go
+      // behind walls and into the huts, and the hairline hands over to the fiber's own ribbon.
       const advance = f.update.bind(f), midpoint = new THREE.Vector3(...pointAt(pts, L / 2));
       f.update = (t, projection) => {
         f.size = projection ? Math.max(.65, Math.min(5, projection.position.distanceTo(midpoint) * projection.worldPerPixelAtUnit * 1.65)) : 1.4;
