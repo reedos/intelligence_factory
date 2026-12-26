@@ -1,14 +1,13 @@
 {
  "variant": "rubin",
  "checked_against": "rubin",
- "written": "12/09/2026",
- "script": "Tools/blender_hd/rack_parts_kit_hd.py",
+ "written": "12/25/2026",
+ "script": "tools/blender/rack-parts-kit.py",
  "frame": "metres, the site frame (x right, y up, z toward the viewer of the rack's front); the GLBs are +Y up and hold these numbers: place each at the rack's root, no offset",
  "source": {
   "accel": "rubin",
-  "explode": "C:/Users/reedo/projects/if_unreal_59/SourceArt/hd/explode-rack-rubin.glb",
-  "explode_triangles": 7017129,
-  "hd_triangles": 7017129
+  "explode": "rack-kit-base/rubin.glb",
+  "explode_triangles": 166960
  },
  "take_apart_moves_m": {
   "frame": [
@@ -19,7 +18,7 @@
   "trays": [
    0.0,
    0.0,
-   0.55
+   0.0
   ]
  },
  "files": {
@@ -65,36 +64,36 @@
   },
   "rack-parts-trays-rubin.glb": {
    "take_apart_group": "trays",
-   "triangles": 292680,
+   "triangles": 295296,
    "triangles_per_material": {
     "Parts contact gold": 2816,
     "Parts handle steel": 20120,
     "Parts label plate": 4592,
-    "Parts lamp bezel": 15540,
+    "Parts lamp bezel": 14784,
     "Parts latch green": 7104,
     "Parts LED amber": 3976,
     "Parts LED green": 7952,
     "Parts port black": 96,
     "Parts PSU cavity": 336,
-    "Parts PSU face": 15224,
-    "Parts PSU fan": 17640,
-    "Parts PSU grille": 170520,
-    "Parts screw zinc": 25004,
+    "Parts PSU face": 17168,
+    "Parts PSU fan": 14112,
+    "Parts PSU grille": 173760,
+    "Parts screw zinc": 26720,
     "Parts shelf zinc": 1760
    },
    "bounds_min": [
     -0.222,
     0.20613,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.222,
-    2.0261,
-    0.5126
+    2.02303,
+    0.5125
    ]
   }
  },
- "triangles": 367264,
+ "triangles": 369880,
  "budget": 600000,
  "materials": {
   "Parts PSU face": {
@@ -504,7 +503,7 @@
  },
  "chosen_dimensions_m": {
   "shelf": {
-   "back_air": 0.0002,
+   "back_air": 0.0001,
    "nose": 0.0106,
    "lip": 0.0012,
    "reveal": 0.0005,
@@ -571,9 +570,7 @@
    "frame": {
     "steps": 8,
     "crossings_over_0.3_mm": {},
-    "enclosed_stand_in_that_leaves": {
-     "top": 398
-    }
+    "enclosed_stand_in_that_leaves": {}
    },
    "trays": {
     "steps": 8,
@@ -582,13 +579,11 @@
    }
   },
   "round_parts": {
-   "features": 892,
+   "features": 904,
    "fewest_sides": 24
   }
  },
- "notes": [
-  "take-apart: 398 triangles of the site's detail in group \"top\" are enclosed by a kit piece in file \"frame\" and pass through it when the rack is taken apart (the site moves that detail; the enclosure moves as group \"frame\")"
- ],
+ "notes": [],
  "failures": [],
  "pieces": {
   "shelf 0 cage": {
@@ -618,12 +613,12 @@
    "bounds_min": [
     -0.222,
     0.20613,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.222,
     0.33393,
-    0.4922
+    0.4921
    ],
    "measured": {
     "shelf_x": [
@@ -676,9 +671,10 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 196,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.273
+    "crossings_with_its_own_stand_in": 160,
+    "gap_to_what_carries_it_mm": 0.29
    }
   },
   "shelf 0 module 0": {
@@ -718,12 +714,12 @@
    "bounds_min": [
     -0.18672,
     0.20733,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     -0.11922,
     0.33273,
-    0.5126
+    0.5125
    ],
    "measured": {
     "cell_x": [
@@ -747,7 +743,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.008
    }
   },
   "shelf 0 module 1": {
@@ -787,16 +783,16 @@
    "bounds_min": [
     -0.11883,
     0.20733,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     -0.05133,
     0.33273,
-    0.5126
+    0.5125
    ],
    "measured": {
     "cell_x": [
-     -0.11902,
+     -0.11903,
      -0.05113
     ],
     "over_site_panel_x": [
@@ -816,7 +812,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.001
    }
   },
   "shelf 0 module 2": {
@@ -856,17 +852,17 @@
    "bounds_min": [
     -0.05094,
     0.20733,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.01656,
     0.33273,
-    0.5126
+    0.5125
    ],
    "measured": {
     "cell_x": [
      -0.05113,
-     0.01676
+     0.01675
     ],
     "over_site_panel_x": [
      -0.04426,
@@ -885,7 +881,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.001
+    "gap_to_what_carries_it_mm": 0.006
    }
   },
   "shelf 0 module 3": {
@@ -925,17 +921,17 @@
    "bounds_min": [
     0.01695,
     0.20733,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.08445,
     0.33273,
-    0.5126
+    0.5125
    ],
    "measured": {
     "cell_x": [
-     0.01676,
-     0.08465
+     0.01675,
+     0.08464
     ],
     "over_site_panel_x": [
      0.02363,
@@ -954,7 +950,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.005
+    "gap_to_what_carries_it_mm": 0.003
    }
   },
   "shelf 0 module 4": {
@@ -994,17 +990,17 @@
    "bounds_min": [
     0.08484,
     0.20733,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.15234,
     0.33273,
-    0.5126
+    0.5125
    ],
    "measured": {
     "cell_x": [
-     0.08465,
-     0.15254
+     0.08464,
+     0.15253
     ],
     "over_site_panel_x": [
      0.09152,
@@ -1063,17 +1059,17 @@
    "bounds_min": [
     0.15273,
     0.20733,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.22023,
     0.33273,
-    0.5126
+    0.5125
    ],
    "measured": {
     "cell_x": [
-     0.15254,
-     0.22043
+     0.15253,
+     0.22042
     ],
     "over_site_panel_x": [
      0.15941,
@@ -1090,8 +1086,9 @@
    "show_on_layers": "as the power shelves",
    "riders": "the green and amber light pipes are their own materials (the green is emissive)",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 144,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -1131,12 +1128,12 @@
    "bounds_min": [
     -0.2208,
     0.20733,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.18741,
+    -0.18742,
     0.33273,
-    0.5006
+    0.5005
    ],
    "measured": {},
    "chosen": {
@@ -1144,8 +1141,9 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -1176,12 +1174,12 @@
    "bounds_min": [
     -0.222,
     0.33947,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.222,
     0.46727,
-    0.4922
+    0.4921
    ],
    "measured": {
     "shelf_x": [
@@ -1234,9 +1232,10 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 196,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.273
+    "crossings_with_its_own_stand_in": 160,
+    "gap_to_what_carries_it_mm": 0.29
    }
   },
   "shelf 1 module 0": {
@@ -1276,12 +1275,12 @@
    "bounds_min": [
     -0.18672,
     0.34067,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     -0.11922,
     0.46608,
-    0.5126
+    0.5125
    ],
    "measured": {
     "cell_x": [
@@ -1305,7 +1304,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.008
    }
   },
   "shelf 1 module 1": {
@@ -1345,16 +1344,16 @@
    "bounds_min": [
     -0.11883,
     0.34067,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     -0.05133,
     0.46608,
-    0.5126
+    0.5125
    ],
    "measured": {
     "cell_x": [
-     -0.11902,
+     -0.11903,
      -0.05113
     ],
     "over_site_panel_x": [
@@ -1374,7 +1373,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.001
    }
   },
   "shelf 1 module 2": {
@@ -1414,17 +1413,17 @@
    "bounds_min": [
     -0.05094,
     0.34067,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.01656,
     0.46608,
-    0.5126
+    0.5125
    ],
    "measured": {
     "cell_x": [
      -0.05113,
-     0.01676
+     0.01675
     ],
     "over_site_panel_x": [
      -0.04426,
@@ -1443,7 +1442,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.001
+    "gap_to_what_carries_it_mm": 0.006
    }
   },
   "shelf 1 module 3": {
@@ -1483,17 +1482,17 @@
    "bounds_min": [
     0.01695,
     0.34067,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.08445,
     0.46608,
-    0.5126
+    0.5125
    ],
    "measured": {
     "cell_x": [
-     0.01676,
-     0.08465
+     0.01675,
+     0.08464
     ],
     "over_site_panel_x": [
      0.02363,
@@ -1512,7 +1511,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.005
+    "gap_to_what_carries_it_mm": 0.003
    }
   },
   "shelf 1 module 4": {
@@ -1552,17 +1551,17 @@
    "bounds_min": [
     0.08484,
     0.34067,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.15234,
     0.46608,
-    0.5126
+    0.5125
    ],
    "measured": {
     "cell_x": [
-     0.08465,
-     0.15254
+     0.08464,
+     0.15253
     ],
     "over_site_panel_x": [
      0.09152,
@@ -1621,17 +1620,17 @@
    "bounds_min": [
     0.15273,
     0.34067,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
     0.22023,
     0.46608,
-    0.5126
+    0.5125
    ],
    "measured": {
     "cell_x": [
-     0.15254,
-     0.22043
+     0.15253,
+     0.22042
     ],
     "over_site_panel_x": [
      0.15941,
@@ -1648,8 +1647,9 @@
    "show_on_layers": "as the power shelves",
    "riders": "the green and amber light pipes are their own materials (the green is emissive)",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 144,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -1689,12 +1689,12 @@
    "bounds_min": [
     -0.2208,
     0.34067,
-    0.4828
+    0.4827
    ],
    "bounds_max": [
-    -0.18741,
+    -0.18742,
     0.46608,
-    0.5006
+    0.5005
    ],
    "measured": {},
    "chosen": {
@@ -1702,9 +1702,10 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.003
+    "crossings_with_its_own_stand_in": 34,
+    "gap_to_what_carries_it_mm": 0.002
    }
   },
   "shelf 2 cage": {
@@ -1716,12 +1717,12 @@
      "what": "power shelf 2 front: the bezel's perforated sheets, bars and handles (6 sheets)",
      "lo": [
       -0.222,
-      1.82855,
+      1.76188,
       0.46505
      ],
      "hi": [
       0.222,
-      1.95635,
+      1.88967,
       0.4826
      ]
     }
@@ -1733,13 +1734,13 @@
    },
    "bounds_min": [
     -0.222,
-    1.82855,
-    0.4828
+    1.76188,
+    0.4827
    ],
    "bounds_max": [
     0.222,
-    1.95635,
-    0.4922
+    1.88967,
+    0.4921
    ],
    "measured": {
     "shelf_x": [
@@ -1747,12 +1748,12 @@
      0.222
     ],
     "shelf_y": [
-     1.82855,
-     1.95635
+     1.76188,
+     1.88967
     ],
     "built_over_y": [
-     1.82855,
-     1.95635
+     1.76188,
+     1.88967
     ],
     "z_face": 0.46505,
     "bezel_front_z": 0.4826,
@@ -1792,9 +1793,10 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 196,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.273
+    "crossings_with_its_own_stand_in": 160,
+    "gap_to_what_carries_it_mm": 0.29
    }
   },
   "shelf 2 module 0": {
@@ -1806,12 +1808,12 @@
      "what": "power shelf 2 front: the bezel's perforated sheets, bars and handles (6 sheets)",
      "lo": [
       -0.222,
-      1.82855,
+      1.76188,
       0.46505
      ],
      "hi": [
       0.222,
-      1.95635,
+      1.88967,
       0.4826
      ]
     }
@@ -1833,13 +1835,13 @@
    },
    "bounds_min": [
     -0.18672,
-    1.82975,
-    0.4828
+    1.76307,
+    0.4827
    ],
    "bounds_max": [
     -0.11922,
-    1.95515,
-    0.5126
+    1.88847,
+    0.5125
    ],
    "measured": {
     "cell_x": [
@@ -1863,7 +1865,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.008
    }
   },
   "shelf 2 module 1": {
@@ -1875,12 +1877,12 @@
      "what": "power shelf 2 front: the bezel's perforated sheets, bars and handles (6 sheets)",
      "lo": [
       -0.222,
-      1.82855,
+      1.76188,
       0.46505
      ],
      "hi": [
       0.222,
-      1.95635,
+      1.88967,
       0.4826
      ]
     }
@@ -1902,17 +1904,17 @@
    },
    "bounds_min": [
     -0.11883,
-    1.82975,
-    0.4828
+    1.76307,
+    0.4827
    ],
    "bounds_max": [
     -0.05133,
-    1.95515,
-    0.5126
+    1.88847,
+    0.5125
    ],
    "measured": {
     "cell_x": [
-     -0.11902,
+     -0.11903,
      -0.05113
     ],
     "over_site_panel_x": [
@@ -1932,7 +1934,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.001
    }
   },
   "shelf 2 module 2": {
@@ -1944,12 +1946,12 @@
      "what": "power shelf 2 front: the bezel's perforated sheets, bars and handles (6 sheets)",
      "lo": [
       -0.222,
-      1.82855,
+      1.76188,
       0.46505
      ],
      "hi": [
       0.222,
-      1.95635,
+      1.88967,
       0.4826
      ]
     }
@@ -1971,18 +1973,18 @@
    },
    "bounds_min": [
     -0.05094,
-    1.82975,
-    0.4828
+    1.76307,
+    0.4827
    ],
    "bounds_max": [
     0.01656,
-    1.95515,
-    0.5126
+    1.88847,
+    0.5125
    ],
    "measured": {
     "cell_x": [
      -0.05113,
-     0.01676
+     0.01675
     ],
     "over_site_panel_x": [
      -0.04426,
@@ -2001,7 +2003,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.001
+    "gap_to_what_carries_it_mm": 0.006
    }
   },
   "shelf 2 module 3": {
@@ -2013,12 +2015,12 @@
      "what": "power shelf 2 front: the bezel's perforated sheets, bars and handles (6 sheets)",
      "lo": [
       -0.222,
-      1.82855,
+      1.76188,
       0.46505
      ],
      "hi": [
       0.222,
-      1.95635,
+      1.88967,
       0.4826
      ]
     }
@@ -2040,18 +2042,18 @@
    },
    "bounds_min": [
     0.01695,
-    1.82975,
-    0.4828
+    1.76307,
+    0.4827
    ],
    "bounds_max": [
     0.08445,
-    1.95515,
-    0.5126
+    1.88847,
+    0.5125
    ],
    "measured": {
     "cell_x": [
-     0.01676,
-     0.08465
+     0.01675,
+     0.08464
     ],
     "over_site_panel_x": [
      0.02363,
@@ -2070,7 +2072,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.004
+    "gap_to_what_carries_it_mm": 0.003
    }
   },
   "shelf 2 module 4": {
@@ -2082,12 +2084,12 @@
      "what": "power shelf 2 front: the bezel's perforated sheets, bars and handles (6 sheets)",
      "lo": [
       -0.222,
-      1.82855,
+      1.76188,
       0.46505
      ],
      "hi": [
       0.222,
-      1.95635,
+      1.88967,
       0.4826
      ]
     }
@@ -2109,18 +2111,18 @@
    },
    "bounds_min": [
     0.08484,
-    1.82975,
-    0.4828
+    1.76307,
+    0.4827
    ],
    "bounds_max": [
     0.15234,
-    1.95515,
-    0.5126
+    1.88847,
+    0.5125
    ],
    "measured": {
     "cell_x": [
-     0.08465,
-     0.15254
+     0.08464,
+     0.15253
     ],
     "over_site_panel_x": [
      0.09152,
@@ -2151,12 +2153,12 @@
      "what": "power shelf 2 front: the bezel's perforated sheets, bars and handles (6 sheets)",
      "lo": [
       -0.222,
-      1.82855,
+      1.76188,
       0.46505
      ],
      "hi": [
       0.222,
-      1.95635,
+      1.88967,
       0.4826
      ]
     }
@@ -2178,18 +2180,18 @@
    },
    "bounds_min": [
     0.15273,
-    1.82975,
-    0.4828
+    1.76307,
+    0.4827
    ],
    "bounds_max": [
     0.22023,
-    1.95515,
-    0.5126
+    1.88847,
+    0.5125
    ],
    "measured": {
     "cell_x": [
-     0.15254,
-     0.22043
+     0.15253,
+     0.22042
     ],
     "over_site_panel_x": [
      0.15941,
@@ -2206,8 +2208,9 @@
    "show_on_layers": "as the power shelves",
    "riders": "the green and amber light pipes are their own materials (the green is emissive)",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 144,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -2220,12 +2223,12 @@
      "what": "power shelf 2 front: the bezel's perforated sheets, bars and handles (6 sheets)",
      "lo": [
       -0.222,
-      1.82855,
+      1.76188,
       0.46505
      ],
      "hi": [
       0.222,
-      1.95635,
+      1.88967,
       0.4826
      ]
     }
@@ -2246,13 +2249,13 @@
    },
    "bounds_min": [
     -0.2208,
-    1.82975,
-    0.4828
+    1.76307,
+    0.4827
    ],
    "bounds_max": [
-    -0.18741,
-    1.95515,
-    0.5006
+    -0.18742,
+    1.88847,
+    0.5005
    ],
    "measured": {},
    "chosen": {
@@ -2260,8 +2263,9 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 34,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -2274,12 +2278,12 @@
      "what": "power shelf 3 front: the bezel's perforated sheets, bars and handles (6 sheets)",
      "lo": [
       -0.222,
-      1.9619,
+      1.89523,
       0.46505
      ],
      "hi": [
       0.222,
-      2.0897,
+      2.02303,
       0.4826
      ]
     }
@@ -2291,13 +2295,13 @@
    },
    "bounds_min": [
     -0.222,
-    1.9619,
-    0.4828
+    1.89523,
+    0.4827
    ],
    "bounds_max": [
     0.222,
-    2.0261,
-    0.4922
+    2.02303,
+    0.4921
    ],
    "measured": {
     "shelf_x": [
@@ -2305,12 +2309,12 @@
      0.222
     ],
     "shelf_y": [
-     1.9619,
-     2.0897
+     1.89523,
+     2.02303
     ],
     "built_over_y": [
-     1.9619,
-     2.0261
+     1.89523,
+     2.02303
     ],
     "z_face": 0.46505,
     "bezel_front_z": 0.4826,
@@ -2340,70 +2344,9 @@
       0.21355
      ]
     ],
-    "site_panels_taken_from_shelf": 2,
+    "site_panels_taken_from_shelf": null,
     "module_pitch": 0.06789,
-    "blocked_by": [
-     [
-      2.0266,
-      2.06945,
-      "Physical 4.004",
-      "trays"
-     ],
-     [
-      2.02853,
-      2.06752,
-      "Hero bead blasted titanium",
-      "trays"
-     ],
-     [
-      2.02994,
-      2.04049,
-      "Management patch lead",
-      "cables"
-     ],
-     [
-      2.02994,
-      2.04069,
-      "Management patch lead",
-      "cables"
-     ],
-     [
-      2.02994,
-      2.04073,
-      "Management patch lead",
-      "cables"
-     ],
-     [
-      2.07092,
-      2.0897,
-      "Brush-strip cable manager",
-      "cables"
-     ],
-     [
-      2.07105,
-      2.0897,
-      "Physical 4.004",
-      "trays"
-     ],
-     [
-      2.07439,
-      2.08494,
-      "Management patch lead",
-      "cables"
-     ],
-     [
-      2.07439,
-      2.08514,
-      "Management patch lead",
-      "cables"
-     ],
-     [
-      2.07439,
-      2.08518,
-      "Management patch lead",
-      "cables"
-     ]
-    ]
+    "blocked_by": []
    },
    "chosen": {
     "sheet_mm": 1.2,
@@ -2411,9 +2354,10 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 196,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.273
+    "crossings_with_its_own_stand_in": 160,
+    "gap_to_what_carries_it_mm": 0.29
    }
   },
   "shelf 3 module 0": {
@@ -2425,40 +2369,40 @@
      "what": "power shelf 3 front: the bezel's perforated sheets, bars and handles (6 sheets)",
      "lo": [
       -0.222,
-      1.9619,
+      1.89523,
       0.46505
      ],
      "hi": [
       0.222,
-      2.0897,
+      2.02303,
       0.4826
      ]
     }
    ],
    "carried_by": "shelf 3 cage",
-   "triangles": 11294,
+   "triangles": 11730,
    "triangles_per_material": {
     "Parts PSU cavity": 12,
-    "Parts PSU face": 280,
-    "Parts PSU grille": 6700,
-    "Parts PSU fan": 1176,
-    "Parts lamp bezel": 672,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
     "Parts handle steel": 764,
-    "Parts screw zinc": 804,
+    "Parts screw zinc": 1090,
     "Parts latch green": 296,
     "Parts LED green": 284,
     "Parts LED amber": 142,
     "Parts label plate": 164
    },
    "bounds_min": [
-    -0.18641,
-    1.9631,
-    0.4828
+    -0.18672,
+    1.89643,
+    0.4827
    ],
    "bounds_max": [
-    -0.11952,
-    2.0249,
-    0.5126
+    -0.11922,
+    2.02183,
+    0.5125
    ],
    "measured": {
     "cell_x": [
@@ -2474,7 +2418,7 @@
     "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
     "cell_mm": [
      66.89,
-     61.8
+     125.4
     ]
    },
    "show_on_layers": "as the power shelves",
@@ -2482,7 +2426,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.008
    }
   },
   "shelf 3 module 1": {
@@ -2494,44 +2438,44 @@
      "what": "power shelf 3 front: the bezel's perforated sheets, bars and handles (6 sheets)",
      "lo": [
       -0.222,
-      1.9619,
+      1.89523,
       0.46505
      ],
      "hi": [
       0.222,
-      2.0897,
+      2.02303,
       0.4826
      ]
     }
    ],
    "carried_by": "shelf 3 cage",
-   "triangles": 11294,
+   "triangles": 11730,
    "triangles_per_material": {
     "Parts PSU cavity": 12,
-    "Parts PSU face": 280,
-    "Parts PSU grille": 6700,
-    "Parts PSU fan": 1176,
-    "Parts lamp bezel": 672,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
     "Parts handle steel": 764,
-    "Parts screw zinc": 804,
+    "Parts screw zinc": 1090,
     "Parts latch green": 296,
     "Parts LED green": 284,
     "Parts LED amber": 142,
     "Parts label plate": 164
    },
    "bounds_min": [
-    -0.11852,
-    1.9631,
-    0.4828
+    -0.11883,
+    1.89643,
+    0.4827
    ],
    "bounds_max": [
-    -0.05163,
-    2.0249,
-    0.5126
+    -0.05133,
+    2.02183,
+    0.5125
    ],
    "measured": {
     "cell_x": [
-     -0.11902,
+     -0.11903,
      -0.05113
     ],
     "over_site_panel_x": [
@@ -2543,7 +2487,7 @@
     "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
     "cell_mm": [
      66.89,
-     61.8
+     125.4
     ]
    },
    "show_on_layers": "as the power shelves",
@@ -2551,7 +2495,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.002
+    "gap_to_what_carries_it_mm": 0.001
    }
   },
   "shelf 3 module 2": {
@@ -2563,45 +2507,45 @@
      "what": "power shelf 3 front: the bezel's perforated sheets, bars and handles (6 sheets)",
      "lo": [
       -0.222,
-      1.9619,
+      1.89523,
       0.46505
      ],
      "hi": [
       0.222,
-      2.0897,
+      2.02303,
       0.4826
      ]
     }
    ],
    "carried_by": "shelf 3 cage",
-   "triangles": 11294,
+   "triangles": 11730,
    "triangles_per_material": {
     "Parts PSU cavity": 12,
-    "Parts PSU face": 280,
-    "Parts PSU grille": 6700,
-    "Parts PSU fan": 1176,
-    "Parts lamp bezel": 672,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
     "Parts handle steel": 764,
-    "Parts screw zinc": 804,
+    "Parts screw zinc": 1090,
     "Parts latch green": 296,
     "Parts LED green": 284,
     "Parts LED amber": 142,
     "Parts label plate": 164
    },
    "bounds_min": [
-    -0.05063,
-    1.9631,
-    0.4828
+    -0.05094,
+    1.89643,
+    0.4827
    ],
    "bounds_max": [
-    0.01626,
-    2.0249,
-    0.5126
+    0.01656,
+    2.02183,
+    0.5125
    ],
    "measured": {
     "cell_x": [
      -0.05113,
-     0.01676
+     0.01675
     ],
     "over_site_panel_x": [
      -0.04426,
@@ -2612,7 +2556,7 @@
     "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
     "cell_mm": [
      66.89,
-     61.8
+     125.4
     ]
    },
    "show_on_layers": "as the power shelves",
@@ -2620,7 +2564,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.001
+    "gap_to_what_carries_it_mm": 0.006
    }
   },
   "shelf 3 module 3": {
@@ -2632,45 +2576,45 @@
      "what": "power shelf 3 front: the bezel's perforated sheets, bars and handles (6 sheets)",
      "lo": [
       -0.222,
-      1.9619,
+      1.89523,
       0.46505
      ],
      "hi": [
       0.222,
-      2.0897,
+      2.02303,
       0.4826
      ]
     }
    ],
    "carried_by": "shelf 3 cage",
-   "triangles": 11294,
+   "triangles": 11730,
    "triangles_per_material": {
     "Parts PSU cavity": 12,
-    "Parts PSU face": 280,
-    "Parts PSU grille": 6700,
-    "Parts PSU fan": 1176,
-    "Parts lamp bezel": 672,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
     "Parts handle steel": 764,
-    "Parts screw zinc": 804,
+    "Parts screw zinc": 1090,
     "Parts latch green": 296,
     "Parts LED green": 284,
     "Parts LED amber": 142,
     "Parts label plate": 164
    },
    "bounds_min": [
-    0.01726,
-    1.9631,
-    0.4828
+    0.01695,
+    1.89643,
+    0.4827
    ],
    "bounds_max": [
-    0.08415,
-    2.0249,
-    0.5126
+    0.08445,
+    2.02183,
+    0.5125
    ],
    "measured": {
     "cell_x": [
-     0.01676,
-     0.08465
+     0.01675,
+     0.08464
     ],
     "over_site_panel_x": [
      0.02363,
@@ -2681,7 +2625,7 @@
     "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
     "cell_mm": [
      66.89,
-     61.8
+     125.4
     ]
    },
    "show_on_layers": "as the power shelves",
@@ -2689,7 +2633,7 @@
    "checks": {
     "existing_triangles_near": 0,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.004
+    "gap_to_what_carries_it_mm": 0.003
    }
   },
   "shelf 3 module 4": {
@@ -2701,45 +2645,45 @@
      "what": "power shelf 3 front: the bezel's perforated sheets, bars and handles (6 sheets)",
      "lo": [
       -0.222,
-      1.9619,
+      1.89523,
       0.46505
      ],
      "hi": [
       0.222,
-      2.0897,
+      2.02303,
       0.4826
      ]
     }
    ],
    "carried_by": "shelf 3 cage",
-   "triangles": 11294,
+   "triangles": 11730,
    "triangles_per_material": {
     "Parts PSU cavity": 12,
-    "Parts PSU face": 280,
-    "Parts PSU grille": 6700,
-    "Parts PSU fan": 1176,
-    "Parts lamp bezel": 672,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
     "Parts handle steel": 764,
-    "Parts screw zinc": 804,
+    "Parts screw zinc": 1090,
     "Parts latch green": 296,
     "Parts LED green": 284,
     "Parts LED amber": 142,
     "Parts label plate": 164
    },
    "bounds_min": [
-    0.08515,
-    1.9631,
-    0.4828
+    0.08484,
+    1.89643,
+    0.4827
    ],
    "bounds_max": [
-    0.15204,
-    2.0249,
-    0.5126
+    0.15234,
+    2.02183,
+    0.5125
    ],
    "measured": {
     "cell_x": [
-     0.08465,
-     0.15254
+     0.08464,
+     0.15253
     ],
     "over_site_panel_x": [
      0.09152,
@@ -2750,7 +2694,7 @@
     "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
     "cell_mm": [
      66.89,
-     61.8
+     125.4
     ]
    },
    "show_on_layers": "as the power shelves",
@@ -2770,45 +2714,45 @@
      "what": "power shelf 3 front: the bezel's perforated sheets, bars and handles (6 sheets)",
      "lo": [
       -0.222,
-      1.9619,
+      1.89523,
       0.46505
      ],
      "hi": [
       0.222,
-      2.0897,
+      2.02303,
       0.4826
      ]
     }
    ],
    "carried_by": "shelf 3 cage",
-   "triangles": 11294,
+   "triangles": 11730,
    "triangles_per_material": {
     "Parts PSU cavity": 12,
-    "Parts PSU face": 280,
-    "Parts PSU grille": 6700,
-    "Parts PSU fan": 1176,
-    "Parts lamp bezel": 672,
+    "Parts PSU face": 604,
+    "Parts PSU grille": 7240,
+    "Parts PSU fan": 588,
+    "Parts lamp bezel": 546,
     "Parts handle steel": 764,
-    "Parts screw zinc": 804,
+    "Parts screw zinc": 1090,
     "Parts latch green": 296,
     "Parts LED green": 284,
     "Parts LED amber": 142,
     "Parts label plate": 164
    },
    "bounds_min": [
-    0.15304,
-    1.9631,
-    0.4828
+    0.15273,
+    1.89643,
+    0.4827
    ],
    "bounds_max": [
-    0.21993,
-    2.0249,
-    0.5126
+    0.22023,
+    2.02183,
+    0.5125
    ],
    "measured": {
     "cell_x": [
-     0.15254,
-     0.22043
+     0.15253,
+     0.22042
     ],
     "over_site_panel_x": [
      0.15941,
@@ -2819,14 +2763,15 @@
     "representative": "an Open Rack style rectifier front; no public drawing of this shelf's modules was used",
     "cell_mm": [
      66.89,
-     61.8
+     125.4
     ]
    },
    "show_on_layers": "as the power shelves",
    "riders": "the green and amber light pipes are their own materials (the green is emissive)",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
+    "crossings_with_its_own_stand_in": 144,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -2839,12 +2784,12 @@
      "what": "power shelf 3 front: the bezel's perforated sheets, bars and handles (6 sheets)",
      "lo": [
       -0.222,
-      1.9619,
+      1.89523,
       0.46505
      ],
      "hi": [
       0.222,
-      2.0897,
+      2.02303,
       0.4826
      ]
     }
@@ -2865,13 +2810,13 @@
    },
    "bounds_min": [
     -0.2208,
-    1.9631,
-    0.4828
+    1.89643,
+    0.4827
    ],
    "bounds_max": [
-    -0.18741,
-    2.0249,
-    0.5006
+    -0.18742,
+    2.02183,
+    0.5005
    ],
    "measured": {},
    "chosen": {
@@ -2879,9 +2824,10 @@
    },
    "show_on_layers": "as the power shelves",
    "checks": {
-    "existing_triangles_near": 0,
+    "existing_triangles_near": 104,
     "deepest_into_existing_mm": 0.0,
-    "gap_to_what_carries_it_mm": 0.003
+    "crossings_with_its_own_stand_in": 34,
+    "gap_to_what_carries_it_mm": 0.002
    }
   },
   "tap-off 0 enclosure": {
@@ -2948,8 +2894,7 @@
      "z+": 0.016
     },
     "site_detail_groups": [
-     "frame",
-     "top"
+     "frame"
     ],
     "box_group": [
      "frame"
@@ -2988,7 +2933,7 @@
      ],
      [
       -0.064,
-      3.16868,
+      3.169,
       -0.185
      ]
     ],
@@ -3013,9 +2958,9 @@
    "show_on_layers": "as the rack feed (power)",
    "riders": "the site's breaker toggles, panel and upper screws are in take-apart group \"top\", which lifts 0.35 m: taken apart they leave this enclosure through its roof. The site's letter label (A or B) is inside the door and no longer shows. The lamps are emissive",
    "checks": {
-    "existing_triangles_near": 7234,
+    "existing_triangles_near": 470,
     "deepest_into_existing_mm": 0.0,
-    "crossings_with_its_own_stand_in": 216,
+    "crossings_with_its_own_stand_in": 20,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -3083,8 +3028,7 @@
      "z+": 0.016
     },
     "site_detail_groups": [
-     "frame",
-     "top"
+     "frame"
     ],
     "box_group": [
      "frame"
@@ -3123,7 +3067,7 @@
      ],
      [
       0.176,
-      3.16868,
+      3.169,
       0.315
      ]
     ],
@@ -3148,9 +3092,9 @@
    "show_on_layers": "as the rack feed (power)",
    "riders": "the site's breaker toggles, panel and upper screws are in take-apart group \"top\", which lifts 0.35 m: taken apart they leave this enclosure through its roof. The site's letter label (A or B) is inside the door and no longer shows. The lamps are emissive",
    "checks": {
-    "existing_triangles_near": 7234,
+    "existing_triangles_near": 470,
     "deepest_into_existing_mm": 0.0,
-    "crossings_with_its_own_stand_in": 216,
+    "crossings_with_its_own_stand_in": 20,
     "gap_to_what_carries_it_mm": 0.0
    }
   },
@@ -3201,7 +3145,7 @@
      -0.46
     ],
     "coupler_r": 0.024,
-    "hose_r": 0.01815,
+    "hose_r": 0.019,
     "nothing_stood_over_it": true,
     "coupler_group": [
      "frame"
@@ -3214,7 +3158,7 @@
    "show_on_layers": "as the manifolds (heat)",
    "riders": "\"Loop ...\" materials only: leave the whole loop out by leaving those meshes out",
    "checks": {
-    "existing_triangles_near": 108,
+    "existing_triangles_near": 36,
     "deepest_into_existing_mm": 0.0,
     "gap_to_what_carries_it_mm": 0.2
    }
@@ -3266,7 +3210,7 @@
      -0.46
     ],
     "coupler_r": 0.024,
-    "hose_r": 0.01815,
+    "hose_r": 0.019,
     "nothing_stood_over_it": true,
     "coupler_group": [
      "frame"
@@ -3279,7 +3223,7 @@
    "show_on_layers": "as the manifolds (heat)",
    "riders": "\"Loop ...\" materials only: leave the whole loop out by leaving those meshes out",
    "checks": {
-    "existing_triangles_near": 108,
+    "existing_triangles_near": 36,
     "deepest_into_existing_mm": 0.0,
     "gap_to_what_carries_it_mm": 0.2
    }
@@ -3398,7 +3342,7 @@
    },
    "show_on_layers": "as the manifolds (heat)",
    "checks": {
-    "existing_triangles_near": 46,
+    "existing_triangles_near": 8,
     "deepest_into_existing_mm": 0.0,
     "gap_to_what_carries_it_mm": 0.181
    }
@@ -3522,12 +3466,12 @@
     {
      "what": "the side cover's plain skin between its stiffeners",
      "lo": [
-      -0.334,
+      -0.299,
       0.143,
       -0.455
      ],
      "hi": [
-      -0.333,
+      -0.298,
       2.157,
       0.455
      ]
@@ -3542,17 +3486,17 @@
     "Parts label plate": 164
    },
    "bounds_min": [
-    -0.3454,
+    -0.3104,
     0.328,
     -0.406
    ],
    "bounds_max": [
-    -0.3329,
+    -0.2979,
     1.972,
     0.406
    ],
    "measured": {
-    "cover_face_x": -0.333,
+    "cover_face_x": -0.298,
     "cover_y": [
      0.143,
      2.157
@@ -3596,7 +3540,7 @@
    "show_on_layers": "all (cabinet)",
    "riders": "the cover's skin is in the group named here; the rack's inner side panel (skin_l) slides out from behind it when the rack is taken apart",
    "checks": {
-    "existing_triangles_near": 82,
+    "existing_triangles_near": 30,
     "deepest_into_existing_mm": 0.1,
     "gap_to_what_carries_it_mm": 0.1
    }

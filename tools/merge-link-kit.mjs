@@ -49,11 +49,13 @@ await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 const doc = await io.read(TARGET), root = doc.getRoot(), scene = root.listScenes()[0];
 const tris = node => node.getMesh().listPrimitives().reduce((n, p) => n + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0);
-for (const n of root.listNodes()) if (isKit(n)) n.dispose();
+// a node leaves with its mesh's primitives: left behind, they kept the last kit's vertex data in the file (12/25/2026)
+const drop = n => { const mesh = n.getMesh(); n.dispose(); if (mesh && !root.listNodes().some(q => q.getMesh() === mesh)) { mesh.listPrimitives().forEach(p => p.dispose()); mesh.dispose(); } };
+for (const n of root.listNodes()) if (isKit(n)) drop(n);
 let removed = 0, removedTris = 0;
 for (const n of root.listNodes()) {
   const mats = n.getMesh()?.listPrimitives().map(p => p.getMaterial()?.getName()) || [];
-  if (mats.length === 1 && kit.replaced.includes(mats[0])) { removed++; removedTris += tris(n); n.dispose(); }
+  if (mats.length === 1 && kit.replaced.includes(mats[0])) { removed++; removedTris += tris(n); drop(n); }
 }
 // 4x4 helpers (column-major, as glTF)
 const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };

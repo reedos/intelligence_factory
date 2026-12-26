@@ -79,6 +79,12 @@ Checks (check=1, the default; any failure ends with exit code 1 and leaves the d
     recorded, not failed: the site's breaker toggles and panel on the tap-off boxes are in group "top", which lifts
     0.35 m, so taken apart they leave the enclosure built round them (kit.json: "enclosed_stand_in_that_leaves").
 
+Against the site's own rack (12/25/2026): site=<glb> measures the model tools/rack-kit-base.mjs writes from
+public/models/compute-rack-<accel>.glb instead of the high-detail one, which is of 11/01/2026 and lacks what the site has
+moved since (the side cover, inside the cabinet's own width; Vera Rubin's upper shelves, 1.5 U lower, so all four are
+full height). The site's bezels are frames without the perforated sheets, so a shelf is a pair of bars and its module
+places are the sheets' as they were measured on the high-detail rack (SITE_PANELS). out_dir is then required.
+
 Frame and units: metres, the SITE frame (x right, y up, z toward the viewer of the rack's front). The GLBs are written
 +Y up and hold these numbers. One mesh object per material in each GLB, named exactly as its material. Single-sided
 materials, closed solids.
@@ -86,7 +92,7 @@ materials, closed solids.
 Usage:
 blender -b --factory-startup --python-exit-code 1 -P Tools/blender_hd/rack_parts_kit_hd.py -- <rubin|gb|h100> [out_dir]
         [preview_dir] [check=1] [accel=gb200|gb300] [only=shelves,taps,loop,side] [views=<name>,...] [samples=64]
-        [device=gpu|cpu] [width=1920] [shot=<name>:<x,y,z>:<x,y,z>:<fov>[:apart]]
+        [device=gpu|cpu] [width=1920] [shot=<name>:<x,y,z>:<x,y,z>:<fov>[:apart]] [site=<glb>]
 out_dir: default SourceArt/hd/assets/rack-parts (the folder Unreal imports from). check=0, only= and accel= other
 than the variant's own are refused there: give another out_dir. A build is first written as _new-<name> and takes
 its final name only when every check has passed; a failed build is kept as _failed-<name> with kit-<variant>.failed.json.
@@ -117,7 +123,7 @@ def refuse(why):
     raise SystemExit(1)
 
 
-KNOWN = {'accel', 'check', 'views', 'samples', 'device', 'shot', 'only', 'width'}
+KNOWN = {'accel', 'check', 'views', 'samples', 'device', 'shot', 'only', 'width', 'site'}
 if VARIANT not in ('rubin', 'gb', 'h100'):
     refuse('variant must be rubin, gb or h100')
 if len(pos) > 3 or set(OPTS) - KNOWN:
@@ -129,7 +135,7 @@ if ACCEL not in {'gb': {'gb200', 'gb300'}, 'rubin': {'rubin'}, 'h100': {'h100'}}
 DEFAULT_OUT = (ROOT / 'SourceArt/hd/assets/rack-parts').resolve()
 OUT = pathlib.Path(pos[1]).resolve() if len(pos) > 1 else DEFAULT_OUT
 PREVIEW = pathlib.Path(pos[2]).resolve() if len(pos) > 2 else None
-SCRATCH = (PREVIEW or (ROOT / 'Renders/checks/parts_1209/L3_rack').resolve()) / '_context'
+SCRATCH = (PREVIEW or (OUT if 'site' in OPTS else (ROOT / 'Renders/checks/parts_1209/L3_rack').resolve())) / '_context'
 CHECK = OPTS.get('check', '1') == '1'
 ONLY = [w for w in OPTS.get('only', '').split(',') if w]          # build only these part families (for looking; not deliverable)
 SAMPLES = int(OPTS.get('samples', '64'))
@@ -138,6 +144,10 @@ WIDTH = int(OPTS.get('width', '1920'))
 if (not CHECK or ONLY or ACCEL != DEFAULT_ACCEL) and OUT == DEFAULT_OUT:
     refuse('check=0, only= and accel= other than the variant\'s own may not write into the delivered folder: give another out_dir')
 EXPLODE_GLB = (ROOT / f'SourceArt/hd/explode-rack-{ACCEL}.glb').resolve()
+if 'site' in OPTS:
+    if OUT == DEFAULT_OUT:
+        refuse('site= (the rack of the website) needs an out_dir')
+    EXPLODE_GLB = pathlib.Path(OPTS['site']).resolve()
 EXPLODE_JSON = EXPLODE_GLB.with_suffix('.json')
 HD_GLB = (ROOT / f'SourceArt/hd/compute-rack-{ACCEL}-hd.glb').resolve()
 TAG = VARIANT if ACCEL == DEFAULT_ACCEL else f'{VARIANT}-{ACCEL}'
@@ -295,7 +305,7 @@ if not EXPLODE_JSON.exists():
 MOVES = {'frame': (0.0, 0.0, 0.0)}
 MOVES.update({k: tuple(float(c) for c in v) for k, v in json.loads(EXPLODE_JSON.read_text())['moves_m'].items()})
 SOURCE = {'accel': ACCEL, 'explode': EXPLODE_GLB.as_posix(), 'explode_triangles': int(len(RT))}
-if HD_GLB.exists():
+if HD_GLB.exists() and 'site' not in OPTS:
     SOURCE['hd_triangles'] = glb_triangles(HD_GLB)
     if SOURCE['hd_triangles'] != len(RT):
         FAIL.append(f'the grouped rack holds {len(RT)} triangles and the high-detail rack {SOURCE["hd_triangles"]}: it is not the grouping of this model')
@@ -794,7 +804,11 @@ SHELF = dict(back_air=0.0002,       # the kit's back plane stands this far in fr
              handle_proud=0.017, handle_r=0.0022, handle_bend=0.005,
              hex_pitch=0.0050, hex_flats=0.0040, hex_pitch_small=0.0038, hex_flats_small=0.0030, grille_sheet=0.0010, grille_back=0.0022,
              controller_min=0.020)  # a strip narrower than this beside the modules gets no controller
+if 'site' in OPTS:
+    SHELF['back_air'] = 0.0001       # its bars' fronts are 0.1 mm further back at their edges
 SHELVES = []
+# the six perforated sheets of a shelf front, x from and to, on the high-detail rack (12/09/2026)
+SITE_PANELS = [(-0.18004, -0.1259), (-0.11215, -0.05801), (-0.04426, 0.00988), (0.02363, 0.07777), (0.09152, 0.14566), (0.15941, 0.21355)]
 
 
 def measure_shelves():
@@ -811,6 +825,14 @@ def measure_shelves():
     thin = P[:, :, 2].max(axis=1) < zface + 0.001            # the perforated sheets lie on the face plane
     rs = runs(P[:, :, 1].ravel(), 0.0015)
     full = [q for q in rs if q[1] - q[0] >= 0.02]
+    frames_only = not full                                   # the site's own rack: each shelf a pair of bars (a rail and its bead), no sheets
+    if frames_only:
+        rs = runs(P[:, :, 1].ravel(), 0.003)
+        if len(rs) % 2:
+            refuse(f'the power shelf bezels are not pairs of bars: {len(rs)}')
+        full = [(rs[i][0], rs[i + 1][1]) for i in range(0, len(rs), 2)]
+        rs = full
+        zface = float(P[:, :, 2].min()) - 0.01035          # the shelf's printed face, that far behind the frame's back
     if not full:
         return
     hs = float(np.median([q[1] - q[0] for q in full]))
@@ -820,7 +842,7 @@ def measure_shelves():
     for y0, y1 in sorted(full + bare):
         m = (P[:, :, 1].min(axis=1) >= y0 - 1e-6) & (P[:, :, 1].max(axis=1) <= y1 + 1e-6)
         x0, x1 = float(P[m][:, :, 0].min()), float(P[m][:, :, 0].max())
-        panels = runs(P[m & thin][:, :, 0].ravel(), 0.004) if (m & thin).any() else []
+        panels = runs(P[m & thin][:, :, 0].ravel(), 0.004) if (m & thin).any() and not frames_only else list(SITE_PANELS) if frames_only else []
         # what else stands in front of the face plane inside this outline and is at least half the shelf wide: not the shelf's own
         other = tri_sel((x0, y0, zface + 0.0002), (x1, y1, zfront + 0.06)) & ~bez
         blocked = []
@@ -993,6 +1015,8 @@ def build_shelves():
         x0, x1 = sh['x']
         y0, y1 = sh['free_y']
         zb = sh['z_front'] + S['back_air']
+        # the site's rack has a small bright retention ear at each end of a tray front, 6 mm of it behind the shelf's edge
+        ears = [((x0 - 0.017, y0, zb), (x0 + 0.0072, y1, zb + 0.0115)), ((x1 - 0.0072, y0, zb), (x1 + 0.017, y1, zb + 0.0115))] if 'site' in OPTS else []
         W, H, t, D = x1 - x0, y1 - y0, S['lip'], S['nose']
         F0 = FX((x0, y0, zb))
         # module cells: one over each perforated panel the site drew, as wide as their pitch
@@ -1015,7 +1039,7 @@ def build_shelves():
         meas = {'shelf_x': r5v(sh['x']), 'shelf_y': r5v(sh['y']), 'built_over_y': r5v(sh['free_y']), 'z_face': r5(sh['z_face']), 'bezel_front_z': r5(sh['z_front']),
                 'site_panels_x': [r5v(p) for p in pan], 'site_panels_taken_from_shelf': sh['panels_from'], 'module_pitch': r5(pitch), 'blocked_by': [[r5(a), r5(b), m_, g_] for a, b, m_, g_ in sh['blocked']]}
         piece(f'shelf {k} cage', sh['group'], 'the shelf chassis\'s front edge: top and bottom lips, end walls, a divider between modules',
-              covers=[stand_in], seat='existing', measured=meas, chosen={'sheet_mm': t * 1000, 'depth_mm': (D - 0.0012) * 1000}, layers='as the power shelves')
+              covers=[stand_in], seat='existing', measured=meas, chosen={'sheet_mm': t * 1000, 'depth_mm': (D - 0.0012) * 1000}, layers='as the power shelves', may_enter=ears)
         box(M_ZINC, F0, 0, W, 0, t, 0, D - 0.0012, bev=0.0003)
         box(M_ZINC, F0, 0, W, H - t, H, 0, D - 0.0012, bev=0.0003)
         box(M_ZINC, F0, 0, t, t, H - t, 0, D - 0.0012, bev=0.0003)
@@ -1026,7 +1050,7 @@ def build_shelves():
                 box(M_ZINC, F0, e - 0.0005, e + 0.0005, t, H - t, 0, D - 0.0018, bev=0.0002)
         for j, (a, b) in enumerate(cells):
             piece(f'shelf {k} module {j}', sh['group'], 'a hot-swap power module\'s face: honeycomb grille over a fan, pull handle, green release lever, status lights',
-                  covers=[stand_in], seat=f'shelf {k} cage', layers='as the power shelves',
+                  covers=[stand_in], seat=f'shelf {k} cage', layers='as the power shelves', may_enter=ears,
                   measured={'cell_x': r5v((x0 + a, x0 + b)), 'over_site_panel_x': r5v(pan[j]) if j < len(pan) else None},
                   chosen={'representative': 'an Open Rack style rectifier front; no public drawing of this shelf\'s modules was used',
                           'cell_mm': [round((b - a - 0.001) * 1000, 2), round((H - 2 * t) * 1000, 2)]},
@@ -1034,7 +1058,7 @@ def build_shelves():
             power_module(F0.at(a + 0.0005, t, 0), b - a - 0.001, H - 2 * t)
         if ctl:
             piece(f'shelf {k} controller', sh['group'], 'the shelf controller\'s face in the strip beside the modules: network jacks, status lights, captive screw',
-                  covers=[stand_in], seat=f'shelf {k} cage', layers='as the power shelves', chosen={'representative': 'no public drawing; a generic shelf management module'})
+                  covers=[stand_in], seat=f'shelf {k} cage', layers='as the power shelves', may_enter=ears, chosen={'representative': 'no public drawing; a generic shelf management module'})
             controller_module(F0.at(ctl[0] + (0.0 if ctl[0] <= t + 1e-6 else 0.0005), t, 0), ctl[1] - ctl[0] - 0.0005, H - 2 * t)
 
 
@@ -1092,6 +1116,10 @@ def measure_taps():
             else:
                 out[side] = max(out[side], float(d[side]))
         front = 'z+' if count['z+'] >= count['z-'] else 'z-'
+        if 'site' in OPTS:                                   # the screws on its sides and the lug on its right, which only the high-detail rack has: as measured there 12/09/2026
+            out['x-'], out['x+'] = 0.0025, 0.0030
+            extras.append({'side': 'x+', 'lo': np.array([hi[0], lo[1] + 0.022, lo[2] + 0.022]), 'hi': np.array([hi[0] + 0.012, lo[1] + 0.038, lo[2] + 0.038]),
+                           'material': 'Tap-off powder-coated steel', 'group': 'frame'})
         grip = tri_sel((lo[0], lo[1] - 0.06, lo[2]), (hi[0], lo[1] + 0.001, hi[2]), mats=['Cord grip'])
         if not grip.any():
             refuse(f'the tap-off box at x {r5(xc)}, z {r5(zc)} has no cord grip under it')
@@ -1422,7 +1450,7 @@ COVER = {}
 def measure_cover():
     """The closed side's cover: the outer face of its skin, the stiffeners and shoulders that stand on it, the fasteners."""
     for sgn in (-1.0, 1.0):
-        sel = tri_sel(mats=['Hero bead blasted titanium']) & ((RLO[:, 0] * sgn) > 0.30) & (RHI[:, 1] - RLO[:, 1] > 0.0)
+        sel = tri_sel(mats=['Hero bead blasted titanium']) & ((RLO[:, 0] * sgn) > 0.29) & (RHI[:, 1] - RLO[:, 1] > 0.0)
         isl = [q for q in islands(sel) if q[1][1] - q[0][1] > 1.2]
         if not isl:
             continue
@@ -1431,8 +1459,8 @@ def measure_cover():
             continue
         xf = float(skin[1][0] if sgn > 0 else skin[0][0])
         ribs = [(float(q[0][2]), float(q[1][2]), float(q[0][1]), float(q[1][1]), float(abs(q[0][0] if sgn < 0 else q[1][0]) - abs(xf))) for q in isl if q is not skin]
-        sh = islands(tri_sel(mats=['Hero graphite ceramic']) & ((RLO[:, 0] * sgn) > 0.30))
-        fa = islands(tri_sel(mats=['Hero polished edge']) & ((RLO[:, 0] * sgn) > 0.30))
+        sh = islands(tri_sel(mats=['Hero graphite ceramic']) & ((RLO[:, 0] * sgn) > 0.29))
+        fa = islands(tri_sel(mats=['Hero polished edge']) & ((RLO[:, 0] * sgn) > 0.29))
         COVER.update({'sgn': sgn, 'x_face': xf, 'y': (float(skin[0][1]), float(skin[1][1])), 'z': (float(skin[0][2]), float(skin[1][2])),
                       'ribs': sorted(ribs), 'shoulders': sorted((float(q[0][2]), float(q[1][2])) for q in sh),
                       'fasteners': [(float(q[0][2] + q[1][2]) / 2, float(q[0][1] + q[1][1]) / 2, float(q[1][2] - q[0][2]) / 2, float(max(abs(q[0][0]), abs(q[1][0])) - abs(xf))) for q in fa],
@@ -1910,7 +1938,7 @@ def kit_record():
             pieces[name]['checks'] = CHECKS['pieces'][name]
     used = sorted({m for f in FILES for m in KGEO[f]}, key=list(MATERIALS).index)
     return {
-        'variant': VARIANT, 'checked_against': ACCEL, 'written': '12/09/2026', 'script': 'Tools/blender_hd/rack_parts_kit_hd.py',
+        'variant': VARIANT, 'checked_against': ACCEL, 'written': '12/25/2026' if 'site' in OPTS else '12/09/2026', 'script': 'tools/blender/rack-parts-kit.py' if 'site' in OPTS else 'Tools/blender_hd/rack_parts_kit_hd.py',
         'frame': 'metres, the site frame (x right, y up, z toward the viewer of the rack\'s front); the GLBs are +Y up and hold these numbers: place each at the rack\'s root, no offset',
         'source': SOURCE, 'take_apart_moves_m': {f: list(MOVES.get(f, (0, 0, 0))) for f in FILES},
         'files': {GLB[f].name: {'take_apart_group': f, 'triangles': STATS[f]['triangles'], 'triangles_per_material': STATS[f]['per_material'],
