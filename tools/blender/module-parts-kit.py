@@ -231,8 +231,10 @@ latch = mat('MPO latch spring', (.62, .63, .64), 1, .3, 'Brushed')
 ferrule = mat('MT ferrule', (.07, .07, .075), 0, .34, 'Grain')
 pinSteel = mat('MPO guide pin', (.7, .71, .72), 1, .18, None)
 glassDark = mat('MPO fiber end dark', (.02, .02, .025), 0, .08, None)
-glassTx = mat('MPO fiber end transmit', (.9, .25, .55), 0, .2, None, (1, .2, .55))
-glassRx = mat('MPO fiber end receive', (.2, .8, .9), 0, .2, None, (.15, .8, 1))
+# The website's colours: light out is cyan, light in is pink, as its fibers and flows are (12/25/2026; they were the
+# other way round). The Unreal build's own copy of this script keeps its own.
+glassTx = mat('MPO fiber end transmit', (.2, .8, .9), 0, .2, None, (.15, .8, 1))
+glassRx = mat('MPO fiber end receive', (.9, .25, .55), 0, .2, None, (1, .2, .55))
 bootMat = mat('MPO ribbon boot', (.012, .012, .014), 0, .78, 'Grain')
 bezelMat = mat('MPO bezel', (.03, .032, .036), 0, .5, 'Grain')
 keyMat = mat('MPO port key', (.02, .42, .25), 0, .5, 'Grain')
