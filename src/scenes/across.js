@@ -680,6 +680,7 @@ export function build({ quality, model, state = {} }) {
     const ink = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(...p))),
       new THREE.LineBasicMaterial({ color: 0xffcf66, transparent: true, opacity: .72, depthTest: false, depthWrite: false }));
     ink.name = 'Regional fiber route annotation'; ink.renderOrder = 3; data.add(ink);
+    const routeDistance = p => Math.sqrt(pts.reduce((m, q) => Math.min(m, (p.x - q[0]) ** 2 + (p.y - q[1]) ** 2 + (p.z - q[2]) ** 2), Infinity));
     for (const dir of [1, -1]) {
       const pp = dir > 0 ? pts : [...pts].reverse().map(q => [q[0], q[1] + 1.5, q[2]]);
       // the fiber enters each in-line amplifier hut on its route (see above), so it passes through them on purpose
@@ -689,6 +690,9 @@ export function build({ quality, model, state = {} }) {
       const advance = f.update.bind(f), midpoint = new THREE.Vector3(...pointAt(pts, L / 2));
       f.update = (t, projection) => {
         f.size = projection ? Math.max(.65, Math.min(5, projection.position.distanceTo(midpoint) * projection.worldPerPixelAtUnit * 1.65)) : 1.4;
+        const near = projection ? routeDistance(projection.position) : Infinity;
+        f.mesh.material.depthTest = near < 320;
+        if (dir > 0) { ink.material.opacity = .72 * THREE.MathUtils.smoothstep(near, 260, 420); ink.visible = ink.material.opacity > .01; }
         advance(t, projection);
       };
       f.mesh.material.depthTest = false; f.mesh.renderOrder = 4;
