@@ -68,6 +68,8 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
   for(const [list,kind,what] of [[PKG.dies,'die','compute die'],[PKG.io,'iodie','I/O die (as reported)']])for(const D of list){pkgLog.note(i,kind,D.w,D.d,D.x,D.z);
    const die=new THREE.Mesh(new THREE.BoxGeometry(D.w,.015,D.d),[MAT.silicon,MAT.silicon,dieTop,MAT.silicon,MAT.silicon,MAT.silicon]);die.name=`Rubin GPU ${i+1} ${what}`;die.position.set(x+D.x,.21,z+D.z);scene.add(die);}
   for(const h of PKG.hbm)slab(N,'hbm',h.w,.015,h.d,MAT.hbm,x+h.x,.21,z+h.z);
+  // the one-piece lid the part ships under, resting on the metal ring
+  S.box(.81,.027,.95,MAT.nickel,x,.206,z);
   const inner=Math.abs(x)>1?-Math.sign(x):Math.sign(x);
   vrmRow(x-.36,z-.60,7,[3]);vrmRow(x-.36,z+.60,7,[inner>0?5:1]);});
  cp.forEach(([x,z],i)=>{
@@ -167,8 +169,7 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  // Picking a part that lies under the covers lifts them with the cooling; the busbar and the rear connectors lie under the
  // covers alone, so only those rise; the cooling's own parts seat everything (cooling-lift.js).
  const LISTS=RUBIN_TRAY.coolingLists,cooling=coolingLift(scene,{liftOnPick:LISTS.liftOnPick,seatOnPick:LISTS.seatOnPick,coversOnly:LISTS.coversOnly});
- // the GPU name etched on each package's front substrate margin, ahead of the interposer (package-marks.js); the ray starts
- // under the seated plate
+ // the GPU name on the front edge of each package's substrate (package-marks.js): the lid over it carries no lettering
  return {cooling,printSpots:[etch('GPU package marking','Rubin',RUBIN_TRAY.prints.gpuNameSize,RUBIN_TRAY.prints.gpuName),...chipNames()],scene,flows,dataFlows,heatFlows,hotspots,powerDraw,
   powerDrawBounds:{min:[-2.18,-1,-4.5],max:[2.18,1,4.5]},   // the glow stays between the side walls
   heatHotspots,dataHotspots,

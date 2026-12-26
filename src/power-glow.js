@@ -70,7 +70,7 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(local, 1.0);
 }`;
 const FRAG = `
-uniform float uTime, uPulse, uBoost, uNear;
+uniform float uTime, uPulse, uBoost, uNear, uRim, uRound;
 varying vec4 vClip;
 varying vec2 vP; varying vec4 vRect; varying vec3 vColor; varying float vPhase; varying float vFill;
 #ifdef GLOW_BOUNDS
@@ -83,12 +83,12 @@ float sdBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(ma
 void main() {
   if (vP.x < vClip.x || vP.y < vClip.y || vP.x > vClip.z || vP.y > vClip.w) discard;
   vec2 half_ = vRect.xy; float m = vRect.z;
-  float r = min(half_.x, half_.y) * 0.3;
+  float r = min(half_.x, half_.y) * uRound;
   float d = sdBox(vP, half_, r);
   // outside: a soft falloff that hugs the outline and is gone by the margin; inside (mostly under the part): a rim
   // just inside the edge over a faint fill, so a part seen from above still reads as lit at its edge
   float a = d > 0.0 ? exp(-2.6 * d / m) * (1.0 - smoothstep(0.7 * m, m, d))
-                    : mix(vFill, 1.0, exp(5.0 * d / max(1e-4, min(half_.x, half_.y))));
+                    : mix(vFill, 1.0, exp(uRim * d / max(1e-4, min(half_.x, half_.y))));
   float breath = 1.0 + uPulse * sin(uTime * 2.2 + vPhase);
   float k = a * vRect.w * breath * uBoost * uNear;
   #ifdef GLOW_BOUNDS
@@ -115,7 +115,7 @@ export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, re
   const mat = new THREE.ShaderMaterial({
     name: 'Power draw glow', vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false,
     blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
-    uniforms: { uTime: { value: 0 }, uPulse: { value: reduced ? 0 : POWER_GLOW.pulse }, uBoost: { value: 1 }, uNear: { value: 1 } },
+    uniforms: { uTime: { value: 0 }, uPulse: { value: reduced ? 0 : POWER_GLOW.pulse }, uBoost: { value: 1 }, uNear: { value: 1 }, uRim: { value: 5 }, uRound: { value: .3 } },   // uRim: how fast the light falls off inside the outline; uRound: its corners, as a share of the half size
   });
   if (bounds) {
     mat.defines = { ...mat.defines, GLOW_BOUNDS: 1 };

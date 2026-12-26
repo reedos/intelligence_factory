@@ -12,11 +12,11 @@ import { rolledSteel } from './rolled-steel.js';
 import { printDecals, textTexture } from './print-kit.js';
 import { nicLabel, labelLines, modulePorts } from './lid-labels.js';
 import { OSFP_U, QSFP_U, OSFP } from './osfp-size.js';
-import { etch, GPU_NAME } from './package-marks.js';
+import { etch, GPU_NAME, RING_INK } from './package-marks.js';
 import { DGX } from './dgx-h100-layout.js';
 import { tagHeat, balanceHeat, heatIntensity, PART_W } from '../heat.js';
 import { FABRICS } from '../model/engine.ts';
-import { trayPackage, packageLog } from './gpu-package.js';
+import { trayPackage, packageLog, PACKAGE_HEIGHTS, TRAY_PER_CM } from './gpu-package.js';
 import { coolingLift } from './cooling-lift.js';
 
 // Printed lid labels on the modules seated in the NIC cages: the scenario's NIC-side class (lid-labels.js).
@@ -57,6 +57,13 @@ export function dieTex() {
 function ihsLid(S, N, x, y, z, w, d, heavy, band = 0.035) {
   for (const s of [-1, 1]) { S.box(w, 0.022, band, MAT.nickel, x, y, z + s * (d / 2 - band / 2)); S.box(band, 0.022, d - 2 * band, MAT.nickel, x + s * (w / 2 - band / 2), y, z); }
   if (heavy) for (const sx of [-1, 1]) for (const sz of [-1, 1]) N.cyl(0.014, 0.01, MAT.black, x + sx * (w / 2 - 0.03), y + 0.014, z + sz * (d / 2 - 0.03), 8);
+}
+// The closed GPU package round its silicon (gpu-package.js; the drawn hardware's own is tools/patch-tray-packages.mjs): dark mold ground
+// flat with the dies and the stacks, and the wide matt metal ring on the substrate, a little below them.
+function packageRing(S, PKG, x, z, base, top) {
+  const { w, d, band, bandD } = PKG.ring, h = top - TRAY_PER_CM * PACKAGE_HEIGHTS.ringBelow - base, y = base + h / 2;
+  S.box(PKG.interposer.w, top - 0.002 - base, PKG.interposer.d, MAT.black, x, (base + top - 0.002) / 2, z);
+  for (const s of [-1, 1]) { S.box(w, h, bandD, MAT.nickel, x, y, z + s * (d - bandD) / 2); S.box(band, h, d - 2 * bandD, MAT.nickel, x + s * (w - band) / 2, y, z); }
 }
 // a ring of small decoupling capacitors around a package footprint
 function capField(N, x, z, y, r, n, size = 0.02) {
@@ -540,8 +547,8 @@ function buildHGX({ quality, model }) {
   // meshes, which the viewer lifts LIFT straight up to show the package under it (cooling-lift.js). Until then the site
   // drew that sink lifted on four guide posts all the time; the posts are gone, as in the Unreal build (seat_plates.py
   // seat_h100, 11/02/2026). Under every sink the package is one plane, SINK_TIM below the copper base: the dies, the HBM
-  // stacks, the stiffener ring and the regulator inductors at the base's edges all end there (the stacks, the ring and
-  // the inductors stood 0.005 to 0.011 into the base, and the dies 0.005 under it).
+  // stacks and the regulator inductors at the base's edges all end there (the stacks and the inductors stood 0.005 to 0.011 into
+  // the base, and the dies 0.005 under it); the package's metal ring ends a little lower, clear of the base.
   const LIFT = 1.0, SINK_TIM = 0.004, CL = new Builder(), CLN = new Builder(), coolingFlows = [];
   const coolMat = (base, name) => Object.assign(base.clone(), { name: `Cooling layer: ${name}` });
   const sinkMat = { copper: coolMat(MAT.copper, 'sink copper'), fins: coolMat(MAT.alu, 'sink fins'), shroud: coolMat(MAT.galv, 'sink shroud'), screw: coolMat(MAT.nickel, 'sink screw') };
@@ -559,7 +566,7 @@ function buildHGX({ quality, model }) {
     const top = fy + 0.12 - SINK_TIM;                    // the package's top plane, one interface layer under the sink base
     for (const D of PKG.dies) { pkgLog.note(i, 'die', D.w, D.d, D.x, D.z); const d = new THREE.Mesh(new THREE.BoxGeometry(D.w, 0.02, D.d), [MAT.silicon, MAT.silicon, dieM, MAT.silicon, MAT.silicon, MAT.silicon]); d.position.set(x + D.x, top - 0.01, z + D.z); scene.add(d); }
     for (const h of PKG.hbm) slab(h.spare ? 'spacer' : 'hbm', h.w, 0.021, h.d, h.spare ? MAT.silicon : MAT.hbm, x + h.x, top - 0.0105, z + h.z);
-    ihsLid(S, N, x, top - 0.011, z, PKG.frame.w - 0.01, PKG.frame.d - 0.01, false, 0.012);   // the stiffener ring, flush (no screw heads under a sink)
+    packageRing(S, PKG, x, z, fy + 0.089, top);
     if (heavy) { capField(N, x, z, fy + 0.04, 0.32, 10); connectorPins(N, x - 0.42, x + 0.42, fy + 0.065, z - 0.68, 14); }
     for (const s of [-1, 1]) for (let k = 0; k < 9; k++) { const vx = x + s * 0.4, vz = z - 0.56 + k * 0.14; S.box(0.07, 0.04, 0.07, MAT.inductor, vx, fy + 0.09, vz); inductorTop(N, vx, fy + 0.11, vz, 0.07); }
     // heat sink: copper base, 20 fins front to back, heat pipes up through the stack
@@ -720,7 +727,7 @@ function buildHGX({ quality, model }) {
   scene.userData.gpuPackageDrawn = pkgLog;
   scene.userData.computeGeneration = { id: 'h100', gpus: 8, cpus: 2, fans: 12, fanRotors: rotors.length, dimms: 32, drives: 8, psus: 6, dpuCount: 0, nicCount: 8, networkModules: 2, densiLinkCables: cbl.length, storageNicCount: 2, opticalPorts: 4, pcieSwitches: 3, midplane: true, trays: ['GPU tray (top)', 'motherboard tray', 'power supplies (bottom)'], representative: true };
   return {
-    printSpots: [etch('GPU package marking', GPU_NAME.h100, [.16, .036], gpus.map(([x, z]) => ({ from: [x, fy + .104, z + (PKG.interposer.d + PKG.substrate.d) / 4], dir: [0, -1, 0] })))],
+    printSpots: [etch('GPU package marking', GPU_NAME.h100, [.16, .036], gpus.map(([x, z]) => ({ from: [x, fy + .114, z + (PKG.ring.d - PKG.ring.bandD) / 2], dir: [0, -1, 0] })), { ink: RING_INK })],
     scene, flows, powerDraw: PD,
     // the glow stays inside the chassis: the supplies' reached past the rear and the side wall onto the floor, and the fans' stays
     // inside the fan modules' own walls (0.52 out from a module's middle): a hair past them it ruled a green line across the closed boxes
@@ -893,6 +900,7 @@ function buildNVL({ quality, model }) {
     // the HBM stacks end at the dies' height (0.122): a CoWoS package is ground co-planar, so one cold plate meets both
     // (they stood 0.010 higher until 12/03/2026, which no flat plate could sit on)
     for (const h of PKG.hbm) slab('hbm', h.w, 0.02, h.d, MAT.hbm, gx + h.x, floorY + 0.082, gz + h.z);
+    packageRing(S, PKG, gx, gz, floorY + 0.06, floorY + 0.092);
     if (heavy) capField(N, gx, gz, floorY + 0.03, PKG.substrate.w / 2 - 0.04, 8, 0.016);
     const skip = c2cSide(gx) > 0 ? 5 : 1;
     for (let k = 0; k < 7; k++) {
@@ -1491,7 +1499,7 @@ function buildNVL({ quality, model }) {
   const nvconnHot = { pos: [NVL_REAR.connectorX[3], 0.4, NVL_REAR.connectorZ], view: { pos: [3.4, 2.2, ZB - 2.6], target: [1.3, 0.2, ZB] } };
   return {
     // the GPU name etched on each package's front substrate margin, clear of its capacitor ring (package-marks.js)
-    printSpots: [etch('GPU package marking', GPU_NAME[model.accel.id], [.2, .055], gpus.map(([x, z]) => ({ from: [x - .15, floorY + .075, z + (PKG.interposer.d + PKG.substrate.d) / 4], dir: [0, -1, 0] }))),
+    printSpots: [etch('GPU package marking', GPU_NAME[model.accel.id], [.2, .055], gpus.map(([x, z]) => ({ from: [x - .15, floorY + .0895, z + (PKG.ring.d - PKG.ring.bandD) / 2], dir: [0, -1, 0] })), { ink: RING_INK }),
       // each E1.S sled's front carries its capacity: NVIDIA's DGX GB guide lists "4x 3.84TB E1.S NVMe per compute tray" for both
       // generations (Lenovo's reference BOM fits 3.84 TB as well; 7.68 TB is an option)
       { name: 'E1.S drive capacity', lines: [{ text: 'E1.S', size: .34, weight: 700 }, { text: '3.84 TB', size: .4, weight: 700 }],

@@ -359,11 +359,18 @@ export class Flow {
       const stretch = film ? filmStretch(film, radius, this.len / this.count)
         : style ? Math.max(1, Math.min(style.stretch, this.len / this.count / (radius * 3))) : 1;
       _o.position.copy(this.v);
+      let long = s * stretch;
       if (stretch > 1) {
         this.sampler.tangentAt(u, this.tangent, _ta, _tb);
+        if (this.warp && this.warpPulses) {                      // a streak lies along the route as it runs now, and is as long as that stretch of it is now
+          this.sampler.pointAt(u, _ta); _tb.copy(_ta).addScaledVector(this.tangent, long); _ta.addScaledVector(this.tangent, -long);
+          this.warp(_ta); this.warp(_tb); _tb.sub(_ta); const now = _tb.length() / 2;
+          if (now > s) this.tangent.copy(_tb).divideScalar(2 * now);
+          long = Math.max(s, Math.min(long, now));
+        }
         _o.quaternion.setFromUnitVectors(this.pulseAxis, this.tangent);
       } else _o.rotation.set(0, 0, 0);
-      _o.scale.set(s, s, s * stretch); _o.updateMatrix();
+      _o.scale.set(s, s, long); _o.updateMatrix();
       this.mesh.setMatrixAt(i, _o.matrix);
     }
     this.mesh.instanceMatrix.clearUpdateRanges();

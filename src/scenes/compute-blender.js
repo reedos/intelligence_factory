@@ -12,7 +12,8 @@ import { surfaceHit, realizeSpots } from './print-kit.js';
 import * as THREE from 'three';
 import { canvasTex } from '../kit.js';
 import { finishKit } from './kit-finish.js';
-import { dropCurve, rideFlows, xrayFlows } from './closed-flows.js';
+import { xrayFlows } from './closed-flows.js';
+import { MOLD_CLOSED, SILICON_CLOSED, mirrorSkin, mirrorState, polishPackages } from './package-closed.js';
 
 const cache = new Map(), pending = new Map();
 const physical = o => o.isMesh && !o.isReflector && !o.userData.computeDynamic && !o.userData.nativeOverlay && !o.userData.printed   // nativeOverlay: kept native, never baked (rack-mgmt.js)
@@ -20,7 +21,7 @@ const physical = o => o.isMesh && !o.isReflector && !o.userData.computeDynamic &
 const variant = (_kind, model) => model.accel.id;
 const assetKey = (kind, model) => `compute-${kind}-${variant(kind, model)}`;
 
-const VERSION = { 'compute-tray-rubin': 'd1b', 'compute-rack-rubin': 'd1' };   // a file that changed since the rest
+const VERSION = { 'compute-chip-gb200': 'd2', 'compute-chip-gb300': 'd2', 'compute-chip-rubin': 'd2', 'compute-chip-h100': 'd2', 'compute-tray-rubin': 'd2', 'compute-tray-gb200': 'd2', 'compute-tray-gb300': 'd2', 'compute-tray-h100': 'd2', 'compute-rack-rubin': 'd1' };   // a file that changed since the rest
 async function load(key) {
   if (cache.has(key)) return;
   if (!pending.has(key)) pending.set(key, gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${key}.glb?v=${VERSION[key] || 'cu1225'}`)
@@ -220,7 +221,9 @@ function build(kind, native, options) {
     }
   });
   dress(hardware);
-  finishDies(hardware); finishSubstrates(hardware); finishKit(hardware); if (kind === 'chip') finishSpacer(hardware);
+  // (the packages a tray carries are closed, and polished once the level has its surroundings: package-closed.js polishPackages)
+  if (kind === 'chip') { finishDies(hardware); finishSpacer(hardware); }
+  finishSubstrates(hardware); finishKit(hardware);
   for (const o of obsolete) { o.removeFromParent(); o.geometry.dispose(); }
   // The tray's cooling layer is authored as one node of its own (build-compute.py IFX_COOLING_LAYER): the level's lift
   // control (cooling-lift.js) moves that node in place of the native group it stood in for. The file is in metres.
@@ -260,11 +263,12 @@ function build(kind, native, options) {
     seated.name = 'Blender complete tray hardware, pulled (the tray level\'s own)';
     seated.traverse(o => { delete o.userData.ifxCompute; });   // the tray file's generation stamp names the tray; this hardware is the rack's
     dress(seated);
-    finishDies(seated); finishSubstrates(seated); finishKit(seated);
+    finishSubstrates(seated); finishKit(seated);
     seated.scale.setScalar(10); seated.position.set(0, 0, 0); seated.updateMatrixWorld(true);
     applyPcb(seated, accel, { lod: 'rack', named: PCB_MATERIAL });
     seated.scale.setScalar(1); seated.position.set(frame.x, frame.floor, frame.z);
     hardware.add(seated);   // the rack hardware is at scale 1 (metres), the file's own unit
+    built.dressReflections = envFor => polishPackages(seated, envFor('mirror'), { radius: .26 });
     const tones = built.scene.userData.pulledTones, toned = new Set();   // Vera Rubin's white parts and side walls under the rack's lamps (rack.js)
     if (tones) hardware.traverse(o => { const m = o.isMesh && !Array.isArray(o.material) && !toned.has(o.material) && tones[o.material.name] ? o.material : null; if (m) { toned.add(m); const { tone = 1, metal, rough } = tones[m.name]; m.color.multiplyScalar(tone); m.metalness = metal ?? m.metalness; m.roughness = rough ?? m.roughness; } });
     const shadow = contactShadow(options.model);
@@ -296,13 +300,13 @@ function build(kind, native, options) {
   const update = built.update;
   built.update = (t, dt) => {
     const result = update?.(t, dt);
-    showCovers(); quietDies();
+    showCovers(); quietDies(); built.packageFinish?.(options.state.mode);
     for (const [target, source] of pulses) if (source.emissive) {
       target.emissive.copy(source.emissive); target.emissiveIntensity = source.emissiveIntensity;
     }
     return result;
   };
-  if (kind === 'chip' && built.scene.userData.packageStack) packageStack(built, hardware, covers);
+  if (kind === 'chip' && built.scene.userData.packageStack) packageStack(built, hardware, covers, options);
   if (coverLayer) underCovers(built, options);
   built.scene.userData.blenderCompute = { asset: `${key}.glb`, completeStaticHardware: true, replacedNativeMeshes: obsolete.length,
     representative: true, runtimeExceptions: ['flow and heat overlays', 'token sprites and cache effects', 'status light effects', 'lights', 'camera', 'hotspots', 'Blender rotor and solder instancing', 'native overlays (rack management leads)', 'printed labels'] };
@@ -333,14 +337,50 @@ function underCovers(built, options) {
 // is divided between them, and closing lowers each layer by its own drop until the stack sits as built. Flows, schematic
 // overlays, token effects, pins and part views ride their layers too, so the level opens closed and picking a part
 // keeps the package closed or open as the reader left it (openOnPick: false; V and Open/Close package toggle it).
-function packageStack(built, hardware, covers) {
-  const stack = built.scene.userData.packageStack, scene = built.scene;
+//
+// Closed, it is the part as it ships (12/26/2026, close-up findings L5.1, L5.5, L5.6; package-closed.js has the finish). On the way
+// down the memory stacks sink from the tall cut-open form into the dies' plane, mold and underfill rise round them, and the
+// tops take one mirror finish; on Vera Rubin the lid comes down over the lot. All of it follows one number, `amount`, so the
+// move reverses from wherever it is. The one part that moves on its own is that lid: a part under it, picked while the package is closed,
+// raises the lid alone (`lift`), and it comes back when the part is dropped.
+const PIECES = [[/^HBM |^Blank silicon spacer/, 'stack'], [/^Thermal interface sheet, memory/, 'stackTop'], [/^Package (mold|underfill)|^Board underfill/, 'filler'], [/^(Heat spreader lid|Lid corner mark)/, 'lid']];
+const MIRRORED = [[/^GPU die silicon backside|^HBM molded top|^Blank silicon spacer/, SILICON_CLOSED], [/^Package mold|^HBM epoxy mold/, MOLD_CLOSED]];
+const UNDER_LID = new Set(['interposer', 'dies', 'hbm', 'hbi', 'nvphy', 'junction', 'flux']);
+const step = THREE.MathUtils.smoothstep;
+// small round lights lying on a surface, one at each point's x and z
+function landing(points) {
+  const map = canvasTex(64, 64, (g, w, h) => {
+    const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    r.addColorStop(0, 'rgba(255,255,255,.7)'); r.addColorStop(.12, 'rgba(214,236,255,.36)'); r.addColorStop(.4, 'rgba(170,212,255,.12)'); r.addColorStop(1, 'rgba(150,200,255,0)');
+    g.fillStyle = r; g.fillRect(0, 0, w, h);
+  });
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(.32, .32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }), Math.max(1, points.length));
+  points.forEach((p, i) => mesh.setMatrixAt(i, new THREE.Matrix4().setPosition(p.x, 0, p.z)));
+  mesh.name = 'Current arriving at the closed package (schematic)'; mesh.count = points.length; mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 3; mesh.raycast = () => {};
+  Object.assign(mesh.userData, { runtimeOverlay: true, flowAuditIgnore: 'schematic overlay', shut: 0 });
+  return mesh;
+}
+function packageStack(built, hardware, covers, options) {
+  const stack = built.scene.userData.packageStack, C = built.scene.userData.packageClosed, scene = built.scene, pose = scene.userData.packagePose = { shut: 0 };
   const layerAt = y => { let k = -1; for (let i = 0; i < stack.length; i++) if (y >= stack[i].cut) k = i; return k; };
   const movers = [], v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   scene.updateMatrixWorld(true);
-  const ride = (object, layer) => { if (layer >= 0) movers.push({ object, layer, y: object.position.y, k: 1 / (object.parent.getWorldScale(v).y || 1) }); };
+  const pieceOf = object => (Array.isArray(object.material) ? null : PIECES.find(([name]) => name.test(object.material?.name || ''))?.[1]) ?? null;
+  const mirror = mirrorState(), lids = [], ground = new THREE.Box3();
+  const ride = (object, layer) => {
+    const piece = pieceOf(object);
+    if (layer < 0 && piece !== 'filler') return;
+    const m = { object, layer, piece, y: object.position.y, tall: object.scale.y, k: 1 / (object.parent.getWorldScale(v).y || 1) };
+    if (piece === 'filler') m.base = ground.setFromObject(object).min.y;
+    if (piece === 'lid') { lids.push(object); object.material.transparent = true; object.renderOrder = -2; }   // drawn before every other see-through thing, so the flows over it stay on top
+    movers.push(m);
+  };
   const meshes = [];
   hardware.traverse(o => { if (o.isMesh && o.geometry?.attributes.position) meshes.push(o); });
+  for (const o of meshes) for (const m of Array.isArray(o.material) ? o.material : [o.material]) { const look = MIRRORED.find(([name]) => name.test(m.name))?.[1]; if (look) mirrorSkin(m, mirror, look); }
+  // the ground field: the rectangle round every die and stack
+  const polished = new THREE.Box3(); for (const o of meshes) if (/^GPU die silicon backside|^HBM molded top/.test(o.material?.name || '')) polished.expandByObject(o);
+  if (!polished.isEmpty()) mirror.field.value.set(polished.max.x + .02, polished.max.z + .02);
   let divided = 0;
   for (const mesh of meshes) {
     const g = mesh.geometry, pos = g.attributes.position;
@@ -376,35 +416,104 @@ function packageStack(built, hardware, covers) {
   // spreader's outline on the spreader), and the flow routes follow every layer they cross (closed-flows.js).
   const open = new THREE.Group(); open.name = 'Package open view (flows, overlays, captions)';
   const rides = stack.map(s => { const g = new THREE.Group(); g.name = `Package overlays on the ${s.id}`; open.add(g); return g; });
-  const dieLayer = stack.findIndex(s => s.id === 'dies');
+  const dieLayer = stack.findIndex(s => s.id === 'dies'), lidLayer = stack.findIndex(s => s.id === 'lid');
+  const tokens = new THREE.Group(); tokens.name = 'Package overlays: tokens'; rides[dieLayer].add(tokens);   // they leave by the surface that shows: the dies', or the lid's over them
   const flowsOf = [...(built.flows || []), ...(built.dataFlows || []), ...(built.heatFlows || [])], flowGroups = new Set(flowsOf.map(f => f.group));
-  const box = new THREE.Box3();
+  const box = new THREE.Box3(), standing = [];                   // standing: overlays drawn on the tall stacks, which come down with them
   for (const child of [...scene.children]) {
     if (child === hardware || child.isLight || child.isCamera) continue;
     if (child.userData.computeDynamic === 'bga' || child.userData.computeDynamic === 'c4' || child.userData.printed) { ride(child, layerAt(box.setFromObject(child).getCenter(v).y)); continue; }
     if (flowGroups.has(child)) { open.add(child); continue; }
+    if (/^HBM waterfall/.test(child.name)) standing.push({ object: child, base: C.dieTop, least: .4 });
+    else if (/^HBM fill|^Unpopulated HBM site/.test(child.name)) standing.push({ object: child, base: C.stackBase, least: C.stack / C.stackOpen, y: child.position.y });
     // An overlay rides the layer it stands on. What has no place yet (token sprites and the cache fill are placed every
     // frame, from the die up) rides the dies; a bare node (a light's target) stays put.
     const placed = !box.setFromObject(child).isEmpty() && !child.isSprite && !/^Token /.test(child.name) && box.getCenter(v).y >= stack[0].cut;
     const layer = child.type === 'Object3D' ? -1 : placed ? layerAt(v.y) : dieLayer;
-    (layer >= 0 ? rides[layer] : open).add(child);
+    (child.isSprite || /^Token stream/.test(child.name) ? tokens : layer >= 0 ? rides[layer] : open).add(child);
   }
   scene.add(open);
-  // a gap between two layers closes to nothing: below it the lower layer's drop, above it the upper layer's
-  const drop = dropCurve(stack.flatMap((s, k) => [[s.seat, k ? stack[k - 1].drop : 0], [s.under, s.drop]]));
-  const rideRoutes = rideFlows(flowsOf, drop);
+
+  // ---------- the pose: `amount` 1 open, 0 closed; `lift` the closed lid raised for a part under it ----------
+  let amount = 1, target = 1, from = 1, time = 1, lift = 0, liftTo = 0, liftFrom = 0, liftTime = 1;
+  const least = C.stack / C.stackOpen, stackAt = q => least + (1 - least) * step(q, .08, .92);   // the stacks' height, as a share of the tall form
+  const sunk = q => (1 - stackAt(q)) * C.stackOpen;              // how far their tops have come down
+  const lidShut = q => (1 - q) * (1 - lift);
+  const dropAt = (layer, q) => stack[layer].drop * (layer === lidLayer ? lidShut(q) : 1 - q);
+  const metal = () => (lids.length ? 1 - step(1 - lidShut(amount), .3, .75) : 0);              // the solid lid fades once it is clear of the package
+  const lidTop = () => C.lidTop - dropAt(lidLayer, amount), raise = lids.length ? C.lidTop - stack[lidLayer].drop - (C.dieTop - stack[dieLayer].drop) : 0;
+  // How far a point of a route at height y comes down: what the hardware at its height does, and across a gap between two
+  // layers evenly from the lower one's drop to the upper one's (closed-flows.js dropCurve, with knots that move).
+  const knotY = stack.flatMap(s => [s.seat, s.under]), knotD = new Float64Array(knotY.length);
+  const down = y => {
+    if (y <= knotY[0]) return knotD[0];
+    for (let i = 1; i < knotY.length; i++) if (y <= knotY[i]) return knotY[i] > knotY[i - 1] ? knotD[i - 1] + (knotD[i] - knotD[i - 1]) * (y - knotY[i - 1]) / (knotY[i] - knotY[i - 1]) : knotD[i];
+    return knotD[knotD.length - 1];
+  };
+  const warp = p => { p.y -= down(p.y); };
+  // Current ends in the dies. Closed, each column comes up to the surface that shows (the polished silicon, or the lid over it) and
+  // lights a small spot there, and draws in to a short tail under it, so it reads as arriving under that surface and not as hanging over it.
+  const columns = new Set(built.flows || []), foot = knotY[2 * dieLayer], head = C.dieTop - .04;
+  const tail = .3 / (C.dieTop - stack[dieLayer].drop - Math.min(...[...columns].map(f => f.path.getPoint(0).y)));
+  const surface = () => C.dieTop - dropAt(dieLayer, amount) + raise * lidShut(amount);
+  const warpColumn = p => {
+    const y = p.y, shut = 1 - amount; p.y -= down(y);
+    if (y > foot) p.y += (.05 + raise * lidShut(amount)) * shut * Math.min(1, (y - foot) / (head - foot));
+    const under = surface() - p.y; if (under > 0) p.y += under * (1 - tail) * shut;
+  };
+  for (const f of flowsOf) f.warpPulses = true;                 // where a gap has closed, so has the streak that crossed it
+  const spots = landing([...columns].map(f => f.path.getPoint(1)));
+  scene.add(spots);
   let seeThrough = null;                                         // made once the route ribbons exist (stage.js adds them after the build)
-  let amount = 1, target = 1, from = 1, time = 1;
+  // the translucent spreader of the Heat layer gives way to the real lid while that is on, and is out of the way when a part is looked at
+  const veiled = [];                                             // [material, its opacity, gives way to the real lid, goes with the lifted lid]
+  if (lids.length) for (const o of covers) o.traverse(q => {
+    const m = q.material, glow = /^Heat through/.test(q.name); if (!m || lids.includes(q) || veiled.some(v => v[0] === m)) return;
+    m.transparent = true; veiled.push([m, m.opacity, !glow, !/^Thermal interface/.test(m.name)]);
+  });
+  // The power layer's halos lie round each die and stack at its foot; closed, mold stands there, so they come up to the polished
+  // surface and draw in to a thin line of light round each outline.
+  let halo = null;
+  const layHalos = () => {
+    const g = built.powerGlow; if (!g) return;
+    const { aRect, aFill } = g.mesh.geometry.attributes;
+    halo ??= { rect: aRect.array.slice(), fill: aFill.array.slice(), y: g.mesh.position.y };
+    const shut = pose.shut; if (halo.shut === shut) return; halo.shut = shut;
+    g.mesh.position.y = halo.y + shut * .083;
+    for (let i = 0; i < aFill.count; i++) { aRect.array[i * 4 + 2] = halo.rect[i * 4 + 2] * (1 - .9 * shut); aRect.array[i * 4 + 3] = halo.rect[i * 4 + 3] * (1 - .75 * shut); aFill.array[i] = halo.fill[i] * (1 - shut); }
+    g.mesh.material.uniforms.uRim.value = 5 + 45 * shut * shut; g.mesh.material.uniforms.uRound.value = .3 - .28 * shut;
+    aRect.needsUpdate = aFill.needsUpdate = true;
+  };
+  let posed = '';
   const apply = () => {
-    const shut = 1 - amount;
-    for (const m of movers) m.object.position.y = m.y - stack[m.layer].drop * shut * m.k;
-    rides.forEach((g, k) => { g.position.y = -stack[k].drop * shut; });
-    rideRoutes(shut);
+    const shut = pose.shut = 1 - amount, tall = stackAt(amount), low = sunk(amount), fill = 1 - step(amount, 0, .3), solid = metal();
+    for (const m of movers) {
+      const { object, k } = m, drop = m.layer < 0 ? 0 : dropAt(m.layer, amount) * k;
+      if (m.piece === 'stack') { const foot = C.stackBase * k; object.position.y = foot + (m.y - foot) * tall - drop; object.scale.y = m.tall * tall; }
+      else if (m.piece === 'stackTop') object.position.y = m.y - low * k - drop;
+      else if (m.piece === 'filler') { const foot = m.base * k, up = Math.max(fill, .001); object.visible = fill > 0; object.position.y = foot + (m.y - foot) * up - drop; object.scale.y = m.tall * up; }
+      else object.position.y = m.y - drop;
+    }
+    for (const o of lids) { o.visible = solid > .004; o.material.opacity = solid; o.material.depthWrite = solid > .5; o.castShadow = !!options.quality.shadows && solid > .5; }
+    for (const [m, opacity, under, off] of veiled) m.opacity = opacity * (under ? 1 - solid : 1) * (off ? 1 - lift * shut : 1);
+    rides.forEach((g, k) => { g.position.y = -dropAt(k, amount); });
+    tokens.position.y = raise * lidShut(amount);
+    for (const { object, base, least: low_, y = 0 } of standing) { const h = low_ + (1 - low_) * (tall - least) / (1 - least); object.scale.y = h; object.position.y = base + (y - base) * h; }
+    mirror.shut.value = 1 - step(amount, .04, .6);
+    stack.forEach((s, i) => { knotD[i * 2] = i ? dropAt(i - 1, amount) + (i === lidLayer ? low : 0) : 0; knotD[i * 2 + 1] = dropAt(i, amount); });
+    const at = `${amount}|${lift}`;
+    if (at !== posed) { posed = at; for (const f of flowsOf) { f.warp = shut > 0 ? (columns.has(f) ? warpColumn : warp) : null; f.rewarp(); } }
+    spots.position.y = surface() + .006; spots.userData.shut = shut;
+    layHalos();
     seeThrough?.(shut);
   };
+  // the finish that depends on the layer: under the data and the heat the silicon stays dark ground for what is drawn on it
+  built.packageFinish = mode => { mirror.gain.value = mode === 'power' ? 1 : .3; mirror.glow.value = mode === 'heat' ? 1 : .2; spots.visible = mode === 'power' && spots.userData.shut > .5; spots.material.opacity = 2 * spots.userData.shut - 1; };
+  built.dressReflections = envFor => { mirror.map.value = envFor('mirror'); built.scene.userData.dressLid?.(envFor); };
+
   // Pins and part views ride their layers (as the Unreal build's PinOff and PinGoal do): picking a part leaves the
   // package as the reader set it (openOnPick: false) and frames the part where it sits. Tokens ride the dies, as their
-  // sprites and anchor do.
+  // sprites and anchor do. A pin whose part is under the lid stands on the lid until that is up.
   const shiftPt = (p, dy) => (p ? [p[0], p[1] - dy, p[2]] : p);
   const shiftView = (v, dy) => (!v || !dy ? v : {
     ...v,
@@ -419,24 +528,29 @@ function packageStack(built, hardware, covers) {
       if (!h || ridden.has(h)) continue;
       ridden.add(h);
       const layer = id === 'tokens' ? dieLayer : layerAt(h.pos[1]);
-      const layerDrop = layer >= 0 ? stack[layer].drop : 0;
-      if (!layerDrop) continue;
-      const basePos = [...h.pos];
+      if (!(layer >= 0 && stack[layer].drop)) continue;
+      const dropFor = q => (layer === lidLayer ? stack[layer].drop * (1 - q) : dropAt(layer, q)) + (id === 'hbm' ? sunk(q) : 0);
+      const basePos = [...h.pos], hidden = UNDER_LID.has(id);
       const viewDesc = Object.getOwnPropertyDescriptor(h, 'view');
       const readView = viewDesc?.get ? () => viewDesc.get.call(h) : () => viewDesc?.value;
       Object.defineProperty(h, 'pos', {
         configurable: true, enumerable: true,
-        get() { const dy = layerDrop * (1 - amount); return dy ? [basePos[0], basePos[1] - dy, basePos[2]] : basePos; },
+        get() {
+          let y = basePos[1] - dropFor(amount);
+          if (id === 'tokens') y += raise * lidShut(amount);
+          else if (hidden && lids.length) y += metal() * Math.max(0, lidTop() + .04 - y);
+          return y === basePos[1] ? basePos : [basePos[0], y, basePos[2]];
+        },
       });
       if (viewDesc) Object.defineProperty(h, 'view', {
         configurable: true, enumerable: true,
-        get() { return shiftView(readView(), layerDrop * (1 - target)); },
+        get() { return shiftView(readView(), dropFor(target)); },
       });
     }
   }
   built.presentation = {
     startClosed: true, toggle: true, label: 'package', hidePins: false, openOnPick: false, ridePins: true,
-    get explode() { return target; }, get amount() { return amount; },
+    get explode() { return target; }, get amount() { return amount; }, get lidLift() { return lift; },
     setExplode(value, { immediate = false } = {}) {
       if (!Number.isFinite(value)) return;
       target = Math.max(0, Math.min(1, value)); from = amount; time = 0;
@@ -446,17 +560,21 @@ function packageStack(built, hardware, covers) {
     assembledCamera: { pos: [8.6, 5.4, 10.4], target: [0, 0.5, 0] },
   };
   built.powerDrawParent = rides[dieLayer];                       // the power layer's glow lies on the dies and closes with them
-  const update = built.update;
+  const eased = q => q * q * (3 - 2 * q), update = built.update;
   built.update = (t, dt) => {
-    const result = update?.(t, dt);
-    if (!seeThrough && built.flowRibbons) { seeThrough = xrayFlows(built, { floor: new THREE.Box3().setFromObject(hardware).min.y }); seeThrough(1 - amount); }
+    const result = update?.(t, dt), tick = Math.max(0, dt || 1 / 60) / 1.2;
+    if (!seeThrough && built.flowRibbons) { seeThrough = xrayFlows(built, { layers: { flows: .1 }, floor: new THREE.Box3().setFromObject(hardware).min.y }); seeThrough(1 - amount); }
     seeThrough?.sync();
-    if (amount === target) return result;
-    time = Math.min(1, time + Math.max(0, dt || 1 / 60) / 1.2);
-    amount = time === 1 ? target : from + (target - from) * time * time * (3 - 2 * time);
+    layHalos();
+    const want = lids.length && UNDER_LID.has(options.state.selected) ? 1 : 0;
+    if (want !== liftTo) { liftTo = want; liftFrom = lift; liftTime = options.quality.reduced ? 1 : 0; if (liftTime) { lift = want; apply(); return true; } }
+    if (amount === target && lift === liftTo) return result;
+    if (lift !== liftTo) { liftTime = Math.min(1, liftTime + tick); lift = liftTime === 1 ? liftTo : liftFrom + (liftTo - liftFrom) * eased(liftTime); }
+    if (amount !== target) { time = Math.min(1, time + tick); amount = time === 1 ? target : from + (target - from) * eased(time); }
     apply();
     return true;
   };
+  apply();
   scene.userData.packageStackBuilt = { layers: stack.map(s => s.id), movers: movers.length, divided };
 }
 export const rackBuilder = { preload: ({ model }) => preloadCompute('rack', model), build: options => build('rack', rack, options) };

@@ -9,7 +9,7 @@ import { gltfLoader } from './gltf-loader.js';
 import { compute, DEFAULT_SCENARIO } from '../model/engine';
 import { cameraPresetFor } from '../app/camera-presets.js';
 import { auditFlows } from '../../tools/flow-audit.mjs';
-import { GPU_PACKAGE } from './gpu-package.js';
+import { GPU_PACKAGE, PACKAGE_HEIGHTS } from './gpu-package.js';
 
 const kinds=['rack','tray','chip'], ids=['gb200','gb300','rubin','h100'];
 const assets=new Map<string,any>(); let native:any[],wrappers:any[];
@@ -307,22 +307,39 @@ describe('generation-specific compute hardware',()=>{
     b.scene.traverse((o:any)=>{if(!o.isMesh||o.isSprite)return;let shown=true,hw=false;for(let q=o;q;q=q.parent){if(!q.visible)shown=false;if(q===hardware||q.userData?.computeDynamic)hw=true;}
      if(!shown||!hw)return;box.setFromObject(o);const mats=Array.isArray(o.material)?o.material:[o.material];if(mats.some((m:any)=>m.userData?.ifxCoverSurface==='ihs'))return;all=Math.max(all,box.max.y);});
     return all;};
-   const open=tops();const rest=new Map<any,number>();b.scene.traverse((o:any)=>rest.set(o,o.position.y));
+   const open=tops();const rest=new Map<any,number[]>();b.scene.traverse((o:any)=>{if(!o.isSprite)rest.set(o,[o.position.y,o.scale.y]);});   // (token sprites move with the clock)
    const openPins={balls:b.hotspots.balls.pos[1],cpo:b.dataHotspots.cpo.pos[1],interposer:b.hotspots.interposer.pos[1],dies:b.hotspots.dies.pos[1],hbm:b.hotspots.hbm.pos[1],tokens:b.hotspots.tokens.pos[1],tim:b.heatHotspots.tim.pos[1]};
    const openViews={dies:b.hotspots.dies.view.target[1],tokens:b.hotspots.tokens.view.focus[1],tim:b.heatHotspots.tim.view.target[1]};
    opts.state.tokenMath=true;const openMathFocus=b.hotspots.tokens.view.focus[1];opts.state.tokenMath=false;
    P.setExplode(0,{immediate:true});
    expect(P.hidePins).toBe(false);
-   const [sub,,inter,dies,lid]=S,closed=tops();
-   // apart, the dies and stacks end about 3.4 cm up; closed, the package (board, balls, substrate, bumps, interposer, dies) is under 1 cm
-   expect(open).toBeGreaterThan(3);expect(closed).toBeCloseTo(open-dies.drop,2);expect(closed).toBeLessThan(1);
-   // pins and part views ride their layers down while closed; tokens (and Show the math) ride the dies, never the lid
+   const [sub,,inter,dies,lid]=S,closed=tops(),C=b.scene.userData.packageClosed;
+   // apart, the dies and stacks end about 3.4 cm up; closed, the package (board, balls, substrate, bumps, interposer, dies) is under 1 cm.
+   // It is ground flat (12/26/2026): the tall cut-open stacks come down to the dies' own height, and Vera Rubin's wears its lid on top.
+   const flat=C.dieTop-dies.drop;expect(C.solidLid).toBe(id==='rubin');expect(C.grow).toBeCloseTo(PACKAGE_HEIGHTS.stackOpen-PACKAGE_HEIGHTS.stack,9);
+   expect(open).toBeGreaterThan(3);expect(closed).toBeLessThan(1);expect(open-dies.drop-C.grow).toBeCloseTo(flat,2);
+   expect(closed).toBeCloseTo(C.solidLid?C.lidTop-lid.drop:flat,2);
+   const topOf=(name:RegExp)=>{const all=new THREE.Box3();meshes(hardware).filter(o=>name.test(o.material.name)&&o.visible).forEach(o=>all.expandByObject(o));return all.max.y;};
+   for(const part of [/^GPU die silicon backside/,/^HBM molded top/])expect(topOf(part)).toBeCloseTo(flat,2);
+   // the mold ends a hairline under the silicon, the ring a little lower, and the lid lies on both without a gap
+   const mold=topOf(/^Package mold/),ring=topOf(/^Nickel plated steel stiffener/);
+   expect(mold).toBeLessThan(topOf(/^GPU die silicon backside/));expect(mold).toBeGreaterThan(flat-.01);expect(ring).toBeLessThan(flat);expect(flat-ring).toBeCloseTo(PACKAGE_HEIGHTS.ringBelow,1);
+   // Vera Rubin: a part under the lid raises the lid alone, and it comes back when the part is dropped
+   if(C.solidLid){
+    const dieY=b.hotspots.dies.pos[1];opts.state.selected='dies';for(let k=0;k<100;k++)b.update(k/60,1/60);
+    expect(P.lidLift).toBe(1);expect(P.amount).toBe(0);expect(topOf(/^GPU die silicon backside/)).toBeCloseTo(flat,2);expect(topOf(/^Heat spreader lid/)).toBe(-Infinity);
+    expect(b.hotspots.dies.pos[1]).toBeLessThan(dieY);
+    opts.state.selected=null;for(let k=0;k<100;k++)b.update(2+k/60,1/60);expect(P.lidLift).toBe(0);expect(tops()).toBeCloseTo(closed,6);
+   }
+   // tokens leave by the surface that shows, and a pin whose part is under the lid stands on the lid
+   const over=C.solidLid?C.lidTop-lid.drop-flat:0,under=(y:number)=>C.solidLid?Math.max(y,C.lidTop-lid.drop+.04):y;
+   // pins and part views ride their layers down while closed; tokens (and Show the math) ride the dies
    expect(b.hotspots.balls.pos[1]).toBeCloseTo(openPins.balls,6);
    expect(b.dataHotspots.cpo.pos[1]).toBeCloseTo(openPins.cpo-sub.drop,6);
-   expect(b.hotspots.interposer.pos[1]).toBeCloseTo(openPins.interposer-inter.drop,6);
-   expect(b.hotspots.dies.pos[1]).toBeCloseTo(openPins.dies-dies.drop,6);
-   expect(b.hotspots.hbm.pos[1]).toBeCloseTo(openPins.hbm-dies.drop,6);
-   expect(b.hotspots.tokens.pos[1]).toBeCloseTo(openPins.tokens-dies.drop,6);
+   expect(b.hotspots.interposer.pos[1]).toBeCloseTo(under(openPins.interposer-inter.drop),6);
+   expect(b.hotspots.dies.pos[1]).toBeCloseTo(under(openPins.dies-dies.drop),6);
+   expect(b.hotspots.hbm.pos[1]).toBeCloseTo(under(openPins.hbm-dies.drop-C.grow),6);
+   expect(b.hotspots.tokens.pos[1]).toBeCloseTo(openPins.tokens-dies.drop+over,6);
    expect(b.heatHotspots.tim.pos[1]).toBeCloseTo(openPins.tim-lid.drop,6);
    expect(b.hotspots.dies.view.target[1]).toBeCloseTo(openViews.dies-dies.drop,6);
    expect(b.hotspots.tokens.view.focus[1]).toBeCloseTo(openViews.tokens-dies.drop,6);
@@ -332,8 +349,26 @@ describe('generation-specific compute hardware',()=>{
    expect(b.hotspots.dies.pos[1]).toBeCloseTo(openPins.dies,6);
    expect(b.hotspots.tokens.view.focus[1]).toBeCloseTo(openViews.tokens,6);
    opts.state.tokenMath=true;expect(b.hotspots.tokens.view.focus[1]).toBeCloseTo(openMathFocus,6);opts.state.tokenMath=false;
-   b.scene.traverse((o:any)=>{if(rest.has(o))expect(o.position.y).toBeCloseTo(rest.get(o)!,9);});
+   b.scene.traverse((o:any)=>{if(rest.has(o)){expect(o.position.y).toBeCloseTo(rest.get(o)![0],9);expect(o.scale.y).toBeCloseTo(rest.get(o)![1],9);}});
    expect(b.scene.userData.packageStackBuilt.movers).toBeGreaterThan(10);
+  }
+ });
+ it('the trays carry the packages closed: one level surface in a metal ring, or under one lid, and what cools them sits on it',()=>{
+  // tools/patch-tray-packages.mjs and tools/blender/rubin-tray-kit.py (12/26/2026), tray units of 10 cm
+  for(const id of ids){
+   const b=wrappers[1].build(options(id)),hardware=b.scene.getObjectByName('Blender complete tray hardware');b.scene.updateMatrixWorld(true);
+   const v=new THREE.Vector3();
+   const tops=(name:RegExp)=>{let hi=-Infinity;for(const o of meshes(hardware))if(name.test(o.material.name)){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++)hi=Math.max(hi,v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld).y);}return hi;};
+   const die=tops(/^GPU die silicon backside/);expect(Math.abs(tops(/^HBM molded top/)-die)).toBeLessThan(.001);
+   let top=die;
+   if(id==='rubin'){top=tops(/^Package lid, satin metal/);expect(top).toBeGreaterThan(die);expect(top-die).toBeLessThan(.025);}
+   else{const mold=tops(/^Package mold/),ring=tops(/^Package ring/);expect(mold).toBeLessThan(die);expect(die-mold).toBeLessThan(.0025);expect(die-ring).toBeCloseTo(PACKAGE_HEIGHTS.ringBelow*.1,3);}
+   // straight up from every GPU of the level: the cold plate or heat sink is the next thing, within half a millimeter, and never inside it
+   const ray=new THREE.Raycaster();let gpus=0;
+   for(const d of (b.powerDraw as any[]).filter(d=>/^gpu-\d+$/.test(d.id))){gpus++;
+    ray.set(new THREE.Vector3(d.at[0]+.09,top+.0001,d.at[2]+.05),new THREE.Vector3(0,1,0));const hit=ray.intersectObject(hardware,true)[0];
+    expect(hit,`${id} ${d.id}: nothing sits on it`).toBeDefined();expect(hit.distance,`${id} ${d.id}`).toBeLessThan(.006);}
+   expect(gpus).toBe(id==='h100'?8:4);
   }
  });
  it('loads each requested generation rather than silently aliasing another asset',()=>{

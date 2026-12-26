@@ -708,11 +708,11 @@ def rounded_rect(half,r,n=6,half_d=None):
             a=math.radians(a0+90*i/n);pts.append((cx+r*math.cos(a),cz+r*math.sin(a)))
     return pts
 
-def stiffener_ring(name,y,outer,band,thick,r_out,r_in,mat,u,outer_d=None):
+def stiffener_ring(name,y,outer,band,thick,r_out,r_in,mat,u,outer_d=None,band_d=None):
     # One continuous ring: radiused outer and inner corners, flat top, bonded to
     # the substrate. Built as a single watertight mesh, not butt-jointed rails.
     od=outer if outer_d is None else outer_d
-    o_pts=rounded_rect(outer/2,r_out,half_d=od/2);i_pts=rounded_rect(outer/2-band,r_in,half_d=od/2-band)
+    o_pts=rounded_rect(outer/2,r_out,half_d=od/2);i_pts=rounded_rect(outer/2-band,r_in,half_d=od/2-(band if band_d is None else band_d))
     n=len(o_pts);verts=[]
     for yy in [y,y+thick]:
         for x,z in o_pts:verts.append(p3((x,yy,z),u))
@@ -732,6 +732,61 @@ def stiffener_ring(name,y,outer,band,thick,r_out,r_in,mat,u,outer_d=None):
     for f in o.data.polygons:f.use_smooth=True
     return o
 
+def lofted(name,loops,mat,u,cap_top=True,cap_bottom=False,closed=False,smooth=False):
+    # A solid from outlines stacked bottom to top or round a section: loops is a list of (outline [x,z] points, y), every outline with the
+    # same number of points. closed: the last loop joins the first (a ring); otherwise the ends may be capped.
+    n=len(loops[0][0]);verts=[p3((x,y,z),u) for pts,y in loops for x,z in pts];faces=[]
+    for a in range(len(loops) if closed else len(loops)-1):
+        b=(a+1)%len(loops)
+        for k in range(n):
+            j=(k+1)%n;faces.append((a*n+k,b*n+k,b*n+j,a*n+j))
+    if cap_top and not closed:faces.append(tuple((len(loops)-1)*n+k for k in range(n)))
+    if cap_bottom and not closed:faces.append(tuple(n-1-k for k in range(n)))
+    mesh=bpy.data.meshes.new(name);mesh.from_pydata(verts,[],faces);mesh.update()
+    bm=bmesh.new();bm.from_mesh(mesh);bmesh.ops.recalc_face_normals(bm,faces=bm.faces);bm.to_mesh(mesh);bm.free()
+    o=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(o);o.data.materials.append(mat)
+    for f in o.data.polygons:f.use_smooth=True
+    mod=o.modifiers.new('Face weighted normals','WEIGHTED_NORMAL');mod.keep_sharp=False
+    return o
+
+def package_closed(pkg,h,m,u):
+    # What the finished package has and the taken-apart one does not (12/26/2026, close-up findings L5.1, L5.5 and L5.6). Drawn on the
+    # layer each part belongs to, in the open pose, at its closed size; the viewer draws them only as the package closes
+    # (src/scenes/compute-blender.js packageStack finds them by material name). Heights: Y in chip.js; closed, the C4 layer is 0.062
+    # high, the dies stand 0.028 off the interposer's top and are h['die'] high.
+    ip=pkg['interposer'];sub=pkg['substrate'];st=pkg['stiffener'];lid=pkg['lid']
+    MASK,IP_TOP,C4,LID=1.235,2.35,.062,4.70
+    mold=material('Package mold, ground flat',(.0105,.0108,.0115),.0,.3)
+    top=IP_TOP+.028+h['die']-h['mold']
+    R=lambda k,w=ip['w'],d=ip['d'],r=.05:rounded_rect(w/2+k,max(r+k,.004),half_d=d/2+k,n=4)
+    lofted('Package mold',[(R(0),IP_TOP),(R(0),top-.012),(R(-.004),top-.0035),(R(-.012),top)],mold,u)
+    # underfill: a dark bead that runs out from the interposer's foot onto the substrate, hollow in section, up to half the interposer's
+    # height. It may not reach the ring (H100's interposer leaves almost no room at the sides).
+    fill=material('Package underfill bead',(.0085,.009,.0105),.0,.42)
+    room=min(h['bead'],st['w']/2-st['band']-ip['w']/2-.006);far=min(h['bead'],st['d']/2-st.get('bandD',st['band'])-ip['d']/2-.006);foot=MASK+C4
+    def bead(name,w,d,y,rise,rx,rz,mat,r):
+        prof=[(0,1),(.10,.62),(.28,.32),(.55,.12),(1,.0)]
+        pts=lambda k:[(x+(math.copysign(1,x)*rx*k),z+(math.copysign(1,z)*rz*k)) for x,z in rounded_rect(w/2,r,half_d=d/2,n=4)]
+        inner=[(x*.985,z*.985) for x,z in rounded_rect(w/2,r,half_d=d/2,n=4)]
+        lofted(name,[(inner,y+.001),(inner,y+rise)]+[(pts(k),y+max(.001,rise*q)) for k,q in prof],mat,u,cap_top=False)
+    bead('Package underfill bead',ip['w'],ip['d'],MASK,C4+.05,room,far,fill,.05)
+    # and the same at the board, where it hides the outer balls
+    board=material('Board underfill bead',(.0085,.009,.0105),.0,.6)
+    ball=.068+pkg['bga']['r']
+    bead('Board underfill bead',sub['w'],sub['d'],0.0,ball+.07,h['boardBead'],h['boardBead'],board,.05)
+    if lid.get('solid'):
+        # Vera Rubin's lid: one plain plate with soft edges, its skirt down on the ring, hollow underneath; a small dark mark in one corner
+        metal=material('Heat spreader lid, satin metal',(.60,.565,.505),1.0,.36)
+        w,d=lid['w'],lid['d'];t=h['lid'];y1=LID+t/2;y0=LID-t/2-lid['skirt'];under=LID-t/2;r=.16;e=.05
+        P=lambda k:rounded_rect(w/2-k,max(r-k,.01),half_d=d/2-k,n=8)
+        outer=[(P(.012),y0),(P(0),y0+.012)]+[(P(e*(1-math.cos(a))),y1-e+e*math.sin(a)) for a in [math.radians(q) for q in (0,18,36,54,72,90)]]
+        wall=st['band']-(st['w']-w)/2
+        inner=[(P(wall),under),(P(wall),y0)]
+        lofted('Heat spreader lid',inner+outer,metal,u,cap_top=True,cap_bottom=True)
+        s=.17;x,z=w/2-.42,d/2-.42
+        mark=[(x+a,z+b) for a,b in rounded_rect(s/2,.012,half_d=s/2,n=2)]
+        lofted('Lid corner mark',[(mark,y1-.002),(mark,y1+.0012)],material('Lid corner mark',(.085,.075,.062),.2,.6),u)
+
 def chip_hardware(accel,m):
     u=.01
     # One flat nickel-plated steel stiffener ring bonded to the substrate top,
@@ -739,10 +794,11 @@ def chip_hardware(accel,m):
     # exposed. Ring width, thickness and radii are representative.
     # Ring and fiducial sizes come from the one GPU package descriptor (src/scenes/gpu-package.js, written to
     # references/gpu-package.json by export-native-reference.mjs), the same numbers chip.js and tray.js build from.
-    pkg=json.loads((HERE/'references'/'gpu-package.json').read_text())[accel]
+    data=json.loads((HERE/'references'/'gpu-package.json').read_text());pkg=data[accel];h=data['heights']
     st=pkg['stiffener']
     ring=material('Nickel plated steel stiffener',(.62,.66,.70),.9,.34)
-    stiffener_ring('Package stiffener ring',1.235,st['w'],st['band'],.07,.1,.2,ring,u,outer_d=st['d'])
+    stiffener_ring('Package stiffener ring',1.235,st['w'],st['band'],h['ring'],.12,.3 if st['band']>.3 else .08,ring,u,outer_d=st['d'],band_d=st.get('bandD'))
+    package_closed(pkg,h,m,u)
     # Copper fiducials sit inside the ring opening, clear of the capacitor rows.
     fx,fz=pkg['fiducial']
     for x in [-fx,fx]:

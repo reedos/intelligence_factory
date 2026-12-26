@@ -1,5 +1,17 @@
 {
  "unit": "cm",
+ "heights": {
+  "die": 0.08,
+  "stack": 0.08,
+  "stackOpen": 0.24,
+  "mold": 0.002,
+  "ring": 0.2,
+  "ringBelow": 0.07,
+  "lid": 0.14,
+  "tim": 0.02,
+  "bead": 0.1,
+  "boardBead": 0.14
+ },
  "h100": {
   "id": "h100",
   "label": "H100 SXM5",
@@ -64,44 +76,51 @@
    "r": 0.07
   },
   "stiffener": {
-   "w": 5.4,
-   "d": 5.7,
-   "band": 0.12
+   "w": 5.44,
+   "d": 5.74,
+   "band": 0.13,
+   "bandD": 0.5
   },
   "fiducial": [
-   2.45,
-   2.62
+   2.36,
+   2.16
   ],
   "capClusters": [
    {
-    "x": -2,
-    "z": -2.4,
-    "alongX": true
+    "x": -1.5,
+    "z": -2.14,
+    "alongX": true,
+    "n": 9
    },
    {
     "x": 0,
-    "z": -2.4,
-    "alongX": true
+    "z": -2.14,
+    "alongX": true,
+    "n": 9
    },
    {
-    "x": 2,
-    "z": -2.4,
-    "alongX": true
+    "x": 1.5,
+    "z": -2.14,
+    "alongX": true,
+    "n": 9
    },
    {
-    "x": -2,
-    "z": 2.4,
-    "alongX": true
+    "x": -1.5,
+    "z": 2.14,
+    "alongX": true,
+    "n": 9
    },
    {
     "x": 0,
-    "z": 2.4,
-    "alongX": true
+    "z": 2.14,
+    "alongX": true,
+    "n": 9
    },
    {
-    "x": 2,
-    "z": 2.4,
-    "alongX": true
+    "x": 1.5,
+    "z": 2.14,
+    "alongX": true,
+    "n": 9
    }
   ],
   "tray": {
@@ -177,7 +196,7 @@
   "lid": {
    "w": 7.2,
    "d": 7,
-   "skirt": 0.36
+   "skirt": 0.085
   },
   "bga": {
    "pitch": 0.3,
@@ -186,74 +205,86 @@
    "r": 0.1
   },
   "stiffener": {
-   "w": 8.2,
-   "d": 8.2,
-   "band": 0.35
+   "w": 8.3,
+   "d": 8.3,
+   "band": 0.8
   },
   "fiducial": [
-   3.52,
-   3.52
+   3.23,
+   3.15
   ],
   "capClusters": [
    {
     "x": -2.2,
-    "z": -3.38,
-    "alongX": true
+    "z": -3.2,
+    "alongX": true,
+    "n": 7
    },
    {
     "x": 0,
-    "z": -3.38,
-    "alongX": true
+    "z": -3.2,
+    "alongX": true,
+    "n": 7
    },
    {
     "x": 2.2,
-    "z": -3.38,
-    "alongX": true
+    "z": -3.2,
+    "alongX": true,
+    "n": 7
    },
    {
     "x": -2.2,
-    "z": 3.38,
-    "alongX": true
+    "z": 3.2,
+    "alongX": true,
+    "n": 7
    },
    {
     "x": 0,
-    "z": 3.38,
-    "alongX": true
+    "z": 3.2,
+    "alongX": true,
+    "n": 7
    },
    {
     "x": 2.2,
-    "z": 3.38,
-    "alongX": true
+    "z": 3.2,
+    "alongX": true,
+    "n": 7
    },
    {
-    "x": -3.4,
+    "x": -3.275,
     "z": -1.8,
-    "alongX": false
+    "alongX": false,
+    "n": 7
    },
    {
-    "x": -3.4,
+    "x": -3.275,
     "z": 0,
-    "alongX": false
+    "alongX": false,
+    "n": 7
    },
    {
-    "x": -3.4,
+    "x": -3.275,
     "z": 1.8,
-    "alongX": false
+    "alongX": false,
+    "n": 7
    },
    {
-    "x": 3.4,
+    "x": 3.275,
     "z": -1.8,
-    "alongX": false
+    "alongX": false,
+    "n": 7
    },
    {
-    "x": 3.4,
+    "x": 3.275,
     "z": 0,
-    "alongX": false
+    "alongX": false,
+    "n": 7
    },
    {
-    "x": 3.4,
+    "x": 3.275,
     "z": 1.8,
-    "alongX": false
+    "alongX": false,
+    "n": 7
    }
   ],
   "tray": {
@@ -329,7 +360,7 @@
   "lid": {
    "w": 7.2,
    "d": 7,
-   "skirt": 0.36
+   "skirt": 0.085
   },
   "bga": {
    "pitch": 0.3,
@@ -338,74 +369,86 @@
    "r": 0.1
   },
   "stiffener": {
-   "w": 8.2,
-   "d": 8.2,
-   "band": 0.35
+   "w": 8.3,
+   "d": 8.3,
+   "band": 0.8
   },
   "fiducial": [
-   3.52,
-   3.52
+   3.23,
+   3.15
   ],
   "capClusters": [
    {
     "x": -2.2,
-    "z": -3.38,
-    "alongX": true
+    "z": -3.2,
+    "alongX": true,
+    "n": 7
    },
    {
     "x": 0,
-    "z": -3.38,
-    "alongX": true
+    "z": -3.2,
+    "alongX": true,
+    "n": 7
    },
    {
     "x": 2.2,
-    "z": -3.38,
-    "alongX": true
+    "z": -3.2,
+    "alongX": true,
+    "n": 7
    },
    {
     "x": -2.2,
-    "z": 3.38,
-    "alongX": true
+    "z": 3.2,
+    "alongX": true,
+    "n": 7
    },
    {
     "x": 0,
-    "z": 3.38,
-    "alongX": true
+    "z": 3.2,
+    "alongX": true,
+    "n": 7
    },
    {
     "x": 2.2,
-    "z": 3.38,
-    "alongX": true
+    "z": 3.2,
+    "alongX": true,
+    "n": 7
    },
    {
-    "x": -3.4,
+    "x": -3.275,
     "z": -1.8,
-    "alongX": false
+    "alongX": false,
+    "n": 7
    },
    {
-    "x": -3.4,
+    "x": -3.275,
     "z": 0,
-    "alongX": false
+    "alongX": false,
+    "n": 7
    },
    {
-    "x": -3.4,
+    "x": -3.275,
     "z": 1.8,
-    "alongX": false
+    "alongX": false,
+    "n": 7
    },
    {
-    "x": 3.4,
+    "x": 3.275,
     "z": -1.8,
-    "alongX": false
+    "alongX": false,
+    "n": 7
    },
    {
-    "x": 3.4,
+    "x": 3.275,
     "z": 0,
-    "alongX": false
+    "alongX": false,
+    "n": 7
    },
    {
-    "x": 3.4,
+    "x": 3.275,
     "z": 1.8,
-    "alongX": false
+    "alongX": false,
+    "n": 7
    }
   ],
   "tray": {
@@ -494,7 +537,8 @@
   "lid": {
    "w": 9.5,
    "d": 8.1,
-   "skirt": 0.36
+   "skirt": 0.085,
+   "solid": true
   },
   "bga": {
    "pitch": 0.32,
@@ -505,72 +549,72 @@
   "stiffener": {
    "w": 9.6,
    "d": 8.2,
-   "band": 0.35
+   "band": 0.65
   },
   "fiducial": [
-   4.2,
-   3.45
+   4,
+   3.33
   ],
   "capClusters": [
    {
-    "x": -2.2,
-    "z": -3.47,
-    "alongX": true
+    "x": -2.4,
+    "z": -3.38,
+    "alongX": true,
+    "n": 14
    },
    {
     "x": 0,
-    "z": -3.47,
-    "alongX": true
+    "z": -3.38,
+    "alongX": true,
+    "n": 14
    },
    {
-    "x": 2.2,
-    "z": -3.47,
-    "alongX": true
+    "x": 2.4,
+    "z": -3.38,
+    "alongX": true,
+    "n": 14
    },
    {
-    "x": -2.2,
-    "z": 3.47,
-    "alongX": true
+    "x": -2.4,
+    "z": 3.38,
+    "alongX": true,
+    "n": 14
    },
    {
     "x": 0,
-    "z": 3.47,
-    "alongX": true
+    "z": 3.38,
+    "alongX": true,
+    "n": 14
    },
    {
-    "x": 2.2,
-    "z": 3.47,
-    "alongX": true
+    "x": 2.4,
+    "z": 3.38,
+    "alongX": true,
+    "n": 14
    },
    {
-    "x": -4.12,
-    "z": -1.8,
-    "alongX": false
+    "x": -4.03,
+    "z": -1.7,
+    "alongX": false,
+    "n": 16
    },
    {
-    "x": -4.12,
-    "z": 0,
-    "alongX": false
+    "x": -4.03,
+    "z": 1.7,
+    "alongX": false,
+    "n": 16
    },
    {
-    "x": -4.12,
-    "z": 1.8,
-    "alongX": false
+    "x": 4.03,
+    "z": -1.7,
+    "alongX": false,
+    "n": 16
    },
    {
-    "x": 4.12,
-    "z": -1.8,
-    "alongX": false
-   },
-   {
-    "x": 4.12,
-    "z": 0,
-    "alongX": false
-   },
-   {
-    "x": 4.12,
-    "z": 1.8,
-    "alongX": false
+    "x": 4.03,
+    "z": 1.7,
+    "alongX": false,
+    "n": 16
    }
   ],
   "tray": {

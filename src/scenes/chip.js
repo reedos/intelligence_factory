@@ -10,7 +10,7 @@ import { installTokenMath } from './token-math.js';
 import { tagHeat, balanceHeat } from '../heat.js';
 import { hbmWaterfall, waterfallProfile } from './hbm-waterfall.js';
 import { dieActivity } from './die-activity.js';
-import { GPU_PACKAGE, packageLog, gpuBoardCm } from './gpu-package.js';
+import { GPU_PACKAGE, PACKAGE_HEIGHTS, packageLog, gpuBoardCm } from './gpu-package.js';
 
 // The visible top of a flip-chip die is its polished silicon backside. A faint
 // roughness pattern (a grayscale map) lets the key light break across it.
@@ -206,9 +206,9 @@ function buildPackage({ quality, state, model }) {
   S.box(SW, 0.25, SD, MAT.pcbBlack, 0, Y.sub, 0);
   // Solder-mask top: dark green-black with a faint via field and trace bundles, satin sheen.
   const maskTex = canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#0f2420'; g.fillRect(0, 0, w, h);
+    g.fillStyle = A.id === 'rubin' ? '#0d1112' : '#0f2420'; g.fillRect(0, 0, w, h);   // Rubin's margin is near black in NVIDIA's renders
     let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    g.strokeStyle = 'rgba(40,78,66,0.55)'; g.lineWidth = 3;
+    g.strokeStyle = A.id === 'rubin' ? 'rgba(46,56,58,0.55)' : 'rgba(40,78,66,0.55)'; g.lineWidth = 3;
     // seven bundles, evenly spread (random heights let two run on top of each other), each kept on the tile
     const lanes = [];
     for (let k = 0; k < 7; k++) { const y0 = 12 + (k + 0.2 + rnd() * 0.6) * (h - 84) / 7, lane = [[0, y0], [w * 0.4, y0], [w * 0.55, y0 + 60], [w, y0 + 60]]; lanes.push(lane); g.beginPath(); lane.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.stroke(); }
@@ -217,7 +217,7 @@ function buildPackage({ quality, state, model }) {
   });
   const mask = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: maskTex, roughness: 0.45, metalness: 0.05, clearcoat: 0.3, clearcoatRoughness: 0.4 }); mask.name = 'Substrate solder mask';
   texBox(SW - 0.1, 0.01, SD - 0.1, mask, 0, Y.sub + 0.13, 0, 2.8);
-  // Representative decoupling capacitors: clusters of two case sizes (drawn
+  // Representative decoupling capacitors: rows of small cases (drawn
   // oversize) in the ring opening next to the dies and HBM,
   // tan ceramic bodies with bright tin terminals (package-stiffener-drawing).
   const mlcc = new THREE.MeshStandardMaterial({ color: 0xa58c6a, roughness: 0.6, metalness: 0.05 }); mlcc.name = 'MLCC ceramic body';
@@ -228,13 +228,11 @@ function buildPackage({ quality, state, model }) {
     for (const sgn of [-1, 1]) N.box(alongX ? t : W + 0.004, H + 0.004, alongX ? W + 0.004 : t, tin,
       x + (alongX ? sgn * (L / 2 - t / 2) : 0), Y.sub + 0.135 + H / 2, z + (alongX ? 0 : sgn * (L / 2 - t / 2)));
   };
-  const cluster = (cx, cz, alongX) => {
-    for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
-      const big = r === 0, du = (c - 1.5) * (big ? 0.17 : 0.13), dv = (r - 0.5) * 0.19;
-      cap(cx + (alongX ? du : dv), cz + (alongX ? dv : du), big, !alongX);
-    }
-  };
-  for (const { x, z, alongX } of P.capClusters) cluster(x, z, alongX);
+  // one row a cluster: the margin between the underfill and the ring is about 0.15 to 0.3 cm (12/26/2026)
+  for (const { x, z, alongX, n } of P.capClusters) for (let c = 0; c < n; c++) {
+    const du = (c - (n - 1) / 2) * 0.12;
+    cap(x + (alongX ? du : 0), z + (alongX ? 0 : du), false, !alongX);
+  }
   for (const side of [-1, 1]) for (const dy of [-0.08, 0, 0.08]) {
     N.box(SW - 0.08, 0.008, 0.008, finish.laminate, 0, Y.sub + dy, side * (SD / 2 + 0.004));
     N.box(0.008, 0.008, SD - 0.08, finish.laminate, side * (SW / 2 + 0.004), Y.sub + dy, 0);
@@ -312,7 +310,8 @@ function buildPackage({ quality, state, model }) {
   // printed here). The layer count reads as a striped band on the cut face
   // that carries the TSVs. Real stacks are about 0.72 mm tall, level with the
   // GPU die; the height here is drawn about 3x (representative) so the layers
-  // stay visible.
+  // stay visible. Closed, they come down to the dies' height, as the real
+  // package is ground (compute-blender.js packageStack, 12/26/2026).
   const mold = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.55, metalness: 0.05 }); mold.name = 'HBM epoxy mold compound';
   // the top skin: the same compound, a little smoother where the mold was ground flat
   const hbmTopMat = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.42, metalness: 0.1 }); hbmTopMat.name = 'HBM molded top';
@@ -323,8 +322,8 @@ function buildPackage({ quality, state, model }) {
   const hbmPos = P.hbm.sites;
   const spare = P.hbm.spare;                             // H100: six sites, five working stacks and a spacer
   const HW = P.hbm.w, HD = P.hbm.d, hb = Y.dies - 0.04;  // stack footprint and underside, level with the die underside
-  const stackH = 0.24;
-  const spacerOutlines = [];
+  const stackH = PACKAGE_HEIGHTS.stackOpen;
+  const spacerOutlines = [], via = Object.assign(MAT.copper.clone(), { name: 'HBM cut-face vias, copper' });
   hbmPos.forEach(([x, z], i) => {
     pkgLog.note(0, i === spare ? 'spacer' : 'hbm', HW, HD, x, z);
     if (i === spare) {
@@ -347,8 +346,8 @@ function buildPackage({ quality, state, model }) {
     }
     for (let t = 0; t < 5; t++) {
       const off = -0.3 + t * 0.15;
-      if (twin) N.box(0.01, stackH - 0.03, 0.006, MAT.copper, x + off, hb + stackH / 2, fcz + fz * 0.002);
-      else N.box(0.006, stackH - 0.03, 0.01, MAT.copper, fcx + fx * 0.002, hb + stackH / 2, z + off);
+      if (twin) N.box(0.01, stackH - 0.03, 0.006, via, x + off, hb + stackH / 2, fcz + fz * 0.002);
+      else N.box(0.006, stackH - 0.03, 0.01, via, fcx + fx * 0.002, hb + stackH / 2, z + off);
     }
   });
   // Underfill with the microbump field under every die and HBM site, on the
@@ -367,11 +366,12 @@ function buildPackage({ quality, state, model }) {
   // for the heat sink's flat contact base (thermal-stack-layers).
   const cover = m => { m.userData.ifxCoverSurface = 'ihs'; return m; };
   const tim = cover(new THREE.MeshPhysicalMaterial({ color: 0x5b5f70, roughness: 0.7, metalness: 0.1, transparent: true, opacity: 0.45 })); tim.name = 'Thermal interface sheet';
+  const timHbm = cover(tim.clone()); timHbm.name = 'Thermal interface sheet, memory';   // its own mesh: it comes down with the stacks
   const lidMat = cover(new THREE.MeshPhysicalMaterial({ color: 0xc9d0d8, roughness: 0.45, metalness: 0.6, envMapIntensity: 0.25, transparent: true, opacity: 0.12, depthWrite: false }));
   lidMat.name = A.id === 'h100' ? 'Heat sink contact base (translucent)' : 'Nickel-plated heat spreader (translucent)';
   for (const dx of dieX) S.box(DIE.w, 0.02, DIE.d, tim, dx, Y.dies + 0.05, 0);
-  hbmPos.forEach(([x, z], i) => { if (i !== spare) S.box(HW - 0.04, 0.02, HD - 0.04, tim, x, hb + stackH + 0.01, z); });
-  const PW = P.lid.w, PD = P.lid.d, PT = 0.14, skirt = P.lid.skirt, wall = 0.12;
+  hbmPos.forEach(([x, z], i) => { if (i !== spare) S.box(HW - 0.04, 0.02, HD - 0.04, timHbm, x, hb + stackH + 0.01, z); });
+  const PW = P.lid.w, PD = P.lid.d, PT = PACKAGE_HEIGHTS.lid, skirt = P.lid.skirt, wall = 0.12;
   S.box(PW, PT, PD, lidMat, 0, Y.lid, 0);
   if (skirt) for (const side of [-1, 1]) {
     S.box(PW, skirt, wall, lidMat, 0, Y.lid - PT / 2 - skirt / 2, side * (PD / 2 - wall / 2));
@@ -550,11 +550,14 @@ function buildPackage({ quality, state, model }) {
   // open gap under it (what lies above belongs to it or to a higher layer), `drop` how far it comes down to sit on the
   // layer below: the substrate's underside on the ball tops, the C4 bumps on the substrate's solder mask, the interposer
   // on the bumps, the dies and stacks on the underfill, the spreader's underside on the stacks' interface sheet.
-  { const C4H = 0.031, lidUnder = Y.lid - PT / 2, seats = [
+  // Closed, the stacks come down to the dies' height as well (12/26/2026), so the spreader lies that much lower (`grow`).
+  { const C4H = 0.031, lidUnder = Y.lid - PT / 2, grow = stackH - PACKAGE_HEIGHTS.stack, seats = [
       ['substrate', Y.sub - 0.125, Y.balls + bga.r], ['bumps', Y.bumps - C4H, Y.sub + 0.135], ['interposer', Y.inter - 0.05, Y.bumps + C4H],
       ['dies', Y.dies - 0.04, Y.inter + 0.078], ['lid', lidUnder, hb + stackH + 0.02]];
     let drop = 0;
-    scene.userData.packageStack = seats.map(([id, under, seat], k) => { drop += under - seat; return { id, cut: k === 4 ? (seat + lidUnder - (skirt || 0)) / 2 : (seat + under) / 2, drop, under, seat }; }); }
+    scene.userData.packageStack = seats.map(([id, under, seat], k) => { drop += under - seat + (k === 4 ? grow : 0); return { id, cut: k === 4 ? (seat + lidUnder - (skirt || 0)) / 2 : (seat + under) / 2, drop, under, seat }; });
+    // what the closed look needs to know (compute-blender.js packageStack, package-closed.js), in the open pose's heights
+    scene.userData.packageClosed = { stackBase: hb, stackOpen: stackH, stack: PACKAGE_HEIGHTS.stack, grow, dieTop: Y.dies + 0.04, lidUnder, lidTop: Y.lid + PT / 2, solidLid: !!P.lid.solid }; }
   scene.userData.computePackage = { gpuDies: dieX.length, liveHbmStacks: live.length, hbmDramLayers: layers, spacerSites: spare < 0 ? 0 : 1, nvlinkLinks: A.nvlink.linksPerGpu, explodedRepresentative: true };
   heatFlows.forEach(f => scene.add(f.group));
 
@@ -791,8 +794,11 @@ function buildPackage({ quality, state, model }) {
       pulse.v = Math.max(0, pulse.v - dt * 3);
       const dataOn = state.mode === 'data', xrayOn = dataOn || state.mode === 'heat' || ['dies', 'junction', 'flux', 'hbi'].includes(state.selected);
       for (const p of xray) { p.material.opacity = xrayOn ? (state.mode === 'heat' ? 0.3 : 0.6) : 0; p.visible = xrayOn; }
-      hbiMat.color.set('#6fd8ff').multiplyScalar(dataOn ? 2.2 : 1.0);
-      serdes.color.set('#ff5fd2').multiplyScalar(dataOn ? 1.6 : 0.5);
+      // both strips are drawn on the silicon to name an edge; on a closed package they are there in the data layer alone
+      const apart = dataOn ? 1 : 1 - (scene.userData.packagePose?.shut ?? 0);
+      hbiMat.visible = serdes.visible = apart > 0.01;
+      hbiMat.color.set('#6fd8ff').multiplyScalar(dataOn ? 2.2 : apart);
+      serdes.color.set('#ff5fd2').multiplyScalar(dataOn ? 1.6 : 0.5 * apart);
       const heatOn = state.mode === 'heat';
       dieMat.emissive.setHex(heatOn ? 0xff6a1a : 0x6fd8ff);
       dieMat.emissiveIntensity = heatOn ? 0.55 + 0.08 * Math.sin(t * 2) : 0.06 + pulse.v * 0.12;

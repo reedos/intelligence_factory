@@ -39,6 +39,16 @@
 //                portrait in NVIDIA's photo. Die size stays Blackwell's (evidence 'rubin-die-area').
 export const GPU_PACKAGE_UNIT_CM = 1;
 
+// Heights the levels share (cm), 12/26/2026: the package as it ships, closed (tools/blender/build-compute.py chip_hardware,
+// chip.js, tools/patch-tray-packages.mjs). A finished CoWoS package is ground flat: the dies and the memory end in one plane and dark
+// mold fills what is between them (ServeTheHome's photo of Blackwell and H100 in hand, GTC 2024), so closed, a stack is as high as a die.
+// Taken apart, the stacks are drawn three times as high, cut open, so their layers can be seen (evidence 'hbm-stack-drawing').
+//   ring   the metal ring's thickness on the substrate; the dies' top stands `ringBelow` above it
+//   mold   how far the mold's ground top lies under the silicon's: the hairline at every die's edge
+//   lid    the heat spreader's plate; its skirt (each package's lid.skirt) comes down on the ring
+//   bead   the underfill: how far it runs out from the interposer's foot, and the same from the substrate's foot on the board
+export const PACKAGE_HEIGHTS = { die: 0.08, stack: 0.08, stackOpen: 0.24, mold: 0.002, ring: 0.2, ringBelow: 0.07, lid: 0.14, tim: 0.02, bead: 0.1, boardBead: 0.14 };
+
 // HBM stack footprints (cm): w along x, d along z in the package frame. Each stack's long side runs away from the die
 // edge it faces (z on the two-die packages, x on H100).
 const HBM = {
@@ -65,12 +75,14 @@ function twin(id, label, extra = {}) {
     io: [],                            // separate I/O dies (Rubin only)
     hbm: { ...hbm, sites: TWIN_SITES_X.flatMap(x => [-z, z].map(zz => [x, zz])), spare: -1 },
     // chip-level only: the heat spreader footprint, board and ball grid, stiffener ring, capacitor clusters
-    lid: { w: 7.2, d: 7.0, skirt: 0.36 },
+    lid: { w: 7.2, d: 7.0, skirt: 0.085 },   // the skirt rests on the ring
     bga: { pitch: 0.3, n: 26, half: 3.75, r: 0.1 },
-    stiffener: { w: 8.2, d: 8.2, band: 0.35 },
-    fiducial: [3.52, 3.52],
-    capClusters: [...[-1, 1].flatMap(zs => [-2.2, 0, 2.2].map(x => ({ x, z: zs * 3.38, alongX: true }))),
-      ...[-1, 1].flatMap(xs => [-1.8, 0, 1.8].map(z => ({ x: xs * 3.4, z, alongX: false })))],
+    // the wide pale metal ring of the photo: about a tenth of the package's width a side, its opening 6.7 cm across. What is left of
+    // the substrate inside it is a narrow margin with one row of tiny parts (n of them a cluster).
+    stiffener: { w: 8.3, d: 8.3, band: 0.8 },
+    fiducial: [3.23, 3.15],
+    capClusters: [...[-1, 1].flatMap(zs => [-2.2, 0, 2.2].map(x => ({ x, z: zs * 3.2, alongX: true, n: 7 }))),
+      ...[-1, 1].flatMap(xs => [-1.8, 0, 1.8].map(z => ({ x: xs * 3.275, z, alongX: false, n: 7 })))],
     tray: { turn: false },
     ...extra,
   };
@@ -91,9 +103,10 @@ export const GPU_PACKAGE = {
     hbm: { ...HBM.h100, sites: [-1.98, 1.98].flatMap(x => [-1.12, 0, 1.12].map(z => [x, z])), spare: 5 },
     lid: { w: 5.2, d: 4.4, skirt: 0 },
     bga: { pitch: 0.2, n: 26, half: 2.5, r: 0.07 },
-    stiffener: { w: 5.4, d: 5.7, band: 0.12 },
-    fiducial: [2.45, 2.62],
-    capClusters: [-1, 1].flatMap(zs => [-2.0, 0, 2.0].map(x => ({ x, z: zs * 2.4, alongX: true }))),
+    // the interposer fills the width of this substrate, so the ring is narrow at its sides (band) and wide in front and behind (bandD)
+    stiffener: { w: 5.44, d: 5.74, band: 0.13, bandD: 0.5 },
+    fiducial: [2.36, 2.16],
+    capClusters: [-1, 1].flatMap(zs => [-1.5, 0, 1.5].map(x => ({ x, z: zs * 2.14, alongX: true, n: 9 }))),
     tray: { turn: false },
   },
   gb200: twin('gb200', 'B200'),
@@ -104,13 +117,14 @@ export const GPU_PACKAGE = {
     // photo-scaled from NVIDIA's lidded Rubin (lid about 8.1 x 9.5 cm on the board, portrait), turned into this frame
     substrate: { w: 9.8, d: 8.4 },
     io: [-1, 1].map(s => ({ x: s * rubinIoX, z: 0, ...RUBIN_IO })),
-    lid: { w: 9.5, d: 8.1, skirt: 0.36 },
+    lid: { w: 9.5, d: 8.1, skirt: 0.085, solid: true },   // solid: the part ships under it, so the closed package wears it
     // a wider ball pitch spreads the same 26 x 26 grid past the wider interposer, so the NVLink lanes still step outward
     bga: { pitch: 0.32, n: 26, half: 4.0, r: 0.1 },
-    stiffener: { w: 9.6, d: 8.2, band: 0.35 },
-    fiducial: [4.2, 3.45],
-    capClusters: [...[-1, 1].flatMap(zs => [-2.2, 0, 2.2].map(x => ({ x, z: zs * 3.47, alongX: true }))),
-      ...[-1, 1].flatMap(xs => [-1.8, 0, 1.8].map(z => ({ x: xs * 4.12, z, alongX: false })))],
+    stiffener: { w: 9.6, d: 8.2, band: 0.65 },
+    fiducial: [4.0, 3.33],
+    // rows of tiny parts all round the margin, as NVIDIA's renders of the open package show
+    capClusters: [...[-1, 1].flatMap(zs => [-2.4, 0, 2.4].map(x => ({ x, z: zs * 3.38, alongX: true, n: 14 }))),
+      ...[-1, 1].flatMap(xs => [-1.7, 1.7].map(z => ({ x: xs * 4.03, z, alongX: false, n: 16 })))],
     tray: { turn: true },
   }),
 };
@@ -150,12 +164,14 @@ export function trayPackage(id) {
     hbm: p.hbm.sites.map(([x, z], i) => ({ i, spare: p.hbm.spare === i, ...s({ x, z, w: p.hbm.w, d: p.hbm.d }) })),
     // the tray's heat-spreader frame follows the substrate
     frame: { w: sub.w, d: sub.d },
+    // the metal ring as the chip level draws it: band along its sides (x), bandD in front and behind (z)
+    ring: { ...s({ w: p.stiffener.w, d: p.stiffener.d }), band: (turn ? p.stiffener.bandD ?? p.stiffener.band : p.stiffener.band) * k, bandD: (turn ? p.stiffener.band : p.stiffener.bandD ?? p.stiffener.band) * k },
   };
 }
 
 /** What the Blender scripts read (references/gpu-package.json): the whole descriptor, centimeters. */
 export function gpuPackageJson() {
-  return { unit: 'cm', ...GPU_PACKAGE };
+  return { unit: 'cm', heights: PACKAGE_HEIGHTS, ...GPU_PACKAGE };
 }
 
 /**

@@ -113,6 +113,8 @@ LOOKS = {
     'Tray etch gray': ((.24, .26, .29), .20, .50, 'none', 'fine marks on package tops: outlines and pin-1 dots, no letters'),
     'Tray package top': ((.0125, .0135, .0165), .10, .42, 'none', 'the upper laminate of the ConnectX-9 and BlueField-4 packages'),
     'Tray stiffener': ((.40, .405, .41), 1.0, .38, 'Brushed', 'the metal frames round the GPU and Vera packages'),
+    'Package lid, satin metal': ((.70, .665, .61), 1.0, .40, 'none', 'the one-piece lid over each Rubin GPU: pale warm silver, no lettering'),
+    'Package lid mark': ((.10, .095, .088), .30, .60, 'none', 'the small dark mark in one corner of that lid'),
     'Tray package substrate': ((.0075, .0095, .0105), .10, .50, 'none', 'Vera, ConnectX-9 and BlueField-4 substrates'),
     'CoWoS-L organic redistribution interposer': ((.012, .010, .010), .10, .50, 'none', 'GPU interposer'),
     'GPU die silicon backside': ((.068, .084, .122), .35, .30, 'none', 'Rubin compute and I/O dies'),
@@ -633,15 +635,18 @@ def packages():
     for i, (x, z) in enumerate(GPU):
         at('packages', f'Rubin GPU {i + 1}')
         box(x - P['substrate'][0] / 2, x + P['substrate'][0] / 2, .1125, .1675, z - P['substrate'][1] / 2, z + P['substrate'][1] / 2, 'GPU package substrate solder mask', r=.01, b=.004)
-        # the package of the chip level: a metal frame round the substrate's edge, a thin interposer, dies and stacks on it
+        # the package of the chip level (src/scenes/gpu-package.js): a wide metal ring on the substrate, a thin interposer, dies, I/O dies and
+        # stacks on it, all ending in one plane, and the lid the part ships under: one plain satin plate that rests on the ring
         w, d = P['substrate']
-        plate(rect(x - w / 2 + .006, x + w / 2 - .006, z - d / 2 + .006, z + d / 2 - .006, .016), [rect(x - w / 2 + .040, x + w / 2 - .040, z - d / 2 + .040, z + d / 2 - .040, .012)], .1675, .1935, STIF, 'y', .004)
+        plate(rect(x - w / 2 + .010, x + w / 2 - .010, z - d / 2 + .010, z + d / 2 - .010, .016), [rect(x - w / 2 + .075, x + w / 2 - .075, z - d / 2 + .075, z + d / 2 - .075, .016)], .1675, .1935, STIF, 'y', .003)
+        box(x - .405, x + .405, .1925, .2160, z - .475, z + .475, 'Package lid, satin metal', r=.016, b=.005)
+        bare(x + .372, .2160, z - .442, .017, .0012, .017, 'Package lid mark')
         cbox(x, .1720, z, *(P['interposer'][0], .009, P['interposer'][1]), 'CoWoS-L organic redistribution interposer', b=.002)
         for s in (-1, 1):
             for w_, d_, dz in ((*P['die'], P['dieZ']), (*P['io'], P['ioZ'])):
                 cbox(x, .1880, z + s * dz, w_, .023, d_, 'GPU die silicon backside', b=.0035)
             for hz in P['hbmZ']:
-                cbox(x + s * P['hbmX'], .1875, z + hz, P['hbm'][0], .022, P['hbm'][1], 'HBM molded top', r=.004, b=.0035)
+                cbox(x + s * P['hbmX'], .1885, z + hz, P['hbm'][0], .022, P['hbm'][1], 'HBM molded top', r=.004, b=.0035)
         n = pick(9, 18)
         for k in range(n):                                                                        # decoupling between the interposer and the frame
             u = -.32 + k * .64 / (n - 1)
@@ -873,7 +878,7 @@ def gpu_covers():
         P = lambda px, py: (X(py + o), yh, Z(px))
         # copper contact faces, one a GPU
         for gx, gz in [g for g in GPU if np.sign(g[0]) == np.sign(cx)]:
-            box(gx - .33, gx + .33, .2025, .245, gz - .42, gz + .42, CU, r=.03, b=.004)
+            box(gx - .33, gx + .33, .2190, .245, gz - .42, gz + .42, CU, r=.03, b=.004)
         y0, y1 = Y['gpuPlate']
         x0, x1, zA, zB = X(462 + o), X(245.5 + o), Z(468), Z(632)
         mid = X(354.3 + o)
@@ -1513,7 +1518,7 @@ def layout():
     heat('BlueField-4 supply', 'cool', [[xs, yMan, zS], *hop(xs, zR), *line(xs), *out], carrier='dpu')
     heat('BlueField-4 return', 'warm', [out[-1], *back[::-1], *line(xr)[::-1], [xr, yMan, zR]], carrier='dpu')
     for i, (gx, gz) in enumerate(GPU):
-        add(f'heat GPU {i + 1}', 'heat', 'hot', [[gx, .203, gz], [gx, .300, gz]], 'packages', role='source')
+        add(f'heat GPU {i + 1}', 'heat', 'hot', [[gx, .220, gz], [gx, .300, gz]], 'packages', role='source')
     for i, (gx, gz) in enumerate(CPU):
         add(f'heat Vera {i + 1}', 'heat', 'hot', [[gx, .213, gz], [gx, .386, gz]], 'packages', role='source')
     for i, (gx, gz) in enumerate(NIC):
@@ -1548,7 +1553,8 @@ def layout():
            [{'id': f'ibc-{i}', 'at': [x, PDB['y'] + .004, z], 'size': (.62, .44)} for i, (x, z) in enumerate(IBC)] + \
            [{'id': f'osfp-{i}-{j}', 'at': [x, y - .05, 4.0], 'size': (.23, .9)} for i, x in enumerate(CAGE_X) for j, y in enumerate(CAGE_Y)]
     name_at = lambda x, z, w: [x - w * .425 + (.020 + .017) * w / .38 + .145 / 2 * w / .38, .1721, z + w * .425 * .755]
-    prints = {'gpuName': [{'from': [x, .19, z + .416], 'dir': [0, -1, 0]} for x, z in GPU], 'gpuNameSize': [.22, .048],
+    # the GPU's name on the front edge of its substrate: the lid over the package carries no lettering
+    prints = {'gpuName': [{'from': [x, .140, z + .496], 'dir': [0, 0, -1]} for x, z in GPU], 'gpuNameSize': [.183, .040],
               'chipName': [{'text': 'ConnectX-9', 'at': name_at(x, z, CX9_SIZE), 'size': [.145, .030]} for x, z in CX9] + [{'text': 'BlueField-4', 'at': name_at(*DPU, DPU_SIZE), 'size': [.244, .0505]}]}   # the names the page's own part list uses
     lim = np.array([[-2.6, 0, -4.85], [2.6, .46, 4.9]])
     for k, f in flows.items():

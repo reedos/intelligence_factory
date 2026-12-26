@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { attachFlowRibbons } from '../flow-ribbons.js';
 import { filmFor } from '../flow-film.js';
 import { reflectNearby } from './near-reflections.js';
+import { polishPackages } from './package-closed.js';
 import { finFace, finLines, shadeGaps, tendFinFaces } from './fin-faces.js';
 
 const PROFILES = {
@@ -29,12 +30,16 @@ const TRAY = {
   fins: { radius: 3.7, center: [0, 1.9, .2], direct: .06 }, lids: { radius: 1.5, center: [0, .15, 2.6], direct: .3 }, shells: { radius: 2.4, center: [0, .3, -2.6], direct: .35 },
   gapSide: .4, gap: .27,   // what shows between two fins, against their edges
   tent: { intensity: .9, radius: 6.6, direct: .4, center: [0, .6, -.4] },
-  dieGlow: .05, dieTone: .65, dieRoom: { intensity: 1, radius: 5, center: [0, .1, -1], direct: .45 }, bare: 0x252a33, boardSheen: .3,
+  dieGlow: .05, dieRoom: 2.6, packageLid: { radius: 1.9, center: [0, .15, -2.7], direct: .3 }, bare: 0x252a33, boardSheen: .3,
   rough: 0, families: { zinc_steel: [[.42, .424, .43], .4], alu_fins: [[.56, .565, .57], .38], alu_machined: [[.62, .625, .63], .34],
     // pipes and fittings: round, so some line of them always mirrors a light
     stainless: [[.46, .46, .457], .5], nickel_satin: [[.47, .458, .44], .5] },
 };
 const LID = 'Brushed chip lid';   // the stepped nickel lids on Rubin's network chips (tools/patch-tray-closeup.mjs)
+// Level 5: the ring round the package, matt and pale (ServeTheHome's photo of Blackwell and H100; champagne on Vera Rubin, as in NVIDIA's
+// renders), and Vera Rubin's lid, pale warm silver (NVIDIA's photo of the board, 10/2025)
+const PACKAGE_METAL = { ring: { bare: [.60, .59, .565], rubin: [.62, .56, .47] }, ringRough: .55, ringRoom: { radius: 14, center: [0, .5, 0], direct: .3 },
+  lid: { color: [.70, .665, .61], rough: .4, env: 1.15, room: { radius: 14, center: [0, .5, 0], direct: .5 } } };
 const facing = { half: new THREE.Vector3(), to: new THREE.Vector3() };
 // H100's heat sinks: the far view's sheets over the stacks' faces, in the fins' own metal
 function finFaces(scene, tent, quality) {
@@ -158,8 +163,9 @@ export function applyComputeArtDirection({ built, level, quality = {}, matched =
     // Bare metal mirrors the tent, from where each point of it stands: a wide flat face then sweeps across the soft lights
     // from dark to light. Everything else keeps the dark bench, so boards and silicon hold their own colour.
     built.dressReflections = envFor => {
-      // the dies' glow, a light of their own baked in the file, made blue tiles of them: polished silicon is dark
-      scene.traverse(o => { if (o.isMesh && /^(GPU die silicon backside|Vera die silicon)/.test(o.material.name) && o.material.envMap === null) { o.material.emissiveIntensity = T.dieGlow; o.material.color.multiplyScalar(T.dieTone); o.material.envMap = envFor('wafer'); o.material.envMapIntensity = T.dieRoom.intensity; reflectNearby(o.material, T.dieRoom); } });
+      // the packages as they ship: one black mirror over dies, stacks and the mold between them (the dies' glow, a light of their own
+      // baked in the file, made blue tiles of them: only a trace is left)
+      polishPackages(scene, envFor('mirror'), { radius: T.dieRoom, glow: T.dieGlow });
       // the other bare silicon (the network chips' dies, the base under H100's dies, die flanks) shares one pale blue-grey in the
       // file; and a hard light at a low angle laid one milky sheet over a whole board or package. Colour first, a faint sheen left.
       const dull = new Set();
@@ -179,7 +185,7 @@ export function applyComputeArtDirection({ built, level, quality = {}, matched =
         if (m.name === 'Cooling layer: sink shroud') { seen.add(m); steel(m, 1); } else if (scene.userData.finFaces && /^Laser etched service mark/.test(m.name)) { seen.add(m); steel(m, .72); } } });
       seen.clear();
       const skins = scene.userData.traySkins, skinned = new Set();
-      const roomOf = m => m.name === LID ? T.lids : m.name === 'Tray connector shell' ? T.shells : m.userData.metalFamily === 'alu_fins' && scene.userData.finFaces ? T.fins : T.tent;
+      const roomOf = m => m.name === LID ? T.lids : m.name.startsWith('Package lid') ? T.packageLid : m.name === 'Tray connector shell' ? T.shells : m.userData.metalFamily === 'alu_fins' && scene.userData.finFaces ? T.fins : T.tent;
       scene.traverse(o => { if (o.isMesh && !o.userData.studioStage) for (const m of [].concat(o.material)) {
         if (seen.has(m) || !m.isMeshStandardMaterial || skins?.[m.name]?.mirror || m.metalness < .6 || m.metalnessMap || m.transparent || /silicon/i.test(m.name)) continue;
         seen.add(m);
@@ -205,7 +211,14 @@ export function applyComputeArtDirection({ built, level, quality = {}, matched =
   if (level === 5) {
     // Solder is a grey metal: dark where it reflects the dark of the studio, a small sharp light where it meets the lamps
     // (close-up review 12/25/2026, L5.10). The family's value, .70 and half rough, made pearls of the balls.
-    built.metalFinish = { dress: (m, family) => { if (family === 'solder' && /SAC/.test(m.name)) { m.color.setRGB(.36, .363, .366); m.roughness = .42; m.metalness = .55; } } };
+    built.metalFinish = { dress: (m, family) => { if (family === 'solder' && /SAC/.test(m.name)) { m.color.setRGB(.36, .363, .366); m.roughness = .42; m.metalness = .55; }
+      if (m.name.startsWith('Nickel plated steel stiffener')) { const { ring, ringRough } = PACKAGE_METAL; m.color.setRGB(...ring[built.scene.userData.packageClosed?.solidLid ? 'rubin' : 'bare']); m.roughness = ringRough; } } };
+    // Vera Rubin's lid: satin metal mirrors the tent from where each point of it stands, so the plate runs softly from dark to light
+    // (the ring mirrors what it did; the hard lights' own highlight on it, a white glare from some sides, is taken down)
+    built.scene.userData.dressLid = envFor => built.scene.traverse(o => { const m = o.isMesh && !Array.isArray(o.material) ? o.material : null, { lid, ringRoom } = PACKAGE_METAL;
+      if (m?.name.startsWith('Nickel plated steel stiffener')) { reflectNearby(m, ringRoom); return; }
+      if (!m || !/^Heat spreader lid/.test(m.name)) return;
+      m.color.setRGB(...lid.color); m.roughness = lid.rough; m.metalness = 1; m.envMap = envFor('tent'); m.envMapIntensity = lid.env; reflectNearby(m, lid.room); });
   }
   scene.userData.computeArtDirection = 'studio-streams-v2';
   // Keep the polished enclosure treatment while restoring conspicuous moving

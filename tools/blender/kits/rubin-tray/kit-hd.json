@@ -13,8 +13,8 @@
   {
    "file": "rubin-tray-packages-hd.glb",
    "group": "packages",
-   "bytes": 2040176,
-   "triangles": 64992
+   "bytes": 2085020,
+   "triangles": 66816
   },
   {
    "file": "rubin-tray-cold-hd.glb",
@@ -41,7 +41,7 @@
    "triangles": 19776
   }
  ],
- "triangles": 417412,
+ "triangles": 419236,
  "groups": {
   "base": {
    "node": "IFX_TRAY_BASE",
@@ -88,6 +88,8 @@
     "GPU die silicon backside": 576,
     "GPU package substrate solder mask": 1776,
     "HBM molded top": 8832,
+    "Package lid mark": 48,
+    "Package lid, satin metal": 1776,
     "Tray chip lid": 4968,
     "Tray connector polymer": 576,
     "Tray etch gray": 6720,
@@ -101,7 +103,7 @@
     "Tray stiffener": 5376,
     "Vera die silicon": 552
    },
-   "triangles": 64992
+   "triangles": 66816
   },
   "cold": {
    "node": "IFX_COOLING_LAYER",
@@ -437,6 +439,28 @@
    "roughness": 0.38,
    "finish": "Brushed",
    "what": "the metal frames round the GPU and Vera packages"
+  },
+  "Package lid, satin metal": {
+   "base_color_linear": [
+    0.7,
+    0.665,
+    0.61
+   ],
+   "metallic": 1.0,
+   "roughness": 0.4,
+   "finish": "none",
+   "what": "the one-piece lid over each Rubin GPU: pale warm silver, no lettering"
+  },
+  "Package lid mark": {
+   "base_color_linear": [
+    0.1,
+    0.095,
+    0.088
+   ],
+   "metallic": 0.3,
+   "roughness": 0.6,
+   "finish": "none",
+   "what": "the small dark mark in one corner of that lid"
   },
   "Tray package substrate": {
    "base_color_linear": [
@@ -1014,12 +1038,14 @@
   {
    "name": "Rubin GPU 1",
    "group": "packages",
-   "triangles": 4472,
+   "triangles": 4928,
    "materials": [
     "CoWoS-L organic redistribution interposer",
     "GPU die silicon backside",
     "GPU package substrate solder mask",
     "HBM molded top",
+    "Package lid mark",
+    "Package lid, satin metal",
     "Tray passive tan",
     "Tray stiffener"
    ],
@@ -1031,7 +1057,7 @@
     ],
     "hi": [
      -0.111,
-     0.01995,
+     0.02166,
      -0.236
     ]
    }
@@ -1039,12 +1065,14 @@
   {
    "name": "Rubin GPU 2",
    "group": "packages",
-   "triangles": 4472,
+   "triangles": 4928,
    "materials": [
     "CoWoS-L organic redistribution interposer",
     "GPU die silicon backside",
     "GPU package substrate solder mask",
     "HBM molded top",
+    "Package lid mark",
+    "Package lid, satin metal",
     "Tray passive tan",
     "Tray stiffener"
    ],
@@ -1056,7 +1084,7 @@
     ],
     "hi": [
      -0.023,
-     0.01995,
+     0.02166,
      -0.236
     ]
    }
@@ -1064,12 +1092,14 @@
   {
    "name": "Rubin GPU 3",
    "group": "packages",
-   "triangles": 4472,
+   "triangles": 4928,
    "materials": [
     "CoWoS-L organic redistribution interposer",
     "GPU die silicon backside",
     "GPU package substrate solder mask",
     "HBM molded top",
+    "Package lid mark",
+    "Package lid, satin metal",
     "Tray passive tan",
     "Tray stiffener"
    ],
@@ -1081,7 +1111,7 @@
     ],
     "hi": [
      0.107,
-     0.01995,
+     0.02166,
      -0.236
     ]
    }
@@ -1089,12 +1119,14 @@
   {
    "name": "Rubin GPU 4",
    "group": "packages",
-   "triangles": 4472,
+   "triangles": 4928,
    "materials": [
     "CoWoS-L organic redistribution interposer",
     "GPU die silicon backside",
     "GPU package substrate solder mask",
     "HBM molded top",
+    "Package lid mark",
+    "Package lid, satin metal",
     "Tray passive tan",
     "Tray stiffener"
    ],
@@ -1106,7 +1138,7 @@
     ],
     "hi": [
      0.195,
-     0.01995,
+     0.02166,
      -0.236
     ]
    }
@@ -2359,7 +2391,7 @@
    "bounds_m": {
     "lo": [
      -0.19149,
-     0.02025,
+     0.0219,
      -0.34362
     ],
     "hi": [
@@ -2403,7 +2435,7 @@
    "bounds_m": {
     "lo": [
      0.02622,
-     0.02025,
+     0.0219,
      -0.34362
     ],
     "hi": [

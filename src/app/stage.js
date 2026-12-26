@@ -183,7 +183,7 @@ const isInward = (from, to) => isSide(to) ? true : isSide(from) ? false : to > f
 
 // per scene defaults: bloom, ambient occlusion radius (world units, 0 = off), exposure. A scene can override any of
 // these, and pick its lighting environment and depth of field, by returning `look` from build():
-//   look: { bloom, bloomRadius, threshold, ao, exposure, env: 'room' | 'studio' | 'bench' | 'wafer' | 'tent' | 'indoor' | 'sky' | 'night', envIntensity, dof: true }
+//   look: { bloom, bloomRadius, threshold, ao, exposure, env: 'room' | 'studio' | 'bench' | 'wafer' | 'tent' | 'mirror' | 'indoor' | 'sky' | 'night', envIntensity, dof: true }
 //   `shells: { materials, env, intensity }` gives the named materials an environment of their own.
 // `bloomCap` (stage only) caps whatever bloom the level's own look asks for.
 // `lift` here (stage only) multiplies a level's own lights and environment after its art direction has set them.
@@ -386,6 +386,22 @@ function envScene(kind) {
       const lights = lobe(turn, 0.3, 0.25) + 0.7 * lobe(turn, 1.5, 0.27) + 0.9 * lobe(turn, 2.75, 0.24) + 0.7 * lobe(turn, 3.95, 0.27) + 0.85 * lobe(turn, 5.2, 0.25);
       return 0.02 + lights * (up < 0 ? 0.2 + 0.6 * rise(up, -0.95, -0.05) : 0.95 + 0.25 * rise(up, 0, 0.8)) + 0.15 * rise(up, 0.7, 1);
     });
+  } else if (kind === 'mirror') {     // what a closed GPU package's polished silicon mirrors (scenes/package-closed.js)
+    // A dark room with soft lights round it, long and leaning, each with a clear edge: from any side one of them crosses the
+    // package as a clean streak, with a faint sheen beside it. Between them the room is dark but not black.
+    // Drawn in a shader, so the lights' edges are as sharp as the environment map can hold.
+    s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, toneMapped: false,
+      vertexShader: 'varying vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec3 vWay;
+float away(float a, float at) { return abs(atan(sin(a - at), cos(a - at))); }
+float bar(float a, float at, float wide) { return 1.0 - smoothstep(wide * 0.7, wide, away(a, at)); }
+void main() {
+  vec3 way = normalize(vWay); float up = way.y, turn = atan(way.x, way.z) + up * 1.9;   // the angle round from the front (+z)
+  float lights = bar(turn, 4.5, 0.022) + bar(turn, 5.76, 0.028) + bar(turn, 0.73, 0.023) + bar(turn, 1.99, 0.028) + bar(turn, 3.25, 0.023), sheen = 0.0;
+  for (int j = 0; j < 5; j++) { float d = away(turn, 0.83 + 1.257 * float(j)) / 0.33; sheen += exp(-d * d); }
+  float k = 0.012 + 0.02 * (1.0 - smoothstep(0.0, 0.5, up)) + (2.0 * lights + 0.06 * sheen) * smoothstep(0.06, 0.2, up) * (1.0 - 0.75 * smoothstep(0.75, 0.97, up));
+  gl_FragColor = vec4(k * vec3(0.97, 1.0, 1.035), 1.0);
+}` })));
   } else if (kind === 'indoor') {     // a hall: rows of ceiling panels over grey walls
     box(40, 8, 40, '#3a3e44', 1, 0, 3, 0);
     for (let x = -15; x <= 15; x += 6) for (let z = -15; z <= 15; z += 6) panel(3, 1, '#fff4e6', 6, x, 6.9, z, Math.PI / 2, 0);
@@ -417,7 +433,7 @@ function envScene(kind) {
   } else s.add(new RoomEnvironment());
   return s;
 }
-function envFor(kind) { return envs[kind] ||= pmrem.fromScene(envScene(kind), 0.04).texture; }
+function envFor(kind) { return envs[kind] ||= pmrem.fromScene(envScene(kind), kind === 'mirror' ? 0.012 : 0.04).texture; }
 // Levels 3-9 (round 5): a soft studio backdrop in place of flat black, so dark hardware keeps its silhouette - lighter
 // behind the subject, falling to near black at the floor - filtered in linear light and dithered by the finish pass's grain, so it does not band. Levels 0-2 keep theirs.
 let backdropTex = null;

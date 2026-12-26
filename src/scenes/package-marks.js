@@ -26,6 +26,8 @@ export const GPU_MARKS = {
   rubin: { lid: { lines: ['NVIDIA'], size: [2.4, 0.56] } },
 };
 
+export const RING_INK = '#4b4e52';   // on a GPU package's metal ring: engraved, darker than the metal
+
 /** A print group for realizeSpots: one marking repeated on several packages, laser-etched grey on dark mould. */
 export function etch(name, text, size, spots, { ink = '#8f99a5', aspect = size[0] / size[1] } = {}) {
   return { name, lines: [{ text, size: .62, weight: 700 }], text: { px: 96, aspect, ink, align: 'center', pad: .04 }, size, spots,
