@@ -17,19 +17,22 @@ and the busbar clip stand out behind it, as they do in the figure.
 Groups (one node each in the web file, one file each in hd). What moves, and how, is in kit-<detail>.json "groups":
   base      pan, walls, bay dividers, boards and what is soldered to them, busbar, power modules, rear connectors
   packages  the GPU, Vera, ConnectX-9 and BlueField-4 packages and the 16 SOCAMM modules
-  cold      all that carries coolant: black GPU covers with their hoses, Vera covers, manifold, bay plates, couplers
-  covers    black covers that carry none: over the busbar, the power board and the rear connectors
-  front     the champagne face, handles, end posts, port cages and springs, drives, BlueField frame
+  cold      all that carries coolant: black GPU covers with their hoses, Vera covers, manifold, bay plates, couplers, and the
+            white springs that press the flat hoses onto the cages and drives
+  covers    covers that carry none: over the busbar, the power board and the rear connectors, and the white BlueField frame
+  front     the champagne face, handles, end posts, port cages, drives
   modules   eight optical modules for the cages (the figures show the cages empty: hide this node to match them)
 
 Usage: blender -b --factory-startup --python-exit-code 1 -P tools/blender/rubin-tray-kit.py -- web|hd [out_dir]
 out_dir defaults to tools/blender/kits/rubin-tray. Writes rubin-tray-web.glb or rubin-tray-<group>-hd.glb, kit-<detail>.json
 (groups, looks, parts with boxes, counts) and layout.json (devices, ports, pins, flow routes: the numbers both builds read).
-Ends with exit code 1 if a solid is open or inside out, or a flow or pin leaves the tray. Prints RUBIN_TRAY_DONE."""
+Ends with exit code 1 if a solid is open or inside out, two materials share a face, a part touches nothing, or a flow or pin
+leaves the tray. Prints RUBIN_TRAY_DONE."""
 import json, math, os, pathlib, random, sys
 import bpy
 import numpy as np
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -82,7 +85,7 @@ MID_Z = -.10                                                       # the PCIe mi
 MID_X = [-1.89, -1.36, -.82, -.40, .40, .82, 1.36, 1.89]           # its connector housings
 QD_REAR = [{'x': X(434), 'side': 'cool', 'chip': 1}, {'x': X(272), 'side': 'warm', 'chip': 1}, {'x': X(720), 'side': 'cool', 'chip': 0}, {'x': X(558), 'side': 'warm', 'chip': 0}]
 QD_FRONT = [{'x': X(362), 'side': 'cool', 'bay': 1}, {'x': X(230), 'side': 'warm', 'bay': 1}, {'x': X(763), 'side': 'cool', 'bay': 0}, {'x': X(631), 'side': 'warm', 'bay': 0}]
-Y = {'gpuPlate': (.236, .272), 'vera': (.236, .380), 'hose': .323, 'rail': .300, 'manifold': (.236, .392), 'busCover': (.236, .398),
+Y = {'gpuPlate': (.236, .272), 'vera': (.236, .380), 'hose': .320, 'rail': .300, 'manifold': (.236, .392), 'busCover': (.236, .398),
      'block': (.240, .384), 'crossbar': (.262, .342), 'bayPlate': (.236, .256), 'flatHose': (.256, .298)}
 
 # ----------------------------------------------------------------------------------------------------------- the looks
@@ -90,17 +93,17 @@ Y = {'gpuPlate': (.236, .272), 'vera': (.236, .380), 'hose': .323, 'rail': .300,
 LOOKS = {
     'Tray champagne': ((.355, .292, .205), .92, .40, 'Blast', 'the front face, handles and end posts: champagne anodized metal'),
     'Tray champagne door': ((.375, .312, .222), .92, .36, 'Brushed', 'the four cache-drive doors, a touch lighter'),
-    'Tray cover black': ((.0235, .0240, .0250), .0, .40, 'Peel', 'satin black covers: GPU plates, Vera, manifold, busbar, power board'),
-    'Tray cover black deep': ((.0130, .0133, .0140), .0, .52, 'Peel', 'lower and recessed black: bay plates, ledges, liners'),
-    'Tray plate black': ((.0390, .0405, .0402), .20, .44, 'Blast', 'the cold blocks over ConnectX-9 and BlueField-4: anodized, a shade lighter'),
-    'Tray hose black': ((.0165, .0168, .0175), .0, .50, 'Grain', 'hoses, elbows and flat hoses'),
-    'Tray fitting black': ((.0280, .0285, .0300), .0, .34, 'Grain', 'hose blocks, elbows, latches: glossier moulding'),
+    'Tray cover black': ((.0078, .0080, .0084), .0, .42, 'Peel', 'satin black covers: GPU plates, Vera, manifold, busbar, power board'),
+    'Tray cover black deep': ((.0060, .0061, .0064), .0, .58, 'Peel', 'lower and recessed black: bay plates, ledges, liners'),
+    'Tray plate black': ((.0215, .0255, .0238), .10, .50, 'Blast', 'the cold blocks over ConnectX-9 and BlueField-4: anodized, a shade lighter'),
+    'Tray hose black': ((.0085, .0086, .0089), .0, .54, 'Grain', 'hoses, elbows and flat hoses'),
+    'Tray fitting black': ((.0120, .0122, .0127), .0, .32, 'Grain', 'hose blocks, elbows, latches: glossier moulding'),
     'Tray gasket black': ((.0055, .0055, .0060), .0, .82, 'none', 'gaskets, seams, holes'),
     'Tray screw black': ((.030, .031, .033), .85, .30, 'Machined', 'black-oxide screws'),
     'Tray screw steel': ((.62, .63, .64), 1.0, .34, 'Machined', 'zinc-plated screws'),
     'Tray wall steel': ((.66, .67, .68), 1.0, .30, 'Brushed', 'the bright side walls and the pan'),
     'Tray spring white': ((.80, .81, .80), .35, .36, 'none', 'cage and drive springs, bright plated'),
-    'Tray frame white': ((.76, .77, .77), .25, .42, 'Blast', 'the BlueField frame'),
+    'Tray frame white': ((.88, .885, .885), .05, .45, 'Blast', 'the BlueField frame'),
     'Tray coupler silver': ((.80, .81, .82), .9, .30, 'Machined', 'quick couplers and coolant couplings'),
     'Tray cage steel': ((.47, .44, .375), 1.0, .34, 'Brushed', 'port cages'),
     'Tray solder mask': ((.0070, .0110, .0100), .10, .46, 'none', 'boards: near-black green solder mask (tray-pcb.js paints this material on the site)'),
@@ -124,6 +127,7 @@ LOOKS = {
     'Tray module shell': ((.53, .53, .52), 1.0, .38, 'Blast', 'optical module shells'),
     'Tray pull tab': ((.020, .021, .023), .0, .60, 'Grain', 'module pull tabs, black'),
     'Tray ferrule': ((.50, .45, .34), .0, .50, 'none', 'MPO ferrules'),
+    'Tray button pale': ((.60, .55, .46), .30, .42, 'none', 'the three front buttons'),
     'Tray link light': ((.38, .80, .36), .0, .40, 'none', 'link lights (emissive .3)'),
     'Tray port light amber': ((.80, .32, .26), .0, .40, 'none', 'RJ45 activity lights (emissive .2)'),
 }
@@ -146,6 +150,8 @@ GROUPS = {   # node: the website's node name; word: the mesh name's middle; move
 STORE = {}            # (group, material) -> [positions, normals] of triangle corners
 PARTS = {}            # part name -> {group, lo, hi, triangles, materials}
 CTX = {'group': 'base', 'part': 'pan'}
+SOLIDS = []           # (group, part, material, triangle corners): for the shared-face and floating-part checks
+PIPE = {}             # hose name -> (path, bend, radius or half thickness): the coolant routes follow the same centre lines
 
 
 def at(group, part):
@@ -201,6 +207,7 @@ def solid(V, F, mat, closed=True, weight=None):
 
 
 def put(P, N, mat):
+    SOLIDS.append((CTX['group'], CTX['part'], mat, P))
     s = STORE.setdefault((CTX['group'], mat), [[], []])
     s[0].append(P); s[1].append(N)
     lo, hi = P.reshape(-1, 3).min(0), P.reshape(-1, 3).max(0)
@@ -442,18 +449,45 @@ def ribbon(path, w, y0, y1, mat, bend=.25, b=.014):
     plate(np.concatenate([P + N, (P - N)[::-1]]), [], y0, y1, mat, 'y', b, n=pick(1, 4))
 
 
+def strap(path, w, t, mat, bend=.25, b=.012, m=None):
+    """a flat hose in space: path [(x, y, z)] down its middle, width and thickness numbers or functions of z, rounded edges"""
+    P = smooth(path, bend, m or pick(6, 14))
+    d = np.diff(P, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]
+    T = np.vstack([d[:1], d[:-1] + d[1:], d[-1:]]); T /= np.linalg.norm(T, axis=1)[:, None]
+    f = lambda q, z: q(z) if callable(q) else q
+    k = pick(1, 3)
+    V = []
+    for p, q in zip(P, T):
+        s = np.cross(q, (0, 1, 0)); s /= np.linalg.norm(s); u = np.cross(s, q)
+        hw, ht = f(w, p[2]) / 2, f(t, p[2]) / 2
+        r = min(b, ht * .9)
+        for cx, cy, a in ((hw - r, -ht + r, -90), (hw - r, ht - r, 0), (-hw + r, ht - r, 90), (-hw + r, -ht + r, 180)):
+            for j in range(k + 1):
+                g = math.radians(a + 90 * j / k)
+                V.append(p + s * (cx + r * cos(g)) + u * (cy + r * sin(g)))
+    n = 4 * (k + 1); F = []
+    for i in range(len(P) - 1):
+        for j in range(n):
+            a, c = i * n + j, i * n + (j + 1) % n
+            F += [(a, c, c + n), (a, c + n, a + n)]
+    e = (len(P) - 1) * n
+    for j in range(1, n - 1):
+        F += [(0, j + 1, j), (e, e + j, e + j + 1)]
+    solid(V, F, mat)
+
+
 def screw(x, y, z, r=.03, h=.018, mat=SCB, axis='y', s=1):
     """a socket-head screw standing on y (or on z, axis='z'): a hexagon socket in hd, a plain recess on the web"""
-    d = h * .62
+    d = h * .44
     f = lambda q: q if s > 0 else -q
     if HD:
         c = (x, z) if axis == 'y' else (x, y) if axis == 'z' else (z, y)
         w = {'y': y, 'z': z, 'x': x}[axis]
         hexa = [(c[0] + r * .52 * cos(pi / 3 * k), c[1] + r * .52 * sin(pi / 3 * k)) for k in range(6)]
         plate(disc(*c, r, 24), [hexa], w, w + f(h), mat, axis, r * .14, n=2) if s > 0 else plate(disc(*c, r, 24), [hexa], w - h, w, mat, axis, r * .14, n=2)
-        plate(disc(*c, r * .6, 12), [], *sorted((w, w + f(h - d))), GASK, axis, 0)
+        plate(disc(*c, r * .6, 12), [], *sorted((w + f(h * .1), w + f(h - d))), GASK, axis, 0)
     else:
-        lathe([(r, 0), (r, f(h * .8)), (r * .84, f(h)), (r * .5, f(h)), (r * .5, f(h - d))], mat, (x, y, z), axis, 10)
+        lathe([(r, 0), (r, f(h * .8)), (r * .84, f(h)), (r * .5, f(h)), (r * .5, f(h * .56))], mat, (x, y, z), axis, 10)
 
 
 def standoff(x, z, y0, y1, r=.038):
@@ -463,9 +497,8 @@ def standoff(x, z, y0, y1, r=.038):
 
 def hole(x, y, z, r, mat=GASK, axis='y', h=.0015):
     """a drilled hole, seen as a dark disc a hair above its face"""
-    c = (x, z) if axis == 'y' else (x, y)
-    w = y if axis == 'y' else z
-    plate(disc(*c, r, pick(8, 20)), [], w - .004, w + h, mat, axis, 0)
+    c, w = {'y': ((x, z), y), 'z': ((x, y), z), 'x': ((z, y), x)}[axis]
+    plate(disc(*c, r, pick(8, 20)), [], *sorted((w - (.004 if h > 0 else -.004), w + h)), mat, axis, 0)
 
 
 # ----------------------------------------------------------------------------------------------------------- the parts
@@ -481,13 +514,23 @@ def chassis():
             slots = [rect(z - .10, z + .10, .395, .415, .010) for z in (-3.0, -2.35, -1.4, -.62)]
         plate(rect(PAN_Z[0], PAN_Z[1], 0, WALL_H), slots, x0, x1, WALL, 'x', .003, n=1)
         box(s * 2.105, s * 2.19, WALL_H - .014, WALL_H, PAN_Z[0] + .3, Z(788), WALL, b=.003)     # the wall's folded top edge
+        face = s * (WALL_X + .0175)
         for z in (-3.2, -1.9, -.4, .8, 2.0, 3.2):
             lathe([(.045, 0), (.045, s * .008), (.03, s * .016)], WALL, (s * (WALL_X + .0165), .22, z), 'x', pick(12, 28))
+        # what the closed figure's side shows: guide studs, short slots under the top edge and near the floor, pairs of small holes
+        for z in (-2.55, 0.18, 2.62):
+            lathe([(.034, 0), (.034, s * .006), (.022, s * .010), (.022, s * .034), (.036, s * .038), (.036, s * .050), (.030, s * .054)], SILV, (s * (WALL_X + .0165), .27, z), 'x', pick(12, 28))
+        for k, z in enumerate((-3.45, -2.9, -2.2, -1.55, -.95, .45, 1.15, 1.72, 2.32, 2.95)):
+            y, half = (.392, .060) if k % 2 == 0 else (.062, .045)
+            plate(rect(z - half, z + half, y - .011, y + .011, .010), [], *sorted((face - s * .004, face + s * .0015)), GASK, 'x', 0)
+        for z in (-3.05, -2.05, -1.25, -.15, 1.40, 1.92, 2.40, 3.05):
+            for dy in (.120, .335):
+                hole(face, dy, z + (.05 if dy > .2 else -.04), .013, GASK, 'x', s * .0015)
     at('base', 'bay dividers')
     for x in (X(384.5), X(607.5)):
-        box(x - .018, x + .018, .035, .33, .95, 4.30, BLK, b=.004)
+        box(x - .018, x + .018, .037, .33, .95, 4.30, BLK, b=.004)
         box(x - .034, x + .034, .325, .345, .95, 4.30, BLK, b=.005)
-        for z in (Z(1024), Z(1138), Z(1348), Z(1428)):
+        for z in (Z(1032), Z(1138), Z(1348), Z(1428)):
             screw(x, .345, z, .017, .006)
 
 
@@ -509,7 +552,7 @@ def boards():
         for s, skip in ((-1, 3), (1, 5 if inner > 0 else 1)):
             vrm_row(x - .36, z + s * .60, 7, -s, {skip})
         for k in range(8):
-            u = -.36 + k * .103
+            u = -.363 + k * .1037
             for s in (-1, 1):
                 if not ((s < 0 and abs(u) < .1) or (s > 0 and abs(u - inner * .24) < .12)):
                     bare(x + u, .096, z + s * .512, .026, .017, .014, TAN)
@@ -573,7 +616,8 @@ def packages():
         for k in range(pick(9, 18)):                                                              # decoupling round the interposer
             u = -.36 + k * .72 / (pick(9, 18) - 1)
             for s in (-1, 1):
-                bare(x + u, .171, z + s * .435, pick(.026, .016), .010, .012, TAN)
+                if s < 0 or abs(u) > .19:                                                         # the front margin's middle is kept for the etched name
+                    bare(x + u, .171, z + s * .435, pick(.026, .016), .010, .012, TAN)
     for i, (x, z) in enumerate(CPU):
         at('packages', f'Vera CPU {i + 1}')
         box(x - .375, x + .375, .1125, .1675, z - .385, z + .385, 'Tray package substrate', r=.01, b=.004)
@@ -591,7 +635,7 @@ def packages():
     for m in SOCAMM_AT:
         at('packages', f'SOCAMM {m["cpu"] + 1}-{"L" if m["side"] < 0 else "R"}{m["k"] + 1}')
         x, z = m['x'], m['z']
-        cbox(x, .103, z, S['w'] - .03, .03, S['len'] - .06, POLY, b=.004)
+        cbox(x, .104, z, S['w'] - .03, .034, S['len'] - .06, POLY, b=.004)
         cbox(x, .129, z, S['w'], .02, S['len'], PCB, b=.002)
         for pz in S['pkgZ']:
             cbox(x, .1565, z + pz, S['pkg'][0], .035, S['pkg'][1], CHIP, b=.004)
@@ -613,13 +657,13 @@ def package(x, z, w, lid):
 def power():
     at('base', 'busbar clip')
     # the clip's two black cheeks stand out behind the cover (figure px 337 to 373), silver fingers between them
+    blade = [(.030, -3.95), (.030, -4.15), (.022, -4.20), (.036, -4.27), (.036, -4.35), (.013, Z(337)), (-.013, Z(337)), (-.036, -4.35), (-.036, -4.27), (-.022, -4.20), (-.030, -4.15), (-.030, -3.95)]
     for s in (-1, 1):
         for y0, y1 in ((.075, .185), (.215, .325)):
-            box(s * .045, s * .105, y0, y1, Z(337), -3.95, POLY, r=.02, b=.008)
-        for k in range(pick(4, 7)):
-            y = .10 + k * .20 / (pick(4, 7) - 1)
-            bare(s * .036, y, -4.27, .006, pick(.030, .018), .30, SFING)
-            bare(s * .030, y, -4.33, .008, pick(.030, .018), .05, SFING)
+            plate(round_poly([(s * .072 + x, z) for x, z in blade], [0, .03, .03, .04, .04, .010, .010, .04, .04, .03, .03, 0], pick(1, 4)), [], y0, y1, POLY, 'y', .008)
+        for y0 in (.095, .235):
+            for k in range(pick(2, 4)):
+                bare(s * .034, y0 + k * .070 / (pick(2, 4) - 1), -4.31, .008, pick(.030, .016), .07, SFING)
     box(-.17, .17, .06, .335, -3.97, -3.70, POLY, r=.02, b=.010)
     for s in (-1, 1):
         screw(s * .125, .335, -3.83, .02, .012, SCS)
@@ -636,15 +680,15 @@ def power():
         box(s * .055, s * .145, .0895, .112, -3.52, .50, CU, b=.003)
         cx = 1 if s > 0 else 0
         for z in (GPU_Z - .60, GPU_Z + .60, CPU_Z - .47, CPU_Z + .47):                            # a tab off the bar toward each regulator row
-            box(s * .14, s * (.24 if z < -2 else .80), .0895, .098, z - .035, z + .035, CU, b=.002)
+            box(s * .14, s * (.24 if z < -2 else .80), .0895, .098, z - .070, z + .070, CU, b=.002)
     at('base', 'power distribution board')
     box(PDB['x0'], PDB['x1'], PDB['y'] - .0175, PDB['y'], PDB['z0'], PDB['z1'], PCB, r=.03, b=.003)
     for x, z in ((-.74, .46), (.74, .46), (-.74, 1.50), (.74, 1.50)):
-        lathe([(.03, .035), (.03, .083)], SCS, (x, 0, z), 'y', pick(8, 20)); screw(x, PDB['y'], z, .028, .016, SCS)
+        lathe([(.03, .038), (.03, .084)], SCS, (x, 0, z), 'y', pick(8, 20)); screw(x, PDB['y'], z, .028, .016, SCS)
     y = PDB['y']
     for i, (x, z) in enumerate(IBC):
         at('base', f'bus converter {i + 1}')
-        cbox(x, y + .016, z, .62, .026, .44, 'Tray chip lid', r=.02, b=.004)
+        cbox(x, y + .0140, z, .62, .030, .44, 'Tray chip lid', r=.02, b=.004)
         cbox(x, y + .034, z, .58, .012, .40, PCB, b=.002)
         cbox(x, y + .076, z, .20, .076, .26, IND, r=.02, b=.010)
         for s in (-1, 1):
@@ -682,13 +726,13 @@ def connectors():
     at('base', 'PCIe midplane')
     for s in (-1, 1):                                                                             # in two halves: the busbar and the 12 V bars pass between them
         x0, x1 = sorted((s * .17, s * 2.10))
-        box(x0, x1, .045, .228, MID_Z - .02, MID_Z + .02, PCB, b=.003)
-        box(x0, x1, .035, .062, MID_Z - .075, MID_Z + .075, BLK, b=.004)
+        box(x0 + .006, x1 - .006, .045, .228, MID_Z - .02, MID_Z + .02, PCB, b=.003)
+        box(x0, x1, .037, .062, MID_Z - .075, MID_Z + .075, BLK, b=.004)
     for i, x in enumerate(MID_X):
         at('base', f'midplane connector {i + 1}')
         for s in (-1, 1):
             z = MID_Z + s * .105
-            box(x - .19, x + .19, .066, .215, z - .083, z + .083, POLY, r=.01, b=.007)
+            box(x - .19, x + .19, .062, .215, z - (.087 if s > 0 else .083), z + (.083 if s > 0 else .087), POLY, r=.01, b=.007)
             for r in range(2):
                 bare(x, .115 + r * .06, z + s * .084, .32, .012, .006, GOLD)
     for i, sx in enumerate((-1, 1)):
@@ -713,37 +757,64 @@ def management():
     box(x0, x1, y - .012, y, z0, z1, EDGE, r=.012, b=.002)
     box(X(424), X(397), .20, .222, Z(1194), z0 + .06, EDGE, b=.002)                                # the small green bracket board behind it
     screw(X(410), .222, Z(1201), .030, .022)
-    box(x0 + .01, x1 - .01, y, y + .055, z0 + .02, z0 + .075, WHT, b=.005)                         # white board connector
-    box(x0 + .02, x0 + .12, y, y + .05, z0 + .11, z0 + .19, POLY, b=.004)
-    lathe([(.052, y), (.052, y + .02), (.046, y + .024)], SILV, ((x0 + x1) / 2 + .02, 0, z0 + .30), 'y', pick(14, 36))
-    for k, (dx, dz, w, d, h, m) in enumerate(((.05, .30, .05, .10, .034, WHT), (.05, .43, .05, .06, .03, TAN), (.055, .53, .07, .09, .034, WHT),
-                                              (.20, .47, .10, .12, .022, CHIP), (.12, .66, .16, .12, .022, CHIP), (.235, .62, .03, .20, .024, WHT))):
-        cbox(x0 + dx, y + h / 2, z0 + dz, w, h, d, m, b=.004)
-    # the boot drive on its carrier: a bare drive card with a plain metal label plate
+    xm = (x0 + x1) / 2
+    used = []                                                                                     # plan boxes of what is placed: nothing small lands on one
+    def put_(x, z, w, h, d, m, b=.004, base=y):
+        used.append((x - w / 2, x + w / 2, z - d / 2, z + d / 2)); cbox(x, base + h / 2, z, w, h, d, m, b=b)
+    put_(xm, Z(1226), .245, .058, .055, WHT)                                                      # white board connector across the rear
+    put_(X(396.5), Z(1241), .068, .075, .150, POLY)                                               # tall black connector beside it
+    put_(X(422), Z(1238.5), .060, .040, .090, CHIP)
+    lathe([(.050, y), (.050, y + .020), (.044, y + .026)], SILV, (X(407.7), 0, Z(1264)), 'y', pick(14, 36))   # the round coil
+    lathe([(.022, y + .025), (.022, y + .028)], POLY, (X(407.7), 0, Z(1264)), 'y', pick(10, 24))
+    used.append((X(407.7) - .056, X(407.7) + .056, Z(1264) - .056, Z(1264) + .056))
+    for px, w, m in ((1250.5, .070, WHT), (1261.5, .070, TAN), (1272.0, .070, WHT)):              # three tall connectors in a row along one edge
+        put_(X(421.5), Z(px), .072, .046, w, m)
+    put_(X(395.8), Z(1270), .034, .030, .200, WHT)
+    put_(X(407.7), Z(1294.6), .100, .012, .100, CU, .003); cbox(X(407.7), y + .026, Z(1294.6), .078, .032, .078, CHIP, b=.006)   # controller in its copper-colored frame
+    put_(X(422.5), Z(1287), .040, .050, .060, CHIP)
+    # the boot drive on its carrier: a bare drive card between two bright rails, a round cell on it
     at('base', 'E1.S boot drive')
-    d0, d1 = z0 + .80, z1 - .14
-    box(x0 + .062, x1 - .062, y + .022, y + .032, d0, d1, PCB, b=.002)
-    for k in range(4):
-        cbox((x0 + x1) / 2, y + .042, d0 + .12 + k * .175, .12, .02, .13, CHIP, b=.004)
-    screw((x0 + x1) / 2, y + .032, d1 - .05, .026, .016, SCS)
-    cbox((x0 + x1) / 2, y + .024, d0 - .02, .20, .048, .05, POLY, b=.004)
+    d0, d1 = Z(1303), Z(1425)
+    for xx, a, b_ in ((X(399.3), Z(1303), Z(1425)), (X(421.8), Z(1297), Z(1417))):
+        n = pick(3, 5)
+        for k in range(n):
+            q = (b_ - a) / n
+            box(xx - .024, xx + .024, y - .002, y + .052, a + k * q + .006, a + (k + 1) * q - .006, 'Tray contact silver', b=.005)
+        for k in range(pick(10, 26)):                                                             # contact slots along the rail's top
+            bare(xx, y + .0525, a + .03 + (b_ - a - .06) * k / (pick(10, 26) - 1), .026, .003, pick(.022, .012), POLY)
+        used.append((xx - .03, xx + .03, a, b_))
+    c = X(410.6)
+    box(c - .052, c + .052, y + .020, y + .030, d0 + .02, d1 - .02, PCB, b=.002)
+    for px in (1303, 1425):                                                                       # the card stands on its two end connectors
+        cbox(c, y + .024, Z(px) + (.03 if px < 1400 else -.03), .108, .052, .050, POLY, b=.004)
+    used.append((c - .056, c + .056, d0 - .02, d1 + .02))
+    for px, w, h, d, m in ((1318, .080, .016, .105, CHIP), (1334, .080, .016, .105, CHIP), (1371.5, .075, .014, .085, 'Tray chip lid'), (1386, .080, .016, .105, CHIP), (1401, .080, .016, .105, CHIP)):
+        cbox(c, y + .030 + h / 2 - .001, Z(px), w, h, d, m, b=.004)
+    lathe([(.040, y + .029), (.040, y + .046), (.035, y + .050)], TAN, (c, 0, Z(1354)), 'y', pick(14, 36))     # the round cell
+    lathe([(.030, y + .049), (.030, y + .0525)], SILV, (c, 0, Z(1354)), 'y', pick(12, 32))
+    for k in range(pick(6, 12)):
+        for e in (-1, 1):
+            bare(c + e * .044, y + .034, Z(1342) + k * .20 / (pick(6, 12) - 1), .008, .010, pick(.014, .009), TAN)
     at('base', 'system management parts')
-    for s in (-1, 1):
-        xx = x0 + .018 if s < 0 else x1 - .018
-        for k in range(pick(12, 26)):
-            z = d0 + (d1 - d0) * k / (pick(12, 26) - 1)
-            bare(xx, y + .010, z, .022, .02, rnd.choice((.03, .045)) * pick(1, .6), rnd.choice((WHT, 'Tray chip lid', TAN, CHIP, 'Tray chip lid')))
-    for s in (-1, 1):                                                                             # the bright rails either side of the drive
-        xx = x0 + .034 if s < 0 else x1 - .034
-        for a, b in ((0, .30), (.32, .62), (.64, .98)):
-            box(xx - .021, xx + .021, y, y + .050, d0 + a * (d1 - d0), d0 + b * (d1 - d0), 'Tray contact silver', b=.004)
-    for k in range(pick(80, 220)):
-        bare(x0 + .03 + rnd.random() * (x1 - x0 - .06), y + .006, z0 + .10 + rnd.random() * .66, .016 + rnd.random() * .014, .012, .012 + rnd.random() * .014, rnd.choice((TAN, 'Tray contact silver', 'Tray contact silver', CHIP, WHT, WHT)))
-    for k in range(2):
-        cbox((x0 + x1) / 2, y + .02, z1 - .10 + k * .055, .24, .04, .035, 'Tray chip lid' if k else POLY, b=.004)
+    lathe([(.040, y - .002), (.040, y + .012), (.034, y + .014)], CU, (X(410), 0, Z(1433.5)), 'y', pick(14, 36))
+    lathe([(.030, y + .013), (.030, y + .040), (.026, y + .044)], CHIP, (X(410), 0, Z(1433.5)), 'y', pick(14, 36))
+    used.append((X(410) - .045, X(410) + .045, Z(1433.5) - .045, Z(1433.5) + .045))
+    put_(X(399.5), Z(1433.5), .044, .050, .085, WHT); put_(X(421), Z(1430), .050, .042, .120, POLY)
+    # small parts on a grid, one to a cell, in rows; heights in steps so no two neighbours' tops are level
+    cx, cz = pick((.030, .036), (.0215, .024))
+    nx, nz = int((x1 - x0 - .024) / cx), int((z1 - z0 - .05) / cz)
+    for a in range(nx):
+        for b_ in range(nz):
+            px, pz = x0 + .012 + (a + .5) * cx, z0 + .025 + (b_ + .5) * cz
+            w, d = cx * (.42 + .34 * rnd.random()), cz * (.42 + .34 * rnd.random())
+            m = rnd.choice((TAN, WHT, 'Tray contact silver', CHIP, 'Tray chip lid', TAN, WHT))
+            if rnd.random() < .10 or any(px + w / 2 > u0 - .002 and px - w / 2 < u1 + .002 and pz + d / 2 > v0 - .002 and pz - d / 2 < v1 + .002 for u0, u1, v0, v1 in used):
+                continue
+            h = .010 + .002 * ((a * 3 + b_ * 5) % 7)
+            bare(px, y + h / 2 - .001, pz, w, h + .002, d, m)
 
 
-def hose_block(px, py, w=.150, d=.155, y0=.270, y1=.392, r=.022):
+def hose_block(px, py, w=.184, d=.212, y0=.262, y1=.396, r=.022):
     x, z = X(py), Z(px)
     box(x - w / 2, x + w / 2, y0, y1, z - d / 2, z + d / 2, FITB, r=r, b=.012)
 
@@ -753,7 +824,7 @@ def collar(x, y, z, r, w, axis, mat=HOSE):
 
 
 def gpu_covers():
-    yh, r = Y['hose'], .051
+    yh, r = Y['hose'], .057
     for i, cx in enumerate(SUPER_X):
         at('cold', f'GPU covers {i + 1}')
         o = 0 if i else 286.5                                                                     # the second superchip is the same assembly, moved over
@@ -772,22 +843,22 @@ def gpu_covers():
         for px, py in ((486.7, 286.7), (486.7, 422.3)):
             hole(X(py + o), y1, Z(px), .014)
         at('cold', f'GPU hoses {i + 1}')
-        elbow = P(556.7, 287.7)
-        # block 1: the +x GPU's upright elbow with the loop hose; its return beside it; the two straight runs; the -x GPU's block
-        x, _, z = elbow
-        plate([(x - .072, z - .10), (x + .072, z - .10)] + [(x + .072 * cos(t), z + .03 + .072 * sin(t)) for t in np.linspace(0, pi, pick(7, 17))], [], .270, .394, FITB, 'y', .014)
-        for px, py, w, d in ((557.3, 340, .165, .185), (557.3, 366.7, .165, .185), (557.3, 419.3, .165, .185)):
-            hose_block(px, py + o, w, d)
-        hose_block(556.7, 313.3 + o, .125, .13)
-        tube([P(557, 318), P(557, 334)], .030, FITB, 0, pick(10, 24))
-        loop = [P(545, 288), P(500, 288), P(500, 419.5), P(545, 419.5)]
-        tube(loop, r, HOSE, .27, m=pick(7, 18))
-        for py in (288, 419.5):
-            x, y, z = P(535, py); collar(x, y, z, r + .010, .115, 'z')
-        for a, b_, py2 in ((313.3, 580, 287), (340, 580, 341), (366.7, 580, 367.5), (419.3, 580, 426)):
-            path = [P(566, a), P(596, a), P(612, (a + py2) / 2), P(632, py2)] if abs(a - py2) > 3 else [P(566, a), P(632, py2)]
-            tube(path, r - .004, HOSE, .30)
-            x, y, z = P(579, a); collar(x, y, z, r + .006, .12, 'z')
+        # the bow hose with its upright elbow; the small return block joined to the block beside it; the three straight runs' blocks
+        x, zb, zn = X(287.8 + o), Z(543.1), Z(570.3) - .092
+        plate([(x - .092, zb), (x + .092, zb)] + [(x + .092 * cos(t), zn + .092 * sin(t)) for t in np.linspace(0, pi, pick(9, 19))], [], .262, .398, FITB, 'y', .014)
+        for py in (339.8, 366.9, 419.2):
+            hose_block(557.2, py + o)
+        hose_block(557.2, 313.2 + o, .137, .147)
+        tube([P(557.2, 318), P(557.2, 332)], .044, FITB, 0, pick(10, 24))
+        for name, path, bend, sleeves in (('loop', [P(548, 287.8), P(499.4, 287.8), P(499.4, 419.2), P(548, 419.2)], .29, ((536, 287.8), (536, 419.2))),
+                                          ('return a', [P(562, 313.2), P(592, 313.2), P(612, 300.5), P(634, 286)], .28, ((575, 313.2),)),
+                                          ('return b', [P(562, 339.8), P(634, 339.8)], 0, ((579, 339.8),)),
+                                          ('return c', [P(562, 366.9), P(634, 366.9)], 0, ((579, 366.9),)),
+                                          ('supply', [P(562, 419.2), P(592, 419.2), P(612, 422.5), P(634, 429)], .30, ((579, 419.2),))):
+            PIPE[f'{name} {i}'] = (path, bend, r)
+            tube(path, r, HOSE, bend, m=pick(8, 18))
+            for px, py in sleeves:                                                                # the hose end's own sleeve: hardly wider than the hose
+                x, y, z = P(px, py); collar(x, y, z, r + .006, .125, 'z')
 
 
 def vera_covers():
@@ -796,26 +867,29 @@ def vera_covers():
         at('cold', f'Vera cover {i + 1}')
         o = 0 if i else 286.5
         q = lambda px, py: (X(py + o), Z(px))
-        box(cx - .33, cx + .33, .216, .240, cz - .34, cz + .34, CU, r=.03, b=.004)
+        box(cx - .33, cx + .33, .216, .260, cz - .34, cz + .34, CU, r=.03, b=.004)
         T = [q(620.5, 468), q(620.5, 238), q(696.5, 238), q(696.5, 287.5), q(838, 287.5), q(838, 420), q(696.5, 420), q(696.5, 468)]
         plate(round_poly(T, [.08, .08, .10, .024, .024, .024, .024, .10]), [], y0 + .02, y1, BLK, 'y', .012)
         x0, z0 = q(657, 418.5); x1, z1 = q(832, 289)
         box(x0, x1, y1 - .004, y1 + .006, z0, z1, BLK, r=.045, b=.005)                             # the raised flat panel over the CPU
         for py in (249, 457.3):
-            hole(*np.insert(q(685, py), 1, y1), .050, h=.001); screw(q(685, py)[0], y1 - .004, q(685, py)[1], .042, .008)
+            hole(*np.insert(q(685, py), 1, y1), .050, h=.001); screw(q(685, py)[0], y1 - .003, q(685, py)[1], .042, .008)
         # the ledges over the SOCAMM rows either side, three holes each, and the thin rails outside them
-        for a, b_, rail in ((261.5, 286, (245, 258.5)), (422, 448.5, (451, 460))):
+        for a, b_, rail in ((261.5, 288.3, (245, 258.5)), (419.4, 448.5, (451, 460))):
             xa, za = q(698.5, b_); xb, zb = q(760, a)
             box(xa, xb, y0 + .02, .352, za, zb, BLK, r=.012, b=.008)
             for px in (716.7, 728, 739.3):
                 hole((xa + xb) / 2, .352, Z(px), .013 if px == 728 else .018)
+            xa, za = q(697, max(b_, rail[1])); xb, zb = q(763, min(a, rail[0]))
+            box(xa, xb, y0 + .016, y0 + .030, za, zb, DEEP, b=.003)                                # the web both stand on
             xa, za = q(698.5, rail[1]); xb, zb = q(762, rail[0])
             box(xa, xb, y0 + .02, .300, za, zb, DEEP, r=.012, b=.006)
             for px in (709, 734, 753):
                 screw((xa + xb) / 2, .300, Z(px), .016, .008)
         # the sliver of board that shows at the cover's front edge
-        at('base', f'superchip board edge {i + 1}')
-        xa, za = q(832.5, 420); xb, zb = q(840.5, 288)
+        # (it rides the cover, so it never hangs over the board when the cover lifts)
+        at('cold', f'Vera cover edge strip {i + 1}')
+        xa, za = q(832.5, 419); xb, zb = q(840.5, 289)
         box(xa, xb, .30, .312, za, zb, EDGE, b=.002)
         for k, py in enumerate((341, 365.5, 384)):
             x, z = q(838, py)
@@ -825,13 +899,11 @@ def vera_covers():
 
 
 def quick(x, z, s, y=.312):
-    """a quick coupler between hose and manifold: silver body, knurled sleeve; s: the way its hose side points"""
-    prof = [(.060, -.120), (.084, -.116), (.090, -.106), (.090, .012), (.082, .020), (.082, .038), (.087, .044), (.087, .070), (.082, .076), (.082, .086), (.090, .092), (.090, .110), (.084, .118), (.060, .120)]
-    lathe([(r, h * s) for r, h in prof][::1 if s > 0 else -1], SILV, (x, y, z), 'z', pick(18, 48))
+    """a quick coupler between hose and manifold: one plain silver sleeve with a lip, as the figure's; s: the way its hose side points"""
+    prof = [(.060, -.122), (.076, -.119), (.082, -.112), (.082, -.060), (.0895, -.052), (.0895, .082), (.0945, .090), (.0945, .110), (.088, .118), (.060, .120)]
     if HD:
-        for k in range(36):
-            t = 2 * pi * k / 36
-            bare(x + .0905 * cos(t), y + .0905 * sin(t), z - s * .048, .006, .006, .090, SILV)
+        prof = prof[:5] + [(.0895, -.030), (.0885, -.028), (.0885, -.024), (.0895, -.022)] + prof[5:]   # one fine line round the sleeve
+    lathe([(r, h * s) for r, h in prof][::1 if s > 0 else -1], SILV, (x, y, z), 'z', pick(20, 56))
 
 
 def manifold():
@@ -843,14 +915,19 @@ def manifold():
     out = [(max(-2.165, min(2.165, X(py))), Z(px)) for px, py in L]
     plate(round_poly(out, .012, pick(1, 4)), [], y0, y1, BLK, 'y', .011)
     box(X(643), X(350), y1 - .004, y1 + .007, Z(844), Z(937.5), BLK, r=.045, b=.005)               # the raised panel at its middle
-    box(X(572), X(421), .240, .345, Z(940), Z(973), DEEP, b=.006)                                 # the step down to the power board, either side of its tongue
-    for py in (437, 556):
-        plate([(X(py) + .068 * cos(t), Z(942.5) + .068 * sin(t)) for t in np.linspace(0, pi, pick(9, 19))], [], .343, .352, BLK, 'y', .003)
+    # the ledge down to the power board, its tab in one piece with it (the power board cover is cut out round the tab)
+    ledge = [(572, 940), (572, 970.5), (501.5, 970.5), (501.5, 998), (461.7, 998), (461.7, 970.5), (421, 970.5), (421, 940)]
+    plate(round_poly([(X(py), Z(px)) for py, px in ledge], [0, .02, .05, .05, .05, .05, .02, 0]), [], .240, .352, BLK, 'y', .006)
+    for py, e in ((421.8, -1), (571.2, 1)):                                                       # the two half-round pads at its ends
+        plate([(X(py) + e * .076 * cos(t), Z(957) + .076 * sin(t)) for t in np.linspace(-pi / 2, pi / 2, pick(9, 19))], [], .349, .356, DEEP, 'y', .003)
+    box(X(555), X(506), .345, .357, Z(941), Z(951.5), BLK, r=.006, b=.003)
+    for a, b_ in ((380.3, 371), (622, 612.7)):                                                    # the small plate beside each middle coupler
+        box(X(a), X(b_), .245, .385, Z(966), Z(997), BLK, r=.006, b=.005)
     for px in (848.5, 933):
         hole(0, y1 + .007, Z(px), .036, h=.001); screw(0, y1 + .005, Z(px), .030, .008)
-    for py0 in (215.3, 374.5, 392, 583, 600, 767):                                                 # the bolt pairs along its front tabs
+    for py0 in (215.3, 374.6, 384.0, 392.6, 600.6, 609.0, 618.6, 777.5):                          # the bolt pairs along its front tabs, six round each bay divider
         for px in (954, 965):
-            hole(X(py0), y1, Z(px), .021)
+            hole(X(py0), y1, Z(px), .019)
     for q in QD_REAR:
         at('cold', 'manifold quick couplers')
         quick(q['x'], Z(774), 1)
@@ -882,7 +959,14 @@ def rear_loop():
         collar(x, yR, Z(545), .079, .42, 'z')
 
 
+def flat_y(z, z0, z1, a, b):
+    """a height or width that goes from a to b between z0 and z1"""
+    t = min(1, max(0, (z - z0) / (z1 - z0)))
+    return a + (b - a) * t * t * (3 - 2 * t)
+
+
 def bays():
+    fy, ft = (Y['flatHose'][0] + Y['flatHose'][1]) / 2, Y['flatHose'][1] - Y['flatHose'][0]
     for i, s in enumerate((-1, 1)):
         at('cold', f'ConnectX-9 bay plate {i + 1}')
         o = 0 if s > 0 else 402.5                                                                  # the second bay is the same, moved over (py 209 -> 611.5)
@@ -890,41 +974,66 @@ def bays():
         y0, y1 = Y['bayPlate']
         for cx, cz in [c for c in CX9 if np.sign(c[0]) == s]:
             box(cx - .15, cx + .15, .216, .242, cz - .15, cz + .15, CU, r=.02, b=.004)
-        # the black plate over the board, open round the edge connector and the cages
-        a = [q(991, 378), q(991, 336), q(991, 253), q(991, 213), q(1340, 213), q(1340, 268), q(1346, 268), q(1346, 378)]
+        # the black plate over the board, open round the edge connector, the cages and the two couplers
+        a = [q(1003, 378), q(1003, 345), q(991, 345), q(991, 336), q(991, 253), q(991, 246), q(1003, 246), q(1003, 213), q(1340, 213), q(1340, 268), q(1346, 268), q(1346, 378)]
         plate(round_poly(a, .02, pick(1, 3)), [], y0, y1, DEEP, 'y', .005)
-        box(*[v for p in zip(q(992, 334), q(1095, 253)) for v in p][0:2], y1 - .003, .300, Z(992), Z(1096), BLK, r=.05, b=.008)   # the flat raised plate behind the crossbar
-        hole(X(295.5 + o), .300, Z(1018), .020)
+        x0, z0 = q(992, 334); x1, z1 = q(1096, 253)
+        box(x0, x1, y1 - .003, .268, z0, z1, BLK, r=.05, b=.005)                                   # the flat raised plate behind the crossbar: the U hoses pass over it
+        hole(X(295.5 + o), .268, Z(1018), .020)
+        for py in (249.5, 341):
+            hole(X(py + o), y1, Z(1061), .010)
         # crossbar with its two captive screws, notched round the cold block
         cb = [q(1098, 381), q(1098, 209), q(1145, 209), q(1145, 240), q(1123.5, 240), q(1123.5, 350.5), q(1145, 350.5), q(1145, 381)]
         plate(round_poly(cb, [.07, .07, .07, .024, .03, .03, .024, .07]), [], Y['crossbar'][0], Y['crossbar'][1], BLK, 'y', .012)
         for py in (219.5, 370.5):
             x, z = q(1108.5, py); hole(x, Y['crossbar'][1], z, .056, h=.001); screw(x, Y['crossbar'][1] - .003, z, .046, .010)
+        for py in (215, 375):                                                                      # its feet, down to the plate
+            x, z = q(1120, py); cbox(x, .259, z, .05, .012, .20, BLK, b=.002)
         at('cold', f'ConnectX-9 cold block {i + 1}')
         x0, z0 = q(1125, 349.3); x1, z1 = q(1219, 240.7)
         box(x0, x1, Y['block'][0], Y['block'][1], z0, z1, PLATE, r=.012, b=.010)
-        box(q(0, 337)[0], q(0, 252)[0], .254, .266, z1 - .02, Z(1258), BLK, r=.02, b=.005)                  # the flat manifold step ahead of it
+        box(q(0, 337)[0], q(0, 252)[0], .254, .266, z1 - .02, Z(1258), BLK, r=.02, b=.005)          # the flat manifold step ahead of it
+        # flat hoses: to the drives, and one to each cage column. They climb onto the drives and the upper cages and end there, under the springs
         at('cold', f'ConnectX-9 bay hoses {i + 1}')
-        fh = Y['flatHose']
-        ribbon([q(1216, 257.5), q(1240, 257.5), q(1285, 239.5), q(1338, 239.5)], .145, *fh, HOSE)   # to the drives
-        ribbon([q(1216, 295), q(1290, 295), q(1330, 290.5), q(1352, 290.5)], .140, *fh, HOSE)       # to each cage column
-        ribbon([q(1216, 316.5), q(1290, 316.5), q(1330, 321.5), q(1352, 321.5)], .140, *fh, HOSE)
+        for name, pts, top, w1 in (('drives', [(1212, 271.4), (1231, 271.4), (1290, 239.5), (1313, 239.5), (1335, 239.5), (1438, 239.5)], .3885, .150),
+                                   ('cages a', [(1212, 294.0), (1285, 294.0), (1322, 291.1), (1328, 291.1), (1345, 291.1), (1438, 291.1)], .4040, .178),
+                                   ('cages b', [(1212, 316.3), (1285, 316.3), (1322, 321.5), (1328, 321.5), (1345, 321.5), (1438, 321.5)], .4040, .178)):
+            path = [(X(py + o), fy if k < 4 else top, Z(px)) for k, (px, py) in enumerate(pts)]
+            za, zb = path[3][2], path[4][2]
+            thick = lambda z, za=za, zb=zb: flat_y(z, za, zb, ft, .016)
+            PIPE[f'{name} {i}'] = (path, .30, thick)
+            strap(path, lambda z, w1=w1: flat_y(z, Z(1285), Z(1345), .152, w1), thick, HOSE, .30)
+        # the bypass hose: along the block's side, round, and into the port on its front face
         yh = .298
-        x, _z = q(1160, 363.5)
-        tube([(x, yh, Z(1142)), (x, yh, Z(1226)), (X(353 + o) , yh, Z(1236)), (X(334 + o), yh, Z(1236))], .036, HOSE, .13)
-        collar(x, yh, Z(1180), .045, .44, 'z')
-        # the S hoses from the quick couplers to the block
-        for qp, py1, lat in ((230, 236, 1), (362, 356, -1)):
-            tube([(X(qp + o), .312, Z(1000)), (X(qp + o), .312, Z(1028)), (X(qp + o), .300, Z(1040)), (X(qp + (30 if lat > 0 else -30) + o), .300, Z(1050)),
-                  (X(qp + (26 if lat > 0 else -26) + o), .300, Z(1078)), (X(py1 + o), .300, Z(1108))], .042, HOSE, .12, m=pick(5, 12))
-        for py, w in ((225, .19), (367.5, .19)):                                                   # latch housings beside them
-            x, z = q(1012, py)
-            box(x - w / 2, x + w / 2, .245, .335, Z(1002), Z(1034), FITB, r=.015, b=.010)
-            plate(rect(x - .065, x + .065, Z(1019), Z(1033), .02), [rect(x - .042, x + .042, Z(1023), Z(1030), .012)], .332, .345, FITB, 'y', .004)
-        x, z = q(1070, 222.5)
-        plate(rect(x - .055, x + .055, z - .135, z + .135, .055), [], .30, .345, FITB, 'y', .012)   # the thumb latch at the wall
+        x = X(363.5 + o)
+        PIPE[f'bypass {i}'] = ([(x, yh, Z(1140)), (x, yh, Z(1235.5)), (X(331 + o), yh, Z(1235.5))], .13, .036)
+        tube(PIPE[f'bypass {i}'][0], .036, HOSE, .13)
+        collar(x, yh, Z(1181), .0405, .40, 'z')
+        box(X(336.8 + o), X(327.4 + o), .252, .345, z1 - .02, Z(1251), FITB, r=.012, b=.010)
+        # quick couplers -> solid latch blocks -> the U hoses, out of each block's side, round and up to the crossbar
+        for name, qp, side, pts in (('return', 230, 1, [(1044.3, 232), (1044.3, 267.5), (1073, 267.5), (1100, 234)]), ('supply', 362, -1, [(1044.3, 358), (1044.3, 323.5), (1072, 323.5), (1100, 352)])):
+            path = [(X(py + o), .300, Z(px)) for px, py in pts]
+            PIPE[f'bay {name} {i}'] = (path, .13, .040)
+            tube(path, .040, HOSE, .13, m=pick(8, 18))
+            c = X((225.8 if side > 0 else 364.2) + o)
+            box(c - .102, c + .102, .250, .392, Z(998.5), Z(1037), FITB, r=.012, b=.010)
+            box(c - .102, c + .102, .250, .372, Z(1036), Z(1073), FITB, r=.012, b=.010)
+            tube([(c - .078, .388, Z(1036)), (c - .078, .398, Z(1023.5)), (c + .078, .398, Z(1023.5)), (c + .078, .388, Z(1036))], .0085, SCB, .035, pick(8, 16))   # the latch: a wire bail over the block
+            box(c - .030, c + .030, .388, .397, Z(1026), Z(1034), FITB, r=.008, b=.003)
+        if s > 0:                                                                                  # the thumb latch on it, at the wall (in the other bay the power board's release latch lies there)
+            x, z = q(1070, 222.5)
+            plate(rect(x - .050, x + .050, z - .130, z + .130, .050), [], .368, .386, FITB, 'y', .008)
+            plate(rect(x - .032, x + .032, z - .110, z + .110, .032), [], .383, .390, SCB, 'y', .004)
         for px, py in ((1272, 222.7), (1272, 367)):
             hole(X(py + o), y1, Z(px), .013)
+        # white springs over the drives and over each cage, black sheet under them
+        at('cold', f'cage springs {i + 1}')
+        bay = CAGE_X[2:] if s > 0 else CAGE_X[:2]
+        for k, x in enumerate(bay):
+            box(x - .112, x + .112, CAGE_Y[1] + .055, CAGE_Y[1] + .0590, Z(1346), 4.225, POLY, b=.001)
+            cage_spring(x, .4118, k)
+        at('cold', f'drive spring {i + 1}')
+        drive_spring(X(239.4 + o), .3985)
     at('cold', 'BlueField-4 bay plate')
     a = [(X(604), Z(1099)), (X(389.5), Z(1099)), (X(389.5), Z(1190)), (X(430.5), Z(1190)), (X(430.5), Z(1335)), (X(604), Z(1335))]
     plate(round_poly(a, .02, pick(1, 3)), [], *Y['bayPlate'], DEEP, 'y', .005)
@@ -933,17 +1042,30 @@ def bays():
     plate(round_poly(cb, [.07, .07, .07, .024, .03, .03, .024, .07]), [], *Y['crossbar'], BLK, 'y', .012)
     for py in (398.5, 595):
         hole(X(py), Y['crossbar'][1], Z(1108.5), .056, h=.001); screw(X(py), Y['crossbar'][1] - .003, Z(1108.5), .046, .010)
+        cbox(X(py), .259, Z(1122), .05, .012, .20, BLK, b=.002)
     at('cold', 'BlueField-4 cold block')
     box(X(573.5), X(420), Y['block'][0], Y['block'][1], Z(1125), Z(1219), PLATE, r=.012, b=.010)
     at('cold', 'BlueField-4 bay hoses')
-    for py, w, px in ((496, .092, 1380), (531.5, .092, 1380), (559, .088, 1328)):
-        box(X(py) - w / 2, X(py) + w / 2, *Y['flatHose'], Z(1216), Z(px), HOSE, b=.012)
-    box(X(550), X(505), .253, .272, Z(1216), Z(1271), BLK, r=.04, b=.006)
-    tube([(X(583), .298, Z(1140)), (X(583), .298, Z(1150)), (X(593), .298, Z(1162)), (X(593), .298, Z(1252))], .036, HOSE, .11)
-    cbox(X(592), .295, Z(1252), .11, .07, .10, FITB, r=.015, b=.008)
-    cbox(X(592), .318, Z(1260), .06, .05, .04, WHT, r=.01, b=.005)
+    for py in (496.5, 531.7):                                                                      # from the manifold's ledge, under the power board cover (our reading: the figure hides this run)
+        strap([(X(py), fy, Z(955)), (X(py), fy, Z(1130))], .098, ft, HOSE)
+    for name, py in (('dpu return', 496.5), ('dpu supply', 531.7)):                                 # on under the frame, down onto the two port cages, joined at their front end
+        path = [(X(py), fy, Z(1212)), (X(py), fy, Z(1342)), (X(py), BF_PORT_Y + .0575, Z(1372)), (X(py), BF_PORT_Y + .0575, Z(1436))]
+        thick = lambda z: flat_y(z, Z(1342), Z(1374), ft, .016)
+        PIPE[name] = (path, .10, thick)
+        strap(path, .098, thick, HOSE, .10)
+    box(X(531.7) - .049, X(496.5) + .049, BF_PORT_Y + .0484, BF_PORT_Y + .0700, Z(1429), Z(1441), FITB, r=.010, b=.005)
+    for py in (496.5, 531.7):                                                                      # the cross strap over each cage
+        box(X(py) - .094, X(py) + .094, BF_PORT_Y + .0640, BF_PORT_Y + .0740, Z(1399), Z(1404.5), POLY, b=.003)
+        for e in (-1, 1):
+            box(X(py) + e * .094 - .005, X(py) + e * .094 + .005, BF_PORT_Y + .049, BF_PORT_Y + .0735, Z(1399.4), Z(1404.1), POLY, b=.002)
+    strap([(X(559), fy, Z(1212)), (X(559), fy, Z(1338))], .094, ft, HOSE)                           # the third flat run, in under the frame's closed side
+    box(X(566), X(552), .252, .300, Z(1336), Z(1345), FITB, r=.01, b=.006)
+    box(X(550), X(505), .253, .270, Z(1216), Z(1271), BLK, r=.04, b=.006)
+    tube([(X(583), .298, Z(1140)), (X(583), .298, Z(1152)), (X(593), .298, Z(1163)), (X(593), .298, Z(1252))], .036, HOSE, .11)
+    cbox(X(592.4), .295, Z(1251), .11, .086, .09, FITB, r=.015, b=.008)
+    cbox(X(592.4), .305, Z(1257.5), .06, .05, .06, WHT, r=.01, b=.005)
     box(X(482), X(448), .253, .285, Z(1290), Z(1333), BLK, r=.02, b=.007)                          # the plain raised pocket by the frame
-    screw(X(464.7), .256, Z(1288), .018, .010)
+    screw(X(464.7), .256, Z(1286.5), .018, .010)
 
 
 def covers():
@@ -967,50 +1089,62 @@ def covers():
         box(X(a), X(b), .290, .350, Z(466), Z(469.5), DEEP, b=.004)
         m = (a + b) / 2 - .5
         lathe([(.075, .366), (.075, .380), (.065, .388), (.036, .388), (.036, .374)], FITB, (X(m), 0, Z(460)), 'y', pick(16, 40))
-        lathe([(.036, .372), (.036, .386), (.024, .386), (.024, .374)], SILV, (X(m), 0, Z(460)), 'y', pick(14, 36))
+        lathe([(.034, .372), (.034, .3915), (.024, .3915), (.024, .380)], SILV, (X(m), 0, Z(460)), 'y', pick(14, 36))
     box(-.30, .30, .222, .234, Z(826), Z(1002), DEEP, b=.003)                                      # the liner between the bars and the manifold
     at('covers', 'power board cover')
     y = .352
-    main = [(X(593), Z(972)), (X(590), Z(972)), (X(514), Z(972)), (X(514), Z(998)), (X(461.5), Z(998)), (X(461.5), Z(972)), (X(400.8), Z(972)), (X(400.8), Z(1094.5)), (X(593), Z(1094.5))]
-    main = main[:1] + main[2:]
-    plate(round_poly(main, [.02, .02, .05, .05, .02, .02, .02, .02]), [], .225, y, BLK, 'y', .010)
-    tongue = [(X(513), Z(945)), (X(463), Z(945)), (X(463), Z(995.5)), (X(513), Z(995.5))]
-    plate(round_poly(tongue, [.01, .01, .05, .05]), [], .225, y + .010, BLK, 'y', .008)             # the manifold's tongue, let into it
-    for a, b in ((432, 401.5), (592.5, 562)):                                                      # the two corner plates by the big screws
-        box(X(a), X(b), y - .003, y + .006, Z(1053), Z(1094), BLK, r=.02, b=.006)
+    main = [(593, 972), (502.8, 972), (502.8, 999.5), (460.4, 999.5), (460.4, 972), (400.2, 972), (400.2, 1096), (593, 1096)]
+    plate(round_poly([(X(py), Z(px)) for py, px in main], [.02, .05, .05, .05, .05, .02, .02, .02]), [], .225, y, BLK, 'y', .008)
+    # the stepped bracket down each side, out to the bay divider, its corner plate over the cover and its release latch over the divider
+    for br, pad in (([(389.4, 971), (401.0, 971), (401.0, 1043.6), (432, 1043.6), (432, 1090), (389.4, 1090)], (359.5, 392)), ([(603.4, 971), (591.8, 971), (591.8, 1043.6), (561, 1043.6), (561, 1090), (603.4, 1090)], (600.5, 633.5))):
+        plate(round_poly([(X(py), Z(px)) for py, px in br], [.01, .01, .006, .02, .02, .01]), [], .225, y + .006, BLK, 'y', .005)
+        a, b_ = X(pad[1]), X(pad[0])
+        box(a, b_, .340, .372, Z(1053.5), Z(1088), FITB, r=.045, b=.008)
+        box(a + .045, b_ - .045, .368, .380, Z(1060), Z(1081.5), FITB, r=.012, b=.005)
     for py in (418, 575):
-        hole(X(py), y, Z(1044.5), .062, h=.001); screw(X(py), y - .002, Z(1044.5), .052, .012)
-    for px, py, r in ((1006, 414.5, .016), (1027, 408.5, .030), (1027, 585, .030), (996, 556, .026)):
-        hole(X(py), y, Z(px), r, SILV if r < .02 else GASK)
-    for py in (375, 617):                                                                          # the two release latches over the bay dividers
-        s = 1 if py < 496 else -1
-        c = X(py + s * 5)
-        box(c - .145, c + .145, .345, .365, Z(1054), Z(1087), FITB, r=.045, b=.008)
-        box(c - .105, c + .035, .362, .376, Z(1060), Z(1081), FITB, r=.012, b=.006)
+        hole(X(py), y + .006, Z(1043.6), .060, h=.001); screw(X(py), y + .004, Z(1043.6), .050, .012)
+    for px, py, r, m in ((1006, 414.5, .015, SILV), (1027, 408.0, .028, GASK), (1027, 585.4, .028, GASK), (996, 556, .026, GASK), (1015.5, 575.3, .014, GASK)):
+        hole(X(py), y, Z(px), r, m)
 
 
-def spring(x0, x1, z0, z1, cols, rows, y, tabs):
-    """a stamped spring over a cage or a drive: thin sheet with windows, its legs turned down at the sides"""
-    w, d = (x1 - x0) / cols, (z1 - z0) / rows
-    t = .026
-    if tabs:
-        t = .034
-    holes = [rect(x0 + a * w + t / 2 + (t / 2 if a == 0 else 0), x0 + (a + 1) * w - t / 2 - (t / 2 if a == cols - 1 else 0),
-                  z0 + b * d + t / 2 + (t / 2 if b == 0 else 0), z0 + (b + 1) * d - t / 2 - (t / 2 if b == rows - 1 else 0), .02 if tabs else .006) for a in range(cols) for b in range(rows)]
-    plate(rect(x0, x1, z0, z1, .008), holes, y, y + .008, SPRING, 'y', pick(0, .002))
-    for x in (x0, x1):
-        for b in range(rows if not tabs else 2):
-            zz = z0 + (b + .5) * (z1 - z0) / (rows if not tabs else 2)
-            box(x - .005, x + .005, y - .05, y + .006, zz - .06, zz + .06, SPRING, b=.002)
-    if tabs:                                                                                       # the small star tabs over the drives
-        for a in range(cols):
-            for b in range(rows + 1):
-                z = z0 + b * d
-                for s in (-1, 1):
-                    if (b == 0 and s > 0) or (b == rows and s < 0):
-                        continue
-                    xx = x0 + (a + .5) * w
-                    plate([(xx - .035, z), (xx + .035, z), (xx + .012, z + s * .055), (xx - .012, z + s * .055)], [], y + .001, y + .007, SPRING, 'y', 0)
+def cage_spring(x, y, k):
+    """the stamped spring over one upper cage: three cross bars, a pair of pointed fingers off each end of every bar, legs down the bay's outer side"""
+    t = .008
+    for px in (1381.2, 1410, 1439.0):
+        z = Z(px)
+        a, b_ = x - (.1145 if k == 0 else .1195), x + (.1195 if k == 0 else .1145)                # the two cages' bars run on into one another
+        box(a, b_, y, y + t, z - .026, z + .026, SPRING, b=pick(.0015, .002))
+        for e in (-1, 1):
+            c = x + e * .100
+            for u in (-1, 1):
+                if px > 1430 and u > 0:
+                    continue
+                plate([(c - .0135, z + u * .020), (c + .0135, z + u * .020), (c + .0135, z + u * .052), (c + .005, z + u * .076), (c - .005, z + u * .076), (c - .0135, z + u * .052)], [], y + .0005, y + t - .0005, SPRING, 'y', 0)
+    e = -1 if k == 0 else 1                                                                       # the outer rail and its three legs, clear of the cage's side
+    box(x + e * .1125 - .007, x + e * .1125 + .007, y + .0006, y + t - .0006, Z(1350), Z(1440), SPRING, b=.0015)
+    for px in (1362, 1396, 1425):
+        box(x + e * .1255 - .0025, x + e * .1255 + .0025, y - .060, y + t - .0008, Z(px) - .055, Z(px) + .055, SPRING, b=.001)
+        bare(x + e * .1210, y + t / 2, Z(px), .010, t - .003, .10, SPRING)
+
+
+def drive_spring(x, y):
+    """the stamped spring over the drives: a sheet with four eight-sided windows, three bars across, a pointed finger pair at each crossing"""
+    t, z0, z1 = .008, Z(1342.7), Z(1406)
+    win = []
+    for a, b_ in ((1350.4, 1369.6), (1380.0, 1398.8)):
+        for p0, p1 in ((217.8, 233.6), (242.9, 260.9)):
+            u0, u1, v0, v1 = x + X(p1) - X(239.4), x + X(p0) - X(239.4), Z(a), Z(b_)
+            c = .026
+            win.append([(u0 + c, v0), (u1 - c, v0), (u1, v0 + c), (u1, v1 - c), (u1 - c, v1), (u0 + c, v1), (u0, v1 - c), (u0, v0 + c)])
+    plate(rect(x - .186, x + .186, z0, z1, .008), win, y, y + t, SPRING, 'y', pick(.0012, .002))
+    for px in (1346.5, 1374.8, 1402.5):
+        for py in (225.6, 252.0):
+            c, z = x + X(py) - X(239.4), Z(px)
+            for u in (-1, 1):
+                plate([(c - .036, z + u * .018), (c + .036, z + u * .018), (c + .036, z + u * .040), (c + .013, z + u * .082), (c - .013, z + u * .082), (c - .036, z + u * .040)], [], y + .0006, y + t - .0006, SPRING, 'y', 0)
+    for e in (-1, 1):
+        for px in (1357, 1391):
+            box(x + e * .1845 - .003, x + e * .1845 + .003, y - .060, y + t - .001, Z(px) - .05, Z(px) + .05, SPRING, b=.001)
 
 
 def faceplate():
@@ -1053,7 +1187,7 @@ def cage_pair(xs, y, name):
     for x in xs:                                                                                   # inside: a dark lining, the host connector at the back
         plate(rect(x - CAGE['w'] / 2 + .0005, x + CAGE['w'] / 2 - .0005, y - CAGE['h'] / 2 + .0005, y + CAGE['h'] / 2 - .0005), [rect(x - CAGE['w'] / 2 + .004, x + CAGE['w'] / 2 - .004, y - CAGE['h'] / 2 + .004, y + CAGE['h'] / 2 - .004)],
               CAGE['rear'] + .02, CAGE['mouth'] - .030, GASK, 'z', 0)
-        cbox(x, y, CAGE['rear'] + .10, .205, .080, .15, POLY, b=.004)
+        cbox(x, y, CAGE['rear'] + .10, .205, .096, .15, POLY, b=.004)
         for s in (-1, 1):
             bare(x, y + s * .0145, CAGE['rear'] + .185, .17, .006, .03, FITB)
         if HD:                                                                                     # spring fingers round the mouth
@@ -1084,17 +1218,11 @@ def ports_and_doors(C, rj, usb, small):
             box(x - .010, x + .010, .042, CAGE_Y[0] - .056, 3.50, 4.38, 'Tray chip lid', b=.002)
         for x in (bay[0] - .10, sum(bay) / 2, bay[1] + .10):
             box(x - .008, x + .008, CAGE_Y[0] + .056, CAGE_Y[1] - .056, 3.55, 4.38, 'Tray chip lid', b=.002)
-        at('front', f'cage springs {b + 1}')
-        y = CAGE_Y[1] + .0585
-        for x in bay:                                                                              # flat cold bars on the upper cages, under white springs
-            box(x - .085, x + .085, y - .001, y + .018, CAGE['rear'] + .02, 4.30, GASK, r=.01, b=.005)
-            spring(x - .1165, x + .1165, Z(1378), Z(1447), 1, 2, y + .019, False)
-            for s in (-1, 1):
-                box(x + s * .1165 - .006, x + s * .1165 + .006, y - .012, y + .024, Z(1352), Z(1447), SPRING, b=.002)
     for b, x in enumerate(DRIVE_X):
         for r, y in enumerate(DRIVE_Y):
             at('front', f'E1.S cache drive {"left" if b == 0 else "right"} {"lower" if r == 0 else "upper"}')
-            box(x - .165, x + .165, y - .046, y + .046, 3.40, 4.36, BLK, r=.01, b=.008)             # the drive body
+            box(x - .165, x + .165, y - .046, y + .046, 3.40, 4.350, BLK, r=.01, b=.008)             # the drive body
+            box(x - .182, x + .182, y - .058, y + .058, 4.330, 4.404, BLK, b=.003)                  # its carrier, behind the panel: the dark line round the door
             # the door, in two pieces either side of a fine slit, its latch end rounded back
             f = PANEL_Z + .052
             slit = x - .178 + .080
@@ -1109,38 +1237,38 @@ def ports_and_doors(C, rj, usb, small):
                 hole(slit, y + dy, f, .0050, GASK, 'z', .0008)
             box(x + .160, x + .1735, y - .040, y + .040, z0, PANEL_Z + .004, GASK, b=.002)           # the latch's shadowed gap
             bare(x + .167, y, PANEL_Z + .002, .008, .018, .012, CHD)
-        at('front', f'drive spring {b + 1}')
-        y = DRIVE_Y[1] + .047
-        spring(X(264) if b else X(264 + 402.5), X(215.5) if b else X(215.5 + 402.5), Z(1342.5), Z(1406), 2, 2, y + .010, True)
     at('front', 'BlueField-4 ports')
     for x in BF_PORT_X:
         y = BF_PORT_Y
-        plate(rect(x - .099, x + .099, y - .050, y + .050, .004), [rect(x - .093, x + .093, y - .044, y + .044, .003)], 3.72, 4.485, CAGES, 'z', .0025, n=1)
-        plate(rect(x - .0925, x + .0925, y - .0435, y + .0435), [rect(x - .089, x + .089, y - .040, y + .040)], 3.74, 4.455, GASK, 'z', 0)
+        plate(rect(x - .099, x + .099, y - .050, y + .050, .004), [rect(x - .093, x + .093, y - .044, y + .044, .003)], 3.72, 4.472, CAGES, 'z', .0025, n=1)
+        plate(rect(x - .0995, x + .0995, y - .0505, y + .0505, .004), [rect(x - .0915, x + .0915, y - .0425, y + .0425, .003)], 4.440, 4.486, CHD, 'z', .003, n=1)   # the lit lip round the mouth
+        box(x - .0912, x + .0912, y + .020, y + .0428, 4.330, 4.458, CHD, b=.003)                   # the bright ledge inside, over the port's opening
+        plate(rect(x - .0925, x + .0925, y - .0435, y + .0435), [rect(x - .089, x + .089, y - .040, y + .040)], 3.74, 4.436, GASK, 'z', 0)
         cbox(x, y - .004, 3.84, .165, .072, .22, POLY, b=.004)
-        box(x - .078, x + .078, y + .049, y + .066, 3.70, 4.24, HOSE, b=.005)                       # the cold bar on each cage, a clip across
-        box(x - .100, x + .100, y + .062, y + .074, 3.90, 3.955, POLY, b=.003)
         for k in range(3):                                                                         # the riding heat sink's edge seen inside the port
-            bare(x, y - .024 + k * .020, 4.30, .165, .007, .20, POLY)
+            bare(x, y - .032 + k * .017, 4.19, .165, .006, .50, FITB)
     at('front', 'RJ45 ports')
     for x, y in rj:
-        T = [(x - .063, y - .049), (x + .063, y - .049), (x + .063, y + .028), (x + .040, y + .028), (x + .040, y + .044), (x - .040, y + .044), (x - .040, y + .028), (x - .063, y + .028)]
-        plate(rect(x - .084, x + .084, y - .060, y + .060, .006), [T], 4.20, PANEL_Z + .012, 'Tray chip lid', 'z', .003, n=1)
-        bare(x, y, 4.19, .15, .11, .03, POLY)
-        bare(x, y - .046, 4.31, .118, .010, .20, POLY)
+        # a champagne shell with the stepped opening, pins leaning back
+        T = [(-.060, -.0425), (.060, -.0425), (.060, .009), (.034, .009), (.034, .034), (.021, .034), (.021, .055), (-.021, .055), (-.021, .034), (-.034, .034), (-.034, .009), (-.060, .009)]
+        plate(rect(x - .0864, x + .0864, y - .0623, y + .0623, .005), [[(x + a, y + b_) for a, b_ in T]], 4.20, PANEL_Z + .013, CHD, 'z', .0025, n=1)
+        bare(x, y, 4.19, .15, .112, .03, POLY)
+        plate(rect(x - .061, x + .061, y - .044, y + .056), [[(x + a * .96, y + .004 + (b_ - .004) * .96) for a, b_ in T]], 4.205, PANEL_Z - .012, GASK, 'z', 0)   # dark inside
         for k in range(8):
-            bare(x - .0385 + k * .011, y - .025, 4.352, .0050, .034, .10, 'Tray contact silver')
-        plate(rect(x - .080, x - .044, y + .032, y + .050), [], PANEL_Z + .008, PANEL_Z + .0155, 'Tray link light', 'z', 0)
-        plate(rect(x + .044, x + .080, y + .032, y + .050), [], PANEL_Z + .008, PANEL_Z + .0155, 'Tray port light amber', 'z', 0)
+            px = x - .0370 + k * .0098
+            plate([(px, y - .0415), (px + .0042, y - .0415), (px + .0122, y - .013), (px + .0080, y - .013)], [], 4.345, 4.398, 'Tray contact silver', 'z', 0)
+        for a, m in ((-.0545, 'Tray link light'), (.0545, 'Tray port light amber')):
+            plate(rect(x + a - .0195, x + a + .0195, y + .0290, y + .0460), [], PANEL_Z + .010, PANEL_Z + .0150, m, 'z', 0)
     at('front', 'USB-C ports')
     for x, y in usb:
-        plate(rect(x - .046, x + .046, y - .018, y + .018, .018, pick(4, 8)), [rect(x - .038, x + .038, y - .010, y + .010, .010, pick(4, 8))], 4.26, PANEL_Z + .008, 'Tray chip lid', 'z', .003, n=pick(1, 2))
-        bare(x, y, 4.27, .07, .02, .02, POLY)
-        bare(x, y, 4.35, .052, .006, .15, POLY)
+        plate(rect(x - .0478, x + .0478, y - .0198, y + .0198, .0198, pick(4, 8)), [rect(x - .0385, x + .0385, y - .0115, y + .0115, .0115, pick(4, 8))], 4.26, PANEL_Z + .008, CHD, 'z', .003, n=pick(1, 2))
+        bare(x, y, 4.27, .07, .022, .02, POLY)
+        bare(x, y, 4.350, .060, .0095, .140, 'Tray button pale')
     at('front', 'panel holes')
     for x, y, r in small:
         if HD or r > .01:
-            plate(disc(x, y, r + .004, pick(14, 24)), [], 4.36, 4.375, GASK, 'z', 0)
+            plate(disc(x, y, r + .004, pick(14, 24)), [], 4.352, 4.366, GASK, 'z', 0)
+            plate(disc(x, y, r + .004, pick(14, 24)), [disc(x, y, r - .0012, pick(14, 24))], 4.362, 4.405, GASK, 'z', 0)
         else:
             hole(x, y, PANEL_Z, r, GASK, 'z')
         if r > .01:
@@ -1148,40 +1276,47 @@ def ports_and_doors(C, rj, usb, small):
     at('front', 'buttons')
     for px in (979, 1007, 1036):
         x, y = FX(px), FY(47)
-        lathe([(.024, PANEL_Z - .002), (.024, PANEL_Z + .010), (.020, PANEL_Z + .014), (.0175, PANEL_Z + .014), (.0175, PANEL_Z + .010), (.0165, PANEL_Z + .010), (.0165, PANEL_Z + .016), (.013, PANEL_Z + .019)], CHD, (x, y, 0), 'z', pick(16, 36))
+        lathe([(.0235, PANEL_Z - .002), (.0235, PANEL_Z + .006), (.0220, PANEL_Z + .008), (.0190, PANEL_Z + .008), (.0190, PANEL_Z + .001)], CHD, (x, y, 0), 'z', pick(18, 40))
+        lathe([(.0172, PANEL_Z), (.0172, PANEL_Z + .008), (.0160, PANEL_Z + .0095)], 'Tray button pale', (x, y, 0), 'z', pick(18, 40))
     plate(disc(FX(979), FY(69), .007, pick(8, 16)), [], PANEL_Z - .003, PANEL_Z + .002, 'Tray link light', 'z', 0)
     at('front', 'pull tag')
     x, y = FX(611), FY(25.5)
     box(x - .087, x + .087, y - .017, y + .017, PANEL_Z - .02, FACE_Z + .022, SPRING, r=.008, b=.006)
-    at('front', 'BlueField-4 frame')
+    at('covers', 'BlueField-4 frame')
     x0, x1, z0, z1, y = X(604), X(431.5), Z(1327.5), Z(1448), .352
     win = rect(X(547), X(450), Z(1339.5), Z(1426), .02)
-    extra = [disc(X(453), Z(1438.5), .013, pick(8, 20)), disc(X(546), Z(1438.5), .013, pick(8, 20))]
-    if HD:
-        extra += [rect(X(577.8), X(575.8), Z(1343), Z(1352), .004), rect(X(566), X(564), Z(1418), Z(1424), .003), rect(X(590), X(588), Z(1418), Z(1424), .003)]
+    tie = lambda px, py, along: [(X(py) + a, Z(px) + b_) if along else (X(py) + b_, Z(px) + a) for a, b_ in ((-.034, -.014), (-.010, -.005), (.010, -.005), (.034, -.014), (.034, .014), (.010, .005), (-.010, .005), (-.034, .014))]
+    extra = [disc(X(453), Z(1438.5), .013, pick(8, 20)), disc(X(546), Z(1438.5), .013, pick(8, 20)), tie(1420.5, 564.8, False), tie(1420.5, 589.3, False), tie(1332.5, 577, True)]
     plate(rect(x0, x1, z0, z1, .015), [win] + extra, y, y + .014, FRAME, 'y', .004)
     plate(ccw(inset(ccw(win), -.030)), [inset(ccw(win), -.012)], y + .012, y + .019, FRAME, 'y', .003)   # the pressed edge round its window
-    box(x0 + .03, X(572), y + .012, y + .018, z0 + .06, z1 - .06, FRAME, r=.012, b=.004)             # the pressed rib along its closed side
-    for x in (x0 + .006, x1 - .006):
-        box(x - .006, x + .006, .10, y + .004, z0 + .02, z1 - .02, FRAME, b=.002)
+    box(X(583.5), X(570.5), y + .012, y + .0185, Z(1339), Z(1446), FRAME, r=.030, b=.005)            # the pressed channel along its closed side, a small clip in it
+    box(X(579), X(575), y + .017, y + .024, Z(1343), Z(1352), FRAME, r=.003, b=.002)
+    box(X(578.5), X(575.5), y + .0225, y + .0250, Z(1346), Z(1350), GASK, b=.001)
+    for x in (x0 + .009, x1 - .009):
+        box(x - .006, x + .006, .24, y + .004, z0 + .02, z1 - .02, FRAME, b=.002)
     for px in (1343, 1424):
         box(x0 - .012, x0 + .01, y - .002, y + .012, Z(px) - .03, Z(px) + .03, FRAME, b=.003)
-    box(x0 + .02, x1 - .02, .060, .075, z0 + .03, z1, DEEP, b=.003)                                 # the dark floor seen through the window
+    at('front', 'BlueField-4 bay floor')
+    box(x0 + .02, x1 - .02, .060, .075, z0 + .03, 4.36, DEEP, b=.003)                               # the dark floor seen through the window
 
 
 def handles():
     at('front', 'end posts')
     for s in (-1, 1):
         m = lambda L: [(s * x, z) for x, z in L]
-        body = [(2.182, 4.345), (2.268, 4.345), (2.268, 4.500), (2.300, 4.535)] + [(2.352 + .118 * cos(t), 4.640 + .118 * sin(t)) for t in np.linspace(math.radians(-52), math.radians(205), pick(14, 40))] + [(2.200, 4.545), (2.182, 4.500)]
-        plate(m(body), [], .050, FY(8), CH, 'y', .010, n=pick(2, 4))
+        # the post stands on the foot; a dark hinge gap with two knuckles between it and the face; a silver pin in the outer hook
+        body = [(2.222, 4.345), (2.268, 4.345), (2.268, 4.500), (2.300, 4.535)] + [(2.352 + .118 * cos(t), 4.640 + .118 * sin(t)) for t in np.linspace(math.radians(-52), math.radians(205), pick(14, 40))] + [(2.222, 4.560)]
+        plate(m(body), [], .034, FY(8), CH, 'y', .010, n=pick(2, 4))
         hook = [(2.262, 4.345), (2.330, 4.345), (2.425, 4.352), (2.440, 4.385), (2.515, 4.455), (2.522, 4.490), (2.495, 4.510), (2.470, 4.495), (2.400, 4.440), (2.372, 4.470), (2.262, 4.470)]
-        plate(m(round_poly(hook, .016, pick(2, 5))), [], .046, FY(13), CH, 'y', .008, n=pick(1, 3))
+        plate(m(round_poly(hook, .016, pick(2, 5))), [], .034, FY(13), CH, 'y', .008, n=pick(1, 3))
+        lathe([(.0135, FY(13) - .006), (.0135, FY(13) + .010), (.010, FY(13) + .014)], SILV, (s * 2.488, 0, 4.476), 'y', pick(10, 24))
         plate(rect(3.76, 4.40, .020, .415, .02), [], *sorted((s * 2.216, s * 2.262)), CH, 'x', .006)   # the bracket along the wall
         for z, y in ((3.86, .11), (3.86, .33), (4.10, .22)):
             screw(s * 2.262, y, z, .024, .012, SCS, 'x', s)
-        for y0, y1 in ((.075, .150), (.300, .375)):                                                  # hinge knuckles between post and face
-            cbox(s * 2.222, (y0 + y1) / 2, 4.525, .050, y1 - y0, .055, CH, b=.006, both=True)
+        box(*sorted((s * 2.190, s * 2.240)), .050, FY(11), 4.352, 4.440, GASK, b=.002)                # the dark inside of the gap
+        for y0, y1 in ((.046, .139), (.343, FY(10))):                                                # the hinge knuckles
+            lathe([(.0165, y0), (.0165, y1)], CH, (s * 2.2145, 0, 4.522), 'y', pick(12, 28))
+            box(*sorted((s * 2.206, s * 2.240)), y0, y1, 4.44, 4.522, CH, b=.003)
     at('front', 'bow handles')
     for s in (-1, 1):
         bow = spline([(2.24, 4.690), (2.17, 4.662), (2.05, 4.652), (1.87, 4.655), (1.67, 4.678), (1.366, 4.737), (1.138, 4.787), (.91, 4.822), (.70, 4.832)])
@@ -1206,7 +1341,7 @@ def modules():
             plate(rect(x - .1115, x + .1115, y - .0465, y + .0465, .006), [], z0, z1 - .09, 'Tray module shell', 'z', .004)
             plate(rect(x - .1129, x + .1129, y - .0475, y + .0475, .008), win, z1 - .095, z1, 'Tray module shell', 'z', .005)
             plate(rect(x - .070, x + .070, y - .0245, y + .0245), [rect(x - .046, x + .046, y - .016, y + .016)], z1 - .080, z1 - .012, POLY, 'z', .002)
-            bare(x, y, z1 - .055, .064, .024, .05, 'Tray ferrule')
+            bare(x, y, z1 - .058, .064, .024, .072, 'Tray ferrule')
             for s in (-1, 1):
                 bare(x + s * .0975, y, z1 + .055, .010, .022, .13, 'Tray pull tab')
             plate(rect(x - .1025, x + .1025, z1 + .11, z1 + .20, .025), [rect(x - .062, x + .062, z1 + .135, z1 + .178, .018)], y - .010, y + .010, 'Tray pull tab', 'y', .005)
@@ -1222,8 +1357,20 @@ def layout():
     flows, lay = {}, .127                                                                          # a route on a board runs 4 mm above it
     def add(id, layer, cls, pts, rides='base', **kw):
         flows[id] = {'layer': layer, 'cls': cls, 'rides': rides, 'pts': pts, **kw}
-    yRail, yQ, yMan = Y['rail'] + .068, .312 + .092, Y['manifold'][1] + .012                       # on the hose, the coupler, the manifold's top
-    yH, yV, yF, yS = Y['hose'] + .054, Y['vera'][1] + .012, Y['flatHose'][1] + .006, .300 + .044
+    yRail, yQ, yMan = Y['rail'] + .072, .312 + .0985, Y['manifold'][1] + .014                      # on the hose, the coupler, the manifold's top
+    yV, yB, yC, yP = Y['vera'][1] + .012, Y['block'][1] + .012, Y['crossbar'][1] + .012, .358 + .010   # Vera cover, cold blocks, crossbars, power board cover
+    yT = .396 + .012                                                                              # the GPU hose blocks' tops
+    def skin(name, dx=0.0, flip=False, keep=lambda x, z: True):
+        """the top of a drawn hose, from its own centre line, with points enough for every bend (the same in both details)"""
+        path, bend, r = PIPE[name]
+        L = [[p[0] + dx, p[1] + (r(p[2]) / 2 if callable(r) else r) + .004, p[2]] for p in smooth(path, bend, 8) if keep(p[0], p[2])]
+        return L[::-1] if flip else L
+    def hop(x, z, back=False):
+        """a branch steps clearly over the header it has to cross"""
+        L = [[x, yMan, z - .13], [x, yMan + .040, z - .07], [x, yMan + .040, z + .07], [x, yMan, z + .13]]
+        return L[::-1] if back else L
+    def heat(id, cls, pts, **kw):
+        add(id, 'heat', cls, smooth(pts, .05, 4), 'cold', **kw)
     # power: rack busbar -> clip -> busbar under its cover -> power board -> converters -> 12 V bars -> regulators -> dies
     add('dc main', 'power', 'dc', [[0, .202, -4.72], [0, .202, -4.0], [0, .222, -3.7], [0, .222, .72]], under='busbar cover')
     for i, (x, z) in enumerate(IBC):
@@ -1231,8 +1378,8 @@ def layout():
         add(f'dc converter {i + 1}', 'power', 'dc', [[0, .222, .70], [s * .10, PDB['y'] + .03, .76], [s * .16, PDB['y'] + .06, z], [x - .1 * s, PDB['y'] + .12, z]], under='power board cover')
         b = s * BAR12_X
         add(f'12 V trunk {i + 1}', 'power', 'bus12', [[x, PDB['y'] + .12, z - .20], [x, PDB['y'] + .03, .60], [b, .120, .46], [b, .120, GPU_Z - .60]], under='busbar cover')
-        add(f'12 V to ConnectX-9 bay {i + 1}', 'power', 'bus12', [[x, PDB['y'] + .12, z + .1], [s * .62, PDB['y'] + .10, .60], [s * .78, PDB['y'] + .03, .60], [s * .98, lay, .66], [s * .98, lay, 1.60], [NIC[i][0], lay, 1.60], [NIC[i][0], lay, 1.80]])
-    add('12 V to BlueField-4', 'power', 'bus12', [[0, PDB['y'] + .03, 1.30], [0, PDB['y'] + .03, 1.55], [0, lay, 1.74], [0, lay, 1.84]])
+        add(f'12 V to ConnectX-9 bay {i + 1}', 'power', 'bus12', [[x + s * .10, PDB['y'] + .06, z - .20], [x + s * .10, PDB['y'] + .03, .74], [s * .62, PDB['y'] + .03, .70], [s * .62, PDB['y'] + .10, .60], [s * .78, PDB['y'] + .03, .60], [s * .98, lay, .66], [s * .98, lay, 1.60], [NIC[i][0], lay, 1.60], [NIC[i][0], lay, 1.80]])
+    add('12 V to BlueField-4', 'power', 'bus12', [[IBC[1][0] - .10, PDB['y'] + .06, 1.20], [IBC[1][0] - .10, PDB['y'] + .03, 1.31], [0, PDB['y'] + .03, 1.31], [0, PDB['y'] + .03, 1.55], [0, lay, 1.74], [0, lay, 1.84]])
     for i, (x, z) in enumerate(GPU):
         s, near = (1 if x > 0 else -1), abs(x) < 1
         for e in (-1, 1):
@@ -1242,6 +1389,13 @@ def layout():
             add(f'12 V to GPU {i + 1} {"rear" if e < 0 else "front"} row', 'power', 'bus12', [[a, .120, zr + e * .055], [end, .130, zr + e * .055]] if near else [[a, .120, zr + e * .062], [end, .130, zr + e * .062]])
             for dx in (-.2, .2):
                 add(f'core GPU {i + 1} {"rear" if e < 0 else "front"} {"L" if dx < 0 else "R"}', 'power', 'core', [[x + dx, .125, z + e * .54], [x + dx, .125, z + e * .38]])
+    for i, (x, z) in enumerate(CPU):                                                              # Vera: along the copper taps to its two regulator rows, then in
+        s = 1 if x > 0 else -1
+        for e in (-1, 1):
+            zr, name = z + e * .47, 'rear' if e < 0 else 'front'
+            add(f'12 V to Vera {i + 1} {name} row', 'power', 'bus12', [[s * BAR12_X, .120, zr + e * .056], [x - s * .24, .120, zr + e * .056]])
+            for dx in (-.24, .24):
+                add(f'core Vera {i + 1} {name} {"L" if dx < 0 else "R"}', 'power', 'core', [[x + dx, .125, z + e * .415], [x + dx, .125, z + e * .30]])
     # data
     for i, (x, z) in enumerate(GPU):
         add(f'NVLink GPU {i + 1}', 'data', 'nvl', [[x, .075, z - .30], [x, .075, z - .54], [x, lay, z - .56], [x, lay, -3.49], [x, .200, -3.56], [x, .200, -3.75]])
@@ -1265,37 +1419,53 @@ def layout():
             add(f'ConnectX-9 {k + 1} to port {i + 1} {"lower" if j == 0 else "upper"}', 'data', 'serdes', [[q[0], lay, q[1] + .16], [q[0] + side * (.21 if j == 0 else 0), lay, q[1] + .22], [q[0] + side * (.21 if j == 0 else 0), lay, 2.75], [lane + (.03 if j else -.03), lay, 3.20], [lane + (.03 if j else -.03), lay, 3.34], [lane, CAGE_Y[j], 3.44], [lane, CAGE_Y[j], 4.50]])
     add('BlueField-4 to its ports', 'data', 'serdes', [[0, lay, DPU[1] + .30], [0, lay, 2.80], [BF_PORT_X[1], lay, 3.40], [BF_PORT_X[1], BF_PORT_Y, 3.74], [BF_PORT_X[1], BF_PORT_Y, 4.48]])
     # coolant, on the skin of the hoses it runs in; every route rides the cooling layer
-    c = lambda s: 'cool' if s == 'cool' else 'warm'
-    x = RAIL_X
-    add('inlet', 'heat', 'cool', [[-x, COUPLER_Y + .090, -4.50], [-x, COUPLER_Y + .13, -4.0], [-x, .432, -3.95], [-x, .432, Z(452)], [-x, yRail, Z(466)], [-x, yRail, Z(788)], [-x, yMan, Z(800)], [-x, yMan, -.55]], 'cold', carrier='main')
-    add('outlet', 'heat', 'warm', [[x, yMan, -.15], [x, yMan, Z(800)], [x, yRail, Z(788)], [x, yRail, Z(466)], [x, .432, Z(452)], [x, .432, -3.95], [x, COUPLER_Y + .13, -4.0], [x, COUPLER_Y + .090, -4.50]], 'cold', carrier='main')
-    add('manifold supply', 'heat', 'cool', [[-x, yMan, -.55], [QD_FRONT[0]['x'], yMan, -.55]], 'cold', carrier='main')
-    add('manifold return', 'heat', 'warm', [[QD_FRONT[3]['x'], yMan, -.15], [x, yMan, -.15]], 'cold', carrier='main')
+    # supply comes in on the left, crosses the manifold at z -.55 and drops a branch to each coupler; return gathers at z -.15
+    # and leaves on the right. A branch that has to cross the other header steps over it.
+    x, zS, zR = RAIL_X, -.55, -.15
+    heat('inlet', 'cool', [[-x, COUPLER_Y + .092, -4.50], [-x, COUPLER_Y + .132, -4.10], [-x, .432, -3.97], [-x, .432, Z(450)], [-x, yRail, Z(464)], [-x, yRail, Z(786)], [-x, yMan, Z(797)], [-x, yMan, zS]], carrier='main')
+    heat('outlet', 'warm', [[x, yMan, zR], [x, yMan, Z(797)], [x, yRail, Z(786)], [x, yRail, Z(464)], [x, .432, Z(450)], [x, .432, -3.97], [x, COUPLER_Y + .132, -4.10], [x, COUPLER_Y + .092, -4.50]], carrier='main')
+    heat('manifold supply', 'cool', [[-x, yMan, zS], [QD_FRONT[0]['x'], yMan, zS]], carrier='main')
+    heat('manifold return', 'warm', [[QD_FRONT[3]['x'], yMan, zR], [x, yMan, zR]], carrier='main')
     for q in QD_REAR:
-        i = q['chip']; o = 0 if i else 286.5; warm = q['side'] == 'warm'
-        zM = -.15 if warm else -.55
-        d = X(q['x'] * 0 + (313.3 if warm else 419.3) + o)
-        h = X((287 if warm else 426) + o)
-        ledge = .352 + .012
-        p = [[q['x'], yMan, zM], [q['x'], yMan, Z(800)], [q['x'], yQ, Z(790)], [q['x'], yQ, Z(758)], [q['x'], ledge + .01, Z(750)], [q['x'], yV, Z(700)], [q['x'], yV, Z(660)], [h, yV, Z(640)], [h, yV, Z(622)], [h, yH, Z(616)], [d, yH, Z(596)], [d, yH + .004, Z(566)]]
-        add(f'superchip {i + 1} {"return" if warm else "supply"}', 'heat', q['side'], p[::-1] if warm else p, 'cold', carrier=f'chip-{i}')
-    for i in (0, 1):
-        o = 0 if i else 286.5
-        add(f'GPU loop {i + 1}', 'heat', 'warm', [[X(419.5 + o), yH, Z(545)], [X(419.5 + o), yH, Z(510)], [X(409 + o), yH, Z(500)], [X(299 + o), yH, Z(500)], [X(288 + o), yH, Z(510)], [X(288 + o), yH, Z(545)]], 'cold', carrier=f'chip-{i}')
+        i = q['chip']; o = 0 if i else 286.5; warm = q['side'] == 'warm'; h = X((286 if warm else 429) + o); car = f'chip-{i}'
+        over = [[q['x'], yMan, zR], *(hop(q['x'], zS, True) if i == 0 else [])] if warm else [[q['x'], yMan, zS]]
+        p = [*over, [q['x'], yMan, Z(798)], [q['x'], yQ, Z(788)], [q['x'], yQ, Z(762)], [q['x'], .366, Z(752)], [q['x'], .366, Z(704)], [q['x'], yV, Z(695)], [q['x'], yV, Z(655)], [h, yV, Z(645)], [h, yV, Z(624)]]
+        hose = skin(f'{"return a" if warm else "supply"} {i}', flip=True, keep=lambda x, z: z < Z(616))
+        p += hose + [[hose[-1][0], yT, Z(564)], [hose[-1][0], yT, Z(557)]]
+        heat(f'superchip {i + 1} {"return" if warm else "supply"}', q['side'], p[::-1] if warm else p, carrier=car)
+        if warm:                                                                                  # the two straight hoses beside it join it over the Vera cover
+            for name, py, to in (('b', 339.8, 286), ('c', 366.9, 339.8)):
+                heat(f'superchip {i + 1} return {name}', 'warm', [[X(py + o), yT, Z(557)], [X(py + o), yT, Z(564)], *skin(f'return {name} {i}', keep=lambda x, z: Z(569) < z < Z(616)) , [X(py + o), Y['hose'] + .061, Z(572)], [X(py + o), Y['hose'] + .061, Z(616)], [X(py + o), yV, Z(624)], [X(py + o), yV, Z(645)], [X(to + o), yV, Z(645)]], carrier=car)
+        else:                                                                                     # the bow hose carries supply on to the second GPU's plate
+            loop = skin(f'loop {i}', flip=True, keep=lambda x, z: z < Z(541))
+            heat(f'GPU loop {i + 1}', 'cool', [[loop[0][0], yT, Z(557)], [loop[0][0], yT, Z(548)], *loop, [loop[-1][0], yT + .002, Z(548)], [loop[-1][0], yT + .002, Z(557)]], carrier=car)
     for q in QD_FRONT:
         i, warm = q['bay'], q['side'] == 'warm'
-        o = 0 if i else 402.5
-        far = X((237 if warm else 355) + o)
-        zM = -.15 if warm else -.55
-        k = 1 if warm else -1
-        p = [[q['x'], yMan, zM], [q['x'], yMan, Z(960)], [q['x'], yQ, Z(972)], [q['x'], yQ, Z(1000)], [q['x'], yS, Z(1034)], [X((230 if warm else 362) + k * 28 + o), yS, Z(1052)], [X((230 if warm else 362) + k * 26 + o), yS, Z(1078)], [far, yS + .01, Z(1100)], [far, Y['crossbar'][1] + .012, Z(1108)], [X((255 if warm else 335) + o), Y['block'][1] + .012, Z(1130)], [X((255 if warm else 335) + o), Y['block'][1] + .012, Z(1172)]]
-        add(f'ConnectX-9 bay {i + 1} {"return" if warm else "supply"}', 'heat', q['side'], p[::-1] if warm else p, 'cold', carrier=f'nic-{i}')
-        if not warm:
-            for n, a, b in (('drives', 257.5, 239.5), ('cage column 1', 295, 290.5), ('cage column 2', 316.5, 321.5)):
-                add(f'ConnectX-9 bay {i + 1} to {n}', 'heat', 'cool', [[X(a + o), yF, Z(1222)], [X(a + o), yF, Z(1240 if n == 'drives' else 1290)], [X(b + o), yF, Z(1285 if n == 'drives' else 1330)], [X(b + o), yF, Z(1336 if n == 'drives' else 1352)]], 'cold', carrier=f'nic-{i}')
-    for py, side in ((496, 'cool'), (531.5, 'warm')):
-        p = [[X(py), Y['block'][1] + .012, Z(1172)], [X(py), Y['block'][1] + .012, Z(1215)], [X(py), yF, Z(1224)], [X(py), yF, Z(1324)]]
-        add(f'BlueField-4 {"supply" if side == "cool" else "return"}', 'heat', side, p if side == 'cool' else p[::-1], 'cold', carrier='dpu')
+        o = 0 if i else 402.5; car = f'nic-{i}'
+        c, e = X((225.8 if warm else 364.2) + o), -1 if warm else 1                               # the latch block's middle; the hose leaves it on the bay's inner side
+        hose = skin(f'bay {"return" if warm else "supply"} {i}', keep=lambda x, z: abs(x - c) > .115 and z < Z(1096))
+        over = [[q['x'], yMan, zR]] if warm else [[q['x'], yMan, zS], *(hop(q['x'], zR) if i == 1 else [])]
+        p = [*over, [q['x'], yMan, Z(960)], [q['x'], yQ, Z(973)], [q['x'], yQ, Z(997)], [q['x'], .404, Z(1002)], [q['x'], .404, Z(1034)], [q['x'], .384, Z(1040)], [q['x'], .384, Z(1044.3)], [c + e * .098, .384, Z(1044.3)],
+             *hose, [X((236 if warm else 350) + o), yC, Z(1102)], [X((240 if warm else 347) + o), yC, Z(1117)], [X((254 if warm else 334) + o), yB, Z(1128)], [X((254 if warm else 334) + o), yB, Z(1180)]]
+        heat(f'ConnectX-9 bay {i + 1} {"return" if warm else "supply"}', q['side'], p[::-1] if warm else p, carrier=car)
+    for i in (0, 1):
+        o = 0 if i else 402.5; car = f'nic-{i}'
+        heat(f'ConnectX-9 bay {i + 1} bypass', 'cool', [[X(350 + o), yC, Z(1102)], [X(356 + o), yC, Z(1112)], [X(363.5 + o), yC, Z(1124)], [X(363.5 + o), yC, Z(1143)], *skin(f'bypass {i}', keep=lambda x, z: z > Z(1148) and x < X(338 + o)), [X(332 + o), .353, Z(1235.5)]], carrier=car)
+        # the drives' flat hose holds both ways side by side; the cages' go out on one hose and back on the other
+        on = lambda name, dx=0.0, flip=False: skin(f'{name} {i}', dx, flip, keep=lambda x, z: Z(1222) < z < Z(1431))
+        up = lambda py, dx=0.0: [[X(py + o) + dx, yB, Z(1180)], [X(py + o) + dx, yB, Z(1216.5)], [X(py + o) + dx, Y['flatHose'][1] + .004, Z(1222.5)]]
+        a, b_ = on('drives', -.036), on('drives', .036)
+        heat(f'ConnectX-9 bay {i + 1} to the drives', 'cool', up(271.4, -.036) + a, carrier=car)
+        heat(f'ConnectX-9 bay {i + 1} from the drives', 'warm', [a[-1]] + (b_ + up(271.4, .036)[::-1] if b_[0][2] > b_[-1][2] else b_[::-1] + up(271.4, .036)[::-1]), carrier=car)
+        a, b_ = on('cages b'), on('cages a')
+        heat(f'ConnectX-9 bay {i + 1} to the cages', 'cool', up(316.3) + a, carrier=car)
+        heat(f'ConnectX-9 bay {i + 1} from the cages', 'warm', [a[-1]] + b_[::-1] + up(294.0)[::-1], carrier=car)
+    # BlueField-4: over the power board cover from the manifold, through the cold block, out on one flat hose and back on the other
+    out, back = skin('dpu supply', keep=lambda x, z: z > Z(1222)), skin('dpu return', keep=lambda x, z: z > Z(1222))
+    line = lambda x: [[x, yMan, Z(937)], [x, yP, Z(945)], [x, yP, Z(1094)], [x, yC, Z(1101)], [x, yC, Z(1117)], [x, yB, Z(1128)], [x, yB, Z(1216.5)], [x, Y['flatHose'][1] + .004, Z(1222.5)]]
+    xs, xr = X(531.7), X(496.5)
+    heat('BlueField-4 supply', 'cool', [[xs, yMan, zS], *hop(xs, zR), *line(xs), *out], carrier='dpu')
+    heat('BlueField-4 return', 'warm', [out[-1], *back[::-1], *line(xr)[::-1], [xr, yMan, zR]], carrier='dpu')
     for i, (gx, gz) in enumerate(GPU):
         add(f'heat GPU {i + 1}', 'heat', 'hot', [[gx, .220, gz], [gx, .300, gz]], 'packages', role='source')
     for i, (gx, gz) in enumerate(CPU):
@@ -1331,6 +1501,7 @@ def layout():
            [{'id': f'cx9-{i}', 'at': [x, .092, z], 'size': (CX9_SIZE, CX9_SIZE)} for i, (x, z) in enumerate(CX9)] + [{'id': 'dpu', 'at': [0, .092, DPU_Z], 'size': (DPU_SIZE, DPU_SIZE)}] + \
            [{'id': f'ibc-{i}', 'at': [x, PDB['y'] + .004, z], 'size': (.62, .44)} for i, (x, z) in enumerate(IBC)] + \
            [{'id': f'osfp-{i}-{j}', 'at': [x, y - .05, 4.0], 'size': (.23, .9)} for i, x in enumerate(CAGE_X) for j, y in enumerate(CAGE_Y)]
+    prints = {'gpuName': [{'from': [x, .19, z + (PKG['interposer'][1] + PKG['substrate'][1]) / 4], 'dir': [0, -1, 0]} for x, z in GPU], 'gpuNameSize': [.30, .065]}
     lim = np.array([[-2.6, 0, -4.85], [2.6, .46, 4.9]])
     for k, f in flows.items():
         P = np.array(f['pts'], float)
@@ -1352,7 +1523,9 @@ def layout():
                   [{'x': s * (.885 + 2.13) / 2, 'z': (.22 + CAGE['rear'] - .02) / 2, 'w': 2.13 - .885, 'd': CAGE['rear'] - .24, 'id': f'ConnectX-9 {i + 1}'} for i, s in enumerate((-1, 1))] +
                   [{'x': (X(604) + X(431)) / 2, 'z': 2.75, 'w': X(431) - X(604), 'd': 2.06, 'id': 'BlueField-4'}, {'x': 0, 'z': (PDB['z0'] + PDB['z1']) / 2, 'w': 1.6, 'd': PDB['z1'] - PDB['z0'], 'y': PDB['y'], 'id': 'power distribution'}],
         'boardTopY': BOARD_TOP, 'ibc': IBC, 'midplane': {'z': MID_Z, 'housingX': MID_X}, 'bar12X': BAR12_X, 'quickCouplers': {'superchip': QD_REAR, 'bay': QD_FRONT}, 'heights': Y,
-        'lift': {'web': .8, 'apart_m': .20}, 'pins': pins, 'flows': flows, 'powerGlow': glow})
+        'lift': {'web': .8, 'apart_m': .20}, 'prints': prints,
+        'coolingLists': {'liftOnPick': sorted({k for m in pins.values() for k, v in m.items() if (v if isinstance(v, dict) else pins['power'].get(v) or pins['data'].get(v))['coolingLayer'] == 'lifted'}),
+                         'coversOnly': ['clip', 'nvconn'], 'seatOnPick': ['coldplates', 'manifold', 'qd']}, 'pins': pins, 'flows': flows, 'powerGlow': glow})
 
 
 def pin(pos, rides, state, cam, target, lift=None):
@@ -1393,6 +1566,90 @@ def mesh(name, P, N, mat):
     me.normals_split_custom_set(np.c_[N[:, 0], -N[:, 2], N[:, 1]].astype(np.float32).tolist())
     me.materials.append(mat)
     return me
+
+
+def shared_faces(least=1e-4):
+    """pairs of solids of different materials that show the same plane the same way over more than `least` square units (1 mm2):
+    they would flicker in the browser and in Unreal"""
+    P = np.concatenate([q[3] for q in SOLIDS if q[0] != 'modules']); own = np.concatenate([np.full(len(q[3]), k) for k, q in enumerate(SOLIDS) if q[0] != 'modules'])
+    n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); A = np.linalg.norm(n, axis=1) / 2
+    keep = A > 2e-5
+    P, own, n = P[keep], own[keep], n[keep] / (2 * A[keep])[:, None]
+    d = (n * P[:, 0]).sum(1)
+    mats = {m: k for k, m in enumerate(sorted({q[2] for q in SOLIDS}))}
+    mat = np.array([mats[SOLIDS[o][2]] for o in own])
+    out = {}
+    for shift in (0, .5):                                                                         # two gridings, so no pair falls on a cell's edge
+        key = np.c_[np.round(n * 200), np.floor(d / 3e-4 + shift)].astype(np.int64)
+        _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel()
+        order = np.argsort(inv, kind='stable'); cuts = np.flatnonzero(np.diff(inv[order])) + 1
+        for ix in np.split(order, cuts):
+            if len(ix) < 2 or len(set(mat[ix])) < 2:
+                continue
+            u = np.cross(n[ix[0]], (0, 1, 0) if abs(n[ix[0]][1]) < .9 else (1, 0, 0)); u /= np.linalg.norm(u); w = np.cross(n[ix[0]], u)
+            Q = np.stack([P[ix] @ u, P[ix] @ w], -1); lo, hi = Q.min(1), Q.max(1)
+            for a in range(len(ix)):
+                hit = np.flatnonzero((mat[ix] > mat[ix[a]]) & (lo < hi[a] - 1e-4).all(1) & (hi > lo[a] + 1e-4).all(1))
+                for b in hit:
+                    ar = clipped(Q[a], Q[b])
+                    if ar > 1e-7:
+                        k = (own[ix[a]], own[ix[b]], tuple(np.round(n[ix[0]], 1) + 0.))
+                        out.setdefault(k, {})[(ix[a], ix[b])] = ar
+    bad = [(sum(v.values()), k) for k, v in out.items()]
+    return sorted((q for q in bad if q[0] > least), reverse=True)
+
+
+def clipped(A, B):
+    """area two triangles share"""
+    if np.cross(B[1] - B[0], B[2] - B[0]) < 0:
+        B = B[::-1]
+    r = [tuple(p) for p in A]
+    for k in range(3):
+        a, b = B[k], B[(k + 1) % 3]; o = []
+        s = [(b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) for p in r]
+        for m in range(len(r)):
+            c, e, x, y = r[m], r[(m + 1) % len(r)], s[m], s[(m + 1) % len(r)]
+            if x >= 0:
+                o.append(c)
+            if (x >= 0) != (y >= 0):
+                t = x / (x - y); o.append((c[0] + t * (e[0] - c[0]), c[1] + t * (e[1] - c[1])))
+        r = o
+        if len(r) < 3:
+            return 0.
+    return abs(sum(r[k][0] * r[(k + 1) % len(r)][1] - r[(k + 1) % len(r)][0] * r[k][1] for k in range(len(r)))) / 2
+
+
+def floating(gap=.0025):
+    """solids that touch nothing (0.25 mm allowed): seated all together, and the lifted cooling and covers on their own"""
+    bad = []
+    for word, groups in (('seated', set(GROUPS)), ('lifted', {'cold', 'covers'}), ('front', {'front'})):
+        L = [k for k, q in enumerate(SOLIDS) if q[0] in groups]
+        T = np.concatenate([SOLIDS[k][3] for k in L]); own = np.concatenate([np.full(len(SOLIDS[k][3]), k) for k in L])
+        V = [tuple(v) for v in T.reshape(-1, 3)]
+        tree = BVHTree.FromPolygons(V, np.arange(len(V)).reshape(-1, 3).tolist(), all_triangles=True)
+        up = {k: k for k in L}
+        def top(k):
+            while up[k] != k:
+                up[k] = up[up[k]]; k = up[k]
+            return k
+        for a, b in tree.overlap(tree):
+            x, y = top(own[a]), top(own[b])
+            if x != y:
+                up[x] = y
+        def groups_():
+            G = {}
+            for k in L:
+                G.setdefault(top(k), []).append(k)
+            return sorted(G.values(), key=len, reverse=True)
+        for g in groups_()[1:]:                                                                    # parts that only rest on each other
+            for k in g:
+                for p in np.unique(SOLIDS[k][3].reshape(-1, 3), axis=0):
+                    for _, _, f, _ in tree.find_nearest_range(Vector(p), gap):
+                        x, y = top(k), top(own[f])
+                        if x != y:
+                            up[x] = y
+        bad += [(word, SOLIDS[g[0]], len(g)) for g in groups_()[1:]]
+    return bad
 
 
 def write():
@@ -1444,6 +1701,11 @@ def write():
 
 for part in (chassis, boards, packages, power, connectors, management, gpu_covers, vera_covers, manifold, rear_loop, bays, covers, faceplate, modules):
     part()
+where = lambda P: ' '.join(f'{c}[{a:.3f},{b:.3f}]' for c, a, b in zip('xyz', P.reshape(-1, 3).min(0), P.reshape(-1, 3).max(0)))
+for area, (a, b, n) in shared_faces():
+    FAIL.append(f'shared face {area * 100 * 100:.1f} mm2 facing {n}: {SOLIDS[a][0]} / {SOLIDS[a][1]} / {SOLIDS[a][2]} {where(SOLIDS[a][3])} and {SOLIDS[b][1]} / {SOLIDS[b][2]} {where(SOLIDS[b][3])}')
+for word, q, n in floating():
+    FAIL.append(f'floating when {word} ({n} solids): {q[0]} / {q[1]} / {q[2]} {where(q[3])}')
 DOC = write()
 for f in FAIL:
     print('RUBIN_TRAY_FAIL', f)
