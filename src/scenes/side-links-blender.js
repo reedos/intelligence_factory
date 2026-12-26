@@ -203,7 +203,9 @@ function build(name, nativeBuilder, options) {
     }
     // Only the face of a see-through half that is nearest the eye is drawn: a first pass writes the half's depth and no
     // colour. Drawn without it, every fin, wall and hidden edge of the half added its own sheet and its own line, and
-    // the card underneath was seen through ten of them (close-up review 12/25/2026, L9.1).
+    // the card underneath was seen through ten of them (close-up review 12/25/2026, L9.1). The routes and the prints are
+    // drawn before it, and the routes' dimmed second drawing (closed-flows.js) after it, so while the plugs move the
+    // routes pass from the one to the other as the half turns solid.
     const depthOnly = new THREE.MeshBasicMaterial({ name: 'Copper cover front face', colorWrite: false, transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     for (const cover of [...covers]) {
       cover.renderOrder = 5;
@@ -220,9 +222,11 @@ function build(name, nativeBuilder, options) {
     for (const [kind, x] of [['dac', -4.6], ['acc', 0], ['aec', 4.6]]) {
       const hit = surfaceHit(model, [x, 12, -2.95], [0, -1, 0], o => /lifted cover/i.test(o.material?.name || ''));   // the cover's flat front
       if (!hit) continue;
-      printDecals(built.scene, { texture: textTexture([{ text: COPPER_LABELS[kind], size: .78, weight: 600 }], { px: 128, aspect: 2.5, ink: '#1c2228', plate: '#e6e9ec', align: 'center' }),
+      const print = printDecals(built.scene, { texture: textTexture([{ text: COPPER_LABELS[kind], size: .78, weight: 600 }], { px: 128, aspect: 2.5, ink: '#1c2228', plate: '#e6e9ec', align: 'center' }),
         size: [1.15, .46], placements: [{ p: hit.point.toArray(), face: 'top' }], lift: .004, name: `Copper ${kind.toUpperCase()} lid print`,
         material: { roughness: .6, opacity: 1 } });
+      // it holds its place in depth: the half under it is drawn after it, and hazed the print open and hid it while closing
+      if (print) { print.renderOrder = .5; print.material.depthWrite = true; print.material.alphaTest = .5; }
     }
   }
   if (name === 'coherent') {
@@ -352,7 +356,7 @@ function build(name, nativeBuilder, options) {
   // Closed, the upper housing is solid metal (its x-ray treatment belongs to the open view) and the pins wait. The
   // routes show closed as well as open (12/12/2026; until then they waited): each point drops with the layer at its
   // height, and what the housing hides shows through it dimmed (closed-flows.js).
-  let presentation = null, presentationStep = () => false, rideRoutes = () => {}, seeThrough = null, shutNow = () => 0;
+  let presentation = null, presentationStep = () => false, rideRoutes = () => {}, seeThrough = null, overHalf = null, shutNow = () => 0;
   {
     const CLOSE = name === 'coherent' ? { cover: -3.17, pad: -3.17, board: -1.19 } : { cover: -1.45, top: -1.65, board: -.51, cable: -.2 }, moving = [], box = new THREE.Box3();
     // copper: what is on the card (its own layers, the chips, the passives the base file carries, the pair terminations)
@@ -379,6 +383,7 @@ function build(name, nativeBuilder, options) {
       // its rim) closes; along the fanned-out pairs the drop eases to the cable's own. The rim is the skirt's lower
       // edge: the mouth wall inside the cover hangs lower, to just over the seated card.
       const rim = box.setFromObject(moving.find(m => /_cover_edge$/.test(m.node.name)).node).min.y, byHeight = dropCurve([[chipTop, -CLOSE.board], [rim + .095, -CLOSE.cover]]);
+      overHalf = { keys: ['heatFlows'], plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -rim), order: 6.5, rim };
       rideRoutes = rideFlows(flowsOf, (y, v) => THREE.MathUtils.lerp(-CLOSE.cable, byHeight(y), THREE.MathUtils.smoothstep(v.z, -3.1, -1.8)));
     }
     // captions about the opened layers show with the open view only
@@ -397,7 +402,7 @@ function build(name, nativeBuilder, options) {
       const shut = 1 - amount;
       for (const m of moving) m.rest.y = m.y + CLOSE[m.kind] * shut / 100;       // the model is in metres under a x100 node
       for (const m of moving) if (m.rest !== m.node.position) m.node.position.y = m.rest.y;
-      for (const p of prints) p.o.position.y = p.y + CLOSE.cover * shut;
+      for (const p of prints) { p.o.position.y = p.y + CLOSE.cover * shut; if (name === 'copper') p.o.renderOrder = shut > 0 ? 7 : .5; }   // over the routes seen through the lid, but behind what rises in front of it open
       for (const o of outlines) o.visible = amount > .5;
       openNotes.visible = amount === 1 && target === 1;
       // the card's lights go down with it and are out before the housing shuts over them
@@ -406,6 +411,7 @@ function build(name, nativeBuilder, options) {
       if (name === 'coherent') { shells[0].setCoverY(0, 1.25 + CLOSE.board * shut); shells[0].setCoverY(1, 3.55 + CLOSE.cover * shut); shells[1].setFinTop(4.42 + CLOSE.cover * shut); }
       else { for (let i = 0; i < 3; i++) shells[0].setCoverY(i, .85 + CLOSE.board * shut); shells[1].setFinTop(2.77 + CLOSE.cover * shut); }
       for (const s of shells) s.setTentY(THREE.MathUtils.lerp(s.middle, SHUT_MIDDLE, shut));
+      if (overHalf) overHalf.plane.constant = -(overHalf.rim + CLOSE.cover * shut);
       rideRoutes(shut); seeThrough?.(shut);
     };
     shutNow = () => 1 - amount;
@@ -442,7 +448,7 @@ function build(name, nativeBuilder, options) {
   built.inspection.setView = () => built.inspection.setCovers();
   const update = built.update;
   built.update = (t, dt) => {
-    const changed = update(t, dt) || presentationStep(dt), visible = true;
+    const stepped = presentationStep(dt), changed = update(t, dt) || stepped, visible = true;   // the step first and always: Power and Heat change every frame, and the plugs never moved there
     seeThrough?.sync();
     for (const [target, source] of diagramTargets) target.emissiveIntensity = source.emissiveIntensity;
     let moved = coversDirty; coversDirty = false;
@@ -472,7 +478,7 @@ function build(name, nativeBuilder, options) {
   built.update(0, 0);
   attachFlowRibbons(built, { width: name === 'copper' ? 1.6 : 2.2, glow: name === 'copper' ? 3.5 : 5.0, brightness: 2.8, mobile: options.quality.mobile,
     film: filmFor(name === 'copper' ? 9 : 8) });
-  if (presentation) { seeThrough = xrayFlows(built, { soft: { width: 13, strength: .1 } }); seeThrough(1 - presentation.amount); }
+  if (presentation) { seeThrough = xrayFlows(built, { soft: { width: options.quality.mobile ? 6 : 13, strength: .1, through: name === 'coherent' ? { top: 1.25, rect: [-5.3, -1.08, 1.4, 1.08], wall: 1.13, along: 'x' } : { top: 1.32, rect: [-1.05, -1.9, 1.05, 2.5], pitch: 4.6, along: 'z' } }, order: name === 'copper' ? 6.5 : null, over: overHalf, layers: name === 'copper' ? { dataFlows: .7 } : {} }); seeThrough(1 - presentation.amount); }
   built.scene.userData.authoredMechanicalHardware = { asset: `${name}-hardware.glb`, representative: true, units: 'cm', nativeSignalsRetained: true,
     staticGeometry: 'Complete Blender-authored hardware', runtimeExceptions: ['animated flows', 'caption sprites', 'hotspots', 'diagram textures', 'lighting'], replacedNativeMeshes: staticMeshes.length };
   return built;
