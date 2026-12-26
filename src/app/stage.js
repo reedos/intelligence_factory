@@ -206,7 +206,7 @@ function legends(M) {
       nvl ? [['dc', '≈50 V'], ['bus12', '12 V'], ['core', '≈0.8 V'], ['cool', 'Supply'], ['warm', 'Return']] : [['lv', '240 V AC in'], ['dc', '54 V'], ['bus12', '12 V'], ['core', '≈0.8 V']],
       [['core', '≈0.8 V, rising']],
       [['v33', '3.3 V into the module'], ['core', 'Sub-volt rails']],
-      [['core', 'Package power'], ['v33', 'Engines and laser modules']],
+      [['core', 'Switch chip', 'glow'], ['v33', 'Engines and laser modules', 'glow']],   // drawn as light at each part's foot, not as lines
       [['v33', '3.3 V into the module'], ['core', 'Sub-volt rails']],
       [['v33', 'Port power, active cables only']],
     ],
@@ -1409,7 +1409,7 @@ function buildPanel(i) {
   // Heat motion is drawn on one log rule (src/heat.js): the legend says so, so the compression is not hidden.
   // data-k lets a swatch carry a pattern as well as a hue (styles.css: water dashed, medium and high voltage thicker);
   // the map's state fills are keyed too, since unexplained color reads as data
-  $('legend').innerHTML = legends(store.M)[ui.mode][i].map(([k, l]) => `<span class="legend-item" data-k="${k}" style="--c:${VOLT[k].css}"><span class="sw"></span>${l}</span>`).join('')
+  $('legend').innerHTML = legends(store.M)[ui.mode][i].map(([k, l, as]) => `<span class="legend-item" data-k="${k}"${as ? ` data-as="${as}"` : ''} style="--c:${VOLT[k].css}"><span class="sw"></span>${l}</span>`).join('')
     + (i === 0 && ui.mode === 'power' ? '<span class="legend-item" data-k="lines"><span class="sw"></span>thin lines = real lines, 220 kV+</span><span class="legend-item" data-k="fill"><span class="sw"></span>fill = grid carbon, low to high</span><span class="legend-item" data-k="tags"><span class="sw"></span>tags = campus power, as modeled</span>' : '')
     + (ui.mode === 'heat' ? '<span class="legend-note">Heat on a log scale: each step ≈ 10× the power</span>' : '');
   markCurrent(i);

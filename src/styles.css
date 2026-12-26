@@ -103,6 +103,7 @@ img { max-width: 100%; }
   .legend-item { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/1 var(--mono); color: var(--muted); text-shadow: 0 1px 4px #000; white-space: nowrap; }
   .legend-item .sw { width: 14px; height: 3px; border-radius: 2px; background: var(--c); box-shadow: 0 0 8px var(--c); }
   /* told apart by more than hue (WCAG 1.4.1): water dashed, medium and high voltage thicker; the map's carbon fill a tile */
+  .legend-item[data-as="glow"] .sw { width: 14px; height: 14px; margin: -2px 0; border-radius: 50%; background: radial-gradient(circle, var(--c) 0 12%, transparent 70%); box-shadow: none; }   /* a soft light, not a line */
   .legend-item:is([data-k="cool"], [data-k="warm"]) .sw { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 6px); box-shadow: none; }
   .legend-item:is([data-k="mv"], [data-k="hv"], [data-k="grid"]) .sw { height: 6px; }
   .legend-item[data-k="lines"] .sw { width: 18px; height: 2px; border-radius: 0; background: rgb(168,132,255); opacity: .8; box-shadow: none; }   /* across-ground.js: the real grid in the ground, HIFLD lines of 220 kV and up */

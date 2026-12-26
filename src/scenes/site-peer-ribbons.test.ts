@@ -52,7 +52,7 @@ it('CPO activates all 18 actual engine CW paths and keeps its package solid in e
    const m=b.scene.getObjectByName(name).material;expect(m.transparent).toBe(false);expect(m.opacity).toBe(1);expect(m.depthWrite).toBe(true);
   }
  }
- expect(b.inspection.scope).toContain('marks show direction, not lane counts');expect(b.inspection.scope).toContain('soft glow at its foot');
+ expect(b.inspection.scope).toContain('marks show direction, not lane counts');expect(b.inspection.scope).toContain('soft glow at the foot');
 });
 // 12/12/2026 (Reed: "The MZM CPO also looks really bad ... everything seems like its floating in air"): the
 // Broadcom-style package went see-through like the ring one (build-up layers 10 % in Data and Power, board and

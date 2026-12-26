@@ -17,11 +17,13 @@
 // detail, drawn at RING_DETAIL.s. Shared by both: the board, the substrate, the switch chip, the switch chip's power and
 // heat. Everything else, the laser modules included, sits in its design's own groups, shown one at a time.
 import { THREE, MAT, Builder, flow, laneFlow, setup, materials, die, strand, trace, label, outline, FLOW, COL, note, unitCol, asicTex, ringPicTex, RING, glowMat } from './side-kit.js';
-import { SUBS, OUT, TAN, ASIC_HALF, ASIC_SUB, ASIC_DIE, OSA, asicTap, edgeConnOf, engineLayout, elsOf, cpoFiberRoutes, ringPorts, mpoPorts, mpoZ, MPO, CABLE_R, CABLE_BEND, ELS_DECK, CPO_VARIANTS, CPO_RING, CPO_DIE, RING_DETAIL, ELS, ELS_Z, FIBER_EXIT, eicBox, frameToLocal, engineTraceLandings, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
+import { SUBS, osaRect, OUT, TAN, ASIC_HALF, ASIC_SUB, ASIC_DIE, OSA, asicTap, edgeConnOf, engineLayout, elsOf, cpoFiberRoutes, ringPorts, mpoPorts, mpoZ, MPO, CABLE_R, CABLE_BEND, ELS_DECK, CPO_VARIANTS, CPO_RING, CPO_DIE, RING_DETAIL, ELS, ELS_Z, PLS, FIBER_EXIT, eicBox, frameToLocal, engineTraceLandings, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
 import { ringEicTex, cpoIntro, cpoPartCopy } from './cpo-variants.js';
 import { roundCorners, keepCwCorner, alongCable, CW_BEND, CPO_AUDIT as AU } from './side-cpo-routes.js';
 import { buildBailly, BAILLY_DETAIL, MY } from './cpo-bailly.js';
 import { tagHeat, balanceHeat, PART_W } from '../heat.js';
+import { powerGlowLayer } from '../power-glow.js';
+import { VOLT } from '../data.js';
 import { ringLand, LANE_Y, fadeNear } from './cpo-ring-detail.js';
 export { roundCorners, keepCwCorner };
 
@@ -385,6 +387,27 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
       volt: 'v33', at: [x, y - bailly.laserH / 2 - 0.005, z], size: [bailly.laserLen, bailly.laserW] })),
   ];
   const glowActive = p => !p.variants || p.variants.includes(kind);
+  // Those halos are a millimetre or two of light, right for the close views and lost from the overview, where the level's
+  // power then showed next to nothing (12/25/2026). From further off each fed part stands in a wider pool of the same light,
+  // which fades as the camera comes in: the switch chip; each engine, and the substrate under each trio's carrier (what
+  // still shows with the lids on); each tile; and the board at the laser modules' inner ends, where their power comes up.
+  // Light on boards and carriers only: whatever stands on them hides it. The
+  // same rule and reference; the chip's is held to half, because its light is near white and lay round it like a plate.
+  const POOL = 1.1, pool = (e, more) => ({ volt: 'v33', gain: POOL, ...e, ...more });
+  const onBoard = Y.board + 0.085, risers = (modules, x0, w, watts) => [...new Set(modules.map(([, z]) => z))].map(z => ({ watts, at: [x0 + .1, onBoard, z], size: [.4, w] }));
+  const pools = powerGlowLayer([
+    ...powerDraw.filter(e => /asic$/.test(e.id)).map(e => pool(e, { volt: undefined, gain: .5, margin: .8 })),
+    ...powerDraw.filter(e => /^engine-/.test(e.id)).map(e => pool(e, { margin: .55 })),
+    ...SUBS.map(osaRect).map(([x0, z0, x1, z1]) => pool({ variants: ['ring'], watts: 3 * pw.engine, at: [(x0 + x1) / 2, Y.subTop + .012, (z0 + z1) / 2], size: [x1 - x0, z1 - z0], margin: 1.1 })),
+    ...powerDraw.filter(e => /^tile-/.test(e.id)).map(e => pool(e, { margin: .6 })),
+    ...risers(ELS_Z.map(z => [0, z]), ELS.x0, ELS.w - .5, 2 * pw.els).map(e => pool(e, { variants: ['ring'], margin: 1.3 })),
+    ...risers(bailly.lasers.map(([, , z]) => [0, z]), PLS.x0, PLS.w - .4, 2 * pw.els).map(e => pool(e, { variants: ['mzm'], margin: 1.1 })),
+  ], { color: VOLT.core.css, refWatts: pw.asic });
+  pools.mesh.name = 'Power pools from further off'; scene.add(pools.mesh);
+  const poolsAt = new THREE.Vector3(0, Y.eng, 0), eye = new THREE.Vector3();
+  pools.mesh.onBeforeRender = (renderer, _scene, camera) => {
+    pools.setNear(THREE.MathUtils.smoothstep(eye.setFromMatrixPosition(camera.matrixWorld).distanceTo(poolsAt), 7, 17));
+  };
   let builtRef = null;
   let kind = 'ring';
   const viewSprites = scene.children.filter(o => o.isSprite && o.userData.cpoVariant);
@@ -393,7 +416,7 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     for (const k of CPO_VARIANTS) views[k].group.visible = views[k].flowGroup.visible = k === kind;
     coolingHardware.visible = kind === 'ring';
     for (const sprite of viewSprites) sprite.visible = sprite.userData.cpoVariant === kind;
-    builtRef?.powerGlow?.setActive(glowActive);
+    builtRef?.powerGlow?.setActive(glowActive); pools.setActive(glowActive);
   }
   setVariant('ring');
   // The ring and Mach-Zehnder packages measure about 1.2 units apart on x (tools/orbit-center.mjs),
@@ -426,6 +449,8 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     get dataHotspots() { return pins[kind].data; },
     get heatHotspots() { return pins[kind].heat; },
     update(t) {
+      if (builtRef.powerGlow) pools.mesh.material.uniforms.uPulse = builtRef.powerGlow.mesh.material.uniforms.uPulse;   // still, with reduced motion
+      pools.update(t, state.mode);
       eqMark.userData.full = bailly.mark.userData.full = 0.62 + 0.3 * Math.sin(t * 1.6);
       if (asicTop) asicTop.emissiveIntensity = state.mode === 'heat' ? 0.5 + 0.08 * Math.sin(t * 2) : 0;
     },
