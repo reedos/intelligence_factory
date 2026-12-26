@@ -373,6 +373,8 @@ function build(name, nativeBuilder, options) {
       if (kind) moving.push({ node, kind, rest: coverPositions.get(node) || node.position, y: node.position.y });
     }
     const flowsOf = ['flows', 'dataFlows', 'heatFlows'].flatMap(key => built[key] || []);
+    // coherent: the lit fiber ends in the connector are the native scene's; they go down with it (left behind, they stood out of the shut lid)
+    const lit = []; if (name === 'coherent') built.scene.traverse(o => { if (o.isMesh && !dynamic.has(o) && !o.userData.printed && o.material.isMeshBasicMaterial && !o.material.map) lit.push({ o, y: o.position.y }); });
     const span = kind => moving.filter(m => m.kind === kind).reduce((b, m) => b.union(box.setFromObject(m.node)), new THREE.Box3());
     if (name === 'coherent') {
       // the board's parts reach from its underside to `hi`; under them the gap to the case's ledges closes, over them the gap to the housing
@@ -412,6 +414,7 @@ function build(name, nativeBuilder, options) {
       else { for (let i = 0; i < 3; i++) shells[0].setCoverY(i, .85 + CLOSE.board * shut); shells[1].setFinTop(2.77 + CLOSE.cover * shut); }
       for (const s of shells) s.setTentY(THREE.MathUtils.lerp(s.middle, SHUT_MIDDLE, shut));
       if (overHalf) overHalf.plane.constant = -(overHalf.rim + CLOSE.cover * shut);
+      for (const l of lit) l.o.position.y = l.y + CLOSE.board * shut;
       rideRoutes(shut); seeThrough?.(shut);
     };
     shutNow = () => 1 - amount;
