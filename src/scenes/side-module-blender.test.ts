@@ -545,6 +545,14 @@ describe('Blender optical module integration', () => {
           const values = mesh.geometry.attributes[name].array;
           return values.length === original.length && values.every((value, i) => value === original[i]);
         };
+        // the cover's scoop is shaded smooth across its facets (12/25/2026): its normals lean at most a facet's step
+        if (name === 'normal' && /04[ _]COVER.*Satin/i.test(source.name)) {
+          const n = new THREE.Vector3(), m = new THREE.Vector3(), from = source.geometry.attributes.normal, to = a.geometry.attributes.normal;
+          expect(to.count).toBe(from.count);
+          let least = 1; for (let i = 0; i < from.count; i++) least = Math.min(least, n.fromBufferAttribute(from, i).normalize().dot(m.fromBufferAttribute(to, i)));
+          expect(least).toBeGreaterThan(.93);
+          continue;
+        }
         expect(same(a) && same(b), `${source.name}: ${name} does not change with finish`).toBe(true);
       }
       expect(a.geometry.index?.count).toBe(source.geometry.index?.count);
