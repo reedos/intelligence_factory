@@ -77,7 +77,8 @@ void main() {
   gl_FragColor = vec4(c.rgb * k, 1.0);
 }`;
 
-// `inner` is the ground's extent [x0, x1, z0, z1] in km. A phone draws the grid from 345 kV up.
+// `inner` is the ground's extent [x0, x1, z0, z1] in km. A phone leaves out the coast,
+// which its picture shows; the grid stays whole, since the legend says 220 kV and up.
 export function acrossLines({ inner, mobile = false }) {
   const L = LINES, v4 = k => new THREE.Vector4(...L[k].color, L[k].gain);
   const uniforms = {
@@ -89,7 +90,7 @@ export function acrossLines({ inner, mobile = false }) {
   };
   const seg = [], kind = [];
   if (data) for (const l of data.lines) {
-    if (mobile && l.kind === 0 && l.strength < 200) continue;
+    if (mobile && l.kind === 2) continue;
     for (let i = l.at; i < l.at + l.count - 1; i++) {
       seg.push(data.xz[2 * i], data.xz[2 * i + 1], data.xz[2 * i + 2], data.xz[2 * i + 3]);
       kind.push(l.kind, l.strength / 255);
