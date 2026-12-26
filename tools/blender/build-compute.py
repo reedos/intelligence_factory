@@ -1008,4 +1008,7 @@ for kind in ['tray','rack','chip']:
         # it replaced). The rack's Rubin fronts come from the same kit: after building that rack here, run
         # tools/rubin-rack-fronts.mjs on it.
         if (kind,accel)==('tray','rubin'):print('SKIPPED tray rubin: tools/blender/rubin-tray-kit.py builds it');continue
+        # The DGX H100 tray likewise: tools/blender/dgx-h100-kit.py (h100_chassis_detail above is the server it replaced). The
+        # rack's closed servers wear its rear: after building that rack here, run tools/dgx-rack-rears.mjs on it.
+        if (kind,accel)==('tray','h100'):print('SKIPPED tray h100: tools/blender/dgx-h100-kit.py builds it');continue
         export_variant(kind,accel)

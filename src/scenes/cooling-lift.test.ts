@@ -197,9 +197,10 @@ describe('Vera Rubin and the DGX H100 are seated too', () => {
   });
   it('DGX H100: the front-right GPU heat sink is the layer, seated, and lifts on a pick of the GPU', () => {
     const b = tray.build(opts('h100')), c = b.scene.userData.cooling, box = new THREE.Box3().setFromObject(c.layer);
-    expect(c.layer.children.map((m: any) => m.material.name).sort()).toEqual(['Cooling layer: sink copper', 'Cooling layer: sink fins', 'Cooling layer: sink screw', 'Cooling layer: sink shroud']);
+    // the plain stand-in of the shipped layer (tools/blender/dgx-h100-kit.py IFX_COOLING_LAYER: fins, copper base, champagne cover, screws)
+    expect(c.layer.children.map((m: any) => m.material.name)).toEqual(['Cooling layer: sink']);
     expect(c.lift).toBe(1);
-    // one sink: about 0.96 wide and 1.7 deep, its copper base one interface layer (0.004) above the package plane
+    // one sink: about 0.8 wide and 1.5 deep, its copper base one interface layer (0.004) above the package plane
     expect(box.max.x - box.min.x).toBeLessThan(1.2); expect(box.max.z - box.min.z).toBeLessThan(1.9);
     const v = new THREE.Vector3(); let pkgTop = -Infinity;
     b.scene.updateMatrixWorld(true);

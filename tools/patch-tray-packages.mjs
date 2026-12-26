@@ -1,5 +1,5 @@
-// The GPU packages in the GB200, GB300 and H100 trays' files, closed as they ship (12/26/2026, close-up findings L5.1, L5.5, L5.6):
-//   node tools/patch-tray-packages.mjs [gb200 gb300 h100]
+// The GPU packages in the GB200 and GB300 trays' files, closed as they ship (12/26/2026, close-up findings L5.1, L5.5, L5.6):
+//   node tools/patch-tray-packages.mjs [gb200 gb300]
 // The dies and the memory already end in one plane there. What was missing is what is between and round them, and it is added
 // from the one descriptor (src/scenes/gpu-package.js), once per file and drawn at every GPU:
 //   - dark mold over the interposer, ground flat with the silicon: between the dies and the stacks, and as a border round them
@@ -8,7 +8,7 @@
 //   - a row of tiny parts on the strip of substrate that is left between the two
 // Everything else in the file is left alone, and running it again finds nothing to do. The Blender builders do not carry these:
 // run it again after a full rebuild of a tray (after patch-tray-closeup.mjs and patch-tray-cooling.mjs). Vera Rubin's tray has its
-// lids in its own model (tools/blender/rubin-tray-kit.py).
+// lids in its own model (tools/blender/rubin-tray-kit.py), and the DGX H100's its packages closed (tools/blender/dgx-h100-kit.py).
 import { NodeIO, PropertyType } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { compactPrimitive, prune } from '@gltf-transform/functions';
@@ -49,7 +49,7 @@ function box(g, x0, x1, y0, y1, z0, z1, sides = true) {
   return g;
 }
 
-for (const accel of process.argv.length > 2 ? process.argv.slice(2) : ['gb200', 'gb300', 'h100']) {
+for (const accel of process.argv.length > 2 ? process.argv.slice(2) : ['gb200', 'gb300']) {
   const file = `public/models/compute-tray-${accel}.glb`, doc = await io.read(file), root = doc.getRoot(), buffer = root.listBuffers()[0], scene = root.listScenes()[0], P = GPU_PACKAGE[accel];
   if (root.listMeshes().some(m => m.getName() === RING)) { console.log(accel, 'nothing to do'); continue; }
   const nodes = root.listNodes().filter(n => n.getMesh()), hardware = nodes.find(n => /^Blender hardware/.test(n.getName())), parent = hardware.getParentNode() ?? scene;

@@ -107,7 +107,8 @@ export function frameCompute(built, kind, accel) {
       const T = built.scene.userData.pulledTray;
       const yb = h100 ? T.floor : nvlTrayY(NVL_PULLED, accel)-.04445/2;
       const z = h100 ? T.z + .03 : .965;
-      h.pos = id === 'tp' && !h100 ? [-.11,yb+.06,z-.20] : [.13,yb+(h100 ? .15 : .06),z+.10];
+      // the H100's pin stands on the cover of its front-right heat sink (dgx-h100-layout.js gpuX, gpuZ, sink.top)
+      h.pos = h100 ? [.126,yb+.325,T.z+.05] : id === 'tp' ? [-.11,yb+.06,z-.20] : [.13,yb+.06,z+.10];
       h.view = componentView([0,yb+(h100 ? .17 : .03),z], [.7,.9,1.1], [.5,h100 ? .37 : .13,.96]);
       continue;
     }

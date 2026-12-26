@@ -33,16 +33,17 @@ float finsTo(float u) { return floor(u) * ${share.toFixed(4)} + min(fract(u), ${
 }
 // Between two fins a metal side sees mostly the next fin, not the room: it keeps this share of what an open face mirrors.
 // stacks: each one's middle (x, z), half: from there across to the outer fins' inner sides, deep: half its depth. above: the stacks' foot.
-export function shadeGaps(material, { stacks, above, share }) {
+// level: the fins lie level, one over the other (DGX H100), instead of standing side by side.
+export function shadeGaps(material, { stacks, above, share, level = false }) {
   const inside = stacks.map(({ x, z, half, deep }) => `(abs(vGapAt.x - (${x.toFixed(4)})) < ${half.toFixed(4)} && abs(vGapAt.z - (${z.toFixed(4)})) < ${deep.toFixed(4)})`).join(' || ');
   material.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vGapAt;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGapAt = vec4((modelMatrix * vec4(transformed, 1.0)).xyz, abs(normalize(mat3(modelMatrix) * objectNormal).x));');
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vGapAt = vec4((modelMatrix * vec4(transformed, 1.0)).xyz, abs(normalize(mat3(modelMatrix) * objectNormal).${level ? 'y' : 'x'}));`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vGapAt;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   if (vGapAt.w > 0.7 && vGapAt.y > ${above.toFixed(3)} && (${inside})) { reflectedLight.directSpecular *= ${share.toFixed(3)}; reflectedLight.indirectSpecular *= ${share.toFixed(3)}; }`);
   };
-  material.customProgramCacheKey = () => `fin-gaps|${inside}|${above}|${share}`;
+  material.customProgramCacheKey = () => `fin-gaps|${inside}|${above}|${share}|${level}`;
 }
 // The fins' spacing in pixels at the face's nearest and farthest corner, for the frame at hand.
 const p = new THREE.Vector3(), q = new THREE.Vector3(), size = new THREE.Vector2();

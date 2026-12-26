@@ -12,6 +12,7 @@ import { surfaceHit, realizeSpots } from './print-kit.js';
 import * as THREE from 'three';
 import { canvasTex, surfaceDetail } from '../kit.js';
 import { finishKit } from './kit-finish.js';
+import { pierceSheets } from './pierced-sheet.js';
 import { xrayFlows } from './closed-flows.js';
 import { GPU_PACKAGE } from './gpu-package.js';
 import { INTERPOSER_CLOSED, MOLD_CLOSED, SILICON_CLOSED, followView, mirrorSkin, mirrorState, polishPackages } from './package-closed.js';
@@ -22,7 +23,7 @@ const physical = o => o.isMesh && !o.isReflector && !o.userData.computeDynamic &
 const variant = (_kind, model) => model.accel.id;
 const assetKey = (kind, model) => `compute-${kind}-${variant(kind, model)}`;
 
-const VERSION = { 'compute-chip-gb200': 'd3', 'compute-chip-gb300': 'd3', 'compute-chip-rubin': 'd3', 'compute-chip-h100': 'd3', 'compute-tray-rubin': 'd2', 'compute-tray-gb200': 'd3', 'compute-tray-gb300': 'd3', 'compute-tray-h100': 'd3', 'compute-rack-rubin': 'd1' };   // a file that changed since the rest
+const VERSION = { 'compute-chip-gb200': 'd3', 'compute-chip-gb300': 'd3', 'compute-chip-rubin': 'd3', 'compute-chip-h100': 'd3', 'compute-tray-rubin': 'd2', 'compute-tray-gb200': 'd3', 'compute-tray-gb300': 'd3', 'compute-tray-h100': 'd4', 'compute-rack-h100': 'd4', 'compute-rack-rubin': 'd1' };   // a file that changed since the rest
 async function load(key) {
   if (cache.has(key)) return;
   if (!pending.has(key)) pending.set(key, gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${key}.glb?v=${VERSION[key] || 'cu1225'}`)
@@ -226,7 +227,7 @@ function build(kind, native, options) {
   if (built.scene.userData.computeGeneration?.id === 'rubin') hardware.traverse(o => { if (o.isMesh && o.material.name === 'Vera die silicon') o.receiveShadow = false; });
   // (the packages a tray carries are closed, and polished once the level has its surroundings: package-closed.js polishPackages)
   if (kind === 'chip') { finishDies(hardware); finishSpacer(hardware); }
-  finishSubstrates(hardware); finishKit(hardware);
+  finishSubstrates(hardware); finishKit(hardware); pierceSheets(hardware);
   for (const o of obsolete) { o.removeFromParent(); o.geometry.dispose(); }
   // The tray's cooling layer is authored as one node of its own (build-compute.py IFX_COOLING_LAYER): the level's lift
   // control (cooling-lift.js) moves that node in place of the native group it stood in for. The file is in metres.
@@ -266,7 +267,7 @@ function build(kind, native, options) {
     seated.name = 'Blender complete tray hardware, pulled (the tray level\'s own)';
     seated.traverse(o => { delete o.userData.ifxCompute; });   // the tray file's generation stamp names the tray; this hardware is the rack's
     dress(seated);
-    finishSubstrates(seated); finishKit(seated);
+    finishSubstrates(seated); finishKit(seated); pierceSheets(seated);
     seated.scale.setScalar(10); seated.position.set(0, 0, 0); seated.updateMatrixWorld(true);
     applyPcb(seated, accel, { lod: 'rack', named: PCB_MATERIAL });
     seated.scale.setScalar(1); seated.position.set(frame.x, frame.floor, frame.z);

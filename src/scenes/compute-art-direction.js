@@ -27,8 +27,8 @@ const TRAY = {
   env: { intensity: 1.0, mobile: .9 },
   bloom: .4, bloomMobile: .3, threshold: 2.2, exposure: 1.18,
   // smaller rooms round small or single parts, so that a face a few centimetres wide still runs from dark to light
-  fins: { radius: 3.7, center: [0, 1.9, .2], direct: .06 }, lids: { radius: 1.5, center: [0, .15, 2.6], direct: .3 }, shells: { radius: 2.4, center: [0, .3, -2.6], direct: .35 },
-  gapSide: .4, gap: .27,   // what shows between two fins, against their edges
+  fins: { radius: 8, center: [0, 1.9, -.3], direct: .06 }, lids: { radius: 1.5, center: [0, .15, 2.6], direct: .3 }, shells: { radius: 2.4, center: [0, .3, -2.6], direct: .35 },
+  gapSide: .75, gap: .27,   // what shows between two fins, against their edges
   tent: { intensity: .9, radius: 6.6, direct: .4, center: [0, .6, -.4] },
   dieGlow: .015, dieRoom: 2.6, packageLid: { radius: 1.9, center: [0, .15, -2.7], direct: .3 }, bare: 0x252a33, boardSheen: .3,
   rough: 0, families: { zinc_steel: [[.42, .424, .43], .4], alu_fins: [[.56, .565, .57], .38], alu_machined: [[.62, .625, .63], .34],
