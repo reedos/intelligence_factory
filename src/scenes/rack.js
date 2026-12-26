@@ -432,8 +432,10 @@ function foamMaps(w = 512, h = 400, seed = 7) {
 // (riser slots either side, the OSFP cages in the middle, the management row),
 // six supplies across the bottom. Hole size and port shapes are representative
 // (ASSUMPTIONS 'dgx-h100-bezel-rear').
-function serverRearTex() {
-  return canvasTex(512, 406, (g, w, h) => {
+function serverRearTex(k = 3) {
+  // drawn k times finer than its 512 x 406 plan: the supplies view stands close to its bottom strip
+  return canvasTex(512 * k, 406 * k, (g) => {
+    const w = 512, h = 406; g.scale(k, k);
     g.fillStyle = '#4a515a'; g.fillRect(0, 0, w, h);
     const r = rng(11);
     const perforate = (x0, y0, x1, y1, step, rad) => {
@@ -451,7 +453,7 @@ function serverRearTex() {
     // six supplies: grille, pull handle, C20 inlet, status window
     for (let i = 0; i < 6; i++) {
       const x = 10 + i * 82, y = 355;
-      g.fillStyle = '#5b626b'; g.fillRect(x, y, 78, h - y - 6);
+      g.fillStyle = '#79818b'; g.fillRect(x, y, 78, h - y - 6);
       g.fillStyle = '#0a0b0d'; g.fillRect(x, y, 78, 2); g.fillRect(x, y, 2, h - y - 6);
       perforate(x + 8, y + 10, x + 44, h - 12, 6, 2.1);
       g.fillStyle = '#090a0c'; g.fillRect(x + 50, y + 8, 20, 16); g.fillStyle = '#2b2f35'; g.fillRect(x + 53, y + 12, 3, 8); g.fillRect(x + 59, y + 12, 3, 8); g.fillRect(x + 65, y + 12, 3, 8);
@@ -525,7 +527,7 @@ function buildHGX({ quality, model, state }) {
   // burying the CPU board under the next chassis. Not an operating position.
   const PULLED = 2, out = 1.0;
   const side = new THREE.MeshStandardMaterial({ color: 0x454c55, roughness: 0.5, metalness: 0.5 });
-  const rear = new THREE.MeshStandardMaterial({ map: serverRearTex(), roughness: 0.6, metalness: 0.25 });
+  const rear = new THREE.MeshStandardMaterial({ map: serverRearTex(quality.mobile ? 2 : 3), roughness: 0.6, metalness: 0.25 });
   const foam = foamMaps();
   const { ears, screws, controls, logo, bezel: BZ } = DGX_RACK;
   const tan = new THREE.MeshStandardMaterial({ color: new THREE.Color(`rgb(${ears.rgb.join(',')})`), roughness: 0.46, metalness: 0.35 }); tan.name = 'DGX bezel ears painted tan';
@@ -611,12 +613,13 @@ function buildHGX({ quality, model, state }) {
   // server (-x, seen from the front), B the three on the right. Each cord leaves its supply's C20 inlet (supply positions
   // follow serverRearTex()), turns out behind the chassis to the side channel the wider cabinet leaves outboard of the
   // 19-inch rails, rises there in a lane of its own (lower servers nearer the strips' face, so no cord crosses another) and
-  // runs in behind its strip to its outlet. The pulled server's six cords are unplugged and not drawn. Lanes, outlet order
+  // runs in behind its strip to its outlet. Behind the chassis a cord drops from its plug to just under the supplies before it
+  // turns to the channel, so no cord lies across a supply's face. The pulled server's six cords are unplugged and not drawn. Lanes, outlet order
   // and routing are representative ('h100-pdu-cords').
   const PDU = DGX_RACK.pdu, pduH = PDU.U * U * 0.97, faceZ = RZ.rearRail - 0.004;          // the outlet face, just behind the rear rails
   const outletX = Array.from({ length: PDU.outlets }, (_, i) => -0.165 + i * 0.03);
   const psuX = i => 0.1598 - 0.0705 * i, psuY = k => sy(k) - 0.147, psuZ = RZ.rear - 0.0105;
-  const chX = X - 0.07, laneZ = L => faceZ - 0.031 - L * 0.0095, backZ = j => RZ.rear - 0.046 - j * 0.0095, inputX = 0.2;
+  const chX = X - 0.07, laneZ = L => faceZ - 0.031 - L * 0.0095, backZ = j => RZ.rear - 0.046 - j * 0.0095, dropY = j => -0.043 - j * 0.0095, inputX = 0.2;
   const PDUBODY = new THREE.MeshStandardMaterial({ color: 0x454b53, roughness: 0.46, metalness: 0.45 }); PDUBODY.name = 'PDU extrusion';
   const PLUG = new THREE.MeshStandardMaterial({ color: 0x121316, roughness: 0.55, metalness: 0.05 }); PLUG.name = 'Molded C19/C20 plug';
   const CORD = MAT.black.clone(); CORD.name = 'C19/C20 power cord jacket';
@@ -634,7 +637,7 @@ function buildHGX({ quality, model, state }) {
     const outlets = [...outletX].sort((p, q) => Math.abs(s * chX - p) - Math.abs(s * chX - q));
     inRack.forEach((k, n) => psus.forEach((psu, j) => {
       const L = n * 3 + j, zL = laneZ(L), ox = outlets[L];
-      const px = psuX(psu), y0 = psuY(k), yj = y0 + j * 0.0095;
+      const px = psuX(psu), y0 = psuY(k), yj = y0 + dropY(j);
       N.box(0.03, 0.03, 0.022, PLUG, px, y0, psuZ);                                                             // the cord's C19 on the supply's C20 inlet
       N.box(0.022, 0.026, 0.03, PLUG, ox, yOut, faceZ - 0.015);                                                 // its C20 in a C19 strip outlet
       // outlet -> back behind the strip -> out to the channel -> down its lane -> back behind the chassis -> along to the supply -> inlet
@@ -659,7 +662,7 @@ function buildHGX({ quality, model, state }) {
 
   // ---------- flows ----------
   for (const { feed, along } of feeds) flows.push(flow([...feed, ...along], 'lv', { count: 16, speed: 0.35, size: 0.012, trailR: 0.004, audit: { through: true, why: 'current inside the drawn feed cord: down from the busway tap, through its grommet in the roof, into the strip\'s input grip and along the strip' } }));
-  cordFlows.forEach(pts => flows.push(flow(managedRoute(pts, 0.02, { limit: 0.48, steps: quality.mobile ? 4 : 7 }), 'lv', { count: 4, speed: 0.2, size: 0.009, trail: false, audit: { through: true, why: 'current inside the drawn C19/C20 cord from the strip outlet down the side channel to the supply inlet' } })));
+  cordFlows.forEach(pts => flows.push(flow(managedRoute(pts, 0.02, { limit: 0.48, steps: quality.mobile ? 4 : 7 }), 'lv', { count: 4, speed: 0.2, size: 0.006, trail: false, audit: { through: true, why: 'current inside the drawn C19/C20 cord from the strip outlet down the side channel to the supply inlet' } })));
   // 54 V forward along the floor copper under the motherboard tray, up the midplane into the GPU tray: the server level's own routes
   // (tray.js dgxPowerRoute), in the rack's meters at the pulled server's frame
   const atServer = ([x, y, z]) => [tx(x), ty(y), tz(z)], audit = dgxFlowAudit();
@@ -705,7 +708,7 @@ function buildHGX({ quality, model, state }) {
   // A server's draw enters at its six supplies, so its glow is a small halo round each supply's inlet, a sixth of the
   // server's watts each. One halo over the whole rear face lit all of it, and hid the supplies and their cords.
   inRack.forEach(k => { for (let i = 0; i < 6; i++) PD.push({ id: `server-${k}-inlet-${i}`, part: 'servers', watts: model.rack.kw * 1000 / (A_.gpusPerRack / 8) / 6,
-    at: [psuX(i), psuY(k), RZ.rear - 0.002], size: [0.032, 0.032], normal: [0, 0, -1], margin: 0.012, fill: 0.04 }); });
+    at: [psuX(i), psuY(k), RZ.rear - 0.002], size: [0.032, 0.032], normal: [0, 0, -1], margin: 0.009, fill: 0.04 }); });
   for (const z of DGX.gpuZ) for (const x of DGX.gpuX) PD.push({ id: `pulled-gpu-${x}-${z}`, part: 'servers', watts: A_.gpuW, volt: 'core', at: [tx(x), ty(DGX.gy) + 0.0006, tz(z)], size: [0.09, 1.4 * kz] });
   for (const x of DGX.swX) PD.push({ id: `pulled-nvswitch-${x}`, part: 'servers', watts: PW.nvswitch, at: [tx(x), ty(DGX.gy) + 0.0006, tz(DGX.swZ)], size: [0.09, 1.1 * kz] });
   for (const x of DGX.cpuX) PD.push({ id: `pulled-cpu-${x}`, part: 'servers', watts: PW.cpu, volt: 'core', at: [tx(x), ty(DGX.my) + 0.0006, tz(DGX.cpuZ)], size: [0.074, 0.7 * kz] });
@@ -724,7 +727,9 @@ function buildHGX({ quality, model, state }) {
       pdu: { pos: [0.1, yB, faceZ - 0.01], view: componentView([0, (yA + yB) / 2, faceZ - 0.05], [0.15, 0.22, -0.95], [0.5, 0.25, 0.3]) },
       servers: srv,
       // the supplies' own faces, in the rear of the closed server under the opened slot, with their cords plugged in
-      psus: { pos: [psuX(4), psuY(1) + 0.004, RZ.rear - 0.024], view: componentView([0, psuY(1) + 0.02, RZ.rear - 0.02], [0.2, 0.13, -0.95], [0.46, 0.11, 0.08]) },
+      // level with them and as close as six across allow, so they span the frame; the fiber passes above, the cords drop below
+      psus: { pos: [psuX(4), psuY(1) + 0.004, RZ.rear - 0.024], view: { ...componentView([0, psuY(1) - 0.004, RZ.rear - 0.02], [0.14, 0, -0.95], [0.4, 0.05, 0.02]),
+        portrait: componentView([0, psuY(1) - 0.004, RZ.rear - 0.02], [0.3, 0, -0.95], [0.4, 0.05, 0.02]) } },
       // through the open rear, past the corner post and the fiber manager, onto the left channel's cords
       cabling: { pos: [-chX, sy(1), ribbonZ], view: { pos: [-0.2, 1.4, -2.0], target: [-0.3, 0.95, -0.35] } },
       mgmt: { pos: [0.22, mgY, front + 0.04], view: componentView([0.02, mgY, front + 0.05], [0.32, 0.16, 0.9], [0.5, 0.12, 0.2]) },
