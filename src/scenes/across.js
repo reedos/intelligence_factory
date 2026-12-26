@@ -322,7 +322,7 @@ export function build({ quality, model, state = {} }) {
       const w = Math.max(s.width * sc * 1.6, .22 * k);
       if (horiz) yardBox(toX((lo + hi) / 2), toZ(az), (hi - lo) * sc, w, .14, 0x827e78, .17); else yardBox(toX(ax), toZ((lo + hi) / 2), w, (hi - lo) * sc, .14, 0x827e78, .17);
       // road lamps along the spine and the loops: small warm lit dots
-      for (let t = lo + lampStep / 2; t < hi; t += lampStep) litBox(horiz ? toX(t) : toX(ax) + w * .7, horiz ? toZ(az) + w * .7 : toZ(t), .3 * k, .3 * k, .35 * k, glow.clone().multiplyScalar(1.8), .3);
+      for (let t = lo + lampStep / 2; t < hi; t += lampStep) litBox(horiz ? toX(t) : toX(ax) + w * .7, horiz ? toZ(az) + w * .7 : toZ(t), .3 * k, .3 * k, .35 * k, glow.clone().multiplyScalar(1.5), .3);
     }
     // the halls: the real cells (detailed pair plus any repeated expansion halls), pale roofs, lit edges and apron
     campusHallCells(F).forEach((c, ci) => {
@@ -334,8 +334,8 @@ export function build({ quality, model, state = {} }) {
         // the detailed halls' office block, in the strip the bounds keep west of them (campusBounds: hallX0 - 28)
         if (ci < F.nHalls) mini('MINI_OFFICE', cx - w / 2 - OFFICE.w * sc / 2, .16, cz, OFFICE.w * sc, h * OFFICE.h, d * OFFICE.d);
       }
-      if (ci < F.nHalls) litBox(cx, cz, w * 1.1, d * 1.35, .05, glow.clone().multiplyScalar(.9), .3);                    // the apron glow
-      for (const e of [-1, 1]) litBox(cx, cz + e * d * .5, w, .3 * k, .3 * k, glow.clone().multiplyScalar(ci < F.nHalls ? 2 : .9), h + .02);      // lit roof edges
+      if (ci < F.nHalls) litBox(cx, cz, w * 1.1, d * 1.35, .05, glow.clone().multiplyScalar(.2), .3);                    // the apron glow
+      for (const e of [-1, 1]) litBox(cx, cz + e * d * .5, w, .3 * k, .3 * k, glow.clone().multiplyScalar(ci < F.nHalls ? 1.1 : .6), h + .02);      // lit roof edges
     });
     // the yards, where the campus level has them
     let padN = 0;
@@ -804,7 +804,7 @@ export function build({ quality, model, state = {} }) {
   const fitK = Math.max(1, (x1 - x0 + 300) / 1250, (z1 - z0 + 560) / 1000), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2 + 40;
   const built = {
     scene, flows, dataFlows, heatFlows, layers: { power, data }, powerDraw,
-    look: { exposure: 1.45, bloom: 0.85, threshold: 0.92, ao: 0, env: 'night', envIntensity: 0.5 },
+    look: { exposure: 1.45, bloom: 0.42, bloomRadius: 0.08, threshold: 0.92, ao: 0, env: 'night', envIntensity: 0.5 },
     // `fit` (round-3 review): a tall phone canvas pulls back along the same line until the spread is as wide as on a
     // desktop canvas (aspect 1.25), so all eleven campuses stay in frame; wider canvases keep the authored distance
     camera: { pos: [cx - 160 * fitK, 1250 * fitK, cz + 1360 * fitK], target: [cx, 0, cz], near: 1, far: 30000, min: 60, max: Math.max(6000, 4500 * fitK),
@@ -836,6 +836,6 @@ export function build({ quality, model, state = {} }) {
       const on = (t % 2) < 0.45 ? 1 : 0.12; beacons.forEach(b => { b.m.emissiveIntensity = b.k * on; });
     },
   };
-  attachFlowRibbons(built, { width: 2.4, glow: 5.8, brightness: 2.65, mobile: quality.mobile });
+  attachFlowRibbons(built, { width: 2.4, glow: 4.6, brightness: 2.3, mobile: quality.mobile });
   return built;
 }

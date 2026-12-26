@@ -178,7 +178,7 @@ const isInward = (from, to) => isSide(to) ? true : isSide(from) ? false : to > f
 
 // per scene defaults: bloom, ambient occlusion radius (world units, 0 = off), exposure. A scene can override any of
 // these, and pick its lighting environment and depth of field, by returning `look` from build():
-//   look: { bloom, threshold, ao, exposure, env: 'room' | 'studio' | 'indoor' | 'sky' | 'night', envIntensity, dof: true }
+//   look: { bloom, bloomRadius, threshold, ao, exposure, env: 'room' | 'studio' | 'indoor' | 'sky' | 'night', envIntensity, dof: true }
 // `bloomCap` (stage only) caps whatever bloom the level's own look asks for.
 // `lift` here (stage only) multiplies a level's own lights and environment after its art direction has set them.
 const LOOK = [
@@ -489,7 +489,7 @@ function getComposer(i) {
     }
     // depth of field for tour close-ups (desktop): off until a tour frames a part, then focused on it every frame
     if (quality.dof && L.dof) { const dof = new HardwareBokehPass(b.scene, camera, { focus: 1, aperture: 0, maxblur: 0.006 }); dof.enabled = false; c.addPass(dof); dofs[i] = dof; }
-    c.flowBloom = new UnrealBloomPass(new THREE.Vector2(1, 1), L.bloom * .7, 0.28, L.threshold);
+    c.flowBloom = new UnrealBloomPass(new THREE.Vector2(1, 1), L.bloom * .7, L.bloomRadius ?? 0.28, L.threshold);
     c.flowBloom.enabled = tierOf(i).bloom;
     c.addPass(c.flowBloom);
     c.addPass(new OutputPass());
