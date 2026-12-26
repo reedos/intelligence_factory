@@ -81,7 +81,7 @@ export function frameCompute(built, kind, accel) {
   const seen = new Set();
   for (const list of [built.hotspots, built.dataHotspots, built.heatHotspots]) for (const [id,h] of Object.entries(list || {})) {
     if (seen.has(h)) continue; seen.add(h);
-    if (h.view.detailSize) continue;
+    if (h.view.detailSize || h.view.exact) continue;   // exact: placed in a gap between parts, so not refitted by distance
     if (kind === 'rack' && id === 'optical') {
       h.pos = [.34,1.55,h100 ? -.63 : .60];
       h.view = componentView([.08,1.45,h100 ? -.15 : .22], [1,.6,h100 ? -1.4 : 1.4], [.85,1.3,1.1]);

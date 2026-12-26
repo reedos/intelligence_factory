@@ -1461,8 +1461,11 @@ function buildNVL({ quality, model }) {
   const cooling = coolingLift(scene, { liftOnPick: ['gpu', 'grace', 'nic', 'gpuheat', 'cx'], seatOnPick: ['coldplates'] });
   const coldplatesHot = { pos: [NVL_GPU[1][0], 0.42, NVL_GPU[1][1]], rides: 'cooling', view: { pos: [-3.2, 2.3, -0.4], target: [-0.9, 0.22, -2.4] } };
   // GPU close-up: from the front, in the gap between the board and the lifted plates, looking down on the package (dies and
-  // HBM), as on H100 and Rubin. Picking the part lifts the cooling layer first (cooling-lift.js).
-  const gpuClose = { pos: [gpus[3][0], 0.2, gpus[3][1]], exposure: 0.7, view: componentView([gpus[3][0], 0.07, gpus[3][1]], [-0.25, 0.55, 1.3], [0.6, 0.2, 0.6]) };
+  // HBM), as on H100 and Rubin. Picking the part lifts the cooling layer first (cooling-lift.js). Farther out along the same
+  // line Grace's lifted plate stands in the way, so the view stays inside it; a phone, which has to stand back, looks from the rear.
+  const gpuClose = { pos: [gpus[3][0], 0.2, gpus[3][1]], exposure: 0.9,
+    view: { exact: true, pos: [gpus[3][0] - 0.16, 0.62, gpus[3][1] + 0.96], target: [gpus[3][0], 0.07, gpus[3][1] - 0.02],
+      portrait: { pos: [gpus[3][0] + 0.06, 0.98, gpus[3][1] - 1.01], target: [gpus[3][0], 0.07, gpus[3][1] - 0.02] } } };
   finishCompute(scene, finish);
   scene.userData.gpuPackageDrawn = pkgLog;
   scene.userData.computeGeneration = { id: model.accel.id, gpus: 4, cpus: 2, fans: NVL_FANS.length, fanRotors: NVL_FAN_ROTORS.length, dpuCount: dpuX.length, nicCount: 4, nic: ultra ? 'ConnectX-8' : 'ConnectX-7',

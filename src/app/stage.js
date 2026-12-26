@@ -857,7 +857,8 @@ function fitFrame(b, h) {
   let pos = V(preset.pos), target = V(preset.target);
   // 1. on screen: slide the aim toward the part until it lands in the clear area
   for (let k = 0.25; k <= 1.001 && !onScreen(pos, target, part, box); k += 0.25) target = V(hv.target).lerp(part, k);
-  if (clearLine(b, pos, part)) return { pos: pos.toArray(), target: target.toArray() };
+  // (an `exact` view is set by hand in the gap under a lifted layer, which may still be seated when this is asked)
+  if (hv.exact || clearLine(b, pos, part)) return { pos: pos.toArray(), target: target.toArray() };
   // 2. line of sight: orbit the camera about the aim point, keeping the distance
   const off = pos.clone().sub(target), s = new THREE.Spherical().setFromVector3(off);
   // higher first; then lower, to look in under something lifted (the tray's cold plates), never below the floor

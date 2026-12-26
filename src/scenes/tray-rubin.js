@@ -22,7 +22,7 @@ export { RUBIN_GPU, RUBIN_CPU, RUBIN_NIC, RUBIN_DPU, RUBIN_CENTER_BAYS, RUBIN_SO
 // dies and HBM 0.2175; Vera, ConnectX-9 and BlueField-4 0.212) less a 0.4 mm thermal interface; how far the two side
 // rails come down (they clear the midplane service bridge); and the viewer's lift. The Unreal build's seat pass found
 // the same drops (seat_plates.py seat_rubin, 11/02/2026).
-export const RUBIN_SEAT={gpu:.421,cpu:.4265,front:.4265,rail:.1144,tim:.004,lift:.45};
+export const RUBIN_SEAT={gpu:.421,cpu:.4265,front:.4265,rail:.1144,tim:.004,lift:.8};
 const rubinPlate=(x,z,w,d,kind)=>({x,z,w,d,kind,row:kind==='gpu'||kind==='cpu'?kind:'front',y:+(.665-RUBIN_SEAT[kind==='gpu'||kind==='cpu'?kind:'front']).toFixed(4)});
 export const RUBIN_COLD_PLATES=[...RUBIN_GPU.map(([x,z])=>rubinPlate(x,z,.88,1.0,'gpu')),...RUBIN_CPU.map(([x,z])=>rubinPlate(x,z,.80,.85,'cpu')),
  ...RUBIN_NIC.map(([x,z])=>rubinPlate(x,z,1.08,1.65,'nic')),rubinPlate(RUBIN_DPU[0],RUBIN_DPU[1],.76,.80,'dpu')];
@@ -276,7 +276,10 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  for(const [x,z] of [...nic,dpu])flows.push(flow([[x,.18,1.45],[x,.18,z]],'bus12',{count:8,speed:.8,size:.022,trail:false}));
  scene.add(S.build(),N.build({cast:false}));trayLidLabels(scene,model.accel,lidAt);for(const list of [flows,dataFlows,heatFlows])for(const f of list)scene.add(f.group);
  const hs=(p,off=[2.2,2.8,3.5])=>({pos:p,view:{pos:p.map((v,i)=>v+off[i]),target:p}});
- const hotspots={osfp:hs([-1.35,.5,4.25]),clip:hs([0,.45,-4.5],[2.4,2,-3]),ibc:hs([-1.11,.45,-3.98]),vrm:hs([1.6,.2,-2.04],[-.5,1.9,2.4]),gpu:{pos:[1.6,.3,-2.7],view:componentView([1.6,.16,-2.7],[-.25,.4,1.3],[.6,.2,.6])},grace:hs([-1.1,.32,-.65]),lpddr:hs([RUBIN_SOCAMM_AT.find(m=>m.cpu===1&&m.side===1&&m.k===1).x,.3,-.65],[0,2.1,.5]),coldplates:{...hs([-1.1,.4,-.65]),rides:'cooling'},nic:hs([1.35,.42,2.85],[0,.35,2.4]),nvconn:hs([1.6,.4,-4.35],[2,2,-3])};
+ // a ConnectX-9 board and the BlueField-4: from the front, in the gap under the lifted plates and their front pipe
+ const nicClose={pos:[1.05,.3,3.32],view:{exact:true,pos:[1.2,.9,4.03],target:[1.33,.1,2.99],portrait:componentView([1.35,.14,3.0],[-.1,.74,.98],[1.0,.1,.9])}};
+ const dpuClose={pos:[RUBIN_DPU[0],.3,RUBIN_DPU[1]],view:componentView([RUBIN_DPU[0],.14,RUBIN_DPU[1]],[.2,.7,1.05],[.8,.1,.7])};
+ const hotspots={osfp:hs([-1.35,.5,4.25]),clip:hs([0,.45,-4.5],[2.4,2,-3]),ibc:hs([-1.11,.45,-3.98]),vrm:hs([1.6,.2,-2.04],[-.5,1.9,2.4]),gpu:{pos:[1.6,.3,-2.7],view:componentView([1.6,.16,-2.7],[-.25,.4,1.3],[.6,.2,.6])},grace:hs([-1.1,.32,-.65]),lpddr:hs([RUBIN_SOCAMM_AT.find(m=>m.cpu===1&&m.side===1&&m.k===1).x,.3,-.65],[0,2.1,.5]),coldplates:{...hs([-1.1,.4,-.65]),rides:'cooling'},nic:nicClose,nvconn:hs([1.6,.4,-4.35],[2,2,-3])};
  // The power layer's glow (src/power-glow.js), on the heat layer's watts: GPUs and their regulator rows, Vera with its
  // rows and LPDDR5X, the ConnectX-9s and the DPU (the tray's NIC power as the cold plates split it), the bus
  // converters' loss and each module's fabric allowance.
