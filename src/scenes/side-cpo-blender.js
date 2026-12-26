@@ -139,7 +139,12 @@ export function build(args) {
   // the look that shows it's constituent components"): from above a tile shows its photonic die's back, the die
   // being flip-chipped face down on the fan-out layer, and the electronic die embedded in that layer is silicon too.
   // Until then both wore the floor plan the lifted-out tile explains.
-  const DIE_BACK = { color: [.345, .368, .419], metalness: 1, roughness: .3 };
+  // Roughness .3 until 12/25/2026: a full mirror that tight sent a lamp straight to the switch-chip view, and three
+  // engines burned out white with a halo. The colour is unchanged; the reflection is spread wider and stays below the
+  // bloom's threshold (keepSilicon).
+  const DIE_BACK = { color: [.345, .368, .419], metalness: 1, roughness: .42 };
+  const keepSilicon = shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>',
+    '#include <lights_fragment_end>\nreflectedLight.directSpecular *= min(1.0, 0.5 / max(max(reflectedLight.directSpecular.r, reflectedLight.directSpecular.g), max(reflectedLight.directSpecular.b, 1e-4)));'); };
   const DIE_BACKS = new Set(['Electronic die face', 'MZM photonic die face', 'MZM electronic die face']);
   const faceMaps = {
     'Detail electronic die face': ringEicTex(),
@@ -174,6 +179,7 @@ export function build(args) {
   // rather than assigning into it, since buildDiagram's native `built.camera` is itself a getter.
   // 10/30/2026 (hardware audit): the NVIDIA-style laser modules are now OSFP-size, about 10 cm long, so the ring view
   // orbits a centre further right and stands back a little to keep them in frame; the Broadcom-style view's sixteen
+      m.onBeforeCompile = keepSilicon; m.customProgramCacheKey = () => 'ifx-cpo-die-back';
   // smaller modules reach less far. Offsets from target scaled from the cameras these replace.
   const CPO_CAMERA = {
     ring: { pos: [1.2, 28.8, 36.2], target: [1.2, 1.17, -1.42], portrait: { pos: [18.2, 31.3, 29.6], target: [1.2, 1.17, -1.42] } },

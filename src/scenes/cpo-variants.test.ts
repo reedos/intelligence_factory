@@ -107,7 +107,7 @@ describe('CPO packages: authored hardware', () => {
     const mat = (root: THREE.Object3D, name: string) => meshes(root).map(m => m.material as THREE.MeshStandardMaterial).find(m => m.name === name)!;
     const back = mat(group('CPO_RING_ENGINES'), 'Electronic die face'), drawn = mat(group('CPO_RING_DETAIL'), 'Detail electronic die face');
     expect(back.map).toBeNull(); expect(back.bumpMap).toBeNull();
-    expect(back.metalness).toBe(1); expect(back.roughness).toBeCloseTo(.3);
+    expect(back.metalness).toBe(1); expect(back.roughness).toBeCloseTo(.42);
     // polished silicon's reflectance: a little more in the blue than in the red, and no more than that
     expect(back.color.b).toBeGreaterThan(back.color.r); expect(back.color.b / back.color.r).toBeLessThan(1.3);
     expect(back.color.g).toBeGreaterThan(.3); expect(back.color.g).toBeLessThan(.45);
@@ -126,7 +126,7 @@ describe('CPO packages: authored hardware', () => {
     for (const name of ['MZM photonic die face', 'MZM electronic die face']) {
       const back = mat(group('CPO_MZM_ENGINES'), name);
       expect(back.map, name).toBeNull(); expect(back.bumpMap, name).toBeNull();
-      expect(back.metalness).toBe(1); expect(back.roughness).toBeCloseTo(.3);
+      expect(back.metalness).toBe(1); expect(back.roughness).toBeCloseTo(.42);
       expect(back.color.getHex()).toBe(ring.color.getHex());
     }
     expect(mat(group('CPO_MZM_DETAIL'), 'Detail MZM electronic die face').map).toBeTruthy();
