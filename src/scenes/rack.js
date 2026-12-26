@@ -699,7 +699,10 @@ function buildHGX({ quality, model, state }) {
   // The power layer's glow (src/power-glow.js): each closed server on its rear face (the camera's side) by its share
   // of the rack, and inside the pulled server its GPUs, NVSwitches, CPUs and supplies on the server level's watts.
   const PW = PART_W.dgxH100, A_ = model.accel, PD = [];
-  inRack.forEach(k => PD.push({ id: `server-${k}`, part: 'servers', watts: model.rack.kw * 1000 / (A_.gpusPerRack / 8), at: [0, sy(k), RZ.rear - 0.004], size: [sw, SU * 0.94], normal: [0, 0, -1], margin: 0.01, fill: 0.04 }));
+  // A server's draw enters at its six supplies, so its glow is a small halo round each supply's inlet, a sixth of the
+  // server's watts each. One halo over the whole rear face lit all of it, and hid the supplies and their cords.
+  inRack.forEach(k => { for (let i = 0; i < 6; i++) PD.push({ id: `server-${k}-inlet-${i}`, part: 'servers', watts: model.rack.kw * 1000 / (A_.gpusPerRack / 8) / 6,
+    at: [psuX(i), psuY(k), RZ.rear - 0.002], size: [0.032, 0.032], normal: [0, 0, -1], margin: 0.012, fill: 0.04 }); });
   for (const z of DGX.gpuZ) for (const x of DGX.gpuX) PD.push({ id: `pulled-gpu-${x}-${z}`, part: 'servers', watts: A_.gpuW, volt: 'core', at: [tx(x), ty(DGX.gy) + 0.0006, tz(z)], size: [0.09, 1.4 * kz] });
   for (const x of DGX.swX) PD.push({ id: `pulled-nvswitch-${x}`, part: 'servers', watts: PW.nvswitch, at: [tx(x), ty(DGX.gy) + 0.0006, tz(DGX.swZ)], size: [0.09, 1.1 * kz] });
   for (const x of DGX.cpuX) PD.push({ id: `pulled-cpu-${x}`, part: 'servers', watts: PW.cpu, volt: 'core', at: [tx(x), ty(DGX.my) + 0.0006, tz(DGX.cpuZ)], size: [0.074, 0.7 * kz] });
@@ -717,7 +720,8 @@ function buildHGX({ quality, model, state }) {
       // From the rear, so both strips' outlet faces and their plugged cords are in view; between the two fiber managers
       pdu: { pos: [0.1, yB, faceZ - 0.01], view: componentView([0, (yA + yB) / 2, faceZ - 0.05], [0.15, 0.22, -0.95], [0.5, 0.25, 0.3]) },
       servers: srv,
-      psus: { pos: [tx(DGX.psuX(4)), ty(DGX.psuY + 0.2), pz - psd / 2 + 0.03], view: { pos: [0.9, yb + 0.621, pz - 1.915], target: [0, yb, pz - 0.4] } },
+      // the supplies' own faces, in the rear of the closed server under the opened slot, with their cords plugged in
+      psus: { pos: [psuX(4), psuY(1) + 0.004, RZ.rear - 0.024], view: componentView([0, psuY(1) + 0.02, RZ.rear - 0.02], [0.2, 0.13, -0.95], [0.46, 0.11, 0.08]) },
       // through the open rear, past the corner post and the fiber manager, onto the left channel's cords
       cabling: { pos: [-chX, sy(1), ribbonZ], view: { pos: [-0.2, 1.4, -2.0], target: [-0.3, 0.95, -0.35] } },
       mgmt: { pos: [0.22, mgY, front + 0.04], view: componentView([0.02, mgY, front + 0.05], [0.32, 0.16, 0.9], [0.5, 0.12, 0.2]) },
