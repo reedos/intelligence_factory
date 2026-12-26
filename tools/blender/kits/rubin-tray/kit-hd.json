@@ -13,14 +13,14 @@
   {
    "file": "rubin-tray-packages-hd.glb",
    "group": "packages",
-   "bytes": 1296956,
-   "triangles": 39328
+   "bytes": 2040176,
+   "triangles": 64992
   },
   {
    "file": "rubin-tray-cold-hd.glb",
    "group": "cold",
-   "bytes": 3560024,
-   "triangles": 139488
+   "bytes": 3825504,
+   "triangles": 149216
   },
   {
    "file": "rubin-tray-covers-hd.glb",
@@ -41,7 +41,7 @@
    "triangles": 19776
   }
  ],
- "triangles": 382020,
+ "triangles": 417412,
  "groups": {
   "base": {
    "node": "IFX_TRAY_BASE",
@@ -87,18 +87,21 @@
     "CoWoS-L organic redistribution interposer": 144,
     "GPU die silicon backside": 576,
     "GPU package substrate solder mask": 1776,
-    "HBM molded top": 1152,
-    "Tray chip black": 2304,
-    "Tray chip lid": 4276,
+    "HBM molded top": 8832,
+    "Tray chip lid": 4968,
     "Tray connector polymer": 576,
+    "Tray etch gray": 6720,
     "Tray gasket black": 2112,
+    "Tray memory black": 2304,
     "Tray package substrate": 4884,
-    "Tray passive tan": 3600,
+    "Tray package top": 3996,
+    "Tray passive tan": 4320,
     "Tray screw steel": 17280,
     "Tray solder mask": 576,
-    "Vera die silicon": 72
+    "Tray stiffener": 5376,
+    "Vera die silicon": 552
    },
-   "triangles": 39328
+   "triangles": 64992
   },
   "cold": {
    "node": "IFX_COOLING_LAYER",
@@ -113,18 +116,18 @@
     "Tray busbar copper": 6660,
     "Tray connector polymer": 600,
     "Tray connector white": 492,
-    "Tray coupler silver": 16032,
+    "Tray coupler silver": 24736,
     "Tray cover black": 19892,
     "Tray cover black deep": 4332,
     "Tray fitting black": 17320,
-    "Tray gasket black": 6212,
+    "Tray gasket black": 7236,
     "Tray hose black": 46196,
     "Tray passive tan": 336,
     "Tray plate black": 1332,
     "Tray screw black": 14436,
     "Tray spring white": 5528
    },
-   "triangles": 139488
+   "triangles": 149216
   },
   "covers": {
    "node": "IFX_COVER_LAYER",
@@ -391,6 +394,50 @@
    "finish": "none",
    "what": "GPU package substrate (compute-blender.js finishSubstrates)"
   },
+  "Tray memory black": {
+   "base_color_linear": [
+    0.021,
+    0.022,
+    0.025
+   ],
+   "metallic": 0.05,
+   "roughness": 0.44,
+   "finish": "none",
+   "what": "moulded memory parts on the SOCAMMs, a shade lighter than the other moulded parts"
+  },
+  "Tray etch gray": {
+   "base_color_linear": [
+    0.24,
+    0.26,
+    0.29
+   ],
+   "metallic": 0.2,
+   "roughness": 0.5,
+   "finish": "none",
+   "what": "fine marks on package tops: outlines and pin-1 dots, no letters"
+  },
+  "Tray package top": {
+   "base_color_linear": [
+    0.0125,
+    0.0135,
+    0.0165
+   ],
+   "metallic": 0.1,
+   "roughness": 0.42,
+   "finish": "none",
+   "what": "the upper laminate of the ConnectX-9 and BlueField-4 packages"
+  },
+  "Tray stiffener": {
+   "base_color_linear": [
+    0.4,
+    0.405,
+    0.41
+   ],
+   "metallic": 1.0,
+   "roughness": 0.38,
+   "finish": "Brushed",
+   "what": "the metal frames round the GPU and Vera packages"
+  },
   "Tray package substrate": {
    "base_color_linear": [
     0.0075,
@@ -466,7 +513,7 @@
    "metallic": 0.05,
    "roughness": 0.48,
    "finish": "none",
-   "what": "moulded parts: memory, power stages, controllers"
+   "what": "moulded parts: power stages, controllers"
   },
   "Tray inductor": {
    "base_color_linear": [
@@ -967,13 +1014,14 @@
   {
    "name": "Rubin GPU 1",
    "group": "packages",
-   "triangles": 1248,
+   "triangles": 4472,
    "materials": [
     "CoWoS-L organic redistribution interposer",
     "GPU die silicon backside",
     "GPU package substrate solder mask",
     "HBM molded top",
-    "Tray passive tan"
+    "Tray passive tan",
+    "Tray stiffener"
    ],
    "bounds_m": {
     "lo": [
@@ -983,7 +1031,7 @@
     ],
     "hi": [
      -0.111,
-     0.02175,
+     0.01995,
      -0.236
     ]
    }
@@ -991,13 +1039,14 @@
   {
    "name": "Rubin GPU 2",
    "group": "packages",
-   "triangles": 1248,
+   "triangles": 4472,
    "materials": [
     "CoWoS-L organic redistribution interposer",
     "GPU die silicon backside",
     "GPU package substrate solder mask",
     "HBM molded top",
-    "Tray passive tan"
+    "Tray passive tan",
+    "Tray stiffener"
    ],
    "bounds_m": {
     "lo": [
@@ -1007,7 +1056,7 @@
     ],
     "hi": [
      -0.023,
-     0.02175,
+     0.01995,
      -0.236
     ]
    }
@@ -1015,13 +1064,14 @@
   {
    "name": "Rubin GPU 3",
    "group": "packages",
-   "triangles": 1248,
+   "triangles": 4472,
    "materials": [
     "CoWoS-L organic redistribution interposer",
     "GPU die silicon backside",
     "GPU package substrate solder mask",
     "HBM molded top",
-    "Tray passive tan"
+    "Tray passive tan",
+    "Tray stiffener"
    ],
    "bounds_m": {
     "lo": [
@@ -1031,7 +1081,7 @@
     ],
     "hi": [
      0.107,
-     0.02175,
+     0.01995,
      -0.236
     ]
    }
@@ -1039,13 +1089,14 @@
   {
    "name": "Rubin GPU 4",
    "group": "packages",
-   "triangles": 1248,
+   "triangles": 4472,
    "materials": [
     "CoWoS-L organic redistribution interposer",
     "GPU die silicon backside",
     "GPU package substrate solder mask",
     "HBM molded top",
-    "Tray passive tan"
+    "Tray passive tan",
+    "Tray stiffener"
    ],
    "bounds_m": {
     "lo": [
@@ -1055,7 +1106,7 @@
     ],
     "hi": [
      0.195,
-     0.02175,
+     0.01995,
      -0.236
     ]
    }
@@ -1063,11 +1114,11 @@
   {
    "name": "Vera CPU 1",
    "group": "packages",
-   "triangles": 1568,
+   "triangles": 2000,
    "materials": [
-    "Tray chip lid",
     "Tray package substrate",
     "Tray passive tan",
+    "Tray stiffener",
     "Vera die silicon"
    ],
    "bounds_m": {
@@ -1078,7 +1129,7 @@
     ],
     "hi": [
      -0.0715,
-     0.0212,
+     0.02095,
      -0.0915
     ]
    }
@@ -1086,11 +1137,11 @@
   {
    "name": "Vera CPU 2",
    "group": "packages",
-   "triangles": 1568,
+   "triangles": 2000,
    "materials": [
-    "Tray chip lid",
     "Tray package substrate",
     "Tray passive tan",
+    "Tray stiffener",
     "Vera die silicon"
    ],
    "bounds_m": {
@@ -1101,7 +1152,7 @@
     ],
     "hi": [
      0.1465,
-     0.0212,
+     0.02095,
      -0.0915
     ]
    }
@@ -1109,11 +1160,12 @@
   {
    "name": "ConnectX-9 1",
    "group": "packages",
-   "triangles": 864,
+   "triangles": 1760,
    "materials": [
     "Tray chip lid",
+    "Tray etch gray",
     "Tray package substrate",
-    "Tray passive tan"
+    "Tray package top"
    ],
    "bounds_m": {
     "lo": [
@@ -1131,11 +1183,12 @@
   {
    "name": "ConnectX-9 2",
    "group": "packages",
-   "triangles": 864,
+   "triangles": 1760,
    "materials": [
     "Tray chip lid",
+    "Tray etch gray",
     "Tray package substrate",
-    "Tray passive tan"
+    "Tray package top"
    ],
    "bounds_m": {
     "lo": [
@@ -1153,11 +1206,12 @@
   {
    "name": "ConnectX-9 3",
    "group": "packages",
-   "triangles": 864,
+   "triangles": 1760,
    "materials": [
     "Tray chip lid",
+    "Tray etch gray",
     "Tray package substrate",
-    "Tray passive tan"
+    "Tray package top"
    ],
    "bounds_m": {
     "lo": [
@@ -1175,11 +1229,12 @@
   {
    "name": "ConnectX-9 4",
    "group": "packages",
-   "triangles": 864,
+   "triangles": 1760,
    "materials": [
     "Tray chip lid",
+    "Tray etch gray",
     "Tray package substrate",
-    "Tray passive tan"
+    "Tray package top"
    ],
    "bounds_m": {
     "lo": [
@@ -1197,11 +1252,12 @@
   {
    "name": "ConnectX-9 5",
    "group": "packages",
-   "triangles": 864,
+   "triangles": 1760,
    "materials": [
     "Tray chip lid",
+    "Tray etch gray",
     "Tray package substrate",
-    "Tray passive tan"
+    "Tray package top"
    ],
    "bounds_m": {
     "lo": [
@@ -1219,11 +1275,12 @@
   {
    "name": "ConnectX-9 6",
    "group": "packages",
-   "triangles": 864,
+   "triangles": 1760,
    "materials": [
     "Tray chip lid",
+    "Tray etch gray",
     "Tray package substrate",
-    "Tray passive tan"
+    "Tray package top"
    ],
    "bounds_m": {
     "lo": [
@@ -1241,11 +1298,12 @@
   {
    "name": "ConnectX-9 7",
    "group": "packages",
-   "triangles": 864,
+   "triangles": 1760,
    "materials": [
     "Tray chip lid",
+    "Tray etch gray",
     "Tray package substrate",
-    "Tray passive tan"
+    "Tray package top"
    ],
    "bounds_m": {
     "lo": [
@@ -1263,11 +1321,12 @@
   {
    "name": "ConnectX-9 8",
    "group": "packages",
-   "triangles": 864,
+   "triangles": 1760,
    "materials": [
     "Tray chip lid",
+    "Tray etch gray",
     "Tray package substrate",
-    "Tray passive tan"
+    "Tray package top"
    ],
    "bounds_m": {
     "lo": [
@@ -1285,11 +1344,12 @@
   {
    "name": "BlueField-4",
    "group": "packages",
-   "triangles": 864,
+   "triangles": 1760,
    "materials": [
     "Tray chip lid",
+    "Tray etch gray",
     "Tray package substrate",
-    "Tray passive tan"
+    "Tray package top"
    ],
    "bounds_m": {
     "lo": [
@@ -1307,11 +1367,12 @@
   {
    "name": "SOCAMM 1-L1",
    "group": "packages",
-   "triangles": 1464,
+   "triangles": 1704,
    "materials": [
-    "Tray chip black",
     "Tray connector polymer",
+    "Tray etch gray",
     "Tray gasket black",
+    "Tray memory black",
     "Tray passive tan",
     "Tray screw steel",
     "Tray solder mask"
@@ -1324,7 +1385,7 @@
     ],
     "hi": [
      -0.149,
-     0.0174,
+     0.01752,
      -0.085
     ]
    }
@@ -1332,11 +1393,12 @@
   {
    "name": "SOCAMM 1-L2",
    "group": "packages",
-   "triangles": 1464,
+   "triangles": 1704,
    "materials": [
-    "Tray chip black",
     "Tray connector polymer",
+    "Tray etch gray",
     "Tray gasket black",
+    "Tray memory black",
     "Tray passive tan",
     "Tray screw steel",
     "Tray solder mask"
@@ -1349,7 +1411,7 @@
     ],
     "hi": [
      -0.163,
-     0.0174,
+     0.01752,
      -0.085
     ]
    }
@@ -1357,11 +1419,12 @@
   {
    "name": "SOCAMM 1-L3",
    "group": "packages",
-   "triangles": 1464,
+   "triangles": 1704,
    "materials": [
-    "Tray chip black",
     "Tray connector polymer",
+    "Tray etch gray",
     "Tray gasket black",
+    "Tray memory black",
     "Tray passive tan",
     "Tray screw steel",
     "Tray solder mask"
@@ -1374,7 +1437,7 @@
     ],
     "hi": [
      -0.177,
-     0.0174,
+     0.01752,
      -0.085
     ]
    }
@@ -1382,11 +1445,12 @@
   {
    "name": "SOCAMM 1-L4",
    "group": "packages",
-   "triangles": 1464,
+   "triangles": 1704,
    "materials": [
-    "Tray chip black",
     "Tray connector polymer",
+    "Tray etch gray",
     "Tray gasket black",
+    "Tray memory black",
     "Tray passive tan",
     "Tray screw steel",
     "Tray solder mask"
@@ -1399,7 +1463,7 @@
     ],
     "hi": [
      -0.191,
-     0.0174,
+     0.01752,
      -0.085
     ]
    }
@@ -1407,11 +1471,12 @@
   {
    "name": "SOCAMM 1-R1",
    "group": "packages",
-   "triangles": 1464,
+   "triangles": 1704,
    "materials": [
-    "Tray chip black",
     "Tray connector polymer",
+    "Tray etch gray",
     "Tray gasket black",
+    "Tray memory black",
     "Tray passive tan",
     "Tray screw steel",
     "Tray solder mask"
@@ -1424,7 +1489,7 @@
     ],
     "hi": [
      -0.056,
-     0.0174,
+     0.01752,
      -0.085
     ]
    }
@@ -1432,11 +1497,12 @@
   {
    "name": "SOCAMM 1-R2",
    "group": "packages",
-   "triangles": 1464,
+   "triangles": 1704,
    "materials": [
-    "Tray chip black",
     "Tray connector polymer",
+    "Tray etch gray",
     "Tray gasket black",
+    "Tray memory black",
     "Tray passive tan",
     "Tray screw steel",
     "Tray solder mask"
@@ -1449,7 +1515,7 @@
     ],
     "hi": [
      -0.042,
-     0.0174,
+     0.01752,
      -0.085
     ]
    }
@@ -1457,11 +1523,12 @@
   {
    "name": "SOCAMM 1-R3",
    "group": "packages",
-   "triangles": 1464,
+   "triangles": 1704,
    "materials": [
-    "Tray chip black",
     "Tray connector polymer",
+    "Tray etch gray",
     "Tray gasket black",
+    "Tray memory black",
     "Tray passive tan",
     "Tray screw steel",
     "Tray solder mask"
@@ -1474,7 +1541,7 @@
     ],
     "hi": [
      -0.028,
-     0.0174,
+     0.01752,
      -0.085
     ]
    }
@@ -1482,11 +1549,12 @@
   {
    "name": "SOCAMM 1-R4",
    "group": "packages",
-   "triangles": 1464,
+   "triangles": 1704,
    "materials": [
-    "Tray chip black",
     "Tray connector polymer",
+    "Tray etch gray",
     "Tray gasket black",
+    "Tray memory black",
     "Tray passive tan",
     "Tray screw steel",
     "Tray solder mask"
@@ -1499,7 +1567,7 @@
     ],
     "hi": [
      -0.014,
-     0.0174,
+     0.01752,
      -0.085
     ]
    }
@@ -1507,11 +1575,12 @@
   {
    "name": "SOCAMM 2-L1",
    "group": "packages",
-   "triangles": 1464,
+   "triangles": 1704,
    "materials": [
-    "Tray chip black",
     "Tray connector polymer",
+    "Tray etch gray",
     "Tray gasket black",
+    "Tray memory black",
     "Tray passive tan",
     "Tray screw steel",
     "Tray solder mask"
@@ -1524,7 +1593,7 @@
     ],
     "hi": [
      0.069,
-     0.0174,
+     0.01752,
      -0.085
     ]
    }
@@ -1532,11 +1601,12 @@
   {
    "name": "SOCAMM 2-L2",
    "group": "packages",
-   "triangles": 1464,
+   "triangles": 1704,
    "materials": [
-    "Tray chip black",
     "Tray connector polymer",
+    "Tray etch gray",
     "Tray gasket black",
+    "Tray memory black",
     "Tray passive tan",
     "Tray screw steel",
     "Tray solder mask"
@@ -1549,7 +1619,7 @@
     ],
     "hi": [
      0.055,
-     0.0174,
+     0.01752,
      -0.085
     ]
    }
@@ -1557,11 +1627,12 @@
   {
    "name": "SOCAMM 2-L3",
    "group": "packages",
-   "triangles": 1464,
+   "triangles": 1704,
    "materials": [
-    "Tray chip black",
     "Tray connector polymer",
+    "Tray etch gray",
     "Tray gasket black",
+    "Tray memory black",
     "Tray passive tan",
     "Tray screw steel",
     "Tray solder mask"
@@ -1574,7 +1645,7 @@
     ],
     "hi": [
      0.041,
-     0.0174,
+     0.01752,
      -0.085
     ]
    }
@@ -1582,11 +1653,12 @@
   {
    "name": "SOCAMM 2-L4",
    "group": "packages",
-   "triangles": 1464,
+   "triangles": 1704,
    "materials": [
-    "Tray chip black",
     "Tray connector polymer",
+    "Tray etch gray",
     "Tray gasket black",
+    "Tray memory black",
     "Tray passive tan",
     "Tray screw steel",
     "Tray solder mask"
@@ -1599,7 +1671,7 @@
     ],
     "hi": [
      0.027,
-     0.0174,
+     0.01752,
      -0.085
     ]
    }
@@ -1607,11 +1679,12 @@
   {
    "name": "SOCAMM 2-R1",
    "group": "packages",
-   "triangles": 1464,
+   "triangles": 1704,
    "materials": [
-    "Tray chip black",
     "Tray connector polymer",
+    "Tray etch gray",
     "Tray gasket black",
+    "Tray memory black",
     "Tray passive tan",
     "Tray screw steel",
     "Tray solder mask"
@@ -1624,7 +1697,7 @@
     ],
     "hi": [
      0.162,
-     0.0174,
+     0.01752,
      -0.085
     ]
    }
@@ -1632,11 +1705,12 @@
   {
    "name": "SOCAMM 2-R2",
    "group": "packages",
-   "triangles": 1464,
+   "triangles": 1704,
    "materials": [
-    "Tray chip black",
     "Tray connector polymer",
+    "Tray etch gray",
     "Tray gasket black",
+    "Tray memory black",
     "Tray passive tan",
     "Tray screw steel",
     "Tray solder mask"
@@ -1649,7 +1723,7 @@
     ],
     "hi": [
      0.176,
-     0.0174,
+     0.01752,
      -0.085
     ]
    }
@@ -1657,11 +1731,12 @@
   {
    "name": "SOCAMM 2-R3",
    "group": "packages",
-   "triangles": 1464,
+   "triangles": 1704,
    "materials": [
-    "Tray chip black",
     "Tray connector polymer",
+    "Tray etch gray",
     "Tray gasket black",
+    "Tray memory black",
     "Tray passive tan",
     "Tray screw steel",
     "Tray solder mask"
@@ -1674,7 +1749,7 @@
     ],
     "hi": [
      0.19,
-     0.0174,
+     0.01752,
      -0.085
     ]
    }
@@ -1682,11 +1757,12 @@
   {
    "name": "SOCAMM 2-R4",
    "group": "packages",
-   "triangles": 1464,
+   "triangles": 1704,
    "materials": [
-    "Tray chip black",
     "Tray connector polymer",
+    "Tray etch gray",
     "Tray gasket black",
+    "Tray memory black",
     "Tray passive tan",
     "Tray screw steel",
     "Tray solder mask"
@@ -1699,7 +1775,7 @@
     ],
     "hi": [
      0.204,
-     0.0174,
+     0.01752,
      -0.085
     ]
    }
@@ -2283,7 +2359,7 @@
    "bounds_m": {
     "lo": [
      -0.19149,
-     0.02215,
+     0.02025,
      -0.34362
     ],
     "hi": [
@@ -2327,7 +2403,7 @@
    "bounds_m": {
     "lo": [
      0.02622,
-     0.02215,
+     0.02025,
      -0.34362
     ],
     "hi": [
@@ -2372,7 +2448,7 @@
    "bounds_m": {
     "lo": [
      -0.19605,
-     0.0216,
+     0.02125,
      -0.22344
     ],
     "hi": [
@@ -2418,7 +2494,7 @@
    "bounds_m": {
     "lo": [
      0.02166,
-     0.0216,
+     0.02125,
      -0.22344
     ],
     "hi": [
@@ -2497,7 +2573,7 @@
   {
    "name": "cold inlet coupling",
    "group": "cold",
-   "triangles": 3412,
+   "triangles": 8276,
    "materials": [
     "Tray coupler silver",
     "Tray cover black",
@@ -2506,9 +2582,9 @@
    ],
    "bounds_m": {
     "lo": [
-     -0.2168,
+     -0.21778,
      0.0045,
-     -0.4502
+     -0.45
     ],
     "hi": [
      -0.1862,
@@ -2540,7 +2616,7 @@
   {
    "name": "hot outlet coupling",
    "group": "cold",
-   "triangles": 3412,
+   "triangles": 8276,
    "materials": [
     "Tray coupler silver",
     "Tray cover black",
@@ -2551,10 +2627,10 @@
     "lo": [
      0.1862,
      0.0045,
-     -0.4502
+     -0.45
     ],
     "hi": [
-     0.2168,
+     0.21778,
      0.042,
      -0.34756
     ]

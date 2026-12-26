@@ -77,6 +77,7 @@ export const KIT_FINISHES = {
   "Tray pull tab": "Grain",
   "Tray screw black": "Machined",
   "Tray screw steel": "Machined",
+  "Tray stiffener": "Brushed",
   "Tray wall steel": "Brushed",
   "Turned stainless steel": "Machined",
 };

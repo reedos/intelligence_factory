@@ -20,7 +20,7 @@ const physical = o => o.isMesh && !o.isReflector && !o.userData.computeDynamic &
 const variant = (_kind, model) => model.accel.id;
 const assetKey = (kind, model) => `compute-${kind}-${variant(kind, model)}`;
 
-const VERSION = { 'compute-tray-rubin': 'd1', 'compute-rack-rubin': 'd1' };   // a file that changed since the rest
+const VERSION = { 'compute-tray-rubin': 'd1b', 'compute-rack-rubin': 'd1' };   // a file that changed since the rest
 async function load(key) {
   if (cache.has(key)) return;
   if (!pending.has(key)) pending.set(key, gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${key}.glb?v=${VERSION[key] || 'cu1225'}`)
@@ -265,8 +265,8 @@ function build(kind, native, options) {
     applyPcb(seated, accel, { lod: 'rack', named: PCB_MATERIAL });
     seated.scale.setScalar(1); seated.position.set(frame.x, frame.floor, frame.z);
     hardware.add(seated);   // the rack hardware is at scale 1 (metres), the file's own unit
-    const tones = built.scene.userData.pulledTones, toned = new Set();   // Vera Rubin's white parts under the rack's lamps (rack.js)
-    if (tones) hardware.traverse(o => { const m = o.isMesh && !Array.isArray(o.material) && !toned.has(o.material) && tones[o.material.name] ? o.material : null; if (m) { toned.add(m); m.color.multiplyScalar(tones[m.name]); } });
+    const tones = built.scene.userData.pulledTones, toned = new Set();   // Vera Rubin's white parts and side walls under the rack's lamps (rack.js)
+    if (tones) hardware.traverse(o => { const m = o.isMesh && !Array.isArray(o.material) && !toned.has(o.material) && tones[o.material.name] ? o.material : null; if (m) { toned.add(m); const { tone = 1, metal, rough } = tones[m.name]; m.color.multiplyScalar(tone); m.metalness = metal ?? m.metalness; m.roughness = rough ?? m.roughness; } });
     const shadow = contactShadow(options.model);
     if (shadow) built.scene.add(shadow);
   }
@@ -303,19 +303,26 @@ function build(kind, native, options) {
     return result;
   };
   if (kind === 'chip' && built.scene.userData.packageStack) packageStack(built, hardware, covers);
-  if (coverLayer) underCovers(built);
+  if (coverLayer) underCovers(built, options);
   built.scene.userData.blenderCompute = { asset: `${key}.glb`, completeStaticHardware: true, replacedNativeMeshes: obsolete.length,
     representative: true, runtimeExceptions: ['flow and heat overlays', 'token sprites and cache effects', 'status light effects', 'lights', 'camera', 'hotspots', 'Blender rotor and solder instancing', 'native overlays (rack management leads)', 'printed labels'] };
   return built;
 }
 // Vera Rubin's covers and cold plates hide the whole board while they are seated. What runs under them shows through, dimmed,
-// as it does in the closed package and modules (closed-flows.js), and gives way to the routes themselves as they lift.
-function underCovers(built) {
+// as it does in the closed package and modules (closed-flows.js), and gives way to the routes themselves as they lift. The tray is
+// open at the top and nowhere else: its face and walls hide what runs behind them, all but the busbar's clip at the rear. While the
+// covers alone are up (the clip and the rear connectors are picked), only the 50 V busbar shows through, in the gap they leave over it.
+const TRAY_SIGHT = { box: [-2.215, 0, -3.74, 2.215, .43, 4.34], rear: [-.19, .19], open: 2.215, gap: .2, busbar: .17 };   // the box ends behind the face's frame; busbar: above the 12 V bars, below the 50 V one
+function underCovers(built, options) {
   const update = built.update, { cooling } = built;
   let seeThrough = null;
   built.update = (t, dt) => {
     const result = update?.(t, dt);
-    if (!seeThrough && built.flowRibbons) seeThrough = xrayFlows(built, { skip: ['heatFlows'], floor: 0 });
+    if (!seeThrough && built.flowRibbons) seeThrough = xrayFlows(built, { skip: ['heatFlows'], floor: 0, sight: { ...TRAY_SIGHT, top: { flows: [-TRAY_SIGHT.open, TRAY_SIGHT.open] } } });
+    if (seeThrough) {
+      const alone = cooling.covers > .02 && options.state.mode === 'power', edge = alone ? TRAY_SIGHT.gap : TRAY_SIGHT.open;
+      seeThrough.doors.get('flows')?.value.setX(-edge).setY(edge); seeThrough.floor(alone ? TRAY_SIGHT.busbar : 0);
+    }
     seeThrough?.(1 - Math.min(1, cooling.height / cooling.travel));
     return result;
   };

@@ -109,13 +109,17 @@ LOOKS = {
     'Tray solder mask': ((.0070, .0110, .0100), .10, .46, 'none', 'boards: near-black green solder mask (tray-pcb.js paints this material on the site)'),
     'Tray board edge': ((.030, .052, .036), .05, .55, 'none', 'the bits of bare board the figure shows green'),
     'GPU package substrate solder mask': ((.005, .018, .014), .05, .45, 'none', 'GPU package substrate (compute-blender.js finishSubstrates)'),
+    'Tray memory black': ((.021, .022, .025), .05, .44, 'none', 'moulded memory parts on the SOCAMMs, a shade lighter than the other moulded parts'),
+    'Tray etch gray': ((.24, .26, .29), .20, .50, 'none', 'fine marks on package tops: outlines and pin-1 dots, no letters'),
+    'Tray package top': ((.0125, .0135, .0165), .10, .42, 'none', 'the upper laminate of the ConnectX-9 and BlueField-4 packages'),
+    'Tray stiffener': ((.40, .405, .41), 1.0, .38, 'Brushed', 'the metal frames round the GPU and Vera packages'),
     'Tray package substrate': ((.0075, .0095, .0105), .10, .50, 'none', 'Vera, ConnectX-9 and BlueField-4 substrates'),
     'CoWoS-L organic redistribution interposer': ((.012, .010, .010), .10, .50, 'none', 'GPU interposer'),
     'GPU die silicon backside': ((.068, .084, .122), .35, .30, 'none', 'Rubin compute and I/O dies'),
     'Vera die silicon': ((.068, .084, .122), .60, .34, 'none', 'Vera die'),
     'HBM molded top': ((.035, .038, .045), .05, .50, 'none', 'HBM4 stacks'),
     'Tray chip lid': ((.36, .365, .37), 1.0, .36, 'Brushed', 'ConnectX-9 and BlueField-4 lids'),
-    'Tray chip black': ((.013, .013, .015), .05, .48, 'none', 'moulded parts: memory, power stages, controllers'),
+    'Tray chip black': ((.013, .013, .015), .05, .48, 'none', 'moulded parts: power stages, controllers'),
     'Tray inductor': ((.055, .058, .064), .35, .50, 'none', 'inductors and transformer cores'),
     'Tray passive tan': ((.36, .30, .20), .05, .60, 'none', 'ceramic capacitors'),
     'Tray busbar copper': ((.90, .52, .36), 1.0, .30, 'Brushed', 'bare copper bars and the cold plates\' contact faces'),
@@ -135,6 +139,7 @@ EMISSIVE = {'Tray link light': ((.35, .9, .35), .3), 'Tray port light amber': ((
 CH, CHD, BLK, DEEP, PLATE, HOSE, FITB, GASK, SCB, SCS = ('Tray champagne', 'Tray champagne door', 'Tray cover black', 'Tray cover black deep', 'Tray plate black',
                                                         'Tray hose black', 'Tray fitting black', 'Tray gasket black', 'Tray screw black', 'Tray screw steel')
 WALL, SPRING, FRAME, SILV, CAGES, PCB, EDGE = 'Tray wall steel', 'Tray spring white', 'Tray frame white', 'Tray coupler silver', 'Tray cage steel', 'Tray solder mask', 'Tray board edge'
+MEM, ETCH, PTOP, STIF = 'Tray memory black', 'Tray etch gray', 'Tray package top', 'Tray stiffener'
 CHIP, IND, TAN, CU, GOLD, SFING, POLY, WHT = 'Tray chip black', 'Tray inductor', 'Tray passive tan', 'Tray busbar copper', 'Tray contact gold', 'Tray contact silver', 'Tray connector polymer', 'Tray connector white'
 
 GROUPS = {   # node: the website's node name; word: the mesh name's middle; move: how it comes apart, metres
@@ -390,6 +395,27 @@ def lathe(profile, mat, c, axis='y', n=None):
     solid(U, F, mat)
 
 
+def hexa(x, y, a, z0, z1, c, mat):
+    """a hexagon nut along z, `a` across its half flats, its corners turned to a cone at both ends (c deep)"""
+    m, out = pick(5, 9), []
+    for k in range(6):                                                                            # each side in m steps, so the turned corner is a curve
+        p, q = (np.array([cos(pi / 3 * (k + j)), sin(pi / 3 * (k + j))]) * a / cos(pi / 6) for j in (0, 1))
+        out += [p + (q - p) * j / m for j in range(m)]
+    P = np.array(out); R = np.linalg.norm(P, axis=1); n = len(P); lim = a * 1.005
+    cut = np.maximum(0, R - lim) / (a / cos(pi / 6) - lim) * c                                    # how far down each side the cone reaches
+    U = P * np.minimum(1, lim / R)[:, None]
+    V = np.concatenate([np.c_[U, np.full(n, z0)], np.c_[P, z0 + np.maximum(cut, .0008)], np.c_[P, z1 - np.maximum(cut, .0008)], np.c_[U, np.full(n, z1)], [[0, 0, z0], [0, 0, z1]]]) + (x, y, 0)
+    F = []
+    for r in range(3):
+        for k in range(n):
+            j = (k + 1) % n
+            F += [(r * n + k, r * n + j, (r + 1) * n + j), (r * n + k, (r + 1) * n + j, (r + 1) * n + k)]
+    for k in range(n):
+        j = (k + 1) % n
+        F += [(4 * n, j, k), (4 * n + 1, 3 * n + k, 3 * n + j)]
+    solid(V, F, mat)
+
+
 def smooth(path, r, n=None):
     """a polyline in space with its corners rounded to r"""
     n = n or pick(6, 12)
@@ -607,30 +633,37 @@ def packages():
     for i, (x, z) in enumerate(GPU):
         at('packages', f'Rubin GPU {i + 1}')
         box(x - P['substrate'][0] / 2, x + P['substrate'][0] / 2, .1125, .1675, z - P['substrate'][1] / 2, z + P['substrate'][1] / 2, 'GPU package substrate solder mask', r=.01, b=.004)
-        cbox(x, .185, z, *(P['interposer'][0], .035, P['interposer'][1]), 'CoWoS-L organic redistribution interposer', b=.002)
+        # the package of the chip level: a metal frame round the substrate's edge, a thin interposer, dies and stacks on it
+        w, d = P['substrate']
+        plate(rect(x - w / 2 + .006, x + w / 2 - .006, z - d / 2 + .006, z + d / 2 - .006, .016), [rect(x - w / 2 + .040, x + w / 2 - .040, z - d / 2 + .040, z + d / 2 - .040, .012)], .1675, .1935, STIF, 'y', .004)
+        cbox(x, .1720, z, *(P['interposer'][0], .009, P['interposer'][1]), 'CoWoS-L organic redistribution interposer', b=.002)
         for s in (-1, 1):
-            cbox(x, .21, z + s * P['dieZ'], P['die'][0], .015, P['die'][1], 'GPU die silicon backside', b=.0015)
-            cbox(x, .21, z + s * P['ioZ'], P['io'][0], .015, P['io'][1], 'GPU die silicon backside', b=.0015)
+            for w_, d_, dz in ((*P['die'], P['dieZ']), (*P['io'], P['ioZ'])):
+                cbox(x, .1880, z + s * dz, w_, .023, d_, 'GPU die silicon backside', b=.0035)
             for hz in P['hbmZ']:
-                cbox(x + s * P['hbmX'], .21, z + hz, P['hbm'][0], .015, P['hbm'][1], 'HBM molded top', b=.0015)
-        for k in range(pick(9, 18)):                                                              # decoupling round the interposer
-            u = -.36 + k * .72 / (pick(9, 18) - 1)
+                cbox(x + s * P['hbmX'], .1875, z + hz, P['hbm'][0], .022, P['hbm'][1], 'HBM molded top', r=.004, b=.0035)
+        n = pick(9, 18)
+        for k in range(n):                                                                        # decoupling between the interposer and the frame
+            u = -.32 + k * .64 / (n - 1)
             for s in (-1, 1):
-                if s < 0 or abs(u) > .19:                                                         # the front margin's middle is kept for the etched name
-                    bare(x + u, .171, z + s * .435, pick(.026, .016), .010, .012, TAN)
+                if s < 0 or abs(u) > .17:                                                         # the front margin's middle is kept for the etched name
+                    bare(x + u, .171, z + s * .416, pick(.022, .014), .010, .012, TAN)
+            for s in (-1, 1):
+                bare(x + s * .352, .171, z - .30 + k * .60 / (n - 1), .012, .010, pick(.022, .014), TAN)
     for i, (x, z) in enumerate(CPU):
         at('packages', f'Vera CPU {i + 1}')
         box(x - .375, x + .375, .1125, .1675, z - .385, z + .385, 'Tray package substrate', r=.01, b=.004)
-        plate(rect(x - .345, x + .345, z - .355, z + .355, .02), [rect(x - .255, x + .255, z - .265, z + .265, .015)], .1675, .205, 'Tray chip lid', 'y', .005)
-        cbox(x, .19, z, .46, .044, .48, 'Vera die silicon', b=.002)
+        plate(rect(x - .345, x + .345, z - .355, z + .355, .02), [rect(x - .262, x + .262, z - .272, z + .272, .015)], .1675, .197, STIF, 'y', .005)
+        cbox(x, .1885, z, .44, .042, .46, 'Vera die silicon', r=.006, b=.005)
         for k in range(8):
             for s in (-1, 1):
-                bare(x - .19 + k * .054, .1705, z + s * .2525, .022, .008, .012, TAN)
+                bare(x - .19 + k * .054, .1705, z + s * .251, .022, .008, .012, TAN)
+                bare(x + s * .241, .1705, z - .19 + k * .054, .012, .008, .022, TAN)
     for i, (x, z) in enumerate(CX9):
         at('packages', f'ConnectX-9 {i + 1}')
-        package(x, z, CX9_SIZE, .6)
+        package(x, z, CX9_SIZE)
     at('packages', 'BlueField-4')
-    package(*DPU, DPU_SIZE, .62)
+    package(*DPU, DPU_SIZE)
     S = SOCAMM
     for m in SOCAMM_AT:
         at('packages', f'SOCAMM {m["cpu"] + 1}-{"L" if m["side"] < 0 else "R"}{m["k"] + 1}')
@@ -638,20 +671,29 @@ def packages():
         cbox(x, .104, z, S['w'] - .03, .034, S['len'] - .06, POLY, b=.004)
         cbox(x, .129, z, S['w'], .02, S['len'], PCB, b=.002)
         for pz in S['pkgZ']:
-            cbox(x, .1565, z + pz, S['pkg'][0], .035, S['pkg'][1], CHIP, b=.004)
+            cbox(x, .1565, z + pz, S['pkg'][0], .035, S['pkg'][1], MEM, b=.006)
+            plate(disc(x - .036, z + pz + .056, .0065, pick(8, 16)), [], .173, .1752, ETCH, 'y', 0)   # pin 1
         for sz in S['screwZ']:
             sx = (m['side'] if sz == 0 else -m['side']) * S['screwDx']
             screw(x + sx, .139, z + sz, .019, .018, SCS)
             bare(x - sx, .143, z + sz, .03, .010, .024, TAN)
 
 
-def package(x, z, w, lid):
-    h = w / 2
-    box(x - h, x + h, .1125, .1675, z - h, z + h, 'Tray package substrate', r=.008, b=.003)
-    box(x - h * lid * 1.25, x + h * lid * 1.25, .1675, .212, z - h * lid * 1.25, z + h * lid * 1.25, 'Tray chip lid', r=.03, b=.006, both=False)
-    for k in range(6):
-        for s in (-1, 1):
-            bare(x + (-.5 + k / 5) * w * .7, .171, z + s * w * .435, .018, .009, .01, TAN)
+def package(x, z, w):
+    """a network chip as the site's earlier tray drew it: a dark substrate, a smaller laminate on it with a fine outline, and a
+    stepped metal lid toward one corner, off the outline's middle; the chip's name is printed in the room that leaves (prints)"""
+    h, t, k = w / 2, w * .425, w / .38
+    box(x - h, x + h, .1125, .1500, z - h, z + h, 'Tray package substrate', r=.008, b=.003)
+    box(x - t, x + t, .1500, .1720, z - t, z + t, PTOP, r=.006, b=.003)
+    e = t - .020 * k
+    plate(rect(x - e, x + e, z - e, z + e, .004), [rect(x - e + .0024, x + e - .0024, z - e + .0024, z + e - .0024, .002)], .1690, .1735, ETCH, 'y', 0)
+    for i in range(3):                                                                            # three short rules over the name
+        bare(x - e + (.017 + (.060 - .012 * i) / 2) * k, .1722, z + t * (.31 + .115 * i), (.060 - .012 * i) * k, .0025, .003, ETCH)
+    lx, lz, a = x + .045 * k, z - .045 * k, .083 * k
+    box(lx - a, lx + a, .1700, .1860, lz - a, lz + a, 'Tray chip lid', r=.012 * k, b=.004, both=False)   # its flange, then the raised top
+    q = a - .013 * k
+    box(lx - q, lx + q, .1840, .2120, lz - q, lz + q, 'Tray chip lid', r=.008 * k, b=.007, both=False)
+    plate(disc(x - h + .016, z - h + .016, .006, pick(8, 16)), [], .148, .1515, ETCH, 'y', 0)      # pin 1
 
 
 def power():
@@ -831,7 +873,7 @@ def gpu_covers():
         P = lambda px, py: (X(py + o), yh, Z(px))
         # copper contact faces, one a GPU
         for gx, gz in [g for g in GPU if np.sign(g[0]) == np.sign(cx)]:
-            box(gx - .33, gx + .33, .2215, .245, gz - .42, gz + .42, CU, r=.03, b=.004)
+            box(gx - .33, gx + .33, .2025, .245, gz - .42, gz + .42, CU, r=.03, b=.004)
         y0, y1 = Y['gpuPlate']
         x0, x1, zA, zB = X(462 + o), X(245.5 + o), Z(468), Z(632)
         mid = X(354.3 + o)
@@ -867,7 +909,7 @@ def vera_covers():
         at('cold', f'Vera cover {i + 1}')
         o = 0 if i else 286.5
         q = lambda px, py: (X(py + o), Z(px))
-        box(cx - .33, cx + .33, .216, .260, cz - .34, cz + .34, CU, r=.03, b=.004)
+        box(cx - .30, cx + .30, .2125, .260, cz - .31, cz + .31, CU, r=.03, b=.004)
         T = [q(620.5, 468), q(620.5, 238), q(696.5, 238), q(696.5, 287.5), q(838, 287.5), q(838, 420), q(696.5, 420), q(696.5, 468)]
         plate(round_poly(T, [.08, .08, .10, .024, .024, .024, .024, .10]), [], y0 + .02, y1, BLK, 'y', .012)
         x0, z0 = q(657, 418.5); x1, z1 = q(832, 289)
@@ -903,7 +945,7 @@ def quick(x, z, s, y=.312):
     prof = [(.060, -.122), (.076, -.119), (.082, -.112), (.082, -.060), (.0895, -.052), (.0895, .082), (.0945, .090), (.0945, .110), (.088, .118), (.060, .120)]
     if HD:
         prof = prof[:5] + [(.0895, -.030), (.0885, -.028), (.0885, -.024), (.0895, -.022)] + prof[5:]   # one fine line round the sleeve
-    lathe([(r, h * s) for r, h in prof][::1 if s > 0 else -1], SILV, (x, y, z), 'z', pick(20, 56))
+    lathe([(r, h * s) for r, h in prof][::1 if s > 0 else -1], SILV, (x, y, z), 'z', pick(32, 56))
 
 
 def manifold():
@@ -943,16 +985,20 @@ def rear_loop():
         x = s * RAIL_X
         y = COUPLER_Y
         # the coupling the rack's manifold meets: nose, grooves, hexagon, flange (figure px 333 to 396)
-        lathe([(.056, -4.50), (.085, -4.488), (.088, -4.470), (.088, -4.205), (.080, -4.195), (.080, -4.170), (.100, -4.155), (.100, -4.125), (.082, -4.115), (.082, -4.090)],
-              SILV, (x, y, 0), 'z', pick(24, 64))
-        lathe([(.115, -4.098), (.128, -4.088), (.128, -4.010), (.115, -4.000), (.115, -3.985)], SILV, (x, y, 0), 'z', 8)
-        lathe([(.045, -4.502), (.045, -4.501)], GASK, (x, y, 0), 'z', pick(16, 40))
-        lathe([(.0895, -4.40), (.0895, -4.385)], GASK, (x, y, 0), 'z', pick(24, 64))
+        # (read off the figure's own corner: a plain nose, a rounded locking bead between two grooves, a hexagon with its corners
+        # turned off, two flange steps). The bore is open: a black well with the valve's face in it.
+        lathe([(0, -4.415), (.046, -4.415), (.046, -4.492), (.054, -4.500), (.076, -4.500), (.084, -4.496), (.088, -4.486), (.088, -4.398), (.081, -4.394), (.081, -4.372), (.088, -4.368), (.088, -4.246), (.085, -4.240), (.085, -4.226),
+               (.091, -4.221), (.100, -4.211), (.106, -4.198), (.1075, -4.186), (.106, -4.174), (.100, -4.161), (.091, -4.151), (.084, -4.148), (.084, -4.132), (.098, -4.129), (.101, -4.124), (.101, -4.112)], SILV, (x, y, 0), 'z', pick(48, 80))
+        hexa(x, y, .128, -4.116, -4.034, .013, SILV)
+        lathe([(.127, -4.038), (.131, -4.034), (.131, -4.014), (.139, -4.010), (.139, -3.985)], SILV, (x, y, 0), 'z', pick(48, 80))
+        lathe([(.0455, -4.4152), (.0455, -4.4185), (.031, -4.4185)], GASK, (x, y, 0), 'z', pick(32, 48))
+        lathe([(.030, -4.417), (.030, -4.432), (.024, -4.438), (.010, -4.438), (.007, -4.434)][::-1], SILV, (x, y, 0), 'z', pick(28, 48))
+        lathe([(.080, -4.397), (.0872, -4.392), (.0872, -4.376), (.080, -4.369)], GASK, (x, y, 0), 'z', pick(48, 80))
         x0, x1 = sorted((s * 1.862, s * 2.168))
         box(x0, x1, .045, .420, -3.99, Z(452), BLK, r=.02, b=.016)                                 # the black corner block
         for dy in (.10, .355):
             screw(s * 1.90, dy, -3.99, .022, .012, SCB, 'z', -1)
-        lathe([(.070, Z(452) - .01), (.078, Z(454)), (.078, Z(460)), (.066, Z(463))], SILV, (x, Y['rail'], 0), 'z', pick(18, 48))
+        lathe([(.070, Z(452) - .01), (.078, Z(454)), (.078, Z(460)), (.066, Z(463))], SILV, (x, Y['rail'], 0), 'z', pick(32, 48))
         at('cold', f'{name} hose')
         yR = Y['rail']
         tube([(x, yR, Z(460)), (x, yR, Z(640)), (x + s * .012, yR + .004, Z(690)), (x + s * .012, yR + .004, Z(792))], .068, HOSE, .5, pick(14, 36))
@@ -1467,9 +1513,9 @@ def layout():
     heat('BlueField-4 supply', 'cool', [[xs, yMan, zS], *hop(xs, zR), *line(xs), *out], carrier='dpu')
     heat('BlueField-4 return', 'warm', [out[-1], *back[::-1], *line(xr)[::-1], [xr, yMan, zR]], carrier='dpu')
     for i, (gx, gz) in enumerate(GPU):
-        add(f'heat GPU {i + 1}', 'heat', 'hot', [[gx, .220, gz], [gx, .300, gz]], 'packages', role='source')
+        add(f'heat GPU {i + 1}', 'heat', 'hot', [[gx, .203, gz], [gx, .300, gz]], 'packages', role='source')
     for i, (gx, gz) in enumerate(CPU):
-        add(f'heat Vera {i + 1}', 'heat', 'hot', [[gx, .215, gz], [gx, .386, gz]], 'packages', role='source')
+        add(f'heat Vera {i + 1}', 'heat', 'hot', [[gx, .213, gz], [gx, .386, gz]], 'packages', role='source')
     for i, (gx, gz) in enumerate(NIC):
         add(f'heat ConnectX-9 bay {i + 1}', 'heat', 'hot', [[gx, .130, gz], [gx, .390, gz]], 'base', role='source')
     add('heat BlueField-4', 'heat', 'hot', [[0, .215, DPU[1]], [0, .390, DPU[1]]], 'packages', role='source')
@@ -1479,7 +1525,7 @@ def layout():
         'power': {'clip': pin([0, .42, -4.0], 'base', 'seated', [1.75, 1.35, -7.0], [0, .20, -3.95], lift='covers'),
                   'ibc': pin([IBC[0][0], .30, IBC[0][1]], 'base', 'lifted', [-.62, .86, 2.05], [-.30, .13, .92]),
                   'vrm': pin([1.17, .19, GPU_Z + .60], 'base', 'lifted', [.85, .78, -.75], [1.12, .13, -2.25]),
-                  'gpu': pin([1.53, .24, GPU_Z], 'packages', 'lifted', [1.28, .62, -1.55], [1.53, .16, -2.85]),
+                  'gpu': pin([1.53, .24, GPU_Z], 'packages', 'lifted', [1.24, .98, -1.62], [1.53, .14, -2.80]),
                   'grace': pin([-1.09, .24, CPU_Z], 'packages', 'lifted', [-.70, .80, .10], [-1.09, .14, -1.30]),
                   'lpddr': pin([soc['x'], .20, soc['z']], 'packages', 'lifted', [1.55, .80, -.15], [1.55, .14, -1.32]),
                   'coldplates': pin([-1.09, .42, -1.75], 'cold', 'seated', [.30, 2.35, 1.10], [-1.05, .25, -2.00]),
@@ -1501,7 +1547,9 @@ def layout():
            [{'id': f'cx9-{i}', 'at': [x, .092, z], 'size': (CX9_SIZE, CX9_SIZE)} for i, (x, z) in enumerate(CX9)] + [{'id': 'dpu', 'at': [0, .092, DPU_Z], 'size': (DPU_SIZE, DPU_SIZE)}] + \
            [{'id': f'ibc-{i}', 'at': [x, PDB['y'] + .004, z], 'size': (.62, .44)} for i, (x, z) in enumerate(IBC)] + \
            [{'id': f'osfp-{i}-{j}', 'at': [x, y - .05, 4.0], 'size': (.23, .9)} for i, x in enumerate(CAGE_X) for j, y in enumerate(CAGE_Y)]
-    prints = {'gpuName': [{'from': [x, .19, z + (PKG['interposer'][1] + PKG['substrate'][1]) / 4], 'dir': [0, -1, 0]} for x, z in GPU], 'gpuNameSize': [.30, .065]}
+    name_at = lambda x, z, w: [x - w * .425 + (.020 + .017) * w / .38 + .145 / 2 * w / .38, .1721, z + w * .425 * .755]
+    prints = {'gpuName': [{'from': [x, .19, z + .416], 'dir': [0, -1, 0]} for x, z in GPU], 'gpuNameSize': [.22, .048],
+              'chipName': [{'text': 'ConnectX-9', 'at': name_at(x, z, CX9_SIZE), 'size': [.145, .030]} for x, z in CX9] + [{'text': 'BlueField-4', 'at': name_at(*DPU, DPU_SIZE), 'size': [.244, .0505]}]}   # the names the page's own part list uses
     lim = np.array([[-2.6, 0, -4.85], [2.6, .46, 4.9]])
     for k, f in flows.items():
         P = np.array(f['pts'], float)
@@ -1523,7 +1571,7 @@ def layout():
                   [{'x': s * (.885 + 2.13) / 2, 'z': (.22 + CAGE['rear'] - .02) / 2, 'w': 2.13 - .885, 'd': CAGE['rear'] - .24, 'id': f'ConnectX-9 {i + 1}'} for i, s in enumerate((-1, 1))] +
                   [{'x': (X(604) + X(431)) / 2, 'z': 2.75, 'w': X(431) - X(604), 'd': 2.06, 'id': 'BlueField-4'}, {'x': 0, 'z': (PDB['z0'] + PDB['z1']) / 2, 'w': 1.6, 'd': PDB['z1'] - PDB['z0'], 'y': PDB['y'], 'id': 'power distribution'}],
         'boardTopY': BOARD_TOP, 'ibc': IBC, 'midplane': {'z': MID_Z, 'housingX': MID_X}, 'bar12X': BAR12_X, 'quickCouplers': {'superchip': QD_REAR, 'bay': QD_FRONT}, 'heights': Y,
-        'lift': {'web': .8, 'apart_m': .20}, 'prints': prints,
+        'lift': {'web': 2.0, 'apart_m': .20}, 'prints': prints,
         'coolingLists': {'liftOnPick': sorted({k for m in pins.values() for k, v in m.items() if (v if isinstance(v, dict) else pins['power'].get(v) or pins['data'].get(v))['coolingLayer'] == 'lifted'}),
                          'coversOnly': ['clip', 'nvconn'], 'seatOnPick': ['coldplates', 'manifold', 'qd']}, 'pins': pins, 'flows': flows, 'powerGlow': glow})
 

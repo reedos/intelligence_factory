@@ -116,7 +116,12 @@ function syncCoolingLift(i = ui.scene) {
   if (box) box.hidden = !c;
   document.querySelectorAll('[data-cooling-lift]').forEach(b => { b.setAttribute('aria-pressed', String(!!c?.lifted)); const l = c?.lifted ? 'Seat cooling' : 'Lift cooling'; b.querySelectorAll('span').forEach(s => { s.textContent = l; }); });
 }
-export function setCoolingLift(on, opts) { const c = built[ui.scene]?.cooling; if (!c) return; c.set(on, opts); syncCoolingLift(); emit('cooling-lift', { scene: ui.scene, lifted: c.lifted }); }
+export function setCoolingLift(on, opts) {
+  const b = built[ui.scene], c = b?.cooling; if (!c) return;
+  const was = c.lifted; c.set(on, opts); syncCoolingLift(); emit('cooling-lift', { scene: ui.scene, lifted: c.lifted });
+  // a tray whose covers would still hide it from the opening camera has an overview of its own while they are up (camera.lifted)
+  if (b.camera.lifted && c.lifted !== was && !ui.selected) { const v = cameraPreset(openingCamera(b)); flyTo(v.pos, v.target, reduced ? 0.01 : 1.2); }
+}
 export const coolingLifted = () => !!built[ui.scene]?.cooling?.lifted;
 document.querySelectorAll('[data-cooling-lift]').forEach(b => b.addEventListener('click', () => setCoolingLift(!coolingLifted())));
 // A level whose module opens and closes without a card of its own (the coherent pluggable: presentation.toggle): one
@@ -962,7 +967,7 @@ function closeForOpening(b) {
   if (p.explode !== 0 || p.amount !== 0) { p.setExplode(0, { immediate: true }); renderer.shadowMap.needsUpdate = true; }
   return true;
 }
-const openingCamera = b => b?.presentation?.assembledCamera && b.presentation.explode < 0.5 ? { ...overviewCamera(b), ...b.presentation.assembledCamera } : overviewCamera(b);
+const openingCamera = b => b?.camera?.lifted && b.cooling?.lifted ? { ...b.camera, ...b.camera.lifted } : b?.presentation?.assembledCamera && b.presentation.explode < 0.5 ? { ...overviewCamera(b), ...b.presentation.assembledCamera } : overviewCamera(b);
 export function setCampusView(name) {
   const c = built[ui.scene]?.cinematography?.views[name]; if (!c) return;
   emit('user-camera');
@@ -1459,6 +1464,7 @@ function buildPanel(i) {
     + (i === 0 && ui.mode === 'power' ? '<span class="legend-item" data-k="lines"><span class="sw"></span>thin lines = real lines, 220 kV+</span><span class="legend-item" data-k="fill"><span class="sw"></span>fill = grid carbon, low to high</span><span class="legend-item" data-k="tags"><span class="sw"></span>tags = campus power, as modeled</span>' : '')
     + (ui.mode === 'heat' ? '<span class="legend-note">Heat on a log scale: each step ≈ 10× the power</span>' : '');
   markCurrent(i);
+  built[i]?.cooling?.clear();
   $('card').hidden = true; ui.selected = null; setExposure();
   announce(placeOf(s));
 }
@@ -1509,6 +1515,7 @@ export function select(id, fly) {
 // the hotspot scales the level's own while that part is selected
 function setExposure(h = null) { if (ui.scene >= 0) renderer.toneMappingExposure = lookOf(ui.scene).exposure * (h?.exposure ?? 1); }
 function deselect() {
+  built[ui.scene]?.cooling?.clear();   // covers raised for the part that was picked come down with it
   ui.selected = null; $('card').hidden = true; controls.minDistance = levelMin; setExposure();
   pins.forEach(p => p.el.classList.remove('on'));
   document.querySelectorAll('#parts button').forEach(b => b.setAttribute('aria-pressed', String(b.hasAttribute('data-overview'))));

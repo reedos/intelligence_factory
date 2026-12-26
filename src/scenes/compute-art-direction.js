@@ -52,9 +52,10 @@ function finFaces(scene, tent, quality) {
   scene.onBeforeRender = function (renderer, s, camera, ...rest) { before?.call(this, renderer, s, camera, ...rest); if (camera.isPerspectiveCamera && camera.position.y > 0) tendFinFaces(list, camera, renderer); };
 }
 // 0 where the light's mirror image in a level face is well clear of the lens, 1 where it is in it
-export function mirroredInLens(direction, camera) {
+// (`from`, `to`: how near is near; a low light seen along the floor flares well before it is there)
+export function mirroredInLens(direction, camera, [from, to] = [.8, .96]) {
   const h = facing.half.copy(camera.getWorldDirection(facing.to)).negate().add(direction).normalize();
-  return THREE.MathUtils.smoothstep(h.y, .8, .96);
+  return THREE.MathUtils.smoothstep(h.y, from, to);
 }
 export function applyComputeArtDirection({ built, level, quality = {}, matched = false }) {
   const p = PROFILES[level];
@@ -145,7 +146,7 @@ export function applyComputeArtDirection({ built, level, quality = {}, matched =
       let lost = 0;
       for (const light of hard) {
         const { from, base = light.intensity, share = 1 } = light.userData;
-        const k = from.y > 0 ? mirroredInLens(from, camera) : 0;
+        const k = from.y > 0 ? mirroredInLens(from, camera, T.layer[light.name] && scene.userData.lowLights) : 0;
         light.intensity = base * share * (1 - k * (1 - T.mirrored));
         if (light === lights[0]) lost = k;
       }
@@ -177,9 +178,10 @@ export function applyComputeArtDirection({ built, level, quality = {}, matched =
       scene.traverse(o => { if (o.isMesh && !Array.isArray(o.material) && !seen.has(o.material)) { const m = o.material;
         if (m.name === 'Cooling layer: sink shroud') { seen.add(m); steel(m, 1); } else if (scene.userData.finFaces && /^Laser etched service mark/.test(m.name)) { seen.add(m); steel(m, .72); } } });
       seen.clear();
+      const skins = scene.userData.traySkins, skinned = new Set();
       const roomOf = m => m.name === LID ? T.lids : m.name === 'Tray connector shell' ? T.shells : m.userData.metalFamily === 'alu_fins' && scene.userData.finFaces ? T.fins : T.tent;
       scene.traverse(o => { if (o.isMesh && !o.userData.studioStage) for (const m of [].concat(o.material)) {
-        if (seen.has(m) || !m.isMeshStandardMaterial || m.metalness < .6 || m.metalnessMap || m.transparent || /silicon/i.test(m.name)) continue;
+        if (seen.has(m) || !m.isMeshStandardMaterial || skins?.[m.name]?.mirror || m.metalness < .6 || m.metalnessMap || m.transparent || /silicon/i.test(m.name)) continue;
         seen.add(m);
         if (!m.userData.metalFamily && /^Tray /.test(m.name) && m.metalness === 1) { m.color.multiplyScalar(Math.min(1, .5 / Math.max(m.color.r, .01))); m.roughness = Math.max(m.roughness, .44); }   // the parts kit's fittings, screws and cages: as the families above
         m.envMap = tent; m.envMapIntensity = T.tent.intensity * (quality.mobile ? T.env.mobile : 1);
@@ -189,11 +191,10 @@ export function applyComputeArtDirection({ built, level, quality = {}, matched =
       } });
       // Vera Rubin's tray is satin black from wall to wall (scene.userData.traySkins, tray-rubin.js). Black shows its shape only in
       // what it mirrors, so those parts mirror the tent, each kind by its own share; the white and the board get their own tone.
-      const skins = scene.userData.traySkins, skinned = new Set();
       if (skins) scene.traverse(o => { if (o.isMesh && !o.userData.studioStage) for (const m of [].concat(o.material)) {
         const skin = !skinned.has(m) && m.isMeshStandardMaterial && skins[m.name]; if (!skin) continue;
         skinned.add(m);
-        if (skin.tone) m.color.multiplyScalar(skin.tone);
+        if (skin.tone) m.color.multiply(new THREE.Color(...[].concat(skin.tone, skin.tone, skin.tone).slice(0, 3)));
         if (skin.rough) m.roughness = skin.rough;
         if (skin.mirror) { m.envMap = tent; m.envMapIntensity = skin.mirror * (quality.mobile ? T.env.mobile : 1); reflectNearby(m, { ...T.tent, direct: skin.direct ?? 1 }); }
       } });

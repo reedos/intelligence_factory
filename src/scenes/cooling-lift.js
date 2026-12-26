@@ -13,6 +13,9 @@
 //   set(on)   lift or seat (eased by step); pick(id) lifts for a part that lies under the layer and seats for the
 //   layer's own part; step(dt) advances the motion and returns true while it moves (the stage redraws shadows then);
 //   height    the layer's present height above its seat, level units (pins that ride the layer add it).
+//   clear()   no part is picked any more (Overview, Escape, another layer): what was raised for that part alone comes down; the
+//             cooling itself stays as the button says.
+//   covers    how far the covers are raised on their own, 0 to 1
 // `clear: { ids, by }`: while one of these parts is picked the layer goes this much higher still, out of the way of a camera that
 // looks down on it (the plates of a wide loop otherwise fill the picture when the reader tilts the view up).
 // `coversOnly`: parts that lie under the tray's covers but not under its cooling (Vera Rubin's busbar and rear connectors). The
@@ -37,8 +40,10 @@ export function coolingLift(scene, { liftOnPick = [], seatOnPick = [], clear = n
     liftOnPick, seatOnPick, coversOnly, travel: c.lift,
     get lifted() { return target === 1; },
     get height() { return height(); },
+    get covers() { return ease(bare); },
     set(on, { immediate = false } = {}) { target = on ? 1 : 0; wide = 0; off = 0; if (immediate) { value = target; extra = wide; bare = off; apply(); } return api; },
     pick(id) { if (liftOnPick.includes(id)) api.set(true); else if (seatOnPick.includes(id) || coversOnly.includes(id)) api.set(false); wide = target && clear?.ids.includes(id) ? 1 : 0; off = coversOnly.includes(id) ? 1 : 0; },
+    clear() { wide = 0; off = 0; return api; },
     step(dt) {
       if (value === target && extra === wide && bare === off) return false;
       const most = (dt > 0 ? dt : 1 / 60) / COOLING_LIFT_SECONDS, near = (from, to) => from + Math.sign(to - from) * Math.min(Math.abs(to - from), most);

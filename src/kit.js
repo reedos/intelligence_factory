@@ -123,7 +123,7 @@ const NOISE = {
     for (const [x, y] of vias) for (const [dx, dy] of WRAP) { g.beginPath(); g.arc(x + dx * n, y + dy * n, 1.4, 0, Math.PI * 2); g.fill(); }
   }),
 };
-function withDetail(mat, tex, meters, amt, rough) {
+function withDetail(mat, tex, meters, amt, rough, turn = false) {
   mat.onBeforeCompile = shader => {
     shader.uniforms.uDetail = { value: tex }; shader.uniforms.uDetailUnit = DETAIL.unit;
     shader.vertexShader = shader.vertexShader
@@ -140,19 +140,22 @@ function withDetail(mat, tex, meters, amt, rough) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 dbw = pow(abs(vDWNormal), vec3(4.0)); dbw /= (dbw.x + dbw.y + dbw.z + 1e-5);
         vec3 dp = vDWPos * uDetailUnit / ${meters.toFixed(4)};
-        float dn = texture2D(uDetail, dp.yz).r * dbw.x + texture2D(uDetail, dp.xz).r * dbw.y + texture2D(uDetail, dp.xy).r * dbw.z;
+        float dn = texture2D(uDetail, dp.yz).r * dbw.x + texture2D(uDetail, dp.xz).r * dbw.y + texture2D(uDetail, dp.xy).r * dbw.z;${turn ? `
+        mat2 dTurn = mat2(1.902, 1.331, -1.331, 1.902);   // 35 degrees round, 2.32 times finer
+        dn = 0.5 * dn + 0.5 * (texture2D(uDetail, dTurn * dp.yz).r * dbw.x + texture2D(uDetail, dTurn * dp.xz).r * dbw.y + texture2D(uDetail, dTurn * dp.xy).r * dbw.z);` : ''}
         diffuseColor.rgb *= 1.0 + (dn - 0.5) * ${(amt * 2).toFixed(3)};`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor + (dn - 0.5) * ${(rough * 2).toFixed(3)}, 0.04, 1.0);`);
   };
-  mat.customProgramCacheKey = () => `detail-${tex.uuid}-${meters}-${amt}-${rough}`;
+  mat.customProgramCacheKey = () => `detail-${tex.uuid}-${meters}-${amt}-${rough}${turn ? '-turned' : ''}`;
   return mat;
 }
 // the detail tiles themselves, for a shader that lays one at a size of its own (scenes/panel-finish.js: the drift)
 export const detailTexture = pattern => NOISE[pattern] || NOISE.grain;
 // Scene-local materials can share the world-scale detail shader without changing MAT.
-export function surfaceDetail(mat, { meters = 1, amount = 0.15, roughness = 0.1, pattern = 'grain' } = {}) {
-  return withDetail(mat, NOISE[pattern] || NOISE.grain, meters, amount, roughness);
+// `turn`: the tile is laid twice, the second time turned and at another size, so no repeat shows on a face seen from near.
+export function surfaceDetail(mat, { meters = 1, amount = 0.15, roughness = 0.1, pattern = 'grain', turn = false } = {}) {
+  return withDetail(mat, NOISE[pattern] || NOISE.grain, meters, amount, roughness, turn);
 }
 // detail per material: which pattern, its size in meters, how much it shifts color and roughness
 const DETAILS = {

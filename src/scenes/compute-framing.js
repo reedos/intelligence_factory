@@ -42,7 +42,12 @@ export function frameCompute(built, kind, accel) {
     const [focus, offset] = h100 ? [[0, 2.1, -.43], [9.5, 4.4, 5.6]] : [[0, .47, .02], [7, 7, 9]];
     built.camera = { ...built.camera, pos: overviewPos(focus, offset), target: focus };
     // Vera Rubin's tray is covered and low: seen from higher up and nearer its long side, the covers, hoses and front all show.
-    if (accel === 'rubin') { const at = [0, 0, .3]; built.camera = { ...built.camera, pos: overviewPos(at, [7.4, 8.6, 8.2]), target: at }; }
+    // On a phone it stands back until both end posts of the front are in the picture. With the cooling lifted the camera comes down
+    // to the side and looks between the two layers (camera.lifted, app/stage.js): from above the plates would cover what they uncover.
+    if (accel === 'rubin') {
+      const view = (target, offset, onPhone, back) => ({ pos: overviewPos(target, offset), target, portrait: { pos: overviewPos(onPhone, back), target: onPhone } });
+      built.camera = { ...built.camera, ...view([0, 0, .3], [7.4, 8.6, 8.2], [-.05, 0, .55], [8.5, 9.9, 9.4]), lifted: view([0, .95, .2], [10.4, 4.3, 5.2], [.1, .95, 0], [12.4, 6.8, 9]) };
+    }
   } else if (kind === 'chip') {
     // The exploded stack's layer heights (chip.js's Y table) do not vary with accel - gb200, gb300, h100
     // and rubin all measure the same pivot here, in both Data/Heat and Power mode.

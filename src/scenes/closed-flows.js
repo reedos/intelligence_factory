@@ -45,16 +45,26 @@ export const XRAY = 0.35;   // the Unreal build's FlowXRay
 // strength of its own for one layer. `over`: { keys, plane, order } for routes that rise over a see-through half drawn after
 // them: the half would paint them out as it turns solid, so what is above the plane (normal up; the level moves it with the
 // half) is drawn after the half, and the route itself only below it.
-export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null, skip = [], order = null, layers = {}, over = null } = {}) {
+// `sight`: { box: [x0, y0, z0, x1, y1, z1], rear: [x0, x1], top: { flows: [x0, x1] } } for hardware that is a tray: open at the top, solid
+// round the sides. A route shows through only where the line of sight goes in through the box's top (between `top`'s edges for
+// that layer, which the level may move while it runs), or through its rear between `rear`'s; the front face and the side walls
+// hide it, as they do in the open tray.
+export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null, skip = [], order = null, layers = {}, over = null, sight = null } = {}) {
   const twins = [], clip = floor === null ? null : [new THREE.Plane(new THREE.Vector3(0, 1, 0), -floor)];
   const hidden = m => { m.depthFunc = THREE.GreaterDepth; if (clip) m.clippingPlanes = clip; return m; };
+  const doors = new Map(), looking = sight && { view: { value: new THREE.Vector4() }, back: { value: new THREE.Matrix4() }, eye: { value: new THREE.Vector3() } };
+  const seen = (twin, key) => {
+    if (!sight) return;
+    if (!doors.has(key)) doors.set(key, { value: new THREE.Vector4(...(sight.top?.[key] ?? [-Infinity, Infinity].map(v => Math.sign(v) * 1e3)), ...(sight.rear ?? [0, 0])) });
+    throughDoors(twin, sight.box, looking, doors.get(key));
+  };
   for (const batch of built.flowRibbons?.batches || []) if (!skip.includes(batch.key)) for (const line of [...batch.group.children]) {
     const m = line.material.clone();
     m.onBeforeCompile = line.material.onBeforeCompile; m.customProgramCacheKey = line.material.customProgramCacheKey;
     hidden(m);
     const twin = new LineSegments2(line.geometry, m);
     twin.name = `${line.name} (seen through closed hardware)`; twin.frustumCulled = false; twin.renderOrder = order ?? line.renderOrder; twin.visible = false;
-    batch.group.add(twin);
+    batch.group.add(twin); seen(twin, batch.key);
     twins.push({ twin, source: line, opacity: line.material.opacity, color: line.material.color.clone(), strength: layers[batch.key] ?? strength });
   }
   if (pulses) for (const key of ['flows', 'dataFlows', 'heatFlows'].filter(k => !skip.includes(k))) for (const f of built[key] || []) {
@@ -62,7 +72,7 @@ export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null,
     const twin = new THREE.InstancedMesh(f.mesh.geometry, m, f.mesh.count);
     twin.name = 'Pulses seen through closed hardware'; if (order !== null) twin.renderOrder = order; twin.frustumCulled = false; twin.visible = false;
     twin.instanceMatrix = f.mesh.instanceMatrix;
-    f.group.add(twin);
+    f.group.add(twin); seen(twin, key);
     twins.push({ twin, source: f.mesh, opacity: f.mesh.material.opacity, pulse: true, strength: layers[key] ?? strength });
   }
   if (over) {
@@ -97,7 +107,34 @@ export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null,
   };
   const set = value => { shut = value; sync(); };
   set.sync = sync;                                            // call each frame: a twin follows its source's on and off
+  set.floor = y => { if (clip) clip[0].constant = -y; };       // `floor`, for a level that shows only its upper routes for a while
+  set.doors = doors;                                          // `sight`: a layer's edges of the top and the rear, for the level to move
   return set;
+}
+
+// `sight` above: where the line of sight to this pixel enters the box. The ray depends on the pixel alone, so the test is the same
+// few lines for a ribbon and for a pulse.
+const sightRay = new THREE.Matrix4();
+function throughDoors(mesh, box, { view, back, eye }, door) {
+  const m = mesh.material, compile = m.onBeforeCompile, key = m.customProgramCacheKey(), v3 = (...v) => `vec3(${v.map(n => n.toFixed(3)).join(', ')})`;
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    renderer.getCurrentViewport(view.value);
+    back.value.multiplyMatrices(camera.matrixWorld, sightRay.copy(camera.projectionMatrix).invert()); eye.value.setFromMatrixPosition(camera.matrixWorld);
+  };
+  m.onBeforeCompile = (shader, renderer) => {
+    compile?.call(m, shader, renderer);
+    Object.assign(shader.uniforms, { uSightView: view, uSightBack: back, uSightEye: eye, uSightDoor: door });
+    shader.fragmentShader = `uniform vec4 uSightView; uniform mat4 uSightBack; uniform vec3 uSightEye; uniform vec4 uSightDoor;\n${shader.fragmentShader}`
+      .replace('void main() {', `void main() {
+  { vec4 sightFar = uSightBack * vec4((gl_FragCoord.xy - uSightView.xy) / uSightView.zw * 2.0 - 1.0, 0.9, 1.0);
+    vec3 sightWay = normalize(sightFar.xyz / sightFar.w - uSightEye);
+    vec3 sightIn = (mix(${v3(...box.slice(3))}, ${v3(...box.slice(0, 3))}, step(0.0, sightWay)) - uSightEye) / sightWay;   // to the near face of each pair
+    float sightAt = max(sightIn.x, max(sightIn.y, sightIn.z)), sightX = uSightEye.x + sightWay.x * sightAt;
+    bool sightTop = sightIn.y >= sightAt && sightWay.y < 0.0 && sightX > uSightDoor.x && sightX < uSightDoor.y;
+    bool sightRear = sightIn.z >= sightAt && sightWay.z > 0.0 && sightX > uSightDoor.z && sightX < uSightDoor.w;
+    if (!sightTop && !sightRear) discard; }`);
+  };
+  m.customProgramCacheKey = () => `${key}|doors|${box.join()}`;
 }
 
 // Power seen through a closed metal housing, as one even line a run (close-up review 12/25/2026, L8.1). The twins above serve

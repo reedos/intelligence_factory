@@ -455,7 +455,7 @@ it('Rubin NIC PCIe starts at Vera; electrical SerDes reaches the optical cages',
   const [x,z]=RL.RUBIN_CPU[f.rubinPcieRoot],p=f.path.getPoint(0);   // under Vera's front edge
   expect(Math.abs(p.x-x)).toBeLessThan(.375);expect(p.z-z).toBeGreaterThan(0);expect(p.z-z).toBeLessThan(.45);
  }
- expect(b.dataFlows.filter((f:any)=>f.rubinNicOutput).every((f:any)=>f.cls==='serdes')).toBe(true);
+ expect(b.dataFlows.filter((f:any)=>f.rubinNicOutput).every((f:any)=>f.cls==='eth')).toBe(true);   // the legend's "To the NIC and optics"
 });
 
 // NVIDIA, "Inside the NVIDIA Vera Rubin Platform" (01/05/2026), Figure 17 "LPDDR5X SOCAMM": four modules on each side of Vera,
@@ -503,7 +503,7 @@ it('the BlueField-4 sits between the two ConnectX-9 bays, and its flows, glow an
  // the shipped tray: the BlueField-4 package under its cold block
  const hardware=b.scene.getObjectByName('Blender complete tray hardware');hardware.updateMatrixWorld(true);
  const ray=new THREE.Raycaster(),hitsAt=(x:number,z:number)=>{ray.set(new THREE.Vector3(x,2,z),new THREE.Vector3(0,-1,0));return ray.intersectObject(hardware,true).map((h:any)=>h.point.y);};
- expect(hitsAt(at[0]+.1,at[1]+.1).some(y=>Math.abs(y-.212)<.004),'BlueField-4 package top').toBe(true);
+ expect(hitsAt(at[0]+.1,at[1]-.1).some(y=>Math.abs(y-.212)<.004),'BlueField-4 lid top').toBe(true);
  // power glow, data pin and heat streams on it
  const pd=b.powerDraw.find((p:any)=>p.id==='dpu');expect(pd.at[0]).toBeCloseTo(at[0],9);expect(pd.at[2]).toBeCloseTo(at[1],9);
  expect(b.dataHotspots.dpu.pos[0]).toBeCloseTo(at[0],9);expect(b.dataHotspots.dpu.pos[2]).toBeCloseTo(at[1],9);

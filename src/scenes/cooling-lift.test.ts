@@ -171,6 +171,17 @@ describe('Vera Rubin and the DGX H100 are seated too', () => {
     lift.pick('gpu'); settle(); expect(cooling.covers.layer.position.y).toBeCloseTo(cooling.layer.position.y, 6);
     lift.pick('clip'); settle(); expect(cooling.layer.position.y).toBeCloseTo(0, 6); expect(cooling.covers.layer.position.y).toBeGreaterThan(.5);
     lift.pick('qd'); settle(); expect(cooling.covers.layer.position.y).toBeCloseTo(0, 6);
+    // Overview, Escape and another layer leave the part: its covers come down again, and the cooling stays as the button says
+    lift.pick('clip'); settle(); expect(lift.covers).toBe(1);
+    lift.clear(); settle(); expect(lift.covers).toBe(0); expect(cooling.covers.layer.position.y).toBeCloseTo(0, 6);
+    lift.set(true); lift.clear(); settle(); expect(lift.lifted).toBe(true); expect(cooling.layer.position.y).toBeCloseTo(.8, 6);
+  });
+  it('Vera Rubin: with the cooling lifted the overview looks in between the two layers', () => {
+    const b = tray.build(opts('rubin')), c = b.camera, up = (v: any) => (v.pos[1] - v.target[1]) / Math.hypot(...v.pos.map((p: number, i: number) => p - v.target[i]));
+    for (const [seated, lifted] of [[c, c.lifted], [c.portrait, c.lifted.portrait]]) expect(up(lifted)).toBeLessThan(up(seated) - .15);
+    // the camera's line to the middle of the board passes under the raised plates' near edge, so they do not hide it
+    const [x, y, z] = c.lifted.pos, at = 2.2 / x; expect(y * at).toBeLessThan(b.scene.userData.cooling.lift); expect(z).toBeGreaterThan(0);
+    expect(tray.build(opts('gb300')).camera.lifted).toBeUndefined();
   });
   it('DGX H100: the front-right GPU heat sink is the layer, seated, and lifts on a pick of the GPU', () => {
     const b = tray.build(opts('h100')), c = b.scene.userData.cooling, box = new THREE.Box3().setFromObject(c.layer);

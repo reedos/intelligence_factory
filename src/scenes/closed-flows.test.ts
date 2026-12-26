@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 // @ts-ignore: plain JavaScript modules
-import { dropCurve, rideFlows, lineThrough, XRAY } from './closed-flows.js';
+import { dropCurve, rideFlows, lineThrough, xrayFlows, XRAY } from './closed-flows.js';
 
 describe('flows in closed hardware', () => {
   // the GPU package's stack as chip.js gives it: each layer's seat (the top of the layer below) and underside
@@ -31,6 +31,17 @@ describe('flows in closed hardware', () => {
   });
 
   it('shows hidden routes at the strength the Unreal build uses', () => { expect(XRAY).toBe(0.35); });
+
+  it('shows the routes of an open tray through its top and rear only, and lets the level narrow both', () => {
+    const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 4, 3), new THREE.MeshBasicMaterial(), 2), group = new THREE.Group(); group.add(mesh);
+    const built: any = { flows: [{ mesh, group }] };
+    const set: any = xrayFlows(built, { floor: 0, sight: { box: [-2, 0, -4, 2, .4, 4], rear: [-.2, .2], top: { flows: [-2, 2] } } } as any), twin = group.children[1] as any;
+    set(1); expect(twin.visible).toBe(true); expect(set.doors.get('flows').value.toArray()).toEqual([-2, 2, -.2, .2]);
+    const shader: any = { uniforms: {}, vertexShader: '', fragmentShader: 'void main() { }' }; twin.material.onBeforeCompile(shader);
+    expect(shader.fragmentShader).toContain('if (!sightTop && !sightRear) discard;'); expect(shader.uniforms.uSightDoor).toBe(set.doors.get('flows'));
+    set.floor(.17); expect(twin.material.clippingPlanes[0].constant).toBeCloseTo(-.17);
+    set(0); expect(twin.visible).toBe(false);
+  });
 
   it('draws the power of a shut housing as one line that rides down with it', () => {
     const built: any = { scene: new THREE.Scene(), flows: [{ acc: 0 }] };

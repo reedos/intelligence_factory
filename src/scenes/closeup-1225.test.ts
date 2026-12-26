@@ -107,10 +107,12 @@ describe('close-up review 12/25/2026', () => {
       const names = json(chip).nodes.map((n: any) => n.name || '');
       expect(names.some((n: string) => n.includes('Connector back plate')), chip).toBe(true); expect(names.filter((n: string) => n.includes('Connector back screws')).length, chip).toBe(4);
     }
-    // Vera Rubin's own model (tools/blender/rubin-tray-kit.py): four rear connectors in housings with contacts, and lidded chips
+    // Vera Rubin's own model (tools/blender/rubin-tray-kit.py): four rear connectors in housings with contacts, lidded network
+    // chips, and GPUs and Vera CPUs with their bare silicon inside a metal frame, as the chip level draws them
     const kitParts = JSON.parse(readFileSync(new URL('../../tools/blender/kits/rubin-tray/kit-web.json', import.meta.url), 'utf8')).parts;
     expect(kitParts.filter((p: any) => /NVLink connector/i.test(p.name)).length).toBeGreaterThan(0);
-    expect(kitParts.filter((p: any) => /^(ConnectX-9 \d|BlueField-4|Vera CPU \d)$/.test(p.name) && p.materials.includes('Tray chip lid'))).toHaveLength(11);
+    expect(kitParts.filter((p: any) => /^(ConnectX-9 \d|BlueField-4)$/.test(p.name) && p.materials.includes('Tray chip lid'))).toHaveLength(9);
+    expect(kitParts.filter((p: any) => /^(Rubin GPU|Vera CPU) \d$/.test(p.name) && p.materials.includes('Tray stiffener'))).toHaveLength(6);
     expect(json('rubin').materials.some((m: any) => m.name === 'Tray chip lid')).toBe(true); expect(json('gb200').materials.some((m: any) => m.name === 'Brushed chip lid')).toBe(false);
   });
 });

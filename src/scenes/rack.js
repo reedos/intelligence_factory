@@ -927,7 +927,8 @@ function buildNVL({ quality, model, state }) {
   const py = trayY(PULLED), out = rubin ? 0.95 : 0.95 - (0.9 - trayD) / 2, pz = ZF - 0.07 - trayD / 2 + out;
   scene.userData.pulledTray = { x: 0, floor: py - U / 2, z: pz, width: trayW, depth: trayD, front: ZF, accel: model.accel.id };   // the pulled tray's frame in the rack (compute-blender.js, tools/tray-overlay.mjs)
   // the tray level tones its own white parts down (tray-rubin.js SKINS); under the rack's stronger lamps they burned out
-  if (rubin) scene.userData.pulledTones = { 'Tray frame white': 0.34, 'Tray spring white': 0.5 };
+  // its side walls are bare steel, which stands black against this level's dark surroundings: the pan's satin finish instead
+  if (rubin) scene.userData.pulledTones = { 'Tray frame white': { tone: 0.34 }, 'Tray spring white': { tone: 0.5 }, 'Tray wall steel': { tone: 0.62, metal: 0.5, rough: 0.6 } };
   const pulled = new Builder();
   const TU = TRAY_UNIT;
   const plates = (rubin ? RUBIN_COLD_PLATES : NVL_COLD_PLATES).map(p => ({ x: p.x * TU, z: p.z * TU, w: p.w * TU, d: p.d * TU, kind: p.kind }));

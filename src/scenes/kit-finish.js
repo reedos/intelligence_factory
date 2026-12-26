@@ -15,6 +15,10 @@ const FINISH = {
   Peel: ['grain', .006, .03, .05, null],
 };
 
+// Broad faces seen from near (Vera Rubin's tray): the short tiles above showed as a dot grid on them, like cloth. A somewhat longer tile, laid
+// twice so that it does not repeat, and fainter.
+const BROAD = { 'Tray champagne': [.008, .012, .016], 'Tray cover black': [.011, .015, .025], 'Tray cover black deep': [.011, .015, .025], 'Tray plate black': [.009, .015, .025], 'Tray fitting black': [.009, .015, .025], 'Tray hose black': [.009, .015, .025] };
+
 /** Give every kit material under root its finish. Safe to call again: a finished material is skipped. */
 export function finishKit(root) {
   let count = 0;
@@ -23,8 +27,8 @@ export function finishKit(root) {
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       const spec = FINISH[KIT_FINISHES[m?.name]];
       if (!spec || !m.isMeshStandardMaterial || m.userData.kitFinish || Object.hasOwn(m, 'onBeforeCompile')) continue;
-      const [pattern, meters, amount, roughness, env] = spec;
-      surfaceDetail(m, { pattern, meters, amount, roughness });
+      const broad = BROAD[m.name], [pattern, , , , env] = spec, [meters, amount, roughness] = broad ?? spec.slice(1);
+      surfaceDetail(m, { pattern, meters, amount, roughness, turn: !!broad });
       if (env && m.metalness > .5) m.envMapIntensity = Math.max(m.envMapIntensity ?? 1, env);
       m.userData.kitFinish = KIT_FINISHES[m.name]; m.needsUpdate = true; count++;
     }

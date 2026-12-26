@@ -24,12 +24,17 @@ const STYLE = {
   nvl: [6, 6, 10, { speed: .9, size: .026, trailR: .009 }], c2c: [4, 5, 5, { speed: .6, size: .022, trailR: .008 }], pcie: [3, 10, 12, { speed: .9, size: .026, trailR: .009 }], serdes: [2.4, 5, 6, { speed: .75, size: .02, trail: false }],
 };
 // Material by material: `mirror` what it takes of the soft surroundings, `direct` the share kept of the hard lights' own highlight,
-// `tone` a factor on its colour. The covers stay the darkest, hoses a little softer, mouldings a little glossier.
+// `tone` a factor on its colour (one a channel, or one for all). The covers stay the darkest, hoses a little softer, mouldings a little glossier.
 const SKINS = {
-  'Tray cover black': { mirror: 1.7, direct: 1 }, 'Tray cover black deep': { mirror: 1.2, direct: .8 }, 'Tray plate black': { mirror: 1.7, direct: .8 }, 'Tray hose black': { mirror: 2.3, direct: 1.5 },
-  'Tray fitting black': { mirror: 2.4, direct: 1.3 }, 'Tray pull tab': { mirror: 1.6 }, 'Tray connector polymer': { mirror: 1.6 },
+  'Tray cover black': { mirror: 1.7, direct: .5 }, 'Tray cover black deep': { mirror: 1.2, direct: .5 }, 'Tray plate black': { mirror: 1.7, direct: .45 }, 'Tray hose black': { mirror: 2.3, direct: .9 },
+  'Tray fitting black': { mirror: 2.4, direct: .35, rough: .42 }, 'Tray coupler silver': { mirror: .9, direct: .15, tone: .74, rough: .4 }, 'Tray pull tab': { mirror: 1.6 }, 'Tray connector polymer': { mirror: 1.6 },
   'Tray spring white': { tone: .62 }, 'Tray frame white': { tone: .62 }, 'Tray solder mask': { tone: .5 },
+  'Tray memory black': { mirror: 1.2, direct: .5 }, 'GPU die silicon backside': { tone: [2.2, 2.1, 1.8] }, 'Vera die silicon': { tone: [2.5, 2.35, 2] },
 };
+
+// The network chips' names, etched on the front of each package beside its lid, where the old model had them.
+const chipNames=()=>[...new Set(RUBIN_TRAY.prints.chipName.map(c=>c.text))].map(text=>{const at=RUBIN_TRAY.prints.chipName.filter(c=>c.text===text);
+ return etch(`${text} package marking`,text,at[0].size,at.map(c=>({p:[...c.at],n:[0,1,0],up:[0,0,-1]})),{ink:'#aeb4bd'});});
 
 export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,trayLidLabels}) {
  const scene=new THREE.Scene();lights(scene,quality);
@@ -113,7 +118,8 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  };
  for(const [id,f] of Object.entries(R)){
   if(f.layer==='heat')continue;
-  const [per,lo,hi,look]=STYLE[f.cls],made=flow(f.pts,f.cls,{count:count(f.pts,per,lo,hi),...look,...(AUDIT[f.cls]?{audit:AUDIT[f.cls]}:{})});
+  // to the ports: the scale-out class the level's legend names, as on the GB300 tray
+  const [per,lo,hi,look]=STYLE[f.cls],made=flow(f.pts,f.cls==='serdes'?'eth':f.cls,{count:count(f.pts,per,lo,hi),...look,...(AUDIT[f.cls]?{audit:AUDIT[f.cls]}:{})});
   made.routeId=id;(f.layer==='data'?dataFlows:flows).push(made);
   // NVIDIA SuperPOD RA Figure 2: NIC PCIe is rooted at Vera, not a direct GPU-to-NIC trace; each GPU is represented by two ConnectX-9
   let m;
@@ -155,6 +161,7 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  scene.userData.gpuPackageDrawn=pkgLog;
  // how the model's blacks, whites and boards sit in the level's light (compute-art-direction.js)
  scene.userData.traySkins=SKINS;
+ scene.userData.lowLights=[.5,.82];   // the two low lights go out sooner as the camera comes round to face them: along the floor they drew a bright streak
  scene.userData.computeGeneration={id:'rubin',gpus:4,cpus:2,fans:0,midplane:true,nicAssemblies:2,nicCount:8,dpuCount:1,opticalPorts:8,cacheDrives:4,
   memoryModules:'SOCAMM LPDDR5X',socammPerCpu:RUBIN_SOCAMM_AT.length/cp.length,lpddrPerCpu:nLp,representative:true};
  // Picking a part that lies under the covers lifts them with the cooling; the busbar and the rear connectors lie under the
@@ -162,7 +169,7 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  const LISTS=RUBIN_TRAY.coolingLists,cooling=coolingLift(scene,{liftOnPick:LISTS.liftOnPick,seatOnPick:LISTS.seatOnPick,coversOnly:LISTS.coversOnly});
  // the GPU name etched on each package's front substrate margin, ahead of the interposer (package-marks.js); the ray starts
  // under the seated plate
- return {cooling,printSpots:[etch('GPU package marking','Rubin',RUBIN_TRAY.prints.gpuNameSize,RUBIN_TRAY.prints.gpuName)],scene,flows,dataFlows,heatFlows,hotspots,powerDraw,
+ return {cooling,printSpots:[etch('GPU package marking','Rubin',RUBIN_TRAY.prints.gpuNameSize,RUBIN_TRAY.prints.gpuName),...chipNames()],scene,flows,dataFlows,heatFlows,hotspots,powerDraw,
   powerDrawBounds:{min:[-2.18,-1,-4.5],max:[2.18,1,4.5]},   // the glow stays between the side walls
   heatHotspots,dataHotspots,
   // tools/flows.mjs: NVLink and C2C stay over a board
