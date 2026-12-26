@@ -302,7 +302,7 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
   memoryModules:'SOCAMM LPDDR5X',socammPerCpu:RUBIN_SOCAMM_AT.length/RUBIN_CPU.length,lpddrPerCpu:nLp,representative:true};
  // The cooling loop's control: seated to start; picking a part that lies under a plate lifts it, picking the loop's own
  // parts seats it (cooling-lift.js).
- const cooling=coolingLift(scene,{liftOnPick:['gpu','grace','nic','gpuheat','c2c','cx','dpu'],seatOnPick:['coldplates','manifold','qd']});
+ const cooling=coolingLift(scene,{liftOnPick:['gpu','grace','nic','gpuheat','c2c','cx','dpu'],seatOnPick:['coldplates','manifold','qd'],clear:{ids:['c2c'],by:2.4}});
  // the GPU name etched on each package's front substrate margin, ahead of the interposer (package-marks.js). The ray starts
  // under the seated cold plate (its copper is at .221): from above it the name landed on the plate and hung in the air
  return {cooling,printSpots:[etch('GPU package marking','Rubin',[.3,.065],gp.map(([x,z])=>({from:[x,.19,z+(PKG.interposer.d+PKG.substrate.d)/4],dir:[0,-1,0]})))],scene,flows,dataFlows,heatFlows,hotspots,powerDraw:PD,
