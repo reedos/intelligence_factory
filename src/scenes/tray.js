@@ -546,6 +546,8 @@ function buildHGX({ quality, model }) {
   const coolMat = (base, name) => Object.assign(base.clone(), { name: `Cooling layer: ${name}` });
   const sinkMat = { copper: coolMat(MAT.copper, 'sink copper'), fins: coolMat(MAT.alu, 'sink fins'), shroud: coolMat(MAT.galv, 'sink shroud'), screw: coolMat(MAT.nickel, 'sink screw') };
   const dieM = texMat(dieTex(), { rough: 0.22, metal: 0.3 });
+  const finFaces = scene.userData.finFaces = [];
+  scene.userData.finStacks = { above: gy + 0.02, stacks: [...gpus.map(([x, z]) => ({ x, z, half: 0.4605, deep: 0.84 })), ...swX.map(x => ({ x, z: swZ, half: 0.42, deep: 0.55 }))] };
   gpus.forEach(([x, z], i) => {
     const fy = gy - 0.03;                               // the former baseboard top; the module stack is unchanged above it
     S.box(0.9, 0.03, 1.4, MAT.pcbBlack, x, fy + 0.05, z);
@@ -572,6 +574,9 @@ function buildHGX({ quality, model }) {
     }
     for (const sz of [-1, 1]) { B.box(0.96, 0.014, 0.1, M.shroud, x, y0 + 1.635, z + sz * 0.6); B.box(0.96, 0.14, 0.014, M.shroud, x, y0 + 1.56, z + sz * 0.843); }
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.cyl(0.022, 0.05, M.screw, x + sx * 0.38, y0 + 0.105, z + sz * 0.58, 12);
+    // the stack's front, rear and top as the far view draws them (fin-faces.js), against the fins' own edges
+    for (const f of [{ corner: [x - 0.464, y0 + 0.08, z + 0.8312], across: [0.048, 0, 0], along: [0, 1.47, 0] }, { corner: [x + 0.464, y0 + 0.08, z - 0.8312], across: [-0.048, 0, 0], along: [0, 1.47, 0] },
+      { corner: [x - 0.464, y0 + 1.6312, z + 0.83], across: [0.048, 0, 0], along: [0, 0, -1.66] }]) finFaces.push({ ...f, fins: 20, share: 1 / 3, lifted: mine });
     hotTops.push([x, y0 + 1.65, z]);
   });
   // NVSwitch chips behind the GPUs, under wide finned sinks

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { attachFlowRibbons } from '../flow-ribbons.js';
 import { filmFor } from '../flow-film.js';
 import { reflectNearby } from './near-reflections.js';
+import { finFace, finLines, shadeGaps, tendFinFaces } from './fin-faces.js';
 
 const PROFILES = {
   3: { target: [0, 1.05, 0], span: 2.2, bloom: .34, ao: .12 },
@@ -24,13 +25,32 @@ const TRAY = {
   sky: 0xd6d9dd, ground: 0x17191c, hemisphere: .5,
   env: { intensity: 1.0, mobile: .9 },
   bloom: .4, bloomMobile: .3, threshold: 2.2,
+  // smaller rooms round small or single parts, so that a face a few centimetres wide still runs from dark to light
+  fins: { radius: 3.7, center: [0, 1.9, .2], direct: .06 }, lids: { radius: 1.5, center: [0, .15, 2.6], direct: .3 }, shells: { radius: 2.4, center: [0, .3, -2.6], direct: .35 },
+  gapSide: .4, gap: .27,   // what shows between two fins, against their edges
   tent: { intensity: .9, radius: 6.6, direct: .4, center: [0, .6, -.4] },
   dieGlow: .05, dieTone: .65, dieRoom: { intensity: 1, radius: 5, center: [0, .1, -1], direct: .45 }, bare: 0x252a33, boardSheen: .3,
   rough: 0, families: { zinc_steel: [[.42, .424, .43], .4], alu_fins: [[.56, .565, .57], .38], alu_machined: [[.62, .625, .63], .34],
     // pipes and fittings: round, so some line of them always mirrors a light
     stainless: [[.46, .46, .457], .5], nickel_satin: [[.47, .458, .44], .5] },
 };
+const LID = 'Brushed chip lid';   // the stepped nickel lids on Rubin's network chips (tools/patch-tray-closeup.mjs)
 const facing = { half: new THREE.Vector3(), to: new THREE.Vector3() };
+// H100's heat sinks: the far view's sheets over the stacks' faces, in the fins' own metal
+function finFaces(scene, tent, quality) {
+  const T = TRAY, [colour, rough] = T.families.alu_fins, list = [], made = new Map(), lift = scene.userData.cooling;
+  const metal = (share, solid) => { const key = `${share}|${solid}`; if (!made.has(key)) {
+    const m = finLines(new THREE.MeshStandardMaterial({ name: 'Heat sink fins, far', color: new THREE.Color(...colour), metalness: 1, roughness: rough, transparent: !solid, depthWrite: solid }), { share, gap: T.gap });
+    m.envMap = tent; m.envMapIntensity = T.tent.intensity * (quality.mobile ? T.env.mobile : 1); reflectNearby(m, T.tent); made.set(key, m); } return made.get(key); };
+  for (const f of scene.userData.finFaces) {
+    const finMaterials = { solid: metal(f.share, true), sheer: metal(f.share, false) }, mesh = new THREE.Mesh(finFace(f), finMaterials.sheer);
+    mesh.name = 'Heat sink face, far view'; Object.assign(mesh.userData, { finMaterials, runtimeOverlay: false, flowAuditIgnore: 'far view of the fins' }); mesh.receiveShadow = true; mesh.raycast = () => {};
+    if (f.lifted && lift?.authored) { mesh.scale.setScalar(lift.unit); lift.layer.add(mesh); } else scene.add(mesh);
+    list.push(mesh);
+  }
+  const before = scene.onBeforeRender;
+  scene.onBeforeRender = function (renderer, s, camera, ...rest) { before?.call(this, renderer, s, camera, ...rest); if (camera.isPerspectiveCamera && camera.position.y > 0) tendFinFaces(list, camera, renderer); };
+}
 // 0 where the light's mirror image in a level face is well clear of the lens, 1 where it is in it
 export function mirroredInLens(direction, camera) {
   const h = facing.half.copy(camera.getWorldDirection(facing.to)).negate().add(direction).normalize();
@@ -138,7 +158,7 @@ export function applyComputeArtDirection({ built, level, quality = {}, matched =
     // from dark to light. Everything else keeps the dark bench, so boards and silicon hold their own colour.
     built.dressReflections = envFor => {
       // the dies' glow, a light of their own baked in the file, made blue tiles of them: polished silicon is dark
-      scene.traverse(o => { if (o.isMesh && /^(GPU die silicon backside|Vera die silicon)/.test(o.material.name) && o.material.envMap === null) { o.material.emissiveIntensity = T.dieGlow; o.material.color.multiplyScalar(T.dieTone); o.material.envMap = envFor('bench'); o.material.envMapIntensity = T.dieRoom.intensity; reflectNearby(o.material, T.dieRoom); } });
+      scene.traverse(o => { if (o.isMesh && /^(GPU die silicon backside|Vera die silicon)/.test(o.material.name) && o.material.envMap === null) { o.material.emissiveIntensity = T.dieGlow; o.material.color.multiplyScalar(T.dieTone); o.material.envMap = envFor('wafer'); o.material.envMapIntensity = T.dieRoom.intensity; reflectNearby(o.material, T.dieRoom); } });
       // the other bare silicon (the network chips' dies, the base under H100's dies, die flanks) shares one pale blue-grey in the
       // file; and a hard light at a low angle laid one milky sheet over a whole board or package. Colour first, a faint sheen left.
       const dull = new Set();
@@ -151,12 +171,23 @@ export function applyComputeArtDirection({ built, level, quality = {}, matched =
         reflectNearby(m, { center: [0, 0, 0], radius: 400, direct: bare ? .5 : T.boardSheen });   // so far off that only the share of the lights changes
       } });
       const tent = envFor('tent'), seen = new Set();
+      // three pieces of H100's sheet metal the library does not know by name: the straps of the one heat sink that lifts, and the
+      // louvred panel on the side wall. The same rolled steel as the pieces round them.
+      const steel = (m, tone) => { const [colour, rough] = T.families.zinc_steel; m.color.setRGB(...colour).multiplyScalar(tone); m.metalness = 1; m.roughness = rough; built.rolledSteel?.(m); };
+      scene.traverse(o => { if (o.isMesh && !Array.isArray(o.material) && !seen.has(o.material)) { const m = o.material;
+        if (m.name === 'Cooling layer: sink shroud') { seen.add(m); steel(m, 1); } else if (scene.userData.finFaces && /^Laser etched service mark/.test(m.name)) { seen.add(m); steel(m, .72); } } });
+      seen.clear();
+      const roomOf = m => m.name === LID ? T.lids : m.name === 'Tray connector shell' ? T.shells : m.userData.metalFamily === 'alu_fins' && scene.userData.finFaces ? T.fins : T.tent;
       scene.traverse(o => { if (o.isMesh && !o.userData.studioStage) for (const m of [].concat(o.material)) {
         if (seen.has(m) || !m.isMeshStandardMaterial || m.metalness < .6 || m.metalnessMap || m.transparent || /silicon/i.test(m.name)) continue;
         seen.add(m);
         if (!m.userData.metalFamily && /^Tray /.test(m.name) && m.metalness === 1) { m.color.multiplyScalar(Math.min(1, .5 / Math.max(m.color.r, .01))); m.roughness = Math.max(m.roughness, .44); }   // the parts kit's fittings, screws and cages: as the families above
-        m.envMap = tent; m.envMapIntensity = T.tent.intensity * (quality.mobile ? T.env.mobile : 1); reflectNearby(m, T.tent);
+        m.envMap = tent; m.envMapIntensity = T.tent.intensity * (quality.mobile ? T.env.mobile : 1);
+        if (m.name === LID) built.rolledSteel?.(m, 9);
+        if (roomOf(m) === T.fins) shadeGaps(m, { ...scene.userData.finStacks, share: T.gapSide });
+        reflectNearby(m, roomOf(m));
       } });
+      if (scene.userData.finFaces) finFaces(scene, tent, quality);
     };
     built.metalFinish = { rough: T.rough, families: T.families, dress: (m, family) => { if (family === 'zinc_steel') built.rolledSteel?.(m); } };
   }

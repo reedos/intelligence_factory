@@ -1,10 +1,14 @@
 // Close-up review of 12/25/2026, the compute tray and the GPU package: what its fixes promise.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+// @ts-expect-error node types are not installed
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { roundBall, roundNearest } from './solder-near.js';
 import { mirroredInLens } from './compute-art-direction.js';
 import { powerGlowLayer } from '../power-glow.js';
 import { reflectNearby } from './near-reflections.js';
+import { coolingLift } from './cooling-lift.js';
+import { finFace, finLines, shadeGaps } from './fin-faces.js';
 
 let blinkers: any, Flow: any;       // kit.js draws its textures when it is loaded, so it wants a canvas first
 beforeAll(async () => {
@@ -73,5 +77,36 @@ describe('close-up review 12/25/2026', () => {
     const s: any = { uniforms: {}, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
     m.onBeforeCompile(s, null as any);
     expect(own).toBe(1); expect(s.fragmentShader).toContain('roomFrom'); expect(s.fragmentShader).toContain('directSpecular *= 0.400'); expect(s.vertexShader).toContain('vRoomAt = ');
+  });
+  // round 3
+  it('a status light behind a bar has no glow, and a level that names no bar has no such test', () => {
+    const led = [{ p: [0, 0, 0], color: '#5cf29a', rate: 0, duty: 1 }];
+    const glow = (o: any) => { const m = blinkers(led, { halo: .075, ...o }).mesh.children[0].material, s: any = { vertexShader: THREE.ShaderLib.points.vertexShader }; m.onBeforeCompile(s); return [s.vertexShader, m.customProgramCacheKey()]; };
+    const [plain, plainKey] = glow({}), [held, heldKey] = glow({ behind: [[[-2, .3, .1], [2, .4, .2]]] });
+    expect(plain).not.toContain('ledRay'); expect(held.match(/vec3 t0/g)).toHaveLength(1); expect(held).toContain('vec3(-2.0000, 0.3000, 0.1000)'); expect(heldKey).not.toBe(plainKey);
+  });
+  it('the cooling goes higher only while a named part is picked, and comes back', () => {
+    const layer = new THREE.Group(), scene: any = { userData: { cooling: { layer, lift: .8 } } }, run = (c: any) => { for (let i = 0; i < 90; i++) c.step(1 / 60); return layer.position.y; };
+    const c: any = coolingLift(scene, { liftOnPick: ['gpu', 'c2c'], seatOnPick: ['plates'], clear: { ids: ['c2c'], by: 2 } } as any);
+    c.pick('gpu'); expect(run(c)).toBeCloseTo(.8, 6); c.pick('c2c'); expect(run(c)).toBeCloseTo(2.8, 6); expect(c.height).toBeCloseTo(2.8, 6);
+    c.pick('gpu'); expect(run(c)).toBeCloseTo(.8, 6); c.pick('c2c'); run(c); c.pick('plates'); expect(run(c)).toBeCloseTo(0, 6); expect(c.step(1 / 60)).toBe(false);
+  });
+  it('a heat sink seen from afar is one flat sheet that faces out and starts and ends on a fin', () => {
+    const g = finFace({ corner: [0, 0, 1], across: [.05, 0, 0], along: [0, 1, 0], fins: 20, share: 1 / 3 } as any), n = g.attributes.normal, u = g.attributes.aFin;
+    expect([n.getX(0), n.getY(0), n.getZ(0)]).toEqual([0, 0, 1]); expect(u.getX(0)).toBe(0); expect(u.getX(1)).toBeCloseTo(19 + 1 / 3, 5); g.computeBoundingBox(); expect(g.boundingBox!.max.x).toBeCloseTo(.05 * (19 + 1 / 3), 5);
+  });
+  it('the fin shaders find their places in the shipped three.js material', () => {
+    const lib = THREE.ShaderLib.physical, patched = (m: any) => { const s: any = { uniforms: {}, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader }; m.onBeforeCompile(s); return s; };
+    const lines = new THREE.MeshStandardMaterial(), gaps = new THREE.MeshStandardMaterial(); finLines(lines, { share: 1 / 3, gap: .27 }); shadeGaps(gaps, { stacks: [{ x: 1, z: -2, half: .42, deep: .55 }], above: .1, share: .4 });
+    const a = patched(lines), b = patched(gaps);
+    expect(a.vertexShader).toContain('vFin = aFin'); expect(a.fragmentShader).toContain('finShare'); expect(b.vertexShader).toContain('vGapAt = vec4'); expect(b.fragmentShader).toContain('abs(vGapAt.z - (-2.0000)) < 0.5500');
+  });
+  it('the authored trays carry the connector backs, and Rubin its nine stepped chip lids', () => {
+    const json = (chip: string) => { const b = readFileSync(new URL(`../../public/models/compute-tray-${chip}.glb`, import.meta.url)); return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')); };
+    for (const chip of ['gb200', 'gb300', 'rubin']) {
+      const names = json(chip).nodes.map((n: any) => n.name || '');
+      expect(names.some((n: string) => n.includes('Connector back plate')), chip).toBe(true); expect(names.filter((n: string) => n.includes('Connector back screws')).length, chip).toBe(4);
+    }
+    expect(json('rubin').materials.some((m: any) => m.name === 'Brushed chip lid')).toBe(true); expect(json('gb200').materials.some((m: any) => m.name === 'Brushed chip lid')).toBe(false);
   });
 });

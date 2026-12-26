@@ -178,7 +178,7 @@ const isInward = (from, to) => isSide(to) ? true : isSide(from) ? false : to > f
 
 // per scene defaults: bloom, ambient occlusion radius (world units, 0 = off), exposure. A scene can override any of
 // these, and pick its lighting environment and depth of field, by returning `look` from build():
-//   look: { bloom, threshold, ao, exposure, env: 'room' | 'studio' | 'bench' | 'tent' | 'indoor' | 'sky' | 'night', envIntensity, dof: true }
+//   look: { bloom, threshold, ao, exposure, env: 'room' | 'studio' | 'bench' | 'wafer' | 'tent' | 'indoor' | 'sky' | 'night', envIntensity, dof: true }
 // `bloomCap` (stage only) caps whatever bloom the level's own look asks for.
 // `lift` here (stage only) multiplies a level's own lights and environment after its art direction has set them.
 const LOOK = [
@@ -337,7 +337,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const pmrem = new THREE.PMREMGenerator(renderer);
 const envs = {};
 function envScene(kind) {
-  const s = new THREE.Scene(), box = (w, h, d, color, k, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.BackSide })); m.position.set(x, y, z); s.add(m); return m; };
+  const WAFER_AT = 3.35, s = new THREE.Scene(), box = (w, h, d, color, k, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.BackSide })); m.position.set(x, y, z); s.add(m); return m; };
   const panel = (w, h, color, k, x, y, z, rx, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); s.add(m); };
   if (kind === 'studio') {            // a dark stage: a big softbox overhead-front, cool and warm rim strips, a dim floor
     // the walls darken toward the floor, so glossy silicon and lids pick up a soft reflection gradient at any angle
@@ -357,7 +357,7 @@ function envScene(kind) {
     for (let i = 0; i < fp.count; i++) { const r = Math.abs(fp.getY(i)) / 10, c = near.clone().lerp(far, r); fc.push(c.r, c.g, c.b); }
     floor.setAttribute('color', new THREE.Float32BufferAttribute(fc, 3));
     const fm = new THREE.Mesh(floor, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); fm.position.set(0, -2.9, 0); fm.rotation.x = -Math.PI / 2; s.add(fm);
-  } else if (kind === 'bench' || kind === 'tent') {   // the compute tray's two surroundings (scenes/compute-art-direction.js), both neutral, no hot panel
+  } else if (kind === 'bench' || kind === 'wafer' || kind === 'tent') {   // the compute tray's surroundings (scenes/compute-art-direction.js), both neutral, no hot panel
     const shell = at => {
       const geo = new THREE.SphereGeometry(10, 96, 64), p = geo.attributes.position, c = [];
       for (let i = 0; i < p.count; i++) { const k = at(p.getY(i) / 10, Math.atan2(p.getX(i), p.getZ(i))); c.push(k, k * 1.003, k * 1.012); }   // height, and the angle round from the front (+z)
@@ -368,6 +368,10 @@ function envScene(kind) {
     // bench: what boards, silicon and plastic mirror. Dark to well above the horizon, so nothing lies over their own colour
     // at a low angle, with two soft boxes overhead for a sheen.
     if (kind === 'bench') shell((up, a) => 0.018 + rise(up, 0.3, 0.8) * (0.1 + 0.45 * lobe(a, 0.5, 0.75) + 0.45 * lobe(a, -2.5, 0.75)));
+    // wafer: the bench, and one long soft light low behind the tray, leaning, that the big dies catch from the part views in front
+    // of them: a sheen across a corner of the glass-smooth silicon, the rest of it dark.
+    else if (kind === 'wafer') shell((up, a) => 0.018 + rise(up, 0.3, 0.8) * (0.1 + 0.45 * lobe(a, 0.5, 0.75) + 0.45 * lobe(a, -2.5, 0.75))
+      + 0.85 * lobe(a + up * 0.9, WAFER_AT, 0.25) * rise(up, 0.12, 0.34) * (1 - rise(up, 0.5, 0.85)));
     // tent: what bare metal mirrors. Soft upright lights with dark between them all the way round, above and below, so a
     // flat face runs from dark to light whichever way it looks and the light slides along it as the view goes round.
     else shell((up, a) => {
