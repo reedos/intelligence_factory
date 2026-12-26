@@ -108,6 +108,37 @@ function printLabel(mesh, accel, side) {
   return tex;
 }
 
+// Parts of the pluggable module that borrow a shell metal in the asset, dressed as what they are (12/25/2026). Under the
+// studio's key light the shell's near-white edge metal burned out to a blank rectangle on the photonic chip and to pale
+// bars on the driver and the TIA. The names are plain so the metal library (metal-library.js, applied after this) leaves
+// the finish alone. The pluggable's own: the coherent, CPO and copper levels do not pass through here.
+//   [mesh name, material name, linear colour, finish]
+const MODULE_PARTS = [
+  // the modulators' cladded slabs: dark dielectric over silicon; the gold electrodes beside them carry the light
+  [/^MZM[ _]modulator[ _]bodies$/i, 'Modulator cladding', [.020, .034, .052], { metalness: .15, roughness: .5, envMapIntensity: .5 }],
+  // the driver's and TIA's eight lane stages: matte passivation, a step lighter than the die they stand on
+  [/^(DRIVER|TIA)[ _]channel[ _]cells$/i, 'Lane stage passivation', [.050, .062, .080], { metalness: .15, roughness: .6, envMapIntensity: .5 }],
+  // electrodes and bond pads on the chips: flat plated gold, too matte to mirror a lamp
+  [/^PART_PIC[ _]transmit[ _]electrodes$|^PART_PIC__05$|^(DRIVER|TIA)[ _]channel[ _]pads$/i, 'Chip pad plate', [.80, .56, .22], { metalness: .9, roughness: .5, envMapIntensity: .8 }],
+  // the base's machined edges: a rougher, darker edge than the shell's highlight metal, so the rail reads as one line
+  [/^01_BASE__02$/i, 'Base edge, tumbled', [.56, .55, .53], { metalness: .9, roughness: .72, envMapIntensity: .6 }],
+];
+/** Dress the pluggable module's borrowed parts. Run on a build-owned clone. Returns the number of meshes dressed. */
+export function dressModuleParts(model) {
+  const made = new Map(); let count = 0;
+  model.traverse(object => {
+    if (!object.isMesh || !object.material?.isMeshStandardMaterial) return;
+    const part = MODULE_PARTS.find(([mesh]) => mesh.test(object.name));
+    if (!part) return;
+    const [, name, color, finish] = part;
+    if (!made.has(name)) {
+      const m = object.material.clone(); m.name = name; m.color.setRGB(...color); Object.assign(m, finish); made.set(name, m);
+    }
+    object.material = made.get(name); count++;
+  });
+  return count;
+}
+
 /** Apply only to a build-owned clone, never the cached glTF source. */
 export function applyArtDirection({ scene, model, quality = {}, accel, side = "switch" }) {
   const seen = new Set();

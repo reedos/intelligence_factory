@@ -3,7 +3,7 @@
 // routes describe visible conductors; chip-internal paths are omitted; contact breakout uses representative PCB layers.
 import { gltfLoader } from './gltf-loader.js';
 import { THREE, flow, laneFlow, setup, label, FLOW, COL } from './side-kit.js';
-import { applyArtDirection } from './module-art-direction.js';
+import { applyArtDirection, dressModuleParts } from './module-art-direction.js';
 import { MODULE_VARIANTS, LRO_COLOR, inVariant, splitByZ, lroDieTop, lroIntro, lroPartCopy, dspMarkingTop } from './module-lro.js';
 import { moduleLabel, moduleTier, moduleName, normSide } from './lid-labels.js';
 import { keepEngine, useKit } from './module-engine.js';
@@ -120,6 +120,7 @@ export function build({ quality, state, model: scenario, side: sideOption }) {
   });
   const matched = typeof location !== 'undefined' && new URLSearchParams(location.search).get('finish') === 'matched';
   const { setLabelLpo, labelText, ...art } = matched ? {} : applyArtDirection({ scene, model, quality, accel, side });
+  if (!matched) dressModuleParts(model);
   const look = matched ? undefined : { ...art, grain: 0.008, vignette: 0.22 };
   let amount = 1, targetAmount = 1, startAmount = 1, assemblyTime = 0;
   const assemblyObjects = Object.entries(EXPLODED).map(([name, offset]) => [object(name), offset]);
