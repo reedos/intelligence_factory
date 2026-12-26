@@ -8,6 +8,11 @@ polylines: the borders' rivers are a corner every few km, and a transmission lin
 steps, so close in they drew as zigzags and stairs. SMOOTH says how far a line may move from its source and over what
 length its bends are rounded; the points then follow the curve closely round the campuses and loosely far from them.
 
+The transmission file lists circuits, not a network: two circuits on one set of towers are two lines, and a line that
+calls at a substation runs out to it and back over itself. Rounded one by one they split into slivers at every junction
+and drew a thorn at every call. network() draws each corridor once, ends every branch on the line it leaves, and carries
+the straightest way through each junction as one line. Survey corners of the state borders stay square (corners()).
+
   public/textures/across/lines.bin
     'IFL1', uint32 number of polylines, uint32 number of points
     per polyline: uint16 points, uint8 kind (0 power line, 1 border, 2 coast), uint8 strength (0-255)
@@ -33,6 +38,10 @@ SMOOTH = {0: (1.0, 3.5, 14.0, 3.0), 1: (0.5, 2.0, 5.0, 2.0), 2: (0.7, 1.5, 3.0, 
 TOL, REACH = {0: (0.06, 1.0), 1: (0.06, 0.8), 2: (0.3, 1.4)}, (220.0, 560.0)
 # src/model/sites.ts PLACES and DEFAULT_PLACE: where a camera comes close (the plants stand round the home campus)
 CAMPUSES = [(-99.75, 32.45), (-90.06, 35.05), (-84.46, 33.45), (-87.88, 42.71), (-91.75, 32.47), (-86.51, 41.7), (-82.76, 40.07), (-84.4, 39.3)]
+SHARED = 0.8                                      # km: two lines this close are on one corridor
+CROSS, STUB = 2.5, 2.5                            # km: a shorter meeting is a crossing; a shorter dead end is not drawn
+REACHES = 2.0                                     # km: an end this close to another line meets it
+THROUGH = 55                                      # degrees a line may turn and still pass through a junction as one line
 LAKE_KM2 = 700                                    # smaller lakes keep their picture and get no shore line
 
 
@@ -80,8 +89,34 @@ def resample(p, step):
     return np.stack([np.interp(t, s, p[:, 0]), np.interp(t, s, p[:, 1])], 1)
 
 
+def corners(p):
+    """the vertices where a surveyed straight border turns: a sharp turn off a straight run of 40 km or more"""
+    def straight(run, far):
+        """does the line leave run[0] within 0.6 km of a straight line for `far` km, or for all it has (5 km at least)"""
+        s = np.r_[0, np.cumsum(np.hypot(*np.diff(run, axis=0).T))]
+        n = min(int(np.searchsorted(s, far)), len(run) - 1); q = run[:n + 1] - run[0]; L = np.hypot(*q[-1])
+        return s[n] >= min(far, 40 if far >= 40 else 5) and L > 0 and np.abs(q[:, 0] * q[-1, 1] - q[:, 1] * q[-1, 0]).max() / L < 0.6
+    out = []
+    for i in range(1, len(p) - 1):
+        a, b = p[i] - p[i - 1], p[i + 1] - p[i]; m = np.hypot(*a) * np.hypot(*b)
+        if m and np.degrees(np.arccos(np.clip(a @ b / m, -1, 1))) > 40:
+            back, on = p[i::-1], p[i:]
+            if (straight(back, 40) and straight(on, 5)) or (straight(on, 40) and straight(back, 5)):
+                out.append(i)
+    return out
+
+
 def smooth(p, kind):
-    """drawn tight inside a tube round its source, as a string in a pipe, then its bends rounded; the ends stay"""
+    """drawn tight inside a tube round its source, as a string in a pipe, then its bends rounded; the ends stay, and a
+    border's survey corners"""
+    at = [0, *corners(p), len(p) - 1] if kind == 1 else []
+    if len(at) > 2:
+        runs = [smooth_run(p[a:b + 1], kind) for a, b in zip(at, at[1:])]
+        return np.concatenate([runs[0], *[r[1:] for r in runs[1:]]])
+    return smooth_run(p, kind)
+
+
+def smooth_run(p, kind):
     step, tube, tight, rounded = SMOOTH[kind]
     ring = np.hypot(*(p[0] - p[-1])) < 0.05 and len(p) > 8
     q = resample(p, step)
@@ -163,26 +198,148 @@ def joined(lines):
     return list(pieces.values())
 
 
+def split_returns(p):
+    """cut a line where it turns back over itself: at the substation it runs out to and returns from"""
+    n = len(p); r = 6                                                       # samples of 0.25 km
+    if n < 2 * r + 2:
+        return [p]
+    i = np.arange(1, n - 1); a, b = p[i] - p[np.maximum(i - r, 0)], p[np.minimum(i + r, n - 1)] - p[i]
+    c = (a * b).sum(1) / np.maximum(np.hypot(*a.T) * np.hypot(*b.T), 1e-9)
+    cut, k = [0], 0
+    while k < len(c):
+        if c[k] < -0.8:
+            e = k
+            while e + 1 < len(c) and c[e + 1] < -0.8: e += 1
+            cut.append(int(k + c[k:e + 1].argmin()) + 1); k = e
+        k += 1
+    cut.append(n - 1)
+    return [p[a:b + 1] for a, b in zip(cut, cut[1:]) if b - a > 1]
+
+
+def network(lines):
+    """the power lines as one network: each corridor once at its highest voltage, every branch ending on the line it leaves"""
+    length = lambda p: float(np.hypot(*np.diff(p, axis=0).T).sum())
+    cells = {}                                                               # what is drawn so far, every 0.25 km
+    def drawn(q):
+        cx, cz = int(q[0] // SHARED), int(q[1] // SHARED); best, hit = SHARED, None
+        for i in (cx - 1, cx, cx + 1):
+            for j in (cz - 1, cz, cz + 1):
+                for r in cells.get((i, j), ()):
+                    d = ((r[0] - q[0]) ** 2 + (r[1] - q[1]) ** 2) ** .5
+                    if d < best: best, hit = d, r
+        return hit
+    key = lambda q: tuple(np.round(np.asarray(q) / 0.05).astype(int))
+    stops = np.array([p[e] for *_, p in lines for e in (0, -1)])             # the substations and taps: every end in the source
+    edges, ends, sides = [], [], set()                                       # sides: where a branch ends on a line's side
+    todo = [(k, s, r) for k, s, p in lines for r in split_returns(resample(p, 0.25))]
+    for k, s, p in sorted(todo, key=lambda l: (-l[1], -length(l[2]))):
+        hit = [drawn(q) for q in p]; on = [h is not None for h in hit]
+        runs = []                                                            # [covered, first, last]
+        for i, c in enumerate(on):
+            if runs and runs[-1][0] == c: runs[-1][2] = i
+            else: runs.append([c, i, i])
+        # a crossing away from any substation is not a shared corridor, nor is a wobble off one line and back onto it a branch
+        for want in (True, False):
+            for m, run in enumerate(runs):
+                if run[0] != want or not 0 < m < len(runs) - 1 or (run[2] - run[1] + 1) * 0.25 >= CROSS + 2 * SHARED * want:
+                    continue
+                if (want and stops[np.abs(stops - p[(run[1] + run[2]) // 2]).max(1) < 1].size == 0) or not want and hit[run[1] - 1][2] == hit[run[2] + 1][2]: run[0] = not want
+            merged = []
+            for run in runs:
+                if merged and merged[-1][0] == run[0]: merged[-1][2] = run[2]
+                else: merged.append(run)
+            runs = merged
+        start = len(edges)
+        for c, a, b in runs:
+            if c:
+                continue
+            q = p[a:b + 1]
+            def meet(i):                                                     # the end of a drawn line if one is close, else its side
+                if hit[i] is None: return None
+                h = hit[i][:2]; e = min(ends, key=lambda e: (e[0] - h[0]) ** 2 + (e[1] - h[1]) ** 2, default=None)
+                if e is not None and (e[0] - h[0]) ** 2 + (e[1] - h[1]) ** 2 < 1.5: return e
+                sides.add(key(h)); return h
+            first, last = meet(a - 1) if a else None, meet(b + 1) if b < len(p) - 1 else None
+            if first is not None: q = np.r_[[first], q]
+            if last is not None: q = np.r_[q, [last]]
+            if length(q) < STUB and (first is None or last is None):
+                continue
+            edges.append((k, s, q)); ends += [tuple(q[0]), tuple(q[-1])]
+        for n, e in enumerate(edges[start:], start):
+            for q in resample(e[2], 0.25):
+                cells.setdefault((int(q[0] // SHARED), int(q[1] // SHARED)), []).append((*q, n))
+    # an end just short of another line, where the span between them was too short to keep, reaches it
+    for i, (k, s, p) in enumerate(edges):
+        for e in (0, -1):
+            q = p[e]; cx, cz = int(q[0] // SHARED), int(q[1] // SHARED); n = int(REACHES // SHARED) + 1
+            by = [(np.hypot(r[0] - q[0], r[1] - q[1]), r[:2]) for a in range(cx - n, cx + n + 1) for b in range(cz - n, cz + n + 1)
+                  for r in cells.get((a, b), ()) if r[2] != i]
+            d, r = min(by, default=(9, None))
+            if 0.05 < d < REACHES:
+                near_end = min(ends, key=lambda t: (t[0] - r[0]) ** 2 + (t[1] - r[1]) ** 2)
+                if np.hypot(near_end[0] - r[0], near_end[1] - r[1]) < 0.3: r = near_end
+                else: sides.add(key(r))
+                p = np.r_[[r], p] if e == 0 else np.r_[p, [r]]
+        edges[i] = (k, s, p)
+    # through each junction, the straightest pair of one voltage is one line
+    def away(p, e):
+        q = p if e == 0 else p[::-1]; s = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]
+        d = q[min(int(np.searchsorted(s, 6)), len(q) - 1)] - q[0]; return d / max(np.hypot(*d), 1e-9)
+    pieces = dict(enumerate(edges)); at = {}
+    for i, (k, s, p) in pieces.items():
+        for e in (0, -1): at.setdefault(key(p[e]), []).append((i, e))
+    owner = {i: i for i in pieces}
+    def root(i):
+        while owner[i] != i: i = owner[i]
+        return i
+    for node, who in at.items():
+        if node in sides:
+            continue
+        who = [(root(i), e) for i, e in who]
+        live = []
+        for i in {i for i, _ in who}:
+            for e in (0, -1):
+                if key(pieces[i][2][e]) == node: live.append((i, e))
+        options = []
+        for m, (i, e) in enumerate(live):
+            for j, f in live[m + 1:]:
+                if i != j and pieces[i][1] == pieces[j][1]:
+                    turn = 180 - np.degrees(np.arccos(np.clip(away(pieces[i][2], e) @ away(pieces[j][2], f), -1, 1)))
+                    if turn < (150 if len(live) == 2 else THROUGH): options.append((turn, i, e, j, f))
+        # the others end on it there, so that rounding cannot pull two lines through one substation apart
+        for _, i, e, j, f in sorted(options, key=lambda o: o[0])[:1]:
+            (k, s, p), (_, _, q) = pieces[i], pieces[j]
+            pieces[i] = (k, s, np.r_[p if e == -1 else p[::-1], (q if f == 0 else q[::-1])[1:]]); del pieces[j]; owner[j] = i
+    return list(pieces.values())
+
+
 def shaped(lines):
     """smoothed, and every line that ended on another's side still ends on it"""
     def nearest(q, p):
         d = np.diff(p, axis=0); L = np.maximum((d * d).sum(1), 1e-9)
         t = np.clip(((q - p[:-1]) * d).sum(1) / L, 0, 1); f = p[:-1] + t[:, None] * d
         e = np.hypot(*(f - q).T); i = int(e.argmin()); return e[i], f[i]
-    out = [smooth(p, k) for k, _, p in lines]
+    out = [smooth(p, k) for k, _, p in lines]; tied = set()
     boxes = np.array([[*p.min(0) - 1, *p.max(0) + 1] for *_, p in lines])
-    for i, (k, _, p) in enumerate(lines):
+    for i, (k, _, p) in list(enumerate(lines)) * 3:                          # a line moved to its trunk may itself carry a branch
         for e in (0, -1):
             q = p[e]
+            best = (0.7, None)
             for j in np.flatnonzero((boxes[:, 0] < q[0]) & (boxes[:, 1] < q[1]) & (boxes[:, 2] > q[0]) & (boxes[:, 3] > q[1])):
                 o = lines[j][2]
-                if j == i or lines[j][0] != k or min(np.hypot(*(o[0] - q)), np.hypot(*(o[-1] - q))) < 0.5 or nearest(q, o)[0] > 0.7:
+                if j == i or lines[j][0] != k or min(np.hypot(*(o[0] - q)), np.hypot(*(o[-1] - q))) < 0.5:
                     continue
+                d = nearest(q, o)[0]
+                if d < best[0]: best = (d, j)
+            if best[1] is not None:
+                j = best[1]; tied.add((i, e, j))
                 move = nearest(out[i][e], out[j])[1] - out[i][e]
-                w = np.clip(1 - np.arange(len(out[i])) * SMOOTH[k][0] / 12, 0, 1)
+                w = np.clip(1 - np.arange(len(out[i])) * SMOOTH[k][0] / min(12, 0.8 * SMOOTH[k][0] * (len(out[i]) - 1)), 0, 1)
                 out[i] = out[i] + (w if e == 0 else w[::-1])[:, None] * move
-                break
-    return [(k, s, simplify(x, tolerance(x, k))) for (k, s, _), x in zip(lines, out)]
+    out = [simplify(x, tolerance(x, k)) for (k, *_), x in zip(lines, out)]
+    for i, e, j in tied:                                                     # and on the line as it is drawn
+        out[i][e] = nearest(out[i][e], out[j])[1]
+    return [(k, s, x) for (k, s, _), x in zip(lines, out)]
 
 
 # power lines. Circuits that share one set of towers are listed once each: the second is dropped
@@ -227,7 +384,7 @@ for name, floor in (('ne_10m_land', 60), ('ne_10m_lakes', LAKE_KM2)):
             if a >= floor:
                 add(2, 255, ll)
 
-got = shaped(joined(got))
+got = shaped(network([g for g in got if g[0] == 0]) + joined([g for g in got if g[0]]))
 got.sort(key=lambda g: g[0])
 n = sum(len(p) for *_, p in got)
 buf = b'IFL1' + struct.pack('<II', len(got), n) + b''.join(struct.pack('<HBB', len(p), k, s) for k, s, p in got)

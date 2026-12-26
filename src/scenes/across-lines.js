@@ -33,7 +33,7 @@ export function parseLines(buffer) {
 // a file that fails to load leaves the map without its lines
 export function preloadAcrossLines() {
   return ready ||= typeof document === 'undefined' ? Promise.resolve(false)
-    : fetch(`${import.meta.env?.BASE_URL || '/'}textures/across/lines.bin?v=2`)
+    : fetch(`${import.meta.env?.BASE_URL || '/'}textures/across/lines.bin?v=3`)
       .then(r => r.ok ? r.arrayBuffer() : null).then(b => { data = b && parseLines(b); return !!data; }).catch(() => false);
 }
 
