@@ -150,6 +150,7 @@ void main() {
   gl_FragColor = vec4(vColor * k, 1.0);
 }`;
 };
+/** @param {any} built @param {any[]} runs @param {{ drop?: (y: number, v: THREE.Vector3) => number, through?: any, width?: number, least?: number, order?: number }} [opts] */
 export function lineThrough(built, runs, { drop = () => 0, through, width = .1, least = 3, order = 0 } = {}) {
   const at = [], before = [], after = [], color = [], place = [], total = [], index = [], open = [], STEP = .15;
   for (const run of runs) {

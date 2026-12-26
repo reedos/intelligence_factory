@@ -179,6 +179,7 @@ const isInward = (from, to) => isSide(to) ? true : isSide(from) ? false : to > f
 // per scene defaults: bloom, ambient occlusion radius (world units, 0 = off), exposure. A scene can override any of
 // these, and pick its lighting environment and depth of field, by returning `look` from build():
 //   look: { bloom, bloomRadius, threshold, ao, exposure, env: 'room' | 'studio' | 'bench' | 'wafer' | 'tent' | 'indoor' | 'sky' | 'night', envIntensity, dof: true }
+//   `shells: { materials, env, intensity }` gives the named materials an environment of their own.
 // `bloomCap` (stage only) caps whatever bloom the level's own look asks for.
 // `lift` here (stage only) multiplies a level's own lights and environment after its art direction has set them.
 const LOOK = [
@@ -390,6 +391,21 @@ function envScene(kind) {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     s.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
     const sun = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc890').multiplyScalar(18) })); sun.position.set(-42, 8, 20); s.add(sun);
+  } else if (kind === 'plated') {     // a light tent for bright plated housings alone (look.shells): the coherent module and the copper plugs, 12/25/2026
+    // Bright metal reads as metal only where it mirrors both light and dark. A dark tent with soft-edged strips of light
+    // round it, leaning a little, and two low bands and two high ones: whichever way a face looks, some of its picture is
+    // lit and some is not. link-shell.js hangs the tent close by, so that picture slides along a face instead of standing still.
+    const geo = new THREE.SphereGeometry(10, 128, 80), col = [], p = geo.attributes.position, at = (v, c, w) => Math.exp(-(((v - c) / w) ** 2));
+    for (let i = 0; i < p.count; i++) {
+      const el = THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(p.getY(i) / 10, -1, 1))), az = Math.atan2(p.getX(i), p.getZ(i));
+      const strip = THREE.MathUtils.smoothstep(.5 + .5 * Math.cos(az * 5 + .7 + el * .012), .3, .95);
+      const low = .05 + (.16 + .5 * strip) * at(el, -4, 8) + (.1 + .62 * strip) * at(el, -36, 12);
+      const high = .06 + (.1 + .5 * strip) * at(el, 24, 10) + (.06 + .6 * strip) * at(el, 52, 15) + .42 * at(el, 84, 8);
+      const k = THREE.MathUtils.lerp(low, high, THREE.MathUtils.smoothstep(el, 0, 12));
+      col.push(k * .97, k * .995, k * 1.03);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    s.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
   } else if (kind === 'night') {
     box(40, 20, 40, '#0a1020', 1, 0, 5, 0);
     panel(40, 6, '#243048', 1.4, 0, 1, -19.5, 0, 0);
@@ -458,6 +474,8 @@ function getScene(i) {
     const L = lookOf(i);
     b.scene.environment = envFor(L.env); b.scene.environmentIntensity = L.envIntensity; b.model = store.M;
     b.dressReflections?.(envFor);                      // a level may give some of its materials other surroundings to mirror
+    // parts that mirror a room of their own (link-shell.js), so the boards and chips beside them keep the level's
+    if (L.shells) for (const m of L.shells.materials) { m.envMap = envFor(L.shells.env); m.envMapIntensity = L.shells.intensity * (m.userData.shellEnv ?? 1); m.needsUpdate = true; }
     if (i >= 3 && b.scene.background?.isColor) {
       b.scene.background = backdrop();
       b.scene.fog?.color.set(0x11161f);   // the rack's floor fades into the backdrop at the horizon, not to a darker band

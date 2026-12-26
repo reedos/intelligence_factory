@@ -82,6 +82,7 @@ export function applyMetalLibrary(scene, { rough: added = SITE_ROUGH, families, 
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       if (!m || seen.has(m) || !m.isMeshStandardMaterial) continue;
       seen.add(m);
+      if (m.userData.ownFinish) continue;          // a level that sets its own finish for a part (link-shell.js)
       if (m.transparent || m.opacity < 1 || m.emissiveMap || (m.emissiveIntensity > 0 && m.emissive?.getHex() > 0)) continue;
       const family = metalFamily(m);
       if (!family) continue;

@@ -256,6 +256,9 @@ export function build({ quality, state, authoredHardware = false }) {
       : [[x, yT, -0.02], [x, yT, z - Math.sign(z) * 0.36], [x, Y.top + into, z - Math.sign(z) * 0.3]];
     flows.push(flow([...chan, ...end], 'core', { ...FLOW.power, audit: railIn }));
   }
+  // The main run of all of the above as one line for the closed module (closed-flows.js lineThrough): from the card edge
+  // down the centre channel, dying away before the laser's branch steps aside. A null role is no light.
+  const powerRuns = [{ points: [[MX0 - .55, yT, 0], [LX[1] - .15, yT, 0], [LX[1] + .15, yT, 0], [TAPX - 1.6, yT, -0.02], [TAPX - .35, yT, -0.02]], role: ['v33', 'v33', 'core', 'core', null] }];
   // Heat streams follow the site's one log rule (src/heat.js) on each part's assumed watts (PART_W.coherent):
   // the DSP, the laser, the driver and the TIA. The modulator's and photodiodes' bias, well under half a watt, draws none.
   const P = PART_W.coherent;
@@ -269,7 +272,10 @@ export function build({ quality, state, authoredHardware = false }) {
   [flows, dataFlows, heatFlows].forEach(a => a.forEach(f => scene.add(f.group)));
   // The power layer's glow (src/power-glow.js): each powered part's footprint on the board, on the same watts. The
   // modulator's and photodiodes' bias are declared too and fall under the rule's threshold, so they draw none.
-  const onBoard = Y.top + 0.004;
+  // Seen from a few centimetres the halo is a tint on the board, not a light over it (close-up review 12/25/2026, L8.3):
+  // about half as bright and half as wide as the rule draws it by default, nothing inside the part's own outline, and it
+  // stops at the board's edge. Every part has the same share, so the order by watts holds.
+  const onBoard = Y.top + 0.004, half = (MW - 0.24) / 2;
   const powerDraw = [
     { id: 'cdsp', watts: P.dsp, at: [DSPX, onBoard, 0], size: [2 * DH, 2 * DH] },
     { id: 'itla', watts: P.itla, at: [ITX, onBoard, 0], size: [ITL, ITW] },
@@ -278,7 +284,7 @@ export function build({ quality, state, authoredHardware = false }) {
     { id: 'cdm', watts: P.modulator, at: [CX_, onBoard, cdmZ], size: [CL + 0.08, 0.72] },
     { id: 'icr', watts: P.receiverOptics, at: [RX_, onBoard, icrZ], size: [RL + 0.08, 0.72] },
     { id: 'dcdc', watts: P.dcdc, at: [(INDX[0] + INDX[1]) / 2, onBoard, 0], size: [INDX[1] - INDX[0] + IND, 0.44 + IND] },
-  ];
+  ].map(e => ({ ...e, margin: 0.2 * Math.sqrt(e.size[0] * e.size[1]), gain: 0.45, fill: 0.02, clip: [MX0 + 0.05, -half, MX1 - 0.85, half] }));
 
   label(scene, 'Coherent pluggable · 800ZR, OSFP', [0, -0.35, 2.6], '#e8ecf2', 0.34);
   label(scene, 'Footprint to scale · layers pulled apart · the rest representative', [0, -0.75, 2.6], note, 0.18);
@@ -328,7 +334,7 @@ export function build({ quality, state, authoredHardware = false }) {
   for (const [id, [offset, size, shift = [0, 0, 0]]] of Object.entries(detail))
     hs[id].view = componentView(hs[id].pos.map((v, i) => v + shift[i]), offset, size);
   return {
-    scene, flows, dataFlows, heatFlows, powerDraw,
+    scene, flows, dataFlows, heatFlows, powerDraw, powerRuns,
     camera: { pos: [1.2, 10.5, 14.5], target: [0, 1.3, 0], near: 0.05, far: 300, min: 1.2, max: 40, portrait: { pos: [0.6, 12.5, 16.5], target: [0, 0.9, 0.4] } },
     hotspots: { cdsp: hs.cdsp, itla: hs.itla, driver: hs.driver, cdm: hs.cdm, icr: hs.icr, tia: hs.tia },
     dataHotspots: { cdsp: hs.cdsp, driver: hs.driver, cdm: hs.cdm, itla: hs.itla, icr: hs.icr, tia: hs.tia, lc: hs.lc, pluggable: hs.pluggable },
