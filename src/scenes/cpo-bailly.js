@@ -17,6 +17,7 @@ import { THREE, MAT, flow, laneFlow, die, strand, trace, label, FLOW, COL, note,
 import { CPO_MZM, CPO_EIC, CPO_DIE, BAILLY, BAILLY_STACK, PLS, PLS_Z, LC, lcPorts, CABLE_R, CABLE_BEND, BAILLY_BUILDUP, baillyLayout, baillyFiberRoutes, baillyAsicTap, eicBox, frameToLocal, cpoBlocks, engineTraceLandings, landingWorld, tileEntry, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
 import { eicMzmTex, mzmCpoPicTex } from './cpo-variants.js';
 import { roundCorners, alongCable, CPO_AUDIT as AU } from './side-cpo-routes.js';
+import { fadeNear } from './cpo-ring-detail.js';
 import { tagHeat, PART_W } from '../heat.js';
 
 export const BAILLY_DETAIL = BAILLY.detail;
@@ -139,6 +140,7 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
     new THREE.Vector3(EQ.x, y1 + 0.8, EQ.z), new THREE.Vector3(EQ.x, y1, EQ.z),
   ]), new THREE.LineDashedMaterial({ color: 0x8a96a8, dashSize: 0.18, gapSize: 0.14, transparent: true, opacity: 0.8 }));
   leader.computeLineDistances(); group.add(leader);
+  for (const o of [mark, leader]) fadeNear(o, new THREE.Vector3(EQ.x, MY, EQ.z), 7, 9.5);   // as the NVIDIA-style package's (side-cpo.js)
 
   // ---- flows ----
   // Electrical data rides the wide bus's own lanes (one real animated stream per drawn lane, matching the 16

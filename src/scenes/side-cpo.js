@@ -109,17 +109,9 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // (engineEntryRadius), then running straight into the die to its cell. asicEdge (asicTap) is kept only for the
   // SerDes pin below; the data flow now rides engineBusPoint's own per-lane points directly.
   const asicEdge = asicTap;
+  // Since 12/25/2026 they run on a raised land the chip's substrate and the interposers sit on (cpo-ring-detail.js).
   const ringLandings = engineTraceLandings('ring');
-  engines.forEach(e => {
-    const { desired, scale } = engineBusWidth('ring', engines, e);
-    const pitch = ringLandings.length > 1 ? (2 * desired) / (ringLandings.length - 1) : desired;
-    const w = Math.min(0.022, pitch * 0.4);
-    for (const [px, py] of ringLandings) {
-      const [asic, entry, land] = engineBusPoint('ring', e, e.r, px, py, scale, engineEntryRadius('ring', e));
-      trace(R.B, asic, entry, Y.subTop + 0.001, w);
-      trace(R.B, entry, land, Y.subTop + 0.001, w);
-    }
-  });
+  if (!authoredHardware) { const { land, lanes } = ringLand({ copper: MAT.copper, shadows: !!quality.shadows }); R.group.add(land, lanes); }
   // light: each engine's 8 transmit and 8 receive fibers to its own connector at the package edge, and from there
   // one fiber cable to the engine's two MPO ports on the front panel (side-geometry.js ringPorts)
   const edgeConn = engines.map(e => edgeConnOf(e, SUB));
@@ -224,7 +216,10 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     new THREE.Vector3(EQ.x, eqTop + 0.8, EQ.z), new THREE.Vector3(EQ.x, eqTop, EQ.z),
   ]), new THREE.LineDashedMaterial({ color: 0x8a96a8, dashSize: 0.18, gapSize: 0.14, transparent: true, opacity: 0.8 }));
   leader.computeLineDistances(); R.group.add(leader);
-  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), new THREE.MeshBasicMaterial({ color: 0x8a96a8 })); dot.position.set(EQ.x, eqTop, EQ.z); R.group.add(dot);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), new THREE.MeshBasicMaterial({ color: 0x8a96a8, transparent: true })); dot.position.set(EQ.x, eqTop, EQ.z); R.group.add(dot);
+  // The callout belongs to the wider views. As the camera nears the engine it points at, it fades out: in the engine's
+  // own view the brackets crossed the chip and the dot covered its corner (12/25/2026).
+  for (const o of [eqMark, leader, dot]) fadeNear(o, dot.position);
 
   // ---- NVIDIA-style flows ----
   // Electrical data rides the wide bus's own lanes (one real animated stream per drawn lane — all 16, the
@@ -425,7 +420,7 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     get dataHotspots() { return pins[kind].data; },
     get heatHotspots() { return pins[kind].heat; },
     update(t) {
-      eqMark.material.opacity = 0.62 + 0.3 * Math.sin(t * 1.6); bailly.mark.material.opacity = eqMark.material.opacity;
+      eqMark.userData.full = bailly.mark.userData.full = 0.62 + 0.3 * Math.sin(t * 1.6);
       if (asicTop) asicTop.emissiveIntensity = state.mode === 'heat' ? 0.5 + 0.08 * Math.sin(t * 2) : 0;
     },
   };
