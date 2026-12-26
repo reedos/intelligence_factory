@@ -121,7 +121,7 @@ const MODULE_PARTS = [
   // electrodes and bond pads on the chips: flat plated gold, too matte to mirror a lamp
   [/^PART_PIC[ _]transmit[ _]electrodes$|^PART_PIC__05$|^(DRIVER|TIA)[ _]channel[ _]pads$/i, 'Chip pad plate', [.80, .56, .22], { metalness: .9, roughness: .5, envMapIntensity: .8 }],
   // the base's machined edges: a rougher, darker edge than the shell's highlight metal, so the rail reads as one line
-  [/^01_BASE__02$/i, 'Base edge, tumbled', [.56, .55, .53], { metalness: .9, roughness: .72, envMapIntensity: .6 }],
+  [/^01_BASE__02$/i, 'Base edge, tumbled', [.55, .55, .545], { metalness: .9, roughness: .72, envMapIntensity: .6 }],
 ];
 /** Dress the pluggable module's borrowed parts. Run on a build-owned clone. Returns the number of meshes dressed. */
 export function dressModuleParts(model) {

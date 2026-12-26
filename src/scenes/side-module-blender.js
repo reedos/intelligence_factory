@@ -317,33 +317,74 @@ export function build({ quality, state, model: scenario, side: sideOption }) {
   // module's length that break up roughness and, faintly, color, faded out before they can alias - like the PCB weave.
   // Two octaves, 0.12 and 0.04 mm across (12/25/2026; one of 0.6 mm until then, which close up read as wood grain).
   // Each fades as its streaks grow wider than a few pixels, so the metal is smooth, not smeared, in the part views.
-  const brushed = (shader, vertexHook) => {
+  const worldPosition = shader => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vIfxWorld;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvIfxWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vIfxWorld;');
+  };
+  const brushed = shader => {
     if (!grain) return;
-    if (!shader.vertexShader.includes('vIfxWorld')) shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vIfxWorld;')
-      .replace(vertexHook, `${vertexHook}\nvIfxWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
-    if (!shader.fragmentShader.includes('varying vec3 vIfxWorld')) shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vIfxWorld;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
 float ifxHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float ifxStreak(vec3 w, float len, float wide) {
+float ifxStreak(vec3 w, float len, float wide, float lo, float hi) {
   vec2 p = vec2(w.x / len, (w.y + w.z) / wide);
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   float n = mix(mix(ifxHash(i), ifxHash(i + vec2(1.0, 0.0)), f.x), mix(ifxHash(i + vec2(0.0, 1.0)), ifxHash(i + vec2(1.0, 1.0)), f.x), f.y);
-  float px = fwidth(p.y), fade = (1.0 - smoothstep(0.45, 0.9, px)) * smoothstep(0.1, 0.4, px);
+  float px = fwidth(p.y), fade = (1.0 - smoothstep(0.45, 0.9, px)) * smoothstep(lo, hi, px);
   return (n - 0.5) * fade;
 }
-float ifxBrush(vec3 w) { return 0.6 * ifxStreak(w, 0.7, 0.012) + ifxStreak(w + 3.7, 0.35, 0.004); }`)
+float ifxBrush(vec3 w) { return 0.6 * ifxStreak(w, 0.7, 0.012, 0.1, 0.4) + ifxStreak(w + 3.7, 0.35, 0.004, 0.1, 0.4); }
+float ifxFar(vec3 w) { return ifxStreak(w + 1.3, 2.2, 0.034, 0.12, 0.3) + 0.55 * ifxStreak(w + 7.1, 4.0, 0.085, 0.055, 0.14); }`)
       .replace('#include <map_fragment>', '#include <map_fragment>\nfloat ifxB = ifxBrush(vIfxWorld);\ndiffuseColor.rgb *= 1.0 + ifxB * 0.035;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + ifxB * 0.1, 0.05, 1.0);');
   };
+  // Both halves are one casting finish: a neutral satin nickel, set here for the two of them. The metal library
+  // (metal-library.js) passes over the cover, whose material carries the heat cue, so it gave the base alone its warm
+  // nickel, and the tray read as a brown part under a gray one (12/25/2026). The plain name keeps it off both.
+  const plate = m => { if (matched) return m; m.name = 'Module shell, brushed plating'; m.color.setRGB(.60, .60, .59); m.metalness = 1; m.roughness = .46; m.envMapIntensity = 1; return m; };
+  // From the opening view a side wall is one flat face mirroring one patch of the studio's floor: an even tone, like
+  // paint. Brushed metal spreads what it mirrors across the brushing, so upright light and dark bands stand in it and
+  // slide along it as the camera moves. The bands are the studio's softbox and the dark beside it, taken from the
+  // mirrored ray, with the brushing's own streaks breaking their edges; no finer than a few pixels, so nothing crawls.
+  const sheen = (shader, share = '1.0') => { if (!matched) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  {
+    vec3 ifxN = inverseTransformDirection(normal, viewMatrix), ifxR = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix);
+    float ifxWall = max(smoothstep(0.6, 0.9, abs(ifxN.z)), smoothstep(0.9, 0.98, abs(ifxN.x))), ifxS = ${grain ? 'ifxFar(vIfxWorld)' : '0.0'};
+    float ifxU = (abs(ifxN.z) > abs(ifxN.x) ? ifxR.x * 5.2 + vIfxWorld.x * 0.12 : ifxR.z * 5.2) + ifxS * 0.3;
+    float ifxBand = 0.5 + 0.32 * sin(1.7 * ifxU + 1.0) + 0.18 * sin(2.9 * ifxU + 2.4); ifxBand *= ifxBand;
+    reflectedLight.indirectSpecular *= 1.0 + ifxS * mix(0.1, 0.25, ifxWall); reflectedLight.directSpecular *= 1.0 + ifxS * 0.2;
+    reflectedLight.indirectSpecular += ifxWall * (0.07 + 0.42 * ifxBand) * (1.0 + ifxS * 0.35) * vec3(0.96, 0.99, 1.05) * ${share} * diffuseColor.rgb;
+  }`); };
   // The shell's rounded edges face the key light along their whole length: a line under a pixel wide and brighter than
   // the bloom's threshold, so each step of that line on the screen flared as a bead, a string of lights along the base
   // rail (12/25/2026). The shell's own light stops short of the threshold.
   const calm = shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
     'outgoingLight *= min(1.0, 1.1 / max(max(outgoingLight.r, outgoingLight.g), max(outgoingLight.b, 1e-4)));\n#include <opaque_fragment>'); };
+  // The scoop between the fins and the label is a curve drawn in flat facets, and bright metal shows each as a stripe:
+  // neighbouring facets under 20 degrees apart there share their normal. The fins' noses, at the other end, stay crisp.
+  const smoothScoop = node => {
+    const g = node.geometry, p = g.attributes.position, n = g.attributes.normal, at = new Map(), v = new THREE.Vector3(), out = new Float32Array(n.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(node.matrixWorld);
+      const key = v.x > 0 ? [v.x, v.y, v.z].map(c => Math.round(c * 500)).join() : `own ${i}`;
+      if (!at.has(key)) at.set(key, []);
+      at.get(key).push(i);
+    }
+    for (const group of at.values()) {
+      const own = group.map(i => new THREE.Vector3().fromBufferAttribute(n, i).normalize());
+      group.forEach((i, k) => {
+        v.set(0, 0, 0); const seen = [];
+        for (const o of own) if (o.dot(own[k]) > .94 && !seen.some(s => s.dot(o) > .9999)) { seen.push(o); v.add(o); }
+        v.normalize().toArray(out, i * 3);
+      });
+    }
+    g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+  };
   cover.traverse(node => {
     if (!node.isMesh || !/Satin nickel aluminium/i.test(node.material?.name || '')) return;
+    smoothScoop(node);
     if (!shellMaterials.has(node.material)) {
-      const m = node.material.clone();
+      const m = plate(node.material.clone());
       m.emissive.set(0xff6a1a); m.emissiveIntensity = 1;
       m.onBeforeCompile = shader => {
         Object.assign(shader.uniforms, { ifxShellHeat: shellHeat, ifxCoverBase: coverBase,
@@ -356,7 +397,7 @@ float ifxBrush(vec3 w) { return 0.6 * ifxStreak(w, 0.7, 0.012) + ifxStreak(w + 3
           float ifxDx = (vIfxWorld.x - ifxHeatX) / 2.6;
           float ifxRise = clamp((vIfxWorld.y - ifxCoverBase) / 0.7, 0.0, 1.0);
           totalEmissiveRadiance *= ifxShellHeat * (0.18 + 0.82 * exp(-ifxDx * ifxDx)) * (1.0 - 0.6 * ifxRise);`);
-        brushed(shader, '#include <project_vertex>'); calm(shader);
+        brushed(shader); sheen(shader, '(1.0 - 2.2 * ifxShellHeat)'); calm(shader);   // warm, the cover's own glow leads
       };
       m.customProgramCacheKey = () => grain ? 'ifx-module-shell-heat-brushed' : 'ifx-module-shell-heat';
       shellMaterials.set(node.material, m);
@@ -368,9 +409,9 @@ float ifxBrush(vec3 w) { return 0.6 * ifxStreak(w, 0.7, 0.012) + ifxStreak(w + 3
   model.traverse(node => {
     if (!node.isMesh || covered.has(node.material) || !/Satin nickel aluminium|Base edge, tumbled/i.test(node.material?.name || '')) return;
     if (!grained.has(node.material)) {
-      const m = node.material.clone();
-      m.onBeforeCompile = shader => { brushed(shader, '#include <project_vertex>'); calm(shader); };
-      m.customProgramCacheKey = () => grain ? 'ifx-module-shell-brushed' : 'ifx-module-shell-plain';
+      const edge = /tumbled/i.test(node.material.name), m = edge ? node.material.clone() : plate(node.material.clone());
+      m.onBeforeCompile = shader => { worldPosition(shader); brushed(shader); if (!edge) sheen(shader); calm(shader); };
+      m.customProgramCacheKey = () => grain ? `ifx-module-shell-brushed-${edge}` : `ifx-module-shell-plain-${edge}`;
       grained.set(node.material, m);
     }
     node.material = grained.get(node.material);
