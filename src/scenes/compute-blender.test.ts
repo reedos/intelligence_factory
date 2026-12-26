@@ -364,9 +364,18 @@ describe('generation-specific compute hardware',()=>{
   expect(b.heatFlows.filter((f:any)=>f.cls==='air')).toHaveLength(0);
   const hardware=b.scene.getObjectByName('Blender complete tray hardware');hardware.updateMatrixWorld(true);
   const ray=new THREE.Raycaster();
-  // the coolant's dashes ride on the pipe's skin (close-up review 12/25/2026, L4.10; they stood .135 over its axis): clear of
-  // the metal by at least half their own size
-  for(const f of b.heatFlows.filter((f:any)=>['cool','warm'].includes(f.cls)))for(let u=.05;u<.96;u+=.10){const p=f.path.getPoint(u);ray.set(p,new THREE.Vector3(0,-1,0));const hit=ray.intersectObject(hardware,true)[0];expect(hit?.distance??99).toBeGreaterThan(f.size*.5);}
+  // the coolant runs down the middle of its pipe and is drawn on the pipe's skin (close-up review 12/25/2026, L4.10, round 2:
+  // over bare board its line was a pipe's width off the branch). Metal lies just over every point of it, and over most of the
+  // way that metal is the pipe, within the depth the line is lifted by; the rest is the fittings it passes through.
+  for(const f of b.heatFlows.filter((f:any)=>['cool','warm'].includes(f.cls))){let on=0,n=0;
+   for(let u=.05;u<.96;u+=.05){const p=f.path.getPoint(u);ray.set(new THREE.Vector3(p.x,p.y+.12,p.z),new THREE.Vector3(0,-1,0));const over=.12-(ray.intersectObject(hardware,true)[0]?.distance??99);
+    expect(over).toBeGreaterThan(.02);n++;if(over<=f.skin)on++;}
+   expect(f.skin).toBeGreaterThan(.028);expect(on/n).toBeGreaterThan(.4);}
+  // the chip on each Vera package is dark silicon, and nothing round is left at a rail's end when the loop lifts (tools/patch-rubin-closeup.mjs)
+  expect(meshes(b.scene).filter(o=>o.material.name==='Vera die silicon')).toHaveLength(1);
+  for(const x of [-2.02,2.02]){const box=new THREE.Box3(new THREE.Vector3(x-.05,.5,-4.52),new THREE.Vector3(x+.05,.6,-4.40)),v=new THREE.Vector3();let left=0;
+   for(const o of meshes(hardware).filter(o=>/^Blender_hardware/.test(o.name))){const q=o.geometry.attributes.position;for(let i=0;i<q.count;i++)if(box.containsPoint(v.fromBufferAttribute(q,i).applyMatrix4(o.matrixWorld)))left++;}
+   expect(left).toBe(0);}
  }, 60000);
  it('H100 optical-module and NIC cameras clear the physical enclosure walls',()=>{
   const b=wrappers[1].build(options('h100')),hardware=b.scene.getObjectByName('Blender complete tray hardware');hardware.updateMatrixWorld(true);

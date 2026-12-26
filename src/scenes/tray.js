@@ -799,7 +799,7 @@ export function dgxNvlRoute(i) {   // GPU i in the order the server level lists 
 // ---------- NVL72 compute tray (GB200, GB300): two superchip boards, liquid-cooled ----------
 // Layout: nvl-tray-layout.js (NVIDIA's DGX GB top and front views, Lenovo LP2357), shared with the board atlas, the rack and Blender.
 import { NVL_TRAY, NVL_ZF, NVL_ZB, NVL_FLOOR_Y, NVL_PLATE_LIFT, NVL_BOARD_X, NVL_BOARD, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_COLD_PLATES, NVL_FANS, NVL_FAN_ROTORS, NVL_MANIFOLD, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_REAR, NVL_MEZZ, DENSILINK, MCIO, NVL_SIDE_CHANNEL, NVL_PORT_DZ, nvlHose, nvlWallTube } from './nvl-tray-layout.js';
-import { nvlCoolingParts } from './nvl-cooling-parts.js';
+import { nvlCoolingParts, PLUMB } from './nvl-cooling-parts.js';
 export { NVL_TRAY, NVL_BOARD_X, NVL_BOARD, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_COLD_PLATES, NVL_FANS, NVL_FAN_ROTORS, NVL_MANIFOLD, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_REAR, NVL_MEZZ, DENSILINK, MCIO, nvlHose, nvlWallTube, nvlFrontForBlender } from './nvl-tray-layout.js';
 
 function buildNVL({ quality, model }) {
@@ -986,6 +986,7 @@ function buildNVL({ quality, model }) {
     const beads = [flow(sup, 'cool', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false }), flow(ret, 'warm', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false })];
     const carriers = [tagHeat(flow(sup, 'cool', { count: 20, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), `water-${bx}`, boardW, 'carrier'),
       tagHeat(flow(ret, 'warm', { count: 20, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), `water-${bx}`, boardW, 'carrier')];
+    for (const f of [...beads, ...carriers]) f.skin = PLUMB.hose * 1.5;   // drawn on the hose they run in (kit.js filmLift), out of sight in its fittings
     flows.push(...beads); heatFlows.push(...carriers); coolingFlows.push(...beads, ...carriers);
   }
   const trayWaterW = 4 * gpuW + 2 * cpuW + 4 * nicEach;

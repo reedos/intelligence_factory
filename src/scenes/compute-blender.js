@@ -94,7 +94,7 @@ function ownedClone(source) {
 // backgrind texture - wide concentric arcs left by the grinding wheel - breaks the key light across it (roughness
 // about 0.12 to 0.25). Dies carry no usable UVs in the tray file, so the arcs are projected by position, top-down,
 // over each die's own footprint. Emissive (the data/heat cues) and the animated-surface key are left untouched.
-const DIE = /^GPU die silicon backside/;
+const DIE = /^(GPU die silicon backside|Vera die silicon)/;
 function backgrind() {
   return canvasTex(512, 512, (g, w, h) => {
     g.fillStyle = 'rgb(46,46,46)'; g.fillRect(0, 0, w, h);

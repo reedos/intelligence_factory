@@ -59,7 +59,7 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
   S.box(w,.055,d,MAT.pcbBlack,x,.14,z);
   const mesh=new THREE.Mesh(new THREE.BoxGeometry(w*.85,.025,d*.80),[MAT.silicon,MAT.silicon,label?labelMat(label):interposer?MAT.silicon:top,MAT.silicon,MAT.silicon,MAT.silicon]);
   mesh.name=name;mesh.position.set(x,.185,z);scene.add(mesh);
-  if(lid)S.box(w*.46,.014,d*.44,MAT.nickel,x+w*.12,.205,z-d*.1);    // small stiffener lid; the label corner stays visible
+  if(lid)S.box(w*.46,.014,d*.44,label==='VERA'?MAT.hbm:MAT.nickel,x+w*.12,.205,z-d*.1);    // the chip: dark silicon on Vera, a small lid on the rest; the label corner stays visible
  };
  // Representative VRM row: inductors with bright caps and power stages beside them.
  // skip: inductor slots left open as routing channels (tray-pcb.js rubinLayout), so no bus runs under a regulator
@@ -141,7 +141,7 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  const cm=(m,name)=>{if(!coolMats.has(m))coolMats.set(m,Object.assign(m.clone(),{name:`Cooling layer: ${name}`}));return coolMats.get(m);};
  const copper=cm(MAT.copper,'plate copper'),seal=cm(finish.recess,'plate seal'),nickel=cm(MAT.nickel,'nickel'),dark=cm(MAT.darkSteel,'dark steel'),
   spring=cm(MAT.galv,'screw spring'),drive=cm(MAT.black,'screw drive');
- const riding=f=>{coolingFlows.push(f);return f;};
+ const riding=(f,r)=>{f.skin=r*1.5;coolingFlows.push(f);return f;};
  const cooled=RUBIN_COLD_PLATES.map(p=>[p.x,p.z,p.w,p.d]);
  // Heat per plate: GPU and CPU from the accelerator table; the tray's share of the rack's NIC/DPU power split
  // over four SuperNICs per NIC board and one DPU, counted as two NICs (an assumption: heat-visual-scale).
@@ -163,14 +163,15 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
   // heat out of the package top into the plate
   heatFlows.push(tagHeat(flow([[x,.22,z],[x,y+.047,z]],'hot',{count:4,speed:.4,size:.028,trail:false}),...plateW[ci]));
  }
- const railY=+(.662-RUBIN_SEAT.rail).toFixed(4),ride=.062+.022,over=.028+.034;   // the schematic motion's height above a rail's and a branch's axis: on the skin of the pipe, and just over the branch's fittings
+ const railY=+(.662-RUBIN_SEAT.rail).toFixed(4),PIPE={rail:.062,branch:.028};   // radii. The schematic motion runs down the middle of its pipe and is drawn on the pipe's skin (kit.js filmLift), so it lies on the pipe from every side
  for(const [side,x] of [[-1,RUBIN_REAR.manifoldX[0]],[1,RUBIN_REAR.manifoldX[1]]]){
   CS.cylZ(.062,8.55,nickel,x,railY,-.05,24);
-  const path=[[x,railY+ride,-4.55],[x,railY+ride,4.20]];if(side===1)path.reverse();
-  flows.push(riding(flow(path,side===-1?'cool':'warm',{count:20,speed:.8,size:.022,k:1.5,trail:false})));
-  heatFlows.push(riding(tagHeat(flow(path,side===-1?'cool':'warm',{count:26,speed:.8,size:.040,trailR:.015}),'manifold',plateW.reduce((a,p)=>a+p[1],0),'carrier')));
-  // the rear blind-mate coupling the rack's manifold nozzle meets: fixed to the tray, it stays when the loop lifts
-  S.cylZ(.075,.1,MAT.nickel,x,railY,-4.34,24);S.cylZ(.05,.14,MAT.darkSteel,x,railY,-4.45,16);
+  const path=[[x,railY,-4.32],[x,railY,4.21]];if(side===1)path.reverse();
+  flows.push(riding(flow(path,side===-1?'cool':'warm',{count:20,speed:.8,size:.022,k:1.5,trail:false}),PIPE.rail));
+  heatFlows.push(riding(tagHeat(flow(path,side===-1?'cool':'warm',{count:26,speed:.8,size:.040,trailR:.015}),'manifold',plateW.reduce((a,p)=>a+p[1],0),'carrier'),PIPE.rail));
+  // the rear blind-mate coupling the rack's manifold nozzle meets: the rail's own end, so it lifts with the loop (it stayed
+  // behind, a round end in mid-air over the wall, until 12/25/2026)
+  CS.cylZ(.075,.1,nickel,x,railY,-4.34,24);CS.cylZ(.05,.14,dark,x,railY,-4.45,16);
  }
  // No flexible internal hoses. Flush rigid branches are grouped under the
  // plates and annotated as representative channels, not external tubing.
@@ -180,15 +181,15 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  // supply runs just ahead of the midplane, behind the BlueField-4, and whose return runs along the front.
  for(const [row,zs,zSupply,zReturn] of [['gpu',[-2.7],-3.45,-1.95],['cpu',[-.65],-1.32,.05],['front',[RUBIN_NIC[0][1],RUBIN_DPU[1]],1.38,3.95]]) {
   const z=zs[0],devices=cooled.filter(p=>zs.includes(p[1])),lo=Math.min(...devices.map(p=>p[0])),hi=Math.max(...devices.map(p=>p[0]));
-  const by=+(.69-RUBIN_SEAT[row]).toFixed(4),fy=+(by+over).toFixed(4),[mS,mR]=RUBIN_REAR.manifoldX;
+  const by=+(.69-RUBIN_SEAT[row]).toFixed(4),[mS,mR]=RUBIN_REAR.manifoldX;
   rigid([mS,zSupply],[hi,zSupply],by);riser(mS,zSupply,by);rigid([lo,zReturn],[mR,zReturn],by);riser(mR,zReturn,by);
   const rowW=devices.reduce((a,c)=>a+deviceW.get(c),0);
-  heatFlows.push(riding(tagHeat(flow([[mS,fy,zSupply],[hi,fy,zSupply]],'cool',{count:8,speed:.65,size:.022,trail:false}),`row-${z}`,rowW,'carrier')));
-  heatFlows.push(riding(tagHeat(flow([[lo,fy,zReturn],[mR,fy,zReturn]],'warm',{count:8,speed:.65,size:.022,trail:false}),`row-${z}`,rowW,'carrier')));
+  heatFlows.push(riding(tagHeat(flow([[mS,by,zSupply],[hi,by,zSupply]],'cool',{count:8,speed:.65,size:.022,trail:false}),`row-${z}`,rowW,'carrier'),PIPE.branch));
+  heatFlows.push(riding(tagHeat(flow([[lo,by,zReturn],[mR,by,zReturn]],'warm',{count:8,speed:.65,size:.022,trail:false}),`row-${z}`,rowW,'carrier'),PIPE.branch));
   for(const c of devices){const [x,cz,,d]=c;
    rigid([x,zSupply],[x,cz-d*.48],by);rigid([x,cz+d*.48],[x,zReturn],by);
-   heatFlows.push(riding(tagHeat(flow([[x,fy,zSupply],[x,fy,cz-d*.48]],'cool',{count:3,speed:.5,size:.022,trail:false}),`branch-${x}-${cz}`,deviceW.get(c),'carrier')));
-   heatFlows.push(riding(tagHeat(flow([[x,fy,cz+d*.48],[x,fy,zReturn]],'warm',{count:3,speed:.5,size:.022,trail:false}),`branch-${x}-${cz}`,deviceW.get(c),'carrier')));
+   heatFlows.push(riding(tagHeat(flow([[x,by,zSupply],[x,by,cz-d*.48]],'cool',{count:3,speed:.5,size:.022,trail:false}),`branch-${x}-${cz}`,deviceW.get(c),'carrier'),PIPE.branch));
+   heatFlows.push(riding(tagHeat(flow([[x,by,cz+d*.48],[x,by,zReturn]],'warm',{count:3,speed:.5,size:.022,trail:false}),`branch-${x}-${cz}`,deviceW.get(c),'carrier'),PIPE.branch));
   }
  }
  {const layer=new THREE.Group();layer.name='Cooling layer';
@@ -279,6 +280,8 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  // a ConnectX-9 board and the BlueField-4: from the front, in the gap under the lifted plates and their front pipe
  const nicClose={pos:[1.05,.3,3.32],view:{exact:true,pos:[1.2,.9,4.03],target:[1.33,.1,2.99],portrait:componentView([1.35,.14,3.0],[-.1,.74,.98],[1.0,.1,.9])}};
  const dpuClose={pos:[RUBIN_DPU[0],.3,RUBIN_DPU[1]],view:componentView([RUBIN_DPU[0],.14,RUBIN_DPU[1]],[.2,.7,1.05],[.8,.1,.7])};
+ // one superchip's CPU and its two GPUs with the C2C runs between: from over the CPU, under the lifted plates and pipes
+ const c2cClose={pos:[-1.1,.3,-1.5],view:{exact:true,pos:[-1.1,.93,.42],target:[-1.1,.05,-1.42],portrait:{pos:[-1.1,.95,.95],target:[-1.1,.05,-1.3]}}};
  const hotspots={osfp:hs([-1.35,.5,4.25]),clip:hs([0,.45,-4.5],[2.4,2,-3]),ibc:hs([-1.11,.45,-3.98]),vrm:hs([1.6,.2,-2.04],[-.5,1.9,2.4]),gpu:{pos:[1.6,.3,-2.7],view:componentView([1.6,.16,-2.7],[-.25,.4,1.3],[.6,.2,.6])},grace:hs([-1.1,.32,-.65]),lpddr:hs([RUBIN_SOCAMM_AT.find(m=>m.cpu===1&&m.side===1&&m.k===1).x,.3,-.65],[0,2.1,.5]),coldplates:{...hs([-1.1,.4,-.65]),rides:'cooling'},nic:nicClose,nvconn:hs([1.6,.4,-4.35],[2,2,-3])};
  // The power layer's glow (src/power-glow.js), on the heat layer's watts: GPUs and their regulator rows, Vera with its
  // rows and LPDDR5X, the ConnectX-9s and the DPU (the tray's NIC power as the cold plates split it), the bus
@@ -299,7 +302,7 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
   memoryModules:'SOCAMM LPDDR5X',socammPerCpu:RUBIN_SOCAMM_AT.length/RUBIN_CPU.length,lpddrPerCpu:nLp,representative:true};
  // The cooling loop's control: seated to start; picking a part that lies under a plate lifts it, picking the loop's own
  // parts seats it (cooling-lift.js).
- const cooling=coolingLift(scene,{liftOnPick:['gpu','grace','nic','gpuheat','cx','dpu'],seatOnPick:['coldplates','manifold','qd']});
+ const cooling=coolingLift(scene,{liftOnPick:['gpu','grace','nic','gpuheat','c2c','cx','dpu'],seatOnPick:['coldplates','manifold','qd']});
  // the GPU name etched on each package's front substrate margin, ahead of the interposer (package-marks.js). The ray starts
  // under the seated cold plate (its copper is at .221): from above it the name landed on the plate and hung in the air
  return {cooling,printSpots:[etch('GPU package marking','Rubin',[.3,.065],gp.map(([x,z])=>({from:[x,.19,z+(PKG.interposer.d+PKG.substrate.d)/4],dir:[0,-1,0]})))],scene,flows,dataFlows,heatFlows,hotspots,powerDraw:PD,
@@ -308,7 +311,7 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
   heatHotspots:{osfp:hotspots.osfp,coldplates:hotspots.coldplates,gpuheat:hotspots.gpu,manifold:{...hs([-2.02,.69,0]),rides:'cooling'},qd:{...hs([2.02,.69,-4.48],[2,2,-3]),rides:'cooling'}},
   // tools/flows.mjs: NVLink and C2C stay over a board (the two compute boards and the power board)
   flowAudit:{floatR:.25,boardCls:['nvl','c2c'],boards:[[-2.11,-.09,-3.97,.93],[.09,2.11,-3.97,.93],[-2.05,2.05,-4.34,-3.76]]},
-  dataHotspots:{nvconn:hotspots.nvconn,c2c:hs([-1.1,.4,-1.5]),cx:hotspots.nic,osfp:hotspots.osfp,dpu:dpuClose,gpu:hotspots.gpu},
+  dataHotspots:{nvconn:hotspots.nvconn,c2c:c2cClose,cx:hotspots.nic,osfp:hotspots.osfp,dpu:dpuClose,gpu:hotspots.gpu},
   camera:{pos:[5.9,6.4,8.3],target:[0,.2,-.5],near:.02,far:400,min:1,max:30},
   look:{env:'studio',envIntensity:.5,exposure:.98,bloom:.36,threshold:2,ao:.12,dof:true},update(t,dt){return cooling.step(dt);}};
 }

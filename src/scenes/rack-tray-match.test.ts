@@ -215,7 +215,7 @@ describe('rack rear: NVLink cartridges and coolant couplings are where the tray 
   });
   for (const accel of ['gb200', 'gb300', 'rubin']) it(`${accel}: each manifold's nozzle ends on a coupling the tray draws, and the stub reaches it`, () => {
     const T = built('tray', accel), R = built('rack', accel), plan = R.out.scene.userData.rackPlan;
-    const couplings = T.cyls.filter((c: any) => c.mat === kit.MAT.nickel && Math.abs(c.rx - Math.PI / 2) < 1e-9 && Math.abs(c.r - (accel === 'rubin' ? .075 : .07)) < 1e-9).map((c: any) => c.x);
+    const couplings = T.cyls.filter((c: any) => (c.mat === kit.MAT.nickel || c.mat?.name === 'Cooling layer: nickel') && Math.abs(c.rx - Math.PI / 2) < 1e-9 && Math.abs(c.r - (accel === 'rubin' ? .075 : .07)) < 1e-9).map((c: any) => c.x);
     expect(couplings.length).toBeGreaterThanOrEqual(2);
     expect(plan.nozzleX).toHaveLength(2);
     plan.nozzleX.forEach((nx: number, side: number) => {
