@@ -46,8 +46,9 @@ export function bundle(B, a, b, { n = 6, r = 0.01, spread = 0.04, sag = 0.1, mat
 // ---------- status LEDs ----------
 // items: { p: [x, y, z], color: '#5cf29a', rate: blinks per second (0 = steady), duty: 0-1 on share }
 // `halo` (world units, off by default): a soft round glow that size about each lit LED. `deep` (1 by default) raises a color's own
-// contrast between channels, so a lit LED keeps its color through the tone mapping instead of running to white.
-export function blinkers(items, { size = 0.01, k = 3.2, halo = 0, deep = 1, haloK = 0.6 } = {}) {
+// contrast between channels, so a lit LED keeps its color through the tone mapping instead of running to white. `behind`: up to four
+// boxes ([min, max] corners) that can stand between an LED and the camera; an LED one of them covers has no glow.
+export function blinkers(items, { size = 0.01, k = 3.2, halo = 0, deep = 1, haloK = 0.6, behind = [] } = {}) {
   const geo = new THREE.BoxGeometry(size, size, size);
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   const m = new THREE.InstancedMesh(geo, mat, Math.max(1, items.length));
@@ -59,8 +60,15 @@ export function blinkers(items, { size = 0.01, k = 3.2, halo = 0, deep = 1, halo
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(items.flatMap(it => it.p), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(base.flatMap(b => b.toArray()), 3));
     const gm = new THREE.PointsMaterial({ map: _haloTex, size: halo, sizeAttenuation: true, vertexColors: true, color: new THREE.Color().setScalar(haloK), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
-    // drawn at the depth of a point a little nearer the camera, so the face the LED sits on does not cut its glow in half
-    gm.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n  gl_Position = projectionMatrix * vec4(mvPosition.xyz * (1.0 - min(0.4, ${(halo * 0.5).toFixed(4)} / length(mvPosition.xyz))), 1.0);`); };
+    // drawn at the depth of a point a little nearer the camera, so the face the LED sits on does not cut its glow in half; no more
+    // than the LED stands proud, or the glow of a light behind a thin wall comes through the wall
+    const covered = behind.map(([a, b]) => { const v = q => `vec3(${q.map(x => x.toFixed(4)).join(', ')})`; return `
+  { vec3 t0 = (${v(a)} - ledEye) / ledRay, t1 = (${v(b)} - ledEye) / ledRay, lo = min(t0, t1), hi = max(t0, t1);
+    if (max(max(lo.x, lo.y), max(lo.z, 0.0)) < min(min(hi.x, hi.y), min(hi.z, 0.999))) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`; }).join('');
+    gm.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  gl_Position = projectionMatrix * vec4(mvPosition.xyz * (1.0 - min(0.4, ${(size * 1.4).toFixed(4)} / length(mvPosition.xyz))), 1.0);
+  ${covered ? 'vec3 ledEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz, ledRay = position - ledEye + vec3(1e-6);' : ''}${covered}`); };
+    gm.customProgramCacheKey = () => `led-glow|${size}|${covered}`;
     glow = new THREE.Points(g, gm); glow.name = 'Status light glow'; glow.raycast = () => {}; glow.userData.runtimeOverlay = true; glow.renderOrder = 3; m.add(glow);
   }
   const phase = items.map((_, i) => (i * 0.7548) % 1);

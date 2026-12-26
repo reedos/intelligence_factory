@@ -1431,8 +1431,10 @@ function buildNVL({ quality, model }) {
   balanceHeat(heatFlows);
   heatFlows.forEach(f => scene.add(f.group));
 
-  // status LEDs on the NICs, DPUs, drives and converters; a faint warm-air shimmer over the bus converters
-  const leds = blinkers(statusLeds, STATUS_LIGHT); scene.add(leds.mesh);
+  // status LEDs on the NICs, DPUs, drives and converters; a faint warm-air shimmer over the bus converters. The front frame's top and
+  // bottom rails stand ahead of the face the jack and drive lights sit on (their round edges left out of the boxes).
+  const rail = (y0, y1) => [[-2.2, y0, ZF - 0.028], [2.2, y1, ZF + 0.038]];
+  const leds = blinkers(statusLeds, { ...STATUS_LIGHT, behind: [rail(0.388, 0.434), rail(0.012, 0.059)] }); scene.add(leds.mesh);
   // each bus converter's loss (the rack's over 18 trays and two converters) against a GPU: on the one log rule
   const ibcW = model.rack.ibcLossKW * 1000 / 18 / P.ibcX.length;
   const shimmer = heavy ? plumes(warmTops.map(p => ({ p, dir: [0, 1, 0] })), { perEmitter: 8, size: 0.13, grow: 2.0, life: 1.8, rise: 0.3, drift: [0.03, 0, 0.015], spread: 0.14, color: '#ffddb0', opacity: heatIntensity(0.1, ibcW, gpuW), additive: true }) : null;
