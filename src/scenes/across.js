@@ -359,19 +359,23 @@ export function build({ quality, model, state = {} }) {
       mats.forEach((mm, i) => { m.setMatrixAt(i, mm); if (cols) m.setColorAt(i, cols[i]); });
       m.castShadow = m.receiveShadow = false; m.frustumCulled = false; return m;
     };
+    // Pale roofs with pale units that catch the light, each with its fan deck in gray. The map's only light is a blue sky,
+    // so gray metal went navy under it and the rows of units read as solar panels: they are painted, not metal, and carry
+    // a warm gray light of their own against the blue.
+    const ROOF = { 'Mini pale roof': [0xd6d1c6, 0x36332d], 'Mini rooftop plant': [0xf7f2e8, 0x625d53], 'Mini dark recess': [0xb8b4ab, 0x3d3a35] };
+    const paleRoof = g => g.traverse(o => {
+      const m = o.material, tone = ROOF[m?.name]; if (!tone) return;
+      m.color.set(tone[0]); m.emissive.set(tone[1]); m.emissiveIntensity = 1; m.metalness = 0; m.roughness = .7;
+      // the fan decks stand 9 m of map over their units: a nudge in depth keeps them in front from any height
+      if (m.name === 'Mini dark recess') Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    });
     // the halls: the authored body, one instance a hall (its first mesh carries the layout the tests read), or the plain roofs
-    const group = authored ? acrossAssetInstances('MINI_HALL', hallMx) : new THREE.Group(); group.name = 'Mini campus halls';
+    const group = authored ? acrossAssetInstances('MINI_HALL', hallMx) : new THREE.Group(); group.name = 'Mini campus halls'; paleRoof(group);
     if (!authored) group.add(mk('Mini hall roofs', new THREE.MeshLambertMaterial({ color: 0xf0f3f5, emissive: 0x4c535a }), hallMx));
     scene.add(group);
     for (const [name, mats] of Object.entries(miniMx)) {
       const g = acrossAssetInstances(name, mats);
-      // the rooftop units catch the moon: near black, their rows read as a waffle once the roof's lit edges came down
-      if (name === 'MINI_BAY') g.traverse(o => {
-        const tone = { 'Mini dark recess': [0x59646d, 0x0b0d10], 'Mini rooftop plant': [0x9aa6ae, 0x15191d] }[o.material?.name];
-        if (tone) { o.material.color.set(tone[0]); o.material.emissive.set(tone[1]); o.material.emissiveIntensity = 1; o.material.metalness = .2; }
-        // the fan decks stand 9 m of map over their units: a nudge in depth keeps them in front from any height
-        if (o.material?.name === 'Mini dark recess') Object.assign(o.material, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-      });
+      if (name === 'MINI_BAY') paleRoof(g);
       scene.add(g);
     }
     const yards = mk('Mini campus yards', new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x24282c }), yardMx, yardCol); yards.name = 'Mini campus yards';
