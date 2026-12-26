@@ -382,7 +382,7 @@ float ifxFar(vec3 w) { return ifxStreak(w + 1.3, 2.2, 0.034, 0.12, 0.3) + 0.55 *
   };
   cover.traverse(node => {
     if (!node.isMesh || !/Satin nickel aluminium/i.test(node.material?.name || '')) return;
-    smoothScoop(node);
+    if (!matched) smoothScoop(node);
     if (!shellMaterials.has(node.material)) {
       const m = plate(node.material.clone());
       m.emissive.set(0xff6a1a); m.emissiveIntensity = 1;
