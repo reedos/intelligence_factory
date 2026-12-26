@@ -132,6 +132,11 @@ export function applyComputeArtDirection({ built, level, quality = {}, matched =
       bloom: quality.mobile ? T.bloomMobile : T.bloom });
     built.metalFinish = { rough: T.rough, families: T.families, dress: (m, family) => { if (family === 'zinc_steel') built.rolledSteel?.(m); } };
   }
+  if (level === 5) {
+    // Solder is a grey metal: dark where it reflects the dark of the studio, a small sharp light where it meets the lamps
+    // (close-up review 12/25/2026, L5.10). The family's value, .70 and half rough, made pearls of the balls.
+    built.metalFinish = { dress: (m, family) => { if (family === 'solder' && /SAC/.test(m.name)) { m.color.setRGB(.36, .365, .37); m.roughness = .24; } } };
+  }
   scene.userData.computeArtDirection = 'studio-streams-v2';
   // Keep the polished enclosure treatment while restoring conspicuous moving
   // energy/data cores. Spacing limits prevent dense busbars becoming solid neon.

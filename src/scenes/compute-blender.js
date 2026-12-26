@@ -1,5 +1,6 @@
 // Complete static compute hardware authored in Blender. Native builders supply
 // the teaching contract only: routes, scenario counts, cameras and animations.
+import { roundNearest } from './solder-near.js';
 import { gltfLoader } from './gltf-loader.js';
 import { build as rack } from './rack.js';
 import { build as tray } from './tray.js';
@@ -238,6 +239,10 @@ function build(kind, native, options) {
   if (kind === 'rack') {
     // The pulled tray is the tray level's own hardware, the same GLB, seated where rack.js pulled it out (scene.userData.pulledTray):
     // every part, size, orientation and material the tray level draws, nothing rebuilt beside it. Only its boards' painted surface is
+      if (target.userData.computeDynamic === 'bga') {
+        const focus = roundNearest(target, { radius, count: options.quality.mobile ? 48 : 90 }), before = built.scene.onBeforeRender;
+        built.scene.onBeforeRender = function (renderer, scene, camera, ...rest) { before?.call(this, renderer, scene, camera, ...rest); if (camera.isPerspectiveCamera && camera.position.y > 0) focus(camera); };
+      }
     // the rack's lighter one (tray-pcb.js 'rack' level of detail), painted while the file is still in tray units, as the tray level does.
     const frame = built.scene.userData.pulledTray, seated = ownedClone(cache.get(assetKey('tray', options.model)));
     seated.name = 'Blender complete tray hardware, pulled (the tray level\'s own)';
