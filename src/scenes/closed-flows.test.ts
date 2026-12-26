@@ -61,6 +61,23 @@ describe('flows in closed hardware', () => {
     expect(board.group.children[1].visible).toBe(false); expect(plain.group.children[1].visible).toBe(true); expect((plain.group.children[1] as any).material.visible).toBe(true);
   });
 
+  it('draws a layer under a metal lid as plain lines, and a layer of no strength not at all', () => {
+    const route = () => {
+      const path = new THREE.CurvePath<THREE.Vector3>(), group = new THREE.Group(), mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 4, 3), new THREE.MeshBasicMaterial(), 4);
+      path.add(new THREE.LineCurve3(new THREE.Vector3(), new THREE.Vector3(1, 0, 0))); group.add(mesh);
+      return { path, group, mesh, len: 1, count: 4, base: { color: new THREE.Color('#0af'), opacity: 1 }, acc: 0, phase: 0, gain: 1, bright: 1 };
+    };
+    const power = route(), data = route(), built: any = { scene: new THREE.Scene(), flows: [power], dataFlows: [data] }; for (const f of [power, data]) built.scene.add(f.group);
+    let under = 1;
+    attachFlowRibbons(built); const set: any = xrayFlows(built, { floor: 0, layers: { flows: 0 }, plain: { dataFlows: () => under } } as any); set(1); set.floor(.6, 'dataFlows');
+    const twins = (key: string) => built.flowRibbons.batches.find((b: any) => b.key === key).group.children.filter((l: any) => /closed hardware/.test(l.name)), show = (key: string) => twins(key).map((l: any) => [l.material.dashed, l.visible]);
+    expect(show('flows').every(([, on]: any) => !on)).toBe(true); expect(power.group.children[1].visible).toBe(false);          // or it would be a black line
+    for (const [dashed, on] of show('dataFlows')) expect(on).toBe(!dashed);
+    expect(data.group.children[1].visible).toBe(false);
+    expect(twins('dataFlows')[0].material.clippingPlanes[0].constant).toBe(-.6);
+    under = 0; set.sync(); expect(show('dataFlows').every(([, on]: any) => on)).toBe(true); expect(data.group.children[1].visible).toBe(true);
+  });
+
   it('draws the power of a shut housing as one line that rides down with it', () => {
     const built: any = { scene: new THREE.Scene(), flows: [{ acc: 0 }] };
     const set = lineThrough(built, [{ points: [[0, 1, 0], [0, 1, 2], [1, 1, 2]], color: [[1, 0, 0], [1, 0, 0], [0, 0, 1]] }], { drop: () => .5, through: { top: 1, rect: [-1, -1, 1, Infinity] } });

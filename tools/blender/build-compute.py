@@ -732,9 +732,10 @@ def stiffener_ring(name,y,outer,band,thick,r_out,r_in,mat,u,outer_d=None,band_d=
     for f in o.data.polygons:f.use_smooth=True
     return o
 
-def lofted(name,loops,mat,u,cap_top=True,cap_bottom=False,closed=False,smooth=False):
+def lofted(name,loops,mat,u,cap_top=True,cap_bottom=False,closed=False,crease=False):
     # A solid from outlines stacked bottom to top or round a section: loops is a list of (outline [x,z] points, y), every outline with the
-    # same number of points. closed: the last loop joins the first (a ring); otherwise the ends may be capped.
+    # same number of points. closed: the last loop joins the first (a ring); otherwise the ends may be capped. crease: every outline is a
+    # sharp edge, so each band shades as a face of its own.
     n=len(loops[0][0]);verts=[p3((x,y,z),u) for pts,y in loops for x,z in pts];faces=[]
     for a in range(len(loops) if closed else len(loops)-1):
         b=(a+1)%len(loops)
@@ -746,7 +747,11 @@ def lofted(name,loops,mat,u,cap_top=True,cap_bottom=False,closed=False,smooth=Fa
     bm=bmesh.new();bm.from_mesh(mesh);bmesh.ops.recalc_face_normals(bm,faces=bm.faces);bm.to_mesh(mesh);bm.free()
     o=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(o);o.data.materials.append(mat)
     for f in o.data.polygons:f.use_smooth=True
-    mod=o.modifiers.new('Face weighted normals','WEIGHTED_NORMAL');mod.keep_sharp=False
+    if crease:
+        for e in o.data.edges:
+            a,b=e.vertices
+            if a//n==b//n:e.use_edge_sharp=True
+    mod=o.modifiers.new('Face weighted normals','WEIGHTED_NORMAL');mod.keep_sharp=crease
     return o
 
 def package_closed(pkg,h,m,u):
@@ -760,20 +765,19 @@ def package_closed(pkg,h,m,u):
     top=IP_TOP+.028+h['die']-h['mold']
     R=lambda k,w=ip['w'],d=ip['d'],r=.05:rounded_rect(w/2+k,max(r+k,.004),half_d=d/2+k,n=4)
     lofted('Package mold',[(R(0),IP_TOP),(R(0),top-.012),(R(-.004),top-.0035),(R(-.012),top)],mold,u)
-    # underfill: a dark bead that runs out from the interposer's foot onto the substrate, hollow in section, up to half the interposer's
-    # height. It may not reach the ring (H100's interposer leaves almost no room at the sides).
-    fill=material('Package underfill bead',(.0085,.009,.0105),.0,.42)
+    # underfill: a narrow black fillet from the interposer's foot onto the substrate, a plain slope a little hollow, that closes the gap under
+    # the interposer and no more. It may not reach the ring (H100's interposer leaves almost no room at the sides).
+    fill=material('Package underfill bead',(.0045,.0046,.005),.0,.9)
     room=min(h['bead'],st['w']/2-st['band']-ip['w']/2-.006);far=min(h['bead'],st['d']/2-st.get('bandD',st['band'])-ip['d']/2-.006);foot=MASK+C4
     def bead(name,w,d,y,rise,rx,rz,mat,r):
-        prof=[(0,1),(.10,.62),(.28,.32),(.55,.12),(1,.0)]
-        pts=lambda k:[(x+(math.copysign(1,x)*rx*k),z+(math.copysign(1,z)*rz*k)) for x,z in rounded_rect(w/2,r,half_d=d/2,n=4)]
-        inner=[(x*.985,z*.985) for x,z in rounded_rect(w/2,r,half_d=d/2,n=4)]
-        lofted(name,[(inner,y+.001),(inner,y+rise)]+[(pts(k),y+max(.001,rise*q)) for k,q in prof],mat,u,cap_top=False)
-    bead('Package underfill bead',ip['w'],ip['d'],MASK,C4+.05,room,far,fill,.05)
+        # each outline is a true offset of the part's own, so the fillet turns the corner in a round of its own width
+        pts=lambda k:rounded_rect(w/2+rx*k,r+min(rx,rz)*k,half_d=d/2+rz*k,n=6)
+        lofted(name,[(pts(-.3),y+.001),(pts(-.3),y+rise),(pts(.03),y+rise),(pts(.4),y+rise*.42),(pts(1),y+.001)],mat,u,cap_top=False,crease=True)
+    bead('Package underfill bead',ip['w'],ip['d'],MASK,C4+.03,room,far,fill,.006)
     # and the same at the board, where it hides the outer balls
-    board=material('Board underfill bead',(.0085,.009,.0105),.0,.6)
+    board=material('Board underfill bead',(.0045,.0046,.005),.0,.9)
     ball=.068+pkg['bga']['r']
-    bead('Board underfill bead',sub['w'],sub['d'],0.0,ball+.07,h['boardBead'],h['boardBead'],board,.05)
+    bead('Board underfill bead',sub['w'],sub['d'],0.0,ball+.03,h['boardBead'],h['boardBead'],board,.006)
     if lid.get('solid'):
         # Vera Rubin's lid: one plain plate with soft edges, its skirt down on the ring, hollow underneath; a small dark mark in one corner
         metal=material('Heat spreader lid, satin metal',(.60,.565,.505),1.0,.36)
@@ -797,7 +801,7 @@ def chip_hardware(accel,m):
     data=json.loads((HERE/'references'/'gpu-package.json').read_text());pkg=data[accel];h=data['heights']
     st=pkg['stiffener']
     ring=material('Nickel plated steel stiffener',(.62,.66,.70),.9,.34)
-    stiffener_ring('Package stiffener ring',1.235,st['w'],st['band'],h['ring'],.12,.3 if st['band']>.3 else .08,ring,u,outer_d=st['d'],band_d=st.get('bandD'))
+    stiffener_ring('Package stiffener ring',1.235,st['w'],st['band'],st.get('thick',h['ring']),.12,.3 if st['band']>.3 else .08,ring,u,outer_d=st['d'],band_d=st.get('bandD'))
     package_closed(pkg,h,m,u)
     # Copper fiducials sit inside the ring opening, clear of the capacitor rows.
     fx,fz=pkg['fiducial']

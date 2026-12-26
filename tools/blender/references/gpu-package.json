@@ -9,8 +9,8 @@
   "ringBelow": 0.07,
   "lid": 0.14,
   "tim": 0.02,
-  "bead": 0.1,
-  "boardBead": 0.14
+  "bead": 0.05,
+  "boardBead": 0.07
  },
  "h100": {
   "id": "h100",
@@ -79,7 +79,8 @@
    "w": 5.44,
    "d": 5.74,
    "band": 0.13,
-   "bandD": 0.5
+   "bandD": 0.5,
+   "thick": 0.25
   },
   "fiducial": [
    2.36,

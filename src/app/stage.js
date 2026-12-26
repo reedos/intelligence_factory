@@ -388,7 +388,7 @@ function envScene(kind) {
     });
   } else if (kind === 'mirror') {     // what a closed GPU package's polished silicon mirrors (scenes/package-closed.js)
     // A dark room with soft lights round it, long and leaning, each with a clear edge: from any side one of them crosses the
-    // package as a clean streak, with a faint sheen beside it. Between them the room is dark but not black.
+    // package as a clean streak, with a wide faint sheen round it. Between them the room is dark but never black: polished silicon reads as glass.
     // Drawn in a shader, so the lights' edges are as sharp as the environment map can hold.
     s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, toneMapped: false,
       vertexShader: 'varying vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -397,9 +397,9 @@ float away(float a, float at) { return abs(atan(sin(a - at), cos(a - at))); }
 float bar(float a, float at, float wide) { return 1.0 - smoothstep(wide * 0.7, wide, away(a, at)); }
 void main() {
   vec3 way = normalize(vWay); float up = way.y, turn = atan(way.x, way.z) + up * 1.9;   // the angle round from the front (+z)
-  float lights = bar(turn, 4.5, 0.022) + bar(turn, 5.76, 0.028) + bar(turn, 0.73, 0.023) + bar(turn, 1.99, 0.028) + bar(turn, 3.25, 0.023), sheen = 0.0;
-  for (int j = 0; j < 5; j++) { float d = away(turn, 0.83 + 1.257 * float(j)) / 0.33; sheen += exp(-d * d); }
-  float k = 0.012 + 0.02 * (1.0 - smoothstep(0.0, 0.5, up)) + (2.0 * lights + 0.06 * sheen) * smoothstep(0.06, 0.2, up) * (1.0 - 0.75 * smoothstep(0.75, 0.97, up));
+  float lights = bar(turn, 0.73, 0.023) + 0.45 * (bar(turn, 4.5, 0.022) + bar(turn, 5.76, 0.028) + bar(turn, 1.99, 0.028) + bar(turn, 3.25, 0.023)), sheen = 0.0;   // the first is the one that follows the view (package-closed.js followView)
+  for (int j = 0; j < 5; j++) { float d = away(turn, 0.80 + 1.257 * float(j)) / 0.42; sheen += exp(-d * d); }
+  float k = 0.032 + 0.03 * (1.0 - smoothstep(0.0, 0.5, up)) + (2.0 * lights + 0.10 * sheen) * smoothstep(0.06, 0.2, up) * (1.0 - 0.75 * smoothstep(0.75, 0.97, up));
   gl_FragColor = vec4(k * vec3(0.97, 1.0, 1.035), 1.0);
 }` })));
   } else if (kind === 'indoor') {     // a hall: rows of ceiling panels over grey walls

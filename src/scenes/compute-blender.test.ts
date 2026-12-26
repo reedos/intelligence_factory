@@ -362,7 +362,7 @@ describe('generation-specific compute hardware',()=>{
    const die=tops(/^GPU die silicon backside/);expect(Math.abs(tops(/^HBM molded top/)-die)).toBeLessThan(.001);
    let top=die;
    if(id==='rubin'){top=tops(/^Package lid, satin metal/);expect(top).toBeGreaterThan(die);expect(top-die).toBeLessThan(.025);}
-   else{const mold=tops(/^Package mold/),ring=tops(/^Package ring/);expect(mold).toBeLessThan(die);expect(die-mold).toBeLessThan(.0025);expect(die-ring).toBeCloseTo(PACKAGE_HEIGHTS.ringBelow*.1,3);}
+   else{const mold=tops(/^Package mold/),ring=tops(/^Package ring/);expect(mold).toBeLessThan(die);expect(die-mold).toBeLessThan(.0025);expect(die-ring).toBeCloseTo((PACKAGE_HEIGHTS.ringBelow-(((GPU_PACKAGE as any)[id].stiffener.thick??PACKAGE_HEIGHTS.ring)-PACKAGE_HEIGHTS.ring))*.1,3);}
    // straight up from every GPU of the level: the cold plate or heat sink is the next thing, within half a millimeter, and never inside it
    const ray=new THREE.Raycaster();let gpus=0;
    for(const d of (b.powerDraw as any[]).filter(d=>/^gpu-\d+$/.test(d.id))){gpus++;

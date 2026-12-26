@@ -43,11 +43,11 @@ export const GPU_PACKAGE_UNIT_CM = 1;
 // chip.js, tools/patch-tray-packages.mjs). A finished CoWoS package is ground flat: the dies and the memory end in one plane and dark
 // mold fills what is between them (ServeTheHome's photo of Blackwell and H100 in hand, GTC 2024), so closed, a stack is as high as a die.
 // Taken apart, the stacks are drawn three times as high, cut open, so their layers can be seen (evidence 'hbm-stack-drawing').
-//   ring   the metal ring's thickness on the substrate; the dies' top stands `ringBelow` above it
+//   ring   the metal ring's thickness on the substrate; the dies' top stands `ringBelow` above it (H100's ring is as much thicker as its stiffener.thick says)
 //   mold   how far the mold's ground top lies under the silicon's: the hairline at every die's edge
 //   lid    the heat spreader's plate; its skirt (each package's lid.skirt) comes down on the ring
 //   bead   the underfill: how far it runs out from the interposer's foot, and the same from the substrate's foot on the board
-export const PACKAGE_HEIGHTS = { die: 0.08, stack: 0.08, stackOpen: 0.24, mold: 0.002, ring: 0.2, ringBelow: 0.07, lid: 0.14, tim: 0.02, bead: 0.1, boardBead: 0.14 };
+export const PACKAGE_HEIGHTS = { die: 0.08, stack: 0.08, stackOpen: 0.24, mold: 0.002, ring: 0.2, ringBelow: 0.07, lid: 0.14, tim: 0.02, bead: 0.05, boardBead: 0.07 };
 
 // HBM stack footprints (cm): w along x, d along z in the package frame. Each stack's long side runs away from the die
 // edge it faces (z on the two-die packages, x on H100).
@@ -104,7 +104,8 @@ export const GPU_PACKAGE = {
     lid: { w: 5.2, d: 4.4, skirt: 0 },
     bga: { pitch: 0.2, n: 26, half: 2.5, r: 0.07 },
     // the interposer fills the width of this substrate, so the ring is narrow at its sides (band) and wide in front and behind (bandD)
-    stiffener: { w: 5.44, d: 5.74, band: 0.13, bandD: 0.5 },
+    // and it reaches almost to the dies' plane: with so little of it to see at the sides, a lower one read as a rail under a raised block
+    stiffener: { w: 5.44, d: 5.74, band: 0.13, bandD: 0.5, thick: 0.25 },
     fiducial: [2.36, 2.16],
     capClusters: [-1, 1].flatMap(zs => [-1.5, 0, 1.5].map(x => ({ x, z: zs * 2.14, alongX: true, n: 9 }))),
     tray: { turn: false },

@@ -37,13 +37,14 @@ export function rideFlows(flows, drop) {
 }
 
 export const XRAY = 0.35;   // the Unreal build's FlowXRay
+const PLAIN = { brightness: .45, opacity: .8, width: 1.5 }, plainLine = new THREE.Color().setScalar(PLAIN.brightness);   // `plain` lines: a drawn colour, not a light, or they vanish on bright metal
 // The see-through pass: a twin of every route ribbon and pulse cloud that draws only where something is in front of
 // it. Returns set(shut). Twins share their source's geometry and instance data, so they cost a draw each and no
 // memory; they are hidden while the hardware is open. `floor`: nothing shows through below this height (a feed that
 // comes up from under the board is hidden by the stage floor, and would otherwise hang under the hardware as a streak).
 // `skip`: layers it leaves alone (the links' power routes are drawn as one line, lineThrough below).
 // `order`: when the twins are drawn, for hardware whose see-through half has a place of its own in the order: after it. `layers`: { dataFlows: k } a
-// strength of its own for one layer. `over`: { keys, plane, order } for routes that rise over a see-through half drawn after
+// strength of its own for one layer (0: that layer is not drawn at all). `over`: { keys, plane, order } for routes that rise over a see-through half drawn after
 // them: the half would paint them out as it turns solid, so what is above the plane (normal up; the level moves it with the
 // half) is drawn after the half, and the route itself only below it.
 // `sight`: { box: [x0, y0, z0, x1, y1, z1], rear: [x0, x1], top: { flows: [x0, x1] } } for hardware that is a tray: open at the top, solid
@@ -53,9 +54,11 @@ export const XRAY = 0.35;   // the Unreal build's FlowXRay
 // `share`: { flows: f => k } how much of each route of a layer shows through, 0 to 1 and asked for each frame: a level with many
 // routes under one cover picks the few that read (twenty short ones seen through a flat black plate look like cracks in it). A route
 // marked `onlyThrough` is drawn here and nowhere else (its own ribbon and pulses are off, ribbonAlpha 0 and material.visible false).
-export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null, skip = [], order = null, layers = {}, over = null, sight = null, share = {} } = {}) {
-  const twins = [], clip = floor === null ? null : [new THREE.Plane(new THREE.Vector3(0, 1, 0), -floor)];
-  const hidden = m => { m.depthFunc = THREE.GreaterDepth; if (clip) m.clippingPlanes = clip; return m; };
+// `plain`: { dataFlows: () => k } a layer that shows through as plain unbroken lines instead: at k = 1 no pulses and no dashes, the lines
+// alone (routes laid flat under a metal lid: dashes on it look like scratches in it).
+export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null, skip = [], order = null, layers = {}, over = null, sight = null, share = {}, plain = {} } = {}) {
+  const twins = [], clips = new Map(), clipOf = key => { if (floor === null) return null; const k = plain[key] ? key : ''; if (!clips.has(k)) clips.set(k, [new THREE.Plane(new THREE.Vector3(0, 1, 0), -floor)]); return clips.get(k); };
+  const hidden = (m, key) => { m.depthFunc = THREE.GreaterDepth; const clip = clipOf(key); if (clip) m.clippingPlanes = clip; return m; };
   const doors = new Map(), looking = sight && { view: { value: new THREE.Vector4() }, back: { value: new THREE.Matrix4() }, eye: { value: new THREE.Vector3() } };
   const seen = (twin, key) => {
     if (!sight) return;
@@ -78,19 +81,19 @@ export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null,
   for (const batch of built.flowRibbons?.batches || []) if (!skip.includes(batch.key)) for (const line of [...batch.group.children]) {
     const m = line.material.clone();
     m.onBeforeCompile = line.material.onBeforeCompile; m.customProgramCacheKey = line.material.customProgramCacheKey;
-    hidden(m);
+    hidden(m, batch.key);
     const twin = new LineSegments2(share[batch.key] ? picked(batch) : line.geometry, m);
     twin.name = `${line.name} (seen through closed hardware)`; twin.frustumCulled = false; twin.renderOrder = order ?? line.renderOrder; twin.visible = false;
     batch.group.add(twin); seen(twin, batch.key);
-    twins.push({ twin, source: line, opacity: line.material.opacity, color: line.material.color.clone(), strength: layers[batch.key] ?? strength });
+    twins.push({ twin, source: line, opacity: line.material.opacity, color: line.material.color.clone(), strength: layers[batch.key] ?? strength, plain: plain[batch.key], line: !line.material.dashed });
   }
   if (pulses) for (const key of ['flows', 'dataFlows', 'heatFlows'].filter(k => !skip.includes(k))) for (const f of built[key] || []) {
-    const m = hidden(f.mesh.material.clone()); m.visible = true;
+    const m = hidden(f.mesh.material.clone(), key); m.visible = true;
     const twin = new THREE.InstancedMesh(f.mesh.geometry, m, f.mesh.count);
     twin.name = 'Pulses seen through closed hardware'; if (order !== null) twin.renderOrder = order; twin.frustumCulled = false; twin.visible = false;
     twin.instanceMatrix = f.mesh.instanceMatrix;
     f.group.add(twin); seen(twin, key);
-    twins.push({ twin, source: f.mesh, opacity: f.mesh.material.opacity, pulse: true, strength: layers[key] ?? strength, share: share[key] && (() => share[key](f)) });
+    twins.push({ twin, source: f.mesh, opacity: f.mesh.material.opacity, pulse: true, strength: layers[key] ?? strength, share: share[key] && (() => share[key](f)), plain: plain[key] });
   }
   if (over) {
     const under = new THREE.Plane();
@@ -115,7 +118,7 @@ export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null,
       if (value !== last[n]) { alpha.array.fill(last[n] = value, e.start, e.end); alpha.needsUpdate = true; }
     });
     for (const t of twins) {
-      const part = t.share ? t.share() : 1, on = (t.always || shut > 0) && t.source.visible && part > 0, show = t.always ? 1 : shut * part;
+      const lone = t.plain?.() ?? 0, part = (t.share ? t.share() : 1) * (t.line ? 1 : 1 - lone), on = (t.always || shut > 0) && t.source.visible && part > 0 && (t.strength > 0 || lone > 0), show = t.always ? 1 : shut * part;
       t.twin.visible = on; if (!on) continue;
       // Dimmed in brightness, not only in cover: the routes are drawn brighter than white for the bloom, and a
       // third of their opacity alone still reads as full strength.
@@ -123,12 +126,16 @@ export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null,
         if (t.twin.instanceMatrix !== t.source.instanceMatrix) t.twin.instanceMatrix = t.source.instanceMatrix;
         t.twin.count = t.source.count; t.twin.material.color.copy(t.source.material.color).multiplyScalar(t.strength);
         t.twin.material.opacity = t.source.material.opacity * show;
-      } else { t.twin.material.color.copy(t.color).multiplyScalar(t.strength); t.twin.material.opacity = (t.always ? t.source.material.opacity : t.opacity) * show; }
+      } else {
+        t.twin.material.color.copy(t.color).multiplyScalar(t.strength); t.twin.material.opacity = (t.always ? t.source.material.opacity : t.opacity) * show;
+        if (lone && t.line) { t.twin.material.color.lerp(plainLine, lone); t.twin.material.opacity = THREE.MathUtils.lerp(t.twin.material.opacity, PLAIN.opacity * shut, lone); }
+        if (t.plain && t.line) t.twin.material.linewidth = t.source.material.linewidth * THREE.MathUtils.lerp(1, PLAIN.width, lone);
+      }
     }
   };
   const set = value => { shut = value; sync(); };
   set.sync = sync;                                            // call each frame: a twin follows its source's on and off
-  set.floor = y => { if (clip) clip[0].constant = -y; };       // `floor`, for a level that shows only its upper routes for a while
+  set.floor = (y, key = '') => { const clip = clips.get(key); if (clip) clip[0].constant = -y; };   // `floor`, for a level that shows only its upper routes for a while (`key`: of one `plain` layer)
   set.doors = doors;                                          // `sight`: a layer's edges of the top and the rear, for the level to move
   return set;
 }

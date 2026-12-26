@@ -18,8 +18,9 @@ import { GPU_PACKAGE, PACKAGE_HEIGHTS } from '../src/scenes/gpu-package.js';
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 const RING = 'Package ring, matt metal';
-// tray units (10 cm). `under`: how far the mold's ground top lies below the silicon: enough that the two never fight for a pixel, at the rack level too
-const K = .1, UNDER = .002, RING_BELOW = K * PACKAGE_HEIGHTS.ringBelow;
+// tray units (10 cm). `under`: how far the mold's ground top lies below the silicon: next to nothing, so the broken edges of the dies and stacks sink in it
+// (the viewer draws it as if it were further back, so the two never fight for a pixel: package-closed.js polishPackages)
+const K = .1, UNDER = .0004, ringBelow = P => K * (PACKAGE_HEIGHTS.ringBelow - ((P.stiffener.thick ?? PACKAGE_HEIGHTS.ring) - PACKAGE_HEIGHTS.ring));
 
 const mesh = () => ({ P: [], N: [], I: [] });
 const put = (g, p, n) => { const l = Math.hypot(...n); g.P.push(...p); g.N.push(...n.map(v => v / l)); return g.P.length / 3 - 1; };
@@ -66,7 +67,7 @@ for (const accel of process.argv.length > 2 ? process.argv.slice(2) : ['gb200', 
   const tops = named(/^GPU package substrate solder mask/).flatMap(pieces).filter(b => b.hi[0] - b.lo[0] > P.substrate.w * K * .9), seen = new Map();
   for (const b of tops) seen.set([(b.lo[0] + b.hi[0]) / 2, (b.lo[2] + b.hi[2]) / 2].map(v => v.toFixed(2)).join(), [(b.lo[0] + b.hi[0]) / 2, (b.lo[2] + b.hi[2]) / 2, b.hi[1]]);
   const places = [...seen.values()], want = accel === 'h100' ? 8 : 4; if (places.length !== want) throw new Error(`${accel}: ${places.length} packages`);
-  const base = places[0][2], top = Math.max(...named(/^GPU die silicon backside/).flatMap(pieces).map(b => b.hi[1])), ringTop = top - RING_BELOW;
+  const base = places[0][2], top = Math.max(...named(/^GPU die silicon backside/).flatMap(pieces).map(b => b.hi[1])), ringTop = top - ringBelow(P);
   if (places.some(p => Math.abs(p[2] - base) > 1e-4)) throw new Error('the substrates are not level');
   const field = [P.dies, P.hbm.sites.map(([x, z]) => ({ x, z, w: P.hbm.w, d: P.hbm.d }))].flat().reduce((m, o) => [Math.max(m[0], Math.abs(o.x) + o.w / 2), Math.max(m[1], Math.abs(o.z) + o.d / 2)], [0, 0]).map(v => (v + .02) * K);
 
