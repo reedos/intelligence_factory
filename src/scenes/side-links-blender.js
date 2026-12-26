@@ -181,7 +181,8 @@ function build(name, nativeBuilder, options) {
     acc: view('ACC · receive redriver', built.dataHotspots.acc),
     aec: view('AEC · retimer', built.dataHotspots.aec),
   };
-  const covers = [];
+  const covers = [], frontFaces = [], OUTLINE = .3;
+  let outline = null;
   model.traverse(object => { if (object.isMesh && (object.name.includes('_cover_') || object.userData.sourceMesh === 'Coherent DSP thermal pad')) covers.push(object); });
   // Export merges by material, so lid edge metal can share a material with the
   // lower chassis. Keep thermal x-ray treatment local to lid meshes only.
@@ -195,10 +196,21 @@ function build(name, nativeBuilder, options) {
   // In close-ups the lids run behind the level title, the layer buttons and the help text, so the outline fades
   // out under those overlays instead of striking through their letters.
   if (name === 'copper') {
-    const outline = hudFadedLineMaterial({ color: 0xd3dde8, opacity: .5 });
+    outline = hudFadedLineMaterial({ color: 0xd3dde8, opacity: OUTLINE });
     for (const cover of covers) if (/lifted cover/i.test(cover.material.name)) {
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(cover.geometry, 29), outline);
-      edges.name = 'Copper lifted cover outline'; edges.raycast = () => {}; edges.onBeforeRender = outline.userData.track; cover.add(edges);
+      edges.name = 'Copper lifted cover outline'; edges.raycast = () => {}; edges.onBeforeRender = outline.userData.track; edges.renderOrder = 6; cover.add(edges);
+    }
+    // Only the face of a see-through half that is nearest the eye is drawn: a first pass writes the half's depth and no
+    // colour. Drawn without it, every fin, wall and hidden edge of the half added its own sheet and its own line, and
+    // the card underneath was seen through ten of them (close-up review 12/25/2026, L9.1).
+    const depthOnly = new THREE.MeshBasicMaterial({ name: 'Copper cover front face', colorWrite: false, transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    for (const cover of [...covers]) {
+      cover.renderOrder = 5;
+      const face = new THREE.Mesh(cover.geometry, depthOnly);
+      face.name = 'Copper cover front face'; face.renderOrder = 4; face.raycast = () => {}; face.castShadow = face.receiveShadow = false;
+      Object.assign(face.userData, { runtimeOverlay: true, flowAuditIgnore: 'depth only' });
+      cover.add(face); frontFaces.push(face);
     }
   }
   // Printed marks (lid-labels.js). Copper: each lifted upper half carries its cable class on the lid, printed in the
@@ -271,6 +283,18 @@ function build(name, nativeBuilder, options) {
   // Copper's lifted halves read as frosted shells (.15), not clear glass, so the boards under them stay the subject.
   const baseOpacity = material => options.state.mode === 'heat' ? .18 : /edge highlights/i.test(material.name) ? .32 : name === 'copper' ? .15 : .07;
   let coverFade = 1, coverOpacity = baseOpacity;
+  if (name === 'copper') {
+    // A part's own view stands just over the plug, with the lifted half between the eye and the chip: there the half fades
+    // to a trace of itself, sheet and outline, as the Unreal build's does. From the overview it is the same part as before.
+    const coverBox = new THREE.Box3();
+    for (const cover of covers) coverBox.expandByObject(cover);
+    const near = camera => THREE.MathUtils.smoothstep(coverBox.distanceToPoint(camera.position), 4, 10);
+    coverOpacity = material => baseOpacity(material) * (.1 + .9 * coverFade);
+    for (const cover of covers) {
+      cover.onBeforeRender = (renderer, scene, camera, geometry, material) => { if (coverMaterials.has(material) && material.transparent) { coverFade = near(camera); material.opacity = coverOpacity(material); } };
+      for (const edges of cover.children) if (edges.isLineSegments) edges.onBeforeRender = (renderer, scene, camera) => { outline.userData.track(renderer); outline.opacity = OUTLINE * (.12 + .88 * near(camera)); };
+    }
+  }
   if (name === 'coherent' && covers.length) {
     // Coherent part close-ups sit just beside or under the raised finned lid,
     // where its bright fin edges would crowd the view and the page title. Fade
@@ -414,6 +438,7 @@ function build(name, nativeBuilder, options) {
     // Fully closed, the housing is plain solid metal that hides what is inside it (the see-through pass then shows the
     // routes dimmed); open or moving, it is the x-ray sheet.
     const solid = shutNow() === 1;
+    for (const face of frontFaces) face.visible = !solid;
     for (const material of coverMaterials) {
       if (material.transparent === solid) { material.transparent = !solid; material.needsUpdate = true; moved = true; }
       material.opacity = solid ? 1 : coverOpacity(material);
