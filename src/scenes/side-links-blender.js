@@ -141,7 +141,9 @@ function build(name, nativeBuilder, options) {
   model.name = `Blender ${name} complete hardware`;
   finishKit(model);
   // the module board and the paddle cards wear a painted board (board-atlas.js)
-  paintBoards(model, name, name === 'coherent' ? n => /^Physical (6|10)$/.test(n) : n => n === 'Physical 0.006');
+  // on their two faces; the cut edge is plain laminate, the strip along the coherent board's sides with it
+  paintBoards(model, name, name === 'coherent' ? n => n === 'Physical 6' : n => n === 'Physical 0.006', { edge: true });
+  if (name === 'coherent') model.traverse(o => { if (o.material?.name === 'Physical 10') { o.material.color.setRGB(.14, .135, .07); o.material.roughness = .82; o.material.metalness = 0; } });
   model.traverse(object => {
     if (!object.isMesh) return;
     const materials = Array.isArray(object.material) ? object.material : [object.material];
