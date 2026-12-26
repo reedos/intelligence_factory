@@ -32,12 +32,12 @@ export const keepCwCorner = () => false;
 // Declared pass-throughs for the flow audit (tools/flow-audit.mjs): solids a CPO route enters on purpose, each with
 // the reason. Everything else a route crosses is still a finding.
 export const CPO_AUDIT = {
-  // power rises from the board through the package's seating recess into the substrate, then up the stack
-  upStack: { through: /Anodized[ _]recess/i, why: 'vertical power up through the package seat and substrate' },
-  // Broadcom-style package (12/12/2026): drawn solid on every view, so a supply path's rise from under the board runs
-  // inside the board, the package substrate and the build-up layers on purpose; on the Power view the level draws
-  // that run again through the package, dimmed (side-cpo-blender.js seeThrough, closed-flows.js xrayFlows). The ring
-  // package x-rays those layers instead and keeps the narrower declaration above.
+  // Both packages are drawn solid on every view (Broadcom-style 12/12/2026, NVIDIA-style 12/25/2026), so a supply
+  // path's rise from under the board runs inside the board and the package's layers on purpose; on the Power view the
+  // level draws that run again through the package, dimmed (side-cpo-blender.js seeThrough, closed-flows.js xrayFlows).
+  // NVIDIA-style: the board, the package's seating recess and substrate, the raised land, then the chip's substrate or
+  // a subassembly's socket interposer and its carrier.
+  upStack: { through: /Anodized[ _]recess|CPO_BOARD__Midnight[ _]laminate|Package[ _]ceramic|Package[ _]land|Socket[ _]interposer|Switch[ _]ASIC[ _]substrate/i, why: 'vertical power up through the board, the package seat and substrate, the raised land and the chip’s substrate or the socket interposer, shown through them' },
   upSolidStack: { through: /Anodized[ _]recess|CPO_BOARD__Midnight[ _]laminate|Package[ _]ceramic|Organic[ _]build-up[ _]layers/i, why: 'vertical power up through the board, the package substrate and the build-up layers, shown through them' },
   // the same rise under a Broadcom-style engine tile ends up through the tile's fan-out layer: the mold compound beside
   // its electronic die, where the through-mold vias carry power to the redistribution layer (Hot Chips 2024, slide 13)

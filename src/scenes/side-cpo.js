@@ -22,6 +22,7 @@ import { ringEicTex, cpoIntro, cpoPartCopy } from './cpo-variants.js';
 import { roundCorners, keepCwCorner, alongCable, CW_BEND, CPO_AUDIT as AU } from './side-cpo-routes.js';
 import { buildBailly, BAILLY_DETAIL, MY } from './cpo-bailly.js';
 import { tagHeat, balanceHeat, PART_W } from '../heat.js';
+import { ringLand, LANE_Y, fadeNear } from './cpo-ring-detail.js';
 export { roundCorners, keepCwCorner };
 
 export function build({ quality, state, authoredHardware = false, authoredAsicMaterial = null }) {
@@ -242,7 +243,7 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     const { scale } = engineBusWidth('ring', engines, e);
     const laneUp = ([asic, entry, land]) => {
       const [lx, lz] = land, top = [lx - e.out[0] * 0.1, Y.eng, lz - e.out[1] * 0.1];
-      return [[asic[0], Y.subTop + 0.02, asic[1]], [entry[0], Y.subTop + 0.02, entry[1]], [land[0], Y.subTop + 0.02, land[1]], top];
+      return [[asic[0], LANE_Y + 0.016, asic[1]], [entry[0], LANE_Y + 0.016, entry[1]], [land[0], LANE_Y + 0.016, land[1]], top];
     };
     const lanesOf = set => set.map(([px, py]) => engineBusPoint('ring', e, e.r, px, py, scale, engineEntryRadius('ring', e))).map(laneUp);
     // The route-ribbon overlay (flow-ribbons.js) draws every one of a flow's own path segments at full glow; with
@@ -289,8 +290,8 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // One set serves both designs, so it stays inside both dies: the square one's active width (0.2 cm off its edge),
   // and across the NVIDIA-style die's shorter way 0.1 cm off its edge.
   const activeDieSpan = (ASIC_HALF - .2) * 2, activeDieDepth = Math.min(activeDieSpan, (ASIC_DIE.ring[1] - .1) * 2);
-  // The audit's declaration follows the design on screen: the Broadcom-style package is drawn solid (12/12/2026), so
-  // there this rise runs inside the board, the substrate and the build-up layers on purpose (AU.upSolidStack).
+  // The audit's declaration follows the design on screen: both packages are drawn solid, each with its own layers, so
+  // this rise runs inside them on purpose (AU.upStack, AU.upSolidStack).
   const coreAudit = { get through() { return (kind === 'mzm' ? AU.upSolidStack : AU.upStack).through; }, get why() { return (kind === 'mzm' ? AU.upSolidStack : AU.upStack).why; } };
   for (let i = 0; i < 24; i++) { const x = (rnd() - 0.5) * activeDieSpan, z = (rnd() - 0.5) * activeDieDepth; shared('power', flow([[x, -1.2, z], [x, Y.sub, z], [x, Y.die, z]], 'core', { ...FLOW.power, audit: coreAudit })); }
   // A few sampled columns read as rising heat; a dense sheet hid the die and the plate behind it.

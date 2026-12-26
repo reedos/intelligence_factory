@@ -40,8 +40,9 @@ export const XRAY = 0.35;   // the Unreal build's FlowXRay
 // it. Returns set(shut). Twins share their source's geometry and instance data, so they cost a draw each and no
 // memory; they are hidden while the hardware is open. `floor`: nothing shows through below this height (a feed that
 // comes up from under the board is hidden by the stage floor, and would otherwise hang under the hardware as a streak).
+// A THREE.Plane in its place is the caller's to move.
 export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null } = {}) {
-  const twins = [], clip = floor === null ? null : [new THREE.Plane(new THREE.Vector3(0, 1, 0), -floor)];
+  const twins = [], clip = floor === null ? null : [floor.isPlane ? floor : new THREE.Plane(new THREE.Vector3(0, 1, 0), -floor)];
   const hidden = m => { m.depthFunc = THREE.GreaterDepth; if (clip) m.clippingPlanes = clip; return m; };
   for (const batch of built.flowRibbons?.batches || []) for (const line of [...batch.group.children]) {
     const m = line.material.clone();
