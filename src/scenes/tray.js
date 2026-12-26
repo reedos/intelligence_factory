@@ -4,7 +4,7 @@
 // across the bottom of the rear and a midplane behind the front fans (dgx-h100-layout.js).
 import { THREE, MAT, Builder, flow, canvasTex, texMat, glowMat, spinners } from '../kit.js';
 import { rbox, tube, bundle, blinkers, plumes } from '../fx.js';
-import { buildRubin } from './tray-rubin.js';
+import { buildRubin, TRAY_BLACKS } from './tray-rubin.js';
 import { computeMaterials, finishCompute, coldPlateDetail, boardFinish } from './compute-finish.js';
 import { frameCompute } from './compute-framing.js';
 import { componentView } from '../app/housing-frame.js';
@@ -810,9 +810,16 @@ export function dgxNvlRoute(i) {   // GPU i in the order the server level lists 
 
 // ---------- NVL72 compute tray (GB200, GB300): two superchip boards, liquid-cooled ----------
 // Layout: nvl-tray-layout.js (NVIDIA's DGX GB top and front views, Lenovo LP2357), shared with the board atlas, the rack and Blender.
-import { NVL_TRAY, NVL_ZF, NVL_ZB, NVL_FLOOR_Y, NVL_PLATE_LIFT, NVL_BOARD_X, NVL_BOARD, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_COLD_PLATES, NVL_FANS, NVL_FAN_ROTORS, NVL_MANIFOLD, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_REAR, NVL_MEZZ, DENSILINK, MCIO, NVL_SIDE_CHANNEL, NVL_PORT_DZ, nvlHose, nvlWallTube } from './nvl-tray-layout.js';
+import { NVL_TRAY, NVL_ZF, NVL_ZB, NVL_FLOOR_Y, NVL_PLATE_LIFT, NVL_BOARD_X, NVL_BOARD, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_COLD_PLATES, NVL_FANS, NVL_FAN_ROTORS, NVL_MANIFOLD, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_REAR, NVL_MEZZ, DENSILINK, MCIO, NVL_SIDE_CHANNEL, nvlHose, nvlWallTube } from './nvl-tray-layout.js';
 import { nvlCoolingParts, PLUMB } from './nvl-cooling-parts.js';
 export { NVL_TRAY, NVL_BOARD_X, NVL_BOARD, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_COLD_PLATES, NVL_FANS, NVL_FAN_ROTORS, NVL_MANIFOLD, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_REAR, NVL_MEZZ, DENSILINK, MCIO, nvlHose, nvlWallTube, nvlFrontForBlender } from './nvl-tray-layout.js';
+
+// Material by material, as Vera Rubin's tray has it (tray-rubin.js SKINS): the shared kit's names, so the same black mirrors the same way.
+// The superchip boards are green in NVIDIA's top views of both trays; the painted board's own colour is a neutral dark.
+const NVL_SKINS = { ...TRAY_BLACKS, 'Tray solder mask': { tone: [.62, 1.12, .42] }, 'Tray board green': { tone: .6 },
+  'Tray bronze': { mirror: 1.6, direct: .8, tone: .7, rough: .34 }, 'Tray bronze carrier': { mirror: 1.6, direct: .8, tone: .74, rough: .32 }, 'Tray bronze shade': { mirror: 1.4, direct: .6, tone: .8 },
+  'Tray hose gray': { tone: .72 }, 'Tray frame white': { tone: .5 }, 'Tray power orange': { tone: [.82, .6, .55] },
+};
 
 function buildNVL({ quality, model }) {
   const cpuLabel = 'GRACE', ultra = model.accel.id === 'gb300';
@@ -824,9 +831,6 @@ function buildNVL({ quality, model }) {
   const finish = computeMaterials();
   const { W, D, H } = NVL_TRAY, ZF = NVL_ZF, ZB = NVL_ZB;
   const floorY = NVL_FLOOR_Y, boardTop = floorY + 0.02;
-  // The two side-wall tubes from the rear quick disconnects to the manifold block: stainless, like every coolant hose
-  // (Reed, 11/14/2026). They stay with the tray when the cooling layer lifts.
-  const wallTube = Object.assign(MAT.pipeSteel.clone(), { name: 'Stainless coolant tube' });
   // NVIDIA's champagne front (DGX GB figures: a champagne perforated face and curved end handles)
   const champagne = Object.assign(new THREE.MeshStandardMaterial({ color: 0x9c8c66, roughness: 0.42, metalness: 0.62 }), { name: 'Tray front champagne' });
   const dcCable = Object.assign(new THREE.MeshStandardMaterial({ color: 0xb8432a, roughness: 0.5, metalness: 0.05 }), { name: 'Busbar-to-PDB power cable' });
@@ -963,23 +967,22 @@ function buildNVL({ quality, model }) {
   const M = NVL_MANIFOLD;
   for (const s of [-1, 1]) {
     rbox(S, M.w, M.h, M.d, MAT.nickel, s * M.x, floorY + M.h / 2, M.z, { r: 0.12 });
-    for (const dz of [-NVL_PORT_DZ, NVL_PORT_DZ]) N.cyl(0.035, 0.06, MAT.galv, s * M.x, floorY + M.h + 0.03, M.z + dz, 20);   // supply and return ports: inside the hose fittings while the layer is seated
     S.cylZ(0.07, 0.2, MAT.nickel, s < 0 ? NVL_REAR.qd.inlet : NVL_REAR.qd.outlet, NVL_REAR.qd.y, ZB - 0.1, 24);   // rear quick disconnect
   }
-  const plumbing = nvlCoolingParts(), here = new THREE.Matrix4();   // hoses, fittings, ID bands and wall tubes (nvl-cooling-parts.js)
-  N.addM(plumbing.wall, wallTube, here);
-  for (const z of M.crossZ) S.strut([-M.x + M.w / 2, floorY + 0.04, z], [M.x - M.w / 2, floorY + 0.04, z], 0.028, MAT.nickel, 10);
+  const plumbing = nvlCoolingParts(), here = new THREE.Matrix4();   // hoses, couplers, cross pipes and wall pipes (nvl-cooling-parts.js)
+  const hoseGray = name => Object.assign(new THREE.MeshStandardMaterial({ color: 0xcbccca, roughness: 0.46, metalness: 0 }), { name });
+  const pipeGray = hoseGray('Coolant pipe gray'), collarYellow = Object.assign(new THREE.MeshStandardMaterial({ color: 0xe4d97b, roughness: 0.42, metalness: 0 }), { name: 'Coupler collar yellow' });
+  N.addM(plumbing.wall, pipeGray, here); N.addM(plumbing.cross, pipeGray, here); N.addM(plumbing.fitting, MAT.nickel, here); N.addM(plumbing.collar, collarYellow, here);
 
-  // ---------- the cooling layer: cold plates seated on their chips, their fittings and the two hose loops ----------
+  // ---------- the cooling layer: cold plates seated on their chips and each board's two hoses ----------
   // Its own builder and its own named materials, so it stays one separate set of meshes through the reference export and
   // the Blender build (build-compute.py gathers them under the node IFX_COOLING_LAYER) and the viewer can lift it as one
   // piece to show the chips (NVL_PLATE_LIFT; compute-blender.js). The plate bodies themselves are authored in Blender.
   const CL = new Builder(), { gpuW, cpuW } = model.accel;
   const coolMat = (base, name) => Object.assign(base.clone(), { name: `Cooling layer: ${name}` });
-  // Hoses are braided stainless (Reed, 11/14/2026: coolant pipes, tubes and hoses are neutral steel on every level); the ID
-  // bands either side of each fitting keep the supply and return colours.
-  const cool = { fitting: coolMat(MAT.nickel, 'fitting nickel'), hose: coolMat(MAT.pipeSteel, 'stainless hose'),
-    sup: coolMat(MAT.pipeBlue, 'supply band'), ret: coolMat(MAT.pipeRed, 'return band') };
+  // Hoses are light gray and unbanded, as NVIDIA's top views show them (Reed, 12/25/2026; braided stainless until then): neutral,
+  // so the blue and red stay the coolant layers' own.
+  const cool = { hose: hoseGray('Cooling layer: gray hose') };
   const nicEach = model.accel.nicKW * 1000 / 18 / (NVL_NIC.length + NVL_FRONT[model.accel.id].dpuX.length);
   const plateWatts = p => p.kind === 'gpu' ? gpuW : p.kind === 'cpu' ? cpuW : nicEach;
   NVL_COLD_PLATES.forEach((p, k) => {
@@ -988,18 +991,22 @@ function buildNVL({ quality, model }) {
     // heat out of the package top into the plate's copper face
     for (const [dx, dz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) heatFlows.push(tagHeat(flow([[p.x + dx * p.w, floorY + 0.09, p.z + dz * p.d], [p.x + dx * p.w, p.y - 0.04, p.z + dz * p.d]], 'hot', { count: 3, speed: 0.5, size: 0.028, k: 2.6, trail: false }), part, plateWatts(p)));
   });
-  // Braided hoses through an upright fitting over each plate and on each port of the manifold blocks, with a nut and a
-  // colored ID band on the hose either side of each (nvl-cooling-parts.js; representative: the fittings follow no one product).
-  CL.addM(plumbing.hose, cool.hose, here); CL.addM(plumbing.fitting, cool.fitting, here); CL.addM(plumbing.supply, cool.sup, here); CL.addM(plumbing.return, cool.ret, here);
+  // Two hoses a board, from the manifold's couplers or a cross pipe to the blocks on its covers (nvl-tray-layout.js nvlHose).
+  CL.addM(plumbing.hose, cool.hose, here);
   const coolingFlows = [];                                 // the beads that ride in the hoses lift with the layer
   for (const bx of NVL_BOARD_X) {
     const boardW = 2 * gpuW + cpuW + 2 * nicEach;
-    const { sup, ret } = nvlHose(bx);
-    // power-mode coolant beads stay small and below clipping: the heat layer carries the coolant story
-    const beads = [flow(sup, 'cool', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false }), flow(ret, 'warm', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false })];
+    const { sup, ret, hoseSup, hoseRet, cross, crossKind } = nvlHose(bx);
+    // power-mode coolant beads stay small and below clipping: the heat layer carries the coolant story, and only it draws the water under
+    // the closed covers (thin bright lines over black covers looked like cracks in them)
+    const beads = [flow(hoseSup, 'cool', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false }), flow(hoseRet, 'warm', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false })];
     const carriers = [tagHeat(flow(sup, 'cool', { count: 20, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), `water-${bx}`, boardW, 'carrier'),
       tagHeat(flow(ret, 'warm', { count: 20, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), `water-${bx}`, boardW, 'carrier')];
-    for (const f of [...beads, ...carriers]) f.skin = PLUMB.hose * 1.5;   // drawn on the hose they run in (kit.js filmLift), out of sight in its fittings
+    for (const f of [...beads, ...carriers]) f.skin = PLUMB.hose * 1.5;   // drawn on the hose they run in (kit.js filmLift)
+    // the far side's water on its cross pipe, which stays on the tray's floor when the layer lifts
+    const under = [flow(cross, crossKind, { count: 8, speed: 0.8, size: 0.022, k: 1.5, trail: false }), tagHeat(flow(cross, crossKind, { count: 10, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), `water-${bx}`, boardW, 'carrier')];
+    for (const f of under) f.skin = M.cross.r * 1.5;
+    flows.push(under[0]); heatFlows.push(under[1]);
     flows.push(...beads); heatFlows.push(...carriers); coolingFlows.push(...beads, ...carriers);
   }
   const trayWaterW = 4 * gpuW + 2 * cpuW + 4 * nicEach;
@@ -1174,7 +1181,8 @@ function buildNVL({ quality, model }) {
     S.box(0.16, 0.135, 0.2, MAT.galv, x, y, ZF - 0.1);
     for (const s of [-1, 1]) { N.box(0.16, 0.012, 0.012, MAT.nickel, x, y + s * 0.0615, ZF + 0.012); N.box(0.012, 0.135, 0.012, MAT.nickel, x + s * 0.074, y, ZF + 0.012); }
     N.box(0.13, 0.11, 0.004, MAT.black, x, y, ZF + 0.008);
-    statusLeds.push({ p: [x - 0.045, y + 0.075, ZF + 0.012], color: '#5cf29a', rate: 1.2 }, { p: [x + 0.045, y + 0.075, ZF + 0.012], color: '#f2b84a', rate: 2.1 });
+    const ly = y + 0.0285;   // the authored jack's two lamps
+    statusLeds.push({ p: [x - 0.0665, ly, ZF + 0.03], color: '#5cf29a', rate: 1.2 }, { p: [x + 0.0665, ly, ZF + 0.03], color: '#f2b84a', rate: 2.1 });
   }
   // A module seated in each OSFP cage: its nose stands 15 mm proud of the face with the MPO receptacle on it, a pull tab
   // below and the lid label on the exposed top. The module is the OSFP MSA's 22.58 x 13.0 mm and the cage the 24.6 x 14.8 mm
@@ -1391,15 +1399,15 @@ function buildNVL({ quality, model }) {
   const SC = NVL_SIDE_CHANNEL, chanZ0 = SC.z0 - 0.08, chanZ1 = SC.z1 + 0.08;
   const overRound = (c, lift) => c.poly.filter((_, j) => j % 3 === 0 || j === c.poly.length - 1).map(([px, py, pz]) => [px, py + c.r + lift, pz]);
   const overPoly = (poly, r, lift) => poly.filter((_, j) => j % 3 === 0 || j === poly.length - 1).map(([px, py, pz]) => [px, py + r + lift, pz]);
-  // each NIC's lanes: out of the chip into its DensiLink header, along its cable (in the fan row's side channel at the channel's
-  // middle, over the bundle), through the OverPass termination into its cage and the module seated there
+  // each NIC's lanes: out of the chip into its DensiLink header, along its cable (in the fan row's side channel near the channel's
+  // middle, just over one cable of the bundle), through the OverPass termination into its cage and the module seated there
   const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
   nicCardX.forEach((x, i) => {
     const s = Math.sign(x), c = CBL.densilink.find(c => c.nic === i && Math.abs(c.head[0]) < Math.abs(x)), cx = nicX[i];
     const top = DL.rows[1] + DL.r + 0.015 + (c.row === 'high' ? 0.012 : 0);
     const ride = overRound(c, 0.012).map(([px, py, pz]) => {
       const w = smooth((pz - (chanZ0 - 0.22)) / 0.22) * smooth(((chanZ1 + 0.22) - pz) / 0.22);   // 1 inside the channel, easing out over 22 mm
-      return [px + (s * SC.x - px) * w, py + (top - py) * w, pz];
+      return [px + (s * (SC.x + 0.015) - px) * w, py + (top - py) * w, pz];
     });
     const [mx] = c.cage, termZ = CBL.termZ;
     dataFlows.push(flow([[x, mezzY + 0.03, nicZ], [c.head[0], mezzTop + 0.02, c.head[1]], ...ride, [mx, cageY, termZ + DL.term.d], [cx, cageY, ZF - 0.3], [cx, cageY, ZF + 0.1]], 'eth', { count: 10, speed: 0.9, size: 0.03, k: 2.3, trailR: 0.01,
@@ -1429,13 +1437,19 @@ function buildNVL({ quality, model }) {
     const c = CBL.host.find(c => c.dpu === d), [[bx, bz], [, zB]] = c.board, [hx] = c.card;
     const f = flow([[gx, yIn, cz + 0.25], [bx, yIn, bz], [bx, boardTop + MCIO.v8.h, bz], ...overPoly(c.x8[0], c.legR, 0.01), [hx, plugY, DCARD.z0 + 0.03], chip], 'pcie', { count: 6, speed: 0.6, size: 0.024, k: 2.0, trailR: 0.008,
       audit: { within: [...inBoard.within, [bx - MCIO.v8.w / 2 - 0.02, floorY, Math.min(bz, zB) - 0.06, bx + MCIO.v8.w / 2 + 0.02, boardTop + MCIO.plug.top + 0.03, Math.max(bz, zB) + 0.06],
+        ...c.splits.map(([sx, sy, sz]) => [sx - 0.1, sy - 0.08, sz - 0.1, sx + 0.1, sy + 0.08, sz + 0.1]),
         [Math.min(hx, chip[0]) - MCIO.ra8.w / 2 - 0.02, DCARD.y - 0.02, plugZ - 0.02, Math.max(hx, chip[0]) + MCIO.ra8.w / 2 + 0.02, plugY + MCIO.plug.t, DSINK.z + 0.05]],
-        why: inBoard.why + '; up through its MCIO receptacle and plug; at the card through the right-angle plug and receptacle and across the card to the chip' } });
+        why: inBoard.why + '; up through its MCIO receptacle and plug, along the cable through the boot at each split; at the card through the right-angle plug and receptacle and across the card to the chip' } });
     f.dpuHost = d; dataFlows.push(f);
   });
   // the DPU's ports: out of the chip under its sink, forward over its card to its QSFP112 cages
   // (into the first cage, ending behind its mouth: a path out through the front face crossed the face plate between the cages)
-  for (const x of dpuX) dataFlows.push(flow([[x + DSINK.dx, 0.25, DSINK.z], [x + DSINK.dx, 0.25, ZF - 0.7], [FRONT.storageX.find(q => Math.abs(q - x) < 0.6), FRONT.storageY, ZF - 0.4], [FRONT.storageX.find(q => Math.abs(q - x) < 0.6), FRONT.storageY, ZF - 0.08]], 'eth', { count: 5, speed: 0.6, size: 0.028, k: 1.6, trailR: 0.01 }));
+  for (const x of dpuX) {
+    const cx = FRONT.storageX.find(q => Math.abs(q - x) < 0.6), chipX = x + DSINK.dx, cy = FRONT.storageY;
+    dataFlows.push(flow([[chipX, 0.25, DSINK.z], [chipX, 0.25, ZF - 0.7], [cx, cy, ZF - 0.4], [cx, cy, ZF - 0.08]], 'eth', { count: 5, speed: 0.6, size: 0.028, k: 1.6, trailR: 0.01,
+      audit: { within: [[chipX - 0.1, DCARD.y - 0.02, DSINK.z - 0.05, chipX + 0.1, 0.3, ZF - 0.62], [cx - 0.11, cy - 0.06, ZF - 0.5, cx + 0.11, cy + 0.06, ZF - 0.05]],
+        why: 'out of the chip under its heat sink, over the card, into the QSFP112 cage through its rear connector' } }));
+  }
   dataFlows.forEach(f => scene.add(f.group));
   // air over the parts water does not reach, front to back through the fan row: one tray's share of the rack's NICs, DPUs,
   // drives, fans and management, and of its bus-converter losses
@@ -1478,7 +1492,7 @@ function buildNVL({ quality, model }) {
   const [g0x, g0z] = gpus[1];
   // The cooling layer's control: seated to start; picking a part that lies under a plate lifts it, picking the plates
   // seats it. The plates' pin rides with the layer.
-  const cooling = coolingLift(scene, { liftOnPick: ['gpu', 'grace', 'nic', 'gpuheat', 'cx'], seatOnPick: ['coldplates'] });
+  const cooling = coolingLift(scene, { liftOnPick: ['gpu', 'grace', 'nic', 'gpuheat', 'cx', 'vrm', 'lpddr', 'c2c'], seatOnPick: ['coldplates'] });
   const coldplatesHot = { pos: [NVL_GPU[1][0], 0.42, NVL_GPU[1][1]], rides: 'cooling', view: { pos: [-3.2, 2.3, -0.4], target: [-0.9, 0.22, -2.4] } };
   // GPU close-up: from the front, in the gap between the board and the lifted plates, looking down on the package (dies and
   // HBM), as on H100 and Rubin. Picking the part lifts the cooling layer first (cooling-lift.js). Farther out along the same
@@ -1486,6 +1500,15 @@ function buildNVL({ quality, model }) {
   const gpuClose = { pos: [gpus[3][0], 0.2, gpus[3][1]], exposure: 0.9,
     view: { exact: true, pos: [gpus[3][0] - 0.16, 0.62, gpus[3][1] + 0.96], target: [gpus[3][0], 0.07, gpus[3][1] - 0.02],
       portrait: { pos: [gpus[3][0] + 0.06, 0.98, gpus[3][1] - 1.01], target: [gpus[3][0], 0.07, gpus[3][1] - 0.02] } } };
+  // One cover lies over Grace and one over each pair of GPUs, so what is under them is looked at from the side or the front, low enough to
+  // pass under the lifted covers (their copper stands 0.12 + NVL_PLATE_LIFT over the floor); a phone, which stands back, on the same line.
+  const c0 = cpus[0][0], vrmAt = [g0x, 0.07, g0z + VRM_DZ];
+  const under = (at, from, far) => ({ exact: true, pos: from, target: at, portrait: { pos: far, target: at } });
+  const graceView = under([c0, 0.07, cpus[0][1]], [c0 - 1.3, 0.85, cpus[0][1] + 0.35], [c0 - 2.2, 1.35, cpus[0][1] + 0.5]);
+  const c2cView = under([c0 + 0.1, 0.06, -2.32], [c0 - 1.2, 0.84, -2.2], [c0 - 2.1, 1.34, -2.1]);
+  const vrmView = under(vrmAt, [g0x + 0.12, 0.58, vrmAt[2] + 1.0], [g0x + 0.1, 0.95, vrmAt[2] - 2.0]);
+  const heatView = under([gpus[3][0], 0.24, gpus[3][1] + 0.05], [gpus[3][0] + 1.5, 0.85, gpus[3][1] + 0.75], [gpus[3][0] + 2.5, 1.25, gpus[3][1] + 1.2]);
+  scene.userData.traySkins = NVL_SKINS;   // how the authored model's blacks, bronze and boards sit in the level's light (compute-art-direction.js)
   finishCompute(scene, finish);
   scene.userData.gpuPackageDrawn = pkgLog;
   scene.userData.computeGeneration = { id: model.accel.id, gpus: 4, cpus: 2, fans: NVL_FANS.length, fanRotors: NVL_FAN_ROTORS.length, dpuCount: dpuX.length, nicCount: 4, nic: ultra ? 'ConnectX-8' : 'ConnectX-7',
@@ -1503,8 +1526,8 @@ function buildNVL({ quality, model }) {
       // each E1.S sled's front carries its capacity: NVIDIA's DGX GB guide lists "4x 3.84TB E1.S NVMe per compute tray" for both
       // generations (Lenovo's reference BOM fits 3.84 TB as well; 7.68 TB is an option)
       { name: 'E1.S drive capacity', lines: [{ text: 'E1.S', size: .34, weight: 700 }, { text: '3.84 TB', size: .4, weight: 700 }],
-        text: { px: 96, aspect: 0.6, ink: '#2a2620', align: 'center', pad: .04 }, size: [.1, .16],
-        spots: dv.fitted.map(b => ({ from: [dv.x[b], dv.y, ZF + .7], dir: [0, 0, -1] })), material: { roughness: .5 } }],
+        text: { px: 96, aspect: 0.6, ink: '#2a2620', align: 'center', pad: .04 }, size: [.084, .14],
+        spots: dv.fitted.map(b => ({ from: [dv.x[b] - .0245, dv.y + .02, ZF + .7], dir: [0, 0, -1] })), material: { roughness: .5 } }],
     scene, flows, powerDraw: PD,
     look: { env: 'studio', envIntensity: 0.5, exposure: 0.98, bloom: 0.36, threshold: 2.0, ao: 0.12, dof: true },
     camera: { pos: [5.9, 6.4, 7.6], target: [0, 0.1, -0.4], near: 0.02, far: 400, min: 1, max: 30 },
@@ -1512,9 +1535,9 @@ function buildNVL({ quality, model }) {
       osfp: osfpHot,
       clip: { pos: [0, 0.4, ZB - 0.15], view: { pos: [2.4, 2.2, ZB - 3.0], target: [0, 0.2, ZB] } },
       ibc: hs([P.ibcX[0], 0.35, P.ibcZ], [-1.4, 2.2, 1.6]),
-      vrm: hs([g0x, 0.2, g0z + VRM_DZ], [1.4, 1.5, 1.6]),
+      vrm: { pos: [g0x, 0.2, g0z + VRM_DZ], view: vrmView },
       gpu: gpuClose,
-      grace: { pos: [cpus[0][0], 0.18, cpus[0][1]], view: { pos: [cpus[0][0] - 1.6, 1.9, cpus[0][1] - 0.9], target: [cpus[0][0], 0.05, cpus[0][1]] } },
+      grace: { pos: [cpus[0][0], 0.18, cpus[0][1]], view: graceView },
       // Close on the outboard LPDDR5X columns beside Grace; the pin sits on a package, not bare board.
       lpddr: { pos: [cpus[1][0] + NVL_LPDDR.dx[1], 0.12, cpus[1][1] + NVL_LPDDR.dz[1]], view: { pos: [cpus[1][0] + 1.6, 1.4, cpus[1][1] + 1.4], target: [cpus[1][0] + 0.5, 0.05, cpus[1][1]] } },
       coldplates: coldplatesHot,
@@ -1527,13 +1550,13 @@ function buildNVL({ quality, model }) {
     heatHotspots: {
       osfp: osfpHot,
       coldplates: coldplatesHot,
-      gpuheat: { pos: [gpus[3][0], 0.2, gpus[3][1]], view: { pos: [gpus[3][0] + 1.5, 2.0, gpus[3][1] + 1.8], target: [gpus[3][0], 0.05, gpus[3][1]] } },
+      gpuheat: { pos: [gpus[3][0], 0.2, gpus[3][1]], view: heatView },
       fans: fansHot,
       qd: qdHot,
     },
     dataHotspots: {
       nvconn: nvconnHot,
-      c2c: { pos: [cpus[0][0], 0.3, -2.3], view: { pos: [cpus[0][0] + 1.2, 2.2, -2.3], target: [cpus[0][0], 0.05, -2.3] } },
+      c2c: { pos: [cpus[0][0], 0.3, -2.3], view: c2cView },
       cx: nicHot,
       osfp: osfpHot,
       dpu: hs([dpuX.at(-1) + DSINK.dx, 0.42, DSINK.z], [-1.2, 1.6, 2.6]),

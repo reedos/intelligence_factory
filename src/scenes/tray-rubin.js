@@ -35,9 +35,12 @@ const SHUT=[
 ];
 // Material by material: `mirror` what it takes of the soft surroundings, `direct` the share kept of the hard lights' own highlight,
 // `tone` a factor on its colour (one a channel, or one for all). The covers stay the darkest, hoses a little softer, mouldings a little glossier.
-const SKINS = {
+export const TRAY_BLACKS = {
   'Tray cover black': { mirror: 1.7, direct: .5 }, 'Tray cover black deep': { mirror: 1.2, direct: .5 }, 'Tray plate black': { mirror: 1.7, direct: .45 }, 'Tray hose black': { mirror: 2.3, direct: .9 },
   'Tray fitting black': { mirror: 2.4, direct: .35, rough: .42 }, 'Tray coupler silver': { mirror: .9, direct: .15, tone: .74, rough: .4 }, 'Tray pull tab': { mirror: 1.6 }, 'Tray connector polymer': { mirror: 1.6 },
+};
+const SKINS = {
+  ...TRAY_BLACKS,
   'Tray spring white': { tone: .62 }, 'Tray frame white': { tone: .62 }, 'Tray solder mask': { tone: .5 },
   'Tray memory black': { mirror: 1.2, direct: .5 }, 'GPU die silicon backside': { tone: [2.2, 2.1, 1.8] }, 'Vera die silicon': { tone: [2.5, 2.35, 2] },
 };

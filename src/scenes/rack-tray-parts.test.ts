@@ -60,7 +60,10 @@ describe('the rack pulls out the tray the tray level draws: every part, in the s
     rack.scene.traverse((o: any) => { const m = o.isMesh && !Array.isArray(o.material) && tones[o.material.name] && !untoned.has(o.material) ? o.material : null; if (m) { untoned.add(m); m.color.multiplyScalar(1 / (tones[m.name].tone ?? 1)); } });
     // its end posts reach 252 mm, over the rack's own slide rails and side trim, which start at 250 mm
     const ignore = id === 'rubin' ? `${RACK_OWNED}|^Fine graphite anodizing|^Machined precision edge` : RACK_OWNED;
-    const B = levelParts(rack.scene, THREE, { toMm: [hook.x, hook.floor, hook.z, 1000], box: region, ignore });
+    // the rack's two slide rails lie right against the tray's walls: long strips the tray level does not have
+    const slideRail = (p: any) => Math.abs(Math.abs(p.x) - 224.3) < 0.5 && p.w < 5 && p.d > 1500;
+    const all = levelParts(rack.scene, THREE, { toMm: [hook.x, hook.floor, hook.z, 1000], box: region, ignore }), B = all.filter((p: any) => !slideRail(p));
+    if (id !== 'h100') expect(all.length - B.length, 'slide rails').toBe(2);
     const cmp = compareParts(A, B, { tol: 5, minMm: 8 });
     const report = (title: string, list: any[], f: (q: any) => string) => list.length ? `\n${title} (${list.length}): ${list.slice(0, 8).map(f).join('; ')}` : '';
     const text = report('only at the tray level', cmp.missing, line) + report('only in the rack', cmp.extra, line) + report('offset', cmp.offset, (q: any) => `${line(q.a)} -> ${q.by} mm`)

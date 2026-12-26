@@ -377,18 +377,22 @@ describe('generation-specific compute hardware',()=>{
    let meta:any;assets.get(`compute-${kind}-${id}`).scene.traverse((o:any)=>{if(o.userData.ifxCompute)meta=JSON.parse(o.userData.ifxCompute);});expect(meta.accel).toBe(id);
   }
  });
- it('keeps the service switch tray within the nine-tray census and shows two or four ASICs',()=>{
+ it('keeps the service switch tray within the nine-tray census, and its two or four ASICs lie under its own covers',()=>{
   for(const id of ['gb200','gb300','rubin']){
    const b=wrappers[0].build(options(id)),g=b.scene.userData.computeGeneration;
    expect(g.computeTrays).toBe(18);expect(g.switchTrays).toBe(9);expect(g.openedSwitchChips).toBe(id==='rubin'?4:2);
-   const m=meshes(b.scene).filter(o=>(Array.isArray(o.material)?o.material:[o.material]).some((m:any)=>/^NVLink [56] switch silicon/.test(m.name)));
-   expect(m.length).toBeGreaterThan(0);
-   // Each disjoint silicon envelope contains actual authored vertices.
+   // The opened tray is NVIDIA's (12/26/2026, L3.11): its ASICs are covered, as in the figures. Straight down at each of the
+   // positions the flows and the power draw use, the first solid is the tray's own hardware, inside its height.
+   const m=meshes(b.scene).filter(o=>!Array.isArray(o.material)&&/^Tray /.test(o.material.name));
+   expect(m.length).toBeGreaterThan(10);
    // the opened switch tray's frame and chip positions as rack.js reports them (scene.userData.switchTray)
    const st=b.scene.userData.switchTray,sy=st.y,sz=st.z,positions=st.chips;
    expect(positions).toHaveLength(id==='rubin'?4:2);
    b.scene.updateMatrixWorld(true);
-   for(const [x,z]of positions){let vertices=0;for(const mesh of m){const p=mesh.geometry.attributes.position;for(let i=0;i<p.count;i++){const v=new THREE.Vector3().fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld);if(Math.abs(v.x-x)<.043&&Math.abs(v.z-(sz+z))<.043&&Math.abs(v.y-(sy+.004))<.006)vertices++;}}expect(vertices).toBeGreaterThan(12);}
+   for(const [x,z]of positions){
+    const hit=new THREE.Raycaster(new THREE.Vector3(x,sy+.022,sz+z),new THREE.Vector3(0,-1,0),0,.05).intersectObjects(m,false)[0];
+    expect(hit,`${id} ASIC at ${x}, ${z}`).toBeDefined();expect(hit.point.y).toBeGreaterThan(st.floor);expect(hit.point.y).toBeLessThan(st.floor+.0436);
+   }
   }
  });
  it('Rubin uses a fanless two-bay tray, eight NICs and hose-fed cooling channels',()=>{
@@ -591,8 +595,8 @@ it('rack optics seat on compute units, retain generation port counts and termina
   const hardware=b.scene.getObjectByName('Blender complete rack hardware');hardware.updateMatrixWorld(true);
   // Limit intersections to the connector boots. Testing every screw, chassis
   // face and cable triangle for every lead needlessly scales with rack detail.
-  // Vera Rubin's boots are drawn with their leads (rack-optics.js), over the modules of the shipped fronts.
-  const connectors=meshes(id==='rubin'?b.scene:hardware).filter(o=>(Array.isArray(o.material)?o.material:[o.material]).some((m:any)=>m.name.startsWith('MPO APC connector boot')));
+  // The NVL72 racks' boots are drawn with their leads (rack-optics.js), over the modules of the shipped fronts.
+  const connectors=meshes(id==='h100'?hardware:b.scene).filter(o=>(Array.isArray(o.material)?o.material:[o.material]).some((m:any)=>m.name.startsWith('MPO APC connector boot')));
   expect(connectors.length).toBeGreaterThan(0);
   // the jackets are drawn natively along their routes (rack-optics.js), not baked into the GLB
   const cables=meshes(b.scene).filter(o=>(Array.isArray(o.material)?o.material:[o.material]).some((m:any)=>m.name.startsWith('Optical patch cable jacket')));

@@ -64,7 +64,13 @@ export const NVL_FANS = [-1.86, -1.44, -1.02, -0.42, 0.42, 1.02, 1.44, 1.86].map
 export const NVL_FAN_ROTORS = NVL_FANS.flatMap(f => [-1, 1].map(s => ({ x: f.x, y: NVL_FLOOR_Y + f.h / 2, z: f.z + s * (f.d / 2 + 0.008), r: 0.16 })));
 // The in-tray manifold: a block at each side wall, fed from the rear quick disconnects by tubes along the walls and joined by
 // two cross tubes (NVIDIA's top view labels the "Manifold" mid-tray, ahead of the NICs, with tubes along the side walls).
-export const NVL_MANIFOLD = { x: 1.78, z: -0.45, w: 0.28, h: 0.24, d: 0.32, crossZ: [-0.38, -0.52] };
+// Redrawn 12/26/2026 from the same figure at full size (close-up review L4.6): a flat steel block against each wall, two quick
+// couplers on its inner face lying across the tray with a yellow collar on each, and two cross pipes on the floor under the
+// cables. The left block is the cold one and the right the warm, as their wall pipes and NVIDIA's inlet and outlet labels say.
+//   coupler  its two center lines (z), its height, how far it reaches in (x: from the block's face to the collar's inner end)
+//   cross    the cross pipes' height and radius; drop: where each rises to its board's hose [|x|, z]
+export const NVL_MANIFOLD = { x: 2.01, z: -0.385, w: 0.22, h: 0.3, d: 0.42, coupler: { z: [-0.27, -0.5], y: 0.17, r: 0.08, collar: [1.17, 1.33] },
+  cross: { y: 0.064, r: 0.032, drop: { cool: [0.335, -0.43], warm: [-0.335, -0.29] } } };
 // Power: the rack busbar's clip at the rear center, cabled forward to the power distribution board with its two bus
 // converters (NVIDIA's top view: "Power connector", "Power Distribution Board"; SemiAnalysis: the PDB "takes 48V DC from the
 // rack level busbar and steps it down to 12V"), and 12 V cables back to RapidLock lugs on each board. NVIDIA's GB200 and
@@ -74,7 +80,7 @@ export const NVL_MANIFOLD = { x: 1.78, z: -0.45, w: 0.28, h: 0.24, d: 0.32, cros
 // and the right converter), and the BMC board runs along its left side ("BMC").
 //   ibcX/ibcZ/ibc  the converters' centers and footprint; inX/inZ the 48 V input block; outZ the 12 V cable connectors along
 //   the board's rear edge; lugZ the RapidLock 12 V lugs at each superchip board's front edge
-export const NVL_PDB = { x: 0.12, z: 1.31, w: 1.28, d: 1.14, ibcX: [-0.3, 0.52], ibcZ: 1.2, ibc: { w: 0.3, d: 0.66 }, inX: 0.1, inZ: 1.74, outZ: 0.81, lugZ: -0.76 };
+export const NVL_PDB = { x: 0.12, z: 1.31, w: 1.28, d: 1.14, ibcX: [-0.3, 0.52], ibcZ: 1.2, ibc: { w: 0.3, d: 0.66 }, inX: 0.17, inZ: 1.86, outZ: 0.81, lugZ: -0.76 };
 // The tray BMC board beside the PDB, to its left (NVIDIA's top views: "BMC", a long narrow board with a module card standing
 // in a slot along it). Its front-panel ports stay on the console board in the center bay (NVL_FRONT.console).
 export const NVL_BMC = { x: -0.68, z: 1.33, w: 0.28, d: 1.1 };
@@ -175,16 +181,16 @@ function nvlFront(dpuBays, drivesTo) {
     cageX, cageY: 0.12, cageZ: ZF - 0.28, mouthZ: ZF - 0.03,
     faceZ: ZF + 0.126, lidZ: ZF + 0.075,                    // faceZ: the seated module's MPO face; lidZ: its printed lid label
     storageX: dpuX.flatMap(x => BAY.qsfp.map(o => +(x + o).toFixed(4))), storageY: 0.33, storageZ: ZF - 0.18,
-    mgmt: [{ x: 0.58, y: 0.33, role: 'tray BMC' }, ...dpuX.map(x => ({ x: +(x + BAY.dpuRj45).toFixed(4), y: 0.33, role: 'BlueField-3 BMC' }))],
+    mgmt: [{ x: 0.58, y: 0.238, role: 'tray BMC' }, ...dpuX.map(x => ({ x: +(x + BAY.dpuRj45).toFixed(4), y: 0.33, role: 'BlueField-3 BMC' }))],
     inband: { x: -BAY_X + BAY.inband, y: 0.12 },
     console: { usbX: 0.58, usbY: 0.17, dpX: 0.72, pullX: 0.81 },
     bezelX: [-2.15, -0.855, 0.84, 2.15],
-    io: { z0: 0.62, z1: +(ZF - 0.03).toFixed(4), w: 1.26, wallH: 0.376, lowH: 0.2, outerH: 0.27, rearH: 0.12, notch: { w: 0.34, d: 0.45 } },
+    io: { z0: 0.9, z1: +(ZF - 0.03).toFixed(4), w: 1.26, wallH: 0.376, lowH: 0.2, outerH: 0.27, rearH: 0.12, notch: { w: 0.42, d: 0.06 } },
     cageBoard: { z0: 2.15, z1: +(ZF - 0.05).toFixed(4), w: 1.2 },
     riser: null,
     dpuCard,
     dpuSink: { dx: -0.1, z: +(ZF - 1.35).toFixed(4), w: 0.5, d: 0.45 },
-    cover: { z0: 2.64, z1: +(ZF - 0.045).toFixed(4), w: 4.16, y: 0.412, t: 0.012 },
+    cover: { z0: 2.745, z1: +(ZF - 0.045).toFixed(4), w: 4.32, y: 0.418, t: 0.012 },
     bpHousing: { z0: 2.43, z1: +(backplaneZ - 0.01).toFixed(4) },
     driveConn: { x: drives.fitted.map(b => drives.x[b]), z: 2.38, y: NVL_FLOOR_Y + 0.12 },
     auxBoard: { x: 0.6, z: 2.17, w: 0.26, d: 0.48 },
@@ -255,7 +261,7 @@ function nvlCables(F) {
       : [[nx - s * 0.01, 0.345, -0.64], [nx - s * 0.3, 0.33, -0.5], [C + s * 0.16, ry + 0.07, -0.34], [C, ry + 0.01, -0.2]];
     // in the module the outer NIC's pair stays up over the inner NIC's until it is clear of it, then drops to the floor
     const module = inner ? [[C + s * 0.3, ry, 0.88], [cg + s * 0.05, F.cageY, 1.35], [cg + s * 0.15, F.cageY, 1.9], [cg + s * 0.05, F.cageY, 2.45]]
-      : [[C + s * 0.3, ry, 0.88], [C + s * 0.62, 0.23, 1.1], [cg - s * 0.14, 0.2, 1.36], [cg, F.cageY, 1.66]];
+      : [[C + s * 0.3, ry, 0.88], [C + s * 0.62, 0.216, 1.1], [cg - s * 0.14, 0.195, 1.36], [cg, F.cageY, 1.66]];
     const pts = [[nx, y0, hz], [nx, y0 + 0.05, hz], [nx, y0 + 0.1, hz], [nx, y0 + 0.152, hz + 0.055], ...approach, [C, ry, FAN_Z0 - 0.05], [C, ry, 0.08], [C, ry, 0.3], [C, ry, FAN_Z1 + 0.03], [C + s * 0.12, ry + 0.003, 0.7],
       ...module, [cg, F.cageY, 2.95], [cg, F.cageY, termZ]].map(r4);
     return { nic: i, s, inner, cg, pts, poly: resample(catmullRom(pts), 0.02) };
@@ -287,9 +293,10 @@ function nvlCables(F) {
   const BU = MCIO.bundle, yp = +(NVL_FLOOR_Y + 0.02 + MCIO.plug.top).toFixed(4), CC = 0.125, CY = 0.27;
   const host = F.dpuHost.map((h, d) => {
     const s = Math.sign(h.board[0][0]), [[bx, zA], [, zB]] = h.board, [[far], [near]] = h.card;
-    const m1 = [s * 0.2, 0.275, -0.98], m2 = [s * 1.5, 0.295, 1.66];
+    const m1 = [s * 0.2, 0.275, -0.98], m2 = [s * 1.5, 0.27, 1.66];
     const trunk = [m1, [s * 0.17, 0.275, -0.62], [s * CC, CY, FAN_Z0 - 0.05], [s * CC, CY, 0.08], [s * CC, CY, 0.3], [s * CC, CY, FAN_Z1 + 0.03],
-      [s * 0.3, 0.262, 0.585], [s * 0.5, 0.29, 0.62], [s * 0.75, 0.335, 0.66], [s * 0.98, 0.335, 0.86], [s * 1.25, 0.325, 1.2], [s * 1.46, 0.31, 1.5], m2].map(r4);
+      // in the module along its inner wall, beside the small board that stands there on GB200 (12/26/2026)
+      [s * 0.3, 0.262, 0.585], [s * 0.5, 0.29, 0.62], [s * 0.74, 0.335, 0.7], [s * 0.9, 0.34, 0.88], [s * 0.945, 0.3, 1.1], [s * 0.96, 0.236, 1.34], [s * 1.05, 0.216, 1.52], [s * 1.28, 0.228, 1.64], m2].map(r4);
     const legs = [
       [[bx, yp, zA], [bx, yp + 0.025, zA], [s * 0.2, 0.295, zA + 0.06], [s * 0.155, 0.295, -1.22], [s * 0.165, 0.285, -1.1], m1],      // board, rear (A)
       [[bx, yp, zB], [bx, yp + 0.025, zB], [bx, 0.282, zB + 0.06], [s * 0.235, 0.28, -1.1], m1],                                     // board, front (B)
@@ -311,8 +318,11 @@ function nvlCables(F) {
     const x = DC.x[k], start = [x, +(DC.y + 0.005).toFixed(4), +(DC.z - 0.11).toFixed(4)], [lx, lz] = st.land, s = Math.sign(lx);
     let pts;
     if (st.to === 'dpu') {
-      const far = st.lane === 1, zt = far ? 1.3 : 1.45, yt = far ? 0.34 : 0.305;
-      pts = [start, [x, far ? 0.25 : 0.23, 2.08], [s * (far ? 0.6 : 0.8), yt, far ? 1.74 : 1.84], [s * 0.95, yt, zt], [lx, yt - 0.015, zt + 0.02], [lx, 0.275, 1.84], [lx, plugY, plugZ]];
+      // ahead of the small board, side by side: the farther receptacle's cable turns in first, the nearer one's ahead of it
+      const far = st.lane === 1, zt = far ? 1.58 : 1.72, yt = far ? 0.325 : 0.3;
+      pts = [start, [x, far ? 0.25 : 0.23, 2.08], [s * (far ? 0.6 : 0.76), yt, far ? 1.74 : 1.86], [s * 0.93, yt, zt], [lx - s * 0.04, yt, zt + 0.02], [lx, yt - 0.01, zt + 0.08], [lx, 0.27, 1.88], [lx, plugY, plugZ]];
+      // the drive nearest its card carries its slack as a low bow in the center bay, under the other's cable
+      if (!far && s < 0) pts.splice(1, 3, [x + 0.01, 0.19, 2.08], [-0.67, 0.225, 1.8], [-0.65, 0.245, 1.6], [-0.69, 0.25, 1.48], [-0.76, 0.25, 1.455], [-0.82, 0.255, 1.54], [-0.92, 0.27, 1.7]);
     } else {
       const outer = Math.abs(NVL_NIC[st.index][0]) > 1, xc = s < 0 ? (outer ? -0.5 : -0.08) : (outer ? 0.3 : 0.07), xch = s * (outer ? 0.146 : 0.06);   // 0.146 (was 0.14): the left pair came within 0.057 of each other ahead of the fans, under two cable radii
       // Across the NIC row the two cables of a board lie side by side over the inner NIC's seated cold plate (its lid and screws end at
@@ -351,35 +361,43 @@ export const nvlFrontForBlender = () => Object.fromEntries(Object.entries(NVL_FR
 export const NVL_REAR = { connectorX: NVL_GPU.map(([x]) => x), connectorZ: NVL_ZB + 0.18, qd: { inlet: -1.96, outlet: 1.96, y: 0.22 } };
 NVL_REAR.manifoldX = [NVL_REAR.qd.inlet, NVL_REAR.qd.outlet];
 // The coolant path, tray frame. walls: from each rear quick disconnect along its side wall into the manifold block.
-// sup/ret (per board), at the seated plates' fitting heights: out of a fitting on the block, along the board's outer edge
-// clear of the NIC cable boots, over the outer NIC's plate, back to the outer GPU, across to the inner GPU (sup); then
-// forward over Grace and the inner NIC, out between the two NICs' cable boots, over the NIC cables where they lie lowest,
-// along the fans and into the block's other fitting (ret). supFit/retFit: the control points where the hose runs through an
-// upright fitting (nvl-cooling-parts.js: one over each plate, one on each of the block's two ports), with a nut and an ID
-// band on the hose either side of it; the other points only shape the hose. Redrawn 12/25/2026 (close-up review L4.5): the
-// hoses pass over the middle of each plate and square through its fitting, no two fittings stand closer than 16 mm, and
-// both ends stop in a fitting on the block (they used to run bare into its top at a slant, 4 mm beside its ports).
-// The route is the Unreal build's seated one (seat_plates.py new_hoses, 11/02/2026) but for that; cooling-lift.test.ts pins
-// it and tools/patch-tray-cooling.mjs --check tests it against every triangle of the built tray. The rack's pulled tray
-// runs its coolant beads along the same paths.
-export const NVL_PORT_DZ = 0.08;   // the block's supply and return ports, behind and ahead of its middle
+// 12/26/2026 (close-up review L4.6, NVIDIA's top view at full size): each board has two light gray hoses. The long one brings the
+// cold water: along the middle of the board over Grace's cover to the block at the end of the bar between the two GPU covers.
+// The short one takes the warm water from a block in the middle of Grace's cover. Both boards are the same board, not mirrored.
+// The left board's long hose starts at the cold block's front coupler and the right board's short hose ends at the warm block's;
+// the other two reach across the tray on the cross pipes. Under the covers the water runs over the two GPUs, then Grace and the NICs
+// (representative). They pass over the NIC cables where those lie lowest and stay a hose's width from every cable, plug and tie:
+// cooling-lift.test.ts measures it.
+//   sup, ret   the whole course of the beads; hoseSup, hoseRet: the drawn hose (its first and last control points) in it
+//   cross      the cross pipe that carries this board's far side, coupler to hose
+export const NVL_HOSE_R = 0.05;
 export function nvlHose(bx) {
-  const s = Math.sign(bx), M = NVL_MANIFOLD, mx = s * M.x, side = NVL_GPU.filter(([x]) => Math.sign(x) === s).map(([x]) => x).sort((a, b) => Math.abs(a) - Math.abs(b));
-  const gz = NVL_GPU[0][1], nz = NVL_NIC[0][1], cz = NVL_CPU[0][1], [inner, outer] = side;
-  const at = (kind, up = 0) => +(NVL_FLOOR_Y + 0.28 + NVL_PLATE_SEAT[kind] + up).toFixed(4);   // the hose height over a plate of this kind
-  const ys = at('nic'), yg = at('gpu'), yr = at('nic', 0.06), yt = at('gpu', 0.1), yc = at('cpu', 0.06), r = v => +v.toFixed(4);
-  return {
-    sup: [[mx, ys, M.z - NVL_PORT_DZ], [mx, ys, -0.70], [r(mx - s * 0.08), ys, -0.87], [r(outer + s * 0.10), ys, -1.03], [outer, ys, nz], [outer, ys, r(nz - 0.16)],
-      [outer, yg, r(gz + 0.18)], [outer, yg, gz], [r(outer - s * 0.18), yg, gz], [r(inner + s * 0.18), yg, gz], [inner, yg, gz]],
-    ret: [[inner, yt, gz], [inner, yt, r(gz + 0.18)], [bx, yc, r(cz - 0.18)], [bx, yc, cz], [bx, yc, r(cz + 0.14)], [inner, yr, r(nz - 0.14)], [inner, yr, nz], [r(inner + s * 0.21), yr, -0.95],
-      [r(inner + s * 0.30), yr, -0.50], [r(bx + s * 0.08), yr, -0.31], [r(mx - s * 0.28), yr, -0.31], [r(mx - s * 0.13), yr, r(M.z + NVL_PORT_DZ)], [mx, yr, r(M.z + NVL_PORT_DZ)]],
-    supFit: [0, 4, 7, 10], retFit: [0, 3, 6, 12],
-  };
+  const s = Math.sign(bx), M = NVL_MANIFOLD, C = M.coupler, K = M.cross, cap = C.collar[0], r = v => +v.toFixed(4), P = L => L.map(p => p.map(r));
+  const gz = NVL_GPU[0][1], cz = NVL_CPU[0][1], [xL, xR] = NVL_GPU.filter(([x]) => Math.sign(x) === s).map(([x]) => x), yG = 0.345, yN = 0.42, yC = 0.3;
+  const long = s > 0
+    ? [[0.66, 0.335, -0.36], [0.79, yN, -0.58], [0.85, yN, -0.8], [0.93, yN, -1.0], [1.0, yN, -1.22], [1.04, 0.36, -1.5], [bx + 0.01, yG, -1.8], [bx + 0.01, yG, -2.5]]
+    : [[-1.02, 0.31, -0.235], [-0.93, 0.395, -0.27], [-0.85, 0.43, -0.4], [-0.86, 0.43, -0.52], [-0.98, 0.43, -0.68], [-1.12, 0.43, -0.85], [-1.17, 0.433, -1.05], [-1.14, yN, -1.28], [-1.075, 0.36, -1.52], [bx + 0.01, yG, -1.85], [bx + 0.01, yG, -2.5]];
+  const short = s > 0
+    ? [[1.22, yG, -1.84], [1.26, 0.36, -1.5], [1.3, 0.41, -1.28], [1.3, yN, -1.06], [1.21, 0.43, -0.85], [1.05, 0.43, -0.67], [0.94, 0.43, -0.52], [0.92, 0.43, -0.4], [0.96, 0.395, -0.27], [1.04, 0.31, -0.235]]
+    : [[-0.86, yG, -1.84], [-0.87, 0.36, -1.5], [-0.88, 0.41, -1.28], [-0.87, yN, -1.02], [-0.79, yN, -0.8], [-0.69, yN, -0.58], [-0.54, 0.375, -0.42], [-0.4, 0.22, -0.32]];
+  const [wx, wz] = K.drop.warm, [kx, kz] = K.drop.cool, y0 = K.y;
+  // the drawn hose's end at its manifold: into a coupler, or down onto a cross pipe
+  const from = s > 0 ? [[kx, y0 + 0.04, kz], [r(kx + 0.03), 0.14, kz], [0.5, 0.25, -0.4]] : [[-cap, C.y, C.z[0]], [-1.1, 0.2, -0.255]];
+  const to = s > 0 ? [[1.1, 0.2, -0.255], [cap, C.y, C.z[0]]] : [[-0.35, 0.12, wz], [wx, y0 + 0.04, wz]];
+  const hoseSup = P([...from, ...long]), hoseRet = P([...short, ...to]);
+  // under the covers: along the bar to the right GPU, straight across both; off the left one down its middle and in to Grace
+  const x0 = hoseRet[0][0], zi = r(gz + 0.12), zo = r(gz - 0.12), zg = r((gz + 0.5 + cz - 0.45) / 2);
+  const sup = P([...hoseSup, [bx, yC, -2.62], [bx, yC, zi], [xR, yC, zi], [xR, yC, zo], [xL, yC, zo]]);
+  const ret = P([[xL, yC, zo], [xL, yC, zg], [x0, yC, zg], [x0, yC, cz - 0.12], ...hoseRet]);
+  const cross = s > 0 ? P([[-cap, C.y, C.z[1]], [-1.08, 0.15, C.z[1]], [-0.98, y0, -0.47], [kx - 0.1, y0, kz], [kx, y0, kz], [kx, y0 + 0.04, kz]])
+    : P([[wx, y0 + 0.04, wz], [wx, y0, wz], [wx + 0.1, y0, wz], [0.92, y0, wz], [1.06, 0.13, -0.42], [cap, C.y, C.z[1]]]);
+  return { sup, ret, hoseSup, hoseRet, cross, crossKind: s > 0 ? 'cool' : 'warm' };
 }
+/** The wall pipe on one side: from the rear quick disconnect along the wall into the manifold block's rear face. */
 export function nvlWallTube(side) {
-  const x = side < 0 ? NVL_REAR.qd.inlet : NVL_REAR.qd.outlet, M = NVL_MANIFOLD, y = NVL_REAR.qd.y, w = side * 2.02, e = side * (M.x + 0.06), h = 0.15;
-  // straight through the quick disconnect's sleeve, along the wall, then in and down behind the block and straight into its rear face
-  const pts = [[x, y, NVL_ZB - 0.02], [x, y, NVL_ZB + 0.15], [w, y, NVL_ZB + 0.45], [w, y, -1.32], [side * 1.985, 0.2, -1.02], [side * 1.87, 0.158, -0.79], [e, h, -0.7], [e, h, M.z - M.d / 2 + 0.05]];
+  const x = side < 0 ? NVL_REAR.qd.inlet : NVL_REAR.qd.outlet, M = NVL_MANIFOLD, y = NVL_REAR.qd.y, end = M.z - M.d / 2 + 0.05;
+  const pts = side > 0 ? [[x, y, NVL_ZB - 0.02], [x, y, -3.35], [2.07, y, -3.0], [2.07, y, -1.1], [2.03, 0.19, -0.8], [2.03, 0.18, end]]
+    : [[x, y, NVL_ZB - 0.02], [x, y, -3.35], [-1.99, y, -3.0], [-2.07, y, -2.0], [-2.07, y, -1.1], [-2.03, 0.19, -0.8], [-2.03, 0.18, end]];
   return side < 0 ? pts : pts.slice().reverse();    // inlet: rear to the block; outlet: the block to the rear
 }
-
+export const NVL_WALL_R = 0.058;

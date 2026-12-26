@@ -1,0 +1,7348 @@
+{
+ "kit": "gb-tray",
+ "detail": "web",
+ "frame": "metres, +Y up, the tray level's own frame: place at the tray root",
+ "pieces": {
+  "gb200": {
+   "files": [
+    {
+     "file": "gb-tray-gb200-web.glb",
+     "group": "all",
+     "bytes": 2845332,
+     "triangles": 111532
+    }
+   ],
+   "triangles": 111532,
+   "groups": {
+    "base": {
+     "triangles": 61148,
+     "meshes": {
+      "Tray board green": 972,
+      "Tray board mask black": 44,
+      "Tray cable black": 17756,
+      "Tray chip black": 608,
+      "Tray collar yellow": 576,
+      "Tray connector polymer": 4896,
+      "Tray connector white": 808,
+      "Tray coupler silver": 5520,
+      "Tray cover black": 1268,
+      "Tray cover black deep": 440,
+      "Tray fitting black": 2912,
+      "Tray frame white": 940,
+      "Tray gasket black": 2128,
+      "Tray heat sink aluminum": 952,
+      "Tray hose gray": 2776,
+      "Tray passive tan": 384,
+      "Tray power orange": 1800,
+      "Tray screw black": 2304,
+      "Tray screw steel": 4956,
+      "Tray sheet steel": 7668,
+      "Tray wall steel": 1440
+     }
+    },
+    "cold": {
+     "triangles": 28176,
+     "meshes": {
+      "Tray busbar copper": 1248,
+      "Tray connector polymer": 752,
+      "Tray cover black": 6336,
+      "Tray cover black deep": 1000,
+      "Tray fitting black": 2640,
+      "Tray frame white": 2120,
+      "Tray hose black": 2320,
+      "Tray hose gray": 4800,
+      "Tray plate black": 3384,
+      "Tray screw black": 3000,
+      "Tray screw steel": 400,
+      "Tray sheet steel": 176
+     }
+    },
+    "front": {
+     "triangles": 22208,
+     "meshes": {
+      "Tray board edge": 544,
+      "Tray bronze": 9296,
+      "Tray bronze carrier": 5696,
+      "Tray bronze shade": 224,
+      "Tray button pale": 252,
+      "Tray cage steel": 768,
+      "Tray connector polymer": 308,
+      "Tray connector white": 156,
+      "Tray contact silver": 432,
+      "Tray coupler silver": 1976,
+      "Tray cover black": 532,
+      "Tray fitting black": 12,
+      "Tray gasket black": 1036,
+      "Tray link light": 84,
+      "Tray module shell": 96,
+      "Tray plate black": 96,
+      "Tray port light amber": 12,
+      "Tray screw steel": 600,
+      "Tray sheet steel": 88
+     }
+    }
+   },
+   "parts": [
+    {
+     "name": "pan",
+     "group": "base",
+     "triangles": 44,
+     "materials": [
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2188,
+       0.00015,
+       -0.3828
+      ],
+      "hi": [
+       0.2188,
+       0.003,
+       0.3783
+      ]
+     }
+    },
+    {
+     "name": "side wall left",
+     "group": "base",
+     "triangles": 1288,
+     "materials": [
+      "Tray coupler silver",
+      "Tray gasket black",
+      "Tray wall steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2259,
+       0.0,
+       -0.383
+      ],
+      "hi": [
+       -0.2128,
+       0.0436,
+       0.3785
+      ]
+     }
+    },
+    {
+     "name": "side wall right",
+     "group": "base",
+     "triangles": 1288,
+     "materials": [
+      "Tray coupler silver",
+      "Tray gasket black",
+      "Tray wall steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.2128,
+       0.0,
+       -0.383
+      ],
+      "hi": [
+       0.2259,
+       0.0436,
+       0.3785
+      ]
+     }
+    },
+    {
+     "name": "rear frame",
+     "group": "base",
+     "triangles": 904,
+     "materials": [
+      "Tray gasket black",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1825,
+       0.0026,
+       -0.3842
+      ],
+      "hi": [
+       0.1825,
+       0.0412,
+       -0.3622
+      ]
+     }
+    },
+    {
+     "name": "water coupler housing cold",
+     "group": "base",
+     "triangles": 908,
+     "materials": [
+      "Tray frame white",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.213,
+       0.0028,
+       -0.3835
+      ],
+      "hi": [
+       -0.179,
+       0.0417,
+       -0.3165
+      ]
+     }
+    },
+    {
+     "name": "water coupler housing warm",
+     "group": "base",
+     "triangles": 908,
+     "materials": [
+      "Tray frame white",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.179,
+       0.0028,
+       -0.3835
+      ],
+      "hi": [
+       0.213,
+       0.0417,
+       -0.3165
+      ]
+     }
+    },
+    {
+     "name": "busbar clip cover",
+     "group": "base",
+     "triangles": 864,
+     "materials": [
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0264,
+       0.0028,
+       -0.38
+      ],
+      "hi": [
+       0.0264,
+       0.0323,
+       -0.3475
+      ]
+     }
+    },
+    {
+     "name": "power cable bridge",
+     "group": "base",
+     "triangles": 564,
+     "materials": [
+      "Tray frame white"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0205,
+       0.0027,
+       -0.344
+      ],
+      "hi": [
+       0.0205,
+       0.0285,
+       -0.33
+      ]
+     }
+    },
+    {
+     "name": "power cables",
+     "group": "base",
+     "triangles": 3840,
+     "materials": [
+      "Tray cable black",
+      "Tray connector polymer",
+      "Tray power orange"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.01308,
+       0.01274,
+       -0.35
+      ],
+      "hi": [
+       0.02945,
+       0.0198,
+       0.173
+      ]
+     }
+    },
+    {
+     "name": "power cable clips",
+     "group": "base",
+     "triangles": 1380,
+     "materials": [
+      "Tray connector polymer"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.012,
+       0.0028,
+       -0.2975
+      ],
+      "hi": [
+       0.012,
+       0.02115,
+       0.0465
+      ]
+     }
+    },
+    {
+     "name": "power distribution board",
+     "group": "base",
+     "triangles": 428,
+     "materials": [
+      "Tray board mask black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.052,
+       0.0028,
+       0.074
+      ],
+      "hi": [
+       0.076,
+       0.0092,
+       0.188
+      ]
+     }
+    },
+    {
+     "name": "bus converter 1",
+     "group": "base",
+     "triangles": 1220,
+     "materials": [
+      "Tray chip black",
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray heat sink aluminum",
+      "Tray screw black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0453,
+       0.00785,
+       0.0865
+      ],
+      "hi": [
+       -0.0147,
+       0.0349,
+       0.17
+      ]
+     }
+    },
+    {
+     "name": "bus converter 2",
+     "group": "base",
+     "triangles": 1220,
+     "materials": [
+      "Tray chip black",
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray heat sink aluminum",
+      "Tray screw black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0367,
+       0.00785,
+       0.0865
+      ],
+      "hi": [
+       0.0673,
+       0.0349,
+       0.17
+      ]
+     }
+    },
+    {
+     "name": "power input block",
+     "group": "base",
+     "triangles": 564,
+     "materials": [
+      "Tray connector polymer",
+      "Tray cover black",
+      "Tray cover black deep"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0015,
+       0.0045,
+       0.1712
+      ],
+      "hi": [
+       0.0355,
+       0.02895,
+       0.205
+      ]
+     }
+    },
+    {
+     "name": "center floor liner",
+     "group": "base",
+     "triangles": 12,
+     "materials": [
+      "Tray cover black deep"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0855,
+       0.00286,
+       0.056
+      ],
+      "hi": [
+       0.0855,
+       0.00325,
+       0.25
+      ]
+     }
+    },
+    {
+     "name": "manifold cold",
+     "group": "base",
+     "triangles": 2240,
+     "materials": [
+      "Tray collar yellow",
+      "Tray coupler silver",
+      "Tray screw black",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.212,
+       0.0028,
+       -0.0595
+      ],
+      "hi": [
+       -0.117,
+       0.034,
+       -0.0175
+      ]
+     }
+    },
+    {
+     "name": "wall pipe cold",
+     "group": "base",
+     "triangles": 928,
+     "materials": [
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.21377,
+       0.0122,
+       -0.38504
+      ],
+      "hi": [
+       -0.18993,
+       0.02825,
+       -0.05429
+      ]
+     }
+    },
+    {
+     "name": "cross pipe warm",
+     "group": "base",
+     "triangles": 460,
+     "materials": [
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.03596,
+       0.00174,
+       -0.05264
+      ],
+      "hi": [
+       0.11894,
+       0.01997,
+       -0.02262
+      ]
+     }
+    },
+    {
+     "name": "manifold warm",
+     "group": "base",
+     "triangles": 2240,
+     "materials": [
+      "Tray collar yellow",
+      "Tray coupler silver",
+      "Tray screw black",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.117,
+       0.0028,
+       -0.0595
+      ],
+      "hi": [
+       0.212,
+       0.034,
+       -0.0175
+      ]
+     }
+    },
+    {
+     "name": "wall pipe warm",
+     "group": "base",
+     "triangles": 928,
+     "materials": [
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.18926,
+       0.0122,
+       -0.38514
+      ],
+      "hi": [
+       0.21592,
+       0.02855,
+       -0.05429
+      ]
+     }
+    },
+    {
+     "name": "cross pipe cool",
+     "group": "base",
+     "triangles": 460,
+     "materials": [
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.11756,
+       0.00052,
+       -0.05333
+      ],
+      "hi": [
+       0.03604,
+       0.02,
+       -0.03977
+      ]
+     }
+    },
+    {
+     "name": "fan tops",
+     "group": "base",
+     "triangles": 3936,
+     "materials": [
+      "Tray connector polymer",
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray fitting black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2056,
+       0.04243,
+       -0.0076
+      ],
+      "hi": [
+       0.2056,
+       0.0441,
+       0.0476
+      ]
+     }
+    },
+    {
+     "name": "fan bracket",
+     "group": "base",
+     "triangles": 1328,
+     "materials": [
+      "Tray coupler silver",
+      "Tray wall steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2075,
+       0.0336,
+       -0.01
+      ],
+      "hi": [
+       0.2075,
+       0.0442,
+       0.05
+      ]
+     }
+    },
+    {
+     "name": "edge card right",
+     "group": "base",
+     "triangles": 264,
+     "materials": [
+      "Tray board green",
+      "Tray chip black",
+      "Tray connector polymer",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.1899,
+       0.0029,
+       -0.218
+      ],
+      "hi": [
+       0.1951,
+       0.0285,
+       -0.13
+      ]
+     }
+    },
+    {
+     "name": "edge card left",
+     "group": "base",
+     "triangles": 264,
+     "materials": [
+      "Tray board green",
+      "Tray chip black",
+      "Tray connector polymer",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1951,
+       0.0029,
+       -0.202
+      ],
+      "hi": [
+       -0.1899,
+       0.0285,
+       -0.09
+      ]
+     }
+    },
+    {
+     "name": "I/O module left",
+     "group": "base",
+     "triangles": 1076,
+     "materials": [
+      "Tray coupler silver",
+      "Tray cover black deep",
+      "Tray screw black",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.213,
+       0.0029,
+       0.0896
+      ],
+      "hi": [
+       -0.0856,
+       0.0402,
+       0.377
+      ]
+     }
+    },
+    {
+     "name": "cage board left",
+     "group": "base",
+     "triangles": 504,
+     "materials": [
+      "Tray board green",
+      "Tray chip black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.21,
+       0.00355,
+       0.215
+      ],
+      "hi": [
+       -0.09,
+       0.0064,
+       0.378
+      ]
+     }
+    },
+    {
+     "name": "module board left",
+     "group": "base",
+     "triangles": 2252,
+     "materials": [
+      "Tray board green",
+      "Tray cable black",
+      "Tray chip black",
+      "Tray connector polymer",
+      "Tray connector white",
+      "Tray fitting black",
+      "Tray passive tan",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1995,
+       0.0036,
+       0.0855
+      ],
+      "hi": [
+       -0.1145,
+       0.0391,
+       0.20865
+      ]
+     }
+    },
+    {
+     "name": "BlueField-3 card left",
+     "group": "base",
+     "triangles": 1148,
+     "materials": [
+      "Tray board green",
+      "Tray chip black",
+      "Tray coupler silver",
+      "Tray heat sink aluminum",
+      "Tray passive tan",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2055,
+       0.0046,
+       0.212
+      ],
+      "hi": [
+       -0.0945,
+       0.0339,
+       0.376
+      ]
+     }
+    },
+    {
+     "name": "I/O module cables left",
+     "group": "base",
+     "triangles": 336,
+     "materials": [
+      "Tray cable black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.20955,
+       0.00395,
+       0.092
+      ],
+      "hi": [
+       -0.19326,
+       0.00905,
+       0.23422
+      ]
+     }
+    },
+    {
+     "name": "I/O module right",
+     "group": "base",
+     "triangles": 1032,
+     "materials": [
+      "Tray coupler silver",
+      "Tray cover black deep",
+      "Tray screw black",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.087,
+       0.0029,
+       0.0896
+      ],
+      "hi": [
+       0.2142,
+       0.0402,
+       0.377
+      ]
+     }
+    },
+    {
+     "name": "cage board right",
+     "group": "base",
+     "triangles": 504,
+     "materials": [
+      "Tray board green",
+      "Tray chip black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.09,
+       0.00355,
+       0.215
+      ],
+      "hi": [
+       0.21,
+       0.0064,
+       0.378
+      ]
+     }
+    },
+    {
+     "name": "module board right",
+     "group": "base",
+     "triangles": 2252,
+     "materials": [
+      "Tray board green",
+      "Tray cable black",
+      "Tray chip black",
+      "Tray connector polymer",
+      "Tray connector white",
+      "Tray fitting black",
+      "Tray passive tan",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.1005,
+       0.0036,
+       0.0855
+      ],
+      "hi": [
+       0.1855,
+       0.0391,
+       0.20865
+      ]
+     }
+    },
+    {
+     "name": "BlueField-3 card right",
+     "group": "base",
+     "triangles": 1148,
+     "materials": [
+      "Tray board green",
+      "Tray chip black",
+      "Tray coupler silver",
+      "Tray heat sink aluminum",
+      "Tray passive tan",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0945,
+       0.0046,
+       0.212
+      ],
+      "hi": [
+       0.2055,
+       0.0339,
+       0.376
+      ]
+     }
+    },
+    {
+     "name": "I/O module cables right",
+     "group": "base",
+     "triangles": 336,
+     "materials": [
+      "Tray cable black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.19326,
+       0.00395,
+       0.092
+      ],
+      "hi": [
+       0.20955,
+       0.00905,
+       0.23422
+      ]
+     }
+    },
+    {
+     "name": "drive cage",
+     "group": "base",
+     "triangles": 924,
+     "materials": [
+      "Tray gasket black",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.07995,
+       0.0029,
+       0.249
+      ],
+      "hi": [
+       0.04645,
+       0.0408,
+       0.377
+      ]
+     }
+    },
+    {
+     "name": "drive cable connectors",
+     "group": "base",
+     "triangles": 1648,
+     "materials": [
+      "Tray connector polymer",
+      "Tray connector white",
+      "Tray fitting black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0815,
+       0.007,
+       0.2265
+      ],
+      "hi": [
+       0.0325,
+       0.0351,
+       0.2492
+      ]
+     }
+    },
+    {
+     "name": "console board",
+     "group": "base",
+     "triangles": 300,
+     "materials": [
+      "Tray board green",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.05,
+       0.0029,
+       0.298
+      ],
+      "hi": [
+       0.08,
+       0.0096,
+       0.378
+      ]
+     }
+    },
+    {
+     "name": "front cover",
+     "group": "base",
+     "triangles": 4532,
+     "materials": [
+      "Tray gasket black",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.217,
+       0.0394,
+       0.2745
+      ],
+      "hi": [
+       0.217,
+       0.043,
+       0.38
+      ]
+     }
+    },
+    {
+     "name": "network cables",
+     "group": "base",
+     "triangles": 9860,
+     "materials": [
+      "Tray cable black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2008,
+       0.00628,
+       -0.09194
+      ],
+      "hi": [
+       0.16891,
+       0.04005,
+       0.32205
+      ]
+     }
+    },
+    {
+     "name": "PCIe cables",
+     "group": "base",
+     "triangles": 4816,
+     "materials": [
+      "Tray cable black",
+      "Tray fitting black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1732,
+       0.01255,
+       -0.13941
+      ],
+      "hi": [
+       0.1732,
+       0.03993,
+       0.22841
+      ]
+     }
+    },
+    {
+     "name": "GPU cover 1",
+     "group": "cold",
+     "triangles": 2660,
+     "materials": [
+      "Tray busbar copper",
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray fitting black",
+      "Tray hose black",
+      "Tray plate black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1901,
+       0.0126,
+       -0.3453
+      ],
+      "hi": [
+       -0.1147,
+       0.0334,
+       -0.2549
+      ]
+     }
+    },
+    {
+     "name": "GPU cover 2",
+     "group": "cold",
+     "triangles": 2660,
+     "materials": [
+      "Tray busbar copper",
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray fitting black",
+      "Tray hose black",
+      "Tray plate black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0933,
+       0.0126,
+       -0.3453
+      ],
+      "hi": [
+       -0.0139,
+       0.0334,
+       -0.2549
+      ]
+     }
+    },
+    {
+     "name": "GPU bar left",
+     "group": "cold",
+     "triangles": 796,
+     "materials": [
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray fitting black",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.11565,
+       0.0131,
+       -0.35
+      ],
+      "hi": [
+       -0.09235,
+       0.0402,
+       -0.249
+      ]
+     }
+    },
+    {
+     "name": "cover frame left",
+     "group": "cold",
+     "triangles": 1360,
+     "materials": [
+      "Tray cover black",
+      "Tray fitting black",
+      "Tray frame white",
+      "Tray screw black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.188,
+       0.029,
+       -0.3665
+      ],
+      "hi": [
+       -0.016,
+       0.0352,
+       -0.3375
+      ]
+     }
+    },
+    {
+     "name": "Grace cover left",
+     "group": "cold",
+     "triangles": 1988,
+     "materials": [
+      "Tray busbar copper",
+      "Tray cover black",
+      "Tray fitting black",
+      "Tray plate black",
+      "Tray screw black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1903,
+       0.01255,
+       -0.2558
+      ],
+      "hi": [
+       -0.0137,
+       0.0402,
+       -0.1412
+      ]
+     }
+    },
+    {
+     "name": "network card covers left",
+     "group": "cold",
+     "triangles": 2224,
+     "materials": [
+      "Tray busbar copper",
+      "Tray connector polymer",
+      "Tray cover black",
+      "Tray frame white",
+      "Tray screw black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1665,
+       0.0144,
+       -0.143
+      ],
+      "hi": [
+       -0.0375,
+       0.02725,
+       -0.0968
+      ]
+     }
+    },
+    {
+     "name": "supply hose left",
+     "group": "cold",
+     "triangles": 1408,
+     "materials": [
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.122,
+       0.01231,
+       -0.25004
+      ],
+      "hi": [
+       -0.07969,
+       0.04831,
+       -0.01862
+      ]
+     }
+    },
+    {
+     "name": "return hose left",
+     "group": "cold",
+     "triangles": 992,
+     "materials": [
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.09311,
+       0.00769,
+       -0.18421
+      ],
+      "hi": [
+       -0.02928,
+       0.04732,
+       -0.02414
+      ]
+     }
+    },
+    {
+     "name": "GPU cover 3",
+     "group": "cold",
+     "triangles": 2660,
+     "materials": [
+      "Tray busbar copper",
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray fitting black",
+      "Tray hose black",
+      "Tray plate black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0139,
+       0.0126,
+       -0.3453
+      ],
+      "hi": [
+       0.0933,
+       0.0334,
+       -0.2549
+      ]
+     }
+    },
+    {
+     "name": "GPU cover 4",
+     "group": "cold",
+     "triangles": 2660,
+     "materials": [
+      "Tray busbar copper",
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray fitting black",
+      "Tray hose black",
+      "Tray plate black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.1147,
+       0.0126,
+       -0.3453
+      ],
+      "hi": [
+       0.1901,
+       0.0334,
+       -0.2549
+      ]
+     }
+    },
+    {
+     "name": "GPU bar right",
+     "group": "cold",
+     "triangles": 796,
+     "materials": [
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray fitting black",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.09235,
+       0.0131,
+       -0.35
+      ],
+      "hi": [
+       0.11565,
+       0.0402,
+       -0.249
+      ]
+     }
+    },
+    {
+     "name": "cover frame right",
+     "group": "cold",
+     "triangles": 1360,
+     "materials": [
+      "Tray cover black",
+      "Tray fitting black",
+      "Tray frame white",
+      "Tray screw black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.016,
+       0.029,
+       -0.3665
+      ],
+      "hi": [
+       0.188,
+       0.0352,
+       -0.3375
+      ]
+     }
+    },
+    {
+     "name": "Grace cover right",
+     "group": "cold",
+     "triangles": 1988,
+     "materials": [
+      "Tray busbar copper",
+      "Tray cover black",
+      "Tray fitting black",
+      "Tray plate black",
+      "Tray screw black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0137,
+       0.01255,
+       -0.2558
+      ],
+      "hi": [
+       0.1903,
+       0.0402,
+       -0.1412
+      ]
+     }
+    },
+    {
+     "name": "network card covers right",
+     "group": "cold",
+     "triangles": 2224,
+     "materials": [
+      "Tray busbar copper",
+      "Tray connector polymer",
+      "Tray cover black",
+      "Tray frame white",
+      "Tray screw black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0375,
+       0.0144,
+       -0.143
+      ],
+      "hi": [
+       0.1665,
+       0.02725,
+       -0.0968
+      ]
+     }
+    },
+    {
+     "name": "supply hose right",
+     "group": "cold",
+     "triangles": 1344,
+     "materials": [
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.02977,
+       0.00708,
+       -0.25001
+      ],
+      "hi": [
+       0.11013,
+       0.04752,
+       -0.03061
+      ]
+     }
+    },
+    {
+     "name": "return hose right",
+     "group": "cold",
+     "triangles": 1056,
+     "materials": [
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.08704,
+       0.01238,
+       -0.18458
+      ],
+      "hi": [
+       0.13579,
+       0.04822,
+       -0.01852
+      ]
+     }
+    },
+    {
+     "name": "left bay face",
+     "group": "front",
+     "triangles": 2328,
+     "materials": [
+      "Tray bronze"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.219,
+       0.004,
+       0.378
+      ],
+      "hi": [
+       -0.08485,
+       0.0431,
+       0.3862
+      ]
+     }
+    },
+    {
+     "name": "left bay ports",
+     "group": "front",
+     "triangles": 1972,
+     "materials": [
+      "Tray board edge",
+      "Tray cage steel",
+      "Tray connector polymer",
+      "Tray contact silver",
+      "Tray coupler silver",
+      "Tray gasket black",
+      "Tray link light",
+      "Tray module shell",
+      "Tray plate black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2164,
+       0.00415,
+       0.33
+      ],
+      "hi": [
+       -0.08745,
+       0.0398,
+       0.38482
+      ]
+     }
+    },
+    {
+     "name": "right bay face",
+     "group": "front",
+     "triangles": 2792,
+     "materials": [
+      "Tray bronze"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.08515,
+       0.004,
+       0.378
+      ],
+      "hi": [
+       0.219,
+       0.0431,
+       0.3862
+      ]
+     }
+    },
+    {
+     "name": "right bay ports",
+     "group": "front",
+     "triangles": 1596,
+     "materials": [
+      "Tray board edge",
+      "Tray cage steel",
+      "Tray connector polymer",
+      "Tray contact silver",
+      "Tray coupler silver",
+      "Tray gasket black",
+      "Tray link light",
+      "Tray module shell",
+      "Tray plate black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.08775,
+       0.00415,
+       0.33
+      ],
+      "hi": [
+       0.2164,
+       0.0398,
+       0.38482
+      ]
+     }
+    },
+    {
+     "name": "center bay face",
+     "group": "front",
+     "triangles": 412,
+     "materials": [
+      "Tray bronze",
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.08265,
+       0.004,
+       0.378
+      ],
+      "hi": [
+       0.08365,
+       0.0431,
+       0.3862
+      ]
+     }
+    },
+    {
+     "name": "drive carriers",
+     "group": "front",
+     "triangles": 5772,
+     "materials": [
+      "Tray board edge",
+      "Tray bronze carrier",
+      "Tray bronze shade",
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.07945,
+       0.0042,
+       0.3757
+      ],
+      "hi": [
+       0.04595,
+       0.03975,
+       0.38492
+      ]
+     }
+    },
+    {
+     "name": "management ports",
+     "group": "front",
+     "triangles": 516,
+     "materials": [
+      "Tray connector polymer",
+      "Tray contact silver",
+      "Tray coupler silver",
+      "Tray gasket black",
+      "Tray link light",
+      "Tray port light amber"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0496,
+       0.008,
+       0.3595
+      ],
+      "hi": [
+       0.0664,
+       0.0292,
+       0.386
+      ]
+     }
+    },
+    {
+     "name": "console ports",
+     "group": "front",
+     "triangles": 1308,
+     "materials": [
+      "Tray bronze carrier",
+      "Tray button pale",
+      "Tray connector polymer",
+      "Tray connector white",
+      "Tray coupler silver",
+      "Tray fitting black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.05175,
+       0.0084,
+       0.37
+      ],
+      "hi": [
+       0.07825,
+       0.03655,
+       0.384
+      ]
+     }
+    },
+    {
+     "name": "pull tab",
+     "group": "front",
+     "triangles": 188,
+     "materials": [
+      "Tray cover black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.08075,
+       0.008,
+       0.3812
+      ],
+      "hi": [
+       0.08325,
+       0.0296,
+       0.3896
+      ]
+     }
+    },
+    {
+     "name": "bay seams",
+     "group": "front",
+     "triangles": 24,
+     "materials": [
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0848,
+       0.00435,
+       0.3785
+      ],
+      "hi": [
+       0.08545,
+       0.04285,
+       0.3845
+      ]
+     }
+    },
+    {
+     "name": "panel supports",
+     "group": "front",
+     "triangles": 88,
+     "materials": [
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2192,
+       0.0029,
+       0.376
+      ],
+      "hi": [
+       0.2192,
+       0.0425,
+       0.38
+      ]
+     }
+    },
+    {
+     "name": "end posts",
+     "group": "front",
+     "triangles": 2064,
+     "materials": [
+      "Tray bronze",
+      "Tray gasket black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.24619,
+       0.00435,
+       0.326
+      ],
+      "hi": [
+       0.24619,
+       0.0436,
+       0.41616
+      ]
+     }
+    },
+    {
+     "name": "rack latches",
+     "group": "front",
+     "triangles": 720,
+     "materials": [
+      "Tray coupler silver",
+      "Tray cover black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2528,
+       -0.0012,
+       0.36
+      ],
+      "hi": [
+       0.2528,
+       0.04375,
+       0.408
+      ]
+     }
+    },
+    {
+     "name": "bow handles",
+     "group": "front",
+     "triangles": 2428,
+     "materials": [
+      "Tray bronze",
+      "Tray coupler silver"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2407,
+       0.0,
+       0.3802
+      ],
+      "hi": [
+       0.2407,
+       0.00425,
+       0.424
+      ]
+     }
+    }
+   ]
+  },
+  "gb300": {
+   "files": [
+    {
+     "file": "gb-tray-gb300-web.glb",
+     "group": "all",
+     "bytes": 2702768,
+     "triangles": 106640
+    }
+   ],
+   "triangles": 106640,
+   "groups": {
+    "base": {
+     "triangles": 55836,
+     "meshes": {
+      "Tray board green": 408,
+      "Tray board mask black": 44,
+      "Tray cable black": 17388,
+      "Tray chip black": 372,
+      "Tray collar yellow": 576,
+      "Tray connector polymer": 4056,
+      "Tray connector white": 752,
+      "Tray coupler silver": 5328,
+      "Tray cover black": 1268,
+      "Tray cover black deep": 440,
+      "Tray fitting black": 2016,
+      "Tray frame white": 940,
+      "Tray gasket black": 2128,
+      "Tray heat sink aluminum": 652,
+      "Tray hose gray": 2776,
+      "Tray passive tan": 72,
+      "Tray power orange": 1800,
+      "Tray screw black": 2304,
+      "Tray screw steel": 3540,
+      "Tray sheet steel": 7536,
+      "Tray wall steel": 1440
+     }
+    },
+    "cold": {
+     "triangles": 28176,
+     "meshes": {
+      "Tray busbar copper": 1248,
+      "Tray connector polymer": 752,
+      "Tray cover black": 6336,
+      "Tray cover black deep": 1000,
+      "Tray fitting black": 2640,
+      "Tray frame white": 2120,
+      "Tray hose black": 2320,
+      "Tray hose gray": 4800,
+      "Tray plate black": 3384,
+      "Tray screw black": 3000,
+      "Tray screw steel": 400,
+      "Tray sheet steel": 176
+     }
+    },
+    "front": {
+     "triangles": 22628,
+     "meshes": {
+      "Tray board edge": 544,
+      "Tray bronze": 11132,
+      "Tray bronze carrier": 5696,
+      "Tray bronze shade": 224,
+      "Tray button pale": 252,
+      "Tray cage steel": 576,
+      "Tray connector polymer": 240,
+      "Tray connector white": 156,
+      "Tray contact silver": 336,
+      "Tray coupler silver": 1576,
+      "Tray cover black": 188,
+      "Tray fitting black": 12,
+      "Tray gasket black": 792,
+      "Tray link light": 60,
+      "Tray module shell": 72,
+      "Tray plate black": 72,
+      "Tray port light amber": 12,
+      "Tray screw steel": 600,
+      "Tray sheet steel": 88
+     }
+    }
+   },
+   "parts": [
+    {
+     "name": "pan",
+     "group": "base",
+     "triangles": 44,
+     "materials": [
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2188,
+       0.00015,
+       -0.3828
+      ],
+      "hi": [
+       0.2188,
+       0.003,
+       0.3783
+      ]
+     }
+    },
+    {
+     "name": "side wall left",
+     "group": "base",
+     "triangles": 1288,
+     "materials": [
+      "Tray coupler silver",
+      "Tray gasket black",
+      "Tray wall steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2259,
+       0.0,
+       -0.383
+      ],
+      "hi": [
+       -0.2128,
+       0.0436,
+       0.3785
+      ]
+     }
+    },
+    {
+     "name": "side wall right",
+     "group": "base",
+     "triangles": 1288,
+     "materials": [
+      "Tray coupler silver",
+      "Tray gasket black",
+      "Tray wall steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.2128,
+       0.0,
+       -0.383
+      ],
+      "hi": [
+       0.2259,
+       0.0436,
+       0.3785
+      ]
+     }
+    },
+    {
+     "name": "rear frame",
+     "group": "base",
+     "triangles": 904,
+     "materials": [
+      "Tray gasket black",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1825,
+       0.0026,
+       -0.3842
+      ],
+      "hi": [
+       0.1825,
+       0.0412,
+       -0.3622
+      ]
+     }
+    },
+    {
+     "name": "water coupler housing cold",
+     "group": "base",
+     "triangles": 908,
+     "materials": [
+      "Tray frame white",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.213,
+       0.0028,
+       -0.3835
+      ],
+      "hi": [
+       -0.179,
+       0.0417,
+       -0.3165
+      ]
+     }
+    },
+    {
+     "name": "water coupler housing warm",
+     "group": "base",
+     "triangles": 908,
+     "materials": [
+      "Tray frame white",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.179,
+       0.0028,
+       -0.3835
+      ],
+      "hi": [
+       0.213,
+       0.0417,
+       -0.3165
+      ]
+     }
+    },
+    {
+     "name": "busbar clip cover",
+     "group": "base",
+     "triangles": 864,
+     "materials": [
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0264,
+       0.0028,
+       -0.38
+      ],
+      "hi": [
+       0.0264,
+       0.0323,
+       -0.3475
+      ]
+     }
+    },
+    {
+     "name": "power cable bridge",
+     "group": "base",
+     "triangles": 564,
+     "materials": [
+      "Tray frame white"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0205,
+       0.0027,
+       -0.344
+      ],
+      "hi": [
+       0.0205,
+       0.0285,
+       -0.33
+      ]
+     }
+    },
+    {
+     "name": "power cables",
+     "group": "base",
+     "triangles": 3840,
+     "materials": [
+      "Tray cable black",
+      "Tray connector polymer",
+      "Tray power orange"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.01308,
+       0.01274,
+       -0.35
+      ],
+      "hi": [
+       0.02945,
+       0.0198,
+       0.173
+      ]
+     }
+    },
+    {
+     "name": "power cable clips",
+     "group": "base",
+     "triangles": 1380,
+     "materials": [
+      "Tray connector polymer"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.012,
+       0.0028,
+       -0.2975
+      ],
+      "hi": [
+       0.012,
+       0.02115,
+       0.0465
+      ]
+     }
+    },
+    {
+     "name": "power distribution board",
+     "group": "base",
+     "triangles": 428,
+     "materials": [
+      "Tray board mask black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.052,
+       0.0028,
+       0.074
+      ],
+      "hi": [
+       0.076,
+       0.0092,
+       0.188
+      ]
+     }
+    },
+    {
+     "name": "bus converter 1",
+     "group": "base",
+     "triangles": 1220,
+     "materials": [
+      "Tray chip black",
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray heat sink aluminum",
+      "Tray screw black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0453,
+       0.00785,
+       0.0865
+      ],
+      "hi": [
+       -0.0147,
+       0.0349,
+       0.17
+      ]
+     }
+    },
+    {
+     "name": "bus converter 2",
+     "group": "base",
+     "triangles": 1220,
+     "materials": [
+      "Tray chip black",
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray heat sink aluminum",
+      "Tray screw black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0367,
+       0.00785,
+       0.0865
+      ],
+      "hi": [
+       0.0673,
+       0.0349,
+       0.17
+      ]
+     }
+    },
+    {
+     "name": "power input block",
+     "group": "base",
+     "triangles": 564,
+     "materials": [
+      "Tray connector polymer",
+      "Tray cover black",
+      "Tray cover black deep"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0015,
+       0.0045,
+       0.1712
+      ],
+      "hi": [
+       0.0355,
+       0.02895,
+       0.205
+      ]
+     }
+    },
+    {
+     "name": "center floor liner",
+     "group": "base",
+     "triangles": 12,
+     "materials": [
+      "Tray cover black deep"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0855,
+       0.00286,
+       0.056
+      ],
+      "hi": [
+       0.0855,
+       0.00325,
+       0.25
+      ]
+     }
+    },
+    {
+     "name": "manifold cold",
+     "group": "base",
+     "triangles": 2240,
+     "materials": [
+      "Tray collar yellow",
+      "Tray coupler silver",
+      "Tray screw black",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.212,
+       0.0028,
+       -0.0595
+      ],
+      "hi": [
+       -0.117,
+       0.034,
+       -0.0175
+      ]
+     }
+    },
+    {
+     "name": "wall pipe cold",
+     "group": "base",
+     "triangles": 928,
+     "materials": [
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.21377,
+       0.0122,
+       -0.38504
+      ],
+      "hi": [
+       -0.18993,
+       0.02825,
+       -0.05429
+      ]
+     }
+    },
+    {
+     "name": "cross pipe warm",
+     "group": "base",
+     "triangles": 460,
+     "materials": [
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.03596,
+       0.00174,
+       -0.05264
+      ],
+      "hi": [
+       0.11894,
+       0.01997,
+       -0.02262
+      ]
+     }
+    },
+    {
+     "name": "manifold warm",
+     "group": "base",
+     "triangles": 2240,
+     "materials": [
+      "Tray collar yellow",
+      "Tray coupler silver",
+      "Tray screw black",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.117,
+       0.0028,
+       -0.0595
+      ],
+      "hi": [
+       0.212,
+       0.034,
+       -0.0175
+      ]
+     }
+    },
+    {
+     "name": "wall pipe warm",
+     "group": "base",
+     "triangles": 928,
+     "materials": [
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.18926,
+       0.0122,
+       -0.38514
+      ],
+      "hi": [
+       0.21592,
+       0.02855,
+       -0.05429
+      ]
+     }
+    },
+    {
+     "name": "cross pipe cool",
+     "group": "base",
+     "triangles": 460,
+     "materials": [
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.11756,
+       0.00052,
+       -0.05333
+      ],
+      "hi": [
+       0.03604,
+       0.02,
+       -0.03977
+      ]
+     }
+    },
+    {
+     "name": "fan tops",
+     "group": "base",
+     "triangles": 3936,
+     "materials": [
+      "Tray connector polymer",
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray fitting black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2056,
+       0.04243,
+       -0.0076
+      ],
+      "hi": [
+       0.2056,
+       0.0441,
+       0.0476
+      ]
+     }
+    },
+    {
+     "name": "fan bracket",
+     "group": "base",
+     "triangles": 1328,
+     "materials": [
+      "Tray coupler silver",
+      "Tray wall steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2075,
+       0.0336,
+       -0.01
+      ],
+      "hi": [
+       0.2075,
+       0.0442,
+       0.05
+      ]
+     }
+    },
+    {
+     "name": "edge card right",
+     "group": "base",
+     "triangles": 264,
+     "materials": [
+      "Tray board green",
+      "Tray chip black",
+      "Tray connector polymer",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.1899,
+       0.0029,
+       -0.218
+      ],
+      "hi": [
+       0.1951,
+       0.0285,
+       -0.13
+      ]
+     }
+    },
+    {
+     "name": "edge card left",
+     "group": "base",
+     "triangles": 264,
+     "materials": [
+      "Tray board green",
+      "Tray chip black",
+      "Tray connector polymer",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1951,
+       0.0029,
+       -0.202
+      ],
+      "hi": [
+       -0.1899,
+       0.0285,
+       -0.09
+      ]
+     }
+    },
+    {
+     "name": "I/O module left",
+     "group": "base",
+     "triangles": 1032,
+     "materials": [
+      "Tray coupler silver",
+      "Tray cover black deep",
+      "Tray screw black",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.213,
+       0.0029,
+       0.0896
+      ],
+      "hi": [
+       -0.0856,
+       0.0402,
+       0.377
+      ]
+     }
+    },
+    {
+     "name": "cage board left",
+     "group": "base",
+     "triangles": 504,
+     "materials": [
+      "Tray board green",
+      "Tray chip black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.21,
+       0.00355,
+       0.215
+      ],
+      "hi": [
+       -0.09,
+       0.0064,
+       0.378
+      ]
+     }
+    },
+    {
+     "name": "I/O module cables left",
+     "group": "base",
+     "triangles": 336,
+     "materials": [
+      "Tray cable black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.20955,
+       0.00395,
+       0.092
+      ],
+      "hi": [
+       -0.19326,
+       0.00905,
+       0.23422
+      ]
+     }
+    },
+    {
+     "name": "I/O module right",
+     "group": "base",
+     "triangles": 1032,
+     "materials": [
+      "Tray coupler silver",
+      "Tray cover black deep",
+      "Tray screw black",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.087,
+       0.0029,
+       0.0896
+      ],
+      "hi": [
+       0.2142,
+       0.0402,
+       0.377
+      ]
+     }
+    },
+    {
+     "name": "cage board right",
+     "group": "base",
+     "triangles": 504,
+     "materials": [
+      "Tray board green",
+      "Tray chip black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.09,
+       0.00355,
+       0.215
+      ],
+      "hi": [
+       0.21,
+       0.0064,
+       0.378
+      ]
+     }
+    },
+    {
+     "name": "BlueField-3 card right",
+     "group": "base",
+     "triangles": 1148,
+     "materials": [
+      "Tray board green",
+      "Tray chip black",
+      "Tray coupler silver",
+      "Tray heat sink aluminum",
+      "Tray passive tan",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0945,
+       0.0046,
+       0.212
+      ],
+      "hi": [
+       0.2055,
+       0.0339,
+       0.376
+      ]
+     }
+    },
+    {
+     "name": "I/O module cables right",
+     "group": "base",
+     "triangles": 336,
+     "materials": [
+      "Tray cable black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.19326,
+       0.00395,
+       0.092
+      ],
+      "hi": [
+       0.20955,
+       0.00905,
+       0.23422
+      ]
+     }
+    },
+    {
+     "name": "drive cage",
+     "group": "base",
+     "triangles": 924,
+     "materials": [
+      "Tray gasket black",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.07995,
+       0.0029,
+       0.249
+      ],
+      "hi": [
+       0.04645,
+       0.0408,
+       0.377
+      ]
+     }
+    },
+    {
+     "name": "drive cable connectors",
+     "group": "base",
+     "triangles": 1648,
+     "materials": [
+      "Tray connector polymer",
+      "Tray connector white",
+      "Tray fitting black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0815,
+       0.007,
+       0.2265
+      ],
+      "hi": [
+       0.0325,
+       0.0351,
+       0.2492
+      ]
+     }
+    },
+    {
+     "name": "console board",
+     "group": "base",
+     "triangles": 300,
+     "materials": [
+      "Tray board green",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.05,
+       0.0029,
+       0.298
+      ],
+      "hi": [
+       0.08,
+       0.0096,
+       0.378
+      ]
+     }
+    },
+    {
+     "name": "front cover",
+     "group": "base",
+     "triangles": 4532,
+     "materials": [
+      "Tray gasket black",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.217,
+       0.0394,
+       0.2745
+      ],
+      "hi": [
+       0.217,
+       0.043,
+       0.38
+      ]
+     }
+    },
+    {
+     "name": "network cables",
+     "group": "base",
+     "triangles": 9860,
+     "materials": [
+      "Tray cable black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2008,
+       0.00628,
+       -0.09194
+      ],
+      "hi": [
+       0.16891,
+       0.04005,
+       0.32205
+      ]
+     }
+    },
+    {
+     "name": "PCIe cables",
+     "group": "base",
+     "triangles": 5200,
+     "materials": [
+      "Tray cable black",
+      "Tray fitting black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.12573,
+       0.01265,
+       -0.13941
+      ],
+      "hi": [
+       0.1732,
+       0.04192,
+       0.22794
+      ]
+     }
+    },
+    {
+     "name": "GPU cover 1",
+     "group": "cold",
+     "triangles": 2660,
+     "materials": [
+      "Tray busbar copper",
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray fitting black",
+      "Tray hose black",
+      "Tray plate black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1901,
+       0.0126,
+       -0.3453
+      ],
+      "hi": [
+       -0.1147,
+       0.0334,
+       -0.2549
+      ]
+     }
+    },
+    {
+     "name": "GPU cover 2",
+     "group": "cold",
+     "triangles": 2660,
+     "materials": [
+      "Tray busbar copper",
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray fitting black",
+      "Tray hose black",
+      "Tray plate black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0933,
+       0.0126,
+       -0.3453
+      ],
+      "hi": [
+       -0.0139,
+       0.0334,
+       -0.2549
+      ]
+     }
+    },
+    {
+     "name": "GPU bar left",
+     "group": "cold",
+     "triangles": 796,
+     "materials": [
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray fitting black",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.11565,
+       0.0131,
+       -0.35
+      ],
+      "hi": [
+       -0.09235,
+       0.0402,
+       -0.249
+      ]
+     }
+    },
+    {
+     "name": "cover frame left",
+     "group": "cold",
+     "triangles": 1360,
+     "materials": [
+      "Tray cover black",
+      "Tray fitting black",
+      "Tray frame white",
+      "Tray screw black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.188,
+       0.029,
+       -0.3665
+      ],
+      "hi": [
+       -0.016,
+       0.0352,
+       -0.3375
+      ]
+     }
+    },
+    {
+     "name": "Grace cover left",
+     "group": "cold",
+     "triangles": 1988,
+     "materials": [
+      "Tray busbar copper",
+      "Tray cover black",
+      "Tray fitting black",
+      "Tray plate black",
+      "Tray screw black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1903,
+       0.01255,
+       -0.2558
+      ],
+      "hi": [
+       -0.0137,
+       0.0402,
+       -0.1412
+      ]
+     }
+    },
+    {
+     "name": "network card covers left",
+     "group": "cold",
+     "triangles": 2224,
+     "materials": [
+      "Tray busbar copper",
+      "Tray connector polymer",
+      "Tray cover black",
+      "Tray frame white",
+      "Tray screw black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1665,
+       0.0144,
+       -0.143
+      ],
+      "hi": [
+       -0.0375,
+       0.02725,
+       -0.0968
+      ]
+     }
+    },
+    {
+     "name": "supply hose left",
+     "group": "cold",
+     "triangles": 1408,
+     "materials": [
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.122,
+       0.01231,
+       -0.25004
+      ],
+      "hi": [
+       -0.07969,
+       0.04831,
+       -0.01862
+      ]
+     }
+    },
+    {
+     "name": "return hose left",
+     "group": "cold",
+     "triangles": 992,
+     "materials": [
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.09311,
+       0.00769,
+       -0.18421
+      ],
+      "hi": [
+       -0.02928,
+       0.04732,
+       -0.02414
+      ]
+     }
+    },
+    {
+     "name": "GPU cover 3",
+     "group": "cold",
+     "triangles": 2660,
+     "materials": [
+      "Tray busbar copper",
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray fitting black",
+      "Tray hose black",
+      "Tray plate black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0139,
+       0.0126,
+       -0.3453
+      ],
+      "hi": [
+       0.0933,
+       0.0334,
+       -0.2549
+      ]
+     }
+    },
+    {
+     "name": "GPU cover 4",
+     "group": "cold",
+     "triangles": 2660,
+     "materials": [
+      "Tray busbar copper",
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray fitting black",
+      "Tray hose black",
+      "Tray plate black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.1147,
+       0.0126,
+       -0.3453
+      ],
+      "hi": [
+       0.1901,
+       0.0334,
+       -0.2549
+      ]
+     }
+    },
+    {
+     "name": "GPU bar right",
+     "group": "cold",
+     "triangles": 796,
+     "materials": [
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray fitting black",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.09235,
+       0.0131,
+       -0.35
+      ],
+      "hi": [
+       0.11565,
+       0.0402,
+       -0.249
+      ]
+     }
+    },
+    {
+     "name": "cover frame right",
+     "group": "cold",
+     "triangles": 1360,
+     "materials": [
+      "Tray cover black",
+      "Tray fitting black",
+      "Tray frame white",
+      "Tray screw black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.016,
+       0.029,
+       -0.3665
+      ],
+      "hi": [
+       0.188,
+       0.0352,
+       -0.3375
+      ]
+     }
+    },
+    {
+     "name": "Grace cover right",
+     "group": "cold",
+     "triangles": 1988,
+     "materials": [
+      "Tray busbar copper",
+      "Tray cover black",
+      "Tray fitting black",
+      "Tray plate black",
+      "Tray screw black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0137,
+       0.01255,
+       -0.2558
+      ],
+      "hi": [
+       0.1903,
+       0.0402,
+       -0.1412
+      ]
+     }
+    },
+    {
+     "name": "network card covers right",
+     "group": "cold",
+     "triangles": 2224,
+     "materials": [
+      "Tray busbar copper",
+      "Tray connector polymer",
+      "Tray cover black",
+      "Tray frame white",
+      "Tray screw black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0375,
+       0.0144,
+       -0.143
+      ],
+      "hi": [
+       0.1665,
+       0.02725,
+       -0.0968
+      ]
+     }
+    },
+    {
+     "name": "supply hose right",
+     "group": "cold",
+     "triangles": 1344,
+     "materials": [
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.02977,
+       0.00708,
+       -0.25001
+      ],
+      "hi": [
+       0.11013,
+       0.04752,
+       -0.03061
+      ]
+     }
+    },
+    {
+     "name": "return hose right",
+     "group": "cold",
+     "triangles": 1056,
+     "materials": [
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.08704,
+       0.01238,
+       -0.18458
+      ],
+      "hi": [
+       0.13579,
+       0.04822,
+       -0.01852
+      ]
+     }
+    },
+    {
+     "name": "left bay face",
+     "group": "front",
+     "triangles": 3820,
+     "materials": [
+      "Tray bronze"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.219,
+       0.004,
+       0.378
+      ],
+      "hi": [
+       -0.08485,
+       0.0431,
+       0.3862
+      ]
+     }
+    },
+    {
+     "name": "left bay ports",
+     "group": "front",
+     "triangles": 900,
+     "materials": [
+      "Tray board edge",
+      "Tray cage steel",
+      "Tray connector polymer",
+      "Tray contact silver",
+      "Tray coupler silver",
+      "Tray gasket black",
+      "Tray link light",
+      "Tray module shell",
+      "Tray plate black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2164,
+       0.00415,
+       0.33
+      ],
+      "hi": [
+       -0.08745,
+       0.0398,
+       0.38482
+      ]
+     }
+    },
+    {
+     "name": "right bay face",
+     "group": "front",
+     "triangles": 2792,
+     "materials": [
+      "Tray bronze"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.08515,
+       0.004,
+       0.378
+      ],
+      "hi": [
+       0.219,
+       0.0431,
+       0.3862
+      ]
+     }
+    },
+    {
+     "name": "right bay ports",
+     "group": "front",
+     "triangles": 1596,
+     "materials": [
+      "Tray board edge",
+      "Tray cage steel",
+      "Tray connector polymer",
+      "Tray contact silver",
+      "Tray coupler silver",
+      "Tray gasket black",
+      "Tray link light",
+      "Tray module shell",
+      "Tray plate black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.08775,
+       0.00415,
+       0.33
+      ],
+      "hi": [
+       0.2164,
+       0.0398,
+       0.38482
+      ]
+     }
+    },
+    {
+     "name": "center bay face",
+     "group": "front",
+     "triangles": 412,
+     "materials": [
+      "Tray bronze",
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.08265,
+       0.004,
+       0.378
+      ],
+      "hi": [
+       0.08365,
+       0.0431,
+       0.3862
+      ]
+     }
+    },
+    {
+     "name": "drive carriers",
+     "group": "front",
+     "triangles": 5772,
+     "materials": [
+      "Tray board edge",
+      "Tray bronze carrier",
+      "Tray bronze shade",
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.07945,
+       0.0042,
+       0.3757
+      ],
+      "hi": [
+       0.04595,
+       0.03975,
+       0.38492
+      ]
+     }
+    },
+    {
+     "name": "management ports",
+     "group": "front",
+     "triangles": 516,
+     "materials": [
+      "Tray connector polymer",
+      "Tray contact silver",
+      "Tray coupler silver",
+      "Tray gasket black",
+      "Tray link light",
+      "Tray port light amber"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0496,
+       0.008,
+       0.3595
+      ],
+      "hi": [
+       0.0664,
+       0.0292,
+       0.386
+      ]
+     }
+    },
+    {
+     "name": "console ports",
+     "group": "front",
+     "triangles": 1308,
+     "materials": [
+      "Tray bronze carrier",
+      "Tray button pale",
+      "Tray connector polymer",
+      "Tray connector white",
+      "Tray coupler silver",
+      "Tray fitting black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.05175,
+       0.0084,
+       0.37
+      ],
+      "hi": [
+       0.07825,
+       0.03655,
+       0.384
+      ]
+     }
+    },
+    {
+     "name": "pull tab",
+     "group": "front",
+     "triangles": 188,
+     "materials": [
+      "Tray cover black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.08075,
+       0.008,
+       0.3812
+      ],
+      "hi": [
+       0.08325,
+       0.0296,
+       0.3896
+      ]
+     }
+    },
+    {
+     "name": "bay seams",
+     "group": "front",
+     "triangles": 24,
+     "materials": [
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0848,
+       0.00435,
+       0.3785
+      ],
+      "hi": [
+       0.08545,
+       0.04285,
+       0.3845
+      ]
+     }
+    },
+    {
+     "name": "panel supports",
+     "group": "front",
+     "triangles": 88,
+     "materials": [
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2192,
+       0.0029,
+       0.376
+      ],
+      "hi": [
+       0.2192,
+       0.0425,
+       0.38
+      ]
+     }
+    },
+    {
+     "name": "end posts",
+     "group": "front",
+     "triangles": 2064,
+     "materials": [
+      "Tray bronze",
+      "Tray gasket black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.24619,
+       0.00435,
+       0.326
+      ],
+      "hi": [
+       0.24619,
+       0.0436,
+       0.41616
+      ]
+     }
+    },
+    {
+     "name": "rack latches",
+     "group": "front",
+     "triangles": 720,
+     "materials": [
+      "Tray bronze",
+      "Tray coupler silver"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2528,
+       -0.0012,
+       0.36
+      ],
+      "hi": [
+       0.2528,
+       0.04375,
+       0.408
+      ]
+     }
+    },
+    {
+     "name": "bow handles",
+     "group": "front",
+     "triangles": 2428,
+     "materials": [
+      "Tray bronze",
+      "Tray coupler silver"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2407,
+       0.0,
+       0.3802
+      ],
+      "hi": [
+       0.2407,
+       0.00425,
+       0.424
+      ]
+     }
+    }
+   ]
+  },
+  "switch-gb200": {
+   "files": [
+    {
+     "file": "gb-tray-switch-gb200-web.glb",
+     "group": "all",
+     "bytes": 1520328,
+     "triangles": 58484
+    }
+   ],
+   "triangles": 58484,
+   "groups": {
+    "base": {
+     "triangles": 51640,
+     "meshes": {
+      "Tray board green": 780,
+      "Tray busbar copper": 1672,
+      "Tray cable black": 3100,
+      "Tray chip black": 1148,
+      "Tray connector polymer": 5168,
+      "Tray connector white": 2864,
+      "Tray contact gold": 88,
+      "Tray contact silver": 96,
+      "Tray coupler silver": 1656,
+      "Tray cover black": 2212,
+      "Tray fitting black": 1504,
+      "Tray frame white": 2704,
+      "Tray gasket black": 1016,
+      "Tray gasket cream": 376,
+      "Tray hose black": 1120,
+      "Tray hose gray": 5484,
+      "Tray pan gray": 1208,
+      "Tray passive tan": 648,
+      "Tray power orange": 288,
+      "Tray screw black": 972,
+      "Tray screw steel": 10252,
+      "Tray sheet steel": 5324,
+      "Tray wall steel": 1960
+     }
+    },
+    "front": {
+     "triangles": 6844,
+     "meshes": {
+      "Tray bronze": 4216,
+      "Tray connector polymer": 72,
+      "Tray connector shell": 640,
+      "Tray contact silver": 384,
+      "Tray coupler silver": 284,
+      "Tray cover black deep": 24,
+      "Tray gasket black": 344,
+      "Tray link light": 192,
+      "Tray screw steel": 600,
+      "Tray sheet steel": 88
+     }
+    }
+   },
+   "parts": [
+    {
+     "name": "pan",
+     "group": "base",
+     "triangles": 44,
+     "materials": [
+      "Tray pan gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2188,
+       0.00015,
+       -0.3828
+      ],
+      "hi": [
+       0.2188,
+       0.003,
+       0.3785
+      ]
+     }
+    },
+    {
+     "name": "side wall left",
+     "group": "base",
+     "triangles": 712,
+     "materials": [
+      "Tray pan gray",
+      "Tray wall steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2219,
+       0.0,
+       -0.383
+      ],
+      "hi": [
+       -0.2128,
+       0.0436,
+       0.3785
+      ]
+     }
+    },
+    {
+     "name": "side wall right",
+     "group": "base",
+     "triangles": 712,
+     "materials": [
+      "Tray pan gray",
+      "Tray wall steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.2128,
+       0.0,
+       -0.383
+      ],
+      "hi": [
+       0.2219,
+       0.0436,
+       0.3785
+      ]
+     }
+    },
+    {
+     "name": "rear frame",
+     "group": "base",
+     "triangles": 1092,
+     "materials": [
+      "Tray frame white",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1868,
+       0.0029,
+       -0.384
+      ],
+      "hi": [
+       -0.002,
+       0.0413,
+       -0.34
+      ]
+     }
+    },
+    {
+     "name": "NVLink connector left",
+     "group": "base",
+     "triangles": 1936,
+     "materials": [
+      "Tray connector polymer",
+      "Tray fitting black",
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1765,
+       0.0055,
+       -0.38725
+      ],
+      "hi": [
+       -0.0375,
+       0.0345,
+       -0.3462
+      ]
+     }
+    },
+    {
+     "name": "water coupler housing cold",
+     "group": "base",
+     "triangles": 1876,
+     "materials": [
+      "Tray coupler silver",
+      "Tray frame white",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.218,
+       0.0029,
+       -0.4196
+      ],
+      "hi": [
+       0.1868,
+       0.0426,
+       -0.319
+      ]
+     }
+    },
+    {
+     "name": "NVLink connector right",
+     "group": "base",
+     "triangles": 1936,
+     "materials": [
+      "Tray connector polymer",
+      "Tray fitting black",
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0375,
+       0.0055,
+       -0.38725
+      ],
+      "hi": [
+       0.1765,
+       0.0345,
+       -0.3462
+      ]
+     }
+    },
+    {
+     "name": "water coupler housing warm",
+     "group": "base",
+     "triangles": 784,
+     "materials": [
+      "Tray coupler silver",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.1872,
+       0.0035,
+       -0.4196
+      ],
+      "hi": [
+       0.218,
+       0.0426,
+       -0.319
+      ]
+     }
+    },
+    {
+     "name": "busbar clip",
+     "group": "base",
+     "triangles": 1624,
+     "materials": [
+      "Tray connector polymer",
+      "Tray contact silver",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0275,
+       0.008,
+       -0.456
+      ],
+      "hi": [
+       0.0275,
+       0.0424,
+       -0.3585
+      ]
+     }
+    },
+    {
+     "name": "switch board",
+     "group": "base",
+     "triangles": 380,
+     "materials": [
+      "Tray board green",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.186,
+       0.0029,
+       -0.355
+      ],
+      "hi": [
+       0.186,
+       0.008,
+       -0.1825
+      ]
+     }
+    },
+    {
+     "name": "switch heat spreader",
+     "group": "base",
+     "triangles": 708,
+     "materials": [
+      "Tray gasket black",
+      "Tray pan gray",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.152,
+       0.0079,
+       -0.3205
+      ],
+      "hi": [
+       0.161,
+       0.013,
+       -0.21
+      ]
+     }
+    },
+    {
+     "name": "NVLink switch block 1",
+     "group": "base",
+     "triangles": 2876,
+     "materials": [
+      "Tray hose gray",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.016,
+       0.0126,
+       -0.31
+      ],
+      "hi": [
+       0.102,
+       0.033,
+       -0.227
+      ]
+     }
+    },
+    {
+     "name": "NVLink switch block 2",
+     "group": "base",
+     "triangles": 2832,
+     "materials": [
+      "Tray hose gray",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.102,
+       0.0126,
+       -0.31
+      ],
+      "hi": [
+       -0.005,
+       0.033,
+       -0.227
+      ]
+     }
+    },
+    {
+     "name": "coolant hoses",
+     "group": "base",
+     "triangles": 3392,
+     "materials": [
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1839,
+       0.00586,
+       -0.34215
+      ],
+      "hi": [
+       0.2084,
+       0.03161,
+       0.1114
+      ]
+     }
+    },
+    {
+     "name": "supply hose cold",
+     "group": "base",
+     "triangles": 2132,
+     "materials": [
+      "Tray coupler silver",
+      "Tray frame white",
+      "Tray hose black",
+      "Tray screw steel",
+      "Tray sheet steel",
+      "Tray wall steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2124,
+       0.0029,
+       -0.016
+      ],
+      "hi": [
+       -0.0985,
+       0.0273,
+       0.137
+      ]
+     }
+    },
+    {
+     "name": "supply hose warm",
+     "group": "base",
+     "triangles": 2132,
+     "materials": [
+      "Tray coupler silver",
+      "Tray frame white",
+      "Tray hose black",
+      "Tray screw steel",
+      "Tray sheet steel",
+      "Tray wall steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0985,
+       0.0029,
+       -0.036
+      ],
+      "hi": [
+       0.2144,
+       0.0273,
+       0.137
+      ]
+     }
+    },
+    {
+     "name": "power distribution board",
+     "group": "base",
+     "triangles": 380,
+     "materials": [
+      "Tray board green",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.166,
+       0.0029,
+       -0.144
+      ],
+      "hi": [
+       0.167,
+       0.008,
+       0.005
+      ]
+     }
+    },
+    {
+     "name": "power board shield",
+     "group": "base",
+     "triangles": 1304,
+     "materials": [
+      "Tray frame white",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.16,
+       0.0079,
+       -0.0829
+      ],
+      "hi": [
+       0.155,
+       0.017,
+       -0.0335
+      ]
+     }
+    },
+    {
+     "name": "power board parts",
+     "group": "base",
+     "triangles": 3208,
+     "materials": [
+      "Tray chip black",
+      "Tray connector polymer",
+      "Tray connector white",
+      "Tray coupler silver",
+      "Tray cover black",
+      "Tray passive tan",
+      "Tray screw black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.165,
+       0.0078,
+       -0.141
+      ],
+      "hi": [
+       0.167,
+       0.0345,
+       0.003
+      ]
+     }
+    },
+    {
+     "name": "switch board parts",
+     "group": "base",
+     "triangles": 2836,
+     "materials": [
+      "Tray board green",
+      "Tray chip black",
+      "Tray connector polymer",
+      "Tray connector white",
+      "Tray coupler silver",
+      "Tray cover black",
+      "Tray passive tan",
+      "Tray screw black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.183,
+       0.0077,
+       -0.337
+      ],
+      "hi": [
+       0.184,
+       0.015,
+       -0.18668
+      ]
+     }
+    },
+    {
+     "name": "air baffle",
+     "group": "base",
+     "triangles": 152,
+     "materials": [
+      "Tray cover black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.212,
+       0.0029,
+       -0.342
+      ],
+      "hi": [
+       -0.151,
+       0.02,
+       0.02
+      ]
+     }
+    },
+    {
+     "name": "power cables",
+     "group": "base",
+     "triangles": 7136,
+     "materials": [
+      "Tray busbar copper",
+      "Tray cable black",
+      "Tray connector polymer",
+      "Tray power orange",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.20423,
+       0.00302,
+       -0.36294
+      ],
+      "hi": [
+       0.1285,
+       0.02294,
+       0.03053
+      ]
+     }
+    },
+    {
+     "name": "signal cables",
+     "group": "base",
+     "triangles": 1484,
+     "materials": [
+      "Tray connector white",
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.1507,
+       0.00468,
+       -0.18
+      ],
+      "hi": [
+       0.18258,
+       0.014,
+       0.067
+      ]
+     }
+    },
+    {
+     "name": "flat cables",
+     "group": "base",
+     "triangles": 3664,
+     "materials": [
+      "Tray cable black",
+      "Tray connector polymer",
+      "Tray connector white",
+      "Tray contact gold",
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1735,
+       0.0078,
+       -0.198
+      ],
+      "hi": [
+       0.169,
+       0.03554,
+       0.18
+      ]
+     }
+    },
+    {
+     "name": "pan pressings",
+     "group": "base",
+     "triangles": 1244,
+     "materials": [
+      "Tray frame white",
+      "Tray pan gray",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1885,
+       0.0029,
+       -0.17628
+      ],
+      "hi": [
+       0.1815,
+       0.0138,
+       0.1462
+      ]
+     }
+    },
+    {
+     "name": "front board",
+     "group": "base",
+     "triangles": 2424,
+     "materials": [
+      "Tray board green",
+      "Tray busbar copper",
+      "Tray chip black",
+      "Tray screw black",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2125,
+       0.0029,
+       0.133
+      ],
+      "hi": [
+       0.2125,
+       0.0175,
+       0.256
+      ]
+     }
+    },
+    {
+     "name": "clock battery",
+     "group": "base",
+     "triangles": 356,
+     "materials": [
+      "Tray connector polymer",
+      "Tray coupler silver"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1725,
+       0.0091,
+       0.1549
+      ],
+      "hi": [
+       -0.1365,
+       0.0144,
+       0.1745
+      ]
+     }
+    },
+    {
+     "name": "management card",
+     "group": "base",
+     "triangles": 140,
+     "materials": [
+      "Tray board green",
+      "Tray chip black",
+      "Tray connector polymer",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.16485,
+       0.0091,
+       0.18715
+      ],
+      "hi": [
+       -0.11613,
+       0.0148,
+       0.23846
+      ]
+     }
+    },
+    {
+     "name": "front board cover",
+     "group": "base",
+     "triangles": 1140,
+     "materials": [
+      "Tray frame white",
+      "Tray gasket cream",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2187,
+       0.0029,
+       0.18626
+      ],
+      "hi": [
+       0.2187,
+       0.0408,
+       0.2765
+      ]
+     }
+    },
+    {
+     "name": "front cover",
+     "group": "base",
+     "triangles": 1004,
+     "materials": [
+      "Tray gasket black",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.217,
+       0.0392,
+       0.276
+      ],
+      "hi": [
+       0.217,
+       0.043,
+       0.38
+      ]
+     }
+    },
+    {
+     "name": "face",
+     "group": "front",
+     "triangles": 440,
+     "materials": [
+      "Tray bronze"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.219,
+       0.004,
+       0.378
+      ],
+      "hi": [
+       0.219,
+       0.0431,
+       0.3862
+      ]
+     }
+    },
+    {
+     "name": "face ports",
+     "group": "front",
+     "triangles": 1912,
+     "materials": [
+      "Tray connector polymer",
+      "Tray connector shell",
+      "Tray contact silver",
+      "Tray coupler silver",
+      "Tray cover black deep",
+      "Tray gasket black",
+      "Tray link light",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2192,
+       0.0029,
+       0.3591
+      ],
+      "hi": [
+       0.2192,
+       0.0425,
+       0.38442
+      ]
+     }
+    },
+    {
+     "name": "end posts",
+     "group": "front",
+     "triangles": 2064,
+     "materials": [
+      "Tray bronze",
+      "Tray gasket black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.24619,
+       0.00435,
+       0.326
+      ],
+      "hi": [
+       0.24619,
+       0.0436,
+       0.41616
+      ]
+     }
+    },
+    {
+     "name": "bow handles",
+     "group": "front",
+     "triangles": 2428,
+     "materials": [
+      "Tray bronze",
+      "Tray coupler silver"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2407,
+       0.0,
+       0.3802
+      ],
+      "hi": [
+       0.2407,
+       0.00425,
+       0.424
+      ]
+     }
+    }
+   ]
+  },
+  "switch-gb300": {
+   "files": [
+    {
+     "file": "gb-tray-switch-gb300-web.glb",
+     "group": "all",
+     "bytes": 1423696,
+     "triangles": 52960
+    }
+   ],
+   "triangles": 52960,
+   "groups": {
+    "base": {
+     "triangles": 46104,
+     "meshes": {
+      "Tray board green": 1132,
+      "Tray board mask black": 188,
+      "Tray cable black": 760,
+      "Tray chip black": 108,
+      "Tray connector polymer": 3676,
+      "Tray connector white": 396,
+      "Tray contact silver": 96,
+      "Tray copper dark": 376,
+      "Tray copper pipe": 3984,
+      "Tray coupler silver": 8920,
+      "Tray coupling blue": 792,
+      "Tray coupling red": 792,
+      "Tray cover black": 2136,
+      "Tray cover black deep": 44,
+      "Tray fitting black": 1504,
+      "Tray frame white": 2856,
+      "Tray gasket black": 1912,
+      "Tray hose black": 380,
+      "Tray hose gray": 2488,
+      "Tray pan gray": 716,
+      "Tray passive tan": 348,
+      "Tray screw black": 24,
+      "Tray screw steel": 5028,
+      "Tray sheet steel": 6376,
+      "Tray wall steel": 1072
+     }
+    },
+    "front": {
+     "triangles": 6856,
+     "meshes": {
+      "Tray bronze": 4216,
+      "Tray connector polymer": 72,
+      "Tray connector shell": 640,
+      "Tray contact silver": 384,
+      "Tray coupler silver": 284,
+      "Tray cover black deep": 24,
+      "Tray gasket black": 356,
+      "Tray link light": 192,
+      "Tray screw steel": 600,
+      "Tray sheet steel": 88
+     }
+    }
+   },
+   "parts": [
+    {
+     "name": "pan",
+     "group": "base",
+     "triangles": 44,
+     "materials": [
+      "Tray pan gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2188,
+       0.00015,
+       -0.3828
+      ],
+      "hi": [
+       0.2188,
+       0.003,
+       0.3785
+      ]
+     }
+    },
+    {
+     "name": "side wall left",
+     "group": "base",
+     "triangles": 712,
+     "materials": [
+      "Tray pan gray",
+      "Tray wall steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2219,
+       0.0,
+       -0.383
+      ],
+      "hi": [
+       -0.2128,
+       0.0436,
+       0.3785
+      ]
+     }
+    },
+    {
+     "name": "side wall right",
+     "group": "base",
+     "triangles": 712,
+     "materials": [
+      "Tray pan gray",
+      "Tray wall steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.2128,
+       0.0,
+       -0.383
+      ],
+      "hi": [
+       0.2219,
+       0.0436,
+       0.3785
+      ]
+     }
+    },
+    {
+     "name": "rear frame",
+     "group": "base",
+     "triangles": 1092,
+     "materials": [
+      "Tray frame white",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1868,
+       0.0029,
+       -0.384
+      ],
+      "hi": [
+       -0.002,
+       0.0413,
+       -0.34
+      ]
+     }
+    },
+    {
+     "name": "NVLink connector left",
+     "group": "base",
+     "triangles": 1936,
+     "materials": [
+      "Tray connector polymer",
+      "Tray fitting black",
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1765,
+       0.0055,
+       -0.38725
+      ],
+      "hi": [
+       -0.0375,
+       0.0345,
+       -0.3462
+      ]
+     }
+    },
+    {
+     "name": "water coupler housing cold",
+     "group": "base",
+     "triangles": 1876,
+     "materials": [
+      "Tray coupler silver",
+      "Tray frame white",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.218,
+       0.0029,
+       -0.4206
+      ],
+      "hi": [
+       0.1868,
+       0.0426,
+       -0.319
+      ]
+     }
+    },
+    {
+     "name": "NVLink connector right",
+     "group": "base",
+     "triangles": 1936,
+     "materials": [
+      "Tray connector polymer",
+      "Tray fitting black",
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0375,
+       0.0055,
+       -0.38725
+      ],
+      "hi": [
+       0.1765,
+       0.0345,
+       -0.3462
+      ]
+     }
+    },
+    {
+     "name": "water coupler housing warm",
+     "group": "base",
+     "triangles": 784,
+     "materials": [
+      "Tray coupler silver",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.1872,
+       0.0035,
+       -0.4206
+      ],
+      "hi": [
+       0.218,
+       0.0426,
+       -0.319
+      ]
+     }
+    },
+    {
+     "name": "busbar clip",
+     "group": "base",
+     "triangles": 1624,
+     "materials": [
+      "Tray connector polymer",
+      "Tray contact silver",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0275,
+       0.008,
+       -0.456
+      ],
+      "hi": [
+       0.0275,
+       0.0424,
+       -0.3585
+      ]
+     }
+    },
+    {
+     "name": "switch board",
+     "group": "base",
+     "triangles": 380,
+     "materials": [
+      "Tray board mask black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.186,
+       0.0029,
+       -0.347
+      ],
+      "hi": [
+       0.186,
+       0.0076,
+       -0.182
+      ]
+     }
+    },
+    {
+     "name": "switch board stiffener",
+     "group": "base",
+     "triangles": 1904,
+     "materials": [
+      "Tray board green",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.178,
+       0.0075,
+       -0.3225
+      ],
+      "hi": [
+       0.187,
+       0.0138,
+       -0.183
+      ]
+     }
+    },
+    {
+     "name": "insulating sheets",
+     "group": "base",
+     "triangles": 840,
+     "materials": [
+      "Tray cover black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.166,
+       0.0122,
+       -0.3215
+      ],
+      "hi": [
+       0.187,
+       0.01665,
+       -0.2175
+      ]
+     }
+    },
+    {
+     "name": "coolant pipes",
+     "group": "base",
+     "triangles": 2784,
+     "materials": [
+      "Tray copper pipe"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.15608,
+       0.013,
+       -0.3381
+      ],
+      "hi": [
+       0.1721,
+       0.0304,
+       -0.1599
+      ]
+     }
+    },
+    {
+     "name": "NVLink switch block 1",
+     "group": "base",
+     "triangles": 2368,
+     "materials": [
+      "Tray board green",
+      "Tray connector white",
+      "Tray copper dark",
+      "Tray copper pipe",
+      "Tray coupler silver",
+      "Tray cover black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.002,
+       0.0122,
+       -0.311
+      ],
+      "hi": [
+       0.1186,
+       0.0298,
+       -0.2285
+      ]
+     }
+    },
+    {
+     "name": "NVLink switch block 2",
+     "group": "base",
+     "triangles": 2368,
+     "materials": [
+      "Tray board green",
+      "Tray connector white",
+      "Tray copper dark",
+      "Tray copper pipe",
+      "Tray coupler silver",
+      "Tray cover black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1186,
+       0.0122,
+       -0.311
+      ],
+      "hi": [
+       -0.002,
+       0.0298,
+       -0.2285
+      ]
+     }
+    },
+    {
+     "name": "pipe adapters",
+     "group": "base",
+     "triangles": 916,
+     "materials": [
+      "Tray connector polymer",
+      "Tray coupler silver",
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1581,
+       0.01117,
+       -0.251
+      ],
+      "hi": [
+       0.1741,
+       0.02608,
+       -0.12915
+      ]
+     }
+    },
+    {
+     "name": "bellows hose cold",
+     "group": "base",
+     "triangles": 2512,
+     "materials": [
+      "Tray coupler silver",
+      "Tray coupling blue",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2145,
+       0.005,
+       -0.354
+      ],
+      "hi": [
+       -0.1875,
+       0.0375,
+       -0.0985
+      ]
+     }
+    },
+    {
+     "name": "bellows hose warm",
+     "group": "base",
+     "triangles": 2512,
+     "materials": [
+      "Tray coupler silver",
+      "Tray coupling red",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.1875,
+       0.005,
+       -0.354
+      ],
+      "hi": [
+       0.2145,
+       0.0375,
+       -0.0985
+      ]
+     }
+    },
+    {
+     "name": "manifold",
+     "group": "base",
+     "triangles": 4328,
+     "materials": [
+      "Tray connector polymer",
+      "Tray coupler silver",
+      "Tray coupling blue",
+      "Tray coupling red",
+      "Tray gasket black",
+      "Tray pan gray",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.213,
+       0.0029,
+       -0.1495
+      ],
+      "hi": [
+       0.213,
+       0.035,
+       -0.0795
+      ]
+     }
+    },
+    {
+     "name": "management hoses",
+     "group": "base",
+     "triangles": 2656,
+     "materials": [
+      "Tray connector polymer",
+      "Tray coupler silver",
+      "Tray coupling blue",
+      "Tray coupling red",
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2146,
+       0.00507,
+       -0.19211
+      ],
+      "hi": [
+       0.05128,
+       0.02638,
+       0.114
+      ]
+     }
+    },
+    {
+     "name": "flat cable",
+     "group": "base",
+     "triangles": 788,
+     "materials": [
+      "Tray connector polymer",
+      "Tray hose gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1355,
+       0.0085,
+       -0.2
+      ],
+      "hi": [
+       -0.0865,
+       0.02469,
+       0.0925
+      ]
+     }
+    },
+    {
+     "name": "loose connectors",
+     "group": "base",
+     "triangles": 784,
+     "materials": [
+      "Tray connector polymer",
+      "Tray connector white",
+      "Tray passive tan",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.186,
+       0.0074,
+       -0.341
+      ],
+      "hi": [
+       0.184,
+       0.0174,
+       -0.19
+      ]
+     }
+    },
+    {
+     "name": "thin leads",
+     "group": "base",
+     "triangles": 760,
+     "materials": [
+      "Tray cable black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.15975,
+       0.0093,
+       -0.31012
+      ],
+      "hi": [
+       0.07461,
+       0.01891,
+       -0.11339
+      ]
+     }
+    },
+    {
+     "name": "pan pressings",
+     "group": "base",
+     "triangles": 1724,
+     "materials": [
+      "Tray connector polymer",
+      "Tray frame white",
+      "Tray pan gray",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.084,
+       0.00285,
+       -0.07
+      ],
+      "hi": [
+       0.2187,
+       0.0421,
+       0.25
+      ]
+     }
+    },
+    {
+     "name": "module divider",
+     "group": "base",
+     "triangles": 88,
+     "materials": [
+      "Tray wall steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0875,
+       0.0029,
+       0.146
+      ],
+      "hi": [
+       -0.0815,
+       0.0404,
+       0.262
+      ]
+     }
+    },
+    {
+     "name": "management module",
+     "group": "base",
+     "triangles": 3480,
+     "materials": [
+      "Tray board green",
+      "Tray chip black",
+      "Tray connector polymer",
+      "Tray connector white",
+      "Tray coupler silver",
+      "Tray cover black",
+      "Tray cover black deep",
+      "Tray hose black",
+      "Tray hose gray",
+      "Tray passive tan",
+      "Tray screw black",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2165,
+       0.0029,
+       -0.20042
+      ],
+      "hi": [
+       -0.0875,
+       0.0335,
+       0.28
+      ]
+     }
+    },
+    {
+     "name": "front cover",
+     "group": "base",
+     "triangles": 4196,
+     "materials": [
+      "Tray gasket black",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.217,
+       0.0392,
+       0.253
+      ],
+      "hi": [
+       0.217,
+       0.043,
+       0.38
+      ]
+     }
+    },
+    {
+     "name": "face",
+     "group": "front",
+     "triangles": 440,
+     "materials": [
+      "Tray bronze"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.219,
+       0.004,
+       0.378
+      ],
+      "hi": [
+       0.219,
+       0.0431,
+       0.3862
+      ]
+     }
+    },
+    {
+     "name": "face ports",
+     "group": "front",
+     "triangles": 1924,
+     "materials": [
+      "Tray connector polymer",
+      "Tray connector shell",
+      "Tray contact silver",
+      "Tray coupler silver",
+      "Tray cover black deep",
+      "Tray gasket black",
+      "Tray link light",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2192,
+       0.0029,
+       0.3591
+      ],
+      "hi": [
+       0.2192,
+       0.0425,
+       0.38442
+      ]
+     }
+    },
+    {
+     "name": "end posts",
+     "group": "front",
+     "triangles": 2064,
+     "materials": [
+      "Tray bronze",
+      "Tray gasket black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.24619,
+       0.00435,
+       0.326
+      ],
+      "hi": [
+       0.24619,
+       0.0436,
+       0.41616
+      ]
+     }
+    },
+    {
+     "name": "bow handles",
+     "group": "front",
+     "triangles": 2428,
+     "materials": [
+      "Tray bronze",
+      "Tray coupler silver"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2407,
+       0.0,
+       0.3802
+      ],
+      "hi": [
+       0.2407,
+       0.00425,
+       0.424
+      ]
+     }
+    }
+   ]
+  },
+  "switch-rubin": {
+   "files": [
+    {
+     "file": "gb-tray-switch-rubin-web.glb",
+     "group": "all",
+     "bytes": 1550852,
+     "triangles": 62590
+    }
+   ],
+   "triangles": 62590,
+   "groups": {
+    "base": {
+     "triangles": 55734,
+     "meshes": {
+      "Tray board green": 232,
+      "Tray board mask black": 344,
+      "Tray cable black": 1854,
+      "Tray chip black": 172,
+      "Tray connector polymer": 3380,
+      "Tray connector white": 96,
+      "Tray contact gold": 28,
+      "Tray contact silver": 96,
+      "Tray copper pipe": 8120,
+      "Tray coupler silver": 2296,
+      "Tray coupling blue": 200,
+      "Tray coupling red": 200,
+      "Tray cover black deep": 44,
+      "Tray fitting black": 1504,
+      "Tray frame white": 3196,
+      "Tray gasket black": 1324,
+      "Tray hose black": 1032,
+      "Tray pan gray": 528,
+      "Tray passive tan": 48,
+      "Tray screw steel": 13308,
+      "Tray sheet steel": 16540,
+      "Tray wall steel": 1192
+     }
+    },
+    "front": {
+     "triangles": 6856,
+     "meshes": {
+      "Tray champagne": 4216,
+      "Tray connector polymer": 72,
+      "Tray connector shell": 640,
+      "Tray contact silver": 384,
+      "Tray coupler silver": 284,
+      "Tray cover black deep": 24,
+      "Tray gasket black": 356,
+      "Tray link light": 192,
+      "Tray screw steel": 600,
+      "Tray sheet steel": 88
+     }
+    }
+   },
+   "parts": [
+    {
+     "name": "pan",
+     "group": "base",
+     "triangles": 44,
+     "materials": [
+      "Tray pan gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2188,
+       0.00015,
+       -0.3698
+      ],
+      "hi": [
+       0.2188,
+       0.003,
+       0.4325
+      ]
+     }
+    },
+    {
+     "name": "side wall left",
+     "group": "base",
+     "triangles": 772,
+     "materials": [
+      "Tray pan gray",
+      "Tray wall steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2219,
+       0.0,
+       -0.37
+      ],
+      "hi": [
+       -0.2128,
+       0.0436,
+       0.4325
+      ]
+     }
+    },
+    {
+     "name": "side wall right",
+     "group": "base",
+     "triangles": 772,
+     "materials": [
+      "Tray pan gray",
+      "Tray wall steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.2128,
+       0.0,
+       -0.37
+      ],
+      "hi": [
+       0.2219,
+       0.0436,
+       0.4325
+      ]
+     }
+    },
+    {
+     "name": "rear frame",
+     "group": "base",
+     "triangles": 1092,
+     "materials": [
+      "Tray frame white",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1868,
+       0.0029,
+       -0.371
+      ],
+      "hi": [
+       -0.002,
+       0.0413,
+       -0.327
+      ]
+     }
+    },
+    {
+     "name": "NVLink connector left",
+     "group": "base",
+     "triangles": 1936,
+     "materials": [
+      "Tray connector polymer",
+      "Tray fitting black",
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1765,
+       0.0055,
+       -0.37425
+      ],
+      "hi": [
+       -0.0375,
+       0.0345,
+       -0.3332
+      ]
+     }
+    },
+    {
+     "name": "water coupler housing cold",
+     "group": "base",
+     "triangles": 1876,
+     "materials": [
+      "Tray coupler silver",
+      "Tray frame white",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.218,
+       0.0029,
+       -0.4436
+      ],
+      "hi": [
+       0.1868,
+       0.0426,
+       -0.306
+      ]
+     }
+    },
+    {
+     "name": "NVLink connector right",
+     "group": "base",
+     "triangles": 1936,
+     "materials": [
+      "Tray connector polymer",
+      "Tray fitting black",
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0375,
+       0.0055,
+       -0.37425
+      ],
+      "hi": [
+       0.1765,
+       0.0345,
+       -0.3332
+      ]
+     }
+    },
+    {
+     "name": "water coupler housing warm",
+     "group": "base",
+     "triangles": 784,
+     "materials": [
+      "Tray coupler silver",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.1872,
+       0.0035,
+       -0.4436
+      ],
+      "hi": [
+       0.218,
+       0.0426,
+       -0.306
+      ]
+     }
+    },
+    {
+     "name": "busbar clip",
+     "group": "base",
+     "triangles": 1624,
+     "materials": [
+      "Tray connector polymer",
+      "Tray contact silver",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0275,
+       0.008,
+       -0.443
+      ],
+      "hi": [
+       0.0275,
+       0.0424,
+       -0.3455
+      ]
+     }
+    },
+    {
+     "name": "switch board",
+     "group": "base",
+     "triangles": 380,
+     "materials": [
+      "Tray board mask black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.194,
+       0.0029,
+       -0.334
+      ],
+      "hi": [
+       0.194,
+       0.0076,
+       -0.072
+      ]
+     }
+    },
+    {
+     "name": "switch heat spreader",
+     "group": "base",
+     "triangles": 2600,
+     "materials": [
+      "Tray board mask black",
+      "Tray gasket black",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.192,
+       0.0075,
+       -0.3235
+      ],
+      "hi": [
+       0.191,
+       0.0175,
+       -0.077
+      ]
+     }
+    },
+    {
+     "name": "bus pipe",
+     "group": "base",
+     "triangles": 2848,
+     "materials": [
+      "Tray copper pipe",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.162,
+       0.01374,
+       -0.3153
+      ],
+      "hi": [
+       0.157,
+       0.02326,
+       -0.05
+      ]
+     }
+    },
+    {
+     "name": "NVLink switch cold plate 1",
+     "group": "base",
+     "triangles": 3400,
+     "materials": [
+      "Tray copper pipe",
+      "Tray coupler silver",
+      "Tray hose black",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0628,
+       0.0095,
+       -0.2947
+      ],
+      "hi": [
+       0.1152,
+       0.0275,
+       -0.03
+      ]
+     }
+    },
+    {
+     "name": "NVLink switch cold plate 2",
+     "group": "base",
+     "triangles": 3400,
+     "materials": [
+      "Tray copper pipe",
+      "Tray coupler silver",
+      "Tray hose black",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0193,
+       0.0095,
+       -0.2202
+      ],
+      "hi": [
+       0.0717,
+       0.0275,
+       -0.03
+      ]
+     }
+    },
+    {
+     "name": "NVLink switch cold plate 3",
+     "group": "base",
+     "triangles": 3400,
+     "materials": [
+      "Tray copper pipe",
+      "Tray coupler silver",
+      "Tray hose black",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0772,
+       0.0095,
+       -0.2202
+      ],
+      "hi": [
+       -0.0248,
+       0.0275,
+       -0.03
+      ]
+     }
+    },
+    {
+     "name": "NVLink switch cold plate 4",
+     "group": "base",
+     "triangles": 3400,
+     "materials": [
+      "Tray copper pipe",
+      "Tray coupler silver",
+      "Tray hose black",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1202,
+       0.0095,
+       -0.2947
+      ],
+      "hi": [
+       -0.0678,
+       0.0275,
+       -0.03
+      ]
+     }
+    },
+    {
+     "name": "hose clamps",
+     "group": "base",
+     "triangles": 3808,
+     "materials": [
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.116,
+       0.0148,
+       -0.2055
+      ],
+      "hi": [
+       0.1105,
+       0.0272,
+       -0.121
+      ]
+     }
+    },
+    {
+     "name": "supply hose cold",
+     "group": "base",
+     "triangles": 1000,
+     "materials": [
+      "Tray coupler silver",
+      "Tray hose black",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2135,
+       0.008,
+       -0.31
+      ],
+      "hi": [
+       -0.1905,
+       0.02585,
+       -0.042
+      ]
+     }
+    },
+    {
+     "name": "supply hose warm",
+     "group": "base",
+     "triangles": 1000,
+     "materials": [
+      "Tray coupler silver",
+      "Tray hose black",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.1905,
+       0.008,
+       -0.31
+      ],
+      "hi": [
+       0.2135,
+       0.02585,
+       -0.042
+      ]
+     }
+    },
+    {
+     "name": "manifold",
+     "group": "base",
+     "triangles": 740,
+     "materials": [
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.213,
+       0.0029,
+       -0.0775
+      ],
+      "hi": [
+       0.213,
+       0.0109,
+       -0.031
+      ]
+     }
+    },
+    {
+     "name": "module hoses",
+     "group": "base",
+     "triangles": 3608,
+     "materials": [
+      "Tray coupler silver",
+      "Tray coupling blue",
+      "Tray coupling red",
+      "Tray hose black",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2118,
+       0.0055,
+       -0.072
+      ],
+      "hi": [
+       -0.0913,
+       0.0283,
+       0.121
+      ]
+     }
+    },
+    {
+     "name": "pan pressings",
+     "group": "base",
+     "triangles": 1920,
+     "materials": [
+      "Tray connector white",
+      "Tray frame white",
+      "Tray pan gray",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.12212,
+       0.00285,
+       -0.039
+      ],
+      "hi": [
+       0.2187,
+       0.0421,
+       0.296
+      ]
+     }
+    },
+    {
+     "name": "module divider",
+     "group": "base",
+     "triangles": 88,
+     "materials": [
+      "Tray wall steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.088,
+       0.0029,
+       0.116
+      ],
+      "hi": [
+       -0.0824,
+       0.0406,
+       0.428
+      ]
+     }
+    },
+    {
+     "name": "management module",
+     "group": "base",
+     "triangles": 528,
+     "materials": [
+      "Tray board mask black",
+      "Tray cover black deep",
+      "Tray frame white",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2155,
+       0.0029,
+       0.068
+      ],
+      "hi": [
+       -0.0885,
+       0.03297,
+       0.402
+      ]
+     }
+    },
+    {
+     "name": "module coolant pipes",
+     "group": "base",
+     "triangles": 1960,
+     "materials": [
+      "Tray copper pipe",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2082,
+       0.008,
+       0.118
+      ],
+      "hi": [
+       -0.0923,
+       0.02306,
+       0.3526
+      ]
+     }
+    },
+    {
+     "name": "management module drive",
+     "group": "base",
+     "triangles": 1480,
+     "materials": [
+      "Tray board green",
+      "Tray chip black",
+      "Tray connector polymer",
+      "Tray connector white",
+      "Tray contact gold",
+      "Tray passive tan",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.195,
+       0.008,
+       0.118
+      ],
+      "hi": [
+       -0.103,
+       0.019,
+       0.237
+      ]
+     }
+    },
+    {
+     "name": "management processor",
+     "group": "base",
+     "triangles": 4780,
+     "materials": [
+      "Tray connector polymer",
+      "Tray copper pipe",
+      "Tray coupler silver",
+      "Tray gasket black",
+      "Tray hose black",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.206,
+       0.01,
+       0.262
+      ],
+      "hi": [
+       -0.096,
+       0.02457,
+       0.395
+      ]
+     }
+    },
+    {
+     "name": "management cables",
+     "group": "base",
+     "triangles": 1750,
+     "materials": [
+      "Tray cable black",
+      "Tray connector polymer"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.21108,
+       0.00375,
+       -0.02848
+      ],
+      "hi": [
+       -0.0925,
+       0.02578,
+       0.392
+      ]
+     }
+    },
+    {
+     "name": "sensor cables",
+     "group": "base",
+     "triangles": 808,
+     "materials": [
+      "Tray cable black",
+      "Tray connector polymer"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.191,
+       0.0076,
+       -0.229
+      ],
+      "hi": [
+       -0.16168,
+       0.01973,
+       -0.02578
+      ]
+     }
+    },
+    {
+     "name": "front plate",
+     "group": "base",
+     "triangles": 516,
+     "materials": [
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2165,
+       0.0029,
+       0.405
+      ],
+      "hi": [
+       -0.0888,
+       0.0389,
+       0.43
+      ]
+     }
+    },
+    {
+     "name": "front cover",
+     "group": "base",
+     "triangles": 1484,
+     "materials": [
+      "Tray gasket black",
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.217,
+       0.02,
+       0.28
+      ],
+      "hi": [
+       0.217,
+       0.04285,
+       0.4341
+      ]
+     }
+    },
+    {
+     "name": "face",
+     "group": "front",
+     "triangles": 440,
+     "materials": [
+      "Tray champagne"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.219,
+       0.004,
+       0.432
+      ],
+      "hi": [
+       0.219,
+       0.0431,
+       0.4402
+      ]
+     }
+    },
+    {
+     "name": "face ports",
+     "group": "front",
+     "triangles": 1924,
+     "materials": [
+      "Tray connector polymer",
+      "Tray connector shell",
+      "Tray contact silver",
+      "Tray coupler silver",
+      "Tray cover black deep",
+      "Tray gasket black",
+      "Tray link light",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2192,
+       0.0029,
+       0.4131
+      ],
+      "hi": [
+       0.2192,
+       0.0425,
+       0.43842
+      ]
+     }
+    },
+    {
+     "name": "end posts",
+     "group": "front",
+     "triangles": 2064,
+     "materials": [
+      "Tray champagne",
+      "Tray gasket black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.24619,
+       0.00435,
+       0.38
+      ],
+      "hi": [
+       0.24619,
+       0.0436,
+       0.47016
+      ]
+     }
+    },
+    {
+     "name": "bow handles",
+     "group": "front",
+     "triangles": 2428,
+     "materials": [
+      "Tray champagne",
+      "Tray coupler silver"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.2407,
+       0.0,
+       0.4342
+      ],
+      "hi": [
+       0.2407,
+       0.00425,
+       0.478
+      ]
+     }
+    }
+   ]
+  },
+  "seat-gb200": {
+   "files": [
+    {
+     "file": "gb-tray-seat-gb200-web.glb",
+     "group": "all",
+     "bytes": 112048,
+     "triangles": 2264
+    }
+   ],
+   "triangles": 2264,
+   "groups": {
+    "front": {
+     "triangles": 2264,
+     "meshes": {
+      "Tray board edge": 16,
+      "Tray bronze": 928,
+      "Tray bronze carrier": 288,
+      "Tray bronze shade": 64,
+      "Tray button pale": 6,
+      "Tray cage steel": 176,
+      "Tray coupler silver": 80,
+      "Tray cover black": 12,
+      "Tray gasket black": 636,
+      "Tray link light": 8,
+      "Tray module shell": 48,
+      "Tray port light amber": 2
+     }
+    }
+   },
+   "parts": [
+    {
+     "name": "bay faces",
+     "group": "front",
+     "triangles": 144,
+     "materials": [
+      "Tray bronze"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.219,
+       0.0042,
+       0.3752
+      ],
+      "hi": [
+       0.219,
+       0.0431,
+       0.3862
+      ]
+     }
+    },
+    {
+     "name": "perforation",
+     "group": "front",
+     "triangles": 452,
+     "materials": [
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.21115,
+       0.00545,
+       0.38375
+      ],
+      "hi": [
+       0.21209,
+       0.04075,
+       0.38375
+      ]
+     }
+    },
+    {
+     "name": "network cages",
+     "group": "front",
+     "triangles": 324,
+     "materials": [
+      "Tray board edge",
+      "Tray cage steel",
+      "Tray coupler silver",
+      "Tray gasket black",
+      "Tray link light",
+      "Tray module shell"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.20855,
+       0.0044,
+       0.3732
+      ],
+      "hi": [
+       0.1851,
+       0.0389,
+       0.396
+      ]
+     }
+    },
+    {
+     "name": "drive carriers",
+     "group": "front",
+     "triangles": 466,
+     "materials": [
+      "Tray bronze carrier",
+      "Tray bronze shade",
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0794,
+       0.0043,
+       0.383
+      ],
+      "hi": [
+       0.0458,
+       0.0396,
+       0.3848
+      ]
+     }
+    },
+    {
+     "name": "console ports",
+     "group": "front",
+     "triangles": 70,
+     "materials": [
+      "Tray button pale",
+      "Tray coupler silver",
+      "Tray cover black",
+      "Tray gasket black",
+      "Tray link light",
+      "Tray port light amber"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0496,
+       0.008,
+       0.38
+      ],
+      "hi": [
+       0.08325,
+       0.0363,
+       0.3902
+      ]
+     }
+    },
+    {
+     "name": "bay seams",
+     "group": "front",
+     "triangles": 24,
+     "materials": [
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0848,
+       0.00435,
+       0.3787
+      ],
+      "hi": [
+       0.08545,
+       0.04285,
+       0.3837
+      ]
+     }
+    },
+    {
+     "name": "end posts",
+     "group": "front",
+     "triangles": 336,
+     "materials": [
+      "Tray bronze"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.24619,
+       0.00435,
+       0.38
+      ],
+      "hi": [
+       0.24619,
+       0.0436,
+       0.41618
+      ]
+     }
+    },
+    {
+     "name": "bow handles",
+     "group": "front",
+     "triangles": 448,
+     "materials": [
+      "Tray bronze"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.24068,
+       0.0,
+       0.3802
+      ],
+      "hi": [
+       0.24068,
+       0.00425,
+       0.424
+      ]
+     }
+    }
+   ]
+  },
+  "seat-gb300": {
+   "files": [
+    {
+     "file": "gb-tray-seat-gb300-web.glb",
+     "group": "all",
+     "bytes": 116420,
+     "triangles": 2328
+    }
+   ],
+   "triangles": 2328,
+   "groups": {
+    "front": {
+     "triangles": 2328,
+     "meshes": {
+      "Tray board edge": 16,
+      "Tray bronze": 928,
+      "Tray bronze carrier": 288,
+      "Tray bronze shade": 64,
+      "Tray button pale": 6,
+      "Tray cage steel": 112,
+      "Tray coupler silver": 64,
+      "Tray cover black": 12,
+      "Tray gasket black": 782,
+      "Tray link light": 6,
+      "Tray module shell": 48,
+      "Tray port light amber": 2
+     }
+    }
+   },
+   "parts": [
+    {
+     "name": "bay faces",
+     "group": "front",
+     "triangles": 144,
+     "materials": [
+      "Tray bronze"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.219,
+       0.0042,
+       0.3752
+      ],
+      "hi": [
+       0.219,
+       0.0431,
+       0.3862
+      ]
+     }
+    },
+    {
+     "name": "perforation",
+     "group": "front",
+     "triangles": 608,
+     "materials": [
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.21115,
+       0.00545,
+       0.38375
+      ],
+      "hi": [
+       0.21209,
+       0.04075,
+       0.38375
+      ]
+     }
+    },
+    {
+     "name": "network cages",
+     "group": "front",
+     "triangles": 232,
+     "materials": [
+      "Tray board edge",
+      "Tray cage steel",
+      "Tray coupler silver",
+      "Tray gasket black",
+      "Tray link light",
+      "Tray module shell"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.20855,
+       0.0044,
+       0.3732
+      ],
+      "hi": [
+       0.1851,
+       0.0389,
+       0.396
+      ]
+     }
+    },
+    {
+     "name": "drive carriers",
+     "group": "front",
+     "triangles": 466,
+     "materials": [
+      "Tray bronze carrier",
+      "Tray bronze shade",
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0794,
+       0.0043,
+       0.383
+      ],
+      "hi": [
+       0.0458,
+       0.0396,
+       0.3848
+      ]
+     }
+    },
+    {
+     "name": "console ports",
+     "group": "front",
+     "triangles": 70,
+     "materials": [
+      "Tray button pale",
+      "Tray coupler silver",
+      "Tray cover black",
+      "Tray gasket black",
+      "Tray link light",
+      "Tray port light amber"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.0496,
+       0.008,
+       0.38
+      ],
+      "hi": [
+       0.08325,
+       0.0363,
+       0.3902
+      ]
+     }
+    },
+    {
+     "name": "bay seams",
+     "group": "front",
+     "triangles": 24,
+     "materials": [
+      "Tray gasket black"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0848,
+       0.00435,
+       0.3787
+      ],
+      "hi": [
+       0.08545,
+       0.04285,
+       0.3837
+      ]
+     }
+    },
+    {
+     "name": "end posts",
+     "group": "front",
+     "triangles": 336,
+     "materials": [
+      "Tray bronze"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.24619,
+       0.00435,
+       0.38
+      ],
+      "hi": [
+       0.24619,
+       0.0436,
+       0.41618
+      ]
+     }
+    },
+    {
+     "name": "bow handles",
+     "group": "front",
+     "triangles": 448,
+     "materials": [
+      "Tray bronze"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.24068,
+       0.0,
+       0.3802
+      ],
+      "hi": [
+       0.24068,
+       0.00425,
+       0.424
+      ]
+     }
+    }
+   ]
+  },
+  "seat-switch-gb": {
+   "files": [
+    {
+     "file": "gb-tray-seat-switch-gb-web.glb",
+     "group": "all",
+     "bytes": 36152,
+     "triangles": 950
+    }
+   ],
+   "triangles": 950,
+   "groups": {
+    "front": {
+     "triangles": 950,
+     "meshes": {
+      "Tray bronze": 832,
+      "Tray connector shell": 48,
+      "Tray coupler silver": 24,
+      "Tray gasket black": 34,
+      "Tray link light": 12
+     }
+    }
+   },
+   "parts": [
+    {
+     "name": "face",
+     "group": "front",
+     "triangles": 48,
+     "materials": [
+      "Tray bronze"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.219,
+       0.0042,
+       0.3752
+      ],
+      "hi": [
+       0.219,
+       0.0431,
+       0.3862
+      ]
+     }
+    },
+    {
+     "name": "face ports",
+     "group": "front",
+     "triangles": 118,
+     "materials": [
+      "Tray connector shell",
+      "Tray coupler silver",
+      "Tray gasket black",
+      "Tray link light"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1988,
+       0.0055,
+       0.3776
+      ],
+      "hi": [
+       -0.0795,
+       0.0395,
+       0.3845
+      ]
+     }
+    },
+    {
+     "name": "end posts",
+     "group": "front",
+     "triangles": 336,
+     "materials": [
+      "Tray bronze"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.24619,
+       0.00435,
+       0.38
+      ],
+      "hi": [
+       0.24619,
+       0.0436,
+       0.41618
+      ]
+     }
+    },
+    {
+     "name": "bow handles",
+     "group": "front",
+     "triangles": 448,
+     "materials": [
+      "Tray bronze"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.24068,
+       0.0,
+       0.3802
+      ],
+      "hi": [
+       0.24068,
+       0.00425,
+       0.424
+      ]
+     }
+    }
+   ]
+  },
+  "seat-switch-rubin": {
+   "files": [
+    {
+     "file": "gb-tray-seat-switch-rubin-web.glb",
+     "group": "all",
+     "bytes": 36156,
+     "triangles": 950
+    }
+   ],
+   "triangles": 950,
+   "groups": {
+    "front": {
+     "triangles": 950,
+     "meshes": {
+      "Tray champagne": 832,
+      "Tray connector shell": 48,
+      "Tray coupler silver": 24,
+      "Tray gasket black": 34,
+      "Tray link light": 12
+     }
+    }
+   },
+   "parts": [
+    {
+     "name": "face",
+     "group": "front",
+     "triangles": 48,
+     "materials": [
+      "Tray champagne"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.219,
+       0.0042,
+       0.4292
+      ],
+      "hi": [
+       0.219,
+       0.0431,
+       0.4402
+      ]
+     }
+    },
+    {
+     "name": "face ports",
+     "group": "front",
+     "triangles": 118,
+     "materials": [
+      "Tray connector shell",
+      "Tray coupler silver",
+      "Tray gasket black",
+      "Tray link light"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1988,
+       0.0055,
+       0.4316
+      ],
+      "hi": [
+       -0.0795,
+       0.0395,
+       0.4385
+      ]
+     }
+    },
+    {
+     "name": "end posts",
+     "group": "front",
+     "triangles": 336,
+     "materials": [
+      "Tray champagne"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.24619,
+       0.00435,
+       0.434
+      ],
+      "hi": [
+       0.24619,
+       0.0436,
+       0.47018
+      ]
+     }
+    },
+    {
+     "name": "bow handles",
+     "group": "front",
+     "triangles": 448,
+     "materials": [
+      "Tray champagne"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.24068,
+       0.0,
+       0.4342
+      ],
+      "hi": [
+       0.24068,
+       0.00425,
+       0.478
+      ]
+     }
+    }
+   ]
+  },
+  "side-gb": {
+   "files": [
+    {
+     "file": "gb-tray-side-gb-web.glb",
+     "group": "all",
+     "bytes": 24504,
+     "triangles": 528
+    }
+   ],
+   "triangles": 528,
+   "groups": {
+    "base": {
+     "triangles": 528,
+     "meshes": {
+      "Tray gasket black": 12,
+      "Tray rail steel": 12,
+      "Tray screw steel": 432,
+      "Tray side steel": 72
+     }
+    }
+   },
+   "parts": [
+    {
+     "name": "folded wall",
+     "group": "base",
+     "triangles": 36,
+     "materials": [
+      "Tray side steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.20965,
+       0.0008,
+       -0.38
+      ],
+      "hi": [
+       0.2214,
+       0.0432,
+       0.372
+      ]
+     }
+    },
+    {
+     "name": "wall screws and slots",
+     "group": "base",
+     "triangles": 296,
+     "materials": [
+      "Tray gasket black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.2205,
+       0.0038,
+       -0.3426
+      ],
+      "hi": [
+       0.222,
+       0.03862,
+       0.3246
+      ]
+     }
+    },
+    {
+     "name": "slide rail",
+     "group": "base",
+     "triangles": 196,
+     "materials": [
+      "Tray gasket black",
+      "Tray rail steel",
+      "Tray screw steel",
+      "Tray side steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.2204,
+       0.0082,
+       -0.358
+      ],
+      "hi": [
+       0.2255,
+       0.0314,
+       0.322
+      ]
+     }
+    }
+   ]
+  },
+  "side-rubin": {
+   "files": [
+    {
+     "file": "gb-tray-side-rubin-web.glb",
+     "group": "all",
+     "bytes": 24524,
+     "triangles": 528
+    }
+   ],
+   "triangles": 528,
+   "groups": {
+    "base": {
+     "triangles": 528,
+     "meshes": {
+      "Tray gasket black": 12,
+      "Tray rail steel": 12,
+      "Tray screw steel": 432,
+      "Tray side steel": 72
+     }
+    }
+   },
+   "parts": [
+    {
+     "name": "folded wall",
+     "group": "base",
+     "triangles": 36,
+     "materials": [
+      "Tray side steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.20965,
+       0.0008,
+       -0.43
+      ],
+      "hi": [
+       0.2214,
+       0.0432,
+       0.43
+      ]
+     }
+    },
+    {
+     "name": "wall screws and slots",
+     "group": "base",
+     "triangles": 296,
+     "materials": [
+      "Tray gasket black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.2205,
+       0.0038,
+       -0.3926
+      ],
+      "hi": [
+       0.222,
+       0.03862,
+       0.3826
+      ]
+     }
+    },
+    {
+     "name": "slide rail",
+     "group": "base",
+     "triangles": 196,
+     "materials": [
+      "Tray gasket black",
+      "Tray rail steel",
+      "Tray screw steel",
+      "Tray side steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.2204,
+       0.0082,
+       -0.408
+      ],
+      "hi": [
+       0.2255,
+       0.0314,
+       0.38
+      ]
+     }
+    }
+   ]
+  },
+  "side-switch-rubin": {
+   "files": [
+    {
+     "file": "gb-tray-side-switch-rubin-web.glb",
+     "group": "all",
+     "bytes": 24524,
+     "triangles": 528
+    }
+   ],
+   "triangles": 528,
+   "groups": {
+    "base": {
+     "triangles": 528,
+     "meshes": {
+      "Tray gasket black": 12,
+      "Tray rail steel": 12,
+      "Tray screw steel": 432,
+      "Tray side steel": 72
+     }
+    }
+   },
+   "parts": [
+    {
+     "name": "folded wall",
+     "group": "base",
+     "triangles": 36,
+     "materials": [
+      "Tray side steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.20965,
+       0.0008,
+       -0.37
+      ],
+      "hi": [
+       0.2214,
+       0.0432,
+       0.426
+      ]
+     }
+    },
+    {
+     "name": "wall screws and slots",
+     "group": "base",
+     "triangles": 296,
+     "materials": [
+      "Tray gasket black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.2205,
+       0.0038,
+       -0.3326
+      ],
+      "hi": [
+       0.222,
+       0.03862,
+       0.3786
+      ]
+     }
+    },
+    {
+     "name": "slide rail",
+     "group": "base",
+     "triangles": 196,
+     "materials": [
+      "Tray gasket black",
+      "Tray rail steel",
+      "Tray screw steel",
+      "Tray side steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.2204,
+       0.0082,
+       -0.348
+      ],
+      "hi": [
+       0.2255,
+       0.0314,
+       0.376
+      ]
+     }
+    }
+   ]
+  },
+  "side-shelf": {
+   "files": [
+    {
+     "file": "gb-tray-side-shelf-web.glb",
+     "group": "all",
+     "bytes": 20440,
+     "triangles": 420
+    }
+   ],
+   "triangles": 420,
+   "groups": {
+    "base": {
+     "triangles": 420,
+     "meshes": {
+      "Tray cover black": 36,
+      "Tray gasket black": 96,
+      "Tray screw steel": 288
+     }
+    }
+   },
+   "parts": [
+    {
+     "name": "folded wall",
+     "group": "base",
+     "triangles": 36,
+     "materials": [
+      "Tray cover black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.20965,
+       0.0008,
+       -0.355
+      ],
+      "hi": [
+       0.2214,
+       0.0432,
+       0.37
+      ]
+     }
+    },
+    {
+     "name": "wall screws and slots",
+     "group": "base",
+     "triangles": 384,
+     "materials": [
+      "Tray gasket black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.2205,
+       0.00996,
+       -0.3176
+      ],
+      "hi": [
+       0.222,
+       0.03244,
+       0.3445
+      ]
+     }
+    }
+   ]
+  },
+  "side-mgmt": {
+   "files": [
+    {
+     "file": "gb-tray-side-mgmt-web.glb",
+     "group": "all",
+     "bytes": 14308,
+     "triangles": 324
+    }
+   ],
+   "triangles": 324,
+   "groups": {
+    "base": {
+     "triangles": 324,
+     "meshes": {
+      "Tray pan gray": 36,
+      "Tray screw steel": 288
+     }
+    }
+   },
+   "parts": [
+    {
+     "name": "folded wall",
+     "group": "base",
+     "triangles": 36,
+     "materials": [
+      "Tray pan gray"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.20965,
+       0.0008,
+       -0.12
+      ],
+      "hi": [
+       0.2214,
+       0.0432,
+       0.37
+      ]
+     }
+    },
+    {
+     "name": "wall screws and slots",
+     "group": "base",
+     "triangles": 288,
+     "materials": [
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.2205,
+       0.0182,
+       -0.0826
+      ],
+      "hi": [
+       0.222,
+       0.0242,
+       0.3226
+      ]
+     }
+    }
+   ]
+  },
+  "lid-gb": {
+   "files": [
+    {
+     "file": "gb-tray-lid-gb-web.glb",
+     "group": "all",
+     "bytes": 18064,
+     "triangles": 444
+    }
+   ],
+   "triangles": 444,
+   "groups": {
+    "base": {
+     "triangles": 444,
+     "meshes": {
+      "Tray screw steel": 432,
+      "Tray sheet steel": 12
+     }
+    }
+   },
+   "parts": [
+    {
+     "name": "lid",
+     "group": "base",
+     "triangles": 444,
+     "materials": [
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.217,
+       0.04245,
+       -0.38
+      ],
+      "hi": [
+       0.215,
+       0.0439,
+       0.377
+      ]
+     }
+    }
+   ]
+  },
+  "lid-rubin": {
+   "files": [
+    {
+     "file": "gb-tray-lid-rubin-web.glb",
+     "group": "all",
+     "bytes": 18060,
+     "triangles": 444
+    }
+   ],
+   "triangles": 444,
+   "groups": {
+    "base": {
+     "triangles": 444,
+     "meshes": {
+      "Tray screw steel": 432,
+      "Tray sheet steel": 12
+     }
+    }
+   },
+   "parts": [
+    {
+     "name": "lid",
+     "group": "base",
+     "triangles": 444,
+     "materials": [
+      "Tray screw steel",
+      "Tray sheet steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.217,
+       0.04245,
+       -0.37
+      ],
+      "hi": [
+       0.215,
+       0.0439,
+       0.43
+      ]
+     }
+    }
+   ]
+  },
+  "side-shelf-rubin": {
+   "files": [
+    {
+     "file": "gb-tray-side-shelf-rubin-web.glb",
+     "group": "all",
+     "bytes": 20440,
+     "triangles": 420
+    }
+   ],
+   "triangles": 420,
+   "groups": {
+    "base": {
+     "triangles": 420,
+     "meshes": {
+      "Tray cover black": 36,
+      "Tray gasket black": 96,
+      "Tray screw steel": 288
+     }
+    }
+   },
+   "parts": [
+    {
+     "name": "folded wall",
+     "group": "base",
+     "triangles": 36,
+     "materials": [
+      "Tray cover black"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.20965,
+       0.0008,
+       -0.525
+      ],
+      "hi": [
+       0.2214,
+       0.1314,
+       0.37
+      ]
+     }
+    },
+    {
+     "name": "wall screws and slots",
+     "group": "base",
+     "triangles": 384,
+     "materials": [
+      "Tray gasket black",
+      "Tray screw steel"
+     ],
+     "bounds_m": {
+      "lo": [
+       0.2205,
+       0.03069,
+       -0.4876
+      ],
+      "hi": [
+       0.222,
+       0.09991,
+       0.3445
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "looks": {
+  "Tray champagne": {
+   "base_color_linear": [
+    0.355,
+    0.292,
+    0.205
+   ],
+   "metallic": 0.92,
+   "roughness": 0.4,
+   "finish": "Blast",
+   "what": "the front face, handles and end posts: champagne anodized metal"
+  },
+  "Tray cover black": {
+   "base_color_linear": [
+    0.0078,
+    0.008,
+    0.0084
+   ],
+   "metallic": 0.0,
+   "roughness": 0.42,
+   "finish": "Peel",
+   "what": "satin black covers: GPU plates, Vera, manifold, busbar, power board"
+  },
+  "Tray cover black deep": {
+   "base_color_linear": [
+    0.006,
+    0.0061,
+    0.0064
+   ],
+   "metallic": 0.0,
+   "roughness": 0.58,
+   "finish": "Peel",
+   "what": "lower and recessed black: bay plates, ledges, liners"
+  },
+  "Tray plate black": {
+   "base_color_linear": [
+    0.0215,
+    0.0255,
+    0.0238
+   ],
+   "metallic": 0.1,
+   "roughness": 0.5,
+   "finish": "Blast",
+   "what": "the cold blocks over ConnectX-9 and BlueField-4: anodized, a shade lighter"
+  },
+  "Tray hose black": {
+   "base_color_linear": [
+    0.0085,
+    0.0086,
+    0.0089
+   ],
+   "metallic": 0.0,
+   "roughness": 0.54,
+   "finish": "Grain",
+   "what": "hoses, elbows and flat hoses"
+  },
+  "Tray fitting black": {
+   "base_color_linear": [
+    0.012,
+    0.0122,
+    0.0127
+   ],
+   "metallic": 0.0,
+   "roughness": 0.32,
+   "finish": "Grain",
+   "what": "hose blocks, elbows, latches: glossier moulding"
+  },
+  "Tray gasket black": {
+   "base_color_linear": [
+    0.0055,
+    0.0055,
+    0.006
+   ],
+   "metallic": 0.0,
+   "roughness": 0.82,
+   "finish": "none",
+   "what": "gaskets, seams, holes"
+  },
+  "Tray screw black": {
+   "base_color_linear": [
+    0.03,
+    0.031,
+    0.033
+   ],
+   "metallic": 0.85,
+   "roughness": 0.3,
+   "finish": "Machined",
+   "what": "black-oxide screws"
+  },
+  "Tray screw steel": {
+   "base_color_linear": [
+    0.62,
+    0.63,
+    0.64
+   ],
+   "metallic": 1.0,
+   "roughness": 0.34,
+   "finish": "Machined",
+   "what": "zinc-plated screws"
+  },
+  "Tray wall steel": {
+   "base_color_linear": [
+    0.66,
+    0.67,
+    0.68
+   ],
+   "metallic": 1.0,
+   "roughness": 0.3,
+   "finish": "Brushed",
+   "what": "the bright side walls and the pan"
+  },
+  "Tray frame white": {
+   "base_color_linear": [
+    0.88,
+    0.885,
+    0.885
+   ],
+   "metallic": 0.05,
+   "roughness": 0.45,
+   "finish": "Blast",
+   "what": "the BlueField frame"
+  },
+  "Tray coupler silver": {
+   "base_color_linear": [
+    0.8,
+    0.81,
+    0.82
+   ],
+   "metallic": 0.9,
+   "roughness": 0.3,
+   "finish": "Machined",
+   "what": "quick couplers and coolant couplings"
+  },
+  "Tray cage steel": {
+   "base_color_linear": [
+    0.47,
+    0.44,
+    0.375
+   ],
+   "metallic": 1.0,
+   "roughness": 0.34,
+   "finish": "Brushed",
+   "what": "port cages"
+  },
+  "Tray board edge": {
+   "base_color_linear": [
+    0.03,
+    0.052,
+    0.036
+   ],
+   "metallic": 0.05,
+   "roughness": 0.55,
+   "finish": "none",
+   "what": "the bits of bare board the figure shows green"
+  },
+  "Tray chip black": {
+   "base_color_linear": [
+    0.013,
+    0.013,
+    0.015
+   ],
+   "metallic": 0.05,
+   "roughness": 0.48,
+   "finish": "none",
+   "what": "moulded parts: power stages, controllers"
+  },
+  "Tray passive tan": {
+   "base_color_linear": [
+    0.36,
+    0.3,
+    0.2
+   ],
+   "metallic": 0.05,
+   "roughness": 0.6,
+   "finish": "none",
+   "what": "ceramic capacitors"
+  },
+  "Tray busbar copper": {
+   "base_color_linear": [
+    0.9,
+    0.52,
+    0.36
+   ],
+   "metallic": 1.0,
+   "roughness": 0.3,
+   "finish": "Brushed",
+   "what": "bare copper bars and the cold plates' contact faces"
+  },
+  "Tray contact gold": {
+   "base_color_linear": [
+    0.83,
+    0.61,
+    0.22
+   ],
+   "metallic": 1.0,
+   "roughness": 0.3,
+   "finish": "none",
+   "what": "gold-plated contacts"
+  },
+  "Tray contact silver": {
+   "base_color_linear": [
+    0.93,
+    0.91,
+    0.86
+   ],
+   "metallic": 1.0,
+   "roughness": 0.24,
+   "finish": "none",
+   "what": "silver-plated busbar fingers"
+  },
+  "Tray connector polymer": {
+   "base_color_linear": [
+    0.012,
+    0.012,
+    0.014
+   ],
+   "metallic": 0.0,
+   "roughness": 0.52,
+   "finish": "Grain",
+   "what": "connector housings"
+  },
+  "Tray connector white": {
+   "base_color_linear": [
+    0.7,
+    0.69,
+    0.64
+   ],
+   "metallic": 0.0,
+   "roughness": 0.5,
+   "finish": "Grain",
+   "what": "white connectors on the management board"
+  },
+  "Tray connector shell": {
+   "base_color_linear": [
+    0.075,
+    0.078,
+    0.084
+   ],
+   "metallic": 0.9,
+   "roughness": 0.42,
+   "finish": "Blast",
+   "what": "rear connector shells, dark nickel"
+  },
+  "Tray module shell": {
+   "base_color_linear": [
+    0.53,
+    0.53,
+    0.52
+   ],
+   "metallic": 1.0,
+   "roughness": 0.38,
+   "finish": "Blast",
+   "what": "optical module shells"
+  },
+  "Tray button pale": {
+   "base_color_linear": [
+    0.6,
+    0.55,
+    0.46
+   ],
+   "metallic": 0.3,
+   "roughness": 0.42,
+   "finish": "none",
+   "what": "the three front buttons"
+  },
+  "Tray link light": {
+   "base_color_linear": [
+    0.38,
+    0.8,
+    0.36
+   ],
+   "metallic": 0.0,
+   "roughness": 0.4,
+   "finish": "none",
+   "what": "link lights (emissive .3)"
+  },
+  "Tray port light amber": {
+   "base_color_linear": [
+    0.8,
+    0.32,
+    0.26
+   ],
+   "metallic": 0.0,
+   "roughness": 0.4,
+   "finish": "none",
+   "what": "RJ45 activity lights (emissive .2)"
+  },
+  "Tray bronze": {
+   "base_color_linear": [
+    0.315,
+    0.257,
+    0.176
+   ],
+   "metallic": 0.92,
+   "roughness": 0.38,
+   "finish": "Brushed",
+   "what": "GB200/GB300 fronts, handles and end posts: brushed bronze-champagne metal"
+  },
+  "Tray bronze carrier": {
+   "base_color_linear": [
+    0.335,
+    0.274,
+    0.19
+   ],
+   "metallic": 0.92,
+   "roughness": 0.34,
+   "finish": "Brushed",
+   "what": "the eight E1.S carriers, a touch lighter"
+  },
+  "Tray bronze shade": {
+   "base_color_linear": [
+    0.18,
+    0.146,
+    0.1
+   ],
+   "metallic": 0.92,
+   "roughness": 0.42,
+   "finish": "Brushed",
+   "what": "the turned-under lower lips of the carriers"
+  },
+  "Tray sheet steel": {
+   "base_color_linear": [
+    0.5,
+    0.505,
+    0.515
+   ],
+   "metallic": 1.0,
+   "roughness": 0.42,
+   "finish": "Brushed",
+   "what": "covers, brackets and folded sheet, zinc-plated"
+  },
+  "Tray pan gray": {
+   "base_color_linear": [
+    0.4,
+    0.405,
+    0.415
+   ],
+   "metallic": 0.85,
+   "roughness": 0.46,
+   "finish": "Blast",
+   "what": "the switch trays' large gray pans and manifold beds"
+  },
+  "Tray hose gray": {
+   "base_color_linear": [
+    0.6,
+    0.605,
+    0.6
+   ],
+   "metallic": 0.0,
+   "roughness": 0.46,
+   "finish": "Grain",
+   "what": "light gray coolant hoses"
+  },
+  "Tray power orange": {
+   "base_color_linear": [
+    0.86,
+    0.155,
+    0.06
+   ],
+   "metallic": 0.0,
+   "roughness": 0.44,
+   "finish": "Grain",
+   "what": "the orange-red power cables"
+  },
+  "Tray cable black": {
+   "base_color_linear": [
+    0.0115,
+    0.0117,
+    0.0122
+   ],
+   "metallic": 0.0,
+   "roughness": 0.5,
+   "finish": "Grain",
+   "what": "black cable jackets"
+  },
+  "Tray collar yellow": {
+   "base_color_linear": [
+    0.78,
+    0.7,
+    0.2
+   ],
+   "metallic": 0.0,
+   "roughness": 0.42,
+   "finish": "none",
+   "what": "the yellow collars on the couplers"
+  },
+  "Tray board green": {
+   "base_color_linear": [
+    0.128,
+    0.235,
+    0.046
+   ],
+   "metallic": 0.06,
+   "roughness": 0.48,
+   "finish": "none",
+   "what": "small boards and the switch boards, green solder mask"
+  },
+  "Tray board mask black": {
+   "base_color_linear": [
+    0.0085,
+    0.0095,
+    0.0092
+   ],
+   "metallic": 0.08,
+   "roughness": 0.46,
+   "finish": "none",
+   "what": "black solder mask"
+  },
+  "Tray copper pipe": {
+   "base_color_linear": [
+    0.86,
+    0.42,
+    0.235
+   ],
+   "metallic": 1.0,
+   "roughness": 0.3,
+   "finish": "Brushed",
+   "what": "bare copper pipe and cold plates of the switch trays"
+  },
+  "Tray copper dark": {
+   "base_color_linear": [
+    0.6,
+    0.25,
+    0.115
+   ],
+   "metallic": 1.0,
+   "roughness": 0.36,
+   "finish": "Brushed",
+   "what": "the recessed middle of the GB300 switch blocks"
+  },
+  "Tray coupling red": {
+   "base_color_linear": [
+    0.6,
+    0.035,
+    0.025
+   ],
+   "metallic": 0.0,
+   "roughness": 0.36,
+   "finish": "none",
+   "what": "warm-side coupling rings of the switch trays"
+  },
+  "Tray coupling blue": {
+   "base_color_linear": [
+    0.04,
+    0.11,
+    0.56
+   ],
+   "metallic": 0.0,
+   "roughness": 0.36,
+   "finish": "none",
+   "what": "cold-side coupling rings of the switch trays"
+  },
+  "Tray heat sink aluminum": {
+   "base_color_linear": [
+    0.72,
+    0.73,
+    0.735
+   ],
+   "metallic": 1.0,
+   "roughness": 0.38,
+   "finish": "Blast",
+   "what": "finned converters and heat sinks"
+  },
+  "Tray rail steel": {
+   "base_color_linear": [
+    0.125,
+    0.128,
+    0.134
+   ],
+   "metallic": 0.55,
+   "roughness": 0.52,
+   "finish": "Brushed",
+   "what": "the recessed channel of the slide rail in the side of a closed tray"
+  },
+  "Tray side steel": {
+   "base_color_linear": [
+    0.235,
+    0.24,
+    0.25
+   ],
+   "metallic": 0.55,
+   "roughness": 0.52,
+   "finish": "Brushed",
+   "what": "the folded side of a closed tray, a shade under the walls of the pulled trays"
+  },
+  "Tray gasket cream": {
+   "base_color_linear": [
+    0.62,
+    0.5,
+    0.36
+   ],
+   "metallic": 0.0,
+   "roughness": 0.62,
+   "finish": "none",
+   "what": "the foam strips along the GB200 switch tray's front board"
+  }
+ },
+ "failures": []
+}

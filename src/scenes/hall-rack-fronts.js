@@ -20,7 +20,7 @@ import { TEX } from '../app/render-quality.js';
 import { RACK_FRONT_LEDS } from './hall-rack-front-leds.js';
 
 /** Bump after every rebake, so a browser holding the old pictures fetches the new ones. */
-export const RACK_FRONT_VERSION = 'f5';
+export const RACK_FRONT_VERSION = 'f6';
 export const RACK_FRONT_GENERATIONS = ['gb200', 'gb300', 'rubin', 'h100'];
 // [material slot, file ending, is it a color picture]
 export const RACK_FRONT_SETS = {

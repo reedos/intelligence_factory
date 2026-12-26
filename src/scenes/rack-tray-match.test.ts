@@ -12,8 +12,7 @@ let rack: any, tray: any, trayJs: any, trayRubin: any;
 beforeAll(async () => {
   const noop = () => undefined;
   const target: Record<string, any> = { createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), measureText: (t: string) => ({ width: t.length * 24 }),
-    createLinearGradient: () => ({ addColorStop: noop }), createRadialGradient: () => ({ addColorStop: noop }),
-    fillRect: (...a: number[]) => { fills.push({ style: target.fillStyle, a }); } };   // painted textures are read back below (the rack's E1.S sleds)
+    createLinearGradient: () => ({ addColorStop: noop }), createRadialGradient: () => ({ addColorStop: noop }) };
   const ctx = new Proxy(target, { get: (t, k: string) => k in t ? t[k] : noop });
   vi.stubGlobal('document', { createElement: () => ({ width: 1, height: 1, getContext: () => ctx }) });
   [rack, tray, trayJs, trayRubin] = await Promise.all([import('./rack.js'), import('./tray.js'), import('./tray.js'), import('./tray-rubin.js')]);
@@ -78,7 +77,6 @@ describe('rack pulled compute tray matches the tray level (Rubin)', () => {
 // ---------------------------------------------------------------------------------------------------------------------
 type Box = { mat: any; x: number; y: number; z: number; w: number; h: number; d: number };
 let kit: any, osfp: any, labels: any, dgxMod: any, hallMod: any, layoutMod: any;
-const fills: Array<{ style: string; a: number[] }> = [];
 beforeAll(async () => {
   [kit, osfp, labels, dgxMod, hallMod, layoutMod] = await Promise.all([import('../kit.js'), import('./osfp-size.js'), import('./lid-labels.js'), import('./dgx-h100-layout.js'), import('./hall.js'), import('./nvl72-layout.js')]);
 }, 30000);
@@ -145,6 +143,12 @@ describe('rack seated trays: OSFP cages and modules sit where the tray level put
     const ys = uniq(cages.filter((c: Box) => Math.abs(c.h - O.cageH) < 1e-9).map((c: Box) => c.y)); if (ys.length > 1) expect(pitch(ys)).toBeGreaterThanOrEqual(O.cageH - 1e-9);
     // the rack's module is the same envelope (rack-optics seats a module of OSFP.w x OSFP.h in a cage frame of OSFP.cageW)
     const R = built('rack', accel), shell = (b: Box) => b.mat.name === 'Inserted flat top OSFP shell';
+    if (accel !== 'h100') {   // the closed trays' own fronts (rack.js nvlFront, 12/26/2026): the tray level's module in each of the four cages of the seventeen
+      const mods = R.boxes.filter((b: Box) => b.mat === kit.MAT.nickel && Math.abs(b.w - osfp.OSFP.w) < 1e-9 && Math.abs(b.h - osfp.OSFP.h) < 1e-9);
+      expect(mods).toHaveLength(4 * 17);
+      expect(r6(uniq(mods.map((b: Box) => b.x)))).toEqual(r6(sorted(noses.map((b: Box) => b.x * TRAY_UNIT))));
+      return;
+    }
     expect(R.boxes.filter((b: Box) => shell(b) && Math.abs(b.w - osfp.OSFP.w) < 1e-9 && Math.abs(b.h - osfp.OSFP.h) < 1e-9).length).toBeGreaterThan(0);
     expect(R.boxes.some((b: Box) => shell(b) && Math.abs(b.w - osfp.OSFP.cageW) < 1e-9)).toBe(true);
   });
@@ -199,13 +203,15 @@ describe('rack seated trays: storage cages, service sockets and E1.S drives matc
     expect(r6(sorted(mine.map((c: any) => c.position[0])))).toEqual(r6(sorted(ports.map((b: Box) => b.x * TRAY_UNIT))));
     for (const c of mine) expect(c.position[1] - rackFloor('rubin', row)).toBeCloseTo(F.dpuPortY * TRAY_UNIT, 6);
   });
-  const sleds = (accel: string) => { fills.length = 0; rack.build(opts({ accel })); return fills.filter(f => f.style === '#545c64' && f.a[1] === 10 && f.a[3] === 76).map(f => ((f.a[0] + f.a[2] / 2) / 1024 * 4.4 - 2.2)); };
   const E1S = () => tray.NVL_FRONT.gb200.drives, isDrive = (b: Box) => Math.abs(b.w - E1S().w) < 1e-9 && Math.abs(b.h - E1S().h) < 1e-9 && Math.abs(b.d - E1S().d) < 1e-9;
-  for (const accel of ['gb200', 'gb300']) it(`${accel}: the E1.S sleds painted on the rack's tray face are at the tray's drive x (four fitted of eight bays)`, () => {
+  for (const accel of ['gb200', 'gb300']) it(`${accel}: every closed tray has the tray's eight E1.S carriers, and four of them have the tray's four drives behind them`, () => {
     const drives = built('tray', accel).boxes.filter((b: Box) => b.mat === kit.MAT.darkSteel && isDrive(b)).map((b: Box) => b.x);
     expect(drives).toHaveLength(4);
-    const painted = sorted(sleds(accel)); expect(painted).toHaveLength(4);
-    sorted(drives).forEach((x, i) => expect(Math.abs(painted[i] - x), `sled ${i}: within a texel (4.4 units / 1024)`).toBeLessThan(0.005));
+    const carriers = built('rack', accel).boxes.filter((b: Box) => Math.abs(b.w - .0125) < 1e-9 && Math.abs(b.h - .034) < 1e-9);
+    expect(carriers).toHaveLength(8 * 17);
+    const row = rackModules(accel).row, one = sorted(carriers.filter((b: Box) => Math.abs(b.y - layoutMod.trayY(row, accel)) < .022).map((b: Box) => b.x / TRAY_UNIT));
+    expect(one).toHaveLength(8);
+    for (const x of drives) expect(Math.min(...one.map(c => Math.abs(c - x))), `a carrier over the drive at ${x}`).toBeLessThan(0.02);
   });
   it('Rubin: the tray has four E1.S cache drives, right of each bay\'s cages, and the rack draws them there on every closed tray', () => {
     const F = trayRubin.RUBIN_FRONT, drives = built('tray', 'rubin').boxes.filter((b: Box) => b.mat === kit.MAT.darkSteel && Math.abs(b.w - .33) < 1e-9);
@@ -216,7 +222,6 @@ describe('rack seated trays: storage cages, service sockets and E1.S drives matc
     const row = rackModules('rubin').row, one = rackDrives.filter((b: Box) => Math.abs(b.y - layoutMod.trayY(row, 'rubin')) < .022);
     const xy = (l: Box[], s: number, y0: number) => l.map(b => [+(b.x * s).toFixed(6), +((b.y - y0) * s).toFixed(6)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     expect(xy(one, 1, rackFloor('rubin', row))).toEqual(xy(drives, TRAY_UNIT, 0));
-    expect(sleds('rubin')).toHaveLength(0);   // none painted: that face is geometry
   });
   it('Rubin: the closed trays\' end posts stand in front of the rails and inside the cabinet, and its lead plugs into the tray\'s own jack', async () => {
     const { RUBIN_RACK_SEAT: S } = await import('./rubin-rack-seat.js'), P = await import('./rack-mgmt-plan.js'), F = trayRubin.RUBIN_FRONT;
