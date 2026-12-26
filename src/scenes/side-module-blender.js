@@ -315,6 +315,8 @@ export function build({ quality, state, model: scenario, side: sideOption }) {
   const shellMaterials = new Map(), grain = !quality.mobile;
   // Round 5 (desktop): brushed-aluminium grain on the shell, in world space (no UVs needed): fine streaks along the
   // module's length that break up roughness and, faintly, color, faded out before they can alias - like the PCB weave.
+  // Two octaves, 0.12 and 0.04 mm across (12/25/2026; one of 0.6 mm until then, which close up read as wood grain).
+  // Each fades as its streaks grow wider than a few pixels, so the metal is smooth, not smeared, in the part views.
   const brushed = (shader, vertexHook) => {
     if (!grain) return;
     if (!shader.vertexShader.includes('vIfxWorld')) shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vIfxWorld;')
@@ -322,16 +324,22 @@ export function build({ quality, state, model: scenario, side: sideOption }) {
     if (!shader.fragmentShader.includes('varying vec3 vIfxWorld')) shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vIfxWorld;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
 float ifxHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float ifxBrush(vec3 w) {
-  vec2 p = vec2(w.x / 1.6, (w.y + w.z) / 0.06);
+float ifxStreak(vec3 w, float len, float wide) {
+  vec2 p = vec2(w.x / len, (w.y + w.z) / wide);
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   float n = mix(mix(ifxHash(i), ifxHash(i + vec2(1.0, 0.0)), f.x), mix(ifxHash(i + vec2(0.0, 1.0)), ifxHash(i + vec2(1.0, 1.0)), f.x), f.y);
-  float fade = 1.0 - smoothstep(0.45, 0.9, fwidth(p.y));
+  float px = fwidth(p.y), fade = (1.0 - smoothstep(0.45, 0.9, px)) * smoothstep(0.1, 0.4, px);
   return (n - 0.5) * fade;
-}`)
-      .replace('#include <map_fragment>', '#include <map_fragment>\nfloat ifxB = ifxBrush(vIfxWorld);\ndiffuseColor.rgb *= 1.0 + ifxB * 0.05;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + ifxB * 0.15, 0.05, 1.0);');
+}
+float ifxBrush(vec3 w) { return 0.6 * ifxStreak(w, 0.7, 0.012) + ifxStreak(w + 3.7, 0.35, 0.004); }`)
+      .replace('#include <map_fragment>', '#include <map_fragment>\nfloat ifxB = ifxBrush(vIfxWorld);\ndiffuseColor.rgb *= 1.0 + ifxB * 0.035;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + ifxB * 0.1, 0.05, 1.0);');
   };
+  // The shell's rounded edges face the key light along their whole length: a line under a pixel wide and brighter than
+  // the bloom's threshold, so each step of that line on the screen flared as a bead, a string of lights along the base
+  // rail (12/25/2026). The shell's own light stops short of the threshold.
+  const calm = shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
+    'outgoingLight *= min(1.0, 1.1 / max(max(outgoingLight.r, outgoingLight.g), max(outgoingLight.b, 1e-4)));\n#include <opaque_fragment>'); };
   cover.traverse(node => {
     if (!node.isMesh || !/Satin nickel aluminium/i.test(node.material?.name || '')) return;
     if (!shellMaterials.has(node.material)) {
@@ -348,7 +356,7 @@ float ifxBrush(vec3 w) {
           float ifxDx = (vIfxWorld.x - ifxHeatX) / 2.6;
           float ifxRise = clamp((vIfxWorld.y - ifxCoverBase) / 0.7, 0.0, 1.0);
           totalEmissiveRadiance *= ifxShellHeat * (0.18 + 0.82 * exp(-ifxDx * ifxDx)) * (1.0 - 0.6 * ifxRise);`);
-        brushed(shader, '#include <project_vertex>');
+        brushed(shader, '#include <project_vertex>'); calm(shader);
       };
       m.customProgramCacheKey = () => grain ? 'ifx-module-shell-heat-brushed' : 'ifx-module-shell-heat';
       shellMaterials.set(node.material, m);
@@ -357,12 +365,12 @@ float ifxBrush(vec3 w) {
   });
   // the rest of the shell (the base and its rails) takes the same grain, without the cover's heat cue
   const covered = new Set(shellMaterials.values()), grained = new Map();
-  if (grain) model.traverse(node => {
-    if (!node.isMesh || covered.has(node.material) || !/Satin nickel aluminium/i.test(node.material?.name || '')) return;
+  model.traverse(node => {
+    if (!node.isMesh || covered.has(node.material) || !/Satin nickel aluminium|Base edge, tumbled/i.test(node.material?.name || '')) return;
     if (!grained.has(node.material)) {
       const m = node.material.clone();
-      m.onBeforeCompile = shader => brushed(shader, '#include <project_vertex>');
-      m.customProgramCacheKey = () => 'ifx-module-shell-brushed';
+      m.onBeforeCompile = shader => { brushed(shader, '#include <project_vertex>'); calm(shader); };
+      m.customProgramCacheKey = () => grain ? 'ifx-module-shell-brushed' : 'ifx-module-shell-plain';
       grained.set(node.material, m);
     }
     node.material = grained.get(node.material);
@@ -508,6 +516,12 @@ float ifxBrush(vec3 w) {
     if (!f) throw new Error(`Blender module has no footprint for ${name}`);
     return f;
   };
+  // On this board the halo is light on the solder mask round each part, not a haze over it (12/25/2026; the Unreal
+  // build's rule R1, its Docs/handoff/FLOWS-overlay-rules.md): a third of the site's gain, no fill, half the reach, and
+  // it ends at the board's edge (powerDrawClip below).
+  const dim = e => ({ ...e, gain: 0.33, fill: 0, margin: 0.2 * Math.sqrt(e.size[0] * e.size[1]) });
+  const boardBox = new THREE.Box3().setFromObject(object('PART_BOARD__04'));
+  const boardEdge = [boardBox.min.x, boardBox.min.z, boardBox.max.x, boardBox.max.z].map((v, i) => v - EXPLODED['02_BOARD'][i % 2 ? 2 : 0]);
   const P = PART_W.module, powerDraw = [
     { id: 'dsp', watts: P.dsp, variants: ['dsp'], ...fp('PART_DSP') },
     { id: 'dsp-lro', part: 'dsp', watts: P.lroDsp, variants: ['lro'], ...fp('PART_DSP') },
@@ -517,12 +531,6 @@ float ifxBrush(vec3 w) {
     // the stages: controller to east inductor along x, one each side (the authored converter meshes are merged
     // across both, so the footprint comes from the anchors the power routes use)
     ...[1, -1].map(s => ({ id: `dcdc-${s > 0 ? 'a' : 'b'}`, part: 'dcdc', watts: P.dcdc / 2,
-  // On this board the halo is light on the solder mask round each part, not a haze over it (12/25/2026; the Unreal
-  // build's rule R1, its Docs/handoff/FLOWS-overlay-rules.md): a third of the site's gain, no fill, half the reach, and
-  // it ends at the board's edge (powerDrawClip below).
-  const dim = e => ({ ...e, gain: 0.33, fill: 0, margin: 0.2 * Math.sqrt(e.size[0] * e.size[1]) });
-  const boardBox = new THREE.Box3().setFromObject(object('PART_BOARD__04'));
-  const boardEdge = [boardBox.min.x, boardBox.min.z, boardBox.max.x, boardBox.max.z].map((v, i) => v - EXPLODED['02_BOARD'][i % 2 ? 2 : 0]);
       at: [(ctrlX + eastX) / 2, fingers[1] + 0.004, s * stageZ], size: [eastX - ctrlX + 0.2, 0.42] })),
   ].map(dim);
   setLpo(false);
