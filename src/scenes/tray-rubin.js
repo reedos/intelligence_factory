@@ -23,6 +23,16 @@ const STYLE = {
   dc: [4.5, 4, 22, { speed: .9, size: .03, trail: false }], bus12: [4.5, 4, 14, { speed: .8, size: .025, trail: false }], core: [0, 3, 3, { speed: .35, size: .018, trail: false }],
   nvl: [6, 6, 10, { speed: .9, size: .026, trailR: .009 }], c2c: [4, 5, 5, { speed: .6, size: .022, trailR: .008 }], pcie: [3, 10, 12, { speed: .9, size: .026, trailR: .009 }], serdes: [2.4, 5, 6, { speed: .75, size: .02, trail: false }],
 };
+// The closed tray's power, plainly: [kind, points], tray units (buildRubin says why).
+const SHUT_Y=.21,BAR_END=RUBIN_TRAY.ibc[0][1],both=line=>[-1,1].map(s=>line(s));
+const SHUT=[
+  ['dc',[[0,.202,-4.72],[0,.202,-4.2],[0,SHUT_Y,-4],[0,SHUT_Y,BAR_END]]],
+  ...both(s=>['dc',[[0,SHUT_Y,BAR_END],[s*RUBIN_TRAY.ibc[1][0],SHUT_Y,BAR_END]]]),
+  ...both(s=>['bus12',[[s*RUBIN_TRAY.ibc[1][0],SHUT_Y,BAR_END],[s*1.2,SHUT_Y,BAR_END],[s*1.2,SHUT_Y,1.66]]]),
+  ['bus12',[[RUBIN_TRAY.ibc[1][0],SHUT_Y,BAR_END],[RUBIN_TRAY.ibc[1][0],SHUT_Y,1.66]]],
+  ...both(s=>['bus12',[[0,SHUT_Y,-2.19],[s*1.73,SHUT_Y,-2.19]]]),
+  ...both(s=>['bus12',[[0,SHUT_Y,-1.826],[s*.64,SHUT_Y,-1.826]]]),
+];
 // Material by material: `mirror` what it takes of the soft surroundings, `direct` the share kept of the hard lights' own highlight,
 // `tone` a factor on its colour (one a channel, or one for all). The covers stay the darkest, hoses a little softer, mouldings a little glossier.
 const SKINS = {
@@ -127,15 +137,28 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
   if((m=/^ConnectX-9 (\d) to port (\d)/.exec(id)))made.rubinNicOutput={gpu:m[2]-1,nic:(m[1]-1)%2,startZ:f.pts[0][2]};
   if(id==='BlueField-4 to its ports')made.rubinDpuOutput=true;
  }
+ // The closed tray's own drawing of the power (closed-flows.js xrayFlows `share`): the routes above follow the boards, up and down and
+ // round each part, and seen through flat black covers they read as cracks. While the covers are down they give way to the busbar's run
+ // and a few straight branches off it, each to a part: the converters, the ConnectX-9 bays and BlueField-4 beyond them, each GPU
+ // pair's regulators and each Vera. The 12 V bars run along the busbar, so what leaves them leaves the busbar's line. They run just
+ // under the lowest cover's top, so a line is hidden all along and meets the part it ends at from any side.
+ for(const [cls,pts] of SHUT){
+  const made=flow(pts,cls,{count:count(pts,...STYLE[cls].slice(0,3)),...STYLE[cls][3],audit:{...(pts[0][2]<REAR.couplerZ?{external:'start'}:{}),within:[[-2.2,.05,-4.75,2.2,.42,2.6]],why:'the closed tray\'s plain drawing: seen only through its covers, never in the open'}});
+  made.routeId='closed '+cls;made.onlyThrough=true;made.ribbonAlpha=0;made.mesh.material.visible=false;flows.push(made);
+ }
  // Coolant: every route is drawn on the skin of the hose it runs in and rides the cooling. Supply and return of a branch carry
  // that branch's watts; which side of a bay's hoses is which is our reading of the figure.
+ // In the power layer the branches are not drawn, so the two headers would end in the middle of the plain manifold: there each runs
+ // on to a quick coupler on its own side of the other, the supply to a superchip's, the return from a ConnectX-9 bay's.
+ const last=(id,z)=>R[id].pts.filter(p=>p[2]>=z[0]&&p[2]<=z[1]),from=last('ConnectX-9 bay 1 return',[-.15,.74]),to=last('superchip 2 supply',[-1.11,-.55]);
+ const PLAIN={'manifold supply':[R['manifold supply'].pts[0],...to],'manifold return':[...from,R['manifold return'].pts.at(-1)]};
  for(const [id,f] of Object.entries(R)){
   if(f.layer!=='heat')continue;
   if(f.role==='source'){const key=Object.keys(sourceW).find(k=>id.startsWith(k)),[name,w]=sourceW[key],i=/(\d+)$/.exec(id.slice(key.length));
    const made=tagHeat(flow(f.pts,'hot',{count:4,speed:.4,size:.028,trail:false}),i?`${name}-${i[1]-1}`:name,w);made.routeId=id;if(f.rides==='cold')coolingFlows.push(made);heatFlows.push(made);continue;}
   const main=f.carrier==='main',made=tagHeat(flow(f.pts,f.cls,main?{count:count(f.pts,3,4,20),speed:.8,size:.036,trailR:.014}:{count:count(f.pts,3,2,10),speed:.6,size:.022,trail:false}),f.carrier,watts[f.carrier],'carrier');
   made.routeId=id;made.hose=true;coolingFlows.push(made);heatFlows.push(made);
-  if(main){const plain=flow(f.pts,f.cls,{count:count(f.pts,2.4,4,14),speed:.8,size:.022,k:1.5,trail:false});plain.routeId=id;plain.hose=true;coolingFlows.push(plain);flows.push(plain);}   // the coolant's way in and out, in the power layer too
+  if(main){const pts=PLAIN[id]??f.pts,plain=flow(pts,f.cls,{count:count(pts,2.4,4,14),speed:.8,size:.022,k:1.5,trail:false});plain.routeId=id;plain.hose=true;coolingFlows.push(plain);flows.push(plain);}   // the coolant's way in and out, in the power layer too
  }
  balanceHeat(heatFlows);
  scene.userData.cooling={layer,flows:coolingFlows,lift:RUBIN_LIFT};

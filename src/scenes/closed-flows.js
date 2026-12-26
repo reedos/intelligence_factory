@@ -8,6 +8,7 @@
 //     part shows through (xrayFlows). The strength follows how closed the hardware is, so the open view is unchanged.
 import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 
 // How far a point at height y comes down when the hardware is fully closed. `knots` are [height, drop] pairs in the
 // open pose, bottom up; between two knots the drop is interpolated, outside them it is held.
@@ -49,7 +50,10 @@ export const XRAY = 0.35;   // the Unreal build's FlowXRay
 // round the sides. A route shows through only where the line of sight goes in through the box's top (between `top`'s edges for
 // that layer, which the level may move while it runs), or through its rear between `rear`'s; the front face and the side walls
 // hide it, as they do in the open tray.
-export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null, skip = [], order = null, layers = {}, over = null, sight = null } = {}) {
+// `share`: { flows: f => k } how much of each route of a layer shows through, 0 to 1 and asked for each frame: a level with many
+// routes under one cover picks the few that read (twenty short ones seen through a flat black plate look like cracks in it). A route
+// marked `onlyThrough` is drawn here and nowhere else (its own ribbon and pulses are off, ribbonAlpha 0 and material.visible false).
+export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null, skip = [], order = null, layers = {}, over = null, sight = null, share = {} } = {}) {
   const twins = [], clip = floor === null ? null : [new THREE.Plane(new THREE.Vector3(0, 1, 0), -floor)];
   const hidden = m => { m.depthFunc = THREE.GreaterDepth; if (clip) m.clippingPlanes = clip; return m; };
   const doors = new Map(), looking = sight && { view: { value: new THREE.Vector4() }, back: { value: new THREE.Matrix4() }, eye: { value: new THREE.Vector3() } };
@@ -58,22 +62,35 @@ export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null,
     if (!doors.has(key)) doors.set(key, { value: new THREE.Vector4(...(sight.top?.[key] ?? [-Infinity, Infinity].map(v => Math.sign(v) * 1e3)), ...(sight.rear ?? [0, 0])) });
     throughDoors(twin, sight.box, looking, doors.get(key));
   };
+  // a layer of which only a share shows: the same route data, with an alpha of its own
+  const picks = [];
+  const picked = batch => {
+    let pick = picks.find(p => p.batch === batch);
+    if (!pick) {
+      const from = batch.geometry, geometry = new LineSegmentsGeometry(), alpha = new THREE.InstancedBufferAttribute(new Float32Array(batch.alpha.count), 1).setUsage(THREE.DynamicDrawUsage);
+      for (const [name, attribute] of Object.entries(from.attributes)) geometry.setAttribute(name, attribute);
+      geometry.setAttribute('instanceFlowAlpha', alpha); geometry.instanceCount = from.instanceCount;
+      from.addEventListener('dispose', () => geometry.dispose());
+      picks.push(pick = { batch, geometry, alpha, of: share[batch.key], last: [] });
+    }
+    return pick.geometry;
+  };
   for (const batch of built.flowRibbons?.batches || []) if (!skip.includes(batch.key)) for (const line of [...batch.group.children]) {
     const m = line.material.clone();
     m.onBeforeCompile = line.material.onBeforeCompile; m.customProgramCacheKey = line.material.customProgramCacheKey;
     hidden(m);
-    const twin = new LineSegments2(line.geometry, m);
+    const twin = new LineSegments2(share[batch.key] ? picked(batch) : line.geometry, m);
     twin.name = `${line.name} (seen through closed hardware)`; twin.frustumCulled = false; twin.renderOrder = order ?? line.renderOrder; twin.visible = false;
     batch.group.add(twin); seen(twin, batch.key);
     twins.push({ twin, source: line, opacity: line.material.opacity, color: line.material.color.clone(), strength: layers[batch.key] ?? strength });
   }
   if (pulses) for (const key of ['flows', 'dataFlows', 'heatFlows'].filter(k => !skip.includes(k))) for (const f of built[key] || []) {
-    const m = hidden(f.mesh.material.clone());
+    const m = hidden(f.mesh.material.clone()); m.visible = true;
     const twin = new THREE.InstancedMesh(f.mesh.geometry, m, f.mesh.count);
     twin.name = 'Pulses seen through closed hardware'; if (order !== null) twin.renderOrder = order; twin.frustumCulled = false; twin.visible = false;
     twin.instanceMatrix = f.mesh.instanceMatrix;
     f.group.add(twin); seen(twin, key);
-    twins.push({ twin, source: f.mesh, opacity: f.mesh.material.opacity, pulse: true, strength: layers[key] ?? strength });
+    twins.push({ twin, source: f.mesh, opacity: f.mesh.material.opacity, pulse: true, strength: layers[key] ?? strength, share: share[key] && (() => share[key](f)) });
   }
   if (over) {
     const under = new THREE.Plane();
@@ -93,8 +110,12 @@ export function xrayFlows(built, { strength = XRAY, pulses = true, floor = null,
   let shut = 0;
   const sync = () => {
     over?.follow();
+    if (shut > 0) for (const { batch, alpha, of, last } of picks) batch.entries.forEach((e, n) => {
+      const f = e.flow, value = e.off ? 0 : Math.min(1, Math.max(0, f.bright * (f.base.opacity ?? 1) * (f.onlyThrough ? 1 : f.ribbonAlpha ?? 1))) * of(f);
+      if (value !== last[n]) { alpha.array.fill(last[n] = value, e.start, e.end); alpha.needsUpdate = true; }
+    });
     for (const t of twins) {
-      const on = (t.always || shut > 0) && t.source.visible, show = t.always ? 1 : shut;
+      const part = t.share ? t.share() : 1, on = (t.always || shut > 0) && t.source.visible && part > 0, show = t.always ? 1 : shut * part;
       t.twin.visible = on; if (!on) continue;
       // Dimmed in brightness, not only in cover: the routes are drawn brighter than white for the bloom, and a
       // third of their opacity alone still reads as full strength.

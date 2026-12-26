@@ -220,6 +220,8 @@ function build(kind, native, options) {
     }
   });
   dress(hardware);
+  // Vera's die takes no cast shadow: the lifted covers laid one straight edge across it, the only one in its picture
+  if (built.scene.userData.computeGeneration?.id === 'rubin') hardware.traverse(o => { if (o.isMesh && o.material.name === 'Vera die silicon') o.receiveShadow = false; });
   finishDies(hardware); finishSubstrates(hardware); finishKit(hardware); if (kind === 'chip') finishSpacer(hardware);
   for (const o of obsolete) { o.removeFromParent(); o.geometry.dispose(); }
   // The tray's cooling layer is authored as one node of its own (build-compute.py IFX_COOLING_LAYER): the level's lift
@@ -312,18 +314,22 @@ function build(kind, native, options) {
 // as it does in the closed package and modules (closed-flows.js), and gives way to the routes themselves as they lift. The tray is
 // open at the top and nowhere else: its face and walls hide what runs behind them, all but the busbar's clip at the rear. While the
 // covers alone are up (the clip and the rear connectors are picked), only the 50 V busbar shows through, in the gap they leave over it.
+// Of the power routes only the coolant's way in and out and the closed tray's own plain drawing show through (tray-rubin.js SHUT):
+// all of them at once, bend by bend through a flat black cover, looked like cracks in it.
 const TRAY_SIGHT = { box: [-2.215, 0, -3.74, 2.215, .43, 4.34], rear: [-.19, .19], open: 2.215, gap: .2, busbar: .17 };   // the box ends behind the face's frame; busbar: above the 12 V bars, below the 50 V one
 function underCovers(built, options) {
-  const update = built.update, { cooling } = built;
-  let seeThrough = null;
+  const update = built.update, { cooling } = built, boards = built.flows.filter(f => !f.onlyThrough && !f.hose && f.routeId !== 'dc main');
+  let seeThrough = null, shown = null;
   built.update = (t, dt) => {
     const result = update?.(t, dt);
-    if (!seeThrough && built.flowRibbons) seeThrough = xrayFlows(built, { skip: ['heatFlows'], floor: 0, sight: { ...TRAY_SIGHT, top: { flows: [-TRAY_SIGHT.open, TRAY_SIGHT.open] } } });
+    if (!seeThrough && built.flowRibbons) seeThrough = xrayFlows(built, { skip: ['heatFlows'], floor: 0, share: { flows: f => f.onlyThrough ? 1 - cooling.covers : f.hose ? 1 : f.routeId === 'dc main' ? cooling.covers : 0 }, sight: { ...TRAY_SIGHT, top: { flows: [-TRAY_SIGHT.open, TRAY_SIGHT.open] } } });
     if (seeThrough) {
       const alone = cooling.covers > .02 && options.state.mode === 'power', edge = alone ? TRAY_SIGHT.gap : TRAY_SIGHT.open;
       seeThrough.doors.get('flows')?.value.setX(-edge).setY(edge); seeThrough.floor(alone ? TRAY_SIGHT.busbar : 0);
     }
-    seeThrough?.(1 - Math.min(1, cooling.height / cooling.travel));
+    const lifted = Math.min(1, cooling.height / cooling.travel), open = Math.min(1, 5 * Math.max(lifted, cooling.covers));
+    if (open !== shown) { shown = open; for (const f of boards) { f.ribbonAlpha = open; f.mesh.material.visible = open > .5; } }   // no loose ends of them in the slits between the covers
+    seeThrough?.(1 - lifted);
     return result;
   };
 }

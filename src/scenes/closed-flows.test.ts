@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 // @ts-ignore: plain JavaScript modules
+import { attachFlowRibbons } from '../flow-ribbons.js';
+// @ts-ignore: plain JavaScript modules
 import { dropCurve, rideFlows, lineThrough, xrayFlows, XRAY } from './closed-flows.js';
 
 describe('flows in closed hardware', () => {
@@ -41,6 +43,22 @@ describe('flows in closed hardware', () => {
     expect(shader.fragmentShader).toContain('if (!sightTop && !sightRear) discard;'); expect(shader.uniforms.uSightDoor).toBe(set.doors.get('flows'));
     set.floor(.17); expect(twin.material.clippingPlanes[0].constant).toBeCloseTo(-.17);
     set(0); expect(twin.visible).toBe(false);
+  });
+
+  it('shows only the share of a layer the level picks, and draws a route marked for it nowhere else', () => {
+    const route = (more: any) => {
+      const path = new THREE.CurvePath<THREE.Vector3>(), group = new THREE.Group(), mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 4, 3), new THREE.MeshBasicMaterial(), 4);
+      path.add(new THREE.LineCurve3(new THREE.Vector3(), new THREE.Vector3(1, 0, 0))); group.add(mesh);
+      return { path, group, mesh, len: 1, count: 4, base: { color: new THREE.Color('#0af'), opacity: 1 }, acc: 0, phase: 0, gain: 1, bright: 1, ...more };
+    };
+    const board = route({}), plain = route({ onlyThrough: true, ribbonAlpha: 0 }); plain.mesh.material.visible = false;
+    const built: any = { scene: new THREE.Scene(), flows: [board, plain] }; for (const f of built.flows) built.scene.add(f.group);
+    attachFlowRibbons(built); const set: any = xrayFlows(built, { share: { flows: (f: any) => f.onlyThrough ? 1 : 0 } } as any); set(1); built.update();
+    const lines = built.flowRibbons.batches[0].group.children, alpha = (l: any) => [...l.geometry.getAttribute('instanceFlowAlpha').array].map((v: number) => v > 0);
+    expect(lines).toHaveLength(4);
+    expect(alpha(lines[0])).toEqual([true, false]); expect(alpha(lines[2])).toEqual([false, true]);
+    expect(lines[2].geometry.getAttribute('instanceStart')).toBe(lines[0].geometry.getAttribute('instanceStart'));   // the route data is shared
+    expect(board.group.children[1].visible).toBe(false); expect(plain.group.children[1].visible).toBe(true); expect((plain.group.children[1] as any).material.visible).toBe(true);
   });
 
   it('draws the power of a shut housing as one line that rides down with it', () => {

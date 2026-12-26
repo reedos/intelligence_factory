@@ -176,6 +176,18 @@ describe('Vera Rubin and the DGX H100 are seated too', () => {
     lift.clear(); settle(); expect(lift.covers).toBe(0); expect(cooling.covers.layer.position.y).toBeCloseTo(0, 6);
     lift.set(true); lift.clear(); settle(); expect(lift.lifted).toBe(true); expect(cooling.layer.position.y).toBeCloseTo(.8, 6);
   });
+  it('Vera Rubin: the closed tray draws its power plainly, and its coolant ends at a coupler', () => {
+    const b = tray.build(opts('rubin')), ends = (f: any) => [f.path.getPoint(0), f.path.getPoint(1)];
+    const shut = b.flows.filter((f: any) => f.onlyThrough), run = shut.find((f: any) => ends(f)[0].z < -4.5)!;
+    expect(shut.length).toBeLessThan(12); expect(ends(run)[1].z).toBeGreaterThan(.9);
+    for (const f of shut) {
+      expect(f.mesh.material.visible).toBe(false); expect(f.ribbonAlpha).toBe(0);           // never drawn in the open
+      for (const [n, c] of f.path.curves.entries()) if (f !== run) { const a = c.getPoint(0), z = c.getPoint(1); expect([Math.abs(a.x - z.x), Math.abs(a.y - z.y), Math.abs(a.z - z.z)].filter(v => v > 1e-6), `${f.routeId} ${n}`).toHaveLength(1); }   // straight along the tray or across it
+      if (f !== run) expect(ends(f)[0].x === 0 || shut.some((g: any) => g !== f && ends(g)[1].distanceTo(ends(f)[0]) < 1e-6)).toBe(true);   // from the busbar, or on from a branch of it
+    }
+    const at = (id: string) => ends(b.flows.find((f: any) => f.hose && f.routeId === id)), supply = at('manifold supply')[1], back = at('manifold return')[0];
+    expect(supply.z).toBeLessThan(-.91); expect(supply.z).toBeGreaterThan(-1.2); expect(back.z).toBeGreaterThan(.54); expect(back.z).toBeLessThan(.77);   // the manifold's quick couplers stand there
+  });
   it('Vera Rubin: with the cooling lifted the overview looks in between the two layers', () => {
     const b = tray.build(opts('rubin')), c = b.camera, up = (v: any) => (v.pos[1] - v.target[1]) / Math.hypot(...v.pos.map((p: number, i: number) => p - v.target[i]));
     for (const [seated, lifted] of [[c, c.lifted], [c.portrait, c.lifted.portrait]]) expect(up(lifted)).toBeLessThan(up(seated) - .15);
