@@ -187,6 +187,16 @@ export function applyComputeArtDirection({ built, level, quality = {}, matched =
         if (roomOf(m) === T.fins) shadeGaps(m, { ...scene.userData.finStacks, share: T.gapSide });
         reflectNearby(m, roomOf(m));
       } });
+      // Vera Rubin's tray is satin black from wall to wall (scene.userData.traySkins, tray-rubin.js). Black shows its shape only in
+      // what it mirrors, so those parts mirror the tent, each kind by its own share; the white and the board get their own tone.
+      const skins = scene.userData.traySkins, skinned = new Set();
+      if (skins) scene.traverse(o => { if (o.isMesh && !o.userData.studioStage) for (const m of [].concat(o.material)) {
+        const skin = !skinned.has(m) && m.isMeshStandardMaterial && skins[m.name]; if (!skin) continue;
+        skinned.add(m);
+        if (skin.tone) m.color.multiplyScalar(skin.tone);
+        if (skin.rough) m.roughness = skin.rough;
+        if (skin.mirror) { m.envMap = tent; m.envMapIntensity = skin.mirror * (quality.mobile ? T.env.mobile : 1); reflectNearby(m, { ...T.tent, direct: skin.direct ?? 1 }); }
+      } });
       if (scene.userData.finFaces) finFaces(scene, tent, quality);
     };
     built.metalFinish = { rough: T.rough, families: T.families, dress: (m, family) => { if (family === 'zinc_steel') built.rolledSteel?.(m); } };

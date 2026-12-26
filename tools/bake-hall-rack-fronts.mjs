@@ -100,7 +100,7 @@ async function bakeInPage(o) {
   cam.position.set(0, 0, CAMZ);
 
   // --- what is drawn ---
-  const cabling = /Optical patch cable jacket|MPO APC connector boot|Cable manager steel|Hook-and-loop cable strap/i;
+  const cabling = /Optical patch cable jacket|MPO cable tag sleeve|MPO APC connector boot|Cable manager steel|Hook-and-loop cable strap/i;
   const never = /Studio|contact shadow|Power draw|pulled \(the tray level/i;
   const mgmtLead = o.dgx ? /Management patch lead/ : /Management patch lead \(RJ45/;   // rack-mgmt.js: the leads' jackets and their plugs' boots
   const label = q => { const m = Array.isArray(q.material) ? q.material[0] : q.material; let chain = ''; for (let a = q.parent; a; a = a.parent) chain += ' < ' + (a.name || ''); return `${q.name || '(unnamed)'} | ${m?.name || '(unnamed)'}${chain}`; };

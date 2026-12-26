@@ -944,4 +944,8 @@ for kind in ['tray','rack','chip']:
     variants=['gb200','gb300','rubin','h100']
     for accel in variants:
         if any(a in ['gb200','gb300','rubin','h100'] for a in args) and accel not in args:continue
+        # The Vera Rubin tray is its own kit since 12/26/2026: tools/blender/rubin-tray-kit.py (rubin_hardware above is the tray
+        # it replaced). The rack's Rubin fronts come from the same kit: after building that rack here, run
+        # tools/rubin-rack-fronts.mjs on it.
+        if (kind,accel)==('tray','rubin'):print('SKIPPED tray rubin: tools/blender/rubin-tray-kit.py builds it');continue
         export_variant(kind,accel)

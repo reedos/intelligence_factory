@@ -76,9 +76,9 @@ describe('the rack-front fiber plan', () => {
 
   it('repeats the numbers it cannot import, exactly', () => {
     expect(text('./fiber-routing.js')).toMatch(new RegExp(`export const FIBER_JACKET = 0x${FIBER_JACKET_HEX.toString(16)};`));
-    const rubin = text('./tray-rubin.js').match(/RUBIN_FRONT=\{cageX:\[([^\]]+)\],cageY:\[([^\]]+)\]/)!;
-    expect(rubin[1].split(',').map(Number)).toEqual(RUBIN_CAGES.x);
-    expect(rubin[2].split(',').map(Number)).toEqual(RUBIN_CAGES.y);
+    const rubin = JSON.parse(text('../../tools/blender/kits/rubin-tray/layout.json')).RUBIN_FRONT ?? JSON.parse(text('../../tools/blender/kits/rubin-tray/layout.json')).constants.RUBIN_FRONT;
+    rubin.cageX.forEach((x: number, i: number) => expect(RUBIN_CAGES.x[i]).toBeCloseTo(x, 3)); expect(RUBIN_CAGES.x).toHaveLength(4);
+    rubin.cageY.forEach((y: number, i: number) => expect(RUBIN_CAGES.y[i]).toBeCloseTo(y, 3)); expect(RUBIN_CAGES.y).toHaveLength(2);
     const hall = text('./hall.js'), R = RACK_FRONT.riser;
     // hall.js rackDrop(): the riser these fibers keep clear of, and the patch termination it leaves from
     expect(hall).toContain('const h100=model.accel.id===\'h100\',fs=h100?-k.f:k.f,y=h100?1.108:1.333375;');

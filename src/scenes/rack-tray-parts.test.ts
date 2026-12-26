@@ -55,7 +55,12 @@ describe('the rack pulls out the tray the tray level draws: every part, in the s
     const frame = trayBounds(tray.scene, THREE), zRear = (hook.front - hook.z) * 1000;
     const region = trayRegion(frame, zRear);
     const A = levelParts(tray.scene, THREE, { toMm: [0, 0, 0, 100], box: region, ignore: RACK_OWNED });
-    const B = levelParts(rack.scene, THREE, { toMm: [hook.x, hook.floor, hook.z, 1000], box: region, ignore: RACK_OWNED });
+    // Vera Rubin's white parts are toned down under the rack's stronger lamps (rack.js pulledTones): the same part, compared at its own tone
+    const tones = rack.scene.userData.pulledTones ?? {}, untoned = new Set<any>();
+    rack.scene.traverse((o: any) => { const m = o.isMesh && !Array.isArray(o.material) && tones[o.material.name] && !untoned.has(o.material) ? o.material : null; if (m) { untoned.add(m); m.color.multiplyScalar(1 / tones[m.name]); } });
+    // its end posts reach 252 mm, over the rack's own slide rails and side trim, which start at 250 mm
+    const ignore = id === 'rubin' ? `${RACK_OWNED}|^Fine graphite anodizing|^Machined precision edge` : RACK_OWNED;
+    const B = levelParts(rack.scene, THREE, { toMm: [hook.x, hook.floor, hook.z, 1000], box: region, ignore });
     const cmp = compareParts(A, B, { tol: 5, minMm: 8 });
     const report = (title: string, list: any[], f: (q: any) => string) => list.length ? `\n${title} (${list.length}): ${list.slice(0, 8).map(f).join('; ')}` : '';
     const text = report('only at the tray level', cmp.missing, line) + report('only in the rack', cmp.extra, line) + report('offset', cmp.offset, (q: any) => `${line(q.a)} -> ${q.by} mm`)

@@ -16,6 +16,7 @@
 
 import { trayY as layoutY } from './nvl72-layout.js';
 import { NVL_FRONT } from './nvl-tray-layout.js';
+import { RUBIN_FRONT } from './rubin-tray-layout.js';
 export const U = 0.04445;
 export const trayY = (i, accel = 'gb200') => layoutY(i, accel);
 export const FACE_Z = 0.465;
@@ -37,12 +38,14 @@ function port(k, accel) {
 
 // Where each tray's cabled jack sits: GB200/GB300 compute trays, the tray BMC's jack in the center bay (NVL_FRONT.mgmt[0]);
 // their NVLink switch trays, the first of the three RJ45s at the left of the face (NVIDIA's switch-tray front); Vera Rubin's
-// (faces not published) as before, clear of the cages rack-optics.js draws on the same face.
+// compute trays, the right-hand one of the two RJ45s the tray level draws (RUBIN_FRONT.rj45; which of the two is the BMC's is
+// representative), and its switch trays as before. `run` is the height a lead crosses the face at, where that is not the
+// jack's own: between the two rows of cages it passes on Vera Rubin.
 const TU = 0.1;
 export function jackOf(row, accel) {
   const y = trayY(row, accel), F = NVL_FRONT[accel];
   if (kindOf(row) === 'switch') return F ? { x: -0.1865, y, z: FACE_Z } : { x: 0.127, y, z: FACE_Z };
-  if (!F) return { x: 0.135, y: y - 0.004, z: FACE_Z };
+  if (!F) { const [x, h] = RUBIN_FRONT.rj45[1], [a, b] = RUBIN_FRONT.cageY; return { x: x * TU, y: y - U / 2 + h * TU, z: FACE_Z, run: y - U / 2 + (a + b) / 2 * TU }; }
   return { x: F.mgmt[0].x * TU, y: y - U / 2 + F.mgmt[0].y * TU, z: FACE_Z };
 }
 /** The compute tray's other out-of-band jacks (one per BlueField-3 BMC), drawn on the face but not cabled. */
@@ -67,7 +70,8 @@ export function planMgmtLeads(accel) {
     const zf = 0.5115 + lean;
     const up = [[p.x, p.y, plugEnd], [p.x, p.y + 0.006, zf], [p.x, yb - 0.007, zf], [p.x, yb, 0.497 + lean], [p.x, yb, 0.466], [xe, ye, 0.466]];
     // harness: forward to its slot depth, across to its column, down to its tray, across to the jack, into it
-    const down = [[xe, ye, 0.466], [xe, ye, zs], [xs, ye, zs], [xs, j.y, zs], [j.x, j.y, zs], [j.x, j.y, plugEnd]];
+    const down = j.run === undefined ? [[xe, ye, 0.466], [xe, ye, zs], [xs, ye, zs], [xs, j.y, zs], [j.x, j.y, zs], [j.x, j.y, plugEnd]]
+      : [[xe, ye, 0.466], [xe, ye, zs], [xs, ye, zs], [xs, j.run, zs], [j.x, j.run, zs], [j.x, j.y, zs - 0.018], [j.x, j.y, plugEnd]];
     return { row, kind: kindOf(row), port: p, jack: j, slot: { col, d, x: xs, z: zs }, up, down };
   });
 }

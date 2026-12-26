@@ -7,8 +7,8 @@
   {
    "file": "rubin-tray-base-hd.glb",
    "group": "base",
-   "bytes": 2935568,
-   "triangles": 77320
+   "bytes": 2916080,
+   "triangles": 76888
   },
   {
    "file": "rubin-tray-packages-hd.glb",
@@ -37,11 +37,11 @@
   {
    "file": "rubin-tray-modules-hd.glb",
    "group": "modules",
-   "bytes": 498960,
+   "bytes": 498964,
    "triangles": 19776
   }
  ],
- "triangles": 382452,
+ "triangles": 382020,
  "groups": {
   "base": {
    "node": "IFX_TRAY_BASE",
@@ -66,14 +66,14 @@
     "Tray cover black deep": 120,
     "Tray fitting black": 1056,
     "Tray gasket black": 6308,
-    "Tray inductor": 5052,
+    "Tray inductor": 4620,
     "Tray passive tan": 2652,
     "Tray screw black": 3240,
     "Tray screw steel": 12400,
     "Tray solder mask": 2916,
     "Tray wall steel": 3948
    },
-   "triangles": 77320
+   "triangles": 76888
   },
   "packages": {
    "node": "IFX_PACKAGE_LAYER",
@@ -894,7 +894,7 @@
   {
    "name": "ConnectX-9 board 1",
    "group": "base",
-   "triangles": 3236,
+   "triangles": 3020,
    "materials": [
     "Tray chip black",
     "Tray gasket black",
@@ -919,7 +919,7 @@
   {
    "name": "ConnectX-9 board 2",
    "group": "base",
-   "triangles": 3236,
+   "triangles": 3020,
    "materials": [
     "Tray chip black",
     "Tray gasket black",
@@ -3496,7 +3496,7 @@
    "bounds_m": {
     "lo": [
      -0.18228,
-     0.00871,
+     0.00766,
      0.366
     ],
     "hi": [
@@ -3520,7 +3520,7 @@
    "bounds_m": {
     "lo": [
      -0.18228,
-     0.02906,
+     0.02801,
      0.366
     ],
     "hi": [
@@ -3544,7 +3544,7 @@
    "bounds_m": {
     "lo": [
      -0.15889,
-     0.00871,
+     0.00766,
      0.366
     ],
     "hi": [
@@ -3568,7 +3568,7 @@
    "bounds_m": {
     "lo": [
      -0.15889,
-     0.02906,
+     0.02801,
      0.366
     ],
     "hi": [
@@ -3592,7 +3592,7 @@
    "bounds_m": {
     "lo": [
      0.1214,
-     0.00871,
+     0.00766,
      0.366
     ],
     "hi": [
@@ -3616,7 +3616,7 @@
    "bounds_m": {
     "lo": [
      0.1214,
-     0.02906,
+     0.02801,
      0.366
     ],
     "hi": [
@@ -3640,7 +3640,7 @@
    "bounds_m": {
     "lo": [
      0.14496,
-     0.00871,
+     0.00766,
      0.366
     ],
     "hi": [
@@ -3664,7 +3664,7 @@
    "bounds_m": {
     "lo": [
      0.14496,
-     0.02906,
+     0.02801,
      0.366
     ],
     "hi": [

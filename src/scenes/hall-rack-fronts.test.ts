@@ -83,7 +83,9 @@ describe('the hall\'s rack fronts are baked from the rack level', () => {
         lit++; if (b > g || b > r && b > 0.8 * g) blue++;               // light blue is multimode fiber's, in the data layer only
         if (g > 150 && g > r) rows[(i / w) | 0] = 1;
       }
-      expect(lit, `${gen}: lit texels`).toBeGreaterThan(300); expect(lit / (w * h), `${gen}: the front stays dark`).toBeLessThan(0.008);
+      expect(lit, `${gen}: lit texels`).toBeGreaterThan(300); 
+      // Vera Rubin's trays carry a link light by each of their eight cages (the tray level's front): a little more of the picture is lit
+      expect(lit / (w * h), `${gen}: the front stays dark`).toBeLessThan(gen === 'rubin' ? 0.0125 : 0.008);
       expect(blue, `${gen}: blue or aqua lit texels`).toBe(0);
       // a lit green LED inside every compute tray's and every server's own band of the picture
       const bands: [number, number][] = gen === 'h100' ? G.DGX_RACK.units.map((u: number) => [G.dgxUnitY(u), G.dgxUnitY(u) + G.DGX_RACK.SU])

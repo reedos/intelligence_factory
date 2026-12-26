@@ -14,7 +14,7 @@ const nodesOf = (file: string): Node[] => {
 const kit = (nodes: Node[]) => nodes.filter(n => n.extras?.kit);
 
 describe('the trays carry the parts kit', () => {
-  for (const [accel, count] of [['rubin', 23], ['gb200', 20], ['gb300', 21], ['h100', 7]] as const) {
+  for (const [accel, count] of [['gb200', 20], ['gb300', 21], ['h100', 7]] as const) {
     it(`${accel}: ${count} kit meshes, named for their materials`, () => {
       const nodes = nodesOf(`compute-tray-${accel}`), parts = kit(nodes);
       expect(parts).toHaveLength(count);
@@ -23,20 +23,45 @@ describe('the trays carry the parts kit', () => {
       expect(parts.some(p => p.name === 'Blender hardware kit Tray pull tab')).toBe(true);
     });
   }
-  it('Vera Rubin\'s cold-plate fittings ride with the cooling layer', () => {
-    const nodes = nodesOf('compute-tray-rubin'), layer = nodes.find(n => n.name === 'IFX_COOLING_LAYER')!;
-    const cold = kit(nodes).filter(n => n.extras!.ifxLayer === 'cooling');
-    expect(cold.map(n => n.name).sort()).toEqual(['Blender cooling kit Tray fitting steel', 'Blender cooling kit Tray screw steel', 'Blender cooling kit Tray seal black']);
-    for (const n of cold) expect(layer.children).toContain(nodes.indexOf(n));
-    // and nothing else of the kit does
-    for (const n of kit(nodes).filter(n => n.extras!.ifxLayer !== 'cooling')) expect(layer.children).not.toContain(nodes.indexOf(n));
+  // Vera Rubin's tray is one model of its own since 12/26/2026 (tools/blender/rubin-tray-kit.py): six groups, each under its
+  // node, every mesh named for its group and material.
+  it('Vera Rubin: the whole tray is kit, in six groups the level can move, its fittings and hoses with the cooling', () => {
+    const nodes = nodesOf('compute-tray-rubin'), parts = kit(nodes);
+    const groups = { IFX_TRAY_BASE: 'hardware', IFX_PACKAGE_LAYER: 'packages', IFX_COOLING_LAYER: 'cooling', IFX_COVER_LAYER: 'covers', IFX_FRONT_LAYER: 'front', IFX_MODULE_LAYER: 'modules' };
+    let seen = 0;
+    for (const [name, group] of Object.entries(groups)) {
+      const layer = nodes.find(n => n.name === name)!, mine = (layer.children || []).map(i => nodes[i]);
+      expect(mine.length, name).toBeGreaterThan(0); seen += mine.length;
+      for (const n of mine) { expect(n.extras?.kit, n.name).toBe(true); expect(n.name).toMatch(new RegExp(`^Blender ${group} kit `)); }
+    }
+    expect(parts).toHaveLength(seen);
+    const under = (name: string) => nodes.find(n => n.name === name)!.children!.map(i => nodes[i].name);
+    for (const part of ['Tray hose black', 'Tray fitting black', 'Tray coupler silver']) expect(under('IFX_COOLING_LAYER')).toContain(`Blender cooling kit ${part}`);
+    expect(under('IFX_MODULE_LAYER')).toContain('Blender modules kit Tray pull tab');
   });
 });
 
 describe('the racks carry the parts kit', () => {
+  // tools/rubin-rack-fronts.mjs: the tray model's own face, once a material, instanced at the seventeen closed trays
+  it('Vera Rubin: the closed trays wear the tray level\'s own front', () => {
+    const b = readFileSync('public/models/compute-rack-rubin.glb'), json = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8'));
+    const fronts = json.nodes.filter((n: any) => n.extras?.rubinFront), tray = nodesOf('compute-tray-rubin').map(n => n.name || '');
+    expect(fronts.length).toBeGreaterThan(8);
+    let triangles = 0;
+    for (const n of fronts) {
+      const seats = n.extensions.EXT_mesh_gpu_instancing.attributes.TRANSLATION, material = n.name.replace('Blender hardware kit seated ', '');
+      expect(json.accessors[seats].count, n.name).toBe(17);
+      expect(tray.some(t => t === `Blender front kit ${material}` || t === `Blender modules kit ${material}`), material).toBe(true);
+      triangles += json.accessors[json.meshes[n.mesh].primitives[0].indices].count / 3;
+    }
+    expect(fronts.some((n: any) => /Tray champagne$/.test(n.name))).toBe(true);
+    expect(triangles).toBeLessThan(9000);                             // a tray; seventeen of them stay well under one full tray level
+    // nothing of the old graphite faces is left
+    for (const n of json.nodes) expect(n.name || '').not.toMatch(/Compute tray bezel satin aluminum|MPO APC connector boot grip/);
+  });
   for (const [accel, count] of [['rubin', 38], ['gb200', 37], ['gb300', 37], ['h100', 15]] as const) {
     it(`${accel}: ${count} kit meshes at the model's root`, () => {
-      const nodes = nodesOf(`compute-rack-${accel}`), parts = kit(nodes);
+      const nodes = nodesOf(`compute-rack-${accel}`), parts = kit(nodes).filter(n => !n.extras!.rubinFront);
       expect(parts).toHaveLength(count);
       for (const p of parts) expect(p.name).toMatch(/^Blender hardware kit (Parts|Loop) /);
       const children = new Set(nodes.flatMap(n => n.children || []));
@@ -92,4 +117,12 @@ describe('the painted boards have their pictures and their boards', () => {
       for (const name of names) expect(materials(file)).toContain(name);
     });
   }
+});
+
+// Vera Rubin's tray numbers come from the kit's layout.json (tools/rubin-tray-layout.mjs writes rubin-tray-data.js from it):
+// a kit rebuilt without that step would leave the pins, flows and rack fibers where the old model had them.
+it('the Vera Rubin tray numbers the site reads are the kit layout’s own', async () => {
+  const { trayData, source } = await import('../../tools/rubin-tray-layout.mjs');
+  const text = (path: string) => (readFileSync(path, 'utf8') as string).replace(/\r\n/g, '\n');
+  expect(text('src/scenes/rubin-tray-data.js')).toBe(source(trayData(JSON.parse(text('tools/blender/kits/rubin-tray/layout.json')))));
 });

@@ -40,7 +40,7 @@ export function addRackMgmt(built, accel, quality = {}) {
   const leads = planMgmtLeads(accel), B = new Builder(), radial = quality.mobile ? 4 : 6;
   for (const l of leads) {
     plug(B, l.port.x, l.port.y, FACE_Z);
-    jack(B, l.jack.x, l.jack.y);
+    if (l.jack.run === undefined) jack(B, l.jack.x, l.jack.y);     // Vera Rubin's compute trays bring their own jacks
     plug(B, l.jack.x, l.jack.y, FACE_Z);
     tube(B, [...l.up, ...l.down.slice(1)], radial);
     for (const j of dpuJacks(l.row, accel)) jack(B, j.x, j.y);     // the BlueField-3 BMC jacks beside it

@@ -27,7 +27,7 @@ import { gltfLoader } from './gltf-loader.js';
 import { stepBack } from './hall-step-back.js';
 import { FIBER_SET, FIBER_TRIANGLES, FIBER_DRESS, FIBER_VARIANTS, RACK_FRONT, rackFiberPlan } from './hall-rack-fiber-plan.js';
 
-const FILE_VERSION = 23;                      // bump when build-hall-rack-fibers.py rewrites the files
+const FILE_VERSION = 24;                      // bump when build-hall-rack-fibers.py rewrites the files
 const FILES = { nvl: 'hall-racks', rubin: 'hall-racks-rubin' };
 const EYE_LAMP = 1.09, EYE_BLACK = 0.011;      // at an aisle visitor's height: the jackets this much brighter again, and the managers' black lifted to the dark gray the Unreal aisle's are
 const LAMP = 1.22;                            // the strands stand proud of the racks, nearer the lamps: this much brighter than the hall's lights alone leave them (measured against the Unreal aisle's yellow)

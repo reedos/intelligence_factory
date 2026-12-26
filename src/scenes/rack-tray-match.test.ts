@@ -132,7 +132,14 @@ describe('rack seated trays: OSFP cages and modules sit where the tray level put
     const O = osfp.OSFP_U, { noses, cages } = trayFront(accel), pitch = (xs: number[]) => Math.min(...xs.slice(1).map((x, i) => x - xs[i]));
     expect(O.w).toBeCloseTo(.2258, 6); expect(O.h).toBeCloseTo(.13, 6);   // OSFP MSA: 22.58 x 13.0 mm
     expect(O.innerW).toBeGreaterThan(O.w); expect(O.innerH).toBeGreaterThan(O.h);
-    expect(noses.length).toBeGreaterThan(0); expect(cages.length).toBeGreaterThan(0);
+    expect(noses.length).toBeGreaterThan(0);
+    if (accel === 'rubin') {   // NVIDIA's tray figure: two cages side by side in one frame, 23.4 mm apart, a flat-top module's height
+      const F = trayRubin.RUBIN_FRONT;
+      expect(F.cageW).toBeGreaterThan(O.w); expect(pitch(F.cageX)).toBeGreaterThanOrEqual(F.cageW); expect(pitch(F.cageY)).toBeGreaterThanOrEqual(F.cageH);
+      expect(F.cageH).toBeGreaterThan(.095);
+      return;   // its closed trays wear the tray level's own modules and cages (parts-kits.test.ts)
+    }
+    expect(cages.length).toBeGreaterThan(0);
     // neighbouring cages (tray units) do not touch: along x, and along y where a tray stacks two rows
     expect(pitch(uniq(cages.map((c: Box) => c.x)))).toBeGreaterThanOrEqual(O.cageW - 1e-9);
     const ys = uniq(cages.filter((c: Box) => Math.abs(c.h - O.cageH) < 1e-9).map((c: Box) => c.y)); if (ys.length > 1) expect(pitch(ys)).toBeGreaterThanOrEqual(O.cageH - 1e-9);
@@ -183,14 +190,14 @@ describe('rack seated trays: storage cages, service sockets and E1.S drives matc
       expect(info.storageCages.filter((c: any) => c.row === row)).toHaveLength(2 * dpus);
     }
   });
-  it('Rubin: the tray draws four service sockets and no QSFP; the rack draws those four, and no QSFP', () => {
-    const { T } = trayFront('rubin'), io = trayRubin.RUBIN_FRONT.serviceIo;
-    const sockets = T.boxes.filter((b: Box) => b.mat === kit.MAT.darkSteel && Math.abs(b.w - io.w) < 1e-9 && Math.abs(b.h - io.h) < 1e-9 && Math.abs(b.d - io.d) < 1e-9);
-    expect(sockets).toHaveLength(4);
-    expect(T.boxes.some((b: Box) => b.mat === kit.MAT.galv && Math.abs(b.w - osfp.QSFP_U.cageW) < 1e-9)).toBe(false);
+  it('Rubin: the tray draws BlueField-4\'s two ports; the rack reports those two, at the tray\'s x and height', () => {
+    const { T } = trayFront('rubin'), F = trayRubin.RUBIN_FRONT;
+    const ports = T.boxes.filter((b: Box) => b.mat === kit.MAT.darkSteel && Math.abs(b.w - .2) < 1e-9 && Math.abs(b.y - F.dpuPortY) < 1e-9);
+    expect(ports).toHaveLength(2);
     const { info, row } = rackModules('rubin'), mine = info.storageCages.filter((c: any) => c.row === row);
-    expect(mine.every((c: any) => c.form === 'service socket')).toBe(true);
-    expect(r6(sorted(mine.map((c: any) => c.position[0])))).toEqual(r6(sorted(sockets.map((b: Box) => b.x * TRAY_UNIT))));
+    expect(mine.every((c: any) => c.form === 'BlueField-4 port')).toBe(true);
+    expect(r6(sorted(mine.map((c: any) => c.position[0])))).toEqual(r6(sorted(ports.map((b: Box) => b.x * TRAY_UNIT))));
+    for (const c of mine) expect(c.position[1] - rackFloor('rubin', row)).toBeCloseTo(F.dpuPortY * TRAY_UNIT, 6);
   });
   const sleds = (accel: string) => { fills.length = 0; rack.build(opts({ accel })); return fills.filter(f => f.style === '#545c64' && f.a[1] === 10 && f.a[3] === 76).map(f => ((f.a[0] + f.a[2] / 2) / 1024 * 4.4 - 2.2)); };
   const E1S = () => tray.NVL_FRONT.gb200.drives, isDrive = (b: Box) => Math.abs(b.w - E1S().w) < 1e-9 && Math.abs(b.h - E1S().h) < 1e-9 && Math.abs(b.d - E1S().d) < 1e-9;
@@ -200,9 +207,26 @@ describe('rack seated trays: storage cages, service sockets and E1.S drives matc
     const painted = sorted(sleds(accel)); expect(painted).toHaveLength(4);
     sorted(drives).forEach((x, i) => expect(Math.abs(painted[i] - x), `sled ${i}: within a texel (4.4 units / 1024)`).toBeLessThan(0.005));
   });
-  it('Rubin: the tray has no E1.S drive and the rack paints none', () => {
-    expect(built('tray', 'rubin').boxes.some(isDrive)).toBe(false);
-    expect(sleds('rubin')).toHaveLength(0);
+  it('Rubin: the tray has four E1.S cache drives, right of each bay\'s cages, and the rack draws them there on every closed tray', () => {
+    const F = trayRubin.RUBIN_FRONT, drives = built('tray', 'rubin').boxes.filter((b: Box) => b.mat === kit.MAT.darkSteel && Math.abs(b.w - .33) < 1e-9);
+    expect(drives).toHaveLength(4);
+    for (const d of drives) expect(d.x, 'right of its cages').toBeGreaterThan(d.x < 0 ? F.cageX[1] : F.cageX[3]);
+    const rackDrives = built('rack', 'rubin').boxes.filter((b: Box) => b.mat === kit.MAT.darkSteel && Math.abs(b.w - .033) < 1e-9 && Math.abs(b.h - .0125) < 1e-9);
+    expect(rackDrives).toHaveLength(4 * 17);
+    const row = rackModules('rubin').row, one = rackDrives.filter((b: Box) => Math.abs(b.y - layoutMod.trayY(row, 'rubin')) < .022);
+    const xy = (l: Box[], s: number, y0: number) => l.map(b => [+(b.x * s).toFixed(6), +((b.y - y0) * s).toFixed(6)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    expect(xy(one, 1, rackFloor('rubin', row))).toEqual(xy(drives, TRAY_UNIT, 0));
+    expect(sleds('rubin')).toHaveLength(0);   // none painted: that face is geometry
+  });
+  it('Rubin: the closed trays\' end posts stand in front of the rails and inside the cabinet, and its lead plugs into the tray\'s own jack', async () => {
+    const { RUBIN_RACK_SEAT: S } = await import('./rubin-rack-seat.js'), P = await import('./rack-mgmt-plan.js'), F = trayRubin.RUBIN_FRONT;
+    expect(S.z + F.faceZ * TRAY_UNIT).toBeCloseTo(P.FACE_Z, 9);                                   // the face the other trays share
+    expect(S.railZ + .006).toBeLessThanOrEqual(S.z + 4.345 * TRAY_UNIT + 1e-9);                   // the posts' backs
+    expect(F.postX * TRAY_UNIT).toBeLessThan(layoutMod.RACK.W / 2 - .0375);                       // the corner posts' inner faces
+    const j: any = P.jackOf(5, 'rubin'), floor = rackFloor('rubin', 5);
+    expect([+j.x.toFixed(6), +(j.y - floor).toFixed(6)]).toEqual(F.rj45[1].map((v: number) => +(v * TRAY_UNIT).toFixed(6)));
+    // it crosses the face between the two rows of cages
+    expect(j.run - floor - F.cageY[0] * TRAY_UNIT).toBeGreaterThan(P.LEAD_R + .0014); expect(F.cageY[1] * TRAY_UNIT - (j.run - floor)).toBeGreaterThan(P.LEAD_R + .0014);
   });
 });
 

@@ -569,7 +569,7 @@ def boards():
             ball_field(cx, cz, CX9_SIZE, CX9_SIZE)
         for k in range(9):                                                                        # point-of-load supplies ahead of and behind the chips
             for zz in (1.62, 2.60):
-                if k != 4:
+                if k not in ((2, 4, 6) if zz < 2 else (0, 2, 4, 6, 8)):                           # the data lanes to and from the chips pass between them
                     cbox(x - .42 + k * .105, .1165, zz, .08, .058, .08, IND, b=.006)
         for k in range(14):
             for zz in (1.51, 2.71):
@@ -1343,8 +1343,8 @@ def modules():
             plate(rect(x - .070, x + .070, y - .0245, y + .0245), [rect(x - .046, x + .046, y - .016, y + .016)], z1 - .080, z1 - .012, POLY, 'z', .002)
             bare(x, y, z1 - .058, .064, .024, .072, 'Tray ferrule')
             for s in (-1, 1):
-                bare(x + s * .0975, y, z1 + .055, .010, .022, .13, 'Tray pull tab')
-            plate(rect(x - .1025, x + .1025, z1 + .11, z1 + .20, .025), [rect(x - .062, x + .062, z1 + .135, z1 + .178, .018)], y - .010, y + .010, 'Tray pull tab', 'y', .005)
+                bare(x + s * .0975, y - .047, z1 + .055, .010, .022, .13, 'Tray pull tab')   # under the fiber connector, which the rack plugs in above it
+            plate(rect(x - .1025, x + .1025, z1 + .11, z1 + .20, .025), [rect(x - .062, x + .062, z1 + .135, z1 + .178, .018)], y - .057, y - .037, 'Tray pull tab', 'y', .005)
             if HD:
                 for a in range(6):
                     bare(x - .095 + a * .038, y + .0405, z1 + .0004, .024, .005, .002, GASK)
@@ -1378,7 +1378,7 @@ def layout():
         add(f'dc converter {i + 1}', 'power', 'dc', [[0, .222, .70], [s * .10, PDB['y'] + .03, .76], [s * .16, PDB['y'] + .06, z], [x - .1 * s, PDB['y'] + .12, z]], under='power board cover')
         b = s * BAR12_X
         add(f'12 V trunk {i + 1}', 'power', 'bus12', [[x, PDB['y'] + .12, z - .20], [x, PDB['y'] + .03, .60], [b, .120, .46], [b, .120, GPU_Z - .60]], under='busbar cover')
-        add(f'12 V to ConnectX-9 bay {i + 1}', 'power', 'bus12', [[x + s * .10, PDB['y'] + .06, z - .20], [x + s * .10, PDB['y'] + .03, .74], [s * .62, PDB['y'] + .03, .70], [s * .62, PDB['y'] + .10, .60], [s * .78, PDB['y'] + .03, .60], [s * .98, lay, .66], [s * .98, lay, 1.60], [NIC[i][0], lay, 1.60], [NIC[i][0], lay, 1.80]])
+        add(f'12 V to ConnectX-9 bay {i + 1}', 'power', 'bus12', [[x + s * .10, PDB['y'] + .06, z - .20], [x + s * .10, PDB['y'] + .03, .74], [s * .62, PDB['y'] + .03, .70], [s * .62, PDB['y'] + .10, .60], [s * .78, PDB['y'] + .03, .60], [s * .98, lay, .66], [s * .98, lay, 1.62], [NIC[i][0] - s * .42, lay, 1.62]])   # into the first of the bay's supplies
     add('12 V to BlueField-4', 'power', 'bus12', [[IBC[1][0] - .10, PDB['y'] + .06, 1.20], [IBC[1][0] - .10, PDB['y'] + .03, 1.31], [0, PDB['y'] + .03, 1.31], [0, PDB['y'] + .03, 1.55], [0, lay, 1.74], [0, lay, 1.84]])
     for i, (x, z) in enumerate(GPU):
         s, near = (1 if x > 0 else -1), abs(x) < 1
@@ -1386,16 +1386,16 @@ def layout():
             zr = z + e * .60
             a = s * BAR12_X
             end = x - s * .36
-            add(f'12 V to GPU {i + 1} {"rear" if e < 0 else "front"} row', 'power', 'bus12', [[a, .120, zr + e * .055], [end, .130, zr + e * .055]] if near else [[a, .120, zr + e * .062], [end, .130, zr + e * .062]])
+            add(f'12 V to GPU {i + 1} {"rear" if e < 0 else "front"} row', 'power', 'bus12', [[a, .120, zr + e * .055], [end, .130, zr + e * .055]] if near else [[a, .120, zr + e * (.062 if e > 0 else .052)], [end, .130, zr + e * (.062 if e > 0 else .052)]])   # the rear row's run between its regulators and the NVLink connector
             for dx in (-.2, .2):
-                add(f'core GPU {i + 1} {"rear" if e < 0 else "front"} {"L" if dx < 0 else "R"}', 'power', 'core', [[x + dx, .125, z + e * .54], [x + dx, .125, z + e * .38]])
+                add(f'core GPU {i + 1} {"rear" if e < 0 else "front"} {"L" if dx < 0 else "R"}', 'power', 'core', [[x + dx, .125, z + e * .54], [x + dx, .125, z + e * .475]])   # in under the package's edge
     for i, (x, z) in enumerate(CPU):                                                              # Vera: along the copper taps to its two regulator rows, then in
         s = 1 if x > 0 else -1
         for e in (-1, 1):
             zr, name = z + e * .47, 'rear' if e < 0 else 'front'
             add(f'12 V to Vera {i + 1} {name} row', 'power', 'bus12', [[s * BAR12_X, .120, zr + e * .056], [x - s * .24, .120, zr + e * .056]])
             for dx in (-.24, .24):
-                add(f'core Vera {i + 1} {name} {"L" if dx < 0 else "R"}', 'power', 'core', [[x + dx, .125, z + e * .415], [x + dx, .125, z + e * .30]])
+                add(f'core Vera {i + 1} {name} {"L" if dx < 0 else "R"}', 'power', 'core', [[x + dx, .125, z + e * .415], [x + dx, .125, z + e * .37]])
     # data
     for i, (x, z) in enumerate(GPU):
         add(f'NVLink GPU {i + 1}', 'data', 'nvl', [[x, .075, z - .30], [x, .075, z - .54], [x, lay, z - .56], [x, lay, -3.49], [x, .200, -3.56], [x, .200, -3.75]])
@@ -1416,7 +1416,7 @@ def layout():
         add(f'PCIe Vera {i // 2 + 1} to ConnectX-9 pair {i + 1}', 'data', 'pcie', [[bus, .075, c[1] + .30], [bus, .075, c[1] + .40], [bus, lay, c[1] + .41], [bus, lay, c[1] + .60], [hx, lay, -.42], [hx, .145, -.30], [hx, .145, .10], [hx, lay, .24], *([] if abs(hx) > .98 else [[np.sign(hx) * 1.0, lay, .40]]), [np.sign(hx) * max(abs(hx), 1.0), lay, 1.05], [cx, lay, 1.35], [cx, lay, CX9[chips[0]][1] - .16]])
         for j, k in enumerate(chips):
             q = CX9[k]
-            add(f'ConnectX-9 {k + 1} to port {i + 1} {"lower" if j == 0 else "upper"}', 'data', 'serdes', [[q[0], lay, q[1] + .16], [q[0] + side * (.21 if j == 0 else 0), lay, q[1] + .22], [q[0] + side * (.21 if j == 0 else 0), lay, 2.75], [lane + (.03 if j else -.03), lay, 3.20], [lane + (.03 if j else -.03), lay, 3.34], [lane, CAGE_Y[j], 3.44], [lane, CAGE_Y[j], 4.50]])
+            add(f'ConnectX-9 {k + 1} to port {i + 1} {"lower" if j == 0 else "upper"}', 'data', 'serdes', [[q[0], lay, q[1] + .16], [q[0] + side * (.21 if j == 0 else 0), lay, q[1] + .22], [q[0] + side * (.21 if j == 0 else 0), lay, 2.75], [lane + (.03 if j else -.03), lay, 3.20], *([[lane + .03, lay, 3.49], [lane, CAGE_Y[1], 3.57]] if j else [[lane - .03, lay, 3.34], [lane, CAGE_Y[0], 3.44]]), [lane, CAGE_Y[j], 4.50]])   # the upper port's rises inside the stacked cage, past the bay plate's edge
     add('BlueField-4 to its ports', 'data', 'serdes', [[0, lay, DPU[1] + .30], [0, lay, 2.80], [BF_PORT_X[1], lay, 3.40], [BF_PORT_X[1], BF_PORT_Y, 3.74], [BF_PORT_X[1], BF_PORT_Y, 4.48]])
     # coolant, on the skin of the hoses it runs in; every route rides the cooling layer
     # supply comes in on the left, crosses the manifold at z -.55 and drops a branch to each coupler; return gathers at z -.15

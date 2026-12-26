@@ -18,6 +18,7 @@
 // standing on the floor at the origin. hall.js places a rack with mtx(x, 0, z, f > 0 ? 0 : Math.PI).
 import { LAYOUT, trayY, U, RACK } from './nvl72-layout.js';
 import { NVL_FRONT } from './nvl-tray-layout.js';
+import { RUBIN_FRONT } from './rubin-tray-layout.js';
 import { jackOf } from './rack-mgmt-plan.js';
 import { modulePorts } from './lid-labels.js';
 
@@ -37,9 +38,8 @@ export const AISLE_JACKET_HEX = 0xecba48, AISLE_CORD_HEX = 0x1a3e88;
 /** The order hall.js stands its racks in (rackMx): rows, then groups, then racks, 192 in all. The generator draws one variant a rack in this order. */
 export const FIBER_RACKS = 192;
 
-// Vera Rubin's cages, in tray units (10 cm): tray-rubin.js RUBIN_FRONT.cageX and cageY. That module builds the tray
-// and cannot be read without the scene kit, so the numbers are repeated here; the test compares them.
-export const RUBIN_CAGES = Object.freeze({ x: [-1.66, -1.04, 1.04, 1.66], y: [0.16, 0.34] });
+// Vera Rubin's cages, in tray units (10 cm): the tray level's own (rubin-tray-layout.js RUBIN_FRONT).
+export const RUBIN_CAGES = Object.freeze({ x: RUBIN_FRONT.cageX, y: RUBIN_FRONT.cageY });
 const TU = 0.1;
 
 // Where the hall stands things on a rack's front, from the row's centerline plane (z = 0 here). `face` is the plane

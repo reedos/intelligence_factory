@@ -29,6 +29,9 @@ export const FRONT_LOOK = Object.freeze({
   phone: Object.freeze({ low: 0.80, high: 1.76, top: 0.75, side: 0.52, gap: 0, post: 0.35, warm: 0.6, dark: 0.60, lit: 1.12, rack: 0.24, tray: 0.2, lip: 0.4, sled: 0.35, graze: 0.75, halo: 0, far: 0.4, lamp: 1.15 }),
 });
 
+/** The champagne of a Vera Rubin compute tray's front at eye level, against its picture's own color (the lamps wash it out at full strength). */
+const RUBIN_FACE = [0.56, 0.49, 0.385];
+
 const f = v => { const s = (+v).toFixed(5); return s.includes('.') ? s : `${s}.0`; };
 
 /** Patches the standard shader's two halves. `face`: { w, bottom, top } of the plane the picture lies on. */
@@ -86,9 +89,12 @@ ${h100 ? `
 ${h100 ? '' : `  rfColor *= 1.0 - 0.16 * max( ${between(lower)}, ${between(upper)} );                       // a compute tray's own faces a shade below the switches'
 `}  rfColor *= 1.0 / ( 1.0 + 4.0 * max( 0.0, rfLum - 0.13 ) );                    // the palest parts (sled handles, the tray cage's rails) stop short of white
   ${h100 ? '' : `// a compute tray's middle, where its sleds' pale handles stand: darker, and darkest at the foot of each
-  float rfSleds = max( ${between(lower)}, ${between(upper)} ) * step( abs( rfX + 0.0289 ), 0.0621 );
+  float rfSleds = ${gen === 'rubin' ? '0.0' : `max( ${between(lower)}, ${between(upper)} ) * step( abs( rfX + 0.0289 ), 0.0621 )`};   // Vera Rubin's tray has no such band: one champagne face
   rfColor *= 1.0 - rfSleds * mix( ${f(L.sled)}, ${f(L.sled * 0.45)}, smoothstep( 0.15, 0.85, rfIn ) );`}
-  rfColor *= mix( 1.0, ${f(h100 ? 0.45 : L.post)}, rfPost );${h100 ? '' : `
+${gen === 'rubin' ? `  // Vera Rubin's compute trays are champagne metal across the whole front: they keep the picture's light and shade
+  rfColor = mix( rfColor, diffuseColor.rgb * vec3( ${RUBIN_FACE.map(f).join(', ')} ), max( ${between(lower)}, ${between(upper)} ) );
+  rfPost *= 1.0 - max( ${between(lower)}, ${between(upper)} );   // their end posts, champagne too, stand before the cabinet's rails
+` : ''}  rfColor *= mix( 1.0, ${f(h100 ? 0.45 : L.post)}, rfPost );${h100 ? '' : `
   rfColor *= 1.0 + 1.1 * rfPlain * ( 1.0 - rfPost ) * smoothstep( 0.80, 0.88, rfIn ) * ( 1.0 - smoothstep( 0.93, 0.99, rfIn ) );   // a tray's top edge catches the lamps`}
   rfColor *= 1.0 + ${f(L.rack)} * ( rfRack - 0.5 ) + ${f(h100 ? 0 : L.tray)} * ( rfTray - 0.5 );
   diffuseColor.rgb = mix( diffuseColor.rgb, rfColor, uAisleEye );`);
@@ -189,7 +195,7 @@ totalEmissiveRadiance *= mix( 1.0, mix( ${f(under.back)}, ${f(under.front)}, pow
         try { patchRackFront(shader, eye, { ...options, look }); }
         catch (e) { Object.assign(shader, { vertexShader, fragmentShader }); console.error('The rack fronts are lit evenly:', e); }
       };
-      material.customProgramCacheKey = () => `hall-rack-front-look-3-${options.gen}-${phone ? 'phone' : 'desktop'}`;
+      material.customProgramCacheKey = () => `hall-rack-front-look-4-${options.gen}-${phone ? 'phone' : 'desktop'}`;
       return material;
     },
   };

@@ -7,11 +7,11 @@
   {
    "file": "rubin-tray-web.glb",
    "group": "all",
-   "bytes": 3740636,
-   "triangles": 132496
+   "bytes": 3727100,
+   "triangles": 132160
   }
  ],
- "triangles": 132496,
+ "triangles": 132160,
  "groups": {
   "base": {
    "node": "IFX_TRAY_BASE",
@@ -36,14 +36,14 @@
     "Tray cover black deep": 88,
     "Tray fitting black": 432,
     "Tray gasket black": 2096,
-    "Tray inductor": 3476,
+    "Tray inductor": 3140,
     "Tray passive tan": 2140,
     "Tray screw black": 900,
     "Tray screw steel": 3736,
     "Tray solder mask": 1316,
     "Tray wall steel": 1052
    },
-   "triangles": 33196
+   "triangles": 32860
   },
   "packages": {
    "node": "IFX_PACKAGE_LAYER",
@@ -859,7 +859,7 @@
   {
    "name": "ConnectX-9 board 1",
    "group": "base",
-   "triangles": 1620,
+   "triangles": 1452,
    "materials": [
     "Tray chip black",
     "Tray inductor",
@@ -883,7 +883,7 @@
   {
    "name": "ConnectX-9 board 2",
    "group": "base",
-   "triangles": 1620,
+   "triangles": 1452,
    "materials": [
     "Tray chip black",
     "Tray inductor",
@@ -3436,7 +3436,7 @@
    "bounds_m": {
     "lo": [
      -0.18228,
-     0.00871,
+     0.00766,
      0.366
     ],
     "hi": [
@@ -3459,7 +3459,7 @@
    "bounds_m": {
     "lo": [
      -0.18228,
-     0.02906,
+     0.02801,
      0.366
     ],
     "hi": [
@@ -3482,7 +3482,7 @@
    "bounds_m": {
     "lo": [
      -0.15889,
-     0.00871,
+     0.00766,
      0.366
     ],
     "hi": [
@@ -3505,7 +3505,7 @@
    "bounds_m": {
     "lo": [
      -0.15889,
-     0.02906,
+     0.02801,
      0.366
     ],
     "hi": [
@@ -3528,7 +3528,7 @@
    "bounds_m": {
     "lo": [
      0.1214,
-     0.00871,
+     0.00766,
      0.366
     ],
     "hi": [
@@ -3551,7 +3551,7 @@
    "bounds_m": {
     "lo": [
      0.1214,
-     0.02906,
+     0.02801,
      0.366
     ],
     "hi": [
@@ -3574,7 +3574,7 @@
    "bounds_m": {
     "lo": [
      0.14496,
-     0.00871,
+     0.00766,
      0.366
     ],
     "hi": [
@@ -3597,7 +3597,7 @@
    "bounds_m": {
     "lo": [
      0.14496,
-     0.02906,
+     0.02801,
      0.366
     ],
     "hi": [

@@ -20,7 +20,7 @@ import { TEX } from '../app/render-quality.js';
 import { RACK_FRONT_LEDS } from './hall-rack-front-leds.js';
 
 /** Bump after every rebake, so a browser holding the old pictures fetches the new ones. */
-export const RACK_FRONT_VERSION = 'f4';
+export const RACK_FRONT_VERSION = 'f5';
 export const RACK_FRONT_GENERATIONS = ['gb200', 'gb300', 'rubin', 'h100'];
 // [material slot, file ending, is it a color picture]
 export const RACK_FRONT_SETS = {
@@ -30,7 +30,7 @@ export const RACK_FRONT_SETS = {
 /** How bright the glow map's LEDs burn. A full LED texel then just clears the bloom threshold (1.25) up close and
  *  stays a point of color from the aisle; higher drew streaks down the row in the Unreal trial of this aisle. */
 export const RACK_FRONT_GLOW = 1.7;
-const RACK_FRONT_METAL = 0.55;
+const RACK_FRONT_METAL = 0.55, RUBIN_FRONT_METAL = 0.25;   // Vera Rubin's trays are bare champagne metal from edge to edge: at 0.55 they went as dark as the ceiling
 
 const cache = new Map();   // "<gen>:<desktop|phone>" -> { textures: { slot: Texture }, ready: Promise<boolean>, ok: boolean }
 // a unit test stubs document with a 2D canvas only, and Node has no Image: neither can decode a picture
@@ -130,7 +130,7 @@ export function rackFrontMaps(accelId, quality) {
     // Roughness and metalness come from the picture; the material's own values scale them. The rack level's metals run
     // to 1.0, and a flat plane of full metal mirrors the hall's dark ceiling: at 0.55 the rails and bezels still glint
     // under the aisle's lights and keep enough of their own color to read.
-    roughnessMap: t.roughnessMap, metalnessMap: t.roughnessMap, roughness: 1, metalness: RACK_FRONT_METAL,
+    roughnessMap: t.roughnessMap, metalnessMap: t.roughnessMap, roughness: 1, metalness: accelId === 'rubin' ? RUBIN_FRONT_METAL : RACK_FRONT_METAL,
   };
 }
 

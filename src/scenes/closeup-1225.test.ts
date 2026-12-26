@@ -101,12 +101,16 @@ describe('close-up review 12/25/2026', () => {
     const a = patched(lines), b = patched(gaps);
     expect(a.vertexShader).toContain('vFin = aFin'); expect(a.fragmentShader).toContain('finShare'); expect(b.vertexShader).toContain('vGapAt = vec4'); expect(b.fragmentShader).toContain('abs(vGapAt.z - (-2.0000)) < 0.5500');
   });
-  it('the authored trays carry the connector backs, and Rubin its nine stepped chip lids', () => {
+  it('the authored trays carry the connector backs, and Rubin its stepped chip lids', () => {
     const json = (chip: string) => { const b = readFileSync(new URL(`../../public/models/compute-tray-${chip}.glb`, import.meta.url)); return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')); };
-    for (const chip of ['gb200', 'gb300', 'rubin']) {
+    for (const chip of ['gb200', 'gb300']) {
       const names = json(chip).nodes.map((n: any) => n.name || '');
       expect(names.some((n: string) => n.includes('Connector back plate')), chip).toBe(true); expect(names.filter((n: string) => n.includes('Connector back screws')).length, chip).toBe(4);
     }
-    expect(json('rubin').materials.some((m: any) => m.name === 'Brushed chip lid')).toBe(true); expect(json('gb200').materials.some((m: any) => m.name === 'Brushed chip lid')).toBe(false);
+    // Vera Rubin's own model (tools/blender/rubin-tray-kit.py): four rear connectors in housings with contacts, and lidded chips
+    const kitParts = JSON.parse(readFileSync(new URL('../../tools/blender/kits/rubin-tray/kit-web.json', import.meta.url), 'utf8')).parts;
+    expect(kitParts.filter((p: any) => /NVLink connector/i.test(p.name)).length).toBeGreaterThan(0);
+    expect(kitParts.filter((p: any) => /^(ConnectX-9 \d|BlueField-4|Vera CPU \d)$/.test(p.name) && p.materials.includes('Tray chip lid'))).toHaveLength(11);
+    expect(json('rubin').materials.some((m: any) => m.name === 'Tray chip lid')).toBe(true); expect(json('gb200').materials.some((m: any) => m.name === 'Brushed chip lid')).toBe(false);
   });
 });

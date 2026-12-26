@@ -13,7 +13,7 @@
 // clear; nothing runs through a hole, pad, package or a part tray.js models on the
 // board, nothing crosses on its own layer, and everything keeps a 3 px clearance.
 import { trayPackage } from './gpu-package.js';
-import { RUBIN_GPU, RUBIN_CPU, RUBIN_NIC, RUBIN_CENTER_BAYS, RUBIN_SOCAMM, RUBIN_SOCAMM_AT } from './rubin-tray-layout.js';
+import { RUBIN_TRAY as T, RUBIN_GPU, RUBIN_CPU, RUBIN_NIC, RUBIN_DPU, RUBIN_CX9, RUBIN_SOCAMM, RUBIN_SOCAMM_AT } from './rubin-tray-layout.js';
 import { NVL_BOARD, NVL_BOARD_X, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_ZF, NVL_MEZZ, MCIO } from './nvl-tray-layout.js';
 import * as THREE from 'three';
 import { Clearance, segsOf, pointSeg } from './pcb-check.js';
@@ -257,59 +257,50 @@ function h100Layout() {
   return L;
 }
 function rubinLayout() {
-  const L = base(), PKG = trayPackage('rubin');
+  // Vera Rubin (rubin-tray-layout.js, from the shared tray model): a superchip board each side of the busbar, a ConnectX-9 board
+  // in each front bay, the BlueField-4's between them and the power board ahead of the manifold. Buses follow the routes the
+  // level draws (rubin-tray-data.js flows), so the copper and the light over it share one channel.
+  const L = base(), PKG = trayPackage('rubin'), F = T.flows;
   const gp = RUBIN_GPU, cp = RUBIN_CPU;
-  for (const x of [-1.1, 1.1]) L.boards.push({ x, z: -1.52, w: 2.02, d: 4.9 });
-  // regulator rows as tray-rubin.js builds them: inductors, power stages toward the package, a cap ring at its edge. Slots
-  // are left open as routing channels (design rules: nothing under a regulator), mirrored left to right: each GPU's
-  // rear row opens on its centerline for NVLink, its front row on the side facing its CPU for C2C; each CPU's rows open
-  // 0.12 either side of its centerline for C2C (rear) and PCIe (front).
-  const vrmRow = (x0, z, n, inward, id, skip = []) => { for (let k = 0; k < n; k++) { if (skip.includes(k)) continue; L.vrms.push({ x: x0 + k * 0.12, z, w: 0.1, d: 0.09 }); part(L, `${id} power stage`, x0 + k * 0.12, z + inward * 0.085, 0.06, 0.05, { land: true }); } };
-  const c2cSide = x => Math.sign((x < 0 ? -1.1 : 1.1) - x);
+  for (const b of T.boards) L.boards.push({ x: b.x, z: b.z, w: b.w, d: b.d });
+  // regulator rows as the model builds them: inductors, power stages toward the package. Slots are left open as routing
+  // channels (design rules: nothing under a regulator), mirrored left to right: each GPU's rear row opens on its centerline
+  // for NVLink, its front row on the side facing its CPU for C2C; each CPU's rows open 0.12 either side of its centerline
+  // for C2C (rear) and PCIe (front).
+  const vrmRow = (x0, z, n, inward, id, skip = []) => { for (let k = 0; k < n; k++) { if (skip.includes(k)) continue; L.vrms.push({ x: x0 + k * 0.12, z, w: 0.1, d: 0.09 }); part(L, `${id} power stage`, x0 + k * 0.12, z + inward * 0.078, 0.06, 0.05, { land: true }); } };
+  const c2cSide = x => (Math.abs(x) > 1 ? -Math.sign(x) : Math.sign(x));
+  const flat = (id, from = 0, to = Infinity) => F[id].pts.map(p => [p[0], p[2]]).slice(from, to);
   gp.forEach(([x, z], i) => {
     L.pkgs.push({ x, z, w: PKG.substrate.w, d: PKG.substrate.d, ref: `U${i + 1}`, fan: 1, m: 0.005 });
-    vrmRow(x - 0.36, z - 0.66, 7, 1, `GPU ${i + 1}`, [3]); vrmRow(x - 0.36, z + 0.66, 7, -1, `GPU ${i + 1}`, [c2cSide(x) > 0 ? 5 : 1]);
-    for (let k = 0; k < 8; k++) for (const s of [-1, 1]) {
-      const u = -0.45 + (k + 0.5) * 0.1125;
-      if ((s < 0 && Math.abs(u) < 0.1) || (s > 0 && Math.abs(u - c2cSide(x) * 0.24) < 0.12)) continue;
-      part(L, `GPU ${i + 1} cap ring`, x + u, z + s * 0.54, 0.018, 0.012);
-    }
-    // NVLink: out of the rear edge on an inner layer, a via just outside the package, then straight back on the top
-    // layer through the channel in the rear row to the connector directly behind the GPU. The via sits just outside the
-    // package's rear edge, which moved out with the photo-scaled Rubin package (gpu-package.js, 10/30/2026)
-    L.buses.push({ id: `NVLink GPU${i + 1}`, pts: [[x, z - 0.3], [x, z - PKG.substrate.d / 2 - 0.11], [x, -3.84]], pairs: 8, layers: ['in', 'top'] });
-    L.conns.push({ x, z: -3.88, w: 0.16, d: 0.04, ref: '' });
+    vrmRow(x - 0.36, z - 0.60, 7, 1, `GPU ${i + 1}`, [3]); vrmRow(x - 0.36, z + 0.60, 7, -1, `GPU ${i + 1}`, [c2cSide(x) > 0 ? 5 : 1]);
+    // NVLink: out of the rear edge on an inner layer, a via just outside the package, then straight back on the top layer
+    // through the channel in the rear row to the connector directly behind the GPU
+    L.buses.push({ id: `NVLink GPU${i + 1}`, pts: [[x, z - 0.3], [x, z - PKG.substrate.d / 2 - 0.077], [x, -3.449]], pairs: 8, layers: ['in', 'top'] });
+    L.conns.push({ x, z: -3.49, w: 0.1, d: 0.02, ref: '' });
   });
-  const housings = [-1.325, -0.795, 0.795, 1.325];             // midplane connector columns (tray-rubin.js)
   cp.forEach(([x, z], i) => {
     L.pkgs.push({ x, z, w: 0.75, d: 0.77, ref: `U${10 + i}`, fan: 1, m: 0.005 });
-    vrmRow(x - 0.24, z - 0.52, 5, 1, `CPU ${i + 1}`, [1, 3]); vrmRow(x - 0.24, z + 0.52, 5, -1, `CPU ${i + 1}`, [1, 3]);
+    vrmRow(x - 0.24, z - 0.47, 5, 1, `CPU ${i + 1}`, [1, 3]); vrmRow(x - 0.24, z + 0.47, 5, -1, `CPU ${i + 1}`, [1, 3]);
     // its eight SOCAMM modules, four either side (rubin-tray-layout.js RUBIN_SOCAMM): connectors, so nothing routes under them
     for (const m of RUBIN_SOCAMM_AT.filter(m => m.cpu === i)) L.boards.push({ x: m.x, z, w: RUBIN_SOCAMM.w, d: RUBIN_SOCAMM.len, module: true });
     // C2C to its two GPUs: out of the rear edge 0.12 toward the GPU, one diagonal, in at the GPU's front-row gap
-    for (const g of gp.filter(([gx]) => Math.sign(gx) === Math.sign(x))) {
-      const a = Math.sign(g[0] - x) * 0.12, b = -Math.sign(g[0] - x) * 0.24;
-      L.buses.push({ id: `C2C CPU${i + 1} to ${g[0]}`, pts: [[x + a, z - 0.33], [x + a, z - 0.47], [x + a, -1.3], [g[0] + b, -1.9], [g[0] + b, -2.1], [g[0] + b, -2.45]], pairs: 8, layers: ['in', 'top', 'top', 'top', 'in'] });
-    }
-    // PCIe forward: out of the front edge 0.12 either side, through the front row's gaps, one jog to its midplane column
-    for (const dx of [-0.12, 0.12]) {
-      const hx = housings.reduce((m, h) => (Math.abs(h - (x + dx * 2.5)) < Math.abs(m - (x + dx * 2.5)) ? h : m));
-      L.buses.push({ id: `PCIe CPU${i + 1} ${dx}`, pts: [[x + dx, z + 0.33], [x + dx, z + 0.47], [x + dx, 0], [hx, 0.2], [hx, 0.82]], pairs: 8, layers: ['in', 'top', 'top', 'top'] });
-      L.conns.push({ x: hx, z: 0.86, w: 0.2, d: 0.04, ref: '' });
+    for (const [gx, gz] of gp.filter(([gx]) => Math.sign(gx) === Math.sign(x))) {
+      const a = Math.sign(gx - x) * 0.12, b = -Math.sign(gx - x) * 0.24;
+      L.buses.push({ id: `C2C CPU${i + 1} to ${gx}`, pts: [[x + a, z - 0.33], [x + a, z - 0.459], [x + a, z - 0.54], [gx + b, gz + 0.68], [gx + b, gz + 0.567], [gx + b, gz + 0.25]], pairs: 8, layers: ['in', 'top', 'top', 'top', 'in'] });
     }
   });
-  for (const x of [-1.1, 1.1]) part(L, '12 V bar', x, -1.7, 0.11, 4.5);
-  for (const [x, z] of RUBIN_NIC) {
-    L.boards.push({ x, z, w: 1.35, d: 2.15 });
-    for (const dx of [-0.3, 0.3]) for (const dz of [-0.47, 0.47]) L.pkgs.push({ x: x + dx, z: z + dz, w: 0.4, d: 0.52, ref: '', fan: 2 });
+  // PCIe forward: out of Vera's front edge 0.12 either side, through the front row's gaps, one jog to its midplane connector
+  // (which stands just past the board's front edge)
+  for (const id of Object.keys(F).filter(k => /^PCIe /.test(k))) {
+    const [a, , , d, e] = flat(id), v = +/Vera (\d)/.exec(id)[1] - 1;
+    L.buses.push({ id, pts: [[a[0], cp[v][1] + 0.33], [a[0], cp[v][1] + 0.459], d, [e[0], -0.44]], pairs: 8, layers: ['in', 'top', 'top'] });
+    L.conns.push({ x: e[0], z: -0.41, w: 0.2, d: 0.04, ref: '' });
   }
-  // the center column: the BlueField-4 module one bay behind the front row, the plate-covered module in it
-  const D = RUBIN_CENTER_BAYS.dpu, F = RUBIN_CENTER_BAYS.front;
-  L.boards.push({ x: D.x, z: D.z, w: D.w, d: D.d });
-  L.pkgs.push({ x: D.x, z: D.z, w: D.pkg, d: D.pkg, ref: 'U20', fan: 3 });
-  L.boards.push({ x: F.x, z: F.z, w: F.w, d: F.d });
-  // edge holes; the one beside Vera sits ahead of the outer SOCAMM module's end
-  for (const sx of [-1, 1]) for (const z of [-3.8, -1.75, 0.1, 0.8]) L.holes.push([sx * 2.05, z, 0.02]);
+  for (const [x, z] of RUBIN_CX9) L.pkgs.push({ x, z, w: T.cx9Size, d: T.cx9Size, ref: '', fan: 0, m: 0.008 });
+  L.pkgs.push({ x: RUBIN_DPU[0], z: RUBIN_DPU[1], w: T.dpuSize, d: T.dpuSize, ref: 'U20', fan: 3 });
+  for (const [x, z] of RUBIN_NIC) for (const zz of [1.62, 2.60]) for (let k = 0; k < 9; k++) if (k !== 4) part(L, 'bay supply', x - 0.42 + k * 0.105, zz, 0.08, 0.08);
+  for (const [x, z] of T.ibc) part(L, 'bus converter', x, z, 0.66, 0.48);
+  for (const sx of [-1, 1]) for (const z of [-3.47, -2.05, -0.48]) for (const dx of [-0.93, 0.93]) L.holes.push([sx * 1.09 + dx, z, 0.02]);
   return L;
 }
 function base() { return { boards: [], pkgs: [], vrms: [], pours: [], buses: [], holes: [], tps: [], conns: [], parts: [] }; }

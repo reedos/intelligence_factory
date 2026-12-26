@@ -41,6 +41,8 @@ export function frameCompute(built, kind, accel) {
     // tray.js), comfortably inside the 3% tolerance, so they still share a pivot.
     const [focus, offset] = h100 ? [[0, 2.1, -.43], [9.5, 4.4, 5.6]] : [[0, .47, .02], [7, 7, 9]];
     built.camera = { ...built.camera, pos: overviewPos(focus, offset), target: focus };
+    // Vera Rubin's tray is covered and low: seen from higher up and nearer its long side, the covers, hoses and front all show.
+    if (accel === 'rubin') { const at = [0, 0, .3]; built.camera = { ...built.camera, pos: overviewPos(at, [7.4, 8.6, 8.2]), target: at }; }
   } else if (kind === 'chip') {
     // The exploded stack's layer heights (chip.js's Y table) do not vary with accel - gb200, gb300, h100
     // and rubin all measure the same pivot here, in both Data/Heat and Power mode.

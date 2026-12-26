@@ -138,22 +138,39 @@ describe('the cooling layer lifts as one piece', () => {
 });
 
 describe('Vera Rubin and the DGX H100 are seated too', () => {
-  it('Vera Rubin: each row of plates sits one interface layer above its packages, and the rigid loop is one layer', async () => {
+  it('Vera Rubin: every cover rests on its packages, and cooling, hoses and couplings are one layer', async () => {
     const R = await import('./tray-rubin.js');
-    const top = { gpu: 0.2175, cpu: 0.212, nic: 0.212, dpu: 0.212 }, COPPER = 0.0225;
-    for (const p of R.RUBIN_COLD_PLATES) expect(p.y - COPPER, p.kind).toBeCloseTo(top[p.kind as keyof typeof top] + R.RUBIN_SEAT.tim, 4);
-    // a row drops as one piece (its branches stay straight): one height per row
-    for (const row of ['gpu', 'cpu', 'front']) expect(new Set(R.RUBIN_COLD_PLATES.filter((p: any) => p.row === row).map((p: any) => p.y)).size, row).toBe(1);
+    // a row drops as one piece: one height per kind of plate
+    for (const kind of ['gpu', 'cpu', 'nic', 'dpu']) expect(new Set(R.RUBIN_COLD_PLATES.filter((p: any) => p.kind === kind).map((p: any) => p.y)).size, kind).toBe(1);
+    // the shared model, part by part: the lowest face over each package stands an interface layer over it, no more than 1 mm
+    // @ts-ignore vite ?raw import
+    const parts = JSON.parse((await import('../../tools/blender/kits/rubin-tray/kit-web.json?raw')).default).parts;
+    const over = (a: any, b: any) => [0, 2].every(k => a.bounds_m.lo[k] < b.bounds_m.hi[k] && a.bounds_m.hi[k] > b.bounds_m.lo[k]);
+    const cold = parts.filter((p: any) => /^(GPU covers|Vera cover|.* bay plate) ?\d?$/.test(p.name)), packages = parts.filter((p: any) => p.group === 'packages' && /^(Rubin GPU|Vera CPU|ConnectX-9|BlueField-4)/.test(p.name));
+    expect(packages).toHaveLength(15);
+    for (const p of packages) {
+      const gap = Math.min(...cold.filter((c: any) => over(c, p)).map((c: any) => c.bounds_m.lo[1])) - p.bounds_m.hi[1];
+      expect(gap, p.name).toBeGreaterThan(0); expect(gap, p.name).toBeLessThan(.001);
+    }
     const b = tray.build(opts('rubin')), c = b.scene.userData.cooling;
-    expect(c.layer.name).toBe('Cooling layer'); expect(c.lift).toBe(R.RUBIN_SEAT.lift);
-    expect(c.layer.children.length).toBeGreaterThanOrEqual(5);
+    expect(c.layer.name).toBe('Cooling layer'); expect(c.lift).toBe(R.RUBIN_LIFT);
+    expect(c.layer.children.length).toBeGreaterThanOrEqual(1);
     for (const m of c.layer.children) expect(m.material.name).toMatch(/^Cooling layer: /);
-    expect(c.flows.length).toBeGreaterThan(20);                      // the rails', rows' and branches' schematic motion rides along
+    expect(c.flows.length).toBeGreaterThan(12);                      // the coolant in the hoses rides along
+    for (const f of c.flows) expect(['cool', 'warm', 'hot']).toContain(f.cls);
     b.cooling.pick('gpu'); expect(b.cooling.lifted).toBe(true);
     b.cooling.pick('manifold'); expect(b.cooling.lifted).toBe(false);
     const ids = new Set([...Object.keys(b.hotspots), ...Object.keys(b.dataHotspots), ...Object.keys(b.heatHotspots)]);
     for (const id of [...b.cooling.liftOnPick, ...b.cooling.seatOnPick]) expect(ids.has(id), id).toBe(true);
     for (const id of ['coldplates', 'manifold', 'qd']) expect((b.heatHotspots[id] ?? b.hotspots[id]).rides, id).toBe('cooling');
+  });
+  it('Vera Rubin: the busbar and rear connector covers lift on their own for the two parts under them', () => {
+    const cooling: any = { layer: { position: { y: 0 } }, covers: { layer: { position: { y: 0 } } }, flows: [], lift: .8 };
+    const lift = CL.coolingLift({ userData: { cooling } } as any, { liftOnPick: ['gpu'], seatOnPick: ['qd'], coversOnly: ['clip'] })!;
+    const settle = () => { while (lift.step(.016)); };
+    lift.pick('gpu'); settle(); expect(cooling.covers.layer.position.y).toBeCloseTo(cooling.layer.position.y, 6);
+    lift.pick('clip'); settle(); expect(cooling.layer.position.y).toBeCloseTo(0, 6); expect(cooling.covers.layer.position.y).toBeGreaterThan(.5);
+    lift.pick('qd'); settle(); expect(cooling.covers.layer.position.y).toBeCloseTo(0, 6);
   });
   it('DGX H100: the front-right GPU heat sink is the layer, seated, and lifts on a pick of the GPU', () => {
     const b = tray.build(opts('h100')), c = b.scene.userData.cooling, box = new THREE.Box3().setFromObject(c.layer);

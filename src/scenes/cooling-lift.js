@@ -15,29 +15,34 @@
 //   height    the layer's present height above its seat, level units (pins that ride the layer add it).
 // `clear: { ids, by }`: while one of these parts is picked the layer goes this much higher still, out of the way of a camera that
 // looks down on it (the plates of a wide loop otherwise fill the picture when the reader tilts the view up).
+// `coversOnly`: parts that lie under the tray's covers but not under its cooling (Vera Rubin's busbar and rear connectors). The
+// covers are a layer of their own (scene.userData.cooling.covers: { layer }); they go up and down with the cooling, and while
+// one of these parts is picked they rise by themselves, over seated cooling.
 const ease = t => t * t * (3 - 2 * t);
 export const COOLING_LIFT_SECONDS = 0.6;
 
-export function coolingLift(scene, { liftOnPick = [], seatOnPick = [], clear = null } = {}) {
+export function coolingLift(scene, { liftOnPick = [], seatOnPick = [], clear = null, coversOnly = [] } = {}) {
   const c = scene.userData.cooling;
   if (!c) return null;
+  let bare = 0, off = 0;                              // the covers' own lift
   let value = 0, target = 0, extra = 0, wide = 0;   // the lift, and the extra height on top of it: where each is, where each goes
   const height = () => ease(value) * c.lift + (clear ? ease(extra) * clear.by : 0);
   const apply = () => {
     const y = height();
     c.layer.position.y = y * (c.unit ?? 1);
+    if (c.covers) c.covers.layer.position.y = Math.max(y, ease(bare) * c.lift) * (c.unit ?? 1);
     for (const f of c.flows || []) f.group.position.y = y;
   };
   const api = {
-    liftOnPick, seatOnPick, travel: c.lift,
+    liftOnPick, seatOnPick, coversOnly, travel: c.lift,
     get lifted() { return target === 1; },
     get height() { return height(); },
-    set(on, { immediate = false } = {}) { target = on ? 1 : 0; wide = 0; if (immediate) { value = target; extra = wide; apply(); } return api; },
-    pick(id) { if (liftOnPick.includes(id)) api.set(true); else if (seatOnPick.includes(id)) api.set(false); wide = target && clear?.ids.includes(id) ? 1 : 0; },
+    set(on, { immediate = false } = {}) { target = on ? 1 : 0; wide = 0; off = 0; if (immediate) { value = target; extra = wide; bare = off; apply(); } return api; },
+    pick(id) { if (liftOnPick.includes(id)) api.set(true); else if (seatOnPick.includes(id) || coversOnly.includes(id)) api.set(false); wide = target && clear?.ids.includes(id) ? 1 : 0; off = coversOnly.includes(id) ? 1 : 0; },
     step(dt) {
-      if (value === target && extra === wide) return false;
+      if (value === target && extra === wide && bare === off) return false;
       const most = (dt > 0 ? dt : 1 / 60) / COOLING_LIFT_SECONDS, near = (from, to) => from + Math.sign(to - from) * Math.min(Math.abs(to - from), most);
-      value = near(value, target); extra = near(extra, wide);
+      value = near(value, target); extra = near(extra, wide); bare = near(bare, off);
       apply();
       return true;
     },

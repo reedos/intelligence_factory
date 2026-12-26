@@ -20,9 +20,10 @@ const physical = o => o.isMesh && !o.isReflector && !o.userData.computeDynamic &
 const variant = (_kind, model) => model.accel.id;
 const assetKey = (kind, model) => `compute-${kind}-${variant(kind, model)}`;
 
+const VERSION = { 'compute-tray-rubin': 'd1', 'compute-rack-rubin': 'd1' };   // a file that changed since the rest
 async function load(key) {
   if (cache.has(key)) return;
-  if (!pending.has(key)) pending.set(key, gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${key}.glb?v=cu1225`)
+  if (!pending.has(key)) pending.set(key, gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${key}.glb?v=${VERSION[key] || 'cu1225'}`)
     .then(gltf => { cache.set(key, gltf.scene); pending.delete(key); })
     .catch(error => { pending.delete(key); throw error; }));
   await pending.get(key);
@@ -225,6 +226,8 @@ function build(kind, native, options) {
   // control (cooling-lift.js) moves that node in place of the native group it stood in for. The file is in metres.
   const coolingLayer = hardware.getObjectByName('IFX_COOLING_LAYER'), cooling = built.scene.userData.cooling;
   if (kind === 'tray' && cooling && coolingLayer) Object.assign(cooling, { layer: coolingLayer, unit: 1 / hardware.scale.y, authored: true });
+  const coverLayer = kind === 'tray' && cooling && hardware.getObjectByName('IFX_COVER_LAYER');   // Vera Rubin's covers, which lift with the cooling
+  if (coverLayer) cooling.covers = { layer: coverLayer };
   if (rotors.length) {
     // compute-solder carries a reflowed BGA ball and a lighter C4 bump mesh.
     const shapes = [];
@@ -262,6 +265,8 @@ function build(kind, native, options) {
     applyPcb(seated, accel, { lod: 'rack', named: PCB_MATERIAL });
     seated.scale.setScalar(1); seated.position.set(frame.x, frame.floor, frame.z);
     hardware.add(seated);   // the rack hardware is at scale 1 (metres), the file's own unit
+    const tones = built.scene.userData.pulledTones, toned = new Set();   // Vera Rubin's white parts under the rack's lamps (rack.js)
+    if (tones) hardware.traverse(o => { const m = o.isMesh && !Array.isArray(o.material) && !toned.has(o.material) && tones[o.material.name] ? o.material : null; if (m) { toned.add(m); m.color.multiplyScalar(tones[m.name]); } });
     const shadow = contactShadow(options.model);
     if (shadow) built.scene.add(shadow);
   }
@@ -298,9 +303,22 @@ function build(kind, native, options) {
     return result;
   };
   if (kind === 'chip' && built.scene.userData.packageStack) packageStack(built, hardware, covers);
+  if (coverLayer) underCovers(built);
   built.scene.userData.blenderCompute = { asset: `${key}.glb`, completeStaticHardware: true, replacedNativeMeshes: obsolete.length,
     representative: true, runtimeExceptions: ['flow and heat overlays', 'token sprites and cache effects', 'status light effects', 'lights', 'camera', 'hotspots', 'Blender rotor and solder instancing', 'native overlays (rack management leads)', 'printed labels'] };
   return built;
+}
+// Vera Rubin's covers and cold plates hide the whole board while they are seated. What runs under them shows through, dimmed,
+// as it does in the closed package and modules (closed-flows.js), and gives way to the routes themselves as they lift.
+function underCovers(built) {
+  const update = built.update, { cooling } = built;
+  let seeThrough = null;
+  built.update = (t, dt) => {
+    const result = update?.(t, dt);
+    if (!seeThrough && built.flowRibbons) seeThrough = xrayFlows(built, { skip: ['heatFlows'], floor: 0 });
+    seeThrough?.(1 - Math.min(1, cooling.height / cooling.travel));
+    return result;
+  };
 }
 // The GPU package's closed view. The level and its model draw the package apart: board and balls, substrate, C4 bumps,
 // interposer, dies and stacks, and (in Heat) the spreader, each a clear gap above the last. Here every piece of hardware
