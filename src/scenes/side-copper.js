@@ -190,9 +190,11 @@ export function build({ quality, state, authoredHardware = false }) {
     }
     // Port power enters on the top face's joined power pad (pins 45-46) and runs down the centre channel to the chip.
     if (chip) {
-      const yS = cardTop + 0.02, end = kind === 'aec' ? [hx, yS, chipFront] : [chip.x + chip.w / 2, yS, zc];
+      // The AEC's stops at the row of three capacitors in front of the chip (their near face is at zc + 1.40), which hands the
+      // power on: run through to the chip it poked out of the first one's face and again behind the last.
+      const yS = cardTop + 0.02, end = kind === 'aec' ? [hx, yS, zc + 1.45] : [chip.x + chip.w / 2, yS, zc];
       const supply = [[hx, yS, z0 + 0.8], [hx, yS, Z.padRear + 0.02], ...(kind === 'aec' ? [] : [[hx, yS, zc]]), end];
-      trace(N, [hx, Z.padRear + 0.02], [hx, kind === 'aec' ? end[2] : zc], cardTop + 0.002, 0.04);
+      trace(N, [hx, Z.padRear + 0.02], [hx, kind === 'aec' ? chipFront : zc], cardTop + 0.002, 0.04);
       if (kind !== 'aec') trace(N, [hx + 0.02, zc], [end[0], zc], cardTop + 0.002, 0.04);
       const f = flow(supply, 'v33', { ...FLOW.power, count: 8, size: 0.042 });
       flows.push(f);
