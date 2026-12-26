@@ -176,7 +176,7 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
     addFlow('data', flow([...alongCable(cable, -.035, lift), ...fan[5].slice(1)], 'tx', { ...FLOW.light, audit: AU.throughConnector }));
     addFlow('data', flow([...alongCable(cable, .035, lift), ...fan[10].slice(1)].reverse(), 'rx', { ...FLOW.light, audit: AU.throughConnector }));
     addFlow('data', flow(cableCurve(routes[i].cw[0]), 'cw', { ...FLOW.cw, audit: AU.throughConnector }));
-    addFlow('power', flow([[t.x, -1.0, t.z], [t.x, Y.sub, t.z], [t.x, MY, t.z]], 'v33', { ...FLOW.power, audit: AU.upIntoTile }));
+    addFlow('power', flow([[t.x, -1.0, t.z], [t.x, Y.sub, t.z], [t.x, Y.inter, t.z]], 'v33', { ...FLOW.power, audit: AU.upIntoTile }));
     const ec = eicBox('mzm').cx, [ex, ez] = [t.x + t.out[0] * ec, t.z + t.out[1] * ec];   // over the electronic die
     addFlow('heat', tagHeat(flow([[ex, MY + 0.13, ez], [ex, Y.plate - 0.2, ez]], 'hot', FLOW.heat), `tile-${i}`, PART_W.cpo.tile));
   });

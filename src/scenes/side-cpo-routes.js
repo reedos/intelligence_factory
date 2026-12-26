@@ -33,12 +33,11 @@ export const keepCwCorner = () => false;
 // the reason. Everything else a route crosses is still a finding.
 export const CPO_AUDIT = {
   // Both packages are drawn solid on every view (Broadcom-style 12/12/2026, NVIDIA-style 12/25/2026), so a supply
-  // path's rise from under the board runs inside the board and the package's layers on purpose; on the Power view the
-  // level draws that run again through the package, dimmed (side-cpo-blender.js seeThrough, closed-flows.js xrayFlows).
+  // path's rise from under the board runs inside the board and the package's layers on purpose, out of sight.
   // NVIDIA-style: the board, the package's seating recess and substrate, the raised land, then the chip's substrate or
   // a subassembly's socket interposer and its carrier.
-  upStack: { through: /Anodized[ _]recess|CPO_BOARD__Midnight[ _]laminate|Package[ _]ceramic|Package[ _]land|Socket[ _]interposer|Switch[ _]ASIC[ _]substrate/i, why: 'vertical power up through the board, the package seat and substrate, the raised land and the chip’s substrate or the socket interposer, shown through them' },
-  upSolidStack: { through: /Anodized[ _]recess|CPO_BOARD__Midnight[ _]laminate|Package[ _]ceramic|Organic[ _]build-up[ _]layers/i, why: 'vertical power up through the board, the package substrate and the build-up layers, shown through them' },
+  upStack: { through: /Anodized[ _]recess|CPO_BOARD__Midnight[ _]laminate|Package[ _]ceramic|Package[ _]land|Socket[ _]interposer|Switch[ _]ASIC[ _]substrate/i, why: 'vertical power up through the board, the package seat and substrate, the raised land and the chip’s substrate or the socket interposer' },
+  upSolidStack: { through: /Anodized[ _]recess|CPO_BOARD__Midnight[ _]laminate|Package[ _]ceramic|Organic[ _]build-up[ _]layers/i, why: 'vertical power up through the board, the package substrate and the build-up layers' },
   // the same rise under a Broadcom-style engine tile ends up through the tile's fan-out layer: the mold compound beside
   // its electronic die, where the through-mold vias carry power to the redistribution layer (Hot Chips 2024, slide 13)
   upIntoTile: { through: /Anodized[ _]recess|CPO_BOARD__Midnight[ _]laminate|Package[ _]ceramic|Organic[ _]build-up[ _]layers|Fan-out[ _]mold[ _]compound/i, why: 'vertical power up through the board, the package substrate and the build-up layers, then up the tile’s fan-out layer, where its through-mold vias run' },

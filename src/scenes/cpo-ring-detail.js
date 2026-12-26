@@ -10,7 +10,7 @@
 //   labels  generic print, no maker's mark, raised 0.25 mm off the shell so the two faces never fight for the depth.
 import { THREE } from '../kit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SUBS, OSA, ELS, ELS_Z, engineLayout, engineTraceLandings, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
+import { SUBS, OSA, ASIC_DIE, ELS, ELS_Z, engineLayout, engineTraceLandings, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
 
 export const LAND = { bottom: 1.04, top: 1.40 };                 // the substrate's top; the interposers' underside
 export const LANE_Y = LAND.top + .004;
@@ -87,6 +87,40 @@ export function laserLabels({ shadows = false } = {}) {
   labels.name = 'CPO_ELS__Laser_module_labels'; labels.receiveShadow = shadows;
   box.dispose();
   return labels;
+}
+
+// The studio's lamps are points and its softbox is large and bright: on a broad flat metal or silicon face their
+// reflection lands on the whole face at once from some camera, and the face goes to blank white (a lid corner, the three
+// tiles beside it). `softLamp` rolls what a face mirrors off smoothly, the lamps toward `lamp` and the room toward
+// `room`, so it keeps its own colour and a gradient; `lift` gives back what the roll-off takes in the dim views, and `slate` holds
+// bare silicon to its own blue-grey under the warm key lamp.
+export function softLamp(material, lamp, room = 0, lift = 1, slate = 0) {
+  const roll = (term, knee) => `reflectedLight.${term} *= ${lift.toFixed(3)} / (1.0 + max(reflectedLight.${term}.r, max(reflectedLight.${term}.g, reflectedLight.${term}.b)) / ${knee.toFixed(3)});`;
+  const tint = term => `reflectedLight.${term} = mix(reflectedLight.${term}, dot(reflectedLight.${term}, vec3(.2126, .7152, .0722)) * vec3(.80, .97, 1.36), ${slate.toFixed(2)});\n`;
+  material.onBeforeCompile = shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>',
+    `#include <lights_fragment_end>\n${roll('directSpecular', lamp)}\n${room ? roll('indirectSpecular', room) : ''}
+${slate ? tint('directSpecular') + tint('indirectSpecular') : ''}`); };
+  material.customProgramCacheKey = () => `ifx-cpo-soft-lamp-${lamp}-${room}-${lift}-${slate}`; material.needsUpdate = true;
+}
+
+/** Two of the model's own NVIDIA-style package parts, put right when the level loads (12/25/2026). Works in the level's
+ *  centimetres: the meshes carry their own quantised scale. */
+export function seatRingParts(asset) {
+  asset.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), back = new THREE.Matrix4();
+  const edit = (name, move) => {
+    const mesh = asset.getObjectByName(name); if (!mesh?.isMesh) throw new Error(`CPO asset is missing ${name}`);
+    const p = mesh.geometry.attributes.position; back.copy(mesh.matrixWorld).invert();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld); move(v); v.applyMatrix4(back); p.setXYZ(i, v.x, v.y, v.z); }
+    p.needsUpdate = true; mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere();
+  };
+  // The capacitor groups on the package substrate stood 3.5 mm off the raised land, which is 3.6 mm tall: its wall cut
+  // the row beside it in half. Every group stands a land's height further out.
+  for (const name of ['CPO_RING_PACKAGE__MLCC_capacitor_body', 'CPO_RING_PACKAGE__MLCC_capacitor_termination'])
+    edit(name, q => { if (q.y < 1.3) { q.x += Math.sign(q.x) * .25; q.z += Math.sign(q.z) * .36; } });
+  // The edge seal round the switch die: a thin bead of dark, matt epoxy, a little over half as wide as the model's.
+  const [hx, hz] = ASIC_DIE.ring, inward = (c, h) => Math.abs(c) > h ? Math.sign(c) * (h + (Math.abs(c) - h) * .6) : c;
+  edit('CPO_RING_PACKAGE__Underfill_epoxy', q => { q.x = inward(q.x, hx); q.z = inward(q.z, hz); });
 }
 
 const eye = new THREE.Vector3(), mark = new THREE.Vector3();

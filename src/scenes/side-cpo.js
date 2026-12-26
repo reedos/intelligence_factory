@@ -271,7 +271,10 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     R.addFlow('data', flow([w(PW / 2 + 2.6, FB, rxRowZ(i)), w(gcX, FB, rxRowZ(i)), w(gcX, 0.09, rxRowZ(i)), w(pdX, 0.09, rxRowZ(i))], 'rx', { ...FLOW.light, audit: AU.throughGlass }));
     R.addFlow('data', flow([w(pdX, 0.09, rxRowZ(i)), w(pdX, 0.89, rxRowZ(i)), w(electricalEdge, 0.96, zOut), w(electricalEdge - 1.6, 0.96, zOut)], 'eth', { ...FLOW.elec, audit: AU.throughBond }));
   }
-  engines.forEach(({ x, z }) => R.addFlow('power', flow([[x, -1.0, z], [x, Y.sub, z], [x, Y.eng, z]], 'v33', { ...FLOW.power, audit: AU.upStack })));
+  // The rise ends under the part it feeds, inside the substrate: a pulse is drawn longer than its path (flow-film.js), and
+  // from a path that ended in the die its tip stood out of the clean silicon as a bright bead (12/25/2026).
+  const POWER_TOP = Y.inter;
+  engines.forEach(({ x, z }) => R.addFlow('power', flow([[x, -1.0, z], [x, Y.sub, z], [x, POWER_TOP, z]], 'v33', { ...FLOW.power, audit: AU.upStack })));
   // Heat per part on the site's one log rule (src/heat.js, PART_W.cpo): each engine, then the water carrying it all.
   engines.forEach(({ x, z }, i) => R.addFlow('heat', tagHeat(flow([[x, Y.eng + 0.1, z], [x, Y.plate - 0.2, z]], 'hot', FLOW.heat), `engine-${i}`, PART_W.cpo.engine)));
   R.addFlow('heat', tagHeat(flow([[-1.4, pipeTop, pipeZ], [-1.4, Y.plate, pipeZ], [-1.4, Y.plate, 3], [1.4, Y.plate, 3], [1.4, Y.plate, pipeZ], [1.4, pipeTop, pipeZ]], 'cool', { count: 10, speed: 1.6, size: 0.06, k: 2.2, trail: false }), 'coldplate-water', PART_W.cpo.asic + engines.length * PART_W.cpo.engine, 'carrier'));
@@ -288,7 +291,7 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // The audit's declaration follows the design on screen: both packages are drawn solid, each with its own layers, so
   // this rise runs inside them on purpose (AU.upStack, AU.upSolidStack).
   const coreAudit = { get through() { return (kind === 'mzm' ? AU.upSolidStack : AU.upStack).through; }, get why() { return (kind === 'mzm' ? AU.upSolidStack : AU.upStack).why; } };
-  for (let i = 0; i < 24; i++) { const x = (rnd() - 0.5) * activeDieSpan, z = (rnd() - 0.5) * activeDieDepth; shared('power', flow([[x, -1.2, z], [x, Y.sub, z], [x, Y.die, z]], 'core', { ...FLOW.power, audit: coreAudit })); }
+  for (let i = 0; i < 24; i++) { const x = (rnd() - 0.5) * activeDieSpan, z = (rnd() - 0.5) * activeDieDepth; shared('power', flow([[x, -1.2, z], [x, Y.sub, z], [x, POWER_TOP, z]], 'core', { ...FLOW.power, audit: coreAudit })); }
   // A few sampled columns read as rising heat; a dense sheet hid the die and the plate behind it.
   for (let i = 0; i < 14; i++) { const x = (rnd() - 0.5) * activeDieSpan, z = (rnd() - 0.5) * activeDieDepth; shared('heat', tagHeat(flow([[x, Y.die + 0.06, z], [x, Y.plate - 0.2, z]], 'hot', FLOW.heat), 'asic', PART_W.cpo.asic)); }
 
@@ -369,9 +372,12 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // lights one, on the interposer or board under it. Both packages keep one reference (the switch chip), and the
   // toggle switches the other package's parts off.
   const pw = PART_W.cpo, onSlab = Y.inter + 0.056, lit = list => new Set(list.map(e => e.els));
+  // The NVIDIA-style package's supply paths run inside it, out of sight, so this glow at the foot of each fed part is what
+  // shows the power there: a faint soft light on the substrate round the chip and on the carrier round each engine, kept
+  // short so it stays off the lanes and the neighbours (12/25/2026).
   const powerDraw = [
-    ...CPO_VARIANTS.map(k => ({ id: k === 'ring' ? 'asic' : 'mzm-asic', part: k === 'ring' ? 'asic' : 'mzm-asic', variants: [k], watts: pw.asic, at: [0, onSlab, 0], size: ASIC_DIE[k].map(h => h * 2) })),
-    ...engines.map((e, i) => ({ id: `engine-${i}`, part: 'engine', variants: ['ring'], watts: pw.engine, volt: 'v33', at: [e.x, Y.eng - 0.035, e.z], size: [DIE_L, DIE_W], yaw: -e.rot })),
+    ...CPO_VARIANTS.map(k => ({ id: k === 'ring' ? 'asic' : 'mzm-asic', part: k === 'ring' ? 'asic' : 'mzm-asic', variants: [k], watts: pw.asic, at: [0, onSlab, 0], size: ASIC_DIE[k].map(h => h * 2), ...(k === 'ring' && { gain: 2.4, margin: .3 }) })),
+    ...engines.map((e, i) => ({ id: `engine-${i}`, part: 'engine', variants: ['ring'], watts: pw.engine, volt: 'v33', at: [e.x, Y.eng - 0.028, e.z], size: [DIE_L, DIE_W], yaw: -e.rot, gain: 3, margin: .16 })),
     ...bailly.tiles.map((t, i) => ({ id: `tile-${i}`, part: 'mzm-engine', variants: ['mzm'], watts: pw.tile, volt: 'v33', at: [t.x, MY - 0.035, t.z], size: [t.L, t.W], yaw: -t.rot })),
     ...els.map(([x, z], i) => ({ id: `ring-els-${i}`, part: 'els', variants: ['ring'], watts: lit(engines).has(i) ? pw.els : 0,
       volt: 'v33', at: [x, ELS.y - ELS.h / 2 - 0.005, z], size: [ELS.len, ELS.w] })),

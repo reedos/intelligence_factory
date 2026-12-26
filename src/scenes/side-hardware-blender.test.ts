@@ -661,6 +661,6 @@ describe('CPO complete motion coverage and isolated power inspection',()=>{
    expect(pics.length).toBeGreaterThan(0);
    for(const pic of pics)expect((pic.material as THREE.MeshStandardMaterial).opacity).toBe(1);
   }
-  expect(b.inspection.scope).toContain('supply paths, which come up from under the board, dimmed through the package');
+  expect(b.inspection.scope).toContain('come up from under the board inside the solid package, out of sight');
  });
 });
