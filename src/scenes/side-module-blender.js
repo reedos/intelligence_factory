@@ -324,9 +324,7 @@ export function build({ quality, state, model: scenario, side: sideOption }) {
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vIfxWorld;');
   };
   const brushed = shader => {
-    if (!grain) return;
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-float ifxHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    if (grain) shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
 float ifxStreak(vec3 w, float len, float wide, float lo, float hi) {
   vec2 p = vec2(w.x / len, (w.y + w.z) / wide);
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -335,8 +333,12 @@ float ifxStreak(vec3 w, float len, float wide, float lo, float hi) {
   return (n - 0.5) * fade;
 }
 float ifxBrush(vec3 w) { return 0.6 * ifxStreak(w, 0.7, 0.012, 0.1, 0.4) + ifxStreak(w + 3.7, 0.35, 0.004, 0.1, 0.4); }
-float ifxFar(vec3 w) { return ifxStreak(w + 1.3, 2.2, 0.034, 0.12, 0.3) + 0.55 * ifxStreak(w + 7.1, 4.0, 0.085, 0.055, 0.14); }
-// The brushing at the scale the eye has it: three octaves of streaks along the length, a few pixels wide from any
+float ifxFar(vec3 w) { return ifxStreak(w + 1.3, 2.2, 0.034, 0.12, 0.3) + 0.55 * ifxStreak(w + 7.1, 4.0, 0.085, 0.055, 0.14); }`)
+      .replace('#include <map_fragment>', '#include <map_fragment>\nfloat ifxB = ifxBrush(vIfxWorld);\ndiffuseColor.rgb *= 1.0 + ifxB * 0.035;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + ifxB * 0.1, 0.05, 1.0);');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', () => `#include <common>
+float ifxHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// The brushing at the scale the eye has it: three octaves of streaks along the length (two on a phone), a few pixels wide from any
 // distance, one fading in as another fades out. It runs along the walls, and down the slope of a face that leans.
 float ifxLine(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(ifxHash(i), ifxHash(i + vec2(1.0, 0.0)), f.x), mix(ifxHash(i + vec2(0.0, 1.0)), ifxHash(i + vec2(1.0, 1.0)), f.x), f.y) - 0.5; }
@@ -344,10 +346,8 @@ float ifxGrain(vec3 w, vec3 n) {
   vec3 px = fwidth(w); bool wall = abs(n.z) > 0.7;
   vec2 p = wall ? vec2(w.x, w.y) : vec2(w.x + w.y, w.z);
   float o = log2(max(wall ? px.y : px.z, 2e-4) * 1.6), k = exp2(floor(o)), f = fract(o);
-  return (1.0 - f) * ifxLine(p / vec2(70.0, 1.0) / k) + ifxLine(p / vec2(90.0, 1.0) / (2.0 * k) + 3.7) + f * ifxLine(p / vec2(110.0, 1.0) / (4.0 * k) + 9.1);
-}`)
-      .replace('#include <map_fragment>', '#include <map_fragment>\nfloat ifxB = ifxBrush(vIfxWorld);\ndiffuseColor.rgb *= 1.0 + ifxB * 0.035;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + ifxB * 0.1, 0.05, 1.0);');
+  return ${grain ? 'ifxLine(p / vec2(90.0, 1.0) / (2.0 * k) + 3.7) + ' : ''}(1.0 - f) * ifxLine(p / vec2(70.0, 1.0) / k) + f * ifxLine(p / vec2(110.0, 1.0) / (4.0 * k) + 9.1);
+}`);
   };
   // Both halves are one casting finish: a neutral satin nickel, set here for the two of them. The metal library
   // (metal-library.js) passes over the cover, whose material carries the heat cue, so it gave the base alone its warm
@@ -377,7 +377,7 @@ float ifxGrain(vec3 w, vec3 n) {
     ifxSpec *= mix(1.0, 0.26 / max(ifxL, 0.02), 0.65 * ifxPost); ifxL = dot(ifxSpec, vec3(0.2126, 0.7152, 0.0722));
     ifxSpec = mix(ifxL * vec3(0.985, 1.0, 1.025), ifxSpec, 0.12);
     ifxSpec *= ifxL > 0.34 ? (0.34 + 0.3 * (1.0 - exp(-(ifxL - 0.34) / 0.3))) / ifxL : 1.0;
-    ifxSpec *= 1.0 + ${grain ? 'ifxGrain(vIfxWorld, ifxN)' : '0.0'} * 0.17 * (1.0 - ifxPost);
+    ifxSpec *= 1.0 + ifxGrain(vIfxWorld, ifxN) * 0.17 * (1.0 - ifxPost);
     reflectedLight.directSpecular = vec3(0.0); reflectedLight.indirectSpecular = ifxSpec;
   }`); };
   // The scoop between the fins and the label is a curve drawn in flat facets, and bright metal shows each as a stripe:

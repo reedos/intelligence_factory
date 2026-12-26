@@ -179,11 +179,11 @@ export function lineThrough(built, runs, { drop = () => 0, through, width = .1, 
   mesh.name = 'Power seen through closed hardware'; mesh.frustumCulled = false; mesh.renderOrder = order; mesh.visible = false; mesh.raycast = () => {};
   Object.assign(mesh.userData, { runtimeOverlay: true, flowAuditIgnore: 'the power routes, seen through closed hardware' });
   mesh.onBeforeRender = renderer => { renderer.getSize(uniforms.uSize.value).multiplyScalar(.5); };
-  built.scene.add(mesh);
   const batch = built.flowRibbons?.batches.find(b => b.key === 'flows'), flow = built.flows[0];
+  (batch?.group || built.scene).add(mesh);                     // on and off with the power routes
   let shut = 0, placed = -1;
   const sync = () => {
-    mesh.visible = shut > 0 && !!batch?.group.visible; if (!mesh.visible) return;
+    mesh.visible = shut > 0; if (!mesh.visible) return;
     uniforms.uShow.value = shut; uniforms.uTravel.value = flow.acc * 1.6;
     if (placed === shut) return; placed = shut;
     const put = (name, key) => { const a = geometry.attributes[name]; open.forEach((o, i) => { v.copy(o[key]); a.setXYZ(i, v.x, v.y - drop(v.y, v) * shut, v.z); }); a.needsUpdate = true; };
