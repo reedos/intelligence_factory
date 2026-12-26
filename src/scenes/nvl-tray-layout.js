@@ -351,30 +351,35 @@ export const nvlFrontForBlender = () => Object.fromEntries(Object.entries(NVL_FR
 export const NVL_REAR = { connectorX: NVL_GPU.map(([x]) => x), connectorZ: NVL_ZB + 0.18, qd: { inlet: -1.96, outlet: 1.96, y: 0.22 } };
 NVL_REAR.manifoldX = [NVL_REAR.qd.inlet, NVL_REAR.qd.outlet];
 // The coolant path, tray frame. walls: from each rear quick disconnect along its side wall into the manifold block.
-// sup/ret (per board), at the seated plates' fitting heights: out of the block's supply port, up and forward along the
-// board's outer edge clear of the NIC cable boots, in over the outer NIC's plate, back to the outer GPU, across to the inner
-// GPU (sup); then forward over Grace and the inner NIC, out between the two NICs' cable boots, over the NIC cables where they
-// lie lowest, along the fans and into the block's return port from behind (ret). supFit/retFit: the control points that
-// carry a turned fitting with its two ID bands (one over each plate, one on the rise out of the block); the other points
-// only shape the hose. The route is the Unreal build's seated one (seat_plates.py new_hoses, 11/02/2026), which was
-// checked there against every board part; here cooling-lift.test.ts pins it and tools/blender/check-cooling-seat.py tests
-// the built model's cooling layer, triangle by triangle, against the rest of the tray. The rack's pulled tray runs its
-// coolant beads along the same paths.
+// sup/ret (per board), at the seated plates' fitting heights: out of a fitting on the block, along the board's outer edge
+// clear of the NIC cable boots, over the outer NIC's plate, back to the outer GPU, across to the inner GPU (sup); then
+// forward over Grace and the inner NIC, out between the two NICs' cable boots, over the NIC cables where they lie lowest,
+// along the fans and into the block's other fitting (ret). supFit/retFit: the control points where the hose runs through an
+// upright fitting (nvl-cooling-parts.js: one over each plate, one on each of the block's two ports), with a nut and an ID
+// band on the hose either side of it; the other points only shape the hose. Redrawn 12/25/2026 (close-up review L4.5): the
+// hoses pass over the middle of each plate and square through its fitting, no two fittings stand closer than 16 mm, and
+// both ends stop in a fitting on the block (they used to run bare into its top at a slant, 4 mm beside its ports).
+// The route is the Unreal build's seated one (seat_plates.py new_hoses, 11/02/2026) but for that; cooling-lift.test.ts pins
+// it and tools/patch-tray-cooling.mjs --check tests it against every triangle of the built tray. The rack's pulled tray
+// runs its coolant beads along the same paths.
+export const NVL_PORT_DZ = 0.08;   // the block's supply and return ports, behind and ahead of its middle
 export function nvlHose(bx) {
-  const s = Math.sign(bx), M = NVL_MANIFOLD, mx = s * M.x, gz = NVL_GPU[0][1], nz = NVL_NIC[0][1], cz = NVL_CPU[0][1];
-  const at = kind => +(NVL_FLOOR_Y + 0.28 + NVL_PLATE_SEAT[kind]).toFixed(4);   // the fitting height over a plate of this kind
-  const outer = bx + s * 0.44, inner = bx - s * 0.44, ys = at('nic'), yr = +(at('nic') + 0.06).toFixed(4), port = NVL_FLOOR_Y + M.h;
+  const s = Math.sign(bx), M = NVL_MANIFOLD, mx = s * M.x, side = NVL_GPU.filter(([x]) => Math.sign(x) === s).map(([x]) => x).sort((a, b) => Math.abs(a) - Math.abs(b));
+  const gz = NVL_GPU[0][1], nz = NVL_NIC[0][1], cz = NVL_CPU[0][1], [inner, outer] = side;
+  const at = (kind, up = 0) => +(NVL_FLOOR_Y + 0.28 + NVL_PLATE_SEAT[kind] + up).toFixed(4);   // the hose height over a plate of this kind
+  const ys = at('nic'), yg = at('gpu'), yr = at('nic', 0.06), yt = at('gpu', 0.1), yc = at('cpu', 0.06), r = v => +v.toFixed(4);
   return {
-    sup: [[mx, port, M.z - 0.06], [mx, ys, -0.80], [outer + s * 0.14, ys, nz + 0.13], [outer + s * 0.01, ys, nz + 0.05], [outer, ys, nz],
-      [outer, at('gpu'), gz], [inner, at('gpu'), gz]],
-    ret: [[inner, +(at('gpu') + 0.06).toFixed(4), gz], [bx, +(at('cpu') + 0.06).toFixed(4), cz], [inner, yr, nz], [inner + s * 0.20, yr, -0.95],
-      [inner + s * 0.28, yr, -0.50], [bx + s * 0.06, yr, -0.30], [mx - s * 0.28, yr, -0.30], [mx - s * 0.08, port, M.z + 0.06]],
-    supFit: [1, 3, 4, 5], retFit: [1, 2, 4],
+    sup: [[mx, ys, M.z - NVL_PORT_DZ], [mx, ys, -0.70], [r(mx - s * 0.08), ys, -0.87], [r(outer + s * 0.10), ys, -1.03], [outer, ys, nz], [outer, ys, r(nz - 0.16)],
+      [outer, yg, r(gz + 0.18)], [outer, yg, gz], [r(outer - s * 0.18), yg, gz], [r(inner + s * 0.18), yg, gz], [inner, yg, gz]],
+    ret: [[inner, yt, gz], [inner, yt, r(gz + 0.18)], [bx, yc, r(cz - 0.18)], [bx, yc, cz], [bx, yc, r(cz + 0.14)], [inner, yr, r(nz - 0.14)], [inner, yr, nz], [r(inner + s * 0.21), yr, -0.95],
+      [r(inner + s * 0.30), yr, -0.50], [r(bx + s * 0.08), yr, -0.31], [r(mx - s * 0.28), yr, -0.31], [r(mx - s * 0.13), yr, r(M.z + NVL_PORT_DZ)], [mx, yr, r(M.z + NVL_PORT_DZ)]],
+    supFit: [0, 4, 7, 10], retFit: [0, 3, 6, 12],
   };
 }
 export function nvlWallTube(side) {
-  const x = side < 0 ? NVL_REAR.qd.inlet : NVL_REAR.qd.outlet, M = NVL_MANIFOLD, y = NVL_REAR.qd.y, w = side * 2.02;
-  const pts = [[x, y, NVL_ZB - 0.02], [w, y, NVL_ZB + 0.3], [w, y, M.z - 0.3], [side * (M.x + M.w / 2), y - 0.05, M.z]];
+  const x = side < 0 ? NVL_REAR.qd.inlet : NVL_REAR.qd.outlet, M = NVL_MANIFOLD, y = NVL_REAR.qd.y, w = side * 2.02, e = side * (M.x + 0.06), h = 0.15;
+  // straight through the quick disconnect's sleeve, along the wall, then in and down behind the block and straight into its rear face
+  const pts = [[x, y, NVL_ZB - 0.02], [x, y, NVL_ZB + 0.15], [w, y, NVL_ZB + 0.45], [w, y, -1.32], [side * 1.985, 0.2, -1.02], [side * 1.87, 0.158, -0.79], [e, h, -0.7], [e, h, M.z - M.d / 2 + 0.05]];
   return side < 0 ? pts : pts.slice().reverse();    // inlet: rear to the block; outlet: the block to the rear
 }
 

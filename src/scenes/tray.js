@@ -790,7 +790,8 @@ export function dgxNvlRoute(i) {   // GPU i in the order the server level lists 
 
 // ---------- NVL72 compute tray (GB200, GB300): two superchip boards, liquid-cooled ----------
 // Layout: nvl-tray-layout.js (NVIDIA's DGX GB top and front views, Lenovo LP2357), shared with the board atlas, the rack and Blender.
-import { NVL_TRAY, NVL_ZF, NVL_ZB, NVL_FLOOR_Y, NVL_PLATE_LIFT, NVL_BOARD_X, NVL_BOARD, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_COLD_PLATES, NVL_FANS, NVL_FAN_ROTORS, NVL_MANIFOLD, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_REAR, NVL_MEZZ, DENSILINK, MCIO, NVL_SIDE_CHANNEL, nvlHose, nvlWallTube } from './nvl-tray-layout.js';
+import { NVL_TRAY, NVL_ZF, NVL_ZB, NVL_FLOOR_Y, NVL_PLATE_LIFT, NVL_BOARD_X, NVL_BOARD, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_COLD_PLATES, NVL_FANS, NVL_FAN_ROTORS, NVL_MANIFOLD, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_REAR, NVL_MEZZ, DENSILINK, MCIO, NVL_SIDE_CHANNEL, NVL_PORT_DZ, nvlHose, nvlWallTube } from './nvl-tray-layout.js';
+import { nvlCoolingParts } from './nvl-cooling-parts.js';
 export { NVL_TRAY, NVL_BOARD_X, NVL_BOARD, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_COLD_PLATES, NVL_FANS, NVL_FAN_ROTORS, NVL_MANIFOLD, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_REAR, NVL_MEZZ, DENSILINK, MCIO, nvlHose, nvlWallTube, nvlFrontForBlender } from './nvl-tray-layout.js';
 
 function buildNVL({ quality, model }) {
@@ -941,10 +942,11 @@ function buildNVL({ quality, model }) {
   const M = NVL_MANIFOLD;
   for (const s of [-1, 1]) {
     rbox(S, M.w, M.h, M.d, MAT.nickel, s * M.x, floorY + M.h / 2, M.z, { r: 0.12 });
-    for (const dz of [-0.06, 0.06]) N.cyl(0.035, 0.06, MAT.galv, s * M.x - s * 0.04, floorY + M.h + 0.03, M.z + dz, 20);   // supply and return ports
-    tube(N, nvlWallTube(s), 0.034, wallTube, { seg: 16 });
+    for (const dz of [-NVL_PORT_DZ, NVL_PORT_DZ]) N.cyl(0.035, 0.06, MAT.galv, s * M.x, floorY + M.h + 0.03, M.z + dz, 20);   // supply and return ports: inside the hose fittings while the layer is seated
     S.cylZ(0.07, 0.2, MAT.nickel, s < 0 ? NVL_REAR.qd.inlet : NVL_REAR.qd.outlet, NVL_REAR.qd.y, ZB - 0.1, 24);   // rear quick disconnect
   }
+  const plumbing = nvlCoolingParts(), here = new THREE.Matrix4();   // hoses, fittings, ID bands and wall tubes (nvl-cooling-parts.js)
+  N.addM(plumbing.wall, wallTube, here);
   for (const z of M.crossZ) S.strut([-M.x + M.w / 2, floorY + 0.04, z], [M.x - M.w / 2, floorY + 0.04, z], 0.028, MAT.nickel, 10);
 
   // ---------- the cooling layer: cold plates seated on their chips, their fittings and the two hose loops ----------
@@ -961,38 +963,17 @@ function buildNVL({ quality, model }) {
   const plateWatts = p => p.kind === 'gpu' ? gpuW : p.kind === 'cpu' ? cpuW : nicEach;
   NVL_COLD_PLATES.forEach((p, k) => {
     coldPlateDetail(S, finish, p.x, p.y, p.z, p.w, heavy && p.kind !== 'nic', p.d);
-    CL.cyl(0.035, 0.08, cool.fitting, p.x, p.y + 0.13, p.z, 20);                                   // fitting up to the hose (20 sides: at 10 it read as a decagon in close views)
     const part = `${p.kind}-${k}`;
     // heat out of the package top into the plate's copper face
     for (const [dx, dz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) heatFlows.push(tagHeat(flow([[p.x + dx * p.w, floorY + 0.09, p.z + dz * p.d], [p.x + dx * p.w, p.y - 0.04, p.z + dz * p.d]], 'hot', { count: 3, speed: 0.5, size: 0.028, k: 2.6, trail: false }), part, plateWatts(p)));
   });
+  // Braided hoses through an upright fitting over each plate and on each port of the manifold blocks, with a nut and a
+  // colored ID band on the hose either side of each (nvl-cooling-parts.js; representative: the fittings follow no one product).
+  CL.addM(plumbing.hose, cool.hose, here); CL.addM(plumbing.fitting, cool.fitting, here); CL.addM(plumbing.supply, cool.sup, here); CL.addM(plumbing.return, cool.ret, here);
   const coolingFlows = [];                                 // the beads that ride in the hoses lift with the layer
   for (const bx of NVL_BOARD_X) {
     const boardW = 2 * gpuW + cpuW + 2 * nicEach;
-    const { sup, ret, supFit, retFit } = nvlHose(bx);
-    // braided hose with a turned fitting over each plate and a colored ID band either side of it
-    for (const [pts, band, fit] of [[sup, cool.sup, supFit], [ret, cool.ret, retFit]]) {
-      tube(CL, pts, 0.034, cool.hose, { seg: 16 });
-      const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
-      for (const i of fit) {
-        const t = i / (pts.length - 1), p = curve.getPoint(t), d = curve.getTangent(t).multiplyScalar(0.05);
-        CL.strut(p.clone().sub(d).toArray(), p.clone().add(d).toArray(), 0.048, cool.fitting, 6);
-        for (const s of [-1, 1]) CL.strut(p.clone().addScaledVector(d, s * 2.2).toArray(), p.clone().addScaledVector(d, s * 3.0).toArray(), 0.037, band, 16);
-      }
-    }
-    // Where the two hoses end (12/03/2026, as the Unreal build has them since 11/19): at the inner GPU plate the supply hose
-    // stopped at the fitting and the return hose began one hose diameter above it, joined by nothing; at the manifold block
-    // both ended bare. A capped tee stands on that plate, from its lid to above the return hose, and both hoses enter it; a
-    // ferrule sits round each hose where it meets its manifold port. Representative: the tee follows no one product.
-    {
-      const tee = sup.at(-1), top = ret[0][1] + 0.05, foot = tee[1] - 0.12;
-      CL.cyl(0.064, top - foot, cool.fitting, tee[0], (top + foot) / 2, tee[2], 20);
-      CL.cyl(0.05, 0.022, cool.fitting, tee[0], top + 0.011, tee[2], 20);
-      for (const [pts, end] of [[sup, 0], [ret, 1]]) {
-        const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), p = curve.getPoint(end), d = curve.getTangent(end).multiplyScalar(end ? -0.11 : 0.11);
-        CL.strut(p.toArray(), p.clone().add(d).toArray(), 0.047, cool.fitting, 16);
-      }
-    }
+    const { sup, ret } = nvlHose(bx);
     // power-mode coolant beads stay small and below clipping: the heat layer carries the coolant story
     const beads = [flow(sup, 'cool', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false }), flow(ret, 'warm', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false })];
     const carriers = [tagHeat(flow(sup, 'cool', { count: 20, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), `water-${bx}`, boardW, 'carrier'),
