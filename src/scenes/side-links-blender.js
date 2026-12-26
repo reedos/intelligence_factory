@@ -3,7 +3,7 @@ import { gltfLoader } from './gltf-loader.js';
 import { build as buildCoherent } from './side-coherent.js';
 import { build as buildCopper } from './side-copper.js';
 import { directLink } from './link-art-direction.js';
-import { platedShell } from './link-shell.js';
+import { platedShell, smoothCurves } from './link-shell.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
 import { filmFor } from '../flow-film.js';
 import { finishKit } from './kit-finish.js';
@@ -244,24 +244,36 @@ function build(name, nativeBuilder, options) {
   // through them, but thicken toward their silhouettes like a real sheet of metal seen edge-on. In a grazing side
   // view that keeps each half present as a part instead of a ghost.
   // The housings' metal: one plated nickel for both halves of each (link-shell.js), lit by what stands round it.
+  // The tent of light they mirror hangs over the middle of the housing (each plug has its own), closer along its short
+  // axes, so that every wall and lid shows a run from dark to light from any side.
+  const tent = name === 'coherent' ? { x: -.37, near: [.14, .5, .24] } : { pitch: 4.6, z: -.4, near: [.26, .5, .17] }, SHUT_MIDDLE = .65;
   const shells = [], shell = (pattern, opts) => {
-    const done = new Set();
-    model.traverse(o => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (pattern.test(m.name) && !done.has(m)) { done.add(m); shells.push(platedShell(m, opts)); } });
+    const found = new Map();
+    model.traverse(o => {
+      if (!o.isMesh) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (pattern.test(m.name)) (found.get(m) || found.set(m, []).get(m)).push(o);
+    });
+    for (const [material, meshes] of found) {
+      const bounds = new THREE.Box3();
+      for (const mesh of meshes) { smoothCurves(mesh.geometry); bounds.expandByObject(mesh); }
+      const y = (bounds.min.y + bounds.max.y) / 2;
+      shells.push(Object.assign(platedShell(material, { tent: { ...tent, y }, ...opts }), { middle: y }));
+    }
   };
   if (name === 'coherent') {
-    shell(/^Die-cast lower case$/, { covers: [{ rect: [-.77, 0, 4.57, 1.01], y: 1.25 }, { rect: [-.37, 0, 5.02, 1.13], y: 3.55 }] });
-    shell(/^Satin nickel lifted cover$|^Nose bezel nickel$/, { fins: { top: 4.42, depth: .38, along: 'x', centres: [0], half: 1.1 } });
+    shell(/^Die-cast lower case$/, { posts: true, covers: [{ rect: [-.77, 0, 4.57, 1.01], y: 1.25 }, { rect: [-.37, 0, 5.02, 1.13], y: 3.55 }] });
+    shell(/^Satin nickel lifted cover$|^Nose bezel nickel$/, { fins: { top: 4.42, depth: .38, along: 'x', centres: [0], half: 1.1, run: [-5.5, 1.21] } });
     // the laser's lid and the receptacle's bracket are flat and smooth: they threw a mirror image of the rim light at the camera
-    shell(/^Nano ITLA seam-welded lid$/, { color: [.62, .62, .61], roughness: .36, glint: .12 });
+    shell(/^Nano ITLA seam-welded lid$/, { color: [.62, .62, .61], roughness: .36, glint: .12, env: 1.5 });
     shell(/^Machined edge highlights/, { color: [.66, .655, .64], roughness: .4, glint: .12 });
     shell(/^LC carrier steel$/, { color: [.6, .6, .59], roughness: .5, glint: .12 });
-    shell(/^ITLA case kovar$/, { color: [.44, .43, .41], roughness: .4, glint: .2, detail: { pattern: 'grain', meters: .0012, amount: .02, roughness: .04 } });
+    shell(/^ITLA case kovar$/, { color: [.44, .43, .41], roughness: .4, glint: .2, env: 1.5, detail: { pattern: 'grain', meters: .0012, amount: .02, roughness: .04 } });
     shell(/^Turned stainless steel$|^Coherent screw steel$/, { color: [.6, .6, .59], roughness: .45, glint: .25, detail: { meters: .007 } });
   } else {
     const cards = [-4.6, 0, 4.6];
-    shell(/^Satin die-cast zinc$/, { covers: cards.map(x => ({ rect: [x, .55, 1, 2.05], y: .85 })) });
+    shell(/^Satin die-cast zinc$/, { posts: true, covers: cards.map(x => ({ rect: [x, .55, 1, 2.05], y: .85 })) });
     // the two active plugs' lids are finned; the DAC's is a plain plate
-    shell(/^Satin nickel lifted cover/, { fins: { top: 2.77, depth: .39, along: 'z', centres: [0, 4.6], half: 1.1 },
+    shell(/^Satin nickel lifted cover/, { fins: { top: 2.77, depth: .39, along: 'z', centres: [0, 4.6], half: 1.1, run: [-2.65, 2.7] },
       extra: `float ifxGraze = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
         diffuseColor.a = mix(diffuseColor.a, min(max(0.75, diffuseColor.a), diffuseColor.a * 5.0), ifxGraze * ifxGraze);   // a solid (closed) half stays solid` });
   }
@@ -393,6 +405,7 @@ function build(name, nativeBuilder, options) {
       built.powerGlow?.setNear(glowK.value);
       if (name === 'coherent') { shells[0].setCoverY(0, 1.25 + CLOSE.board * shut); shells[0].setCoverY(1, 3.55 + CLOSE.cover * shut); shells[1].setFinTop(4.42 + CLOSE.cover * shut); }
       else { for (let i = 0; i < 3; i++) shells[0].setCoverY(i, .85 + CLOSE.board * shut); shells[1].setFinTop(2.77 + CLOSE.cover * shut); }
+      for (const s of shells) s.setTentY(THREE.MathUtils.lerp(s.middle, SHUT_MIDDLE, shut));
       rideRoutes(shut); seeThrough?.(shut);
     };
     shutNow = () => 1 - amount;

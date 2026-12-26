@@ -367,16 +367,17 @@ function envScene(kind) {
     s.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
     const sun = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc890').multiplyScalar(18) })); sun.position.set(-42, 8, 20); s.add(sun);
   } else if (kind === 'plated') {     // a light tent for bright plated housings alone (look.shells): the coherent module and the copper plugs, 12/25/2026
-    // A housing's upright walls, seen from above, mirror the floor, and the dark stage's floor turned bright nickel brown.
-    // Here a pale sweep runs up under and behind the part, with dark flags between the lights, so every face shows a
-    // soft gradient and an edge has a light side and a dark one.
-    const geo = new THREE.SphereGeometry(10, 96, 64), col = [], p = geo.attributes.position, at = (v, c, w) => Math.exp(-(((v - c) / w) ** 2));
+    // Bright metal reads as metal only where it mirrors both light and dark. A dark tent with soft-edged strips of light
+    // round it, leaning a little, and two low bands and two high ones: whichever way a face looks, some of its picture is
+    // lit and some is not. link-shell.js hangs the tent close by, so that picture slides along a face instead of standing still.
+    const geo = new THREE.SphereGeometry(10, 128, 80), col = [], p = geo.attributes.position, at = (v, c, w) => Math.exp(-(((v - c) / w) ** 2));
     for (let i = 0; i < p.count; i++) {
       const el = THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(p.getY(i) / 10, -1, 1))), az = Math.atan2(p.getX(i), p.getZ(i));
-      const low = (.95 * at(el, -13, 15) + .1) * (1 + .5 * Math.cos(az * 5 + .7));                     // the sweep in front of and beside it, brightest near the horizon
-      const high = (.62 * at(el, 44, 15) + .6 * at(el, 66, 9) + .45 * at(el, 88, 14) + .1) * (1 + .4 * Math.cos(az * 5 - 1.2));   // the overhead bank
-      const k = el < 0 ? low : THREE.MathUtils.lerp(low, high, THREE.MathUtils.smoothstep(el, 4, 24));
-      col.push(k * .985, k, k * 1.02);
+      const strip = THREE.MathUtils.smoothstep(.5 + .5 * Math.cos(az * 5 + .7 + el * .012), .3, .95);
+      const low = .05 + (.16 + .5 * strip) * at(el, -4, 8) + (.1 + .62 * strip) * at(el, -36, 12);
+      const high = .06 + (.1 + .5 * strip) * at(el, 24, 10) + (.06 + .6 * strip) * at(el, 52, 15) + .42 * at(el, 84, 8);
+      const k = THREE.MathUtils.lerp(low, high, THREE.MathUtils.smoothstep(el, 0, 12));
+      col.push(k * .97, k * .995, k * 1.03);
     }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     s.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
