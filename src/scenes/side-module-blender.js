@@ -516,15 +516,21 @@ float ifxBrush(vec3 w) {
     // the stages: controller to east inductor along x, one each side (the authored converter meshes are merged
     // across both, so the footprint comes from the anchors the power routes use)
     ...[1, -1].map(s => ({ id: `dcdc-${s > 0 ? 'a' : 'b'}`, part: 'dcdc', watts: P.dcdc / 2,
+  // On this board the halo is light on the solder mask round each part, not a haze over it (12/25/2026; the Unreal
+  // build's rule R1, its Docs/handoff/FLOWS-overlay-rules.md): a third of the site's gain, no fill, half the reach, and
+  // it ends at the board's edge (powerDrawClip below).
+  const dim = e => ({ ...e, gain: 0.33, fill: 0, margin: 0.2 * Math.sqrt(e.size[0] * e.size[1]) });
+  const boardBox = new THREE.Box3().setFromObject(object('PART_BOARD__04'));
+  const boardEdge = [boardBox.min.x, boardBox.min.z, boardBox.max.x, boardBox.max.z].map((v, i) => v - EXPLODED['02_BOARD'][i % 2 ? 2 : 0]);
       at: [(ctrlX + eastX) / 2, fingers[1] + 0.004, s * stageZ], size: [eastX - ctrlX + 0.2, 0.42] })),
-  ];
+  ].map(dim);
   setLpo(false);
   scene.userData.blenderModule = { version: metadata.version, units: 'cm', source: 'osfp-module-runtime.glb',
     tier: tier.key, side, lanes: tier.lanes, ports: tier.ports,
     scope: `Representative single-DSP implementation: ${single ? `${tier.lanes} ${tier.lane} lanes per direction on one ${tier.port} DR4 optical port (one engine of the twin-port drawing)` : `eight ${tier.lane} lanes per direction, split across two ${tier.port} optical ports`}. ${shell ? `Shell: ${shell.side === 'nic' ? `flat-top, ${shell.lengthMm} × 22.58 × ${shell.heightMm} mm (NVIDIA's flat-top drawing, the MSA's riding-heat-sink height)` : `finned, ${shell.lengthMm} × 22.58 × ${shell.heightMm} mm, six fins at 2.90 mm pitch (OSFP MSA Fig. 3-20; NVIDIA's twin-port drawings)`}.` : 'Exterior informed by public OSFP photographs.'} Exploded spacing; internals are illustrative.`, shell };
   const built = {
     scene, flows, dataFlows, heatFlows, look,
-    powerDraw, powerDrawRef: P.dsp, powerDrawParent: boardOverlay, powerDrawActive: glowActive,
+    powerDraw, powerDrawRef: P.dsp, powerDrawParent: boardOverlay, powerDrawActive: glowActive, powerDrawClip: boardEdge,
     powerDrawWhen: () => amount === 1 && targetAmount === 1,
     housingBounds: hardwareBounds(model).union(captionBounds),
     camera: { pos: quality.mobile ? [1.6, 13.5, 20.5] : [1.6, 12, 17.5], target: [0.5, 2.1, 0], near: 0.05, far: 300, min: 1.2, max: 40,
