@@ -17,11 +17,14 @@
 // detail, drawn at RING_DETAIL.s. Shared by both: the board, the substrate, the switch chip, the switch chip's power and
 // heat. Everything else, the laser modules included, sits in its design's own groups, shown one at a time.
 import { THREE, MAT, Builder, flow, laneFlow, setup, materials, die, strand, trace, label, outline, FLOW, COL, note, unitCol, asicTex, ringPicTex, RING, glowMat } from './side-kit.js';
-import { SUBS, OUT, TAN, ASIC_HALF, ASIC_SUB, ASIC_DIE, OSA, asicTap, edgeConnOf, engineLayout, elsOf, cpoFiberRoutes, ringPorts, mpoPorts, mpoZ, MPO, CABLE_R, CABLE_BEND, ELS_DECK, CPO_VARIANTS, CPO_RING, CPO_DIE, RING_DETAIL, ELS, ELS_Z, FIBER_EXIT, eicBox, frameToLocal, engineTraceLandings, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
+import { SUBS, osaRect, OUT, TAN, ASIC_HALF, ASIC_SUB, ASIC_DIE, OSA, asicTap, edgeConnOf, engineLayout, elsOf, cpoFiberRoutes, ringPorts, mpoPorts, mpoZ, MPO, CABLE_R, CABLE_BEND, ELS_DECK, CPO_VARIANTS, CPO_RING, CPO_DIE, RING_DETAIL, ELS, ELS_Z, PLS, FIBER_EXIT, eicBox, frameToLocal, engineTraceLandings, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
 import { ringEicTex, cpoIntro, cpoPartCopy } from './cpo-variants.js';
 import { roundCorners, keepCwCorner, alongCable, CW_BEND, CPO_AUDIT as AU } from './side-cpo-routes.js';
 import { buildBailly, BAILLY_DETAIL, MY } from './cpo-bailly.js';
 import { tagHeat, balanceHeat, PART_W } from '../heat.js';
+import { powerGlowLayer } from '../power-glow.js';
+import { VOLT } from '../data.js';
+import { ringLand, LANE_Y, fadeNear } from './cpo-ring-detail.js';
 export { roundCorners, keepCwCorner };
 
 export function build({ quality, state, authoredHardware = false, authoredAsicMaterial = null }) {
@@ -108,17 +111,9 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // (engineEntryRadius), then running straight into the die to its cell. asicEdge (asicTap) is kept only for the
   // SerDes pin below; the data flow now rides engineBusPoint's own per-lane points directly.
   const asicEdge = asicTap;
+  // Since 12/25/2026 they run on a raised land the chip's substrate and the interposers sit on (cpo-ring-detail.js).
   const ringLandings = engineTraceLandings('ring');
-  engines.forEach(e => {
-    const { desired, scale } = engineBusWidth('ring', engines, e);
-    const pitch = ringLandings.length > 1 ? (2 * desired) / (ringLandings.length - 1) : desired;
-    const w = Math.min(0.022, pitch * 0.4);
-    for (const [px, py] of ringLandings) {
-      const [asic, entry, land] = engineBusPoint('ring', e, e.r, px, py, scale, engineEntryRadius('ring', e));
-      trace(R.B, asic, entry, Y.subTop + 0.001, w);
-      trace(R.B, entry, land, Y.subTop + 0.001, w);
-    }
-  });
+  if (!authoredHardware) { const { land, lanes } = ringLand({ copper: MAT.copper, shadows: !!quality.shadows }); R.group.add(land, lanes); }
   // light: each engine's 8 transmit and 8 receive fibers to its own connector at the package edge, and from there
   // one fiber cable to the engine's two MPO ports on the front panel (side-geometry.js ringPorts)
   const edgeConn = engines.map(e => edgeConnOf(e, SUB));
@@ -223,7 +218,10 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     new THREE.Vector3(EQ.x, eqTop + 0.8, EQ.z), new THREE.Vector3(EQ.x, eqTop, EQ.z),
   ]), new THREE.LineDashedMaterial({ color: 0x8a96a8, dashSize: 0.18, gapSize: 0.14, transparent: true, opacity: 0.8 }));
   leader.computeLineDistances(); R.group.add(leader);
-  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), new THREE.MeshBasicMaterial({ color: 0x8a96a8 })); dot.position.set(EQ.x, eqTop, EQ.z); R.group.add(dot);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), new THREE.MeshBasicMaterial({ color: 0x8a96a8, transparent: true })); dot.position.set(EQ.x, eqTop, EQ.z); R.group.add(dot);
+  // The callout belongs to the wider views. As the camera nears the engine it points at, it fades out: in the engine's
+  // own view the brackets crossed the chip and the dot covered its corner (12/25/2026).
+  for (const o of [eqMark, leader, dot]) fadeNear(o, dot.position);
 
   // ---- NVIDIA-style flows ----
   // Electrical data rides the wide bus's own lanes (one real animated stream per drawn lane — all 16, the
@@ -242,7 +240,7 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     const { scale } = engineBusWidth('ring', engines, e);
     const laneUp = ([asic, entry, land]) => {
       const [lx, lz] = land, top = [lx - e.out[0] * 0.1, Y.eng, lz - e.out[1] * 0.1];
-      return [[asic[0], Y.subTop + 0.02, asic[1]], [entry[0], Y.subTop + 0.02, entry[1]], [land[0], Y.subTop + 0.02, land[1]], top];
+      return [[asic[0], LANE_Y + 0.016, asic[1]], [entry[0], LANE_Y + 0.016, entry[1]], [land[0], LANE_Y + 0.016, land[1]], top];
     };
     const lanesOf = set => set.map(([px, py]) => engineBusPoint('ring', e, e.r, px, py, scale, engineEntryRadius('ring', e))).map(laneUp);
     // The route-ribbon overlay (flow-ribbons.js) draws every one of a flow's own path segments at full glow; with
@@ -275,7 +273,10 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     R.addFlow('data', flow([w(PW / 2 + 2.6, FB, rxRowZ(i)), w(gcX, FB, rxRowZ(i)), w(gcX, 0.09, rxRowZ(i)), w(pdX, 0.09, rxRowZ(i))], 'rx', { ...FLOW.light, audit: AU.throughGlass }));
     R.addFlow('data', flow([w(pdX, 0.09, rxRowZ(i)), w(pdX, 0.89, rxRowZ(i)), w(electricalEdge, 0.96, zOut), w(electricalEdge - 1.6, 0.96, zOut)], 'eth', { ...FLOW.elec, audit: AU.throughBond }));
   }
-  engines.forEach(({ x, z }) => R.addFlow('power', flow([[x, -1.0, z], [x, Y.sub, z], [x, Y.eng, z]], 'v33', { ...FLOW.power, audit: AU.upStack })));
+  // The rise ends under the part it feeds, inside the substrate: a pulse is drawn longer than its path (flow-film.js), and
+  // from a path that ended in the die its tip stood out of the clean silicon as a bright bead (12/25/2026).
+  const POWER_TOP = Y.inter;
+  engines.forEach(({ x, z }) => R.addFlow('power', flow([[x, -1.0, z], [x, Y.sub, z], [x, POWER_TOP, z]], 'v33', { ...FLOW.power, audit: AU.upStack })));
   // Heat per part on the site's one log rule (src/heat.js, PART_W.cpo): each engine, then the water carrying it all.
   engines.forEach(({ x, z }, i) => R.addFlow('heat', tagHeat(flow([[x, Y.eng + 0.1, z], [x, Y.plate - 0.2, z]], 'hot', FLOW.heat), `engine-${i}`, PART_W.cpo.engine)));
   R.addFlow('heat', tagHeat(flow([[-1.4, pipeTop, pipeZ], [-1.4, Y.plate, pipeZ], [-1.4, Y.plate, 3], [1.4, Y.plate, 3], [1.4, Y.plate, pipeZ], [1.4, pipeTop, pipeZ]], 'cool', { count: 10, speed: 1.6, size: 0.06, k: 2.2, trail: false }), 'coldplate-water', PART_W.cpo.asic + engines.length * PART_W.cpo.engine, 'carrier'));
@@ -289,10 +290,10 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // One set serves both designs, so it stays inside both dies: the square one's active width (0.2 cm off its edge),
   // and across the NVIDIA-style die's shorter way 0.1 cm off its edge.
   const activeDieSpan = (ASIC_HALF - .2) * 2, activeDieDepth = Math.min(activeDieSpan, (ASIC_DIE.ring[1] - .1) * 2);
-  // The audit's declaration follows the design on screen: the Broadcom-style package is drawn solid (12/12/2026), so
-  // there this rise runs inside the board, the substrate and the build-up layers on purpose (AU.upSolidStack).
+  // The audit's declaration follows the design on screen: both packages are drawn solid, each with its own layers, so
+  // this rise runs inside them on purpose (AU.upStack, AU.upSolidStack).
   const coreAudit = { get through() { return (kind === 'mzm' ? AU.upSolidStack : AU.upStack).through; }, get why() { return (kind === 'mzm' ? AU.upSolidStack : AU.upStack).why; } };
-  for (let i = 0; i < 24; i++) { const x = (rnd() - 0.5) * activeDieSpan, z = (rnd() - 0.5) * activeDieDepth; shared('power', flow([[x, -1.2, z], [x, Y.sub, z], [x, Y.die, z]], 'core', { ...FLOW.power, audit: coreAudit })); }
+  for (let i = 0; i < 24; i++) { const x = (rnd() - 0.5) * activeDieSpan, z = (rnd() - 0.5) * activeDieDepth; shared('power', flow([[x, -1.2, z], [x, Y.sub, z], [x, POWER_TOP, z]], 'core', { ...FLOW.power, audit: coreAudit })); }
   // A few sampled columns read as rising heat; a dense sheet hid the die and the plate behind it.
   for (let i = 0; i < 14; i++) { const x = (rnd() - 0.5) * activeDieSpan, z = (rnd() - 0.5) * activeDieDepth; shared('heat', tagHeat(flow([[x, Y.die + 0.06, z], [x, Y.plate - 0.2, z]], 'hot', FLOW.heat), 'asic', PART_W.cpo.asic)); }
 
@@ -373,9 +374,12 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // lights one, on the interposer or board under it. Both packages keep one reference (the switch chip), and the
   // toggle switches the other package's parts off.
   const pw = PART_W.cpo, onSlab = Y.inter + 0.056, lit = list => new Set(list.map(e => e.els));
+  // The NVIDIA-style package's supply paths run inside it, out of sight, so this glow at the foot of each fed part is what
+  // shows the power there: a faint soft light on the substrate round the chip and on the carrier round each engine, kept
+  // short so it stays off the lanes and the neighbours (12/25/2026).
   const powerDraw = [
-    ...CPO_VARIANTS.map(k => ({ id: k === 'ring' ? 'asic' : 'mzm-asic', part: k === 'ring' ? 'asic' : 'mzm-asic', variants: [k], watts: pw.asic, at: [0, onSlab, 0], size: ASIC_DIE[k].map(h => h * 2) })),
-    ...engines.map((e, i) => ({ id: `engine-${i}`, part: 'engine', variants: ['ring'], watts: pw.engine, volt: 'v33', at: [e.x, Y.eng - 0.035, e.z], size: [DIE_L, DIE_W], yaw: -e.rot })),
+    ...CPO_VARIANTS.map(k => ({ id: k === 'ring' ? 'asic' : 'mzm-asic', part: k === 'ring' ? 'asic' : 'mzm-asic', variants: [k], watts: pw.asic, at: [0, onSlab, 0], size: ASIC_DIE[k].map(h => h * 2), ...(k === 'ring' && { gain: 2.4, margin: .3 }) })),
+    ...engines.map((e, i) => ({ id: `engine-${i}`, part: 'engine', variants: ['ring'], watts: pw.engine, volt: 'v33', at: [e.x, Y.eng - 0.028, e.z], size: [DIE_L, DIE_W], yaw: -e.rot, gain: 3, margin: .16 })),
     ...bailly.tiles.map((t, i) => ({ id: `tile-${i}`, part: 'mzm-engine', variants: ['mzm'], watts: pw.tile, volt: 'v33', at: [t.x, MY - 0.035, t.z], size: [t.L, t.W], yaw: -t.rot })),
     ...els.map(([x, z], i) => ({ id: `ring-els-${i}`, part: 'els', variants: ['ring'], watts: lit(engines).has(i) ? pw.els : 0,
       volt: 'v33', at: [x, ELS.y - ELS.h / 2 - 0.005, z], size: [ELS.len, ELS.w] })),
@@ -383,6 +387,27 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
       volt: 'v33', at: [x, y - bailly.laserH / 2 - 0.005, z], size: [bailly.laserLen, bailly.laserW] })),
   ];
   const glowActive = p => !p.variants || p.variants.includes(kind);
+  // Those halos are a millimetre or two of light, right for the close views and lost from the overview, where the level's
+  // power then showed next to nothing (12/25/2026). From further off each fed part stands in a wider pool of the same light,
+  // which fades as the camera comes in: the switch chip; each engine, and the substrate under each trio's carrier (what
+  // still shows with the lids on); each tile; and the board at the laser modules' inner ends, where their power comes up.
+  // Light on boards and carriers only: whatever stands on them hides it. The
+  // same rule and reference; the chip's is held to half, because its light is near white and lay round it like a plate.
+  const POOL = 1.1, pool = (e, more) => ({ volt: 'v33', gain: POOL, ...e, ...more });
+  const onBoard = Y.board + 0.085, risers = (modules, x0, w, watts) => [...new Set(modules.map(([, z]) => z))].map(z => ({ watts, at: [x0 + .1, onBoard, z], size: [.4, w] }));
+  const pools = powerGlowLayer([
+    ...powerDraw.filter(e => /asic$/.test(e.id)).map(e => pool(e, { volt: undefined, gain: .5, margin: .8 })),
+    ...powerDraw.filter(e => /^engine-/.test(e.id)).map(e => pool(e, { margin: .55 })),
+    ...SUBS.map(osaRect).map(([x0, z0, x1, z1]) => pool({ variants: ['ring'], watts: 3 * pw.engine, at: [(x0 + x1) / 2, Y.subTop + .012, (z0 + z1) / 2], size: [x1 - x0, z1 - z0], margin: 1.1 })),
+    ...powerDraw.filter(e => /^tile-/.test(e.id)).map(e => pool(e, { margin: .6 })),
+    ...risers(ELS_Z.map(z => [0, z]), ELS.x0, ELS.w - .5, 2 * pw.els).map(e => pool(e, { variants: ['ring'], margin: 1.3 })),
+    ...risers(bailly.lasers.map(([, , z]) => [0, z]), PLS.x0, PLS.w - .4, 2 * pw.els).map(e => pool(e, { variants: ['mzm'], margin: 1.1 })),
+  ], { color: VOLT.core.css, refWatts: pw.asic });
+  pools.mesh.name = 'Power pools from further off'; scene.add(pools.mesh);
+  const poolsAt = new THREE.Vector3(0, Y.eng, 0), eye = new THREE.Vector3();
+  pools.mesh.onBeforeRender = (renderer, _scene, camera) => {
+    pools.setNear(THREE.MathUtils.smoothstep(eye.setFromMatrixPosition(camera.matrixWorld).distanceTo(poolsAt), 7, 17));
+  };
   let builtRef = null;
   let kind = 'ring';
   const viewSprites = scene.children.filter(o => o.isSprite && o.userData.cpoVariant);
@@ -391,7 +416,7 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     for (const k of CPO_VARIANTS) views[k].group.visible = views[k].flowGroup.visible = k === kind;
     coolingHardware.visible = kind === 'ring';
     for (const sprite of viewSprites) sprite.visible = sprite.userData.cpoVariant === kind;
-    builtRef?.powerGlow?.setActive(glowActive);
+    builtRef?.powerGlow?.setActive(glowActive); pools.setActive(glowActive);
   }
   setVariant('ring');
   // The ring and Mach-Zehnder packages measure about 1.2 units apart on x (tools/orbit-center.mjs),
@@ -424,7 +449,9 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     get dataHotspots() { return pins[kind].data; },
     get heatHotspots() { return pins[kind].heat; },
     update(t) {
-      eqMark.material.opacity = 0.62 + 0.3 * Math.sin(t * 1.6); bailly.mark.material.opacity = eqMark.material.opacity;
+      if (builtRef.powerGlow) pools.mesh.material.uniforms.uPulse = builtRef.powerGlow.mesh.material.uniforms.uPulse;   // still, with reduced motion
+      pools.update(t, state.mode);
+      eqMark.userData.full = bailly.mark.userData.full = 0.62 + 0.3 * Math.sin(t * 1.6);
       if (asicTop) asicTop.emissiveIntensity = state.mode === 'heat' ? 0.5 + 0.08 * Math.sin(t * 2) : 0;
     },
   };

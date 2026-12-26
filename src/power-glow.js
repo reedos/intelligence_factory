@@ -8,14 +8,17 @@
 // power-glow.test.ts and scenes/power-glow.test.ts check it.
 //
 // A level declares its parts as `powerDraw` on what build() returns:
-//   { id, part?, watts, at: [x, y, z], size: [a, b], normal?: [x, y, z], yaw?, margin?, fill?, volt?, variants? }
+//   { id, part?, watts, at: [x, y, z], size: [a, b], normal?: [x, y, z], yaw?, margin?, fill?, gain?, volt?, variants? }
 // `at` is the centre of the footprint on the surface the part sits on (or the face the halo lies behind), `size` the
 // footprint along the plane's two axes (x and z for an upward normal), `normal` which way the surface faces (default
 // up), `yaw` a turn of the footprint about that normal, `margin` how far the halo reaches past the footprint at full weight, `volt` a VOLT key when the part is fed
 // at a different voltage from the level's own color, `fill` how much the inside glows (default 0.22: a halo under a
-// part is hidden there anyway; a halo laid over a face sets it low so only the rim reads). One InstancedMesh draws a whole level: one draw call.
+// part is hidden there anyway; a halo laid over a face sets it low so only the rim reads), `gain` a factor on that part's
+// brightness (default 1). One InstancedMesh draws a whole level: one draw call.
 // A level in an enclosure can add `powerDrawBounds` ({ min, max } in the glow's own frame): no halo is drawn past it, and
 // one that would cross it fades out over the last GLOW_EDGE before it. Without it nothing changes.
+// A level whose parts sit on a board can also give `powerDrawClip: [x0, z0, x1, z1]`, the board's outline in the frame
+// the halos lie in: a halo then ends at the board's edge, as light on a surface does (12/25/2026).
 import * as THREE from 'three';
 import { powerWeight } from './heat.js';
 import { VOLT } from './data.js';
@@ -48,6 +51,9 @@ varying vec2 vP; varying vec4 vRect; varying vec3 vColor; varying float vPhase; 
 #ifdef GLOW_BOUNDS
 varying vec3 vAt;
 #endif
+#ifdef GLOW_CLIP
+varying vec2 vOn;
+#endif
 void main() {
   vec2 ext = aRect.xy + aRect.z;
   vec3 local = vec3(position.x * ext.x, 0.0, position.z * ext.y);
@@ -55,6 +61,9 @@ void main() {
   #ifdef GLOW_BOUNDS
   vAt = (instanceMatrix * vec4(local, 1.0)).xyz;
   #endif
+#ifdef GLOW_CLIP
+  vOn = (instanceMatrix * vec4(local, 1.0)).xz;
+#endif
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(local, 1.0);
 }`;
 const FRAG = `
@@ -62,6 +71,9 @@ uniform float uTime, uPulse, uBoost, uNear;
 varying vec2 vP; varying vec4 vRect; varying vec3 vColor; varying float vPhase; varying float vFill;
 #ifdef GLOW_BOUNDS
 uniform vec3 uMin, uMax; uniform float uEdge; varying vec3 vAt;
+#endif
+#ifdef GLOW_CLIP
+uniform vec4 uClip; varying vec2 vOn;
 #endif
 float sdBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 void main() {
@@ -78,14 +90,17 @@ void main() {
   vec3 in_ = min(vAt - uMin, uMax - vAt);
   k *= smoothstep(0.0, uEdge, min(in_.x, min(in_.y, in_.z)));
   #endif
+#ifdef GLOW_CLIP
+  if (any(lessThan(vOn, uClip.xy)) || any(greaterThan(vOn, uClip.zw))) discard;
+#endif
   if (k < 0.002) discard;
   gl_FragColor = vec4(vColor * k, 1.0);
 }`;
 
 const UP = new THREE.Vector3(0, 1, 0);
 // The layer for one view. entries: the level's powerDraw. Returns null when nothing in the view draws power.
-/** @param {any[]} entries @param {{ color?: string, reduced?: boolean, refWatts?: number, when?: () => boolean, bounds?: { min: number[], max: number[], edge?: number } }} [opts] */
-export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, refWatts, when, bounds } = {}) {
+/** @param {any[]} entries @param {{ color?: string, reduced?: boolean, refWatts?: number, when?: () => boolean, bounds?: { min: number[], max: number[], edge?: number }, clip?: number[] }} [opts] */
+export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, refWatts, when, bounds, clip } = {}) {
   const ref = refWatts ?? Math.max(0, ...(entries || []).map(e => e.watts || 0));
   const parts = (entries || []).map(e => ({ ...e, glow: glowFor(e.watts, ref) })).filter(e => e.glow)
     .sort((a, b) => b.glow.weight - a.glow.weight);           // brightest first: a saver tier draws a prefix
@@ -98,15 +113,16 @@ export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, re
     uniforms: { uTime: { value: 0 }, uPulse: { value: reduced ? 0 : POWER_GLOW.pulse }, uBoost: { value: 1 }, uNear: { value: 1 } },
   });
   if (bounds) {
-    mat.defines = { GLOW_BOUNDS: 1 };
+    mat.defines = { ...mat.defines, GLOW_BOUNDS: 1 };
     Object.assign(mat.uniforms, { uMin: { value: new THREE.Vector3(...bounds.min) }, uMax: { value: new THREE.Vector3(...bounds.max) }, uEdge: { value: bounds.edge ?? GLOW_EDGE } });
   }
+  if (clip) { mat.defines = { ...mat.defines, GLOW_CLIP: 1 }; mat.uniforms.uClip = { value: new THREE.Vector4(clip[0], clip[1], clip[2], clip[3]) }; }
   const mesh = new THREE.InstancedMesh(geo, mat, n);
   mesh.name = 'Power draw glow'; mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.visible = false;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qy = new THREE.Quaternion(), c = new THREE.Color(), one = new THREE.Vector3(1, 1, 1);
   parts.forEach((e, i) => {
     const [a, b] = e.size, m0 = e.margin ?? 0.4 * Math.sqrt(a * b);
-    e.glow.margin = m0 * e.glow.reach;
+    e.glow.margin = m0 * e.glow.reach; e.glow.gain *= e.gain ?? 1;
     // turn the footprint about its normal first (yaw), then lay the plane on its surface
     q.setFromUnitVectors(UP, new THREE.Vector3(...(e.normal || [0, 1, 0])).normalize()).multiply(qy.setFromAxisAngle(UP, e.yaw || 0));
     mesh.setMatrixAt(i, m4.compose(new THREE.Vector3(...e.at), q, one));
@@ -152,7 +168,7 @@ export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, re
 /** @param {any} built @param {{ color?: string, reduced?: boolean, mode?: string }} [opts] */
 export function attachPowerGlow(built, { color, reduced = false, mode = 'power' } = {}) {
   if (built.powerGlow || !built.powerDraw?.length) return built.powerGlow || null;
-  const layer = powerGlowLayer(built.powerDraw, { color, reduced, refWatts: built.powerDrawRef, when: built.powerDrawWhen, bounds: built.powerDrawBounds });
+  const layer = powerGlowLayer(built.powerDraw, { color, reduced, refWatts: built.powerDrawRef, when: built.powerDrawWhen, bounds: built.powerDrawBounds, clip: built.powerDrawClip });
   if (!layer) return null;
   (built.powerDrawParent || built.scene).add(layer.mesh);   // a parent that moves (an exploding board) carries its glow
   built.powerGlow = layer;

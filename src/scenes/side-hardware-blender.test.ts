@@ -192,8 +192,9 @@ function meshes(root:THREE.Object3D){const m:THREE.Mesh[]=[];root.traverse(o=>{i
 
 describe('Blender mechanical layers preserve native technical diagrams',()=>{
   // Hardware audit, 10/30/2026: the NVIDIA-style package draws the switch chip's own substrate and a socket interposer
-  // under each subassembly (NVIDIA, Hot Chips 2025 slide 14), not one shared silicon interposer; those slabs x-ray.
-  it('CPO exposes buried electrical routes only through a qualified substrate and socket-interposer x-ray',()=>{
+  // under each subassembly (NVIDIA, Hot Chips 2025 slide 14), not one shared silicon interposer. Since 12/25/2026 those
+  // slabs are solid in every layer and sit on a raised land that carries the lanes (cpo-ring-detail.js).
+  it('CPO chip substrate and socket interposers are solid, rest on the land, and the lanes run on its surface under them',()=>{
     const opts=options(),b=wrappers[0].build(opts);
     const slabs=['CPO_RING_PACKAGE__Socket_interposer','CPO_RING_PACKAGE__Switch_ASIC_substrate'].map(n=>b.scene.getObjectByName(n) as THREE.Mesh);
     for(const slab of slabs)expect(slab).toBeDefined();
@@ -204,17 +205,23 @@ describe('Blender mechanical layers preserve native technical diagrams',()=>{
     const hits=ray.intersectObjects(slabs);
     expect(hits.length).toBeGreaterThan(0);
     expect(hits[0].point.y).toBeGreaterThan(p.y);
+    const land=b.scene.getObjectByName('CPO_RING_PACKAGE__Package_land') as THREE.Mesh,ground=new THREE.Box3().setFromObject(land);
+    expect(ground.min.y).toBeGreaterThan(1);expect(ground.min.y).toBeLessThanOrEqual(1.04);expect(p.y).toBeGreaterThan(ground.max.y);expect(p.y-ground.max.y).toBeLessThan(.03);
     for(const slab of slabs){
+      const box=new THREE.Box3().setFromObject(slab);expect(Math.abs(box.min.y-ground.max.y)).toBeLessThan(.005);
+      expect(box.min.x).toBeGreaterThan(ground.min.x);expect(box.max.x).toBeLessThan(ground.max.x);expect(box.min.z).toBeGreaterThan(ground.min.z);expect(box.max.z).toBeLessThan(ground.max.z);
       const m=slab.material as THREE.MeshStandardMaterial;
       for(const mode of ['data','power','heat','data']) {
         opts.state.mode=mode;b.update(1,1/60);
-        expect(m.transparent).toBe(mode!=='heat');expect(m.depthWrite).toBe(mode==='heat');
-        expect(m.opacity).toBe(mode==='heat'?1:.1);expect(m.depthTest).toBe(true);
+        expect(m.transparent).toBe(false);expect(m.depthWrite).toBe(true);expect(m.opacity).toBe(1);expect(m.depthTest).toBe(true);
       }
     }
+    // one trace a lane, two triangles each
+    const lanes=b.scene.getObjectByName('CPO_CONDUCTORS__Electrical_copper') as THREE.Mesh;
+    expect(lanes.geometry.index!.count/6).toBe(18*16);
     const pic=meshes(b.scene).find(o=>!slabs.includes(o) && !Array.isArray(o.material) && o.material.name==='Photonic die passivation');
     expect(pic).toBeDefined();expect((pic!.material as THREE.Material).opacity).toBe(1);
-    expect(b.inspection.scope).toContain('they are not transparent');
+    expect(b.inspection.scope).toContain('sit on a raised land');expect(b.inspection.scope).not.toContain('socket interposers in x-ray');
   });
   for (const [i,name] of ['cpo','coherent','copper'].entries()) {
     it(`${name}: keeps every source/destination, lane path, and clickable hotspot`,()=>{
@@ -640,20 +647,20 @@ describe('CPO complete motion coverage and isolated power inspection',()=>{
   }
   expect(ends.size).toBe(36);                                                             // no two engines share a port
  });
- it('reveals only selected package stack layers for power and restores them in other modes',()=>{
+ it('keeps every package stack layer solid in every mode',()=>{
   const opts=options(),b=wrappers[0].build(opts);
   const layers=['CPO_BOARD__Midnight_laminate','CPO_PACKAGE__Package_ceramic','CPO_DIES__Switch_ASIC_silicon'].map(name=>b.scene.getObjectByName(name));
   for(const mode of ['power','data','power','heat']) {
    opts.state.mode=mode;b.update(1,1/60);
    for(const layer of layers) {
-    expect(layer).toBeDefined();expect(layer.material.transparent).toBe(mode==='power');
-    expect(layer.material.opacity).toBe(mode==='power'?(layer.name.includes('ASIC')?.58:.16):1);
-    expect(layer.material.depthWrite).toBe(mode!=='power');expect(layer.material.depthTest).toBe(true);
+    expect(layer).toBeDefined();expect(layer.material.transparent).toBe(false);
+    expect(layer.material.opacity).toBe(1);
+    expect(layer.material.depthWrite).toBe(true);expect(layer.material.depthTest).toBe(true);
    }
    const pics=meshes(b.scene).filter(m=>m.name.includes('Photonic_die_passivation')&&!m.name.includes('CPO_PACKAGE'));
    expect(pics.length).toBeGreaterThan(0);
    for(const pic of pics)expect((pic.material as THREE.MeshStandardMaterial).opacity).toBe(1);
   }
-  expect(b.inspection.scope).toContain('supply paths from below');
+  expect(b.inspection.scope).toContain('come up from under the board inside the solid package, out of sight');
  });
 });

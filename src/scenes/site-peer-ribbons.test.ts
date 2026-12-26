@@ -39,7 +39,7 @@ it('actual module ribbons share exported board transforms and DSP/LPO/assembly v
  expect(b.heatFlows.every((f:any)=>typeof f.warp==='function')).toBe(true);
  b.presentation.setExplode(1,{immediate:true});b.update(3,.016);exactWorldRoutes(b);
 });
-it('CPO activates all 18 actual engine CW paths and limits new stack x-ray to Power',()=>{
+it('CPO activates all 18 actual engine CW paths and keeps its package solid in every layer',()=>{
  const state={mode:'data'},b=cpoBuilder.build({quality:{mobile:false,shadows:false},state});
  const cw=b.dataFlows.filter((f:any)=>f.cls==='cw'),engines=engineLayout();expect(cw).toHaveLength(32); // NVIDIA-style: 18 engine paths and three detail samples; Broadcom-style: 8 tile paths and three
  expect(cw.filter((f:any)=>f.group.parent?.visible!==false)).toHaveLength(21); // one package on screen, the NVIDIA-style one by default
@@ -49,30 +49,27 @@ it('CPO activates all 18 actual engine CW paths and limits new stack x-ray to Po
  for(const mode of ['data','power','heat','data']){
   state.mode=mode;b.update(2,.016);exactWorldRoutes(b);
   for(const name of ['CPO_BOARD__Midnight_laminate','CPO_PACKAGE__Package_ceramic','CPO_DIES__Switch_ASIC_silicon']){
-   const m=b.scene.getObjectByName(name).material;expect(m.transparent).toBe(mode==='power');expect(m.opacity).toBe(mode==='power'?(name.includes('ASIC')?.58:.16):1);expect(m.depthWrite).toBe(mode!=='power');
+   const m=b.scene.getObjectByName(name).material;expect(m.transparent).toBe(false);expect(m.opacity).toBe(1);expect(m.depthWrite).toBe(true);
   }
  }
- expect(b.inspection.scope).toContain('marks show direction, not lane counts');expect(b.inspection.scope).toContain('ASIC partially translucent');
+ expect(b.inspection.scope).toContain('marks show direction, not lane counts');expect(b.inspection.scope).toContain('soft glow at the foot');
 });
 // 12/12/2026 (Reed: "The MZM CPO also looks really bad ... everything seems like its floating in air"): the
 // Broadcom-style package went see-through like the ring one (build-up layers 10 % in Data and Power, board and
-// substrate 16 % in Power), so its tiles and die stood on nothing. It stays solid in every layer now, and in Power
-// the supply paths that rise from under the board are drawn again, dimmed, where the package hides them.
-it('the Mach-Zehnder package stays solid in every layer; Power shows its supply paths through it',()=>{
+// substrate 16 % in Power), so its tiles and die stood on nothing. It stays solid in every layer now. Until
+// 12/25/2026 its supply paths, which rise from under the board, were drawn again, dimmed, over what hides them; they
+// read as scratches on the clean dies and lids, and now stay inside the package.
+it('the Mach-Zehnder package stays solid in every layer; its supply paths stay inside it',()=>{
  const state={mode:'data'},b=cpoBuilder.build({quality:{mobile:false,shadows:false},state});b.variant.set('mzm');
- const twins:any[]=[];b.scene.traverse((o:any)=>{if(/seen through closed hardware/.test(o.name))twins.push(o);});expect(twins.length).toBeGreaterThan(0);
+ const twins:any[]=[];b.scene.traverse((o:any)=>{if(/seen through closed hardware/.test(o.name))twins.push(o);});expect(twins).toHaveLength(0);
  const solid=['CPO_BOARD__Midnight_laminate','CPO_PACKAGE__Package_ceramic','CPO_MZM_DIES__Switch_ASIC_silicon','CPO_MZM_PACKAGE__Organic_build-up_layers'];
  for(const mode of ['data','power','heat','data']){
   state.mode=mode;b.update(2,.016);exactWorldRoutes(b);
   for(const name of solid){const m=b.scene.getObjectByName(name).material;expect(m.transparent,`${name} in ${mode}`).toBe(false);expect(m.opacity).toBe(1);expect(m.depthWrite).toBe(true);}
-  expect(twins.some(t=>t.visible),mode).toBe(mode==='power');
-  for(const t of twins)if(t.visible){expect(t.material.depthFunc).toBe(THREE.GreaterDepth);expect(t.material.opacity).toBeGreaterThan(0);}
  }
  expect(b.scene.getObjectByName('CPO_MZM_PACKAGE__Organic_build-up_layers').material.map?.name).toBe('MZM build-up layers');
  expect(b.inspection.scope).toContain('The package is drawn solid');expect(b.inspection.scope).not.toContain('x-ray to expose');
- // the ring package keeps its inspection x-ray, and nothing shows through it twice
- b.variant.set('ring');state.mode='power';b.update(3,.016);
- expect(twins.some(t=>t.visible)).toBe(false);expect(b.scene.getObjectByName('CPO_BOARD__Midnight_laminate').material.opacity).toBe(.16);
- b.variant.set('mzm');b.update(4,.016);
- expect(twins.some(t=>t.visible)).toBe(true);expect(b.scene.getObjectByName('CPO_BOARD__Midnight_laminate').material.opacity).toBe(1);
+ // the NVIDIA-style package the same since 12/25/2026; every supply path ends under the part it feeds, inside the package
+ b.variant.set('ring');state.mode='power';b.update(3,.016);expect(b.scene.getObjectByName('CPO_BOARD__Midnight_laminate').material.opacity).toBe(1);
+ for(const f of b.flows)if(f.path.getPoint(0).y<-.5)expect(f.path.getPoint(1).y).toBeLessThan(1.5);
 });

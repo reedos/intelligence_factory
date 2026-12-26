@@ -17,6 +17,7 @@ import { THREE, MAT, flow, laneFlow, die, strand, trace, label, FLOW, COL, note,
 import { CPO_MZM, CPO_EIC, CPO_DIE, BAILLY, BAILLY_STACK, PLS, PLS_Z, LC, lcPorts, CABLE_R, CABLE_BEND, BAILLY_BUILDUP, baillyLayout, baillyFiberRoutes, baillyAsicTap, eicBox, frameToLocal, cpoBlocks, engineTraceLandings, landingWorld, tileEntry, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
 import { eicMzmTex, mzmCpoPicTex } from './cpo-variants.js';
 import { roundCorners, alongCable, CPO_AUDIT as AU } from './side-cpo-routes.js';
+import { fadeNear } from './cpo-ring-detail.js';
 import { tagHeat, PART_W } from '../heat.js';
 
 export const BAILLY_DETAIL = BAILLY.detail;
@@ -139,6 +140,7 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
     new THREE.Vector3(EQ.x, y1 + 0.8, EQ.z), new THREE.Vector3(EQ.x, y1, EQ.z),
   ]), new THREE.LineDashedMaterial({ color: 0x8a96a8, dashSize: 0.18, gapSize: 0.14, transparent: true, opacity: 0.8 }));
   leader.computeLineDistances(); group.add(leader);
+  for (const o of [mark, leader]) fadeNear(o, new THREE.Vector3(EQ.x, MY, EQ.z), 7, 9.5);   // as the NVIDIA-style package's (side-cpo.js)
 
   // ---- flows ----
   // Electrical data rides the wide bus's own lanes (one real animated stream per drawn lane, matching the 16
@@ -174,7 +176,7 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
     addFlow('data', flow([...alongCable(cable, -.035, lift), ...fan[5].slice(1)], 'tx', { ...FLOW.light, audit: AU.throughConnector }));
     addFlow('data', flow([...alongCable(cable, .035, lift), ...fan[10].slice(1)].reverse(), 'rx', { ...FLOW.light, audit: AU.throughConnector }));
     addFlow('data', flow(cableCurve(routes[i].cw[0]), 'cw', { ...FLOW.cw, audit: AU.throughConnector }));
-    addFlow('power', flow([[t.x, -1.0, t.z], [t.x, Y.sub, t.z], [t.x, MY, t.z]], 'v33', { ...FLOW.power, audit: AU.upIntoTile }));
+    addFlow('power', flow([[t.x, -1.0, t.z], [t.x, Y.sub, t.z], [t.x, Y.inter, t.z]], 'v33', { ...FLOW.power, audit: AU.upIntoTile }));
     const ec = eicBox('mzm').cx, [ex, ez] = [t.x + t.out[0] * ec, t.z + t.out[1] * ec];   // over the electronic die
     addFlow('heat', tagHeat(flow([[ex, MY + 0.13, ez], [ex, Y.plate - 0.2, ez]], 'hot', FLOW.heat), `tile-${i}`, PART_W.cpo.tile));
   });

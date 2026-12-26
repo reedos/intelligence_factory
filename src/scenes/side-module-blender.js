@@ -3,10 +3,10 @@
 // routes describe visible conductors; chip-internal paths are omitted; contact breakout uses representative PCB layers.
 import { gltfLoader } from './gltf-loader.js';
 import { THREE, flow, laneFlow, setup, label, FLOW, COL } from './side-kit.js';
-import { applyArtDirection } from './module-art-direction.js';
+import { applyArtDirection, dressModuleParts } from './module-art-direction.js';
 import { MODULE_VARIANTS, LRO_COLOR, inVariant, splitByZ, lroDieTop, lroIntro, lroPartCopy, dspMarkingTop } from './module-lro.js';
 import { moduleLabel, moduleTier, moduleName, normSide } from './lid-labels.js';
-import { keepEngine, useKit } from './module-engine.js';
+import { keepEngine, meshPieces, useKit } from './module-engine.js';
 import { useShell } from './module-shell.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
 import { filmFor } from '../flow-film.js';
@@ -14,7 +14,8 @@ import { finishKit } from './kit-finish.js';
 import { tagHeat, balanceHeat, heatIntensity, PART_W } from '../heat.js';
 import { hardwareBounds, componentView } from '../app/housing-frame.js';
 import { footprint } from '../power-glow.js';
-import { dropCurve, rideFlows, xrayFlows } from './closed-flows.js';
+import { dropCurve, rideFlows, xrayFlows, lineThrough } from './closed-flows.js';
+import { VOLT } from '../data.js';
 
 let cached, pending;
 const CM = 100;
@@ -33,7 +34,7 @@ const PIN_OFFSET = {
 const key = name => name.replace(/[\s_]+/g, ' ').trim().toLowerCase();
 const cm = point => point.map(value => value * CM);
 
-export function preload(url = `${import.meta.env?.BASE_URL || '/'}models/osfp-module-runtime.glb?v=pairs1218b`) {
+export function preload(url = `${import.meta.env?.BASE_URL || '/'}models/osfp-module-runtime.glb?v=pairs1225`) {
   if (cached) return Promise.resolve(cached);
   if (!pending) pending = gltfLoader().loadAsync(url).then(gltf => {
     cached = gltf;
@@ -120,6 +121,7 @@ export function build({ quality, state, model: scenario, side: sideOption }) {
   });
   const matched = typeof location !== 'undefined' && new URLSearchParams(location.search).get('finish') === 'matched';
   const { setLabelLpo, labelText, ...art } = matched ? {} : applyArtDirection({ scene, model, quality, accel, side });
+  if (!matched) dressModuleParts(model);
   const look = matched ? undefined : { ...art, grain: 0.008, vignette: 0.22 };
   let amount = 1, targetAmount = 1, startAmount = 1, assemblyTime = 0;
   const assemblyObjects = Object.entries(EXPLODED).map(([name, offset]) => [object(name), offset]);
@@ -314,27 +316,96 @@ export function build({ quality, state, model: scenario, side: sideOption }) {
   const shellMaterials = new Map(), grain = !quality.mobile;
   // Round 5 (desktop): brushed-aluminium grain on the shell, in world space (no UVs needed): fine streaks along the
   // module's length that break up roughness and, faintly, color, faded out before they can alias - like the PCB weave.
-  const brushed = (shader, vertexHook) => {
-    if (!grain) return;
-    if (!shader.vertexShader.includes('vIfxWorld')) shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vIfxWorld;')
-      .replace(vertexHook, `${vertexHook}\nvIfxWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
-    if (!shader.fragmentShader.includes('varying vec3 vIfxWorld')) shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vIfxWorld;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-float ifxHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float ifxBrush(vec3 w) {
-  vec2 p = vec2(w.x / 1.6, (w.y + w.z) / 0.06);
+  // Two octaves, 0.12 and 0.04 mm across (12/25/2026; one of 0.6 mm until then, which close up read as wood grain).
+  // Each fades as its streaks grow wider than a few pixels, so the metal is smooth, not smeared, in the part views.
+  const worldPosition = shader => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vIfxWorld;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvIfxWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vIfxWorld;');
+  };
+  const brushed = shader => {
+    if (grain) shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+float ifxStreak(vec3 w, float len, float wide, float lo, float hi) {
+  vec2 p = vec2(w.x / len, (w.y + w.z) / wide);
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   float n = mix(mix(ifxHash(i), ifxHash(i + vec2(1.0, 0.0)), f.x), mix(ifxHash(i + vec2(0.0, 1.0)), ifxHash(i + vec2(1.0, 1.0)), f.x), f.y);
-  float fade = 1.0 - smoothstep(0.45, 0.9, fwidth(p.y));
+  float px = fwidth(p.y), fade = (1.0 - smoothstep(0.45, 0.9, px)) * smoothstep(lo, hi, px);
   return (n - 0.5) * fade;
-}`)
-      .replace('#include <map_fragment>', '#include <map_fragment>\nfloat ifxB = ifxBrush(vIfxWorld);\ndiffuseColor.rgb *= 1.0 + ifxB * 0.05;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + ifxB * 0.15, 0.05, 1.0);');
+}
+float ifxBrush(vec3 w) { return 0.6 * ifxStreak(w, 0.7, 0.012, 0.1, 0.4) + ifxStreak(w + 3.7, 0.35, 0.004, 0.1, 0.4); }
+float ifxFar(vec3 w) { return ifxStreak(w + 1.3, 2.2, 0.034, 0.12, 0.3) + 0.55 * ifxStreak(w + 7.1, 4.0, 0.085, 0.055, 0.14); }`)
+      .replace('#include <map_fragment>', '#include <map_fragment>\nfloat ifxB = ifxBrush(vIfxWorld);\ndiffuseColor.rgb *= 1.0 + ifxB * 0.035;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + ifxB * 0.1, 0.05, 1.0);');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', () => `#include <common>
+float ifxHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// The brushing at the scale the eye has it: three octaves of streaks along the length (two on a phone), a few pixels wide from any
+// distance, one fading in as another fades out. It runs along the walls, and down the slope of a face that leans.
+float ifxLine(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(ifxHash(i), ifxHash(i + vec2(1.0, 0.0)), f.x), mix(ifxHash(i + vec2(0.0, 1.0)), ifxHash(i + vec2(1.0, 1.0)), f.x), f.y) - 0.5; }
+float ifxGrain(vec3 w, vec3 n) {
+  vec3 px = fwidth(w); bool wall = abs(n.z) > 0.7;
+  vec2 p = wall ? vec2(w.x, w.y) : vec2(w.x + w.y, w.z);
+  float o = log2(max(wall ? px.y : px.z, 2e-4) * 1.6), k = exp2(floor(o)), f = fract(o);
+  return ${grain ? 'ifxLine(p / vec2(90.0, 1.0) / (2.0 * k) + 3.7) + ' : ''}(1.0 - f) * ifxLine(p / vec2(70.0, 1.0) / k) + f * ifxLine(p / vec2(110.0, 1.0) / (4.0 * k) + 9.1);
+}`);
+  };
+  // Both halves are one casting finish: a neutral satin nickel, set here for the two of them. The metal library
+  // (metal-library.js) passes over the cover, whose material carries the heat cue, so it gave the base alone its warm
+  // nickel, and the tray read as a brown part under a gray one (12/25/2026). The plain name keeps it off both.
+  const plate = m => { if (matched) return m; m.name = 'Module shell, brushed plating'; m.color.setRGB(.60, .60, .59); m.metalness = 1; m.roughness = .46; m.envMapIntensity = 1; return m; };
+  // From the opening view a side wall is one flat face mirroring one patch of the studio's floor: an even tone, like
+  // paint. Brushed metal spreads what it mirrors across the brushing, so upright light and dark bands stand in it and
+  // slide along it as the camera moves. The bands are the studio's softbox and the dark beside it, taken from the
+  // mirrored ray, with the brushing's own streaks breaking their edges; no finer than a few pixels, so nothing crawls.
+  // Then the finish itself. The studio's lamps and walls are warm on one side and cool on the other: mirrored whole they
+  // turned the closed cover taupe from its contact end, so nickel keeps the light it mirrors and little of its tint. A
+  // broad face that meets the softbox rolls off below white instead of stopping dead at a cap, and the grain is laid
+  // over the result, so no light, however bright, can wash it out (12/25/2026).
+  const nickel = (shader, share = null) => { if (!matched) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  {
+    vec3 ifxN = inverseTransformDirection(normal, viewMatrix);
+    float ifxBend = length(fwidth(ifxN)) / max(1e-6, length(fwidth(vIfxWorld)));   // one over the radius, in cm: the tray's posts are too small for bands
+    float ifxPost = smoothstep(4.0, 7.0, ifxBend) * (1.0 - smoothstep(18.0, 30.0, ifxBend));${share === null ? '' : `
+    vec3 ifxR = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix);
+    float ifxWall = max(smoothstep(0.6, 0.9, abs(ifxN.z)), smoothstep(0.9, 0.98, abs(ifxN.x))) * (1.0 - ifxPost), ifxS = ${grain ? 'ifxFar(vIfxWorld)' : '0.0'};
+    float ifxU = (abs(ifxN.z) > abs(ifxN.x) ? ifxR.x * 5.2 + vIfxWorld.x * 0.12 : ifxR.z * 5.2) + ifxS * 0.3;
+    float ifxBand = 0.5 + 0.32 * sin(1.7 * ifxU + 1.0) + 0.18 * sin(2.9 * ifxU + 2.4); ifxBand *= ifxBand;
+    reflectedLight.indirectSpecular *= 1.0 + ifxS * mix(0.1, 0.25, ifxWall); reflectedLight.directSpecular *= 1.0 + ifxS * 0.2;
+    reflectedLight.indirectSpecular += ifxWall * (0.07 + 0.42 * ifxBand) * (1.0 + ifxS * 0.35) * vec3(0.96, 0.99, 1.05) * ${share} * diffuseColor.rgb;`}
+    vec3 ifxSpec = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
+    float ifxL = dot(ifxSpec, vec3(0.2126, 0.7152, 0.0722));
+    ifxSpec *= mix(1.0, 0.26 / max(ifxL, 0.02), 0.65 * ifxPost); ifxL = dot(ifxSpec, vec3(0.2126, 0.7152, 0.0722));
+    ifxSpec = mix(ifxL * vec3(0.985, 1.0, 1.025), ifxSpec, 0.12);
+    ifxSpec *= ifxL > 0.34 ? (0.34 + 0.3 * (1.0 - exp(-(ifxL - 0.34) / 0.3))) / ifxL : 1.0;
+    ifxSpec *= 1.0 + ifxGrain(vIfxWorld, ifxN) * 0.17 * (1.0 - ifxPost);
+    reflectedLight.directSpecular = vec3(0.0); reflectedLight.indirectSpecular = ifxSpec;
+  }`); };
+  // The scoop between the fins and the label is a curve drawn in flat facets, and bright metal shows each as a stripe:
+  // neighbouring facets under 20 degrees apart there share their normal. The fins' noses, at the other end, stay crisp.
+  // The tray's four round posts are 24-sided, and mirrored as black and white staves: they share theirs all round.
+  const smoothFacets = (node, curved) => {
+    const g = node.geometry, p = g.attributes.position, n = g.attributes.normal, at = new Map(), v = new THREE.Vector3(), out = new Float32Array(n.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(node.matrixWorld);
+      const key = curved(v, i) ? [v.x, v.y, v.z].map(c => Math.round(c * 500)).join() : `own ${i}`;
+      if (!at.has(key)) at.set(key, []);
+      at.get(key).push(i);
+    }
+    for (const group of at.values()) {
+      const own = group.map(i => new THREE.Vector3().fromBufferAttribute(n, i).normalize());
+      group.forEach((i, k) => {
+        v.set(0, 0, 0); const seen = [];
+        for (const o of own) if (o.dot(own[k]) > .94 && !seen.some(s => s.dot(o) > .9999)) { seen.push(o); v.add(o); }
+        v.normalize().toArray(out, i * 3);
+      });
+    }
+    g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
   };
   cover.traverse(node => {
     if (!node.isMesh || !/Satin nickel aluminium/i.test(node.material?.name || '')) return;
+    if (!matched) smoothFacets(node, v => v.x > 0);
     if (!shellMaterials.has(node.material)) {
-      const m = node.material.clone();
+      const m = plate(node.material.clone());
       m.emissive.set(0xff6a1a); m.emissiveIntensity = 1;
       m.onBeforeCompile = shader => {
         Object.assign(shader.uniforms, { ifxShellHeat: shellHeat, ifxCoverBase: coverBase,
@@ -347,7 +418,7 @@ float ifxBrush(vec3 w) {
           float ifxDx = (vIfxWorld.x - ifxHeatX) / 2.6;
           float ifxRise = clamp((vIfxWorld.y - ifxCoverBase) / 0.7, 0.0, 1.0);
           totalEmissiveRadiance *= ifxShellHeat * (0.18 + 0.82 * exp(-ifxDx * ifxDx)) * (1.0 - 0.6 * ifxRise);`);
-        brushed(shader, '#include <project_vertex>');
+        brushed(shader); nickel(shader, '(1.0 - 2.2 * ifxShellHeat)');   // warm, the cover's own glow leads
       };
       m.customProgramCacheKey = () => grain ? 'ifx-module-shell-heat-brushed' : 'ifx-module-shell-heat';
       shellMaterials.set(node.material, m);
@@ -356,12 +427,22 @@ float ifxBrush(vec3 w) {
   });
   // the rest of the shell (the base and its rails) takes the same grain, without the cover's heat cue
   const covered = new Set(shellMaterials.values()), grained = new Map();
-  if (grain) model.traverse(node => {
-    if (!node.isMesh || covered.has(node.material) || !/Satin nickel aluminium/i.test(node.material?.name || '')) return;
+  const postVertices = node => {   // of the base's solid pieces, those no more than 3 mm across
+    const { index, attributes: { position } } = node.geometry, posts = new Set(), v = new THREE.Vector3();
+    for (const piece of meshPieces(node.geometry)) {
+      const at = piece.flatMap(t => [0, 1, 2].map(c => index ? index.getX(3 * t + c) : 3 * t + c)), box = new THREE.Box3();
+      for (const i of at) box.expandByPoint(v.fromBufferAttribute(position, i).applyMatrix4(node.matrixWorld));
+      if (Math.max(box.max.x - box.min.x, box.max.z - box.min.z) < .3) for (const i of at) posts.add(i);
+    }
+    return posts;
+  };
+  model.traverse(node => {
+    if (!node.isMesh || covered.has(node.material) || !/Satin nickel aluminium|Base edge, tumbled/i.test(node.material?.name || '')) return;
+    if (!matched && /^01[ _]BASE/i.test(node.name)) { const posts = postVertices(node); if (posts.size) smoothFacets(node, (v, i) => posts.has(i)); }
     if (!grained.has(node.material)) {
-      const m = node.material.clone();
-      m.onBeforeCompile = shader => brushed(shader, '#include <project_vertex>');
-      m.customProgramCacheKey = () => 'ifx-module-shell-brushed';
+      const edge = /tumbled/i.test(node.material.name), m = edge ? node.material.clone() : plate(node.material.clone());
+      m.onBeforeCompile = shader => { worldPosition(shader); brushed(shader); nickel(shader, edge ? null : '1.0'); };
+      m.customProgramCacheKey = () => grain ? `ifx-module-shell-brushed-${edge}` : `ifx-module-shell-plain-${edge}`;
       grained.set(node.material, m);
     }
     node.material = grained.get(node.material);
@@ -507,6 +588,12 @@ float ifxBrush(vec3 w) {
     if (!f) throw new Error(`Blender module has no footprint for ${name}`);
     return f;
   };
+  // On this board the halo is light on the solder mask round each part, not a haze over it (12/25/2026; the Unreal
+  // build's rule R1, its Docs/handoff/FLOWS-overlay-rules.md): a third of the site's gain, no fill, half the reach, and
+  // it ends at the board's edge (powerDrawClip below).
+  const dim = e => ({ ...e, gain: 0.33, fill: 0, margin: 0.2 * Math.sqrt(e.size[0] * e.size[1]) });
+  const boardBox = new THREE.Box3().setFromObject(object('PART_BOARD__04'));
+  const boardEdge = [boardBox.min.x, boardBox.min.z, boardBox.max.x, boardBox.max.z].map((v, i) => v - EXPLODED['02_BOARD'][i % 2 ? 2 : 0]);
   const P = PART_W.module, powerDraw = [
     { id: 'dsp', watts: P.dsp, variants: ['dsp'], ...fp('PART_DSP') },
     { id: 'dsp-lro', part: 'dsp', watts: P.lroDsp, variants: ['lro'], ...fp('PART_DSP') },
@@ -517,14 +604,14 @@ float ifxBrush(vec3 w) {
     // across both, so the footprint comes from the anchors the power routes use)
     ...[1, -1].map(s => ({ id: `dcdc-${s > 0 ? 'a' : 'b'}`, part: 'dcdc', watts: P.dcdc / 2,
       at: [(ctrlX + eastX) / 2, fingers[1] + 0.004, s * stageZ], size: [eastX - ctrlX + 0.2, 0.42] })),
-  ];
+  ].map(dim);
   setLpo(false);
   scene.userData.blenderModule = { version: metadata.version, units: 'cm', source: 'osfp-module-runtime.glb',
     tier: tier.key, side, lanes: tier.lanes, ports: tier.ports,
     scope: `Representative single-DSP implementation: ${single ? `${tier.lanes} ${tier.lane} lanes per direction on one ${tier.port} DR4 optical port (one engine of the twin-port drawing)` : `eight ${tier.lane} lanes per direction, split across two ${tier.port} optical ports`}. ${shell ? `Shell: ${shell.side === 'nic' ? `flat-top, ${shell.lengthMm} × 22.58 × ${shell.heightMm} mm (NVIDIA's flat-top drawing, the MSA's riding-heat-sink height)` : `finned, ${shell.lengthMm} × 22.58 × ${shell.heightMm} mm, six fins at 2.90 mm pitch (OSFP MSA Fig. 3-20; NVIDIA's twin-port drawings)`}.` : 'Exterior informed by public OSFP photographs.'} Exploded spacing; internals are illustrative.`, shell };
   const built = {
     scene, flows, dataFlows, heatFlows, look,
-    powerDraw, powerDrawRef: P.dsp, powerDrawParent: boardOverlay, powerDrawActive: glowActive,
+    powerDraw, powerDrawRef: P.dsp, powerDrawParent: boardOverlay, powerDrawActive: glowActive, powerDrawClip: boardEdge,
     powerDrawWhen: () => amount === 1 && targetAmount === 1,
     housingBounds: hardwareBounds(model).union(captionBounds),
     camera: { pos: quality.mobile ? [1.6, 13.5, 20.5] : [1.6, 12, 17.5], target: [0.5, 2.1, 0], near: 0.05, far: 300, min: 1.2, max: 40,
@@ -585,7 +672,35 @@ float ifxBrush(vec3 w) {
     },
   };
   attachFlowRibbons(built, { width: 1.45, glow: 3.5, brightness: 2.8, mobile: quality.mobile, film: filmFor(6) });
-  seeThrough = xrayFlows(built); seeThrough(1 - amount);
+  // Heat keeps its rising streams through the closed shell. Power and Data are drawn there as light: one even line a run, in
+  // the layer's own colors, seen through the long side walls and between the fins, never over the scoop, the label or the
+  // ends (closed-flows.js lineThrough, as on the closed coherent module). Drawn whole, every branch and pulse of forty
+  // routes crossed the nickel in broken pieces and read as scratches (12/25/2026).
+  {
+    const lift = EXPLODED['02_BOARD'][1], up = points => points.map(([x, y, z]) => [x, y + lift, z]), drop = () => lift;
+    const light = (role, k) => new THREE.Color(VOLT[role].css).multiplyScalar(k).toArray();
+    // Power, one straight run a side: the host's 3.3 V under the DSP to the stage, then the analog rail along the board as
+    // far as the last part it feeds on that side. Their spread from the card edge and the steps between them are left out.
+    const v33 = light('v33', .6), core = light('core', .4);
+    const powerRuns = [1, -1].map(s => {
+      const fed = analogAnchors.flatMap(a => ['driver', 'tia', 'lasers'].map(t => cm(a[t]))).filter(p => (Math.sign(p[2]) || 1) === s);
+      const end = Math.max(eastX + .6, ...fed.map(p => p[0]));
+      return { points: up([dspLocal[0] - 1.1, ctrlX - .15, ctrlX + .15, end].map(x => [x, yB, s * .8])), color: [v33, v33, core, core] };
+    });
+    // Data, one straight run a direction: copper from the card edge to the driver or from the TIA, light beyond them.
+    const chip = anchorLocal('driver')[0], eth = light('eth', .34);
+    const dataRuns = [['tx', 1], ['rx', -1]].map(([role, s]) => ({
+      points: up([fingers[0], chip, chip + .3, 3.4].map(x => [x, .3, s * .45])), color: [eth, eth, light(role, .5), light(role, .5)] }));
+    const finned = shell?.side !== 'nic', top = finned ? 1.3 : .95, W = 1.13, look = { drop, width: .13, least: quality.mobile ? 3 : 4 };
+    // by the side walls, and (with fins) from above; the two never overlap. `closed`: a rect no line of sight enters
+    const closed = [9, -9], bySide = { top, wall: W, rect: [-5.3, closed[0], 2.7, closed[1]] }, byTop = { top, rect: [-5.3, -1.08, 2.7, 1.08] };
+    const layer = key => ({ scene, flows: built[key], flowRibbons: { batches: built.flowRibbons.batches.filter(b => b.key === key).map(b => ({ key: 'flows', group: b.group })) } });
+    const passes = [xrayFlows(built, { skip: ['flows', 'dataFlows'] })];
+    for (const [key, runs] of [['flows', powerRuns], ['dataFlows', dataRuns]]) for (const through of finned ? [bySide, byTop] : [bySide])
+      passes.push(lineThrough(layer(key), runs, { through, ...look }));
+    seeThrough = Object.assign(shut => { for (const pass of passes) pass(shut); }, { sync: () => { for (const pass of passes) pass.sync(); } });
+    seeThrough(1 - amount);
+  }
   { const update = built.update; built.update = (t, dt) => { const moved = update(t, dt); seeThrough.sync(); return moved; }; }
   builtRef = built;
   return built;
