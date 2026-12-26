@@ -8,6 +8,7 @@ import { buildRubin } from './tray-rubin.js';
 import { computeMaterials, finishCompute, coldPlateDetail, boardFinish } from './compute-finish.js';
 import { frameCompute } from './compute-framing.js';
 import { componentView } from '../app/housing-frame.js';
+import { rolledSteel } from './rolled-steel.js';
 import { printDecals, textTexture } from './print-kit.js';
 import { nicLabel, labelLines, modulePorts } from './lid-labels.js';
 import { OSFP_U, QSFP_U, OSFP } from './osfp-size.js';
@@ -278,6 +279,7 @@ export function build(opts) {
   const result = opts.model.accel.id === 'rubin' ? buildRubin(opts, { lights, pkgTex, dieTex, nvConnector, trayLidLabels }) : opts.model.accel.gpusPerRack === 72 ? buildNVL(opts) : buildHGX(opts);
   frameCompute(result, 'tray', opts.model.accel.id);
   modeAccents(result, opts.state);
+  result.rolledSteel = rolledSteel;
   return result;
 }
 
@@ -289,7 +291,9 @@ function modeAccents(result, state) {
   rim.name = 'Tray layer rim'; warm.name = 'Tray layer counter-fill';
   rim.position.set(7, 3.2, -8); warm.position.set(-7, 2.4, 6);
   result.scene.add(rim, warm);
-  const apply = () => { const mode = state?.mode; rim.intensity = mode === 'heat' ? 0 : 0.95; warm.intensity = mode === 'power' ? 0.55 : mode === 'data' ? 0.3 : 0; };
+  // userData.base: the light's own strength, for the art direction to scale from by where the camera stands
+  const set = (light, value) => { light.intensity = light.userData.base = value; };
+  const apply = () => { const mode = state?.mode; set(rim, mode === 'heat' ? 0 : 0.95); set(warm, mode === 'power' ? 0.55 : mode === 'data' ? 0.3 : 0); };
   apply();
   const update = result.update;
   result.update = (t, dt) => { apply(); return update?.(t, dt); };

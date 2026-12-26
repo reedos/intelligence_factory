@@ -10,6 +10,28 @@ const PROFILES = {
   5: { target: [0, 2.3, 0], span: 8, bloom: .36, ao: .1 },
 };
 
+// ---------- level 4: the tray's sheet metal and the light it is seen in (close-up review 12/25/2026, L4.2 and L4.8) ----------
+// Many part views look toward one of the lights, and a level steel or nickel face then mirrors it into the lens. So each
+// hard light is let down as the camera comes round to its mirror angle, and when that is the key, the soft light behind
+// the camera comes up in its place. With no hot spot left to hide, the metals drop most of the roughness the site had
+// added, and what they reflect is a plain dark-to-light tent ('bench', app/stage.js) in place of blue and amber strips.
+const TRAY = {
+  lights: [[0xfff9f2, 2], [0xeceff2, .62], [0xf3efe9, .5], [0x84878b, .4]],   // key, rim, tray.js's fill and under light
+  layer: { 'Tray layer rim': [0xe4e9ee, .55], 'Tray layer counter-fill': [0xf3e6d3, .8] },   // colour, share of tray.js's strength
+  fill: [0xf1f2f4, .5], mirrored: .015, giveBack: .8,
+  sky: 0xd6d9dd, ground: 0x17191c, hemisphere: .5,
+  env: { intensity: 1.0, mobile: .9 },
+  bloom: .4, bloomMobile: .3, threshold: 2.2,
+  rough: .05, families: { zinc_steel: [[.42, .424, .43], .44], alu_fins: [[.66, .665, .67], .46], alu_machined: [[.68, .685, .69], .34],
+    // pipes and fittings: round, so some line of them always mirrors a light
+    stainless: [[.46, .46, .457], .5], nickel_satin: [[.47, .458, .44], .5] },
+};
+const facing = { half: new THREE.Vector3(), to: new THREE.Vector3() };
+// 0 where the light's mirror image in a level face is well clear of the lens, 1 where it is in it
+export function mirroredInLens(direction, camera) {
+  const h = facing.half.copy(camera.getWorldDirection(facing.to)).negate().add(direction).normalize();
+  return THREE.MathUtils.smoothstep(h.y, .8, .96);
+}
 export function applyComputeArtDirection({ built, level, quality = {}, matched = false }) {
   const p = PROFILES[level];
   if (!p || !built.scene.userData.blenderCompute) return;
@@ -80,6 +102,36 @@ export function applyComputeArtDirection({ built, level, quality = {}, matched =
     bloomByMode: level === 5 ? { heat: quality.mobile ? .20 : .26, data: quality.mobile ? .255 : .33, power: quality.mobile ? .24 : .3 }
       : level === 4 ? { power: quality.mobile ? .3 : .4, data: quality.mobile ? .3 : .4 } : undefined,
     grain: .004, vignette: .17, dof: !quality.mobile && quality.dof !== false };
+  if (level === 4) {
+    const T = TRAY;
+    if (hemisphere) { hemisphere.color.set(T.sky); hemisphere.groundColor.set(T.ground); hemisphere.intensity = T.hemisphere; }
+    fill.color.set(T.fill[0]); fill.userData.base = T.fill[1];
+    const hard = [...lights, fill].filter((l, i, all) => all.indexOf(l) === i);
+    let plain = 0;
+    for (const light of hard) {
+      const accent = T.layer[light.name], own = accent || light === fill ? null : T.lights[plain++];
+      if (accent) { light.color.set(accent[0]); light.userData.share = accent[1]; }
+      else if (own) { light.color.set(own[0]); light.userData.base = own[1]; }
+      light.userData.from = light.position.clone().sub(light.target.position).normalize();
+    }
+    const before = scene.onBeforeRender;
+    scene.onBeforeRender = function (renderer, s, camera, ...rest) {
+      before?.call(this, renderer, s, camera, ...rest);
+      if (!camera.isPerspectiveCamera || camera.position.y < 0) return;   // the floor's reflection takes the view's own light
+      let lost = 0;
+      for (const light of hard) {
+        const { from, base = light.intensity, share = 1 } = light.userData;
+        const k = from.y > 0 ? mirroredInLens(from, camera) : 0;
+        light.intensity = base * share * (1 - k * (1 - T.mirrored));
+        if (light === lights[0]) lost = k;
+      }
+      fill.intensity += lost * T.giveBack * .4;
+      if (lights[1]) lights[1].intensity += lost * T.giveBack * .6;
+    };
+    Object.assign(built.look, { env: 'bench', envIntensity: quality.mobile ? T.env.mobile : T.env.intensity, threshold: T.threshold,
+      bloom: quality.mobile ? T.bloomMobile : T.bloom });
+    built.metalFinish = { rough: T.rough, families: T.families, dress: (m, family) => { if (family === 'zinc_steel') built.rolledSteel?.(m); } };
+  }
   scene.userData.computeArtDirection = 'studio-streams-v2';
   // Keep the polished enclosure treatment while restoring conspicuous moving
   // energy/data cores. Spacing limits prevent dense busbars becoming solid neon.

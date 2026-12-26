@@ -178,7 +178,7 @@ const isInward = (from, to) => isSide(to) ? true : isSide(from) ? false : to > f
 
 // per scene defaults: bloom, ambient occlusion radius (world units, 0 = off), exposure. A scene can override any of
 // these, and pick its lighting environment and depth of field, by returning `look` from build():
-//   look: { bloom, threshold, ao, exposure, env: 'room' | 'studio' | 'indoor' | 'sky' | 'night', envIntensity, dof: true }
+//   look: { bloom, threshold, ao, exposure, env: 'room' | 'studio' | 'bench' | 'indoor' | 'sky' | 'night', envIntensity, dof: true }
 // `bloomCap` (stage only) caps whatever bloom the level's own look asks for.
 // `lift` here (stage only) multiplies a level's own lights and environment after its art direction has set them.
 const LOOK = [
@@ -355,6 +355,21 @@ function envScene(kind) {
     for (let i = 0; i < fp.count; i++) { const r = Math.abs(fp.getY(i)) / 10, c = near.clone().lerp(far, r); fc.push(c.r, c.g, c.b); }
     floor.setAttribute('color', new THREE.Float32BufferAttribute(fc, 3));
     const fm = new THREE.Mesh(floor, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); fm.position.set(0, -2.9, 0); fm.rotation.x = -Math.PI / 2; s.add(fm);
+  } else if (kind === 'bench') {      // a neutral light tent for sheet metal (the compute tray): no hot panel anywhere, every wall and the
+    // ceiling run from near black at the floor to soft white overhead, so a flat steel face shows a dark-to-light run
+    const shell = (geo, at) => {
+      const p = geo.attributes.position, c = [];
+      for (let i = 0; i < p.count; i++) { const k = at(p.getX(i), p.getY(i), p.getZ(i)); c.push(k, k * 1.003, k * 1.012); }
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+      s.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+    };
+    shell(new THREE.SphereGeometry(10, 48, 32), (x, y, z) => {
+      const up = y / 10, a = Math.atan2(x, z);            // a: 0 is the front (+z)
+      // two broad soft lamps, left of front and right of back, with darker flags between them
+      const lamps = 0.62 + 0.38 * Math.cos(2 * (a + 0.7));
+      // below the horizon is what an upright panel shows a camera standing over it: its own fall into the dark
+      return up < 0 ? 0.02 + 0.36 * lamps * THREE.MathUtils.smoothstep(up, -0.75, 0) : 0.02 + lamps * (0.36 + 1.4 * THREE.MathUtils.smoothstep(up, 0, 0.95));
+    });
   } else if (kind === 'indoor') {     // a hall: rows of ceiling panels over grey walls
     box(40, 8, 40, '#3a3e44', 1, 0, 3, 0);
     for (let x = -15; x <= 15; x += 6) for (let z = -15; z <= 15; z += 6) panel(3, 1, '#fff4e6', 6, x, 6.9, z, Math.PI / 2, 0);
@@ -428,7 +443,7 @@ function getScene(i) {
     // the hardware levels stand on the studio stage: a tiled floor and a lit ring wall (studio-stage.js)
     if (i >= 3 && params.get('stage') !== '0') { b.stage = addStudioStage(b.scene, { unit: SCENES()[i].unit, camera: b.camera, rack: i === 3 }); b.scene.fog = null; }
     // and every bare or plated metal on them takes its family's one set of values (metal-library.js)
-    if (i >= 3 && params.get('metals') !== '0') b.metals = applyMetalLibrary(b.scene);
+    if (i >= 3 && params.get('metals') !== '0') b.metals = applyMetalLibrary(b.scene, b.metalFinish);
     const L = lookOf(i);
     b.scene.environment = envFor(L.env); b.scene.environmentIntensity = L.envIntensity; b.model = store.M;
     if (i >= 3 && b.scene.background?.isColor) {

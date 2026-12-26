@@ -72,7 +72,10 @@ export function metalFamily(material) {
 }
 
 // Gives every bare or plated metal in the scene its family's values. Returns the count per family (for a report).
-export function applyMetalLibrary(scene) {
+// A level whose lights do not throw the key's mirror image at the lens can ask for its own finish (`built.metalFinish`):
+// `rough` in place of SITE_ROUGH, `families` with its own values for some, `dress(material, family)` for anything more.
+export function applyMetalLibrary(scene, { rough: added = SITE_ROUGH, families, dress } = {}) {
+  const table = families ? { ...FAMILIES, ...families } : FAMILIES;
   const seen = new Set(), count = {};
   scene.traverse(o => {
     if (!(o.isMesh || o.isInstancedMesh) || o.userData.studioStage) return;
@@ -82,10 +85,11 @@ export function applyMetalLibrary(scene) {
       if (m.transparent || m.opacity < 1 || m.emissiveMap || (m.emissiveIntensity > 0 && m.emissive?.getHex() > 0)) continue;
       const family = metalFamily(m);
       if (!family) continue;
-      const [colour, rough] = FAMILIES[family];
+      const [colour, rough] = table[family];
       m.userData.metalSite = { color: m.color.getHex(), metalness: m.metalness, roughness: m.roughness };
       if (!m.map) m.color.setRGB(...colour);
-      m.metalness = 1; m.roughness = Math.min(0.72, rough + SITE_ROUGH); m.userData.metalFamily = family;
+      m.metalness = 1; m.roughness = Math.min(0.72, rough + added); m.userData.metalFamily = family;
+      dress?.(m, family);
       count[family] = (count[family] || 0) + 1;
     }
   });
