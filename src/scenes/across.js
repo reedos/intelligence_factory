@@ -369,6 +369,8 @@ export function build({ quality, model, state = {} }) {
       if (name === 'MINI_BAY') g.traverse(o => {
         const tone = { 'Mini dark recess': [0x59646d, 0x0b0d10], 'Mini rooftop plant': [0x9aa6ae, 0x15191d] }[o.material?.name];
         if (tone) { o.material.color.set(tone[0]); o.material.emissive.set(tone[1]); o.material.emissiveIntensity = 1; o.material.metalness = .2; }
+        // the fan decks stand 9 m of map over their units: a nudge in depth keeps them in front from any height
+        if (o.material?.name === 'Mini dark recess') Object.assign(o.material, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
       });
       scene.add(g);
     }
