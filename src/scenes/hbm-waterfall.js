@@ -37,7 +37,9 @@ const strandFrag = /* glsl */`
 uniform float uTime; uniform float uSpeed; uniform float uPulse; uniform float uStep; uniform float uGain; uniform float uFar; uniform vec3 uColor;
 varying float vU; varying float vV; varying float vStrand; varying float vStack;
 void main() {
-  if (mod(vStrand, uStep) > 0.5) discard;
+  // rounded first: the strand number arrives interpolated, and a hair under a whole number the bare mod() is nearly 1, which
+  // threw pixels away at random and broke the lines into speckle
+  if (mod(floor(vStrand + 0.5), uStep) > 0.5) discard;
   float f = fract(vU * 1.7 - uTime * uSpeed);                        // two comets per strand, moving stack -> die
   float tail = smoothstep(0.15, 0.93, f) * (1.0 - smoothstep(0.955, 1.0, f));
   float head = smoothstep(0.90, 0.955, f) * (1.0 - smoothstep(0.965, 1.0, f));
