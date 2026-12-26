@@ -3,7 +3,10 @@
 
 Reads the same public sources the ground pictures were baked from (tools/across-ground.py): HIFLD transmission lines of
 220 kV and up, Natural Earth 1:10m country borders, coast and large lakes, us-atlas state borders. Projects them into
-the site's map frame, drops what the picture dropped, simplifies each to within TOL km and writes one small file:
+the site's map frame, drops what the picture dropped, smooths each line and writes one small file. The sources are
+polylines: the borders' rivers are a corner every few km, and a transmission line follows the section roads in right-angle
+steps, so close in they drew as zigzags and stairs. SMOOTH says how far a line may move from its source and over what
+length its bends are rounded; the points then follow the curve closely round the campuses and loosely far from them.
 
   public/textures/across/lines.bin
     'IFL1', uint32 number of polylines, uint32 number of points
@@ -24,7 +27,12 @@ OUT = Path(args.get('out', ROOT / 'public' / 'textures' / 'across' / 'lines.bin'
 META = json.loads((ROOT / 'src' / 'scenes' / 'across-ground.json').read_text())
 X0, X1, Z0, Z1 = META['inner']
 FEATHER_KM = 220.0                                # the far ground takes over at the inner ground's edge
-TOL = {0: 1.0, 1: 0.5, 2: 1.0}                   # km a simplified line may leave its source by
+# by kind: km between samples; km a line may leave its source by; km of line it is drawn tight over; km its bends are rounded over
+SMOOTH = {0: (1.0, 3.5, 14.0, 3.0), 1: (0.5, 2.0, 5.0, 2.0), 2: (0.7, 1.5, 3.0, 1.2)}
+# km the drawn points may leave the smoothed line by, near a campus and far from all of them, and where the one gives way to the other
+TOL, REACH = {0: (0.06, 1.0), 1: (0.06, 0.8), 2: (0.3, 1.4)}, (220.0, 560.0)
+# src/model/sites.ts PLACES and DEFAULT_PLACE: where a camera comes close (the plants stand round the home campus)
+CAMPUSES = [(-99.75, 32.45), (-90.06, 35.05), (-84.46, 33.45), (-87.88, 42.71), (-91.75, 32.47), (-86.51, 41.7), (-82.76, 40.07), (-84.4, 39.3)]
 LAKE_KM2 = 700                                    # smaller lakes keep their picture and get no shore line
 
 
@@ -44,6 +52,13 @@ def world(ll):
     return np.stack([x - ox, -(y - oy)], 1)
 
 
+def tolerance(p, kind):
+    """how loosely the points may follow the line at each of p: closely within REACH of a campus"""
+    d = np.min([np.hypot(*(p - c).T) for c in world(CAMPUSES)], axis=0)
+    near_, far_ = TOL[kind]
+    return near_ + (far_ - near_) * np.clip((d - REACH[0]) / (REACH[1] - REACH[0]), 0, 1)
+
+
 def simplify(p, tol):
     keep = np.zeros(len(p), bool); keep[[0, -1]] = True; todo = [(0, len(p) - 1)]
     while todo:
@@ -52,10 +67,42 @@ def simplify(p, tol):
             continue
         d = p[b] - p[a]; q = p[a + 1:b] - p[a]; L = d @ d
         t = np.clip(q @ d / L, 0, 1) if L else np.zeros(len(q))
-        e = np.hypot(*(q - t[:, None] * d).T); i = int(e.argmax())
-        if e[i] > tol:
+        e = np.hypot(*(q - t[:, None] * d).T) / tol[a + 1:b]; i = int(e.argmax())
+        if e[i] > 1:
             keep[a + 1 + i] = True; todo += [(a, a + 1 + i), (a + 1 + i, b)]
     return p[keep]
+
+
+def resample(p, step):
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+    n = max(2, int(round(s[-1] / step)) + 1)
+    t = np.linspace(0, s[-1], n)
+    return np.stack([np.interp(t, s, p[:, 0]), np.interp(t, s, p[:, 1])], 1)
+
+
+def smooth(p, kind):
+    """drawn tight inside a tube round its source, as a string in a pipe, then its bends rounded; the ends stay"""
+    step, tube, tight, rounded = SMOOTH[kind]
+    ring = np.hypot(*(p[0] - p[-1])) < 0.05 and len(p) > 8
+    q = resample(p, step)
+    if len(q) < 4:
+        return q
+    if ring:
+        q = q[:-1]
+
+    def relax(x):
+        y = x.copy()
+        if ring:
+            return (np.roll(x, 1, 0) + 2 * x + np.roll(x, -1, 0)) / 4
+        y[1:-1] = (x[:-2] + 2 * x[1:-1] + x[2:]) / 4
+        return y
+    x = q.copy()
+    for _ in range(int(round(2 * (tight / step) ** 2))):
+        x = relax(x); d = x - q; L = np.hypot(*d.T); over = L > tube
+        x[over] = q[over] + d[over] * (tube / L[over])[:, None]
+    for _ in range(int(round(2 * (rounded / step) ** 2))):
+        x = relax(x)
+    return np.r_[x, x[:1]] if ring else x
 
 
 def inside(p):
@@ -88,9 +135,54 @@ got = []                                          # (kind, strength, points)
 
 def add(kind, strength, ll):
     for p in inside(world(ll)):
-        s = simplify(p, TOL[kind])
-        if len(s) > 1 and np.hypot(*np.diff(s, axis=0).T).sum() > 1:
-            got.append((kind, strength, s))
+        if np.hypot(*np.diff(p, axis=0).T).sum() > 1:
+            got.append((kind, strength, p))
+
+
+def joined(lines):
+    """pieces of one line end to end: where just two of a kind meet, the bend between them is rounded like any other"""
+    key = lambda k, s, q: (k, s, *np.round(q / 0.3).astype(int))
+    ends, pieces = {}, dict(enumerate(lines))
+    for i, (k, s, p) in pieces.items():
+        for e in (0, -1):
+            ends.setdefault(key(k, s, p[e]), []).append(i)
+    for at, who in ends.items():
+        if len(who) != 2:
+            continue
+        a, b = who
+        if a == b or a not in pieces or b not in pieces:
+            continue
+        (k, s, p), (_, _, q) = pieces[a], pieces[b]
+        if key(k, s, p[-1]) != at: p = p[::-1]
+        if key(k, s, q[0]) != at: q = q[::-1]
+        if key(k, s, p[-1]) != at or key(k, s, q[0]) != at:
+            continue
+        pieces[a] = (k, s, np.r_[p, q[1:]]); del pieces[b]
+        other = ends[key(k, s, q[-1])]
+        other[other.index(b)] = a
+    return list(pieces.values())
+
+
+def shaped(lines):
+    """smoothed, and every line that ended on another's side still ends on it"""
+    def nearest(q, p):
+        d = np.diff(p, axis=0); L = np.maximum((d * d).sum(1), 1e-9)
+        t = np.clip(((q - p[:-1]) * d).sum(1) / L, 0, 1); f = p[:-1] + t[:, None] * d
+        e = np.hypot(*(f - q).T); i = int(e.argmin()); return e[i], f[i]
+    out = [smooth(p, k) for k, _, p in lines]
+    boxes = np.array([[*p.min(0) - 1, *p.max(0) + 1] for *_, p in lines])
+    for i, (k, _, p) in enumerate(lines):
+        for e in (0, -1):
+            q = p[e]
+            for j in np.flatnonzero((boxes[:, 0] < q[0]) & (boxes[:, 1] < q[1]) & (boxes[:, 2] > q[0]) & (boxes[:, 3] > q[1])):
+                o = lines[j][2]
+                if j == i or lines[j][0] != k or min(np.hypot(*(o[0] - q)), np.hypot(*(o[-1] - q))) < 0.5 or nearest(q, o)[0] > 0.7:
+                    continue
+                move = nearest(out[i][e], out[j])[1] - out[i][e]
+                w = np.clip(1 - np.arange(len(out[i])) * SMOOTH[k][0] / 12, 0, 1)
+                out[i] = out[i] + (w if e == 0 else w[::-1])[:, None] * move
+                break
+    return [(k, s, simplify(x, tolerance(x, k))) for (k, s, _), x in zip(lines, out)]
 
 
 # power lines. Circuits that share one set of towers are listed once each: the second is dropped
@@ -135,6 +227,7 @@ for name, floor in (('ne_10m_land', 60), ('ne_10m_lakes', LAKE_KM2)):
             if a >= floor:
                 add(2, 255, ll)
 
+got = shaped(joined(got))
 got.sort(key=lambda g: g[0])
 n = sum(len(p) for *_, p in got)
 buf = b'IFL1' + struct.pack('<II', len(got), n) + b''.join(struct.pack('<HBB', len(p), k, s) for k, s, p in got)
