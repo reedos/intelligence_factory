@@ -17,6 +17,7 @@ import { WIND_R, WIND_SCALE, WIND_HUB, windLayout, windFootprint, solarLayout, s
 import { compute } from '../model/engine.ts';
 import { campusFootprint, campusBounds, campusHallCells, campusYardItems } from './campus-layout.js';
 import { campusRoadPlan } from './campus-road-plan.js';
+import { campusPads, EARTH } from './across-pads.js';
 import { acrossGround, preloadAcrossGround, GROUND } from './across-ground.js';
 export const preload = options => Promise.all([preloadAcrossAssets(), preloadAcrossGround(!!options?.quality?.mobile)]);
 
@@ -263,11 +264,11 @@ export function build({ quality, model, state = {} }) {
   const powerDraw = [];
   // instanced across every campus, filled in by campus() below, drawn once after the loop
   const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
-  const hallMx = [], yardMx = [], yardCol = [], litMx = [], litCol = [];
+  const pads = [], hallMx = [], yardMx = [], yardCol = [], litMx = [], litCol = [];
   let yo = 0, ncampus = 0;                                              // a hair of height per campus so neighbours never share a plane
   const yardBox = (x, z, w, d, h, hex, y = 0) => { y += yo; yardMx.push(new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z)); yardCol.push(new THREE.Color(hex)); };
   const litBox = (x, z, w, d, h, col, y = 0) => { litMx.push(new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y + yo, z)); litCol.push(col); };
-  const YARD = { pad: 0x80858a, bus: 0xc9d0d4, xfmr: 0x4a5560, ehouse: 0xe4e8ea, tower: 0xd5dadd, tank: 0xe4e8ea, plant: 0xe4e8ea, genset: 0xb3a58c, fuel: 0xeef0f0, bess: 0xdfe4e6 };
+  const YARD = { pad: 0x8c8983, bus: 0xc9d0d4, xfmr: 0x4a5560, ehouse: 0xe4e8ea, tower: 0xd5dadd, tank: 0xe4e8ea, plant: 0xe4e8ea, genset: 0xb3a58c, fuel: 0xeef0f0, bess: 0xdfe4e6 };
   // the authored module per yard kind, and every module's placements (a unit box each: x and z from -.5 to .5, y from 0 to 1)
   const MINI = { bus: 'MINI_BUS', xfmr: 'MINI_XFMR', ehouse: 'MINI_EHOUSE', tower: 'MINI_TOWER', tank: 'MINI_TANK', plant: 'MINI_PLANT', genset: 'MINI_GENSET', fuel: 'MINI_FUEL', bess: 'MINI_BESS' };
   const miniMx = {}, mini = (name, x, y, z, w, h, d) => (miniMx[name] ||= []).push(new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z));
@@ -291,6 +292,9 @@ export function build({ quality, model, state = {} }) {
       heatFlows.push(tagHeat(heat, id, watts)); scene.add(heat.group);
     }
     yo = (ncampus++ % 17) * 0.05;
+    // the night glow lies under every campus's own ground, whatever height that campus took above
+    const glowY = 0.12 + yo;
+    halos.push([x, z, (main ? 150 : 125) * k, main ? 1 : 0.8, glowY]);
     const F = campusFootprint(campusModel), B = campusBounds(F), L = campusModel.layout;
     const bw = Math.max(1, B.x1 - B.x0), bd = Math.max(1, B.z1 - B.z0);
     const sc = k * Math.min(56 / bw, 45 / bd);                         // fit the real footprint into the old icon's box
@@ -303,9 +307,10 @@ export function build({ quality, model, state = {} }) {
     gantryAt.set(gkey(x, z), gp);
     edgeAt.set(gkey(x, z), [(bw / 2 + 14) * sc, (bd / 2 + 14) * sc]);
     if (authored) campusSymbols.push(mtx(gp[0], 0, gp[2], 0, 0.001));
-    // ground: the dark site pad, then the campus's own roads from its road plan, clipped to the pad
-    const pad = 14;
-    yardBox(toX(refX), toZ(refZ), (bw + 2 * pad) * sc, (bd + 2 * pad) * sc, .1, 0x2f5a3c);
+    // ground: the graded site, then the campus's own roads from its road plan, clipped to it. The power glow hugs the site
+    const pad = EARTH.reach, padW = (bw + 2 * pad) * sc, padD = (bd + 2 * pad) * sc;
+    pads.push({ x, z, y: glowY, w: padW, d: padD, k });
+    powerDraw.push({ id, part: id, watts, at: [x, glowY, z], size: [padW, padD], margin: 36 });
     const plan = campusRoadPlan({ extra: F.extra, perCol: F.perCol, cols: F.cols, hallX1: F.hallX1, nHalls: F.nHalls, batteryYard: F.batteryYard, gensets: L.gensets });
     const lampStep = 70;
     for (const s of plan.segments) {
@@ -315,7 +320,7 @@ export function build({ quality, model, state = {} }) {
       const hi = horiz ? Math.min(Math.max(ax, bx), B.x1 + pad) : Math.min(Math.max(az, bz), B.z1 + pad);
       if (hi - lo < 4) continue;
       const w = Math.max(s.width * sc * 1.6, .22 * k);
-      if (horiz) yardBox(toX((lo + hi) / 2), toZ(az), (hi - lo) * sc, w, .14, 0x70767d, .17); else yardBox(toX(ax), toZ((lo + hi) / 2), w, (hi - lo) * sc, .14, 0x70767d, .17);
+      if (horiz) yardBox(toX((lo + hi) / 2), toZ(az), (hi - lo) * sc, w, .14, 0x827e78, .17); else yardBox(toX(ax), toZ((lo + hi) / 2), w, (hi - lo) * sc, .14, 0x827e78, .17);
       // road lamps along the spine and the loops: small warm lit dots
       for (let t = lo + lampStep / 2; t < hi; t += lampStep) litBox(horiz ? toX(t) : toX(ax) + w * .7, horiz ? toZ(az) + w * .7 : toZ(t), .3 * k, .3 * k, .35 * k, glow.clone().multiplyScalar(1.8), .3);
     }
@@ -360,17 +365,25 @@ export function build({ quality, model, state = {} }) {
     const group = authored ? acrossAssetInstances('MINI_HALL', hallMx) : new THREE.Group(); group.name = 'Mini campus halls';
     if (!authored) group.add(mk('Mini hall roofs', new THREE.MeshLambertMaterial({ color: 0xf0f3f5, emissive: 0x4c535a }), hallMx));
     scene.add(group);
-    for (const [name, mats] of Object.entries(miniMx)) scene.add(acrossAssetInstances(name, mats));
+    for (const [name, mats] of Object.entries(miniMx)) {
+      const g = acrossAssetInstances(name, mats);
+      // the rooftop units catch the moon: near black, their rows read as a waffle once the roof's lit edges came down
+      if (name === 'MINI_BAY') g.traverse(o => {
+        const tone = { 'Mini dark recess': [0x59646d, 0x0b0d10], 'Mini rooftop plant': [0x9aa6ae, 0x15191d] }[o.material?.name];
+        if (tone) { o.material.color.set(tone[0]); o.material.emissive.set(tone[1]); o.material.emissiveIntensity = 1; o.material.metalness = .2; }
+      });
+      scene.add(g);
+    }
     const yards = mk('Mini campus yards', new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x24282c }), yardMx, yardCol); yards.name = 'Mini campus yards';
     const lit = mk('Mini campus lights', new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), litMx, litCol);
-    scene.add(yards, lit);
+    scene.add(campusPads(pads), yards, lit);
   }
   {
     const tex = radialTex();
     const halo = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color('#ff9a3c').multiplyScalar(0.3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), halos.length);
     const hm = new THREE.Matrix4();
-    halos.forEach(([x, z, size, a], i) => { hm.makeScale(size, 1, size).setPosition(x, 0.2, z); halo.setMatrixAt(i, hm); halo.setColorAt(i, new THREE.Color(a, a, a)); });
+    halos.forEach(([x, z, size, a, y], i) => { hm.makeScale(size, 1, size).setPosition(x, y, z); halo.setMatrixAt(i, hm); halo.setColorAt(i, new THREE.Color(a, a, a)); });
     halo.name = 'Campus night-light halo'; halo.renderOrder = 1; halo.userData.runtimeOverlay = true;
     scene.add(halo);
   }
