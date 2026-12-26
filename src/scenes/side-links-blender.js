@@ -3,6 +3,7 @@ import { gltfLoader } from './gltf-loader.js';
 import { build as buildCoherent } from './side-coherent.js';
 import { build as buildCopper } from './side-copper.js';
 import { directLink } from './link-art-direction.js';
+import { platedShell } from './link-shell.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
 import { filmFor } from '../flow-film.js';
 import { finishKit } from './kit-finish.js';
@@ -230,15 +231,29 @@ function build(name, nativeBuilder, options) {
   // Copper: the lifted upper halves stay a faint x-ray sheet where they face the camera, so the card below reads
   // through them, but thicken toward their silhouettes like a real sheet of metal seen edge-on. In a grazing side
   // view that keeps each half present as a part instead of a ghost.
-  if (name === 'copper') for (const material of coverMaterials) if (/lifted cover/i.test(material.name)) {
-    material.onBeforeCompile = shader => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
-        `float ifxGraze = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
-        diffuseColor.a = mix(diffuseColor.a, min(max(0.75, diffuseColor.a), diffuseColor.a * 9.0), ifxGraze * ifxGraze);   // a solid (closed) half stays solid
-        #include <opaque_fragment>`);
-    };
-    material.customProgramCacheKey = () => 'copper-lifted-cover-graze';
+  // The housings' metal: one plated nickel for both halves of each (link-shell.js), lit by what stands round it.
+  const shells = [], shell = (pattern, opts) => {
+    const done = new Set();
+    model.traverse(o => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (pattern.test(m.name) && !done.has(m)) { done.add(m); shells.push(platedShell(m, opts)); } });
+  };
+  if (name === 'coherent') {
+    shell(/^Die-cast lower case$/, { covers: [{ rect: [-.77, 0, 4.57, 1.01], y: 1.25 }, { rect: [-.37, 0, 5.02, 1.13], y: 3.55 }] });
+    shell(/^Satin nickel lifted cover$|^Nose bezel nickel$/, { fins: { top: 4.42, depth: .38, along: 'x', centres: [0], half: 1.1 } });
+    // the laser's lid and the receptacle's bracket are flat and smooth: they threw a mirror image of the rim light at the camera
+    shell(/^Nano ITLA seam-welded lid$/, { color: [.62, .62, .61], roughness: .36, glint: .12 });
+    shell(/^Machined edge highlights/, { color: [.66, .655, .64], roughness: .4, glint: .12 });
+    shell(/^LC carrier steel$/, { color: [.6, .6, .59], roughness: .5, glint: .12 });
+    shell(/^ITLA case kovar$/, { color: [.44, .43, .41], roughness: .4, glint: .2, detail: { pattern: 'grain', meters: .0012, amount: .02, roughness: .04 } });
+    shell(/^Turned stainless steel$|^Coherent screw steel$/, { color: [.6, .6, .59], roughness: .45, glint: .25, detail: { meters: .007 } });
+  } else {
+    const cards = [-4.6, 0, 4.6];
+    shell(/^Satin die-cast zinc$/, { covers: cards.map(x => ({ rect: [x, .55, 1, 2.05], y: .85 })) });
+    // the two active plugs' lids are finned; the DAC's is a plain plate
+    shell(/^Satin nickel lifted cover/, { fins: { top: 2.77, depth: .39, along: 'z', centres: [0, 4.6], half: 1.1 },
+      extra: `float ifxGraze = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
+        diffuseColor.a = mix(diffuseColor.a, min(max(0.75, diffuseColor.a), diffuseColor.a * 5.0), ifxGraze * ifxGraze);   // a solid (closed) half stays solid` });
   }
+  built.look.shells = { materials: shells.map(s => s.material), env: 'plated', intensity: options.quality.mobile ? .75 : .9 };
   // Copper: the twinax shield, insulation and drain are solid in Power and Heat. In Data they take the same x-ray
   // inspection treatment as the lids, so the pulses stay visible running between the two conductors of each pair.
   // The parts kit's whole cables (12/10/2026: wrap, braid, jacket, boot, crimp ferrule) take it too: the pairs run inside them.
