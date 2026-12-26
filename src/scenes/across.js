@@ -265,7 +265,7 @@ export function build({ quality, model, state = {} }) {
   // instanced across every campus, filled in by campus() below, drawn once after the loop
   const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
   const pads = [], hallMx = [], yardMx = [], yardCol = [], litMx = [], litCol = [];
-  let yo = 0, ncampus = 0;                                              // a hair of height per campus so neighbours never share a plane
+  let earth = null, yo = 0, ncampus = 0;                                              // a hair of height per campus so neighbours never share a plane
   const yardBox = (x, z, w, d, h, hex, y = 0) => { y += yo; yardMx.push(new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z)); yardCol.push(new THREE.Color(hex)); };
   const litBox = (x, z, w, d, h, col, y = 0) => { litMx.push(new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y + yo, z)); litCol.push(col); };
   const YARD = { pad: 0x8c8983, bus: 0xc9d0d4, xfmr: 0x4a5560, ehouse: 0xe4e8ea, tower: 0xd5dadd, tank: 0xe4e8ea, plant: 0xe4e8ea, genset: 0xb3a58c, fuel: 0xeef0f0, bess: 0xdfe4e6 };
@@ -307,7 +307,7 @@ export function build({ quality, model, state = {} }) {
     if (authored) campusSymbols.push(mtx(gp[0], 0, gp[2], 0, 0.001));
     // ground: the graded site, then the campus's own roads from its road plan, clipped to it. The power glow hugs the site
     const pad = EARTH.reach, padW = (bw + 2 * pad) * sc, padD = (bd + 2 * pad) * sc;
-    pads.push({ x, z, y: glowY, w: padW, d: padD, k });
+    pads.push({ id, x, z, y: glowY, w: padW, d: padD, k });
     powerDraw.push({ id, part: id, watts, at: [x, glowY, z], size: [padW, padD], margin: 36 });
     const plan = campusRoadPlan({ extra: F.extra, perCol: F.perCol, cols: F.cols, hallX1: F.hallX1, nHalls: F.nHalls, batteryYard: F.batteryYard, gensets: L.gensets });
     const lampStep = 70;
@@ -380,7 +380,7 @@ export function build({ quality, model, state = {} }) {
     }
     const yards = mk('Mini campus yards', new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x24282c }), yardMx, yardCol); yards.name = 'Mini campus yards';
     const lit = mk('Mini campus lights', new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), litMx, litCol);
-    scene.add(campusPads(pads), yards, lit);
+    earth = campusPads(pads); scene.add(earth, yards, lit);
   }
   {
     const tex = radialTex();
@@ -837,7 +837,7 @@ export function build({ quality, model, state = {} }) {
       home: { pos: [hx - 40, 10, hz + 40], mapNamed: true, view: view(hx, hz, 220) },
     },
     update(t, dt) {
-      ground.update(state.mode, dt);
+      ground.update(state.mode, dt); earth.userData.follow(built.powerGlow);
       plumeUpdates.forEach(u => u(t)); if (turbines) turbines.update(t);
       const on = (t % 2) < 0.45 ? 1 : 0.12; beacons.forEach(b => { b.m.emissiveIntensity = b.k * on; });
     },
