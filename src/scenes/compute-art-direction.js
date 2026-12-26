@@ -24,7 +24,7 @@ const TRAY = {
   fill: [0xf1f2f4, .5], mirrored: .015, giveBack: .8,
   sky: 0xd6d9dd, ground: 0x17191c, hemisphere: .5,
   env: { intensity: 1.0, mobile: .9 },
-  bloom: .4, bloomMobile: .3, threshold: 2.2,
+  bloom: .4, bloomMobile: .3, threshold: 2.2, exposure: 1.18,
   // smaller rooms round small or single parts, so that a face a few centimetres wide still runs from dark to light
   fins: { radius: 3.7, center: [0, 1.9, .2], direct: .06 }, lids: { radius: 1.5, center: [0, .15, 2.6], direct: .3 }, shells: { radius: 2.4, center: [0, .3, -2.6], direct: .35 },
   gapSide: .4, gap: .27,   // what shows between two fins, against their edges
@@ -152,7 +152,7 @@ export function applyComputeArtDirection({ built, level, quality = {}, matched =
       fill.intensity += lost * T.giveBack * .4;
       if (lights[1]) lights[1].intensity += lost * T.giveBack * .6;
     };
-    Object.assign(built.look, { env: 'bench', envIntensity: quality.mobile ? T.env.mobile : T.env.intensity, threshold: T.threshold,
+    Object.assign(built.look, { env: 'bench', exposure: T.exposure, envIntensity: quality.mobile ? T.env.mobile : T.env.intensity, threshold: T.threshold,
       bloom: quality.mobile ? T.bloomMobile : T.bloom });
     // Bare metal mirrors the tent, from where each point of it stands: a wide flat face then sweeps across the soft lights
     // from dark to light. Everything else keeps the dark bench, so boards and silicon hold their own colour.
