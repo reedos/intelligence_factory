@@ -1,4 +1,4 @@
-import { RACK_RUNWAY, ROW_RUNWAY, managedRoute } from './fiber-routing.js';
+import { RACK_RUNWAY, ROW_RUNWAY, managedRoute, fiberTube } from './fiber-routing.js';
 // Scene 3: one rack. Units are meters. Front faces +z, open side faces +x.
 // NVL72 class (GB200, GB300, Rubin), or four air-cooled DGX H100 servers.
 import { THREE, MAT, Builder, mtx, flow, canvasTex, glowMat, spinners } from '../kit.js';
@@ -176,7 +176,7 @@ function trayTex(kind, generation) {
 export function build(opts) {
   const result = opts.model.accel.gpusPerRack === 72 ? buildNVL(opts) : buildHGX(opts);
   finishCompute(result.scene, computeMaterials());
-  addRackOptics(result, opts.model.accel.id);
+  addRackOptics(result, opts.model.accel.id, opts.quality);
   if (opts.model.accel.gpusPerRack === 72) addRackMgmt(result, opts.model.accel.id, opts.quality);   // 1 GbE management leads (rack-mgmt.js)
   // Where compute-blender prints the voltage marks once the authored hardware is in place (electrical-marks.js):
   // the busway housing's front face and, on NVL72 racks, the busbar's free span at the management slot.
@@ -616,13 +616,13 @@ function buildHGX({ quality, model, state }) {
   const PDU = DGX_RACK.pdu, pduH = PDU.U * U * 0.97, faceZ = RZ.rearRail - 0.004;          // the outlet face, just behind the rear rails
   const outletX = Array.from({ length: PDU.outlets }, (_, i) => -0.165 + i * 0.03);
   const psuX = i => 0.1598 - 0.0705 * i, psuY = k => sy(k) - 0.147, psuZ = RZ.rear - 0.0105;
-  const chX = X - 0.07, laneZ = L => faceZ - 0.031 - L * 0.0095, backZ = j => RZ.rear - 0.03 - j * 0.0095, inputX = 0.2;
+  const chX = X - 0.07, laneZ = L => faceZ - 0.031 - L * 0.0095, backZ = j => RZ.rear - 0.046 - j * 0.0095, inputX = 0.2;
   const PDUBODY = new THREE.MeshStandardMaterial({ color: 0x454b53, roughness: 0.46, metalness: 0.45 }); PDUBODY.name = 'PDU extrusion';
   const PLUG = new THREE.MeshStandardMaterial({ color: 0x121316, roughness: 0.55, metalness: 0.05 }); PLUG.name = 'Molded C19/C20 plug';
   const CORD = MAT.black.clone(); CORD.name = 'C19/C20 power cord jacket';
   const cordPath = points => { const c = new THREE.CurvePath(), v = managedRoute(points, 0.02).map(p => new THREE.Vector3(...p)); for (let i = 1; i < v.length; i++) c.add(new THREE.LineCurve3(v[i - 1], v[i])); return c; };
   const strips = [{ id: 'A', s: -1, psus: [3, 4, 5] }, { id: 'B', s: 1, psus: [2, 1, 0] }];   // each side's supplies, nearest its channel first
-  const cordFlows = [], feeds = [];
+  const cordFlows = [], feeds = [], cords = new Builder();
   for (const { id, s, psus } of strips) {
     const yP = dgxPduY(id), yOut = yP - 0.008, yIn = yP + 0.022;
     const face = new THREE.MeshStandardMaterial({ map: pduTex(outletX, s > 0), roughness: 0.55, metalness: 0.3 });
@@ -638,8 +638,8 @@ function buildHGX({ quality, model, state }) {
       N.box(0.03, 0.03, 0.022, PLUG, px, y0, psuZ);                                                             // the cord's C19 on the supply's C20 inlet
       N.box(0.022, 0.026, 0.03, PLUG, ox, yOut, faceZ - 0.015);                                                 // its C20 in a C19 strip outlet
       // outlet -> back behind the strip -> out to the channel -> down its lane -> back behind the chassis -> along to the supply -> inlet
-      const pts = [[ox, yOut, faceZ - 0.03], [ox, yOut, zL], [s * chX, yOut, zL], [s * chX, yj, zL], [s * chX, yj, backZ(j)], [px, yj, backZ(j)], [px, y0, psuZ - 0.04], [px, y0, psuZ - 0.011]];
-      N.addM(new THREE.TubeGeometry(cordPath(pts), 64, 0.0042, 6, false), CORD, new THREE.Matrix4());
+      const pts = [[ox, yOut, faceZ - 0.03], [ox, yOut, zL], [s * chX, yOut, zL], [s * chX, yj, zL], [s * chX, yj, backZ(j)], [px, yj, backZ(j)], [px, y0, psuZ - 0.011]];
+      cords.addM(fiberTube(managedRoute(pts, 0.02, { limit: 0.48, steps: quality.mobile ? 4 : 7 }), 0.0042, quality.mobile ? 6 : 10), CORD, new THREE.Matrix4());
       if (j === 1) cordFlows.push(pts);
     }));
     // the strip's feed: down from its busway tap through the roof grommet, in behind the strip to its input grip
@@ -648,6 +648,9 @@ function buildHGX({ quality, model, state }) {
     N.addM(new THREE.TubeGeometry(cordPath(feed.slice(1)), 24, 0.012, 8, false), MAT.black, new THREE.Matrix4());
     feeds.push({ feed, along: [[tap, yIn, faceZ + 0.04], [-tap, yIn, faceZ + 0.04]] });
   }
+  // the supply cords keep their drawn bends: native, as the fiber leads are (rack-optics.js), not thinned into the rack's GLB
+  const cordMesh = cords.build({ cast: !quality.mobile }); cordMesh.name = 'Server power cords';
+  cordMesh.traverse(o => { if (o.isMesh) o.userData.nativeOverlay = true; }); scene.add(cordMesh);
   busway(scene, S, N, [-inputX, inputX], glowMat('#ff8a3d', 0.9), H);
   // data: fiber from each server's rear cages up the back to the runway
   const fx = 0.12, fz = ZB + 0.06;
@@ -656,7 +659,7 @@ function buildHGX({ quality, model, state }) {
 
   // ---------- flows ----------
   for (const { feed, along } of feeds) flows.push(flow([...feed, ...along], 'lv', { count: 16, speed: 0.35, size: 0.012, trailR: 0.004, audit: { through: true, why: 'current inside the drawn feed cord: down from the busway tap, through its grommet in the roof, into the strip\'s input grip and along the strip' } }));
-  cordFlows.forEach(pts => flows.push(flow(managedRoute(pts, 0.02), 'lv', { count: 4, speed: 0.2, size: 0.009, trail: false, audit: { through: true, why: 'current inside the drawn C19/C20 cord from the strip outlet down the side channel to the supply inlet' } })));
+  cordFlows.forEach(pts => flows.push(flow(managedRoute(pts, 0.02, { limit: 0.48, steps: quality.mobile ? 4 : 7 }), 'lv', { count: 4, speed: 0.2, size: 0.009, trail: false, audit: { through: true, why: 'current inside the drawn C19/C20 cord from the strip outlet down the side channel to the supply inlet' } })));
   // 54 V forward along the floor copper under the motherboard tray, up the midplane into the GPU tray: the server level's own routes
   // (tray.js dgxPowerRoute), in the rack's meters at the pulled server's frame
   const atServer = ([x, y, z]) => [tx(x), ty(y), tz(z)], audit = dgxFlowAudit();

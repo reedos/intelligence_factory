@@ -553,7 +553,8 @@ it('rack optics seat on compute units, retain generation port counts and termina
   // face and cable triangle for every lead needlessly scales with rack detail.
   const connectors=meshes(hardware).filter(o=>(Array.isArray(o.material)?o.material:[o.material]).some((m:any)=>m.name.startsWith('MPO APC connector boot')));
   expect(connectors.length).toBeGreaterThan(0);
-  const cables=meshes(hardware).filter(o=>(Array.isArray(o.material)?o.material:[o.material]).some((m:any)=>m.name.startsWith('Optical patch cable jacket')));
+  // the jackets are drawn natively along their routes (rack-optics.js), not baked into the GLB
+  const cables=meshes(b.scene).filter(o=>(Array.isArray(o.material)?o.material:[o.material]).some((m:any)=>m.name.startsWith('Optical patch cable jacket')));
   expect(cables.length).toBeGreaterThan(0);
   for(const cable of cables){
    const box=new THREE.Box3().setFromObject(cable);

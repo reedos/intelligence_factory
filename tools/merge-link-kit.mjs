@@ -34,9 +34,10 @@ const tray = (accel, files) => ({ dir: 'tray', target: `compute-tray-${accel}`, 
   nodeName: (group, mesh) => `Blender ${group} kit ${mesh}`, extras: group => group === 'cooling' ? { ifxLayer: 'cooling', kit: true } : { kit: true } });
 Object.assign(KITS, { 'tray-rubin': tray('rubin', ['front', 'static', 'cold']), 'tray-gb200': tray('gb200', ['front', 'static']),
   'tray-gb300': tray('gb300', ['front', 'static']), 'tray-h100': tray('h100', ['motherboard']) });
-// The racks: every piece stands over the plain face it replaces (kit-<variant>.json "covers"); nothing is removed and
-// nothing here moves, so all of it sits at the model's root. GB200 and GB300 share the NVL72 cabinet's kit.
-const rack = (accel, variant, files) => ({ dir: 'rack', target: `compute-rack-${accel}`, replaced: [],
+// The racks: every piece stands over the plain face it replaces (kit-<variant>.json "covers"); nothing here
+// moves, so all of it sits at the model's root. GB200 and GB300 share the NVL72 cabinet's kit.
+// The fiber jackets and the DGX H100's supply cords leave the file: rack-optics.js and rack.js draw them along their own routes (12/25/2026).
+const rack = (accel, variant, files) => ({ dir: 'rack', target: `compute-rack-${accel}`, replaced: ['', '.001', '.002', '.003'].map(n => `Optical patch cable jacket${n}`).concat('C19/C20 power cord jacket'),
   pieces: files.map(f => [`rack-parts-${f}-${variant}.glb`, null, 'hardware']),
   nodeName: (group, mesh) => `Blender ${group} kit ${mesh}`, extras: () => ({ kit: true }) });
 Object.assign(KITS, { 'rack-rubin': rack('rubin', 'rubin', ['frame', 'trays']), 'rack-gb200': rack('gb200', 'gb', ['frame', 'trays']),
