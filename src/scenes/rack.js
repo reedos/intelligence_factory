@@ -18,6 +18,7 @@ import { DGX, DGX_RACK, dgxNicTops, dgxStacks, dgxServerY, dgxUnitY, dgxMgmtY, d
 import { NVL_TRAY, NVL_BOARD_X, NVL_COLD_PLATES, NVL_FAN_ROTORS, NVL_FRONT, NVL_REAR, nvlHose, nvlWallTube, dgxPowerRoute, dgxNvlRoute, dgxFlowAudit } from './tray.js';
 import { RUBIN_COLD_PLATES, RUBIN_FRONT, RUBIN_REAR } from './tray-rubin.js';
 import { RUBIN_RACK_SEAT } from './rubin-rack-seat.js';
+import { NVL_RACK_SEAT, SWITCH_TRAY, TRAY_BOX } from './nvl-rack-seat.js';
 import { OSFP_U, QSFP_U } from './osfp-size.js';
 const TRAY_UNIT = 0.1;
 export { NVL_COLD_PLATES };
@@ -59,79 +60,15 @@ function mgmtFace(g, w, h) {
   g.fillStyle = '#d7dbe0'; g.fillRect(990 * sx, 60 * sy, 22 * sx, 10 * sy);              // label pull-tab
 }
 
-// 1U tray faces at 0.43 mm per texel (1024 x 96 over 0.44 m). Sourced content only. GB200/GB300 (NVIDIA's DGX GB rack figures
-// and compute-tray front views): champagne compute and NVLink switch trays, black power shelves. A compute tray's face is
-// three bays (tray.js NVL_FRONT): a BlueField-3/OSFP bay at each end and the center bay with the eight-slot E1.S cage (four
-// sleds fitted, NVIDIA: "4x 3.84TB E1.S") and the BMC, USB, DisplayPort and console ports. Its OSFP and QSFP112 cages are
-// real geometry (rack-optics.js) and so are its out-of-band RJ45 jacks (rack-mgmt.js), so those are only dark openings here.
-// A power shelf: the power-management board with its RJ45 at the left and six supplies with square-mesh grilles and two
-// green LEDs each (NVIDIA's power shelf figure). Vera Rubin's compute trays wear the tray level's own front as real geometry
-// (rubinFront below, tools/rubin-rack-fronts.mjs), so they have no painted face; its 3RU 110 kW shelves
-// (Cisco, Inventec) are drawn black with six supplies. Vent perforation, labels, latches and light pipes are representative
-// (ASSUMPTIONS 'nvl72-tray-faces').
-const CHAMPAGNE = '#8c7d5a', CHAMPAGNE_DARK = '#5c5139';
-function perforate(g, x0, y0, x1, y1, step, rad, color = '#0a0c0f') {
-  g.fillStyle = color;
-  for (let y = y0, row = 0; y < y1; y += step * 0.87, row++) for (let x = x0 + (row % 2) * step / 2; x < x1; x += step) { g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill(); }
-}
-function labelStrip(g, x, y, w, h, seed) {
-  const r = rng(seed);
-  g.fillStyle = '#c9ced3'; g.fillRect(x, y, w, h);
-  g.fillStyle = '#1b1e22'; for (let bx = x + 3; bx < x + w - 3; bx += 1 + Math.floor(r() * 3)) if (r() < 0.55) g.fillRect(bx, y + 3, 1, h - 6);
-}
-function trayTex(kind, generation) {
+// Painted 1U faces at 0.43 mm per texel (1024 x 96 over 0.44 m), for what has no modeled front: the power shelves and the management
+// switches. A power shelf: the power-management board with its RJ45 at the left and six supplies with square-mesh grilles and two
+// green LEDs each (NVIDIA's power shelf figure). Vera Rubin's 3RU 110 kW shelves (Cisco, Inventec) are drawn black with six supplies.
+// Vent perforation, labels, latches and light pipes are representative (ASSUMPTIONS 'nvl72-tray-faces'). The compute and NVLink
+// switch trays wear the shared Blender kit's own fronts (tools/rack-trays.mjs, tools/rubin-rack-fronts.mjs); nvlFront, switchFront
+// and rubinFront below are their plain stand-ins.
+function trayTex(kind) {
   const tall = kind === 'ps3';
   return canvasTex(1024, tall ? 288 : 96, (g, w, h) => {
-    const rubin = generation === 'rubin', gb = !rubin;
-    const px = u => (u + 2.2) / 4.4 * w, py = y => h - y / 0.0436 * h;    // tray units across; y meters above the tray floor (1U)
-    if (kind === 'compute' && gb) {
-      const F = NVL_FRONT[generation] || NVL_FRONT.gb200;
-      g.fillStyle = CHAMPAGNE; g.fillRect(0, 0, w, h);
-      g.fillStyle = CHAMPAGNE_DARK; g.fillRect(0, 0, w, 3); g.fillRect(0, h - 3, w, 3);
-      // the bay separators
-      for (const x of F.bezelX.slice(1, -1)) { g.fillStyle = '#2a251b'; g.fillRect(px(x) - 2, 4, 4, h - 8); }
-      // perforation over each bay, clear of its openings
-      const holes = [...F.cageX.map(x => [x, OSFP_U.cageW, F.cageY, OSFP_U.cageH]), ...F.storageX.map(x => [x, QSFP_U.cageW, F.storageY, QSFP_U.cageH]),
-        ...F.mgmt.map(m => [m.x, 0.16, m.y, 0.135]), [F.inband.x, 0.16, F.inband.y, 0.135]];
-      const open = (x, y) => holes.some(([hx, hw, hy, hh]) => Math.abs(x - px(hx)) < px(hw / 2) - px(0) + 6 && Math.abs(y - py(hy * 0.1)) < (hh / 2) * 0.1 / 0.0436 * h + 6);
-      for (const bx of F.bays) {
-        g.fillStyle = '#0a0b0c';
-        for (let y = 12, row = 0; y < h - 10; y += 7, row++) for (let x = px(bx - 0.6) + (row % 2) * 3.5; x < px(bx + 0.6); x += 7) if (!open(x, y)) { g.beginPath(); g.arc(x, y, 2.2, 0, Math.PI * 2); g.fill(); }
-      }
-      // the openings behind the real cages and jacks
-      g.fillStyle = '#07080a';
-      for (const [hx, hw, hy, hh] of holes) g.fillRect(px(hx - hw / 2), py((hy + hh / 2) * 0.1), px(hw) - px(0), (hh * 0.1) / 0.0436 * h);
-      // the E1.S cage: eight slots, four sleds fitted (bays 0, 2, 4, 6); a sled's carrier, latch, light pipe and pull tab
-      const dv = F.drives, sw = Math.round(dv.pitch / 4.4 * w);
-      dv.x.forEach((dx, i) => {
-        const x = Math.round(px(dx)) - sw / 2;
-        g.fillStyle = '#121315'; g.fillRect(x, 8, sw - 1, 80);
-        if (!dv.fitted.includes(i)) { g.fillStyle = '#2a2b2e'; g.fillRect(x + 3, 12, sw - 7, 72); }
-      });
-      for (const i of dv.fitted) {
-        const dx = dv.x[i], fw = Math.round(dv.w / 4.4 * w), x = Math.round(px(dx)) - fw / 2;
-        g.fillStyle = '#545c64'; g.fillRect(x, 10, fw, 76);
-        g.fillStyle = '#b9ab84'; g.fillRect(x + 2, 14, fw - 4, 58);
-        g.fillStyle = '#1a1f24'; g.fillRect(x + 4, 74, fw - 8, 8);
-        g.fillStyle = '#5cf29a'; g.fillRect(x + 4, 16, 4, 4);
-      }
-      // console: USB under the BMC jack, DisplayPort and USB-C beside it, the pull tab
-      g.fillStyle = '#07080a'; g.fillRect(px(F.console.usbX) - 11, py(0.017) - 6, 22, 11);
-      g.fillRect(px(F.console.dpX) - 8, py(0.03) - 6, 16, 10); g.fillRect(px(F.console.dpX) - 7, py(0.017) - 4, 14, 8);
-      g.fillStyle = '#1a1b1d'; g.fillRect(px(F.console.pullX) - 3, 10, 6, 76);
-      g.fillStyle = '#47cfff'; g.fillRect(px(0.66), 14, 6, 6);
-      return;
-    }
-    if (kind === 'switch' && gb) {
-      // NVLink switch tray (NVIDIA's rack figures and SuperPOD components): champagne, perforated, with the BMC RJ45 and the two
-      // COMe RJ45 management ports and a USB port at the left
-      g.fillStyle = CHAMPAGNE; g.fillRect(0, 0, w, h);
-      g.fillStyle = CHAMPAGNE_DARK; g.fillRect(0, 0, w, 3); g.fillRect(0, h - 3, w, 3);
-      perforate(g, 230, 14, 980, 84, 7, 2.2);
-      for (let k = 0; k < 3; k++) { g.fillStyle = '#5c5f63'; g.fillRect(60 + k * 44, 30, 36, 34); g.fillStyle = '#07080a'; g.fillRect(63 + k * 44, 33, 30, 28); g.fillStyle = '#5cf29a'; g.fillRect(64 + k * 44, 26, 5, 3); }
-      g.fillStyle = '#07080a'; g.fillRect(196, 38, 22, 12);
-      return;
-    }
     if (kind === 'ps' || kind === 'ps3') {
       // a black power shelf: the power-management board (RJ45, LEDs) at the left, six supplies with square-mesh grilles
       g.fillStyle = '#16181b'; g.fillRect(0, 0, w, h);
@@ -152,11 +89,7 @@ function trayTex(kind, generation) {
     g.fillStyle = '#2f363e'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#0d0e10'; g.fillRect(0, 0, w, 4); g.fillRect(0, h - 4, w, 4);
     g.fillStyle = '#4a525b'; g.fillRect(0, 4, w, 2);                                  // folded top edge catches light
-    if (kind === 'switch') {
-      perforate(g, 380, 16, 900, 84, 9, 3);
-      labelStrip(g, 916, 20, 80, 22, 9);
-      g.fillStyle = '#5cf29a'; g.fillRect(930, 60, 8, 6); g.fillRect(948, 60, 8, 6);
-    } else if (kind === 'mgmt') {
+    if (kind === 'mgmt') {
       mgmtFace(g, w, h);
     } else {
       g.fillStyle = '#16181c'; g.fillRect(0, 0, w, h);
@@ -449,35 +382,9 @@ function earFasteners(B, y, z, offsets = [0]) {
   }
 }
 
-// Low-relief service geometry over the existing representative front panel:
-// recessed grille frame, folded border and two-ended pull handle. Grille bars
-// are ventilation, not additional I/O port counts.
-function serviceFace(B, y, z, heavy, kind, rubin = false) {
-  if (kind === 'ps') {
-    // a black shelf: no folded collar line, a dark pull handle at each end
-    for (const x of [-0.212, 0.212]) rbox(B, 0.008, (rubin ? 3 : 1) * U * 0.5, 0.006, MAT.black, x, y, z + 0.004, { r: 0.3 });
-    return;
-  }
-  rbox(B, 0.414, 0.003, 0.004, rubin ? COLLAR : TRIM, 0, y - U * 0.43, z + 0.002, { r: 0.3 });
-  if (kind === 'switch' && rubin) {
-    B.box(0.147, U * 0.58, 0.002, MAT.black, -0.126, y, z + 0.0015);
-    if (heavy) for (let i = 0; i < 20; i++) B.box(0.0015, U * 0.48, 0.0025, MAT.darkSteel, -0.195 + i * 0.0073, y, z + 0.0035);
-  }
-  // champagne curved pull handles at both ends (NVIDIA's DGX GB figures; ServeTheHome: the gold features on the NVLink switch
-  // trays are handles); Rubin's compute trays bring their own front
-  const gold = kind === 'switch' || !rubin;
-  for (const x of gold && kind === 'compute' ? [-0.212, 0.212] : [-0.204, 0.194]) {
-    if (gold) {
-      // bent pull handle: two standoffs and a proud grip bar
-      for (const dy of [-0.013, 0.013]) B.box(0.008, 0.005, 0.016, TRIM, x, y + dy, z + 0.008);
-      rbox(B, 0.011, U * 0.72, 0.006, TRIM, x, y, z + 0.0185, { r: 0.35 });
-      continue;
-    }
-    rbox(B, 0.009, U * 0.57, 0.004, COLLAR, x, y, z + 0.004, { r: 0.22 });
-    // The black grip sits on the collar front; its rear must not coincide
-    // with the collar rear (which caused a second, overlapping back face).
-    B.box(0.005, U * 0.34, 0.002, MAT.black, x, y, z + 0.007);
-  }
+// A black power shelf's two dark pull handles.
+function serviceFace(B, y, z, rubin) {
+  for (const x of [-0.212, 0.212]) rbox(B, 0.008, (rubin ? 3 : 1) * U * 0.5, 0.006, MAT.black, x, y, z + 0.004, { r: 0.3 });
 }
 
 // ---------- four DGX H100 servers, air-cooled ----------
@@ -742,8 +649,36 @@ function rubinFront(B, floor) {
   for (const x of F.driveX) for (const dy of F.driveY) B.box(0.033, 0.0125, 0.003, MAT.darkSteel, x * t, y(dy), z(F.faceZ) + 0.001);
 }
 
+// NVIDIA's bronze front, as the GB200/GB300 compute trays and all three NVLink switch trays wear it: a face, two rounded end posts
+// and two flat bow handles that meet at the center. Tray units from the tray's origin at z0; plain stand-ins, as above.
+function bowFront(B, floor, z0, faceZ, handleZ) {
+  const t = TRAY_UNIT, z = v => z0 + v * t;
+  B.box(0.438, U * 0.88, 0.006, TRIM, 0, floor + 0.0236, z(faceZ) - 0.003);
+  for (const s of [-1, 1]) {
+    B.cyl(0.0105, 0.039, TRIM, s * 0.2295, floor + 0.024, z(faceZ + 0.2), 14);
+    rbox(B, 0.222, 0.0042, (handleZ - faceZ) * t, TRIM, s * 0.1125, floor + 0.0022, z((faceZ + handleZ) / 2), { r: 0.3 });
+  }
+}
+function jackFront(B, x, y, z) { B.box(0.018, 0.0118, 0.005, MAT.nickel, x, y, z - 0.001); B.box(0.0105, 0.0085, 0.0004, MAT.black, x, y - 0.0008, z + 0.0017); }
+// A closed GB200/GB300 compute tray's front from the tray level's own numbers (tray.js NVL_FRONT)
+function nvlFront(B, floor, accel) {
+  const F = NVL_FRONT[accel], t = TRAY_UNIT, face = 3.832, z = v => NVL_RACK_SEAT.z + v * t, y = v => floor + v * t;
+  bowFront(B, floor, NVL_RACK_SEAT.z, face, 4.24);
+  for (const x of F.cageX) {
+    B.box(OSFP_U.w * t, OSFP_U.h * t, (F.faceZ - face) * t, MAT.nickel, x * t, y(F.cageY), z((F.faceZ + face) / 2));
+    B.box(0.015, 0.008, 0.0004, MAT.black, x * t, y(F.cageY), z(F.faceZ) + 0.0004);
+  }
+  for (const x of F.storageX) { B.box(QSFP_U.cageW * t, QSFP_U.cageH * t, 0.003, MAT.nickel, x * t, y(F.storageY), z(face)); B.box(QSFP_U.innerW * t, QSFP_U.innerH * t, 0.0004, MAT.black, x * t, y(F.storageY), z(face) + 0.0018); }
+  for (const j of [...F.mgmt, F.inband]) jackFront(B, j.x * t, y(j.y), z(face));
+  for (const x of F.drives.x) B.box(0.0125, 0.034, 0.002, COLLAR, x * t - 0.001, y(0.22), z(face) + 0.001);   // the eight E1.S carriers
+}
+function switchFront(B, floor, z0, tray) {
+  bowFront(B, floor, z0, tray.faceZ, tray.handleZ);
+  for (let k = 0; k < 4; k++) jackFront(B, (tray.jack[0] + k * tray.jackPitch) * TRAY_UNIT, floor + tray.jack[1] * TRAY_UNIT, z0 + tray.faceZ * TRAY_UNIT);
+}
+
 function buildNVL({ quality, model, state }) {
-  const rubin = model.accel.id === 'rubin', switchChips = rubin ? 4 : 2;
+  const rubin = model.accel.id === 'rubin', switchTray = SWITCH_TRAY[model.accel.id], switchChips = switchTray.chips.length, SEAT = rubin ? RUBIN_RACK_SEAT : NVL_RACK_SEAT;
   const feedV = model.power.id === 'dc800' ? 'hvdc' : 'lv';
   const scene = new THREE.Scene();
   const flows = [], dataFlows = [], heatFlows = [];
@@ -757,7 +692,7 @@ function buildNVL({ quality, model, state }) {
   const RZ = ZF - 0.07 - DEPTH.compute, dz = RZ - (ZB + 0.1);
   // Rear EIA rails 4 mm outboard of the 440 mm trays, at the tray rears, so the corner manifolds and their couplers
   // stand clear of them and of the corner posts (they used to clip both by about 15 mm).
-  room(scene, quality, S, N, W, H, D, { rearRail: { x: 0.227, z: RZ }, seat: rubin ? RUBIN_RACK_SEAT : null });
+  room(scene, quality, S, N, W, H, D, { rearRail: { x: 0.227, z: RZ }, seat: SEAT });
 
   // ---------- trays ----------
   // eight power shelves (four under, four over the compute block), 18 compute and 9 switch trays (nvl72-layout.js)
@@ -766,7 +701,7 @@ function buildNVL({ quality, model, state }) {
   // row (31), so the lower row of a shelf is counted from its own group's first row, not from the row number's parity
   // (until 12/03/2026 the upper shelves were drawn from rows 32 and 34: 1.5U too high, over the management switches).
   const shelfUpper = i => rubin && layout[i] === 'ps' && (i - (i < NVL_ROWS.lowerCompute ? 0 : NVL_ROWS.topShelfFirst)) % 2 === 1;
-  const TEX = { compute: rubin ? null : trayTex('compute', model.accel.id), switch: trayTex('switch', model.accel.id), ps: trayTex('ps'), mgmt: trayTex('mgmt'), blank: trayTex('blank') };
+  const TEX = { ps: trayTex('ps'), mgmt: trayTex('mgmt'), blank: trayTex('blank') };
   const PULLED = NVL_PULLED, SWITCH_PULLED = NVL_SWITCH_PULLED, TOP_SHELF = NVL_ROWS.topShelf;   // trays pulled out for view
   const trayY = i => nvlTrayY(i, model.accel.id), rowH = i => nvlRowH(i, model.accel.id);
   // The rear interface comes from the tray level (tray.js NVL_REAR / tray-rubin.js RUBIN_REAR, tray units x TRAY_UNIT): the four NVLink
@@ -795,13 +730,14 @@ function buildNVL({ quality, model, state }) {
   // 1U trays at 43.6 mm (Lenovo LP2357) in the 44.45 mm pitch; Vera Rubin's 110 kW shelves are 3RU, two LAYOUT rows each
   for (const [k, idxs] of Object.entries(kinds)) {
     const shelf3 = rubin && k === 'ps', items = idxs.filter(i => i !== PULLED && i !== SWITCH_PULLED && !shelfUpper(i));
-    const own = rubin && k === 'compute';                                       // its front is geometry: the box stops behind it, in black
+    const own = k === 'compute' || k === 'switch';                              // its front and side are geometry: the box stops behind them, in black
     const front = own ? new THREE.MeshStandardMaterial({ color: 0x08080a, roughness: 0.75, metalness: 0.1 })
-      : new THREE.MeshStandardMaterial({ map: shelf3 ? trayTex('ps3', model.accel.id) : TEX[k], roughness: 0.5, metalness: 0.35 });
-    const side = new THREE.MeshStandardMaterial({ color: k === 'ps' ? 0x24272b : 0x434a53, roughness: 0.5, metalness: 0.5 });
-    const face = own ? RUBIN_RACK_SEAT.boxZ : ZF - 0.07, h = shelf3 ? 3 * U * 0.98 : U * 0.98, d = DEPTH[k] - (ZF - 0.07 - face);
-    const m = new THREE.InstancedMesh(new THREE.BoxGeometry(trayW, h, d), [side, side, side, side, front, side], items.length);
-    items.forEach((i, n) => m.setMatrixAt(n, mtx(0, shelf3 ? trayY(i) + rowH(i) / 2 : trayY(i), face - d / 2)));
+      : new THREE.MeshStandardMaterial({ map: shelf3 ? trayTex('ps3') : TEX[k], roughness: 0.5, metalness: 0.35 });
+    const side = own ? front : new THREE.MeshStandardMaterial({ color: k === 'ps' ? 0x24272b : 0x434a53, roughness: 0.5, metalness: 0.5 });
+    const face = own ? SEAT.boxZ : ZF - 0.07, h = shelf3 ? 3 * U * 0.98 : own ? TRAY_BOX.y1 - TRAY_BOX.y0 : U * 0.98;
+    const rear = rubin && k === 'switch' ? switchTray.z + switchTray.rearZ * TRAY_UNIT : ZF - 0.07 - DEPTH[k], d = face - rear, w = own ? 2 * TRAY_BOX.halfWidth : trayW, up = own ? (TRAY_BOX.y0 + TRAY_BOX.y1 - U) / 2 : 0;
+    const m = new THREE.InstancedMesh(new THREE.BoxGeometry(w, h, d), [side, side, side, side, front, side], items.length);
+    items.forEach((i, n) => m.setMatrixAt(n, mtx(0, shelf3 ? trayY(i) + rowH(i) / 2 : trayY(i) + up, face - d / 2)));
     m.castShadow = m.receiveShadow = true; scene.add(m);
   }
   // The free units (NVIDIA's rack figure): a 1U brush-strip cable manager over the management switches and blanking above it,
@@ -826,13 +762,14 @@ function buildNVL({ quality, model, state }) {
   for (let k = 0; k < 4; k++) S.box(W - 0.12, 0.012, 0.004, SEISMIC, 0, bBot + 0.05 + k * (bTop - bBot - 0.08) / 3, ZF - 0.075);   // front face slats
   // NVIDIA's champagne bezel frame around the compute and NVLink switch trays, and a second one around the two management
   // switches (DGX GB200 and GB300 rack figures): a rounded frame proud of the tray faces, in the free unit above and below
-  const frame = (y0, y1) => {
-    const z = ZF - 0.07 + 0.03, t = 0.018, w = 0.47;
-    for (const s of [-1, 1]) rbox(S, t, y1 - y0, 0.02, TRIM, s * (w / 2 - t / 2), (y0 + y1) / 2, z, { r: 0.3 });
+  // (round the compute and switch trays its uprights stand outboard of the trays' end posts, slim enough to clear the pulled trays' rails)
+  const frame = (y0, y1, side = 0.018, w = 0.47) => {
+    const z = ZF - 0.07 + 0.03, t = 0.018;
+    for (const s of [-1, 1]) rbox(S, side, y1 - y0, 0.02, TRIM, s * (w - side) / 2, (y0 + y1) / 2, z, { r: 0.3 });
     for (const y of [y0 + t / 2, y1 - t / 2]) rbox(S, w, t, 0.02, TRIM, 0, y, z, { r: 0.3 });
   };
   if (!rubin) {
-    frame(trayY(NVL_ROWS.lowerCompute) - U / 2 - U * 0.7, trayY(NVL_ROWS.lastCompute) + U / 2 + U * 0.7);
+    frame(trayY(NVL_ROWS.lowerCompute) - U / 2 - U * 0.7, trayY(NVL_ROWS.lastCompute) + U / 2 + U * 0.7, 0.01, 0.505);
     frame(trayY(NVL_ROWS.mgmt) - U / 2 - U * 0.6, trayY(NVL_ROWS.mgmt + 1) + U / 2 + U * 0.25);
   }
   // tray ears, and a proud handle nub on every real tray so the front reads as serviceable hardware, not a picture
@@ -840,10 +777,12 @@ function buildNVL({ quality, model, state }) {
     if (i === PULLED || i === SWITCH_PULLED) return;
     if (k === 'mgmt') { mgmtHardware(N, trayY(i), ZF - 0.07, !quality.mobile, i, { leads: false }); return; }
     if (shelfUpper(i)) return;                                                    // the upper half of a 3RU shelf
-    if (k === 'compute' && rubin) { rubinFront(N, trayY(i) - U / 2); return; }        // the tray's own end posts stand on the rails: no ears
+    // a tray's own end posts stand on the rails: no ears
+    if (k === 'compute') { if (rubin) rubinFront(N, trayY(i) - U / 2); else nvlFront(N, trayY(i) - U / 2, model.accel.id); return; }
+    if (k === 'switch') { switchFront(N, trayY(i) - U / 2, switchTray.z, switchTray); return; }
     const y = rubin && k === 'ps' ? trayY(i) + rowH(i) / 2 : trayY(i), h = rubin && k === 'ps' ? 3 : 1;
-    serviceFace(N, y, ZF - 0.07, !quality.mobile, k, rubin);
-    const earBack = rubin ? RUBIN_RACK_SEAT.railZ + 0.006 : ZF - 0.07, earFront = ZF - 0.06;
+    serviceFace(N, y, ZF - 0.07, rubin);
+    const earBack = SEAT.railZ + 0.006, earFront = ZF - 0.06;
     for (const s of [-1, 1]) N.box(0.03, U * 0.9 * h, earFront - earBack, MAT.galv, s * EIA.earX, y, (earFront + earBack) / 2);
     if (!quality.mobile) earFasteners(N, y, ZF - 0.0585);
     if (k === 'ps' && !rubin) for (let s = 0; s < 6; s++) rbox(N, 0.006, U * 0.52, 0.008, MAT.black, -0.22 + (70 + s * 158 + 150) / 1024 * 0.44, y, ZF - 0.07 + 0.004, { r: 0.4 });
@@ -859,13 +798,19 @@ function buildNVL({ quality, model, state }) {
   scene.userData.pulledTray = { x: 0, floor: py - U / 2, z: pz, width: trayW, depth: trayD, front: ZF, accel: model.accel.id };   // the pulled tray's frame in the rack (compute-blender.js, tools/tray-overlay.mjs)
   // the tray level tones its own white parts down (tray-rubin.js SKINS); under the rack's stronger lamps they burned out
   // its side walls are bare steel, which stands black against this level's dark surroundings: the pan's satin finish instead
-  if (rubin) scene.userData.pulledTones = { 'Tray frame white': { tone: 0.34 }, 'Tray spring white': { tone: 0.5 }, 'Tray wall steel': { tone: 0.62, metal: 0.5, rough: 0.6 } };
+  // The bronze is a mirror of dark surroundings here: less metallic, it keeps the
+  // color NVIDIA's rack figures give the whole front. Vera Rubin's champagne the same: its upright face stood near black under the handles.
+  const steel = { tone: 0.62, metal: 0.5, rough: 0.6 }, bronze = { tone: 1.04, metal: 0.7, rough: 0.42 }, champagne = { tone: 0.98, metal: 0.6, rough: 0.44 };
+  scene.userData.pulledTones = { 'Tray frame white': { tone: 0.34 }, 'Tray spring white': { tone: 0.5 }, 'Tray wall steel': steel, 'Tray hose gray': { tone: 0.5 }, 'Tray connector white': { tone: 0.55 }, 'Tray board green': { tone: 0.42 },
+    'Tray bronze': bronze, 'Tray bronze carrier': bronze, 'Tray bronze shade': bronze, 'Tray champagne': champagne, 'Tray champagne door': champagne, 'Tray sheet steel': { tone: 0.72, metal: 0.6 }, 'Tray pan gray': { tone: 0.8, metal: 0.6 } };
   const pulled = new Builder();
   const TU = TRAY_UNIT;
   const plates = (rubin ? RUBIN_COLD_PLATES : NVL_COLD_PLATES).map(p => ({ x: p.x * TU, z: p.z * TU, w: p.w * TU, d: p.d * TU, kind: p.kind }));
   const fanItems = [];
   if (!rubin) NVL_FAN_ROTORS.forEach(r => fanItems.push({ p: [r.x * TU, py - U / 2 + r.y * TU, pz + r.z * TU], axis: 'z', r: r.r * TU }));
-  for (const x of [-0.26, 0.26]) pulled.box(0.012, 0.012, trayD + out, MAT.galv, x, py - U / 2 + 0.006, pz - out / 2); // slide rails
+  // slide rails, against the tray's walls (0.2206 with their rivets) and inside the front mounting rails (0.2268)
+  const slide = (B, y, z0, z1) => { for (const x of [-1, 1]) B.box(0.0042, 0.012, z1 - z0, MAT.galv, x * 0.2243, y + 0.008, (z0 + z1) / 2); };
+  slide(pulled, py - U / 2, pz - trayD / 2 - out, pz + trayD / 2 - 0.05);
   scene.add(pulled.build());
   const fans = spinners(fanItems, MAT.darkSteel, { blades: 7, speed: 8 });
   fans.mesh.userData.computeDynamic = 'rotor';
@@ -874,39 +819,29 @@ function buildNVL({ quality, model, state }) {
   // One of the nine existing switch trays is opened for service inspection.
   // Its rear remains connected to the illustrative spine through schematic
   // motion only; the service displacement is not extra production cabling.
-  // the opened switch tray keeps its front where it was (z 1.065) at its own depth (770 mm on GB200/GB300)
-  const swD = DEPTH.switch, sy = trayY(SWITCH_PULLED), sz = 1.065 - swD / 2;
-  scene.userData.switchTray = { y: sy, z: sz, depth: swD, floor: sy - U / 2 };   // the opened switch tray's frame (rack-inspection-detail.py)
+  // the opened switch tray stands out until its switches clear the closed tray above it (nvl-rack-seat.js), at its own depth
+  const swD = DEPTH.switch, sy = trayY(SWITCH_PULLED), sw0 = switchTray.out, sz = sw0 - switchTray.open;
+  scene.userData.switchTray = { y: sy, z: sz, depth: swD, floor: sy - U / 2, origin: sw0 };   // the opened switch tray's frame; origin: the kit's own (tools/rack-trays.mjs)
   S.box(trayW,.004,swD,PAN,0,sy-U/2+.004,sz);
   S.box(.405,.003,swD-.22,MAT.pcbBlack,0,sy-U/2+.009,sz-.02);
   for(const x of [-.22,.22])S.box(.004,U*.90,swD,PAN,x,sy,sz);
-  // NVIDIA's switch-tray top view: the two NVSwitch chips side by side about a quarter of the depth from the rear
-  const swRear = sz - swD / 2, switchPositions = rubin ? [[-.10,-.12],[.10,-.12],[-.10,.06],[.10,.06]] : [[-.11, swRear + .2 - sz],[.11, swRear + .2 - sz]];
+  // the switch chips' places, from the middle of the tray (nvl-rack-seat.js, NVIDIA's three switch-tray figures)
+  const swRear = sw0 + switchTray.rearZ * TRAY_UNIT, switchPositions = switchTray.chips.map(([x, z]) => [x * TRAY_UNIT, sw0 + z * TRAY_UNIT - sz]);
   scene.userData.switchTray.chips = switchPositions;
   switchPositions.forEach(([x,z],i)=>{
     const silicon=MAT.silicon.clone();silicon.name=`NVLink ${rubin ? 6 : 5} switch silicon`;
     const m=new THREE.Mesh(new THREE.BoxGeometry(.085,.010,.085),silicon);
-    m.name=`NVLink switch ASIC ${i+1}`;m.position.set(x,sy+.004,sz+z);scene.add(m);
-    N.box(.099,.003,.099,MAT.nickel,x,sy-.003,sz+z);
-    // out of the ASIC's rear edge onto the board, straight back along it (both ASICs alike, mirrored), then the
-    // schematic tether to the spine, inboard of the rear frame's vertical members
-    const yb=sy-U/2+.0135;
-    // ...out through the tray's rear connector, back through its own empty slot (the tray is pulled for inspection)
-    // and into the cable cartridge behind it: GB ASICs to the inner cartridges, Rubin's front pair to the outer ones
-    const cart=Math.sign(x)*(rubin&&z>0?outerCart:innerCart),face=ZB+.08-.067;
-    // (the tray's rear blind-mate module, rack-inspection-detail.py: 46 mm wide at the cartridge's x, 42 mm deep at the rear edge)
-    const r0 = swRear + .1;
-    dataFlows.push(flow([[x,sy+.002,sz+z],[x,yb,sz+z-.05],[x,yb,r0],[cart,yb,swRear+.05],[cart,yb,face]],'nvl',
-      {count:8,speed:.55,size:.006,trailR:.002,audit:{within:[[cart-.03,yb-.02,swRear-.01,cart+.03,yb+.03,swRear+.05],[cart-.04,sy-.03,face-.013,cart+.04,sy+.03,RZ+.025]],why:'through the tray rear NVLink connector, then its own slot connector and cartridge'}}));
+    m.name=`NVLink switch ASIC ${i+1}`;m.position.set(x,sy-.006,sz+z);scene.add(m);
+    N.box(.099,.003,.099,MAT.nickel,x,sy-.013,sz+z);
+    // out of the ASIC's rear edge onto the board, back along it to the tray's rear connector (a mirrored pair alike), then the schematic
+    // tether to the spine: back through the tray's own empty slot (it is pulled for inspection) and into the cable cartridge behind it.
+    // GB ASICs feed the inner cartridges; Rubin's outer pair the outer ones.
+    const yb=sy-U/2+(rubin?.0185:.0135),cart=Math.sign(x)*(rubin&&Math.abs(x)>.07?outerCart:innerCart),face=ZB+.08-.067;
+    dataFlows.push(flow([[x,sy-.006,sz+z],[x,yb,sz+z-.03],[cart,yb,swRear+.05],[cart,yb,face]],'nvl',
+      {count:8,speed:.55,size:.006,trailR:.002,audit:{within:[[cart-.03,yb-.02,swRear-.01,cart+.03,yb+.03,swRear+.05],[cart-.04,sy-.03,face-.013,cart+.04,sy+.03,Math.max(RZ+.025,rubin?sw0+switchTray.connectorZ*TRAY_UNIT+.002:0)]],why:'through the tray rear NVLink connector, then its own slot connector and cartridge'}}));
   });
-  // Gold removal handles as bent rod (ServeTheHome: the gold features on the
-  // NVLink switch shelves are handles), not full-width trim slabs.
-  for (const x of [-0.204, 0.194]) {
-    for (const dy of [-0.013, 0.013]) N.box(0.008, 0.005, 0.016, TRIM, x, sy + dy, sz + swD / 2 + 0.021);
-    rbox(N, 0.011, U * 0.72, 0.006, TRIM, x, sy, sz + swD / 2 + 0.031, { r: 0.35 });
-  }
-  const sf=new THREE.Mesh(new THREE.PlaneGeometry(trayW,U*.90),new THREE.MeshStandardMaterial({map:TEX.switch,roughness:.45,metalness:.45}));sf.position.set(0,sy,sz+swD/2+.013);scene.add(sf);
-  for(const x of [-.25,.25])S.box(.01,.01,1.38,MAT.galv,x,sy-U/2+.003,.355);
+  switchFront(N, sy - U / 2, sw0, switchTray);
+  slide(S,sy-U/2,-.335,sz+swD/2-.055);
   scene.userData.computeGeneration={id:model.accel.id,computeTrays:18,switchTrays:9,switchChipsPerTray:switchChips,openedSwitchChips:switchPositions.length,computeFans:rubin?0:8,representative:true};
 
   // ---------- rear: busbar, clips, NVLink spine, manifolds ----------
@@ -974,9 +909,9 @@ function buildNVL({ quality, model, state }) {
   layout.forEach((k, i) => {
     if (k !== 'compute' && k !== 'switch') return;
     const y = trayY(i);
-    // Vera Rubin's compute trays carry their connectors ahead of their coupler tips (RUBIN_REAR.connectorZ): the housing
+    // Vera Rubin's trays carry their connectors ahead of their coupler tips (RUBIN_REAR.connectorZ, nvl-rack-seat.js): the housing
     // reaches forward to them
-    const mouth = rubin && k === 'compute' ? RUBIN_RACK_SEAT.z + RUBIN_REAR.connectorZ * TRAY_UNIT : RZ - 0.002, back = RZ - 0.031;
+    const mouth = !rubin ? RZ - 0.002 : k === 'compute' ? RUBIN_RACK_SEAT.z + RUBIN_REAR.connectorZ * TRAY_UNIT : switchTray.z + switchTray.connectorZ * TRAY_UNIT, back = RZ - 0.031;
     cartX.forEach(cx => {
       N.box(0.044, U * 0.5, mouth - back, MAT.darkSteel, cx, y, (mouth + back) / 2);
       N.box(0.036, 0.002, 0.012, CONTACT, cx, y + U * 0.25 + 0.001, mouth - 0.008);
@@ -1014,8 +949,9 @@ function buildNVL({ quality, model, state }) {
   });
   // a manifold stub's corner points: from the manifold, across to the nozzle's line, into the tray's nozzle
   const stubInward = RZ - 0.005 < mZ + 0.057;
-  const stubPath = (side, y) => stubInward
-    ? [[mX[side], y, RZ - 0.02], [nozzleX[side], y, RZ - 0.02], [nozzleX[side], y, RZ + 0.003]]
+  const switchNose = switchTray.z + (switchTray.couplerZ ?? 0) * TRAY_UNIT + 0.003;   // Vera Rubin's switch trays' couplers end 11 mm ahead of its compute trays'
+  const stubPath = (side, y, kind) => stubInward
+    ? [[mX[side], y, RZ - 0.02], [nozzleX[side], y, RZ - 0.02], [nozzleX[side], y, kind === 'switch' ? switchNose : RZ + 0.003]]
     : [[mX[side], y, mZ + 0.057], [nozzleX[side], y, RZ - 0.035], [nozzleX[side], y, RZ + 0.003]];
   layout.forEach((k, i) => {
     if (k !== 'compute' && k !== 'switch') return;
@@ -1028,7 +964,7 @@ function buildNVL({ quality, model, state }) {
       // the stub runs across to the nozzle's line, then straight in; it was one diagonal. Where they end behind the coupler's
       // mouth (Vera Rubin's 0.9 m trays) the coupler faces inward, behind the tray's rear plane, and the stub turns forward:
       // there it ran sideways into the tray's side, 32 mm ahead of its rear.
-      const [a, knee, nose] = stubPath(side, y), s = Math.sign(x);
+      const [a, knee, nose] = stubPath(side, y, k), s = Math.sign(x);
       if (stubInward) {
         N.cylX(0.008, 0.03, STAINLESS, x - s * 0.0375, y, a[2], 12); N.cylX(0.0105, 0.012, KNURL, x - s * 0.0435, y, a[2], 12);
         N.cylX(0.0112, 0.003, COLLAR, x - s * 0.0515, y, a[2], 12); N.cylX(0.0118, 0.009, band, x - s * 0.0305, y, a[2], 12);
@@ -1039,7 +975,7 @@ function buildNVL({ quality, model, state }) {
         N.cylZ(0.0118, 0.009, band, x, y, mZ + 0.033, 12);               // anodized color band
       }
       N.strut(a, knee, 0.0045, STAINLESS, 8); N.strut(knee, nose, 0.0045, STAINLESS, 8);
-      N.box(0.012, 0.012, 0.016, MAT.darkSteel, nozzleX[side], y, RZ + 0.003);
+      N.box(0.012, 0.012, 0.016, MAT.darkSteel, nozzleX[side], y, nose[2]);
     });
   });
   // Top-fed, as drawn, to match the hall's overhead rack loop (hall.js HALL_PLAN): the hall is a slab with no floor
@@ -1194,13 +1130,14 @@ function buildNVL({ quality, model, state }) {
   if (airShare) for (const i of airRow) for (const x of [-0.15, 0.05, 0.2]) heatFlows.push(airPath(flow([[x, trayY(i), 0.2], [x, trayY(i) + 0.02, ZB], [x * 1.2, trayY(i) + 0.12, ZB - 0.7]], 'air', { count: 4, speed: 0.35, size: 0.024, k: 2.4, opacity: 0.9, trail: false })));
   balanceHeat(heatFlows);
   // coolant along the tray's own hoses (tray.js nvlHose, the paths its hose geometry is swept along): in from the rear quick
-  // disconnect, past the plates and back; Vera Rubin's hoses are the tray level's own
+  // disconnect along the wall, through the manifold to the covers and back; Vera Rubin's hoses are the tray level's own
   if (!rubin) {
     const at = ([x, y, z]) => [x * TRAY_UNIT, py - U / 2 + y * TRAY_UNIT, pz + z * TRAY_UNIT];
     for (const bx of NVL_BOARD_X) {
-      const { sup, ret } = nvlHose(bx);
-      flows.push(flow(sup.map(at), 'cool', { count: 12, speed: 0.15, size: 0.006, trail: false }));
-      flows.push(flow(ret.map(at), 'warm', { count: 12, speed: 0.15, size: 0.006, trail: false }));
+      const { hoseSup, hoseRet, cross, crossKind } = nvlHose(bx);
+      flows.push(flow(hoseSup.map(at), 'cool', { count: 12, speed: 0.15, size: 0.006, k: 1, trail: false }));
+      flows.push(flow(hoseRet.map(at), 'warm', { count: 12, speed: 0.15, size: 0.006, k: 1, trail: false }));
+      flows.push(flow(cross.map(at), crossKind, { count: 6, speed: 0.15, size: 0.005, trail: false }));
     }
     for (const s of [-1, 1]) flows.push(flow(nvlWallTube(s).map(at), s < 0 ? 'cool' : 'warm', { count: 10, speed: 0.15, size: 0.006, trail: false }));
   }
@@ -1214,8 +1151,11 @@ function buildNVL({ quality, model, state }) {
   layout.forEach((k, i) => {
     if (i === PULLED || i % ledStep !== 0) return;
     // Vera Rubin: the lamp by the button on the tray's own face
-    if (k === 'compute' && rubin) portLeds.push({ p: [0.0574, trayY(i) - U / 2 + 0.0244, RUBIN_RACK_SEAT.z + 0.4424], color: '#5cf29a', rate: 0.35 + (i % 5) * 0.15, duty: 0.5 });
-    else if (k === 'compute' || k === 'switch') ledItems.push({ p: [0.222, trayY(i), ZF - 0.066], color: '#5cf29a', rate: 0.35 + (i % 5) * 0.15, duty: 0.5 });
+    const floor = trayY(i) - U / 2, rate = 0.35 + (i % 5) * 0.15;
+    if (k === 'compute' && rubin) portLeds.push({ p: [0.0574, floor + 0.0244, RUBIN_RACK_SEAT.z + 0.4424], color: '#5cf29a', rate, duty: 0.5 });
+    // GB200/GB300: the lamp at the BMC's jack; the switch trays: the two lamps beside their small ports
+    else if (k === 'compute') portLeds.push({ p: [NVL_FRONT[model.accel.id].mgmt[0].x * TU + 0.0066, floor + NVL_FRONT[model.accel.id].mgmt[0].y * TU + 0.0029, SEAT.z + 0.3852], color: '#5cf29a', rate, duty: 0.5 });
+    else if (k === 'switch' && i !== SWITCH_PULLED) portLeds.push({ p: [switchTray.lampX * TU, floor + switchTray.lampY * TU, switchTray.z + switchTray.faceZ * TU + 0.0012], color: '#5cf29a', rate, duty: 0.5 });
     else if (k === 'ps') ledItems.push({ p: [0.2, trayY(i), ZF - 0.066], color: '#ffcf5c', rate: 0.25, duty: 0.6 });
     else if (k === 'mgmt') for (let b = 0; b < 4; b++) portLeds.push({ p: [-0.22 + (140 + b * 170 + 64) / 1024 * 0.44, trayY(i) + U * 0.36, ZF - 0.067], color: '#5cf29a', rate: 1.3 + b * 0.37 + i * 0.1, duty: 0.35 });
   });
@@ -1257,7 +1197,7 @@ function buildNVL({ quality, model, state }) {
   const plateW = { gpu: A_.gpuW, cpu: A_.cpuW, nic: rubin ? nicDpuW * 4 / 10 : nicEachGB, dpu: nicDpuW * 2 / 10 };
   plates.forEach(({ x, z, w, d, kind }, i) => PD.push({ id: `pulled-${kind}-${i}`, part: 'compute', watts: plateW[kind], volt: kind === 'gpu' || kind === 'cpu' ? 'core' : undefined, at: [x, floor, pz + z], size: [w * 0.9, d * 0.9] }));
   fanItems.forEach((f, i) => PD.push({ id: `pulled-fan-${i}`, watts: A_.otherKW * 1000 / 18 / 24, at: [f.p[0], py - U / 2 + 0.0045, f.p[2]], size: [0.04, 0.03] }));
-  switchPositions.forEach(([x, z], i) => PD.push({ id: `pulled-switch-${i}`, part: 'nvswitch', watts: A_.scaleupKW * 1000 / 9 / switchPositions.length, at: [x, sy - 0.0015, sz + z], size: [0.099, 0.099] }));
+  switchPositions.forEach(([x, z], i) => PD.push({ id: `pulled-switch-${i}`, part: 'nvswitch', watts: A_.scaleupKW * 1000 / 9 / switchPositions.length, at: [x, sy - 0.0105, sz + z], size: [0.099, 0.099] }));
   return {
     manifoldTags,
     busbarTag,
@@ -1268,7 +1208,7 @@ function buildNVL({ quality, model, state }) {
       shelves: { pos: [0.25, trayY(33), ZF - 0.05], view: { pos: [0.7, 1.9, 1.5], target: [0, trayY(33), ZF] } },
       busbar: { pos: [0.03, trayY(11), bbRear], view: { pos: [0.3, 1.3, -1.65], target: [0, 0.95, bbRear] } },
       compute: { pos: [0.2, py + 0.03, pz + 0.2], view: { pos: [0.6, 1.8, 1.7], target: [0, py, pz] } },
-      nvswitch: { pos: [-.12, sy + .04, sz], view: { pos: [.65, sy + .75, sz + 1.0], target: [0, sy, sz] } },
+      nvswitch: { pos: [switchPositions[0][0], sy + .012, sz + switchPositions[0][1]], view: { pos: [.65, sy + .75, sz + 1.0], target: [0, sy, sz] } },
       spine: spineHot,
       manifold: manifoldHot,
     },
@@ -1280,7 +1220,7 @@ function buildNVL({ quality, model, state }) {
     },
     dataHotspots: {
       tp: { pos: [-0.2, trayY(16), ZF - 0.05], view: { pos: [1.2, 1.4, 2.2], target: [0, 1.0, 0] } },
-      nvswitch: { pos: [-.12, sy + .04, sz], view: { pos: [.65, sy + .75, sz + 1.0], target: [0, sy, sz] } },
+      nvswitch: { pos: [switchPositions[0][0], sy + .012, sz + switchPositions[0][1]], view: { pos: [.65, sy + .75, sz + 1.0], target: [0, sy, sz] } },
       spine: spineHot,
       uplinks: { pos: [fx, H + 0.2, fz], view: { pos: [1.3, 2.9, 2.2], target: [0.2, 2.2, fz] } },
       // Front cage rows, fiber managers and the patch strip, with the opened

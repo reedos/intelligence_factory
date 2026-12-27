@@ -23,11 +23,12 @@ const fanFront = () => Math.max(...L.NVL_FANS.map((f: any) => f.z + f.d / 2));
 
 describe('the GB200/GB300 front half is packed, as NVIDIA\'s top views show it', () => {
   for (const accel of ['gb200', 'gb300']) {
-    it(`${accel}: the I/O modules, the PDB and the BMC start within 3 cm of the fan row's front face; modules, center column and cover leave no gap`, () => {
+    it(`${accel}: the PDB and the BMC start within 3 cm of the fan row's front face, the I/O modules within 4.5 cm behind the cables; modules, center column and cover leave no gap`, () => {
       const F = L.NVL_FRONT[accel], P = L.NVL_PDB, B = L.NVL_BMC, f0 = fanFront();
-      for (const [what, z] of [['I/O module', F.io.z0], ['PDB', P.z - P.d / 2], ['BMC', B.z - B.d / 2]] as const) {
+      // the modules stand a cable's bend back: at full size the top views show the NIC cables turning in that strip (12/26/2026)
+      for (const [what, z, within] of [['I/O module', F.io.z0, 0.45], ['PDB', P.z - P.d / 2, 0.3], ['BMC', B.z - B.d / 2, 0.3]] as const) {
         expect(z, what).toBeGreaterThan(f0);
-        expect(z - f0, `${what} starts ${((z - f0) * 10).toFixed(1)} cm ahead of the fans`).toBeLessThanOrEqual(0.3);
+        expect(z - f0, `${what} starts ${((z - f0) * 10).toFixed(1)} cm ahead of the fans`).toBeLessThanOrEqual(within);
       }
       // the modules run to the front and reach the chassis walls; the PDB and BMC reach the modules' inner walls
       const wallIn = L.NVL_TRAY.W / 2 - 0.015, inner = F.bays[1] - F.io.w / 2;
@@ -38,8 +39,8 @@ describe('the GB200/GB300 front half is packed, as NVIDIA\'s top views show it',
       expect(inner - (P.x + P.w / 2), 'PDB to the right module').toBeLessThan(0.15);
       expect(inner - (P.x + P.w / 2), 'PDB to the right module').toBeGreaterThan(0);
       expect(B.x + B.w / 2, 'BMC beside the PDB').toBeLessThanOrEqual(P.x - P.w / 2);
-      // the cover runs from the E1.S cage's housing to the front, across the width
-      expect(F.cover.z0 - F.bpHousing.z1).toBeLessThan(0.03);
+      // the cover runs from just ahead of the E1.S cage's housing (its folded rear lip stands there) to the front, across the width
+      expect(F.cover.z0 - F.bpHousing.z1).toBeLessThan(0.13);
       expect(F.cover.z1).toBeGreaterThan(L.NVL_ZF - 0.06);
       expect(F.cover.w).toBeGreaterThan(L.NVL_TRAY.W - 0.3);
       // the 48 V cables end at the PDB's input block, between its converters
@@ -47,7 +48,7 @@ describe('the GB200/GB300 front half is packed, as NVIDIA\'s top views show it',
       expect(P.inX).toBeGreaterThan(c0[1]); expect(P.inX).toBeLessThan(c1[0]);
       expect(P.inZ).toBeGreaterThan(P.ibcZ + P.ibc.d / 2);
     });
-    it(`${accel}: seen from straight above, under 10% of the front half is bare tray floor and no bare patch reaches 3 x 3 cm`, () => {
+    it(`${accel}: seen from straight above, under 10% of the front half is bare tray floor and no bare patch reaches 3 x 3 cm (4 x 4 cm in the cable strip behind the modules)`, () => {
       const b = tray.build(opts(accel)), f0 = fanFront(), floorTop = L.NVL_FLOOR_Y;
       const skip = new Set<any>();
       for (const key of ['flows', 'dataFlows', 'heatFlows']) for (const f of b[key] || []) f.group.traverse((o: any) => skip.add(o));
@@ -66,12 +67,13 @@ describe('the GB200/GB300 front half is packed, as NVIDIA\'s top views show it',
       const n = xs.length * zs.length, nBare = bare.flat().filter(Boolean).length;
       expect(nBare / n, `${accel}: ${nBare} of ${n} samples bare`).toBeLessThan(0.1);
       // no 3 x 3 cm square (7 x 7 samples at 5 mm) all bare
-      const k = Math.round(0.3 / step) + 1, squares: string[] = [];
-      for (let i = 0; i + k <= zs.length; i++) for (let j = 0; j + k <= xs.length; j++) {
+      const squares: string[] = [];
+      for (const [side, z0] of [[0.3, L.NVL_FRONT[accel].io.z0], [0.4, f0]]) { const k = Math.round(side / step) + 1; for (let i = 0; i + k <= zs.length; i++) for (let j = 0; j + k <= xs.length; j++) {
+        if (zs[i + k - 1] < z0) continue;                                  // wholly in the cable strip: the 4 cm pass looks there
         let all = true;
         for (let a = 0; a < k && all; a++) for (let c = 0; c < k && all; c++) all = bare[i + a][j + c];
         if (all) squares.push(`x ${xs[j].toFixed(2)}, z ${zs[i].toFixed(2)}`);
-      }
+      } }
       expect(squares).toEqual([]);
     }, 30000);
   }

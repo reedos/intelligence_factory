@@ -14,15 +14,24 @@ const nodesOf = (file: string): Node[] => {
 const kit = (nodes: Node[]) => nodes.filter(n => n.extras?.kit);
 
 describe('the trays carry the parts kit', () => {
-  for (const [accel, count] of [['gb200', 20], ['gb300', 21]] as const) {
+  for (const [accel, count] of [['gb200', 74], ['gb300', 75]] as const) {
     it(`${accel}: ${count} kit meshes, named for their materials`, () => {
       const nodes = nodesOf(`compute-tray-${accel}`), parts = kit(nodes);
       expect(parts).toHaveLength(count);
-      for (const p of parts) expect(p.name).toMatch(/^Blender (hardware|cooling) kit Tray /);
+      for (const p of parts) expect(p.name).toMatch(/^Blender (hardware|cooling|front) kit Tray /);
       // seated modules with their pull tabs on every tray
       expect(parts.some(p => p.name === 'Blender hardware kit Tray pull tab')).toBe(true);
     });
   }
+  // GB200's and GB300's trays are one shared model too since 12/26/2026 (tools/blender/gb-tray-kit.py, merged by tools/gb-tray-merge.mjs)
+  it('GB200 and GB300: the hoses hang under the cooling layer\'s node, which the lift control moves; fittings and pipes stay', () => {
+    for (const accel of ['gb200', 'gb300']) {
+      const nodes = nodesOf(`compute-tray-${accel}`), layer = nodes.find(n => n.name === 'IFX_COOLING_LAYER')!;
+      const names = layer.children!.map(i => nodes[i].name || '');
+      expect(names, accel).toContain('Blender cooling kit Tray hose gray');
+      for (const n of nodes) if (/ Tray (copper pipe|coupling red|coupling blue)$/.test(n.name || '')) expect(names, `${accel}: ${n.name}`).not.toContain(n.name);
+    }
+  });
   // Vera Rubin's tray is one model of its own since 12/26/2026 (tools/blender/rubin-tray-kit.py): six groups, each under its
   // node, every mesh named for its group and material.
   it('Vera Rubin: the whole tray is kit, in six groups the level can move, its fittings and hoses with the cooling', () => {
@@ -75,9 +84,25 @@ describe('the racks carry the parts kit', () => {
     // nothing of the old graphite faces is left
     for (const n of json.nodes) expect(n.name || '').not.toMatch(/Compute tray bezel satin aluminum|MPO APC connector boot grip/);
   });
+  // tools/rack-trays.mjs: closed fronts and tray sides instanced on every row, one opened switch tray of each generation's own kind
+  it('GB200, GB300 and Vera Rubin: every closed row wears a front and a side, and the opened switch tray is that generation\'s', () => {
+    for (const [accel, compute, sw] of [['gb200', 'seat-gb200', 'gb'], ['gb300', 'seat-gb300', 'gb'], ['rubin', null, 'rubin']] as const) {
+      const b = readFileSync(`public/models/compute-rack-${accel}.glb`), json = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8'));
+      const own = json.nodes.filter((n: any) => n.extras?.rackTray), of = (piece: string) => own.filter((n: any) => n.name.startsWith(`Blender hardware kit ${piece}:`));
+      const rows = (piece: string) => of(piece).map((n: any) => json.accessors[n.extensions.EXT_mesh_gpu_instancing.attributes.TRANSLATION].count);
+      if (compute) { expect(rows(compute).length, compute).toBeGreaterThan(5); for (const c of rows(compute)) expect(c, compute).toBe(17); }
+      expect(rows(`seat-switch-${sw}`).length).toBeGreaterThan(3); for (const c of rows(`seat-switch-${sw}`)) expect(c).toBe(8);
+      // one wall a tray, on the rack's open side: 17 compute and 8 switch trays (Vera Rubin's two kinds have a side each)
+      const sides = accel === 'rubin' ? [rows('side-rubin'), rows('side-switch-rubin')] : [rows('side-gb')];
+      for (const s of sides) { expect(s.length).toBeGreaterThan(2); expect(new Set(s).size).toBe(1); }
+      expect(sides.reduce((n, s) => n + s[0], 0), `${accel}: sides`).toBe(25);
+      expect(of(`switch-${accel}`).length).toBeGreaterThan(20);
+      for (const other of ['gb200', 'gb300', 'rubin']) if (other !== accel) expect(of(`switch-${other}`)).toHaveLength(0);
+    }
+  });
   for (const [accel, count] of [['rubin', 38], ['gb200', 37], ['gb300', 37], ['h100', 15]] as const) {
     it(`${accel}: ${count} kit meshes at the model's root`, () => {
-      const nodes = nodesOf(`compute-rack-${accel}`), parts = kit(nodes).filter(n => !n.extras!.rubinFront && !n.extras!.dgxRear);
+      const nodes = nodesOf(`compute-rack-${accel}`), parts = kit(nodes).filter(n => !n.extras!.rubinFront && !n.extras!.rackTray && !n.extras!.dgxRear);
       expect(parts).toHaveLength(count);
       for (const p of parts) expect(p.name).toMatch(/^Blender hardware kit (Parts|Loop) /);
       const children = new Set(nodes.flatMap(n => n.children || []));

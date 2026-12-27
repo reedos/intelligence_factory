@@ -1,20 +1,16 @@
-// The GB200/GB300 tray's coolant plumbing as geometry: the hoses, the fittings they run through, their colored ID bands and
-// the two wall tubes (12/25/2026, close-up review L4.5). Everything that belongs to a hose is swept along the hose's own
-// curve, so a band wraps its hose and a nut sits square on it wherever the hose bends; before, each was a short straight
-// piece laid along the hose's direction at the fitting, and the hose had curved away from it. tray.js draws these, and
-// tools/patch-tray-cooling.mjs puts the same pieces into the authored tray files, so there is one drawing.
+// The GB200/GB300 tray's coolant plumbing as geometry (12/25/2026, close-up review L4.5; redrawn 12/26/2026 from NVIDIA's top views,
+// L4.6): the light gray hoses, the quick couplers they end in with their yellow collars, the cross pipes on the floor and the two
+// wall pipes. Everything that belongs to a hose is swept along the hose's own curve. tray.js draws these as its plain stand-ins; the
+// shared Blender kit (tools/blender/gb_tray_compute.py) draws the visible ones from the same lines (nvl-tray-layout.js).
 // Tray units (10 cm), tray frame. Representative: the fittings follow no one product.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NVL_BOARD_X, NVL_COLD_PLATES, NVL_FLOOR_Y, NVL_MANIFOLD, nvlHose, nvlWallTube } from './nvl-tray-layout.js';
+import { NVL_BOARD_X, NVL_HOSE_R, NVL_MANIFOLD, NVL_WALL_R, nvlHose, nvlWallTube } from './nvl-tray-layout.js';
 
 export const PLUMB = {
-  hose: 0.034,                                                         // outer radius of every hose and wall tube
-  barrel: { r: 0.056, over: 0.05, cap: 0.012, foot: [0.066, 0.018] },   // the upright fitting a hose runs through: radius, height over the hose's axis, cap, foot (radius, height)
-  nut: { r: 0.052, from: 0.05, to: 0.088 },                           // hex nut, along the hose from the fitting's axis (r across corners)
-  band: { r: 0.0395, from: 0.092, to: 0.142, lip: 0.005 },             // the ID band: a snug sleeve on the hose right outside the nut
-  lid: 0.1,                                                            // a cold plate's lid top above its drawing datum (compute-finish.js coldPlateDetail)
-  wallNut: { r: 0.054, len: 0.05 },
+  hose: NVL_HOSE_R, wall: NVL_WALL_R,                                  // outer radii of the board hoses and the wall pipes
+  coupler: { r: 0.074, ring: 0.089, collar: 0.081 },                  // the quick coupler's body, its knurled ring and the yellow collar
+  wallNut: { r: 0.078, len: 0.05 },
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -52,58 +48,27 @@ function sweep(line, profile, sides, { flat = false, smooth = false } = {}) {
   return g;
 }
 const hose = (line, r, step = 0.05) => { const n = Math.ceil(line.length / step); return sweep(line, Array.from({ length: n + 1 }, (_, i) => [i / n * line.length, r]), 16, { smooth: true }); };
-// an upright turned piece at (x, z) from a profile [[y, radius], ...], bottom to top
-function turned(x, z, profile, sides = 28) {
-  const pos = [], nor = [], idx = [];
-  for (let i = 1; i < profile.length; i++) {
-    const [y0, r0] = profile[i - 1], [y1, r1] = profile[i], L = Math.hypot(y1 - y0, r1 - r0) || 1, nr = (y1 - y0) / L, ny = (r0 - r1) / L, a = pos.length / 3;
-    for (const [y, r] of [[y0, r0], [y1, r1]]) for (let k = 0; k <= sides; k++) { const w = k / sides * Math.PI * 2, c = Math.cos(w), s = Math.sin(w); pos.push(x + c * r, y, z + s * r); nor.push(c * nr, ny, s * nr); }
-    for (let k = 0; k < sides; k++) { const p = a + k, q = a + sides + 1 + k; idx.push(p, q, p + 1, p + 1, q, q + 1); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
-  return g;
-}
-const barrel = (x, z, foot, axis) => {
-  const B = PLUMB.barrel, top = axis + B.over, e = 0.006;
-  return turned(x, z, [[foot, B.foot[0]], [foot + B.foot[1] - e, B.foot[0]], [foot + B.foot[1], B.foot[0] - e], [foot + B.foot[1], B.r], [top - e, B.r], [top, B.r - e], [top, B.r - 0.012], [top + B.cap, B.r - 0.016], [top + B.cap, 0]]);
-};
-const nut = (line, s, sgn) => { const N = PLUMB.nut, a = s + sgn * N.from, b = s + sgn * N.to, [lo, hi] = a < b ? [a, b] : [b, a], e = 0.005; return sweep(line, [[lo, PLUMB.hose], [lo, N.r - e], [lo + e, N.r], [hi - e, N.r], [hi, N.r - e], [hi, PLUMB.hose]], 6, { flat: true }); };
-const band = (line, s, sgn) => { const N = PLUMB.band, a = s + sgn * N.from, b = s + sgn * N.to, [lo, hi] = a < b ? [a, b] : [b, a], mid = (lo + hi) / 2; return sweep(line, [[lo, PLUMB.hose - 0.001], [lo + N.lip * 0.4, N.r - 0.002], [lo + N.lip, N.r], [mid, N.r], [hi - N.lip, N.r], [hi - N.lip * 0.4, N.r - 0.002], [hi, PLUMB.hose - 0.001]], 20); };
-
-/** Where along a hose its control point i lies. */
-export function distanceAt(line, pts, i) {
-  const target = new THREE.Vector3(...pts[i]); let best = 0, d = Infinity;
-  for (let k = 0; k <= 2000; k++) { const s = k / 2000 * line.length, q = line.curve.getPointAt(k / 2000).distanceTo(target); if (q < d) { d = q; best = s; } }
-  return best;
-}
-/** Every piece, by the material it wears: { hose, fitting, supply, return, wall } (BufferGeometry each). `board` limits it to one board. */
+/** Every piece, by the material it wears: { hose, fitting, collar, cross, wall } (BufferGeometry each). Hoses lift with the cooling layer;
+    the couplers, collars, cross pipes and wall pipes stay in the tray. */
 export function nvlCoolingParts() {
-  const out = { hose: [], fitting: [], supply: [], return: [], wall: [] };
-  const lidUnder = (x, z) => { const p = NVL_COLD_PLATES.find(q => Math.abs(x - q.x) < q.w / 2 && Math.abs(z - q.z) < q.d / 2); return p ? p.y + PLUMB.lid : NVL_FLOOR_Y + NVL_MANIFOLD.h; };
+  const out = { hose: [], fitting: [], collar: [], cross: [], wall: [] }, M = NVL_MANIFOLD, C = M.coupler, R = PLUMB.coupler;
   for (const bx of NVL_BOARD_X) {
-    const { sup, ret, supFit, retFit } = nvlHose(bx), upright = new Map();
-    for (const [pts, fits, name] of [[sup, supFit, 'supply'], [ret, retFit, 'return']]) {
-      const line = hoseLine(pts);
-      out.hose.push(hose(line, PLUMB.hose));
-      for (const i of fits) {
-        const [x, y, z] = pts[i], key = `${x.toFixed(3)},${z.toFixed(3)}`, s = distanceAt(line, pts, i);
-        upright.set(key, { x, z, y: Math.max(y, upright.get(key)?.y ?? -Infinity) });   // the two hoses meet in one fitting over the inner GPU
-        for (const sgn of [-1, 1]) {
-          if ((i === 0 && sgn < 0) || (i === pts.length - 1 && sgn > 0)) continue;          // nothing past a hose's end
-          out.fitting.push(nut(line, s, sgn)); out[name].push(band(line, s, sgn));
-        }
-      }
-    }
-    for (const u of upright.values()) out.fitting.push(barrel(u.x, u.z, lidUnder(u.x, u.z), u.y));
+    const h = nvlHose(bx);
+    for (const pts of [h.hoseSup, h.hoseRet]) out.hose.push(hose(hoseLine(pts), PLUMB.hose));
+    out.cross.push(hose(hoseLine(h.cross), M.cross.r));
+  }
+  // two couplers on each block's inner face, lying across the tray: a body, a ring, and the yellow collar at its inner end
+  for (const s of [-1, 1]) for (const z of C.z) {
+    const face = M.x - M.w / 2, line = hoseLine([[s * face, C.y, z], [s * (face + C.collar[0]) / 2, C.y, z], [s * C.collar[0], C.y, z]]), end = face - C.collar[1];
+    out.fitting.push(sweep(line, [[0, 0.056], [0.056, 0.056], [0.07, R.ring], [0.285, R.ring], [0.3, R.r], [end, R.r]], 20));
+    out.collar.push(sweep(line, [[end, R.r - 0.004], [end + 0.006, R.collar], [line.length - 0.006, R.collar], [line.length, 0]], 20));
   }
   for (const side of [-1, 1]) {
-    // from the rear: the tube's last stretch runs straight into the manifold block's rear face, through a nut
-    const pts = nvlWallTube(side), line = hoseLine(side < 0 ? pts : pts.slice().reverse()), face = NVL_MANIFOLD.z - NVL_MANIFOLD.d / 2, W = PLUMB.wallNut, e = 0.006;
-    out.wall.push(hose(line, PLUMB.hose, 0.06));
+    // from the rear: the pipe's last stretch runs straight into the manifold block's rear face, through a nut
+    const pts = nvlWallTube(side), line = hoseLine(side < 0 ? pts : pts.slice().reverse()), face = M.z - M.d / 2, W = PLUMB.wallNut, e = 0.006;
+    out.wall.push(hose(line, PLUMB.wall, 0.06));
     let s = line.length; while (line.at(s).p.z > face) s -= 0.002;
-    out.wall.push(sweep(line, [[s - W.len, PLUMB.hose], [s - W.len, W.r - e], [s - W.len + e, W.r], [s, W.r]], 6, { flat: true }));
-    out.wall.push(sweep(line, [[s - W.len - 0.03, PLUMB.hose], [s - W.len - 0.03 + e, PLUMB.hose + 0.006], [s - W.len, PLUMB.hose + 0.006]], 16));
+    out.wall.push(sweep(line, [[s - W.len, PLUMB.wall], [s - W.len, W.r - e], [s - W.len + e, W.r], [s, W.r]], 6, { flat: true }));
   }
   const strip = g => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q; };
   return Object.fromEntries(Object.entries(out).map(([k, list]) => [k, mergeGeometries(list.map(strip), false)]));

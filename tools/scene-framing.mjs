@@ -23,7 +23,8 @@ try {
         await page.waitForFunction(({scene,mode}) => ifx.state.scene === scene && ifx.state.mode === mode && ifx.built[scene] && document.querySelector('#parts button[data-id]'), {scene,mode});
         const parts = await page.locator('#parts button[data-id]').evaluateAll(buttons => buttons.map(b => b.dataset.id));
         for (const part of parts) {
-          await page.evaluate(part => { ifx.select(part, true); ifx.settle(); }, part);
+          // a part under the cooling lifts it: the view is judged with that motion finished, as the reader sees it
+          await page.evaluate(part => { ifx.select(part, true); ifx.settle(); const c = ifx.built[ifx.state.scene]?.cooling; for (let i = 0; i < 40 && c?.step?.(.1); i++); }, part);
           await page.waitForTimeout(35);
           const result = await page.evaluate(() => {
             const T = ifx.THREE, s = ifx.state, b = ifx.built[s.scene];

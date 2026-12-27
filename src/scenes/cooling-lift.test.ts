@@ -2,7 +2,7 @@
 // section 4). Reed chose seated plates for the Unreal build on 11/02/2026 ("the GPU cold plates are floating off the actual
 // GPUs ... we should correct this. We can separate them when we explode the hardware") and on 12/03/2026 asked for the same
 // on the site, with a control that lifts the cooling. This pins: each plate's copper face one interface layer above its
-// package; the hoses' fittings over the plates and the hoses clear of the plates' lids; the layer as one group of its own
+// package; the hoses over the plates and clear of their lids and of the cables; the layer as one group of its own
 // that the lift control moves, with the coolant beads riding along; what a pick does. The authored model's own clearances
 // (every triangle of the layer against the rest of the tray) are tools/blender/check-cooling-seat.py's.
 import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
@@ -53,47 +53,54 @@ describe('the cold plates sit on their packages', () => {
   });
 });
 
-describe('the hose loops at the seated plates', () => {
-  it('pass over every plate, carry their fittings there and stay above the plates\' lids', () => {
+describe('the hoses at the seated plates (NVIDIA\'s top view, 12/26/2026)', () => {
+  const along = (C: any, pts: number[][], n = 400) => { const l = C.hoseLine(pts); return Array.from({ length: n + 1 }, (_, i) => l.at(i / n * l.length).p); };
+  it('each board\'s water passes over its two GPUs and its Grace, and the drawn hoses stay above the plates\' lids', async () => {
+    const C = await import('./nvl-cooling-parts.js'), M = L.NVL_MANIFOLD;
     for (const bx of L.NVL_BOARD_X) {
-      const { sup, ret, supFit, retFit } = L.nvlHose(bx);
-      const over = (pt: number[]) => L.NVL_COLD_PLATES.find((p: any) => Math.abs(pt[0] - p.x) <= p.w / 2 && Math.abs(pt[2] - p.z) <= p.d / 2);
-      const fitted = new Set<any>(), passed = new Set<any>();
-      // the fittings stand over the middle of plates, but for the two on the block's ports, one at each hose's far end
-      expect(supFit[0]).toBe(0); expect(retFit.at(-1)).toBe(ret.length - 1);
-      for (const [pts, fit] of [[sup, supFit.slice(1)], [ret, retFit.slice(0, -1)]]) for (const i of fit) {
-        const p = over(pts[i]); expect(p, `fitting ${i} at ${pts[i]}`).toBeTruthy(); fitted.add(p);
-        expect(Math.hypot(pts[i][0] - p.x, pts[i][2] - p.z)).toBeLessThan(0.001);
-      }
-      expect(over(sup[0])).toBeUndefined(); expect(over(ret.at(-1)!)).toBeUndefined();
-      expect(fitted.size).toBe(5);                                    // every plate of the board; both hoses meet over the inner GPU
-      // no two fittings crowd each other: their feet (0.066) and the nuts on their hoses (to 0.088) stay apart
-      const at = [...supFit.map((i: number) => sup[i]), ...retFit.slice(1).map((i: number) => ret[i])];
-      for (let i = 0; i < at.length; i++) for (let j = 0; j < i; j++) expect(Math.hypot(at[i][0] - at[j][0], at[i][2] - at[j][2])).toBeGreaterThan(0.155);
-      for (const pts of [sup, ret]) for (const pt of pts) {
-        const p = over(pt); if (!p) continue;
-        passed.add(p);
-        // over a plate the hose clears that plate's lid and screws by more than its own radius
-        expect(pt[1] - 0.034).toBeGreaterThan(p.y + LID_TOP + 0.011);
-      }
-      expect(passed.size).toBe(5);                                    // the board's two GPUs, Grace and two NICs
-      // both ends stop in a fitting that stands on the manifold block
-      for (const end of [sup[0], ret.at(-1)!]) { expect(end[1] - (L.NVL_FLOOR_Y + L.NVL_MANIFOLD.h)).toBeGreaterThan(0.034); expect(Math.abs(end[0])).toBeCloseTo(L.NVL_MANIFOLD.x, 6); expect(Math.abs(end[2] - L.NVL_MANIFOLD.z)).toBeCloseTo(L.NVL_PORT_DZ, 6); expect(L.NVL_PORT_DZ + 0.066).toBeLessThan(L.NVL_MANIFOLD.d / 2); }
+      const { sup, ret, hoseSup, hoseRet, cross, crossKind } = L.nvlHose(bx), s = Math.sign(bx);
+      const over = (p: any) => L.NVL_COLD_PLATES.find((q: any) => Math.abs(p.x - q.x) <= q.w / 2 && Math.abs(p.z - q.z) <= q.d / 2);
+      // the beads' course under the covers, on the board it serves; the drawn hoses go on over or between that board's NICs
+      const passed = new Set<any>(); for (const pts of [sup, ret]) for (const p of along(C, pts)) { const q = over(p); if (q) { passed.add(q); expect(Math.sign(q.x)).toBe(s); } }
+      const kinds = [...passed].map((q: any) => q.kind); expect(kinds.filter(k => k === 'gpu')).toHaveLength(2); expect(kinds.filter(k => k === 'cpu')).toHaveLength(1);
+      // the drawn hose, where it crosses a plate, clears that plate's lid and screws by more than its own radius: over the NICs
+      // it stands free, over Grace and the GPUs it lies on the copper base between the covers
+      for (const pts of [hoseSup, hoseRet]) for (const p of along(C, pts)) { const q = over(p); if (q?.kind === 'nic') expect(p.y - L.NVL_HOSE_R, `over the NIC at ${p.x.toFixed(2)}, ${p.z.toFixed(2)}`).toBeGreaterThan(q.y + LID_TOP); }
+      // the drawn hose is part of the beads' course, so a bead never leaves it
+      for (const [part, whole] of [[hoseSup, sup], [hoseRet, ret]]) expect(JSON.stringify(whole)).toContain(JSON.stringify(part).slice(1, -1));
+      // one end in a coupler on this side's block, the other on the cross pipe that reaches across to the far block
+      const coupler = s > 0 ? hoseRet.at(-1)! : hoseSup[0], onCross = s > 0 ? hoseSup[0] : hoseRet.at(-1)!;
+      expect(coupler).toEqual([s * M.coupler.collar[0], M.coupler.y, M.coupler.z[0]]);
+      expect(crossKind).toBe(s > 0 ? 'cool' : 'warm');
+      const far = s > 0 ? cross[0] : cross.at(-1)!, near = s > 0 ? cross.at(-1)! : cross[0];
+      expect(near).toEqual(onCross); expect(far).toEqual([-s * M.coupler.collar[0], M.coupler.y, M.coupler.z[1]]);
+      // the cross pipe runs on the floor, under the cables
+      expect(M.cross.y - M.cross.r).toBeGreaterThan(L.NVL_FLOOR_Y - 1e-9);
     }
   });
+  it('no two hoses run into each other, and none into a NIC, drive or host cable', async () => {
+    const C = await import('./nvl-cooling-parts.js');
+    const hoses = L.NVL_BOARD_X.flatMap((bx: number) => { const h = L.nvlHose(bx); return [h.hoseSup, h.hoseRet]; }).map((p: number[][]) => along(C, p, 300));
+    const gap = (a: any[], b: any[]) => Math.min(...a.map(p => Math.min(...b.map((q: any) => p.distanceTo(q)))));
+    for (let i = 0; i < hoses.length; i++) for (let j = 0; j < i; j++) expect(gap(hoses[i], hoses[j]), `hoses ${j} and ${i}`).toBeGreaterThan(2 * L.NVL_HOSE_R);
+    for (const accel of ['gb200', 'gb300']) {
+      const K = L.NVL_FRONT[accel].cables, cables = [...K.densilink, ...K.drive, ...K.host.flatMap((c: any) => [{ kind: c.kind, r: c.r, poly: c.trunk }, ...c.legs.map((poly: number[][]) => ({ kind: c.kind, r: c.legR, poly }))])];
+      expect(cables.length).toBeGreaterThan(8);
+      for (const c of cables) for (const [i, h] of hoses.entries()) expect(gap(h, along(C, c.poly, 300)), `${accel}: hose ${i} and a ${c.kind} cable`).toBeGreaterThan(L.NVL_HOSE_R + c.r - 0.012);
+    }
+  }, 60000);
 });
 
-describe('the pieces on the hoses (nvl-cooling-parts.js)', () => {
-  it('every ID band and nut wraps its hose, and each wall tube ends inside its manifold block', async () => {
-    const C = await import('./nvl-cooling-parts.js'), parts = C.nvlCoolingParts(), v = new THREE.Vector3();
-    const near = (lines: any[], q: THREE.Vector3) => Math.min(...lines.map(l => Math.min(...l.map((p: THREE.Vector3) => p.distanceTo(q)))));
-    for (const [id, key] of [['supply', 'sup'], ['return', 'ret']] as const) {
-      const lines = L.NVL_BOARD_X.map((bx: number) => { const l = C.hoseLine(L.nvlHose(bx)[key]); return Array.from({ length: 800 }, (_, i) => l.at(i / 799 * l.length).p); });
-      const pos = parts[id].attributes.position; let lo = 9, hi = 0;
-      for (let i = 0; i < pos.count; i += 7) { const d = near(lines, v.fromBufferAttribute(pos, i)); lo = Math.min(lo, d); hi = Math.max(hi, d); }
-      expect(lo).toBeGreaterThan(C.PLUMB.hose - 0.004); expect(hi).toBeLessThan(C.PLUMB.band.r + 0.002);   // on the hose all round, everywhere along it
-    }
-    for (const s of [-1, 1]) { const pts = L.nvlWallTube(s), e = s < 0 ? pts.at(-1) : pts[0], M = L.NVL_MANIFOLD; expect(Math.abs(Math.abs(e[0]) - M.x)).toBeLessThan(M.w / 2 - 0.034); expect(Math.abs(e[2] - M.z)).toBeLessThan(M.d / 2); expect(e[1]).toBeGreaterThan(L.NVL_FLOOR_Y + 0.034); expect(e[1]).toBeLessThan(L.NVL_FLOOR_Y + M.h - 0.034); }
+describe('the fittings on the manifold (nvl-cooling-parts.js)', () => {
+  it('two couplers with a yellow collar reach in from each block to the hoses\' ends, and each wall pipe ends inside its block', async () => {
+    const C = await import('./nvl-cooling-parts.js'), parts = C.nvlCoolingParts(), M = L.NVL_MANIFOLD, K = M.coupler;
+    const box = (g: any) => { g.computeBoundingBox(); return g.boundingBox; };
+    const f = box(parts.fitting), c = box(parts.collar);
+    expect(f.max.x).toBeCloseTo(M.x - M.w / 2, 6); expect(f.min.x).toBeCloseTo(-(M.x - M.w / 2), 6);       // out of the block's inner face
+    expect(c.max.x).toBeLessThanOrEqual(K.collar[1] + 1e-6); expect(c.min.z).toBeCloseTo(Math.min(...K.z) - C.PLUMB.coupler.collar, 3); expect(c.max.z).toBeCloseTo(Math.max(...K.z) + C.PLUMB.coupler.collar, 3);
+    expect(Math.abs(K.z[0] - K.z[1])).toBeGreaterThan(2 * C.PLUMB.coupler.ring);                                // side by side, not touching
+    for (const z of K.z) expect(Math.abs(z - M.z) + C.PLUMB.coupler.ring).toBeLessThanOrEqual(M.d / 2 + 1e-9);   // both on the block
+    for (const s of [-1, 1]) { const pts = L.nvlWallTube(s), e = s < 0 ? pts.at(-1) : pts[0]; expect(Math.abs(Math.abs(e[0]) - M.x)).toBeLessThan(M.w / 2 - C.PLUMB.wall + 0.001); expect(Math.abs(e[2] - M.z)).toBeLessThan(M.d / 2); expect(e[1] - C.PLUMB.wall).toBeGreaterThan(L.NVL_FLOOR_Y); expect(e[1] + C.PLUMB.wall).toBeLessThan(L.NVL_FLOOR_Y + M.h); }
   });
 });
 
@@ -102,9 +109,9 @@ describe('the cooling layer lifts as one piece', () => {
     const b = tray.build(opts(accel)), c = b.scene.userData.cooling;
     expect(c.layer.name).toBe('Cooling layer');
     expect(c.lift).toBe(L.NVL_PLATE_LIFT);
-    // its own meshes: hose, fittings, the two bands; nothing else in the tray wears those materials
+    // its own mesh, the gray hoses; nothing else in the tray wears that material (couplers, collars and pipes stay in the tray)
     const names = c.layer.children.map((m: any) => m.material.name).sort();
-    expect(names).toEqual(['Cooling layer: fitting nickel', 'Cooling layer: return band', 'Cooling layer: stainless hose', 'Cooling layer: supply band']);
+    expect(names).toEqual(['Cooling layer: gray hose']);
     b.scene.traverse((o: any) => { if (o.isMesh && !Array.isArray(o.material) && /^Cooling layer/.test(o.material.name)) expect(o.parent).toBe(c.layer); });
     // the beads in the two hose loops of each board ride along: a power pair and a heat pair per board
     expect(c.flows).toHaveLength(8);
@@ -121,7 +128,8 @@ describe('the cooling layer lifts as one piece', () => {
     lift.set(false, { immediate: true });
     expect(c.layer.position.y).toBe(0);
     // a part under a plate lifts the layer; the plates' own part seats it; other parts leave it alone
-    for (const id of ['gpu', 'grace', 'nic', 'gpuheat', 'cx']) { lift.set(false, { immediate: true }); lift.pick(id); expect(lift.lifted, id).toBe(true); }
+    for (const id of ['gpu', 'grace', 'nic', 'gpuheat', 'cx']) expect(lift.liftOnPick).toContain(id);
+    for (const id of lift.liftOnPick) { lift.set(false, { immediate: true }); lift.pick(id); expect(lift.lifted, id).toBe(true); }
     lift.pick('fans'); expect(lift.lifted).toBe(true);
     lift.pick('coldplates'); expect(lift.lifted).toBe(false);
     // the plates' pin rides the layer, and every part that lifts it is a part of the level
@@ -193,7 +201,11 @@ describe('Vera Rubin and the DGX H100 are seated too', () => {
     for (const [seated, lifted] of [[c, c.lifted], [c.portrait, c.lifted.portrait]]) expect(up(lifted)).toBeLessThan(up(seated) - .15);
     // the camera's line to the middle of the board passes under the raised plates' near edge, so they do not hide it
     const [x, y, z] = c.lifted.pos, at = 2.2 / x; expect(y * at).toBeLessThan(b.scene.userData.cooling.lift); expect(z).toBeGreaterThan(0);
-    expect(tray.build(opts('gb300')).camera.lifted).toBeUndefined();
+  });
+  for (const accel of ['gb200', 'gb300']) it(`${accel}: with the cooling lifted the overview looks in between the two layers, and the covers clear the boards`, () => {
+    const b = tray.build(opts(accel)), c = b.camera, up = (v: any) => (v.pos[1] - v.target[1]) / Math.hypot(...v.pos.map((p: number, i: number) => p - v.target[i]));
+    expect(up(c.lifted)).toBeLessThan(up(c)); expect(up(c.lifted.portrait)).toBeLessThan(up(c));
+    expect(c.lifted.pos[2]).toBeGreaterThan(0); expect(b.scene.userData.cooling.lift).toBeGreaterThanOrEqual(1.5);
   });
   it('DGX H100: the front-right GPU heat sink is the layer, seated, and lifts on a pick of the GPU', () => {
     const b = tray.build(opts('h100')), c = b.scene.userData.cooling, box = new THREE.Box3().setFromObject(c.layer);

@@ -24,7 +24,7 @@ const physical = o => o.isMesh && !o.isReflector && !o.userData.computeDynamic &
 const variant = (_kind, model) => model.accel.id;
 const assetKey = (kind, model) => `compute-${kind}-${variant(kind, model)}`;
 
-const VERSION = { 'compute-chip-gb200': 'd3', 'compute-chip-gb300': 'd3', 'compute-chip-rubin': 'd3', 'compute-chip-h100': 'd3', 'compute-tray-rubin': 'd2', 'compute-tray-gb200': 'd3', 'compute-tray-gb300': 'd3', 'compute-tray-h100': 'd5', 'compute-rack-h100': 'd5', 'compute-rack-rubin': 'd1' };   // a file that changed since the rest
+const VERSION = { 'compute-chip-gb200': 'd3', 'compute-chip-gb300': 'd3', 'compute-chip-rubin': 'd3', 'compute-chip-h100': 'd3', 'compute-tray-rubin': 'd2', 'compute-tray-gb200': 'd4', 'compute-tray-gb300': 'd4', 'compute-tray-h100': 'd5', 'compute-rack-h100': 'd5', 'compute-rack-rubin': 'd4', 'compute-rack-gb200': 'd4', 'compute-rack-gb300': 'd4' };   // a file that changed since the rest
 async function load(key) {
   if (cache.has(key)) return;
   if (!pending.has(key)) pending.set(key, gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${key}.glb?v=${VERSION[key] || 'cu1225'}`)

@@ -154,9 +154,10 @@ describe('the hall\'s blinking status LEDs cover LEDs the baked front shows, pro
         const x = Math.floor((s.x / face.w + 0.5) * w), y = Math.floor((face.top - s.y) / (face.top - face.bottom) * h), k = (y * w + x) * 4;
         expect(data[k + 1], `${gen}: the glow map at ${s.x}, ${s.y} is lit`).toBeGreaterThan(120);
         expect(data[k + 1], `${gen}: and green`).toBeGreaterThan(Math.max(data[k], data[k + 2]));
-        // the blinking cube covers it: nothing but the faint rim of that LED's glow lies outside the cube's square
+        // the blinking cube covers it: nothing but the faint rim of that LED's glow, or the dimmer steady lamp beside it on a
+        // switch tray, lies outside the cube's square
         const half = R.rackFrontLedSize(gen, {}) / 2, dx = Math.ceil(half / face.w * w), dy = Math.ceil(half / (face.top - face.bottom) * h);
-        for (const [ax, ay] of [[x - dx - 1, y], [x + dx + 1, y], [x, y - dy - 1], [x, y + dy + 1]]) expect(data[(ay * w + ax) * 4 + 1], `${gen}: the LED at ${s.x}, ${s.y} ends inside its cube`).toBeLessThan(120);
+        for (const [ax, ay] of [[x - dx - 1, y], [x + dx + 1, y], [x, y - dy - 1], [x, y + dy + 1]]) expect(data[(ay * w + ax) * 4 + 1], `${gen}: the LED at ${s.x}, ${s.y} ends inside its cube`).toBeLessThan(150);
       }
     }
   });

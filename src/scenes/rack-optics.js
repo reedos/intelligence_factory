@@ -4,12 +4,12 @@ import { THREE, MAT, Builder, flow } from '../kit.js';
 import { managedRoute, fiberTube, RACK_RUNWAY, ROW_RUNWAY, FIBER_JACKET } from './fiber-routing.js';
 import { printDecals, textTexture } from './print-kit.js';
 import { nicLabel, labelLines, modulePorts } from './lid-labels.js';
-import { OSFP, QSFP } from './osfp-size.js';
+import { OSFP } from './osfp-size.js';
 import { NVL_FRONT } from './tray.js';
 import { RUBIN_FRONT } from './tray-rubin.js';
 import { RUBIN_RACK_SEAT } from './rubin-rack-seat.js';
+import { NVL_RACK_SEAT } from './nvl-rack-seat.js';
 import { DGX, DGX_RACK, dgxServerY, dgxRackZ } from './dgx-h100-layout.js';
-import { etch } from './package-marks.js';
 
 // Representative optical population, not an exact customer cable schedule.
 // GB200/GB300: four compute-fabric OSFP cages; H100: four twin-port OSFP
@@ -22,7 +22,6 @@ export function addRackOptics(built, accel, quality = {}) {
   const hardware = new Builder(), fibers = new Builder(), modules = [], links = [], storageCages = [];
   const lidLabels = [];
   const mpoTags = [], sleeves = new Builder();   // cable flags on each patch lead, where it turns along the tray's front
-  const portNumbers = new Map();   // printed cage numbers on the tray faces, by number (realized on the authored hardware)
   const jacket = new THREE.MeshStandardMaterial({ color: FIBER_JACKET, roughness: .48, metalness: .08 });
   jacket.name = 'Optical patch cable jacket';
   const connector = new THREE.MeshStandardMaterial({ color: 0x266c50, roughness: .42, metalness: .1 });
@@ -40,20 +39,15 @@ export function addRackOptics(built, accel, quality = {}) {
     : front.cageX.map(x => ({ x: x*TU, yb: front.cageY*TU }));
   const floorOf = row => h100 ? dgxServerY(row) - DGX_RACK.SU / 2 : nvlTrayY(row, accel) - U / 2;   // the tray's floor in the rack (nvl72-layout.js, dgx-h100-layout.js)
   const lowestCage = Math.min(...ports.map(q => q.yb));
-  // Vera Rubin's closed trays wear the tray level's own front (rack.js, tools/rubin-rack-fronts.mjs), cages, seated modules
-  // and link lights included, so this file draws none of those on any row: only the leads, their boots and the lid prints.
-  // `lidZ` is the middle of the module's top between the cage mouth and its nose; its boots are slim enough to pass over the pull tabs.
-  const own = rubin ? { z: front.moduleFaceZ * TU - .017, lidZ: (front.mouthZ + front.moduleFaceZ) / 2 * TU, label: [.012, .006], top: front.cageH / 2 * TU - .0002, boot: [.0064, .0278] } : null;
+  // Every NVL72 tray, closed or pulled, wears the tray level's own front (rack.js, tools/rack-trays.mjs, tools/rubin-rack-fronts.mjs), cages,
+  // seated modules and jacks included, so this file draws none of those there: only the leads, their boots and the lid prints.
+  // `seat` is a closed tray's origin, `z` the lead's plane (17 mm behind the module's face) and `lidZ` the lid print's middle, both from it;
+  // Vera Rubin's boots are slim enough to pass over the pull tabs.
+  const own = h100 ? null : rubin ? { seat: RUBIN_RACK_SEAT.z, z: front.moduleFaceZ * TU - .017, lidZ: (front.mouthZ + front.moduleFaceZ) / 2 * TU, label: [.012, .006], top: front.cageH / 2 * TU - .0002, boot: [.0136, .0064, .0278] }
+    : { seat: NVL_RACK_SEAT.z, z: front.faceZ * TU - .017, lidZ: front.lidZ * TU, label: OSFP.label, top: OSFP.h / 2, boot: [modulePorts(accel) > 1 ? .0075 : .014, .007, .018] };
   // The DGX H100's closed servers wear the server level's own rear too (tools/dgx-rack-rears.mjs), seated modules and storage cages
   // included: only the leads, their boots and the lid prints are drawn here.
-  const kitRear = h100;
   const connectorCount = modulePorts(accel);   // lid-labels.js: the count the module's label names and the tray draws
-  const cage = (x, y, z, depth) => {   // the OSFP cage frame around its opening (osfp-size.js)
-    for (const s of [-1,1]) {
-      hardware.box(OSFP.cageW, OSFP.wall, depth, shell, x, y+s*(OSFP.innerH+OSFP.wall)/2, z);
-      hardware.box(OSFP.wall, OSFP.innerH, depth, shell, x+s*(OSFP.innerW+OSFP.wall)/2, y, z);
-    }
-  };
   // Every lead has its own place in the riser, outboard of the pulled trays' slide rails (x .254-.266) and inside the manager's
   // plate (x .282, z .5475-.6025): the leads of one side of a tray, outermost first (slot 0), take the rails (x) in that order
   // and a staggered run (z), so an outer lead never crosses an inner one; each tray takes the next column in z, so a lower tray's
@@ -79,39 +73,23 @@ export function addRackOptics(built, accel, quality = {}) {
     // seated modules, MPO faces included, so this file draws none of those on that row: it carries the patch
     // leads from the tray's MPO faces (tray.js faceZ, dgx-h100-layout.js cageFaceZ) and the prints on the tray's modules.
     // `z` is the plane the closed trays' cages sit in; on the pulled row it is set back from the face as theirs are (face 17 mm ahead).
-    const T = built.scene.userData.pulledTray, TIN = pulled ? T.z + (h100 ? DGX.cageFaceZ : front.faceZ) * TU : 0, seat = own && (pulled ? T.z : RUBIN_RACK_SEAT.z);
-    const z = own ? seat + own.z : pulled ? TIN - direction * .017 : h100 ? dgxRackZ().rear + (DGX.cageFaceZ - DGX.ZB) * TU + .017 : .486;   // the closed DGX H100 chassis' rear (dgx-h100-layout.js), its seated modules' faces .017 behind
+    const T = built.scene.userData.pulledTray, TIN = h100 && pulled ? T.z + DGX.cageFaceZ * TU : 0, seat = own && (pulled ? T.z : own.seat);
+    const z = own ? seat + own.z : pulled ? TIN - direction * .017 : dgxRackZ().rear + (DGX.cageFaceZ - DGX.ZB) * TU + .017;   // the closed DGX H100 chassis' rear (dgx-h100-layout.js), its seated modules' faces .017 behind
     // Every cage the tray populates is populated here (tray.js seats a module in each of its four, tray-rubin.js in all eight).
     ports.forEach((q,port) => {
       const {x} = q, y = floor+q.yb;
-      // Cage numbers read left to right from the aisle (Vera Rubin's face has link lights there, and no numbers).
-      // Order is representative.
-      if (!h100 && !pulled && !own) {   // the DGX H100's rear cages sit under riding heat sinks and patch leads: no room for a number (the pulled tray's face has none: the tray level draws none)
-        const order = [...ports].sort((a, b) => (a.x - b.x) * direction || b.yb - a.yb), n = order.indexOf(q) + 1;
-        const ny = y + .0098;
-        if (!portNumbers.has(n)) portNumbers.set(n, []);
-        portNumbers.get(n).push({ p: [x, ny, z - direction * .006], n: [0, 0, direction] });   // on the tray face, flush with the cage plane
-      }
-      if (!pulled && !own && !kitRear) {
-        // Rolled metal mouth is a hollow frame, not a painted black rectangle.
-        cage(x, y, z, .012);
-        // Closed trays expose only the nose (the pulled one is the tray's own, with its cages and modules).
-        hardware.box(OSFP.w,OSFP.h,.020,shell,x,y,z-direction*(.020/2-.017));
-        hardware.box(OSFP.w-.0026,OSFP.h-.003,.004,MAT.black,x,y,z+direction*.019);
-      }
       // printed lid label on the nose ahead of the cage lip (lip to z+.006, nose to z+.017), read from the aisle; on the pulled tray, where the tray prints it
-      lidLabels.push({ p: [x, y + (own ? own.top : OSFP.h/2), own ? seat + own.lidZ : pulled ? T.z + (h100 ? DGX.cageLidZ : front.lidZ) * TU : h100 ? dgxRackZ().rear + (DGX.cageLidZ - DGX.ZB) * TU : z + direction * .0118], face: 'top', yaw: direction > 0 ? 0 : Math.PI });
+      lidLabels.push({ p: [x, y + (own ? own.top : OSFP.h/2), own ? seat + own.lidZ : pulled ? T.z + DGX.cageLidZ * TU : dgxRackZ().rear + (DGX.cageLidZ - DGX.ZB) * TU], face: 'top', yaw: direction > 0 ? 0 : Math.PI });
       let tagAt=null;
       for (let lane=0;lane<connectorCount;lane++) {
         const lead = leadList.find(l => l.port === port && l.lane === lane), slot = slotOf.get(lead), side = Math.sign(x);
         const cx=lead.x;
         if (own) {   // from the module's receptacle out past its nose, over the pull tab; kept as drawn, with the lead it ends
-          fibers.box(.0136, own.boot[0], own.boot[1], connector, cx, y, z + .039 - own.boot[1]/2);
-          for(let rib=0;rib<4;rib++)fibers.box(.0142, own.boot[0] + .0006, .0012, bootRib, cx, y, z + .0315 + rib*.002);
+          fibers.box(...own.boot, connector, cx, y, z + .039 - own.boot[2]/2);
+          for(let rib=0;rib<4;rib++)fibers.box(own.boot[0] + .0006, own.boot[1] + .0006, .0012, bootRib, cx, y, z + .0315 + rib*.002);
         } else {
-          const boots = kitRear ? fibers : hardware;   // kept as drawn, with the lead it ends (the rack's file has no boot at a DGX rear)
-          boots.box(connectorCount===2?.0075:.014,.007,.018,connector,cx,y,z+direction*.03);
-          for(let rib=0;rib<4;rib++)boots.box(connectorCount===2?.0078:.0143,.0074,.0012,bootRib,cx,y,z+direction*(.035+rib*.002));
+          fibers.box(connectorCount===2?.0075:.014,.007,.018,connector,cx,y,z+direction*.03);
+          for(let rib=0;rib<4;rib++)fibers.box(connectorCount===2?.0078:.0143,.0074,.0012,bootRib,cx,y,z+direction*(.035+rib*.002));
         }
         const rail = side*(RAIL0 + slot*RAIL_PITCH);
         const tCol = COL0 + index*COL_PITCH, managerZ = direction*tCol;
@@ -163,11 +141,6 @@ export function addRackOptics(built, accel, quality = {}) {
         hardware.box(.004,.020,.012,connector,rail,2.327,end[2]);
         links.push(motion.rackOpticalLink);
       }
-      // Extraction bail surrounds the connector; it does not cross the fiber.
-      if (!pulled && !own && !kitRear) {
-        for(const s of [-1,1])hardware.box(.0012,.002,.029,shell,x+s*.010,y-.008,z+direction*.027);
-        hardware.box(.020,.002,.0015,shell,x,y-.008,z+direction*.041);
-      }
       modules.push({row,port,position:[x,y,z],pulled,connectors:connectorCount,capacityGbps:accel==='gb200'?400:800});
     });
     // Storage/in-band QSFP cages are narrower and separated vertically from the compute ports: the BlueField-3 DPUs' two
@@ -179,16 +152,7 @@ export function addRackOptics(built, accel, quality = {}) {
       : front.storageX.map(x => ({ x: x*TU, yb: front.storageY*TU }));
     for(const {x, yb} of storage) {
       const y=floor+yb;
-      if (pulled || own || kitRear) {   // the tray's own QSFP cages / BlueField-4 ports
-        storageCages.push({row,position:[x,y,z],form:rubin?'BlueField-4 port':'QSFP',role:'storage/in-band'});
-        continue;
-      }
-      for(const s of [-1,1]) {
-        hardware.box(QSFP.cageW,QSFP.wall,.012,shell,x,y+s*(QSFP.innerH+QSFP.wall)/2,z);
-        hardware.box(QSFP.wall,QSFP.innerH,.012,shell,x+s*(QSFP.innerW+QSFP.wall)/2,y,z);
-      }
-      hardware.box(QSFP.innerW-.002,QSFP.innerH-.001,.001,MAT.black,x,y,z-direction*.004);
-      storageCages.push({row,position:[x,y,z],form:'QSFP',role:'storage/in-band'});
+      storageCages.push({row,position:[x,y,z],form:rubin?'BlueField-4 port':'QSFP',role:'storage/in-band'});
     }
   });
   // Dark hook-and-loop straps gather the yellow patch leads in each riser corridor every 180 mm, between the
@@ -262,9 +226,8 @@ export function addRackOptics(built, accel, quality = {}) {
     size: TAG, placements: mpoTags, name: 'MPO patch lead tags', material: { roughness: .7, side: THREE.DoubleSide } });
   // Lid print: the NIC-side module class for this scenario (lid-labels.js), etched dark on the nickel shell.
   printDecals(built.scene, { texture: textTexture(labelLines(nicLabel(accel)), { px: 72, aspect: 2, ink: '#474d55', pad: .05 }),
-    size: own ? own.label : OSFP.label, placements: lidLabels, lift: .00008, name: 'NIC module lid labels', material: { roughness: .7, metalness: .25 } });
+    size: own?.label ?? OSFP.label, placements: lidLabels, lift: .00008, name: 'NIC module lid labels', material: { roughness: .7, metalness: .25 } });
   built.scene.userData.rackOptics={modules,links,storageCages,cagesPerTray:ports.length,representative:true,termination:'passive patch strip'};
-  built.printSpots = [...(built.printSpots || []), ...[...portNumbers].map(([n, spots]) => etch(`Cage number ${n}`, String(n), [.008, .0045], spots, { ink: '#c9cfd6' }))];
   const hero=modules.find(m=>m.pulled && (h100 ? m.position[0]>0 : true));
   if(hero && built.dataHotspots.uplinks) {
     const [x,y,z]=hero.position;
