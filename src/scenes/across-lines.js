@@ -13,9 +13,11 @@ export const LINES = {
   power: { color: [0.62, 0.45, 1.0], gain: 0.16, width: 1.2, nearAmt: 0.4 },
   border: { color: [0.55, 0.6, 0.72], gain: 0.11, width: 1.1, nearAmt: 0.45 },
   coast: { color: [0.42, 0.52, 0.72], gain: 0.05, width: 1.0, nearAmt: 0.5 },
+  // close in only: the ground's picture holds the rivers at 1.5 km a pixel, enough from afar. Moonlight on dark water
+  river: { color: [0.24, 0.50, 0.68], gain: 0.11, width: 1.1, nearAmt: 1, km: 0.8 },
   near: 200, far: 900, haze: [1300, 4500],
 };
-const KINDS = ['power', 'border', 'coast'];
+const KINDS = ['power', 'border', 'coast', 'river'];
 
 let ready = null, data = null;
 export function parseLines(buffer) {
@@ -33,15 +35,15 @@ export function parseLines(buffer) {
 // a file that fails to load leaves the map without its lines
 export function preloadAcrossLines() {
   return ready ||= typeof document === 'undefined' ? Promise.resolve(false)
-    : fetch(`${import.meta.env?.BASE_URL || '/'}textures/across/lines.bin?v=3`)
+    : fetch(`${import.meta.env?.BASE_URL || '/'}textures/across/lines.bin?v=4`)
       .then(r => r.ok ? r.arrayBuffer() : null).then(b => { data = b && parseLines(b); return !!data; }).catch(() => false);
 }
 
 const VERTEX = /* glsl */`
 attribute vec4 aSeg;          // the segment's two ends over the ground, -1 to 1
-attribute vec2 aKind;         // 0 power, 1 border, 2 coast; strength
+attribute vec2 aKind;         // 0 power, 1 border, 2 coast, 3 river; strength
 uniform vec4 uExtent;         // centre x, z; half width, depth (km)
-uniform vec2 uView; uniform float uPixel; uniform vec3 uWidth;
+uniform vec2 uView; uniform float uPixel; uniform vec4 uWidth; uniform float uRiverKm;
 varying float vAcross; varying float vHalf; varying vec3 vPos; varying vec2 vKind;
 void main() {
   vec3 a = vec3(uExtent.x + aSeg.x * uExtent.z, 0.05, uExtent.y + aSeg.y * uExtent.w);
@@ -55,7 +57,8 @@ void main() {
   vec2 pa = ca.xy / ca.w * uView * 0.5, pb = cb.xy / cb.w * uView * 0.5;
   vec2 along = pb - pa; float len = length(along);
   along = len > 1e-4 ? along / len : vec2(1.0, 0.0);
-  vHalf = 0.5 * uPixel * (aKind.x < 0.5 ? uWidth.x : aKind.x < 1.5 ? uWidth.y : uWidth.z);
+  vHalf = 0.5 * uPixel * (aKind.x < 0.5 ? uWidth.x : aKind.x < 1.5 ? uWidth.y : aKind.x < 2.5 ? uWidth.z : uWidth.w);
+  if (aKind.x > 2.5) vHalf = max(vHalf, 0.25 * uRiverKm * aKind.y * aKind.y * uView.y * projectionMatrix[1][1] / max(1.0, (position.x < 0.5 ? ca : cb).w));      // a river has a width of its own
   float reach = vHalf + 0.75;
   vAcross = position.y * reach;
   vec4 c = position.x < 0.5 ? ca : cb;
@@ -65,15 +68,15 @@ void main() {
   gl_Position = vec4(c.xy + off * 2.0 / uView * c.w, c.z - 1e-5 * c.w, c.w);
 }`;
 const FRAGMENT = /* glsl */`
-uniform vec4 uPower; uniform vec4 uBorder; uniform vec4 uCoast; uniform vec3 uNearAmt; uniform vec4 uFade;
+uniform vec4 uPower; uniform vec4 uBorder; uniform vec4 uCoast; uniform vec4 uRiver; uniform vec4 uNearAmt; uniform vec4 uFade;
 varying float vAcross; varying float vHalf; varying vec3 vPos; varying vec2 vKind;
 void main() {
   float d = distance(cameraPosition, vPos);
   float far = clamp((d - uFade.x) / (uFade.y - uFade.x), 0.0, 1.0);
-  vec4 c = vKind.x < 0.5 ? uPower : vKind.x < 1.5 ? uBorder : uCoast;
-  float n = vKind.x < 0.5 ? uNearAmt.x : vKind.x < 1.5 ? uNearAmt.y : uNearAmt.z;
+  vec4 c = vKind.x < 0.5 ? uPower : vKind.x < 1.5 ? uBorder : vKind.x < 2.5 ? uCoast : uRiver;
+  float n = vKind.x < 0.5 ? uNearAmt.x : vKind.x < 1.5 ? uNearAmt.y : vKind.x < 2.5 ? uNearAmt.z : uNearAmt.w;
   float k = clamp(vHalf + 0.5 - abs(vAcross), 0.0, 1.0) * min(1.0, 2.0 * vHalf);
-  k *= vKind.y * c.a * mix(n, 1.0, far) * mix(1.0, 0.45, smoothstep(uFade.z, uFade.w, d));
+  k *= vKind.y * c.a * mix(n, vKind.x > 2.5 ? 0.0 : 1.0, far) * mix(1.0, 0.45, smoothstep(uFade.z, uFade.w, d));
   gl_FragColor = vec4(c.rgb * k, 1.0);
 }`;
 
@@ -84,8 +87,8 @@ export function acrossLines({ inner, mobile = false }) {
   const uniforms = {
     uExtent: { value: new THREE.Vector4((inner[0] + inner[1]) / 2, (inner[2] + inner[3]) / 2, (inner[1] - inner[0]) / 2, (inner[3] - inner[2]) / 2) },
     uView: { value: new THREE.Vector2(1, 1) }, uPixel: { value: 1 },
-    uWidth: { value: new THREE.Vector3(...KINDS.map(k => L[k].width)) }, uNearAmt: { value: new THREE.Vector3(...KINDS.map(k => L[k].nearAmt)) },
-    uPower: { value: v4('power') }, uBorder: { value: v4('border') }, uCoast: { value: v4('coast') },
+    uWidth: { value: new THREE.Vector4(...KINDS.map(k => L[k].width)) }, uNearAmt: { value: new THREE.Vector4(...KINDS.map(k => L[k].nearAmt)) },
+    uPower: { value: v4('power') }, uBorder: { value: v4('border') }, uCoast: { value: v4('coast') }, uRiver: { value: v4('river') }, uRiverKm: { value: L.river.km },
     uFade: { value: new THREE.Vector4(L.near, L.far, ...L.haze) },
   };
   const seg = [], kind = [];

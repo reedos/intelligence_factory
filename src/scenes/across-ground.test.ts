@@ -4,7 +4,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { LINES, acrossLines, parseLines } from './across-lines.js';
 import * as THREE from 'three';
 import { compute, DEFAULT_SCENARIO } from '../model/engine';
-import { STATE_CARBON } from '../model/sites';
+import { albers, STATE_CARBON } from '../model/sites';
 
 // 12/12/2026 (Reed): the site's US map should resemble the Unreal build's, a night view from orbit over real ground
 let ground: any, across: any, built: any, fills: string[] = [];
@@ -57,7 +57,7 @@ describe('the Scale across ground', () => {
     const shader: any = { uniforms: {}, vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader };
     inner.material.onBeforeCompile(shader);
     expect(shader.vertexShader).toContain('vGroundPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    for (const word of ['uEmit', 'uCarbon', 'uLights', 'uField', 'uSpeck']) expect(shader.fragmentShader, word).toContain(word);
+    for (const word of ['uEmit', 'uCarbon', 'uLights', 'uField', 'uStreet', 'uLand', 'uQuiet']) expect(shader.fragmentShader, word).toContain(word);
     expect(shader.fragmentShader.indexOf('uniform sampler2D uEmit')).toBeLessThan(shader.fragmentShader.indexOf('texture2D(uEmit, vMapUv)'));
     expect(shader.uniforms.uEmit.value.colorSpace).toBe(THREE.NoColorSpace);       // data, not colour
     expect(shader.uniforms.uCarbon.value.name).toBe('State grid carbon');
@@ -65,12 +65,27 @@ describe('the Scale across ground', () => {
     const shaded = Object.values(STATE_CARBON).map((c: any) => across.carbonColor(c.g));
     for (const c of shaded) expect(fills).toContain(c);
   });
-  it('draws the grid, the borders and the coast as vectors, one quad a segment, in a file under 300 KB', () => {
+  it('lays its fields and streets along the meridians and parallels', () => {
+    // every point of one parallel is the same distance from the apex, and the grid's x runs with the longitude
+    const [ax, az, R0] = ground.APEX, o = albers(-92, 37), at = (lon: number, lat: number) => { const p = albers(lon, lat); return [p[0] - o[0] - ax, o[1] - p[1] - az]; };
+    const r = (lon: number) => Math.hypot(...at(lon, 40)), t = (lon: number) => { const p = at(lon, 40); return Math.atan2(p[0], p[1]); };
+    for (const lon of [-120, -100, -80, -70]) expect(r(lon)).toBeCloseTo(r(-96), 3);
+    expect(t(-80) - t(-90)).toBeCloseTo(t(-110) - t(-120), 6);
+    expect((t(-80) - t(-90)) * R0).toBeCloseTo(10 * 111.2 * Math.cos(39 * Math.PI / 180), -1.5);      // a kilometre is a kilometre near 39 north
+  });
+  it('puts town light out under every plant and campus, and nowhere else', () => {
+    const q = ground.quietGround(), [x0, x1, z0, z1] = ground.GROUND.inner;
+    q.set([{ x: 500, z: -200, ry: Math.PI / 2, s: 1, rect: [-20, 20, -10, 10] }]);
+    const { data, width: W, height: H } = q.texture.image, read = (x: number, z: number) => data[(H - 1 - Math.floor((z - z0) / (z1 - z0) * H)) * W + Math.floor((x - x0) / (x1 - x0) * W)] / 255;
+    expect(read(500, -200)).toBeGreaterThan(.7); expect(read(500, -184)).toBeGreaterThan(.53);         // turned: long in z
+    expect(read(516, -200)).toBeLessThan(.4); expect(read(560, -200)).toBe(0);
+  });
+  it('draws the grid, the borders, the rivers and the coast as vectors, one quad a segment, in a file under 300 KB', () => {
     const file = readFileSync(new URL('../../public/textures/across/lines.bin', import.meta.url));
     expect(file.byteLength).toBeLessThan(300e3);
     const d: any = parseLines(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
     const count = (k: number) => d.lines.filter((l: any) => l.kind === k).reduce((n: number, l: any) => n + l.count - 1, 0);
-    expect(count(0)).toBeGreaterThan(10000); expect(count(1)).toBeGreaterThan(2000); expect(count(2)).toBeGreaterThan(4000);
+    expect(count(0)).toBeGreaterThan(10000); expect(count(1)).toBeGreaterThan(2000); expect(count(2)).toBeGreaterThan(4000); expect(count(3)).toBeGreaterThan(3000);
     expect(d.xz.length / 2).toBe(d.lines.reduce((n: number, l: any) => n + l.count, 0));
     // without the file (a failed load, a unit test) the map stands without its lines
     expect(acrossLines({ inner: ground.GROUND.inner }).segments).toBe(0);

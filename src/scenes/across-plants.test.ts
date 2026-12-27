@@ -2,8 +2,8 @@ import { it, expect } from 'vitest';
 // @ts-ignore topojson-client ships no types; across.js uses it the same way
 import { feature } from 'topojson-client';
 import us from 'us-atlas/states-10m.json';
-import { SITES, STATE_CARBON, DEFAULT_PLACE, albers } from '../model/sites';
-import { WIND_R, windLayout, windFootprint, solarLayout, solarFootprint, SOLAR, placePlants, plantAvoid, siteSupply, SITE_SUPPLY, STATE_LEAD } from './across-plants.js';
+import { SITES, DEFAULT_PLACE, albers } from '../model/sites';
+import { WIND_R, windLayout, windFootprint, solarLayout, solarFootprint, SOLAR, placePlants, plantAvoid, siteSupply, SITE_SUPPLY, STATE_LEAD, plantsAround, PLAINS } from './across-plants.js';
 
 // the same projection and state rings as across.js
 const ORIGIN = albers(-92, 37);
@@ -28,8 +28,9 @@ function stateAt(x: number, z: number) {
   }
   return null;
 }
-const SHADED = new Set(Object.keys(STATE_CARBON));
-const AROUND = [[-420, -300, 'gas'], [-260, 330, 'nuclear'], [260, -420, 'wind'], [380, 180, 'gas'], [120, 420, 'solar']];
+// the home campus's plants may stand in any state: the ground is drawn real everywhere (across.js LAND)
+const LAND = new Set(RINGS.map((r: any) => r.id));
+const around = (H: number[]) => plantsAround(H, world(PLAINS[0], PLAINS[1])) as any[];
 const AVOID = plantAvoid(world, Object.values(SITES));                              // as across.js passes it
 const homes = [DEFAULT_PLACE, ...Object.values(SITES)].map(s => ({ name: s.name, H: world(s.lon, s.lat) }));
 
@@ -50,26 +51,35 @@ it('the wind farm is dense and its rotors never overlap', () => {
   }
 });
 
-it('every campus sets its whole wind farm down on carbon-shaded land', () => {
+it('every campus sets its whole wind farm down on land', () => {
   for (const mobile of [false, true]) for (const { name, H } of homes) {
     const t = windLayout(mobile);
-    const plants = placePlants({ H, around: AROUND, footprints: { wind: windFootprint(t) }, stateAt, shaded: SHADED, avoid: AVOID });
+    const plants = placePlants({ H, around: around(H), footprints: { wind: windFootprint(t) }, stateAt, shaded: LAND, avoid: AVOID });
     const [x, z] = plants[2];
-    for (const [px, pz] of windFootprint(t)) expect(SHADED.has(stateAt(x + px, z + pz)), `${name} turbine off shaded land`).toBe(true);
+    for (const [px, pz] of windFootprint(t)) expect(LAND.has(stateAt(x + px, z + pz)), `${name} turbine off land`).toBe(true);
   }
 });
 
 const box = (x: number, z: number, w: number, l: number) => ({ x0: x - w / 2, x1: x + w / 2, z0: z - l / 2, z1: z + l / 2 });
 const overlaps = (a: any, b: any) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1e-6 && Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > 1e-6;
 
-it('the solar array is a large array of tracker blocks whose rows, roads and skids never collide', () => {
+it('the wind farm stands toward Iowa and Illinois and the solar array toward the southeast', () => {
+  // from the default campus in southwest Ohio, whose surroundings leave both free to stand where they are meant to (L0.12)
+  const H = world(DEFAULT_PLACE.lon, DEFAULT_PLACE.lat), p = plantsAround(H, world(PLAINS[0], PLAINS[1]));
+  const plants = placePlants({ H, around: p, footprints: { wind: windFootprint(windLayout(false)), solar: solarFootprint(solarLayout()) }, stateAt, shaded: LAND, avoid: AVOID });
+  expect(['17', '19']).toContain(stateAt(plants[2][0], plants[2][1]));
+  expect(plants[4][0]).toBeGreaterThan(H[0]); expect(plants[4][1]).toBeGreaterThan(H[1]);
+});
+
+it('the solar array is tracker blocks smaller than the wind farm, whose rows, roads and skids never collide', () => {
   for (const mobile of [false, true]) {
-    const a = solarLayout(mobile);
-    expect(a.rows.length).toBeGreaterThanOrEqual(mobile ? 40 : 60);
+    const a = solarLayout(), farm = windLayout(mobile), across = (k: number) => Math.max(...farm.map((p: number[]) => p[k])) - Math.min(...farm.map((p: number[]) => p[k])) + 2 * WIND_R;
+    expect(a.rows.length).toBeGreaterThanOrEqual(24);
+    expect(a.W * a.L).toBeLessThan(across(0) * across(1));             // it was the largest thing on the map
     expect(SOLAR.rowW / SOLAR.pitch).toBeCloseTo(0.4, 2);                       // ground coverage ratio
     const rows = a.rows.map(([x, z]: number[]) => box(x, z, SOLAR.rowW, SOLAR.rowL));
     const roads = a.roads.map((r: any) => box(r.x, r.z, r.w, r.l));
-    const skids = a.skids.map(([x, z]: number[]) => box(x, z, 5.2, 2.6));
+    const skids = a.skids.map(([x, z]: number[]) => box(x, z, SOLAR.skid[0], SOLAR.skid[1]));
     for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) expect(overlaps(rows[i], rows[j])).toBe(false);
     for (let i = 0; i < roads.length; i++) for (let j = i + 1; j < roads.length; j++) expect(overlaps(roads[i], roads[j]), `roads ${i} ${j}`).toBe(false);
     for (const r of rows) { for (const q of roads) expect(overlaps(r, q)).toBe(false); for (const k of skids) expect(overlaps(r, k)).toBe(false); }
@@ -79,14 +89,14 @@ it('the solar array is a large array of tracker blocks whose rows, roads and ski
   }
 });
 
-it('every campus sets its whole solar array down on carbon-shaded land, clear of the wind farm', () => {
+it('every campus sets its whole solar array down on land, clear of the wind farm', () => {
   for (const mobile of [false, true]) for (const { name, H } of homes) {
-    const t = windLayout(mobile), a = solarLayout(mobile), samples = solarFootprint(a);
-    const plants = placePlants({ H, around: AROUND, footprints: { wind: windFootprint(t), solar: samples }, stateAt, shaded: SHADED, avoid: AVOID });
+    const t = windLayout(mobile), a = solarLayout(), samples = solarFootprint(a);
+    const plants = placePlants({ H, around: around(H), footprints: { wind: windFootprint(t), solar: samples }, stateAt, shaded: LAND, avoid: AVOID });
     const [x, z] = plants[4];
-    for (const [px, pz] of samples) expect(SHADED.has(stateAt(x + px, z + pz)), `${name} solar off shaded land`).toBe(true);
-    // every row end and middle, not just the footprint grid, on shaded land
-    for (const [rx, rz] of a.rows) for (const u of [-1, 0, 1]) expect(SHADED.has(stateAt(x + rx, z + rz + u * SOLAR.rowL / 2))).toBe(true);
+    for (const [px, pz] of samples) expect(LAND.has(stateAt(x + px, z + pz)), `${name} solar off land`).toBe(true);
+    // every row end and middle, not just the footprint grid, on land
+    for (const [rx, rz] of a.rows) for (const u of [-1, 0, 1]) expect(LAND.has(stateAt(x + rx, z + rz + u * SOLAR.rowL / 2))).toBe(true);
     const [wx, wz] = plants[2];
     expect(Math.hypot(x - wx, z - wz), `${name} solar clear of wind`).toBeGreaterThan(Math.hypot(a.W, a.L) / 2);
   }

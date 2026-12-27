@@ -15,7 +15,7 @@ the straightest way through each junction as one line. Survey corners of the sta
 
   public/textures/across/lines.bin
     'IFL1', uint32 number of polylines, uint32 number of points
-    per polyline: uint16 points, uint8 kind (0 power line, 1 border, 2 coast), uint8 strength (0-255)
+    per polyline: uint16 points, uint8 kind (0 power line, 1 border, 2 coast, 3 river), uint8 strength (0-255)
     padded to 4 bytes, then the points: int16 x, z over the inner ground's extent (-32767 to 32767)
 
   python -I tools/across-lines.py [geo=<if_unreal_59 SourceArt/geo/raw>] [out=<file>]
@@ -33,9 +33,9 @@ META = json.loads((ROOT / 'src' / 'scenes' / 'across-ground.json').read_text())
 X0, X1, Z0, Z1 = META['inner']
 FEATHER_KM = 220.0                                # the far ground takes over at the inner ground's edge
 # by kind: km between samples; km a line may leave its source by; km of line it is drawn tight over; km its bends are rounded over
-SMOOTH = {0: (1.0, 3.5, 14.0, 3.0), 1: (0.5, 2.0, 5.0, 2.0), 2: (0.7, 1.5, 3.0, 1.2)}
+SMOOTH = {0: (1.0, 3.5, 14.0, 3.0), 1: (0.5, 2.0, 5.0, 2.0), 2: (0.7, 1.5, 3.0, 1.2), 3: (0.6, 0.5, 1.5, 0.8)}
 # km the drawn points may leave the smoothed line by, near a campus and far from all of them, and where the one gives way to the other
-TOL, REACH = {0: (0.06, 1.0), 1: (0.06, 0.8), 2: (0.3, 1.4)}, (220.0, 560.0)
+TOL, REACH = {0: (0.06, 1.0), 1: (0.06, 0.8), 2: (0.3, 1.4), 3: (0.12, 3.0)}, (220.0, 560.0)
 # src/model/sites.ts PLACES and DEFAULT_PLACE: where a camera comes close (the plants stand round the home campus)
 CAMPUSES = [(-99.75, 32.45), (-90.06, 35.05), (-84.46, 33.45), (-87.88, 42.71), (-91.75, 32.47), (-86.51, 41.7), (-82.76, 40.07), (-84.4, 39.3)]
 SHARED = 0.8                                      # km: two lines this close are on one corridor
@@ -384,6 +384,20 @@ for name, floor in (('ne_10m_land', 60), ('ne_10m_lakes', LAKE_KM2)):
             if a >= floor:
                 add(2, 255, ll)
 
+# the rivers the ground picture holds at 1.5 km a pixel (Natural Earth, the same files), so they read as rivers close in
+# (close-up review L0.5, 12/27/2026). Only within 700 km of a campus: they are drawn close in and nowhere else.
+home = world(CAMPUSES)
+for name in ('ne_10m_rivers_lake_centerlines', 'ne_10m_rivers_north_america'):
+    for f in ne(name):
+        pr = f['properties']; rank = pr.get('scalerank') or 9; g = f['geometry']
+        if rank > (9 if 'america' in name else 8) or not g or pr.get('featurecla') == 'Lake Centerline':
+            continue
+        for ll in parts(g, LINE):
+            if near(ll):
+                w = world(ll)
+                if min(np.hypot(*(w - c).T).min() for c in home) < 700:
+                    add(3, {0: 255, 1: 255, 2: 240, 3: 220, 4: 200, 5: 180, 6: 150}.get(int(rank), 110), ll)
+
 got = shaped(network([g for g in got if g[0] == 0]) + joined([g for g in got if g[0]]))
 got.sort(key=lambda g: g[0])
 n = sum(len(p) for *_, p in got)
@@ -392,7 +406,7 @@ q = np.concatenate([p for *_, p in got])
 q = np.stack([(q[:, 0] - X0) / (X1 - X0), (q[:, 1] - Z0) / (Z1 - Z0)], 1) * 2 - 1
 buf += np.round(q * 32767).astype('<i2').tobytes()
 OUT.write_bytes(buf)
-for k, name in enumerate(('power lines', 'borders', 'coast')):
+for k, name in enumerate(('power lines', 'borders', 'coast', 'rivers')):
     g = [p for kk, _, p in got if kk == k]
     print(f'{name}: {len(g)} lines, {sum(len(p) - 1 for p in g)} segments')
 print(f'{OUT.name}: {len(buf) / 1024:.0f} KB')
