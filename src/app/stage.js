@@ -237,7 +237,7 @@ function legends(M) {
         : [['warm', 'Return water'], ['cool', 'Chilled supply'], ['vapor', 'Evaporation']],
       [['cool', 'Supply water'], ['warm', 'Return water'], ['air', 'Hot air']],
       nvl ? (M.accel.liquidShare < 0.99 ? [['cool', 'Supply'], ['warm', 'Return'], ['air', 'Exhaust air']] : [['cool', 'Supply'], ['warm', 'Return']]) : [['cool', 'Cold air in'], ['air', 'Hot air out']],
-      nvl ? [['hot', 'Heat into the plates'], ['cool', 'Supply'], ['warm', 'Return'], ['air', 'Fan air']] : [['hot', 'Heat into the sinks'], ['air', 'Air through the server']],
+      nvl ? [['hot', 'Heat into the plates'], ['cool', 'Supply'], ['warm', 'Return'], ...(M.accel.id === 'rubin' ? [] : [['air', 'Fan air']])] : [['hot', 'Heat into the sinks'], ['air', 'Air through the server']],
       [['hot', `Heat out of the ${M.accel.dies > 1 ? 'dies' : 'die'}`], ['air', 'Out of HBM']],
       [['hot', 'Heat out of the chips'], ['air', 'Air through the fins']],
       cpoVariant === 'mzm' ? [['hot', 'Heat into the sink'], ['air', 'Air through the fins']] : [['hot', 'Heat into the plate'], ['cool', 'Water through the plate']],   // the Mach-Zehnder package is air-cooled
