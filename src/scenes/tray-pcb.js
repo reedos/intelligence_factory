@@ -15,6 +15,7 @@
 import { trayPackage } from './gpu-package.js';
 import { RUBIN_TRAY as T, RUBIN_GPU, RUBIN_CPU, RUBIN_NIC, RUBIN_DPU, RUBIN_CX9, RUBIN_SOCAMM, RUBIN_SOCAMM_AT } from './rubin-tray-layout.js';
 import { NVL_BOARD, NVL_BOARD_X, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_ZF, NVL_MEZZ, MCIO } from './nvl-tray-layout.js';
+import { DGX } from './dgx-h100-layout.js';
 import * as THREE from 'three';
 import { Clearance, segsOf, pointSeg } from './pcb-check.js';
 import { TEX } from '../app/render-quality.js';
@@ -150,110 +151,94 @@ function nvlLayout(accel) {
   L.boards.push({ x: 0.65, z: NVL_ZF - 0.45, w: 0.3, d: 0.8 });
   return L;
 }
-// DGX H100 (tray.js DGX): two decks overlap in plan, the GPU tray's HGX baseboard over the motherboard tray. The
+// DGX H100 (dgx-h100-layout.js DGX): two decks overlap in plan, the GPU tray's HGX baseboard over the motherboard tray. The
 // atlas is twice as wide for this generation: the GPU deck paints at its own x, the motherboard deck 4.4 units to the
-// right (H100_DECK2), and applyPcb sends each board mesh to its deck by height.
+// right (H100_DECK2), and applyPcb sends each board mesh to its deck by height. Every position comes from the record the model
+// and the level's routes read, so copper, parts and light share one channel (12/26/2026).
 export const H100_DECK2 = 4.4, H100_DECK_Y = 1.4;
 function h100Layout() {
-  const L = base(), X = x => x + H100_DECK2;
+  const L = base(), X = x => x + H100_DECK2, { gpuX, gpuZ, swX, swZ, sxm, connX, gpuPwrX, sigX, ibcs, nvlGapX, hgxPcie, ZM } = DGX, edge = ZM - 0.19;   // edge: the boards' front connectors
   // ---- GPU deck: HGX baseboard ----
-  L.boards.push({ x: 0, z: -0.05, w: 4.2, d: 6.6 });
-  const gpuX = [-1.62, -0.54, 0.54, 1.62], gpuZ = [1.2, -0.62], swX = [-1.55, -0.52, 0.52, 1.55], swZ = -2.3, connX = gpuX;
-  gpuZ.forEach((z, r) => gpuX.forEach((x, c) => L.pkgs.push({ x, z, w: 0.9, d: 1.4, ref: `SXM${r * 4 + c + 1}`, fan: 0, m: 0.01 })));
+  L.boards.push({ x: 0, z: -0.33, w: 4.19, d: 5.46 });
+  gpuZ.forEach((z, r) => gpuX.forEach((x, c) => L.pkgs.push({ x, z, w: sxm.w, d: sxm.d, ref: `SXM${r * 4 + c + 1}`, fan: 0, m: 0.002 })));
   swX.forEach((x, i) => {
     L.pkgs.push({ x, z: swZ, w: 0.42, d: 0.42, ref: `U${60 + i}`, fan: 2, m: 0.005 });
     for (const g of [0.04, 0.058]) smdFramePart(L, x, swZ, 0.42, 0.42, g, `NVSwitch ${i + 1} decoupling`);
   });
   // power entry, conversion and point of load in straight lines: 54 V connectors in the outer strips and the center,
   // their straps and converters straight behind, beside the regulator rows they feed; PCIe channels stay clear of them
-  [[-1.95, 0.3], [0, 0.36], [1.95, 0.3]].forEach(([x, w]) => {
-    for (const z of [2.75, 2.3]) part(L, '54 V converter', x, z, w, 0.36);
-    L.pours.push({ x, z: 2.7, w: w + 0.04, d: 0.9 });
-  });
-  [-1.97, 0, 1.97].forEach((x, i) => L.conns.push({ x, z: 3.19, w: x ? 0.2 : 0.3, d: 0.08, ref: `J${10 + i}` }));
-  [-1.08, 1.08].forEach((x, i) => L.conns.push({ x, z: 3.19, w: 0.2, d: 0.08, ref: `J${13 + i}` }));
-  L.pkgs.push({ x: -1.08, z: 2.5, w: 0.3, d: 0.3, ref: 'U70', fan: 1, m: 0.01 });
-  connX.forEach((x, i) => L.conns.push({ x, z: 3.19, w: 0.4, d: 0.08, ref: `J${1 + i}` }));
+  for (const [x, z, w] of ibcs) part(L, '54 V converter', x, z, w, 0.36);
+  gpuPwrX.forEach((x, i) => { L.pours.push({ x, z: (DGX.strapZ[0] + DGX.strapZ[1]) / 2, w: x ? 0.34 : 0.4, d: 0.9 }); L.conns.push({ x, z: edge, w: x ? 0.2 : 0.28, d: 0.06, ref: `J${10 + i}` }); });
+  sigX.forEach((x, i) => L.conns.push({ x, z: edge, w: 0.18, d: 0.06, ref: `J${13 + i}` }));
+  L.pkgs.push({ x: hgxPcie[0], z: hgxPcie[1], w: 0.3, d: 0.3, ref: 'U70', fan: 1, m: 0.01 });
+  connX.forEach((x, i) => L.conns.push({ x, z: edge, w: 0.4, d: 0.06, ref: `J${1 + i}` }));
   // NVLink: each rear-row module straight back into its NVSwitch; each front-row module out its rear edge, down the
-  // gap between the rear-row modules (their footprints are connectors: nothing routes under them) and into a switch's
+  // channel beside its column (the modules' footprints are connectors: nothing routes under them) and into its switch's
   // side. A bus dives to an inner layer to pass the switches' decoupling rows.
-  const vertical = [];
-  swX.forEach((x, c) => { const bx = x + 0.1; L.buses.push({ id: `NVLink SXM${5 + c}`, pts: [[bx, -1.25], [bx, -1.85], [bx, -2.1]], pairs: 12, layers: ['top', 'in'] }); vertical.push([bx, 0.07]); });
-  const gapX = [-1.08, -0.0365, 0.0365, 1.08], pairs = [6, 5, 5, 6];
+  const vertical = [], rear = gpuZ[1] - sxm.d / 2, back = gpuZ[0] - sxm.d / 2;
   gpuX.forEach((x, c) => {
-    const gx = gapX[c], s = c < 2 ? -1 : 1;
-    const sw = c === 0 ? swX[0] : c === 3 ? swX[3] : swX[c];
-    const edge = sw - s * 0.21, via = edge - s * 0.12, start = gx + (c < 2 ? -1 : 1) * 0.17;
-    L.buses.push({ id: `NVLink SXM${1 + c}`, pts: [[start, 0.56], [start, 0.29], [gx, 0.29], [gx, swZ], [via, swZ], [edge + s * 0.1, swZ]], pairs: pairs[c], layers: ['top', 'top', 'top', 'top', 'in'] });
-    vertical.push([gx, 0.04]);
+    const gx = nvlGapX[c], s = Math.sign(gx - x), bx = x - s * 0.1, side = swX[c] + s * 0.21, inner = c === 1 || c === 2;
+    L.buses.push({ id: `NVLink SXM${5 + c}`, pts: [[bx, rear + 0.08], [bx, rear - 0.09], [bx, swZ + 0.16]], pairs: 12, layers: ['top', 'in'] }); vertical.push([bx, 0.07]);
+    L.buses.push({ id: `NVLink SXM${1 + c}`, pts: [[x + s * 0.17, back + 0.08], [x + s * 0.17, back - 0.12], [gx, back - 0.12], [gx, swZ], [side + s * 0.12, swZ], [side - s * 0.1, swZ]], pairs: inner ? 3 : 6, layers: ['top', 'top', 'top', 'top', 'in'] }); vertical.push([gx, 0.04]);
     // PCIe straight forward from each front-row module to the connector in front of its column, one layer, no via;
     // the rear-row module's lanes run under the front module on an inner layer and join it at the connector
-    L.buses.push({ id: `PCIe SXM${1 + c}`, pts: [[x, 1.85], [x, 3.17]], pairs: 8 });
+    L.buses.push({ id: `PCIe SXM${1 + c}`, pts: [[x, gpuZ[0] + sxm.d / 2 - 0.08], [x, edge - 0.035]], pairs: 8 });
   });
-  for (const [c, gx, sw, s] of [[0, -1.08, swX[1], 1], [3, 1.08, swX[2], -1]]) {
-    const start = gx - s * 0.27;
-    L.buses.push({ id: `NVLink SXM${1 + c} b`, pts: [[start, 0.56], [start, 0.41], [gx, 0.41], [gx, swZ - 0.08], [sw - s * 0.12, swZ - 0.08]], pairs: 5, layer: 'in' });
-  }
-  for (const sx of [-1, 1]) for (const z of [-3.1, -1.75, 0.29, 2.02]) L.holes.push([sx * 2.03, z, 0.022]);
-  for (let i = 0; i < 25; i++) { const x = -1.8 + i * 0.15; if (vertical.every(([vx, hw]) => Math.abs(x - vx) > hw + 0.04)) L.tps.push([x, -1.72]); }
+  for (const sx of [-1, 1]) for (const z of [-2.95, -1.6, 0.35, 1.3]) L.holes.push([sx * 2.03, z, 0.022]);
+  for (const x of [-0.84, 0, 0.84]) L.holes.push([x, -2.98, 0.03]);
+  for (let i = 0; i < 25; i++) { const x = -1.8 + i * 0.15; if (vertical.every(([vx, hw]) => Math.abs(x - vx) > hw + 0.04)) L.tps.push([x, rear - 0.045]); }
   // ---- motherboard deck (x + H100_DECK2): motherboard, interposer, then the upper boards ----
-  L.boards.push({ x: X(0), z: -2.1, w: 4.2, d: 4.44 }, { x: X(0), z: 1.71, w: 4.2, d: 3.02 });
-  const cpuX = [-1.07, 1.07], cpuZ = -1.15, bankX = [-1.74, -0.4, 0.4, 1.74], modX = [-1.07, 1.07], modZ = 2.0, cageX = [-0.375, -0.125, 0.125, 0.375];
+  const { cpuX, cpuZ, bankX, modX, modZ, modW, modD, cxDX, cageX, pcieX, pcieZ, mbPcieX, mbPwrX, nvmeX, riserX, cardZ, cardD, mbPwrRunX } = DGX;
+  L.boards.push({ x: X(0), z: -2.13, w: 4.19, d: 4.54 }, { x: X(0), z: 1.2775, w: 4.19, d: 2.235 });
   cpuX.forEach((x, k) => {
-    L.pkgs.push({ x: X(x), z: cpuZ, w: 0.66, d: 0.56, ref: `CPU${k}`, fan: 1, m: 0.03 });
-    for (const s of [-1, 1]) smdRowPart(L, [X(x) - 0.33, cpuZ + s * 0.39], [X(x) + 0.33, cpuZ + s * 0.39], true, `CPU${k} decoupling`);
-    const s = Math.sign(x);
+    const s = Math.sign(x), lane = s * (Math.abs(x) - DGX.cpuPcieDX), run = s * DGX.storRunX, sw = pcieX[k];
+    L.pkgs.push({ x: X(x), z: cpuZ, w: 0.67, d: 0.96, ref: `CPU${k}`, fan: 1, m: 0.01 });
     // memory channels to the slot banks either side, on an inner layer
-    for (const d of [-1, 1]) L.buses.push({ id: `DDR5 CPU${k} ${d}`, pts: [[X(x + d * 0.26), cpuZ], [X(x + d * 0.42), cpuZ]], pairs: 16, pitch: 0.012, layer: 'in' });
+    for (const d of [-1, 1]) L.buses.push({ id: `DDR5 CPU${k} ${d}`, pts: [[X(x + d * 0.3), cpuZ], [X(x + d * 0.48), cpuZ]], pairs: 16, pitch: 0.012, layer: 'in' });
     // PCIe straight forward to the interposer connector, and to this side's PCIe switch; the regulator row takes the
     // rest of the CPU's front edge, fed by a pour straight back from the power connector (point of load)
-    const pc = x - s * 0.18;
-    L.buses.push({ id: `PCIe CPU${k} to modules`, pts: [[X(pc), cpuZ + 0.2], [X(pc), -0.6], [X(pc), 0.02]], pairs: 10, layers: ['in', 'top'] });
-    L.conns.push({ x: X(pc), z: 0.05, w: 0.3, d: 0.05, ref: `J${40 + k}` });
-    L.buses.push({ id: `PCIe CPU${k} to switch`, pts: [[X(x - s * 0.31), cpuZ + 0.2], [X(x - s * 0.31), -0.37], [X(s * 0.35), -0.37], [X(s * 0.35), -0.2]], pairs: 3, layers: ['in', 'top', 'in'] });
-    for (let i = 0; i < 5; i++) L.vrms.push({ x: X(x + s * (-0.07 + i * 0.09)), z: cpuZ + 0.53, w: 0.07, d: 0.07 });
-    L.pours.push({ x: X(s * 1.09), z: -0.21, w: 0.06, d: 0.66 });
-    // switch to the storage NIC: out the switch's inner side, down the center channel, behind the banks to the riser
-    L.buses.push({ id: `PCIe switch ${k} to riser`, pts: [[X(s * 0.27), -0.2], [X(s * 0.06), -0.2], [X(s * 0.06), -2.05], [X(s * 0.62), -2.05], [X(s * 0.66), -2.4]], pairs: 3, layers: ['in', 'top', 'top', 'top'] });
-    L.conns.push({ x: X(s * 0.66), z: -3.4, w: 0.06, d: 1.9, ref: '' });
+    L.buses.push({ id: `PCIe CPU${k} to modules`, pts: [[X(lane), cpuZ + 0.4], [X(lane), cpuZ + 0.56], [X(lane), 0.08]], pairs: 6, layers: ['in', 'top'] });
+    L.conns.push({ x: X(s * 1.025), z: 0.08, w: 0.51, d: 0.1, ref: `J${40 + k}` }, { x: X(s * 1.658), z: 0.08, w: 0.4, d: 0.1, ref: `J${42 + k}` });
+    L.buses.push({ id: `PCIe CPU${k} to switch`, pts: [[X(s * (Math.abs(x) - DGX.cpuSwDX)), cpuZ + 0.4], [X(s * (Math.abs(x) - DGX.cpuSwDX)), pcieZ], [X(sw), pcieZ]], pairs: 3, layers: ['top', 'in'] });
+    for (let i = 0; i < 5; i++) L.vrms.push({ x: X(x + s * (DGX.cpuVrmX[0] + i * 0.09)), z: cpuZ + DGX.cpuVrmDZ, w: 0.07, d: 0.07 });
+    L.pours.push({ x: X(s * mbPwrRunX), z: -0.37, w: 0.06, d: 0.74 });
+    // switch to the storage NIC: out the switch's rear, back between the inner bank and the CPU, along behind the memory to the riser
+    L.buses.push({ id: `PCIe switch ${k} to riser`, pts: [[X(sw), pcieZ], [X(sw), -0.42], [X(run), -0.42], [X(run), -2.31], [X(riserX[k]), -2.31], [X(riserX[k]), -2.54]], pairs: 3, layers: ['in', 'top', 'top', 'top', 'top'] });
+    L.conns.push({ x: X(riserX[k]), z: cardZ + 0.52, w: 0.06, d: 0.84, ref: '' });
+    L.pkgs.push({ x: X(sw), z: pcieZ, w: 0.3, d: 0.3, ref: 'U', fan: 1, m: 0.01 }); smdFramePart(L, X(sw), pcieZ, 0.3, 0.3, 0.03, `PCIe switch ${sw} bypass`);
   });
-  bankX.forEach((bx, i) => part(L, `DIMM slots ${i + 1}`, X(bx), cpuZ, 0.54, 1.5, { layer: 'all', term: true }));
-  for (const x of [-0.35, 0.35]) { L.pkgs.push({ x: X(x), z: -0.15, w: 0.3, d: 0.3, ref: 'U', fan: 1, m: 0.01 }); smdFramePart(L, X(x), -0.15, 0.3, 0.3, 0.03, `PCIe switch ${x} bypass`); }
+  bankX.forEach((bx, i) => part(L, `DIMM slots ${i + 1}`, X(bx), cpuZ, 0.58, 1.46, { layer: 'all', term: true }));
   modX.forEach((mx, m) => {
-    const s = Math.sign(mx), pc = s * (1.07 - 0.18);
+    const s = Math.sign(mx), lane = s * (Math.abs(cpuX[m]) - DGX.cpuPcieDX), nx = nvmeX[m];
     // CPU to its network module, straight through the interposer connector to the module's rear edge
-    L.conns.push({ x: X(pc), z: 0.26, w: 0.3, d: 0.05, ref: `J${20 + m}` });
-    L.buses.push({ id: `PCIe module ${m}`, pts: [[X(pc), 0.3], [X(pc), 1.26]], pairs: 10 });
-    L.conns.push({ x: X(pc), z: 1.29, w: 0.4, d: 0.05, ref: `J${22 + m}` });
-    // drives: straight back down the center channel from their midplane connector to the switch
-    L.buses.push({ id: `NVMe ${m}`, pts: [[X(s * 0.25), 3.15], [X(s * 0.25), 0.27]], pairs: 6 });
-    L.conns.push({ x: X(s * 0.25), z: 0.24, w: 0.2, d: 0.05, ref: `J${24 + m}` });
-    L.conns.push({ x: X(s * 0.3), z: 0.08, w: 0.2, d: 0.05, ref: `J${26 + m}` });
-    L.buses.push({ id: `NVMe ${m} b`, pts: [[X(s * 0.3), 0.045], [X(s * 0.3), -0.05]], pairs: 6, layer: 'in' });
-    // GPU PCIe: from each midplane connector straight back to the ConnectX-7 column in line with it
-    for (const dx of [-0.36, 0.36]) L.buses.push({ id: `GPU PCIe ${mx + dx}`, pts: [[X(mx + dx), 3.15], [X(mx + dx), 2.72]], pairs: 8 });
+    L.conns.push({ x: X(s * 1.025), z: 0.215, w: 0.51, d: 0.1, ref: `J${20 + m}` }, { x: X(s * 1.658), z: 0.215, w: 0.4, d: 0.1, ref: `J${28 + m}` });
+    L.buses.push({ id: `PCIe module ${m}`, pts: [[X(lane), 0.22], [X(lane), modZ - 0.36]], pairs: 5 });
+    for (const dx of [-0.36, 0.36]) for (const dz of [-0.36, 0.36]) L.conns.push({ x: X(mx + dx), z: modZ + dz, w: 0.5, d: 0.1, ref: dx < 0 ? `J${22 + m + (dz > 0 ? 40 : 0)}` : '' });
+    // drives: straight back down the center channel from their midplane connector, through the connector to the switch behind it
+    L.buses.push({ id: `NVMe ${m}`, pts: [[X(nx), edge - 0.035], [X(nx), 0.36], [X(s * 0.4), 0.36], [X(s * 0.4), 0.22]], pairs: 6 });
+    L.conns.push({ x: X(s * 0.4), z: 0.215, w: 0.2, d: 0.1, ref: `J${24 + m}` }, { x: X(s * 0.4), z: 0.105, w: 0.2, d: 0.05, ref: `J${26 + m}` });
+    L.buses.push({ id: `NVMe ${m} b`, pts: [[X(s * 0.4), 0.085], [X(s * 0.4), pcieZ + 0.08]], pairs: 6, layer: 'in' });
     // 54 V: the outer strip from the power connector, across behind the module, then straight back to the CPU regulators
-    L.pours.push({ x: X(s * 1.9), z: 1.73, w: 0.1, d: 2.9 }, { x: X(s * 1.505), z: 0.27, w: 0.89, d: 0.1 });
+    L.pours.push({ x: X(s * 1.9), z: 1.36, w: 0.1, d: 1.95 }, { x: X(s * 1.5), z: 0.4, w: 0.9, d: 0.1 });
   });
-  [-1.43, -0.71, 0.71, 1.43].forEach((x, i) => L.conns.push({ x: X(x), z: 3.185, w: 0.36, d: 0.08, ref: `J${30 + i}` }));
-  [-1.9, 1.9].forEach((x, i) => L.conns.push({ x: X(x), z: 3.185, w: 0.18, d: 0.08, ref: `J${34 + i}` }));
-  [-0.25, 0.25].forEach((x, i) => L.conns.push({ x: X(x), z: 3.185, w: 0.2, d: 0.08, ref: `J${36 + i}` }));
-  for (const sx of [-1, 1]) for (const z of [-4.1, -2.6, 0.6, 3.0]) L.holes.push([X(sx * 2.03), z, 0.02]);
+  // GPU PCIe: from each midplane connector straight back to the pair of ConnectX-7s in line with it
+  mbPcieX.forEach((x, i) => { L.conns.push({ x: X(x), z: edge, w: 0.36, d: 0.06, ref: `J${30 + i}` }); L.buses.push({ id: `GPU PCIe ${x}`, pts: [[X(x), edge - 0.035], [X(x), modZ + 0.36]], pairs: 8 }); });
+  mbPwrX.forEach((x, i) => L.conns.push({ x: X(x), z: edge, w: 0.18, d: 0.06, ref: `J${34 + i}` }));
+  nvmeX.forEach((x, i) => L.conns.push({ x: X(x), z: edge, w: 0.2, d: 0.06, ref: `J${36 + i}` }));
+  for (const sx of [-1, 1]) for (const z of [-4.2, -2.62, 0.86, 1.93]) L.holes.push([X(sx * 2.03), z, 0.02]);
+  L.holes.push([X(-0.05), -0.3, 0.02], [X(0), 1.15, 0.02]);
   // the rear: the cage board's cable connectors to its four cages
-  L.boards.push({ x: X(0), z: -4.17, w: 1.15, d: 0.62 });
-  cageX.forEach(x => { L.conns.push({ x: X(x), z: -3.92, w: 0.16, d: 0.06, ref: '' }); L.buses.push({ id: `cage ${x}`, pts: [[X(x), -3.95], [X(x), -4.4]], pairs: 6 }); });
-  for (const sx of [-1, 1]) for (const z of [-4.42, -3.92]) L.holes.push([X(sx * 0.53), z, 0.014]);
+  L.boards.push({ x: X(0), z: -3.79, w: 1.11, d: 1.26 });
+  cageX.forEach(x => { L.conns.push({ x: X(x), z: -3.26, w: 0.16, d: 0.06, ref: '' }); L.buses.push({ id: `cage ${x}`, pts: [[X(x), -3.27], [X(x), -4.3]], pairs: 6 }); });
+  for (const sx of [-1, 1]) for (const z of [-4.25, -3.24]) L.holes.push([X(sx * 0.515), z, 0.014]);
   // network module boards (upper) with their four ConnectX-7 and the rear-edge DensiLink connectors
   modX.forEach(mx => {
-    L.boards.push({ x: X(mx), z: modZ, w: 1.42, d: 1.3 });
-    for (const dx of [-0.36, 0.36]) {
-      for (const dz of [-0.32, 0.32]) L.pkgs.push({ x: X(mx + dx), z: modZ + dz, w: 0.26, d: 0.26, ref: '', fan: 1, m: 0.01, hidden: true });
-      L.conns.push({ x: X(mx + dx), z: modZ - 0.6, w: 0.15, d: 0.05, ref: '' });
-      L.buses.push({ id: `module ${mx} ${dx}`, pts: [[X(mx + dx), modZ - 0.45], [X(mx + dx), modZ - 0.58]], pairs: 6 });
-    }
+    L.boards.push({ x: X(mx), z: modZ, w: modW, d: modD });
+    for (const dx of cxDX) L.pkgs.push({ x: X(mx + dx), z: modZ, w: 0.25, d: 0.25, ref: '', fan: 1, m: 0.01, hidden: true });
   });
-  // riser cards (upper): slots 1 and 3 left, 2 and 4 right
-  for (const sx of [-1, 1]) L.boards.push({ x: X(sx * 1.42), z: -3.62, w: 1.3, d: 1.68 });
+  for (const x of mbPcieX) L.conns.push({ x: X(x), z: modZ - modD / 2 + 0.02, w: 0.2, d: 0.03, ref: '' });
+  // riser cards (upper): slots 2 and 4 left, 1 and 3 right
+  riserX.forEach((x, q) => L.boards.push({ x: X(q ? 1.555 : -1.315), z: cardZ, w: q ? 0.62 : 1.04, d: cardD }));
   return L;
 }
 function rubinLayout() {

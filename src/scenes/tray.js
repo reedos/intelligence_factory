@@ -13,7 +13,7 @@ import { printDecals, textTexture } from './print-kit.js';
 import { nicLabel, labelLines, modulePorts } from './lid-labels.js';
 import { OSFP_U, QSFP_U, OSFP } from './osfp-size.js';
 import { etch, GPU_NAME, RING_INK } from './package-marks.js';
-import { DGX } from './dgx-h100-layout.js';
+import { DGX, dgxNicTops, dgxSmooth, dgxStacks } from './dgx-h100-layout.js';
 import { tagHeat, balanceHeat, heatIntensity, PART_W } from '../heat.js';
 import { FABRICS } from '../model/engine.ts';
 import { trayPackage, packageLog, PACKAGE_HEIGHTS, TRAY_PER_CM } from './gpu-package.js';
@@ -328,6 +328,10 @@ function lights(scene, quality) {
 // network modules (four ConnectX-7 each) on the interposer board, the midplane connectors. Inside the GPU tray,
 // rear to front: four NVSwitches, the 2 x 4 GPU grid, the midplane. Depths, the midplane's openings, the power
 // distribution under the motherboard tray and the PCIe switch positions are representative.
+// The hardware a visitor sees is the shared Blender model of the server (tools/blender/dgx-h100-kit.py, drawn over those
+// figures, 12/26/2026); compute-blender.js puts it in place of the plain stand-ins built here. This builder supplies what is laid
+// over it: routes, pins and views, watts, printed marks, the spinning rotors and the lift, all from the one record both read
+// (dgx-h100-layout.js), so the two cannot drift apart.
 
 function buildHGX({ quality, model }) {
   const scene = new THREE.Scene();
@@ -335,273 +339,102 @@ function buildHGX({ quality, model }) {
   const flows = [], dataFlows = [], heatFlows = [];
   const S = new Builder(), N = new Builder();
   const finish = computeMaterials();
-  const { W, D, H, ZF, ZB, ZM, my, gy, gpuX, gpuZ, swX, swZ, connX, cpuX, cpuZ, bankX, modX, modZ, ny, pcieX, pcieZ, cageX, cageY, psuX, psuY, fanX, fanY, driveX, driveY, busX } = DGX;
+  const { W, D, H, ZF, ZB, ZM, my, gy, gpuX, gpuZ, swX, swZ, connX, cpuX, cpuZ, bankX, modX, modZ, ny, pcieX, pcieZ, cageX, cageY, psuX, psuY, fanX, fanY, driveX, driveY } = DGX;
   const heavy = !quality.mobile;
   const statusLeds = [], hotTops = [];
-  // Vertical boards (midplane, risers, backplanes) keep a plain mask: the painted atlas is a top-down projection.
-  const vBoard = Object.assign(new THREE.MeshStandardMaterial({ color: 0x0f3a2b, roughness: 0.55, metalness: 0.08 }), { name: 'Vertical board mask' });
 
-  // ---------- chassis: floor, far wall, rear frame; lid off, the near wall cut down to the supplies, like a section ----------
-  S.box(W, 0.03, D, MAT.galv, 0, 0.015, 0);
-  S.box(0.03, H, D, MAT.galv, -W / 2, H / 2, 0);
-  const CUT = 0.45;
-  S.box(0.03, CUT, D, MAT.galv, W / 2, CUT / 2, 0); N.box(0.034, 0.02, D, glowMat('#d9dde2', 0.8), W / 2, CUT + 0.01, 0);
-  S.box(W, .08, .03, MAT.galv, 0, H - .04, ZB);
-  for (const x of [-W / 2 + .03, W / 2 - .03]) S.box(.06, H - .08, .03, MAT.galv, x, (H - .08) / 2, ZB);
-  chassisLip(N, -W / 2, H, D, 1, heavy);
+  // ---------- the stand-ins: chassis, both trays, supplies, boards and what stands on them, as plain boxes ----------
+  const zr = ZB + 0.03, trayD = ZM - 0.06 - zr, trayC = zr + trayD / 2;
+  S.box(W, 0.03, D, MAT.galv, 0, 0.015, 0); S.box(0.03, H, D, MAT.galv, -W / 2, H / 2, 0); S.box(0.03, 0.45, D, MAT.galv, W / 2, 0.225, 0);
+  for (const y of [0.495, DGX.deck + 0.011]) S.box(W - 0.14, 0.026, trayD, MAT.galv, 0, y, trayC);
+  S.box(W - 0.14, 3.4, 0.03, MAT.fan, 0, 1.75, ZF - 0.07); S.box(W - 0.1, 3.43, 0.03, MAT.pcb, 0, 1.75, ZM);
+  for (let i = 0; i < 6; i++) S.box(0.69, 0.4, 2.4, MAT.darkSteel, psuX(i), psuY, ZB + 1.2);
+  S.box(4.19, 0.04, 4.54, MAT.pcb, 0, my - 0.02, -2.13); S.box(4.19, 0.04, 2.235, MAT.pcb, 0, my - 0.02, 1.2775);   // motherboard; interposer board
+  S.box(4.19, 0.037, 5.46, MAT.pcb, 0, gy - 0.0185, -0.33);                                      // HGX baseboard
+  for (const x of cpuX) S.box(0.81, 0.58, 1.22, MAT.alu, x, my + 0.34, cpuZ - 0.05);
+  for (const bx of bankX) for (let k = 0; k < 8; k++) S.box(0.022, 0.335, DGX.dimmLen, MAT.darkSteel, bx + (k - 3.5) * DGX.dimmPitch, my + 0.17, cpuZ);
+  for (const x of pcieX) S.box(0.57, 0.3, 0.364, MAT.alu, x, my + 0.15, pcieZ);
+  for (const x of swX) S.box(0.75, 1.24, 0.88, MAT.alu, x, gy + 0.62, swZ);
+  DGX.ibcs.forEach(([x, z, w]) => S.box(w, 0.2, 0.36, MAT.darkSteel, x, gy + 0.11, z));
+  S.box(0.34, 0.215, 0.34, MAT.alu, DGX.hgxPcie[0], gy + 0.1075, DGX.hgxPcie[1]);
 
-  // ---------- front: twelve fan modules (4 x 3) over eight U.2 drives and the console board ----------
+  // two rotors in series behind each fan module's mesh: the page's own, instanced and spinning
   const rotors = [];
-  for (const y of fanY) for (const x of fanX) {
-    for (const s of [-1, 1]) { S.box(1.04, 0.03, 0.7, MAT.fan, x, y + s * 0.48, ZF - 0.36); S.box(0.03, 0.93, 0.7, MAT.fan, x + s * 0.505, y, ZF - 0.36); }
-    S.box(0.07, 0.93, 0.7, MAT.fan, x, y, ZF - 0.36);                                         // center web, behind the handle
-    N.box(0.05, 0.8, 0.035, MAT.beige, x, y, ZF + 0.02);                                      // pull handle
-    for (const s of [-1, 1]) {
-      const fx = x + s * 0.255;
-      N.cylZ(0.07, 0.07, MAT.fan, fx, y, ZF - 0.42, 12);                                       // motor hub on its struts
-      for (const a of [0.5, 2.6, 4.7]) N.box(0.4, 0.016, 0.016, MAT.fan, fx + Math.cos(a) * 0.2, y + Math.sin(a) * 0.2, ZF - 0.44, 0, 0, a);
-      rotors.push({ p: [fx, y, DGX.fanRotorZ], axis: 'z', r: DGX.fanRotorR });
-    }
-  }
+  for (const y of fanY) for (const x of fanX) for (const z of DGX.fanRotorZ) rotors.push({ p: [x, y, z], axis: 'z', r: DGX.fanRotorR });
   const fanSpin = spinners(rotors, MAT.darkSteel, { speed: 9 }); fanSpin.mesh.userData.computeDynamic = 'rotor'; scene.add(fanSpin.mesh);
-  for (const x of driveX) for (const y of driveY) {
-    S.box(0.74, 0.14, 1.0, MAT.alu, x, y, ZF - 0.62);                                          // 15 mm U.2 drive in its carrier
-    S.box(0.76, 0.15, 0.12, MAT.fan, x, y, ZF - 0.06);                                         // carrier front with its lever
-    statusLeds.push({ p: [x + 0.33, y + 0.045, ZF + 0.002], color: '#5cf29a', rate: 1.1 + x * 0.2, duty: 0.6 });
-  }
-  S.box(0.8, 0.38, 0.06, MAT.fan, 0, 0.24, ZF - 0.03);                                        // front console board: 2 x USB, VGA, sensor
-  for (const x of [-0.27, -0.13]) N.box(0.1, 0.035, 0.02, MAT.black, x, 0.18, ZF + 0.005);
-  N.box(0.16, 0.07, 0.02, MAT.black, 0.2, 0.18, ZF + 0.005);
-  S.box(W - 0.1, 0.4, 0.03, vBoard, 0, 0.24, ZM + 0.09);                                       // drive backplane
+  for (const x of driveX) for (const y of driveY) statusLeds.push({ p: [x + 0.345, y + 0.03, ZF - 0.031], color: '#5cf29a', rate: 1.1 + x * 0.2, duty: 0.6 });
 
-  // ---------- midplane: one board behind the fans with openings for the air, connectors for both trays ----------
-  const mpY = [0.03, 3.48];
-  S.box(W - 0.1, 0.47, 0.03, vBoard, 0, 0.255, ZM);                                            // lower band, behind the drives
-  S.box(W - 0.1, 0.24, 0.03, vBoard, 0, 0.62, ZM);                                             // motherboard-tray connector band
-  S.box(W - 0.1, 0.24, 0.03, vBoard, 0, 1.5, ZM);                                              // GPU-tray connector band
-  S.box(W - 0.1, 0.06, 0.03, vBoard, 0, mpY[1] - 0.03, ZM);
-  for (const x of [-2.12, -1.08, 0, 1.08, 2.12]) S.box(0.14, mpY[1] - 0.49, 0.03, vBoard, x, (mpY[1] + 0.49) / 2, ZM);
-  // 54 V blades up the outer and center stiles; PCIe lanes run down the stiles at +-1.08 (DGX.pciStileX)
-  for (const x of DGX.pwrStileX) S.box(0.09, 1.42, 0.012, MAT.copper, x, 0.8, ZM - 0.022);
-  const mid = (x, y, w, h = 0.18) => S.box(w, h, 0.06, MAT.black, x, y, ZM - 0.045);
-  for (const x of connX) mid(x, 1.5, 0.4); for (const x of DGX.gpuPwrX) mid(x, 1.5, x ? 0.2 : 0.3); for (const x of DGX.sigX) mid(x, 1.5, 0.2, 0.12);
-  for (const x of DGX.mbPcieX) mid(x, 0.62, 0.36); for (const x of DGX.mbPwrX) mid(x, 0.62, 0.18); for (const x of DGX.nvmeX) mid(x, 0.62, 0.2);
-
-  // ---------- supplies at the rear bottom, power distribution and 54 V copper forward to the midplane ----------
-  for (let i = 0; i < 6; i++) {
-    const px = psuX(i);
-    S.box(0.68, 0.4, 2.4, MAT.darkSteel, px, psuY, ZB + 1.2);
-    N.box(0.18, 0.16, 0.03, MAT.black, px - 0.15, psuY + 0.03, ZB - 0.01);                    // C20 inlet
-    S.box(0.4, 0.06, 0.3, MAT.black, px, 0.11, ZB + 2.55);                                      // card-edge into the distribution board
-    statusLeds.push({ p: [px + 0.26, psuY + 0.14, ZB - 0.012], color: '#5cf29a', rate: 0 });
-  }
-  S.box(W - 0.2, 0.03, 0.5, MAT.pcbBlack, 0, 0.06, ZB + 2.75);                                 // power distribution board
-  // three 54 V bars straight forward from the distribution board to the midplane's power stiles
-  DGX.busX.forEach((x, k) => {
-    S.box(0.14, 0.06, ZM - (ZB + 2.75) - 0.05, MAT.copper, x, 0.105, (ZM + ZB + 2.75) / 2 - 0.03);
-    S.box(0.1, 0.5, 0.06, MAT.copper, DGX.pwrStileX[k], 0.33, ZM - 0.06);
-  });
-  if (heavy) for (const i of [1, 4]) bundle(N, [psuX(i) - 0.15, psuY + 0.03, ZB - 0.03], [psuX(i) - 0.15, 0.03, ZB - 0.7], { n: 1, r: 0.016, sag: 0.1, mats: [MAT.black], seed: i + 3 });
-
-  // ---------- motherboard tray: pan, motherboard (rear) and interposer board (front) ----------
-  const trayZ0 = -4.48, trayZ1 = ZM - 0.05, trayD = trayZ1 - trayZ0, trayC = (trayZ0 + trayZ1) / 2;
-  S.box(W - 0.1, 0.03, trayD, MAT.galv, 0, 0.495, trayC);
-  S.box(0.03, 0.14, trayD, MAT.galv, -W / 2 + 0.07, 0.58, trayC);
-  S.box(0.03, 0.05, trayD, MAT.galv, W / 2 - 0.07, 0.535, trayC); N.box(0.034, 0.012, trayD, glowMat('#d9dde2', 0.8), W / 2 - 0.07, 0.566, trayC);
-  S.box(4.2, 0.03, 4.44, MAT.pcb, 0, my - 0.015, -2.1);                                        // motherboard, z -4.32 .. 0.12
-  boardFinish(N, finish, 0, my - 0.006, -2.1, 4.2, 4.44);
-  S.box(4.2, 0.03, 3.02, MAT.pcb, 0, my - 0.015, 1.71);                                        // interposer board, z 0.2 .. 3.22
-  boardFinish(N, finish, 0, my - 0.006, 1.71, 4.2, 3.02);
-  for (const x of cpuX) S.box(0.3, 0.05, 0.14, MAT.black, x - Math.sign(x) * DGX.cpuPcieDX, my + 0.025, 0.16);   // interposer to CPU connectors, in line with each CPU's PCIe
-  const mbc = (x, w) => S.box(w, 0.14, 0.08, MAT.black, x, my + 0.07, ZM - 0.115);           // to the midplane
-  for (const x of DGX.mbPcieX) mbc(x, 0.36); for (const x of DGX.mbPwrX) mbc(x, 0.18); for (const x of DGX.nvmeX) mbc(x, 0.2);
-  // CPUs: socket frame, package, a finned sink with the fins along the airflow
-  const cpuTexM = texMat(pkgTex('XEON'), { rough: 0.5 });
-  cpuX.forEach(x => {
-    S.box(0.74, 0.03, 0.7, MAT.nickel, x, my + 0.015, cpuZ);
-    const cp = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.04, 0.56), [MAT.hbm, MAT.hbm, cpuTexM, MAT.hbm, MAT.hbm, MAT.hbm]); cp.position.set(x, my + 0.05, cpuZ); scene.add(cp);
-    S.box(0.7, 0.05, 0.92, MAT.copper, x, my + 0.095, cpuZ);
-    // a dense fin stack along the airflow, a pocket at each corner for its captive nut, and a wire bail over the top
-    // (NVIDIA's service manual, DIMM Replacement figure; 12/04/2026: it was thirteen plain fins, a white box up close)
-    for (let f = 0; f < 27; f++) { const fx = x - 0.325 + f * 0.025, corner = Math.abs(fx - x) > 0.27; N.box(0.008, 0.5, corner ? 0.72 : 0.9, MAT.alu, fx, my + 0.37, cpuZ); }
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { S.cyl(0.022, 0.06, MAT.nickel, x + sx * 0.31, my + 0.15, cpuZ + sz * 0.41, 12); N.cyl(0.03, 0.02, MAT.darkSteel, x + sx * 0.31, my + 0.19, cpuZ + sz * 0.41, 6); }
-    for (const sz of [-1, 1]) { N.box(0.66, 0.008, 0.008, MAT.nickel, x, my + 0.626, cpuZ + sz * 0.2); for (const sx of [-1, 1]) N.box(0.008, 0.06, 0.008, MAT.nickel, x + sx * 0.33, my + 0.6, cpuZ + sz * 0.2); }
-    // point-of-load regulators in a row along the CPU's front edge, fed straight back from the power connector
-    const s = Math.sign(x);
-    for (let k = 0; k < 5; k++) { const vx = x + s * (DGX.cpuVrmX[0] + k * 0.09); S.box(0.07, 0.06, 0.07, MAT.inductor, vx, my + 0.03, cpuZ + 0.53); inductorTop(N, vx, my + 0.061, cpuZ + 0.53, 0.07); }
-    hotTops.push([x, my + 0.65, cpuZ]);
-  });
-  // 32 DDR5 RDIMMs, eight either side of each CPU, slots along the airflow
-  bankX.forEach(bx => { for (let k = 0; k < 8; k++) {
-    const x = bx + (k - 3.5) * DGX.dimmPitch;
-    S.box(0.028, 0.04, DGX.dimmLen + 0.08, MAT.black, x, my + 0.02, cpuZ);
-    S.box(0.022, 0.3, DGX.dimmLen, MAT.darkSteel, x, my + 0.19, cpuZ);
-    for (const s of [-1, 1]) N.box(0.03, 0.06, 0.03, MAT.white, x, my + 0.07, cpuZ + s * (DGX.dimmLen / 2 + 0.03));
-    // each module's memory packages on both faces, the register between them and a label along the top of one face
-    // (12/04/2026: the modules were plain boards; the Unreal build's h100_board_detail.py draws them so)
-    for (const s of [-1, 1]) {
-      for (const half of [-1, 1]) dimmChips(N, x, my + 0.2, cpuZ + half * 0.34, DGX.dimmLen / 11, 5, s);
-      N.box(0.012, 0.05, 0.06, MAT.hbm, x + s * 0.017, my + 0.2, cpuZ);
-    }
-    N.box(0.002, 0.05, 0.3, MAT.white, x + 0.0125, my + 0.3, cpuZ - 0.3);
-  } });
-  // PCIe switches between the CPUs and the network modules (drives and storage NICs), small finned sinks
-  pcieX.forEach(x => { S.box(0.3, 0.03, 0.3, MAT.pcbBlack, x, my + 0.015, pcieZ); S.box(0.32, 0.03, 0.32, MAT.alu, x, my + 0.045, pcieZ); for (let f = 0; f < 7; f++) N.box(0.014, 0.16, 0.3, MAT.alu, x - 0.135 + f * 0.045, my + 0.14, pcieZ); });
-  // two network modules on the interposer, four ConnectX-7 each under finned sinks
+  // two network modules on the interposer, four ConnectX-7 in a row on each under its own finned sink
   const cxPts = [];
   modX.forEach(mx => {
-    for (const s of [-1, 1]) S.box(0.5, 0.055, 0.14, MAT.black, mx + s * 0.3, my + 0.0275, modZ);
-    S.box(1.42, 0.025, 1.3, MAT.pcb, mx, ny - 0.0125, modZ);
-    boardFinish(N, finish, mx, ny - 0.004, modZ, 1.42, 1.3, 0.6);
-    for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
-      const x = mx + dx * DGX.cxD[0], z = modZ + dz * DGX.cxD[1];
-      cxPts.push([x, z]);
-      S.box(0.26, 0.02, 0.26, MAT.silicon, x, ny + 0.01, z);
-      S.box(0.6, 0.03, 0.56, finish.graphite, x, ny + 0.035, z);
-      for (let f = 0; f < 10; f++) S.box(0.014, 0.26, 0.54, finish.graphite, x - 0.27 + f * 0.06, ny + 0.18, z);
-    }
-    statusLeds.push({ p: [mx - 0.66, ny + 0.03, modZ - 0.6], color: '#5cf29a', rate: 0.4 }, { p: [mx - 0.6, ny + 0.03, modZ - 0.6], color: '#3fa8ff', rate: 1.6 });
+    S.box(DGX.modW, 0.025, DGX.modD, MAT.pcb, mx, ny - 0.0125, modZ);
+    for (const dx of DGX.cxDX) { cxPts.push([mx + dx, modZ]); S.box(0.38, 0.4, 0.91, MAT.alu, mx + dx, ny + 0.23, modZ); }
+    statusLeds.push({ p: [mx - 0.803, ny + 0.012, modZ - 0.2], color: '#5cf29a', rate: 0.4 }, { p: [mx - 0.803, ny + 0.012, modZ - 0.13], color: '#3fa8ff', rate: 1.6 });
   });
-  // four DensiLink cables, two ports each, from the module's rear edge back over the CPU field to the OSFP cages
-  const cbl = [], cageBoardTop = 0.87, cageZ0 = ZB + 0.25;
-  modX.forEach((mx, m) => [-1, 1].forEach((dx, k) => {
-    const x0 = mx + dx * DGX.cxD[0], cx = cageX[m * 2 + k], a = ny + 0.052, b = cageBoardTop + 0.052;
-    cableHead(S, N, x0, ny, modZ - 0.62, 'densilink', 0.13, -1);
-    cableHead(S, N, cx, cageBoardTop, cageZ0 + 0.33, 'densilink', 0.13, 1);
-    // the four run as one flat bundle down the center, over the inner DIMMs and clear of the CPU sinks, in cage order
-    const pts = [[x0, a, modZ - 0.6], [x0, 1.04, modZ - 0.82], [cx, 1.12, 0.55], [cx, 1.12, -2.3], [cx, 1.05, -3.0], [cx, b + 0.03, cageZ0 + 0.43], [cx, b, cageZ0 + 0.34]];
-    ribbon(N, pts, 0.09, 0.014, { pairs: 8, steps: 40 });
-    cbl.push(pts);
-  }));
-  // two molded ties hold the bundle, each on a post in the board's center channel
-  for (const z of [-0.8, -2.0]) { N.box(0.92, 0.012, 0.035, MAT.black, 0, 1.172, z); N.box(0.03, 1.166 - my, 0.03, MAT.black, 0, (1.166 + my) / 2, z); }
-  // rear: OSFP cage board and four cages with their seated twin-port modules
-  S.box(1.15, 0.016, 0.62, MAT.pcb, 0, cageBoardTop - 0.008, ZB + 0.33);
-  for (const sx of [-1, 1]) for (const z of [ZB + 0.08, ZB + 0.58]) N.cyl(0.012, cageBoardTop - my, MAT.nickel, sx * 0.53, (cageBoardTop + my) / 2, z, 8);
-  const lidAt = [];
+  const cbl = DGX.densi.paths, lidAt = [];
+  cbl.forEach(p => tube(N, p, DGX.densi.r, MAT.black, { seg: 6, steps: 40 }));
+  // a twin-port module seated in each OSFP cage (lid-labels.js modulePorts: the DGX H100's modules are twin-port)
   cageX.forEach(x => {
-    // the OSFP cage (osfp-size.js): a sheet-metal frame around the 23.0 x 13.2 mm opening the 22.58 x 13.0 mm module slides into
-    for (const dy of [-1, 1]) S.box(OSFP_U.cageW, OSFP_U.wall, 0.5, MAT.galv, x, cageY + dy * (OSFP_U.innerH + OSFP_U.wall) / 2, ZB + 0.25);
-    for (const dx of [-1, 1]) S.box(OSFP_U.wall, OSFP_U.innerH, 0.5, MAT.galv, x + dx * (OSFP_U.innerW + OSFP_U.wall) / 2, cageY, ZB + 0.25);
-    N.box(OSFP_U.w, OSFP_U.h, 0.25, MAT.nickel, x, cageY, ZB - 0.025);                          // seated module nose, flat top
-    // one MPO-12 face per optical port (lid-labels.js modulePorts: the DGX H100's modules are twin-port)
-    const ports = modulePorts('h100');
-    for (let k = 0; k < ports; k++) N.box(ports > 1 ? 0.07 : 0.1, 0.045, 0.006, MAT.polymer, x + (k - (ports - 1) / 2) * 0.09, cageY, DGX.cageFaceZ + 0.003);
-    N.box(0.04, 0.008, 0.07, MAT.black, x, cageY - OSFP_U.h / 2 - 0.007, ZB - 0.175);
+    S.box(OSFP_U.cageW, OSFP_U.cageH, 1.1, MAT.galv, x, cageY, -3.87); N.box(OSFP_U.w, OSFP_U.h, 0.25, MAT.nickel, x, cageY, ZB - 0.025);
     lidAt.push({ p: [x, cageY + OSFP_U.h / 2 + 0.001, DGX.cageLidZ], face: 'top', yaw: Math.PI });
-    statusLeds.push({ p: [x - 0.08, cageY + 0.1, ZB - 0.01], color: '#5cf29a', rate: 0 });
+    statusLeds.push({ p: [x - 0.08, cageY + 0.092, ZB + 0.027], color: '#5cf29a', rate: 0 });
   });
-  if (heavy) cageX.forEach(x => cageFins(N, x, cageY + 0.115, ZB + 0.3, 0.2, 0.4, 4));
-  // rear I/O on the motherboard's edge. NVIDIA's port-view figure, seen from the rear left to right: 2 x USB, VGA, BMC RJ45,
-  // 10 GbE RJ45, UID, power, BMC reset, code display, serial; seen from the rear the left is the server's right (+x), so USB
-  // and VGA sit near +1.8 and the RJ45s at +0.2 to +0.4 (they were drawn mirrored before 10/30/2026)
-  for (const x of [0.42, 0.2]) S.box(0.16, 0.13, 0.2, MAT.galv, x, my + 0.065, ZB + 0.12);
-  S.box(0.28, 0.1, 0.05, MAT.black, -0.33, my + 0.07, ZB + 0.03);
-  for (const x of [1.92, 1.74]) S.box(0.14, 0.07, 0.18, MAT.galv, x, my + 0.035, ZB + 0.1);
-  S.box(0.26, 0.11, 0.1, MAT.pcbBlack, 1.4, my + 0.055, ZB + 0.06);
-  S.box(0.26, 0.11, 0.1, MAT.pcbBlack, -1.45, my + 0.055, ZB + 0.06);
-  statusLeds.push({ p: [-0.08, my + 0.08, ZB - 0.005], color: '#4aa8ff', rate: 0 }, { p: [-0.15, my + 0.08, ZB - 0.005], color: '#5cf29a', rate: 0 });
   // two PCIe risers (NVIDIA's rear and motherboard-tray figures): slots 1 (storage ConnectX-7) and 3 (100 GbE) on the server's
-  // right (+x), 2 (storage ConnectX-7) and 4 (M.2 boot pair) on its left
+  // right (+x), 2 (storage ConnectX-7) and 4 (M.2 boot pair) on its left. `chip`: the card's controller, by the Blender kit's own rule
   const cards = [];
-  for (const s of [-1, 1]) {
-    S.box(0.02, 0.74, 1.9, vBoard, s * DGX.riserX, my + 0.37, DGX.cardZ + 0.25);
-    S.box(0.06, 0.74, 0.12, MAT.black, s * DGX.riserX, my + 0.37, DGX.cardZ + 1.2);
+  [-1, 1].forEach((s, q) => {
+    S.box(0.022, 0.76, 1.75, MAT.pcb, DGX.riserX[q], 0.945, DGX.cardZ + 0.085);
     DGX.cardY.forEach((y, k) => {
-      const x = s * DGX.cardX, slot = s > 0 ? (k ? 3 : 1) : (k ? 4 : 2);
-      S.box(1.3, 0.02, 1.68, MAT.pcb, x, y, DGX.cardZ);
-      S.box(1.3, 0.2, 0.015, MAT.galv, x, y + 0.08, ZB + 0.03);                              // bracket
-      S.box(0.06, 0.04, 1.5, MAT.gold, s * (DGX.riserX + 0.04), y, DGX.cardZ);                // edge fingers in the riser slot
-      if (slot === 4) for (const dx of [-0.2, 0.2]) { S.box(0.22, 0.012, 0.8, MAT.pcbBlack, x + dx, y + 0.016, DGX.cardZ + 0.1); S.box(0.2, 0.02, 0.7, MAT.alu, x + dx, y + 0.032, DGX.cardZ + 0.1); }
-      else {
-        S.box(0.24, 0.02, 0.24, MAT.silicon, x + s * 0.15, y + 0.02, DGX.cardZ + 0.35);
-        S.box(0.34, 0.025, 0.34, finish.graphite, x + s * 0.15, y + 0.043, DGX.cardZ + 0.35);
-        for (let f = 0; f < 6; f++) S.box(0.014, 0.08, 0.32, finish.graphite, x + s * 0.15 - 0.15 + f * 0.06, y + 0.095, DGX.cardZ + 0.35);
-        for (const sx of DGX.storageX.filter(v => Math.sign(v) === s)) S.box(QSFP_U.cageW, QSFP_U.cageH, 0.42, MAT.galv, sx, y + DGX.storageDY, ZB + 0.25);     // QSFP112 cages at the bracket (dgx-h100-layout.js)
-      }
-      cards.push({ x, y, slot });
+      const slot = s > 0 ? (k ? 3 : 1) : (k ? 4 : 2), x1 = DGX.riserX[q] - 0.075, w = slot === 4 ? DGX.cardW[q] : 0.62;
+      S.box(w, 0.016, DGX.cardD, MAT.pcb, x1 - w / 2, y, DGX.cardZ);
+      cards.push({ x: x1 - w / 2, y, slot, side: s, chip: [x1 - 0.31, DGX.cardZ + 0.065] });
     });
-  }
+  });
 
-  // ---------- GPU tray: pan, rear grille, HGX baseboard ----------
-  S.box(W - 0.1, 0.03, trayD, MAT.galv, 0, DGX.deck + 0.015, trayC);
-  S.box(0.03, 0.22, trayD, MAT.galv, -W / 2 + 0.07, DGX.deck + 0.11, trayC);
-  S.box(0.03, 0.05, trayD, MAT.galv, W / 2 - 0.07, DGX.deck + 0.04, trayC); N.box(0.034, 0.012, trayD, glowMat('#d9dde2', 0.8), W / 2 - 0.07, DGX.deck + 0.071, trayC);
-  {
-    const y0 = DGX.deck + 0.03, y1 = H - 0.08, zg = ZB + 0.03;
-    for (const y of [y0 + 0.03, y1 - 0.03]) S.box(W - 0.16, 0.06, 0.03, MAT.galv, 0, y, zg);
-    for (let i = 1; i < 14; i++) N.box(W - 0.2, 0.014, 0.02, MAT.galv, 0, y0 + i * (y1 - y0) / 14, zg);
-    for (let i = 0; i <= 16; i++) N.box(0.014, y1 - y0, 0.02, MAT.galv, -2.08 + i * 0.26, (y0 + y1) / 2, zg);
-  }
-  S.box(4.2, 0.03, 6.6, MAT.pcb, 0, gy - 0.015, -0.05);                                        // HGX baseboard, z -3.35 .. 3.25
-  boardFinish(N, finish, 0, gy - 0.006, -0.05, 4.2, 6.6);
-  // to the midplane: PCIe in front of each column, 54 V and sideband between them (DGX)
-  for (const x of connX) S.box(0.4, 0.16, 0.08, MAT.black, x, gy + 0.08, ZM - 0.115);
-  for (const x of DGX.gpuPwrX) { S.box(x ? 0.2 : 0.3, 0.16, 0.08, MAT.black, x, gy + 0.08, ZM - 0.115); S.box(x ? 0.22 : 0.3, 0.012, 0.75, MAT.copper, x, gy + 0.006, 2.78); }   // 54 V straps into the converters
-  for (const x of DGX.sigX) S.box(0.2, 0.12, 0.08, MAT.black, x, gy + 0.06, ZM - 0.115);
-  DGX.ibcs.forEach(([x, z, w]) => { S.box(w, 0.12, 0.36, MAT.darkSteel, x, gy + 0.072, z); for (let f = 0; f < 5; f++) N.box(0.012, 0.08, 0.34, MAT.alu, x - w / 2 + 0.03 + f * (w - 0.06) / 4, gy + 0.172, z); });
-  { const [hx, hz] = DGX.hgxPcie; S.box(0.3, 0.03, 0.3, MAT.pcbBlack, hx, gy + 0.015, hz); S.box(0.36, 0.04, 0.36, MAT.alu, hx, gy + 0.05, hz); for (let f = 0; f < 7; f++) N.box(0.014, 0.16, 0.34, MAT.alu, hx - 0.15 + f * 0.05, gy + 0.15, hz); }
+  // ---------- GPU packages and heat sinks ----------
   const gpus = [], PKG = trayPackage('h100'), pkgLog = packageLog(0.1);
   gpuZ.forEach(z => gpuX.forEach(x => gpus.push([x, z])));
-  // Every GPU heat sink sits on its package (12/03/2026). The front-right one is the server's cooling layer: its own
-  // meshes, which the viewer lifts LIFT straight up to show the package under it (cooling-lift.js). Until then the site
-  // drew that sink lifted on four guide posts all the time; the posts are gone, as in the Unreal build (seat_plates.py
-  // seat_h100, 11/02/2026). Under every sink the package is one plane, SINK_TIM below the copper base: the dies, the HBM
-  // stacks and the regulator inductors at the base's edges all end there (the stacks and the inductors stood 0.005 to 0.011 into
-  // the base, and the dies 0.005 under it); the package's metal ring ends a little lower, clear of the base.
-  const LIFT = 1.0, SINK_TIM = 0.004, CL = new Builder(), CLN = new Builder(), coolingFlows = [];
-  const coolMat = (base, name) => Object.assign(base.clone(), { name: `Cooling layer: ${name}` });
-  const sinkMat = { copper: coolMat(MAT.copper, 'sink copper'), fins: coolMat(MAT.alu, 'sink fins'), shroud: coolMat(MAT.galv, 'sink shroud'), screw: coolMat(MAT.nickel, 'sink screw') };
-  const dieM = texMat(dieTex(), { rough: 0.22, metal: 0.3 });
-  const finFaces = scene.userData.finFaces = [];
-  scene.userData.finStacks = { above: gy + 0.02, stacks: [...gpus.map(([x, z]) => ({ x, z, half: 0.4605, deep: 0.84 })), ...swX.map(x => ({ x, z: swZ, half: 0.42, deep: 0.55 }))] };
+  // Every GPU heat sink sits on its package (12/03/2026). The front-right one is the server's cooling layer: a node of its own,
+  // which the viewer lifts LIFT straight up to show the package under it (cooling-lift.js). Under every sink the package is one plane,
+  // SINK_TIM below the copper base: the dies, the HBM stacks and the regulator inductors at the base's edges all end there (the
+  // stacks and the inductors stood 0.005 to 0.011 into the base, and the dies 0.005 under it); the package's metal ring ends a
+  // little lower, clear of the base.
+  const LIFT = 1.0, SINK_TIM = 0.004, CL = new Builder(), coolingFlows = [], SINK = DGX.sink;
+  const coolMat = Object.assign(MAT.alu.clone(), { name: 'Cooling layer: sink' });
+  // every finned stack of the model, and the ruled tops of the ConnectX-7 sinks: from afar they are drawn as even faces (fin-faces.js)
+  const stacks = dgxStacks(); scene.userData.finFaces = { stacks, tops: dgxNicTops() };
+  // how the kit's blacks and see-through plastic sit in the level's light (compute-art-direction.js): black shows its shape in what it mirrors
+  scene.userData.traySkins = {
+    'Tray fan black': { mirror: .8, direct: .5, tone: 1.25 }, 'Tray mold black': { mirror: .8, direct: .5, tone: 1.25 }, 'Tray supply black': { mirror: .7, direct: .5 }, 'Tray sheet hex, black': { mirror: .8, direct: .6, tone: 1.2 },
+    'Tray connector black': { mirror: .7, direct: .5 }, 'Tray clear gray': { mirror: .85, direct: .4 }, 'Tray clear insert': { tone: .85 }, 'Tray fin shade': { tone: 1 },
+  };
+  scene.userData.finStacks = { above: gy + 0.02, level: true, stacks: stacks.filter(q => q.along === 'y').map(q => ({ x: q.x, z: q.z, half: q.w / 2 - 0.004, deep: q.d / 2 - 0.004 })) };
   gpus.forEach(([x, z], i) => {
-    const fy = gy - 0.03;                               // the former baseboard top; the module stack is unchanged above it
-    S.box(0.9, 0.03, 1.4, MAT.pcbBlack, x, fy + 0.05, z);
-    boardFinish(N, finish, x, fy + 0.06, z, 0.9, 1.4, 0.5);
+    const fy = gy - 0.03;
+    S.box(DGX.sxm.w, 0.03, DGX.sxm.d, MAT.pcbBlack, x, fy + 0.05, z);
     // the package, from the descriptor the chip level draws too (gpu-package.js): substrate, dies, six HBM sites
     const slab = (kind, w, h, d, mat, px, py, pz) => { pkgLog.note(i, kind, w, d, px - x, pz - z); S.box(w, h, d, mat, px, py, pz); };
     slab('substrate', PKG.substrate.w, 0.024, PKG.substrate.d, MAT.pcbBlack, x, fy + 0.077, z);
     slab('interposer', PKG.interposer.w, 0.006, PKG.interposer.d, MAT.silicon, x, fy + 0.092, z);   // CoWoS-S silicon under the die and stacks
     const top = fy + 0.12 - SINK_TIM;                    // the package's top plane, one interface layer under the sink base
-    for (const D of PKG.dies) { pkgLog.note(i, 'die', D.w, D.d, D.x, D.z); const d = new THREE.Mesh(new THREE.BoxGeometry(D.w, 0.02, D.d), [MAT.silicon, MAT.silicon, dieM, MAT.silicon, MAT.silicon, MAT.silicon]); d.position.set(x + D.x, top - 0.01, z + D.z); scene.add(d); }
+    for (const D of PKG.dies) slab('die', D.w, 0.02, D.d, MAT.silicon, x + D.x, top - 0.01, z + D.z);
     for (const h of PKG.hbm) slab(h.spare ? 'spacer' : 'hbm', h.w, 0.021, h.d, h.spare ? MAT.silicon : MAT.hbm, x + h.x, top - 0.0105, z + h.z);
     packageRing(S, PKG, x, z, fy + 0.089, top);
-    if (heavy) { capField(N, x, z, fy + 0.04, 0.32, 10); connectorPins(N, x - 0.42, x + 0.42, fy + 0.065, z - 0.68, 14); }
-    for (const s of [-1, 1]) for (let k = 0; k < 9; k++) { const vx = x + s * 0.4, vz = z - 0.56 + k * 0.14; S.box(0.07, 0.04, 0.07, MAT.inductor, vx, fy + 0.09, vz); inductorTop(N, vx, fy + 0.11, vz, 0.07); }
-    // heat sink: copper base, 20 fins front to back, heat pipes up through the stack
-    // (the cooling layer's sink goes to its own builders and materials; the other seven stay with the server)
-    const mine = i === DGX.lifted, y0 = fy + 0.12, B = mine ? CL : S, BN = mine ? CLN : N;
-    const M = mine ? sinkMat : { copper: MAT.copper, fins: MAT.alu, shroud: MAT.galv, screw: MAT.nickel };
-    B.box(0.96, 0.08, 1.7, M.copper, x, y0 + 0.04, z);
-    for (let f = 0; f < 20; f++) BN.box(0.016, 1.55, 1.66, M.fins, x - 0.456 + f * 0.048, y0 + 0.855, z);
-    for (const [k, zz] of [-0.6, -0.2, 0.2, 0.6].entries()) {
-      const sx = k % 2 ? 1 : -1, top = y0 + 0.9 + (k % 2) * 0.4;
-      tube(B, [[x + sx * 0.2, y0 + 0.06, z + zz], [x + sx * 0.49, y0 + 0.18, z + zz], [x + sx * 0.5, top - 0.15, z + zz], [x + sx * 0.36, top, z + zz], [x - sx * 0.4, top, z + zz]], 0.028, M.copper, { seg: 10, steps: 18 });
-    }
-    for (const sz of [-1, 1]) { B.box(0.96, 0.014, 0.1, M.shroud, x, y0 + 1.635, z + sz * 0.6); B.box(0.96, 0.14, 0.014, M.shroud, x, y0 + 1.56, z + sz * 0.843); }
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.cyl(0.022, 0.05, M.screw, x + sx * 0.38, y0 + 0.105, z + sz * 0.58, 12);
-    // the stack's front, rear and top as the far view draws them (fin-faces.js), against the fins' own edges
-    for (const f of [{ corner: [x - 0.464, y0 + 0.08, z + 0.8312], across: [0.048, 0, 0], along: [0, 1.47, 0] }, { corner: [x + 0.464, y0 + 0.08, z - 0.8312], across: [-0.048, 0, 0], along: [0, 1.47, 0] },
-      { corner: [x - 0.464, y0 + 1.6312, z + 0.83], across: [0.048, 0, 0], along: [0, 0, -1.66] }]) finFaces.push({ ...f, fins: 20, share: 1 / 3, lifted: mine });
-    hotTops.push([x, y0 + 1.65, z]);
+    const mine = i === DGX.lifted, y0 = fy + 0.12;
+    (mine ? CL : S).box(SINK.w, SINK.top - y0, SINK.d, mine ? coolMat : MAT.alu, x, (SINK.top + y0) / 2, z);
+    hotTops.push([x, SINK.top + 0.04, z]);
   });
-  // NVSwitch chips behind the GPUs, under wide finned sinks
-  swX.forEach(x => { S.box(0.42, 0.03, 0.42, MAT.pcbBlack, x, gy + 0.015, swZ); S.box(0.9, 0.06, 1.1, MAT.copper, x, gy + 0.06, swZ); for (let f = 0; f < 16; f++) N.box(0.014, 0.9, 1.08, MAT.alu, x - 0.42 + f * 0.056, gy + 0.54, swZ); });
-  // board population: decoupling rows around the NVSwitches, the SXM modules, the CPUs and the PCIe switches
-  swX.forEach((x, k) => { smdFrame(N, gy, x, swZ, 0.42, 0.42, 0.04, 0.03, k); smdFrame(N, gy, x, swZ, 0.42, 0.42, 0.058, 0.045, k + 20); });
-  gpus.forEach(([x, z], k) => smdRow(N, gy + 0.005, [x - 0.36, z + 0.3], [x + 0.36, z + 0.3], 16, true, k + 40));
-  cpuX.forEach((x, k) => { for (const s of [-1, 1]) smdRow(N, my, [x - 0.33, cpuZ + s * 0.39], [x + 0.33, cpuZ + s * 0.39], 22, true, k + 60 + s); });
-  pcieX.forEach((x, k) => smdFrame(N, my, x, pcieZ, 0.3, 0.3, 0.03, 0.03, k + 70));
+  cpuX.forEach(x => hotTops.push([x, my + 0.68, cpuZ]));
 
   scene.add(S.build()); scene.add(N.build({ cast: false }));
   { const layer = new THREE.Group(); layer.name = 'Cooling layer';
-    for (const g of [CL.build(), CLN.build({ cast: false })]) for (const m of [...g.children]) { m.name = m.material.name; layer.add(m); }
+    for (const m of [...CL.build().children]) { m.name = m.material.name; layer.add(m); }
     scene.add(layer); scene.userData.cooling = { layer, flows: coolingFlows, lift: LIFT }; }
   trayLidLabels(scene, 'h100', lidAt);
 
   // ---------- power: AC in, 54 V along the floor copper, up the midplane into both trays, 12 V to the GPU modules ----------
-  for (let i = 0; i < 6; i++) flows.push(flow([[psuX(i) - 0.15, psuY + 0.03, ZB - 0.8], [psuX(i) - 0.15, psuY + 0.03, ZB + 0.05]], 'lv', { count: 4, speed: 0.6, size: 0.03, trailR: 0.01 }));
+  const [inX, inY] = DGX.inlet;
+  for (let i = 0; i < 6; i++) flows.push(flow([[psuX(i) + inX, inY, ZB - 0.8], [psuX(i) + inX, inY, ZB + 0.05]], 'lv', { count: 4, speed: 0.6, size: 0.03, trailR: 0.01 }));
   const nearest = (xs, x) => xs.reduce((a, b) => Math.abs(b - x) < Math.abs(a - x) ? b : a);
   for (let i = 0; i < 6; i++) { const px = psuX(i), bx = nearest(DGX.busX, px); flows.push(flow([[px, 0.15, ZB + 2.42], [px, 0.1, ZB + 2.75], [bx, 0.1, ZB + 2.75]], 'dc', { count: 4, speed: 0.6, size: 0.03, trailR: 0.01 })); }
   DGX.busX.forEach((x, k) => {
@@ -612,48 +445,52 @@ function buildHGX({ quality, model }) {
     // outer stiles also feed the motherboard tray's power connectors, straight down the interposer's outer strip, across
     // behind the network modules and straight back to the CPU's regulator row (never through a signal channel)
     if (x) { const s = Math.sign(x), mp = s * DGX.mbPwrX[1], run = s * DGX.mbPwrRunX;
-      flows.push(flow([[sx, 0.62, ZM - 0.04], [mp, my + 0.02, ZM - 0.2], [mp, my + 0.02, 0.3], [run, my + 0.02, 0.3], [run, my + 0.02, cpuZ + 0.6]], 'dc', { count: 8, speed: 0.8, size: 0.028, trailR: 0.009 })); }
+      flows.push(flow([[sx, 0.62, ZM - 0.04], [mp, my + 0.02, ZM - 0.2], [mp, my + 0.02, 0.4], [run, my + 0.02, 0.4], [run, my + 0.02, cpuZ + DGX.cpuVrmDZ + 0.08]], 'dc', { count: 8, speed: 0.8, size: 0.028, trailR: 0.009 })); }
   });
-  // 12 V: each converter feeds the regulator row of the modules on its side, front module first, then straight back
-  // along that row's line (the power plane under the front module) to the rear module's row
+  // 12 V: each pair of converters feeds the regulator row of the modules on its side, from the rearward one: front module first, then
+  // straight back along that row's line (the power plane under the front module) to the rear module's row
+  const ibcBack = Math.min(...DGX.ibcs.map(b => b[1]));
   gpus.forEach(([x, z], i) => {
-    const ib = DGX.ibcs.find(([bx, bz]) => bz < 2.5 && bx === nearest([-1.95, 0, 1.95], x)), front = z > 0, rx = x + Math.sign(ib[0] - x) * 0.4;
-    const pts = front ? [[ib[0], gy + 0.04, ib[1] - 0.2], [rx, gy + 0.04, z + 0.75], [rx, gy + 0.06, z + 0.56]]
-      : [[ib[0], gy + 0.04, ib[1] - 0.2], [rx, gy + 0.005, 1.2 + 0.72], [rx, gy + 0.005, z + 0.8], [rx, gy + 0.06, z + 0.56]];
+    const ib = DGX.ibcs.find(([bx, bz]) => bz === ibcBack && bx === nearest(DGX.gpuPwrX, x)), front = z > 0, rx = x + Math.sign(ib[0] - x) * DGX.vrmDX;
+    const out = [ib[0], gy + 0.04, ib[1] - 0.2], edge = gpuZ[0] + DGX.sxm.d / 2 + 0.05;
+    const pts = front ? [out, [rx, gy + 0.04, edge], [rx, gy + 0.06, z + 0.56]]
+      : [out, [rx, gy + 0.005, edge], [rx, gy + 0.005, z + 0.8], [rx, gy + 0.06, z + 0.56]];
     flows.push(flow(pts, 'bus12', { count: front ? 6 : 9, speed: 0.9, size: 0.03, trailR: 0.01 }));
-    if (i === DGX.lifted) for (const s of [-1, 1]) for (const dz of [-0.3, 0, 0.3]) flows.push(flow([[x + s * 0.36, gy + 0.05, z + dz], [x + s * 0.22, gy + 0.05, z + dz * 0.8]], 'core', { count: 3, speed: 0.35, size: 0.018, trailR: 0.006, k: 2.6, trailK: 0.2 }));
+    if (i === DGX.lifted) for (const s of [-1, 1]) for (const dz of [-0.3, 0, 0.3]) flows.push(flow([[x + s * 0.335, gy + 0.095, z + dz], [x + s * 0.262, gy + 0.075, z + dz * 0.9]], 'core', { count: 3, speed: 0.35, size: 0.018, trailR: 0.006, k: 2.6, trailK: 0.2 }));
   });
   flows.forEach(f => scene.add(f.group));
 
   // ---------- data: NVLink on the baseboard; PCIe from each GPU through the midplane to its ConnectX-7;
   // each ConnectX-7 to a CPU; DensiLink to the cages; drives and storage NICs through the PCIe switches ----------
-  const gapOf = dgxGap;
   gpus.forEach(([x, z], i) => {
-    const c = i % 4, sx = swX[c], front = z > 0, gap = gapOf(x);
+    const c = i % 4, front = z > 0;
     dataFlows.push(flow(dgxNvlRoute(i), 'nvl', { count: 6, speed: 0.8, size: 0.03, k: 2.4, trailR: 0.01 }));
-    // PCIe: forward to the midplane connector, down the midplane, into the interposer, to this GPU's ConnectX-7
-    const m = c < 2 ? 0 : 1, mx = modX[m], cxX = mx + (c % 2 ? 1 : -1) * DGX.cxD[0], cxZ = modZ + (front ? 1 : -1) * DGX.cxD[1], cn = connX[c];
-    // straight forward along the column to the connector in front of it (the rear module's lanes under the front
-    // module, on an inner layer), down the midplane on a PCIe stile, straight back to this GPU's ConnectX-7
-    const lx = x + Math.sign(x) * (front ? -0.06 : 0.06), st = DGX.pciStileX[m], mc = DGX.mbPcieX[c];
-    const under = front ? [] : [[lx, gy + 0.005, 0.45], [lx, gy + 0.005, 1.95]];
-    const f = flow([[lx, gy + 0.04, z + 0.72], ...under, [lx, gy + 0.04, 2.1], [lx, gy + 0.04, ZM - 0.2], [cn, gy + 0.04, ZM - 0.04], [st, 1.5, ZM - 0.04], [st, 0.58, ZM - 0.04], [mc, 0.58, ZM - 0.04], [mc, my + 0.02, ZM - 0.2], [mc, my + 0.02, modZ + 0.7], [cxX, ny + 0.01, cxZ + (front ? 0.13 : -0.13)]], 'pcie', { count: 6, speed: 0.75, size: 0.028, k: 2.2, trailR: 0.009 });
+    // PCIe: straight forward along the column to the connector in front of it (the rear module's lanes under the front module, on an
+    // inner layer), down the midplane on a PCIe stile, straight back between the two ConnectX-7s this column's pair of GPUs uses (their
+    // connector sits between them), up into the network module and across to this GPU's own
+    const m = c < 2 ? 0 : 1, cn = connX[c], st = DGX.pciStileX[m], mc = DGX.mbPcieX[c], cxX = mc + Math.sign(mc) * (front ? 1 : -1) * DGX.cxDX[2];
+    const lx = x + Math.sign(x) * (front ? -0.06 : 0.06), half = DGX.sxm.d / 2, rear = modZ + DGX.modD / 2;
+    const under = front ? [] : [[lx, gy + 0.005, z + half + 0.15], [lx, gy + 0.005, gpuZ[0] + half + 0.05]];
+    const f = flow([[lx, gy + 0.04, z + half + 0.02], ...under, [lx, gy + 0.04, front ? 1.7 : 1.45], [lx, gy + 0.04, ZM - 0.2], [cn, gy + 0.04, ZM - 0.04], [st, 1.5, ZM - 0.04], [st, 0.6, ZM - 0.04], [mc, 0.6, ZM - 0.04], [mc, my + 0.02, ZM - 0.2], [mc, my + 0.02, rear + 0.05], [mc, ny + 0.015, rear - 0.03], [cxX, ny + 0.015, rear - 0.03], [cxX, ny + 0.015, modZ + 0.14]], 'pcie', { count: 6, speed: 0.75, size: 0.028, k: 2.2, trailR: 0.009 });
     f.dgxPcie = { gpu: i, module: m }; dataFlows.push(f);
   });
-  modX.forEach((mx, m) => { const s = Math.sign(mx), lx = s * (cpuX[1] - DGX.cpuPcieDX), f = flow([[lx, ny + 0.01, modZ - 0.5], [lx, my + 0.02, modZ - 0.7], [lx, my + 0.02, cpuZ + 0.3]], 'pcie', { count: 5, speed: 0.6, size: 0.026, k: 2.0, trailR: 0.008 }); f.dgxCpuLink = m; dataFlows.push(f); });
-  cbl.forEach((pts, i) => dataFlows.push(flow([...pts.map(([x, y, z]) => [x, y + 0.03, z]), [cageX[i], cageY, ZB + 0.3], [cageX[i], cageY, ZB - 0.9]], 'eth', { count: 7, speed: 0.9, size: 0.03, k: 2.3, trailR: 0.01 })));
-  for (const s of [-1, 1]) {
-    const px = s * 0.35, card = cards.find(c => Math.sign(c.x) === s && (c.slot === 1 || c.slot === 2));
+  modX.forEach((mx, m) => { const s = Math.sign(mx), lx = s * (cpuX[1] - DGX.cpuPcieDX), rear = modZ - DGX.modD / 2, f = flow([[lx, ny + 0.012, rear + 0.02], [lx, my + 0.02, rear - 0.13], [lx, my + 0.02, cpuZ + 0.5]], 'pcie', { count: 5, speed: 0.6, size: 0.026, k: 2.0, trailR: 0.008 }); f.dgxCpuLink = m; dataFlows.push(f); });
+  // on the skin of each cable, then through the cage and out of the module
+  const skin = DGX.densi.r + 0.012;
+  cbl.forEach((pts, i) => dataFlows.push(flow([...dgxSmooth(pts, 3).map(([x, y, z]) => [x, y + skin, z]), [cageX[i], cageY, -3.5], [cageX[i], cageY, ZB - 0.9]], 'eth', { count: 7, speed: 0.9, size: 0.03, k: 2.3, trailR: 0.01 })));
+  [-1, 1].forEach((s, q) => {
+    const px = pcieX[q], card = cards.find(c => c.side === s && (c.slot === 1 || c.slot === 2)), run = s * DGX.storRunX, rx = DGX.riserX[q];
     const cx0 = s * (cpuX[1] - DGX.cpuSwDX);
-    dataFlows.push(flow([[cx0, my + 0.02, cpuZ + 0.2], [cx0, my + 0.02, -0.37], [px, my + 0.02, -0.37], [px, my + 0.02, pcieZ - 0.05]], 'pcie', { count: 3, speed: 0.5, size: 0.024, k: 2.0, trail: false }));
-    // switch to the storage NIC: out the switch's inner side, back down the center channel between the inner DIMM banks,
-    // behind them to the riser's foot, up the riser to the card
-    dataFlows.push(flow([[s * 0.27, my + 0.02, pcieZ - 0.05], [s * 0.06, my + 0.02, pcieZ - 0.05], [s * 0.06, my + 0.02, -2.05], [s * 0.62, my + 0.02, -2.05], [s * DGX.riserX, my + 0.02, -2.5], [s * DGX.riserX, card.y, -2.8], [card.x, card.y + 0.02, DGX.cardZ + 0.35]], 'pcie', { count: 4, speed: 0.6, size: 0.024, k: 2.0, trailR: 0.008 }));
+    dataFlows.push(flow([[cx0, my + 0.02, cpuZ + 0.5], [cx0, my + 0.02, pcieZ], [px + s * 0.17, my + 0.02, pcieZ]], 'pcie', { count: 3, speed: 0.5, size: 0.024, k: 2.0, trail: false }));
+    // switch to the storage NIC: out the switch's rear, back between the inner DIMM banks and the CPU, along behind the memory to the
+    // riser's foot (both risers stand on their cards' +x side, as in the figure, so the two last stretches differ), up it to the card
+    const f = flow([[px, my + 0.02, pcieZ - 0.17], [px, my + 0.02, -0.42], [run, my + 0.02, -0.42], [run, my + 0.02, -2.31], [rx, my + 0.02, -2.31], [rx, my + 0.02, -2.5], [rx, card.y, -2.85], [card.chip[0], card.y + 0.032, card.chip[1]]], 'pcie', { count: 4, speed: 0.6, size: 0.024, k: 2.0, trailR: 0.008 });
+    f.dgxStorage = q; dataFlows.push(f);
     // NVMe: the inner drives through the backplane, along the midplane's solid lower band to the center channel,
     // up into the motherboard tray and straight back to the switch
-    const nx = DGX.nvmeX[s < 0 ? 0 : 1];
-    dataFlows.push(flow([[s * 0.87, 0.43, ZF - 1.0], [s * 0.87, 0.43, ZM + 0.12], [s * 0.87, 0.3, ZM - 0.04], [nx, 0.3, ZM - 0.04], [nx, my + 0.1, ZM - 0.04], [nx, my + 0.02, ZM - 0.2], [nx, my + 0.02, 0.2], [px, my + 0.02, pcieZ + 0.15]], 'pcie', { count: 6, speed: 0.6, size: 0.024, k: 2.0, trailR: 0.008 }));
-  }
+    const nx = DGX.nvmeX[q], dx = s * driveX[2];
+    dataFlows.push(flow([[dx, driveY[0], ZF - 1.05], [dx, driveY[0], 3.34], [s * 0.62, driveY[0], 3.34], [s * 0.62, driveY[0], ZM + 0.05], [s * 0.62, 0.3, ZM - 0.04], [nx, 0.3, ZM - 0.04], [nx, my + 0.1, ZM - 0.04], [nx, my + 0.02, ZM - 0.2], [nx, my + 0.02, 0.36], [s * 0.4, my + 0.02, 0.36], [s * 0.4, my + 0.02, pcieZ + 0.16]], 'pcie', { count: 6, speed: 0.6, size: 0.024, k: 2.0, trailR: 0.008 }));
+  });
   // Flow-path audit (tools/flow-audit.mjs): each route may share space only with the conductors it stands for (dgxFlowAudit)
   const AUDIT = dgxFlowAudit();
   for (const f of flows) if (f.cls === 'dc' || f.cls === 'bus12') f.audit = AUDIT.power;
@@ -665,15 +502,15 @@ function buildHGX({ quality, model }) {
   gpus.forEach(([x, z], i) => {
     const y0 = gy + 0.09;
     srcHot(flow([[x, gy + 0.09, z], [x, y0 + 0.1, z]], 'hot', { count: 3, speed: 0.4, size: 0.035, k: 2.6, trail: false }), `gpu-${i}`, model.accel.gpuW);
-    for (const dx of [-0.25, 0.25]) {
+    for (const dx of [-0.2, 0.2]) {
       const air = tagHeat(flow([[x + dx, y0 + 0.9, z + 1.0], [x + dx, y0 + 0.9, z - 0.8], [x + dx * 1.1, y0 + 0.95, z - 2.2]], 'air', { count: 4, speed: 1.0, size: 0.045, k: 2.2, opacity: 0.85, trail: false }), `gpu-${i}-sink-air`, model.accel.gpuW, 'carrier');
       heatFlows.push(air); if (i === DGX.lifted) coolingFlows.push(air);   // the air through the lifting sink's fins rides with it
     }
   });
   swX.forEach((x, k) => srcHot(flow([[x, gy + 0.05, swZ], [x, gy + 0.7, swZ]], 'hot', { count: 2, speed: 0.35, size: 0.03, k: 2.4, trail: false }), `nvswitch-${k}`, PW.nvswitch));
   cpuX.forEach((x, k) => srcHot(flow([[x, my + 0.07, cpuZ], [x, my + 0.62, cpuZ]], 'hot', { count: 3, speed: 0.4, size: 0.032, k: 2.4, trail: false }), `cpu-${k}`, cpuW));
-  bankX.forEach((bx, k) => srcHot(flow([[bx, my + 0.2, cpuZ + 0.7], [bx, my + 0.2, cpuZ - 0.75], [bx, my + 0.25, cpuZ - 1.6]], 'air', { count: 3, speed: 0.8, size: 0.03, k: 2.0, opacity: 0.8, trail: false }), `dimm-bank-${k}`, 8 * PW.dimm));
-  cxPts.forEach(([x, z], k) => srcHot(flow([[x, ny + 0.02, z], [x, ny + 0.3, z]], 'hot', { count: 2, speed: 0.35, size: 0.026, k: 2.2, trail: false }), `connectx7-${k}`, PW.connectx7));
+  bankX.forEach((bx, k) => srcHot(flow([[bx, my + 0.2, cpuZ + 0.75], [bx, my + 0.2, cpuZ - 0.75], [bx, my + 0.25, cpuZ - 1.6]], 'air', { count: 3, speed: 0.8, size: 0.03, k: 2.0, opacity: 0.8, trail: false }), `dimm-bank-${k}`, 8 * PW.dimm));
+  cxPts.forEach(([x, z], k) => srcHot(flow([[x, ny + 0.02, z], [x, ny + 0.41, z]], 'hot', { count: 2, speed: 0.35, size: 0.026, k: 2.2, trail: false }), `connectx7-${k}`, PW.connectx7));
   for (let i = 0; i < 6; i++) srcHot(flow([[psuX(i), psuY, ZB + 2.3], [psuX(i), psuY, ZB + 0.3], [psuX(i), psuY + 0.05, ZB - 0.7]], 'air', { count: 3, speed: 0.8, size: 0.035, k: 2.0, opacity: 0.8, trail: false }), `psu-${i}-loss`, PW.psuLoss);
   // the fan wall: each module's air through the midplane openings and out the rear; together they carry the server's heat
   const serverW = model.rack.kw * 1000 / (model.accel.gpusPerRack / 8);
@@ -691,37 +528,37 @@ function buildHGX({ quality, model }) {
   const cooling = coolingLift(scene, { liftOnPick: ['gpu', 'gpuheat'], seatOnPick: ['heatsinks'] });
   const hsGpu = { pos: [g0x, fy + 0.4, g0z], view: componentView([g0x, fy + 0.13, g0z - 0.05], [0.95, 0.55, 0.45], [0.8, 0.3, 0.75]) };
   // From the cut-away side above the fin tops: both rows of sinks, the lifted one included.
-  const hsSink = { pos: [g5x, gy + 1.85, g5z], view: { pos: [g5x + 4.2, 4.8, g5z + 1.4], target: [g5x - 0.2, gy + 1.2, g5z + 0.6] } };
-  const cpuV = { pos: [cpuX[1], my + 0.62, cpuZ], view: { pos: [4.2, 1.3, -0.4], target: [cpuX[1], my + 0.35, cpuZ] } };
-  const nicV = { pos: [modX[1] + DGX.cxD[0], ny + 0.3, modZ - DGX.cxD[1]], view: { pos: [4.0, 1.2, 2.3], target: [modX[1], ny + 0.15, modZ] } };
-  const cageV = { pos: [cageX[2], cageY + 0.12, ZB + 0.25], view: { pos: [1.3, 1.75, -7.0], target: [0.1, cageY, ZB + 0.25] } };
-  const psuV = { pos: [psuX(4), psuY + 0.2, ZB + 0.3], view: { pos: [3.2, 1.0, -8.2], target: [0.6, psuY, ZB + 0.6] } };
-  const midV = { pos: [connX[3], 1.05, ZM - 0.05], view: { pos: [4.2, 1.6, 2.0], target: [1.2, 1.0, ZM - 0.05] } };
-  const nvmeV = { pos: [driveX[3], 0.4, ZF], view: { pos: [2.6, 0.9, 7.6], target: [1.2, 0.27, ZF - 0.2] } };
-  const card2 = cards.find(c => c.slot === 1);   // the storage card on the +x riser, the side the camera looks from
+  const hsSink = { pos: [g5x, SINK.top + 0.02, g5z], view: { pos: [g5x + 4.6, 4.9, g5z + 2.2], target: [g5x + 0.2, gy + 1.2, g5z + 0.8] } };
+  const cpuV = { pos: [cpuX[1], my + 0.65, cpuZ], view: { pos: [4.2, 1.3, -0.4], target: [cpuX[1], my + 0.35, cpuZ] } };
+  const nicV = { pos: [modX[1] + DGX.cxDX[3], ny + 0.45, modZ], view: { pos: [4.1, 1.95, 1.95], target: [modX[1] + 0.12, ny + 0.14, modZ] } };
+  const cageV = { pos: [cageX[2], cageY + 0.1, ZB - 0.02], view: { pos: [1.3, 1.75, -7.0], target: [0.1, cageY, ZB + 0.25] } };
+  const psuV = { pos: [psuX(4), psuY + 0.1, ZB - 0.02], view: { pos: [3.2, 1.0, -8.2], target: [0.6, psuY, ZB + 0.6] } };
+  const midV = { pos: [DGX.pwrStileX[2] + 0.03, 1.05, ZM - 0.04], view: { pos: [4.8, 2.2, 1.0], target: [1.8, 1.0, ZM - 0.1] } };
+  const nvmeV = { pos: [driveX[3], 0.35, ZF], view: { pos: [2.6, 0.9, 7.6], target: [1.2, 0.27, ZF - 0.2] } };
+  const card1 = cards.find(c => c.slot === 1), storeX = DGX.storageX.filter(x => x > 0), storeY = card1.y + DGX.storageDY;   // the storage card on the +x riser, seen by its two ports at the rear
   // The power layer's glow (src/power-glow.js), on the heat layer's watts: GPUs and their regulator columns,
   // NVSwitches, PCIe switches, bus converters, CPUs with their regulator rows, DIMM banks, ConnectX-7s, the PCIe
   // cards' NICs, the supplies' loss, and the rack's drive, fan and management power over the fans and drives evenly.
   const PD = [], A_ = model.accel, perServer = A_.gpusPerRack / 8, gpuLoss = A_.gpuW * (1 / A_.vrmEff - 1);
   gpus.forEach(([x, z], i) => {
-    PD.push({ id: `gpu-${i}`, part: 'gpu', watts: A_.gpuW, volt: 'core', at: [x, gy + 0.004, z], size: [0.9, 1.4] });
-    for (const s of [-1, 1]) PD.push({ id: `vrm-${i}-${s}`, part: 'vrm', watts: gpuLoss / 2, at: [x + s * 0.4, fy + 0.067, z], size: [0.1, 1.26] });
+    PD.push({ id: `gpu-${i}`, part: 'gpu', watts: A_.gpuW, volt: 'core', at: [x, gy + 0.004, z], size: [DGX.sxm.w, DGX.sxm.d] });
+    for (const s of [-1, 1]) PD.push({ id: `vrm-${i}-${s}`, part: 'vrm', watts: gpuLoss / 2, at: [x + s * DGX.vrmDX, fy + 0.067, z], size: [0.09, 1.22] });
   });
-  swX.forEach((x, k) => PD.push({ id: `nvswitch-${k}`, watts: PW.nvswitch, at: [x, gy + 0.004, swZ], size: [0.9, 1.1] }));
-  PD.push({ id: 'pcie-hgx', watts: PW.pcieSwitch, at: [DGX.hgxPcie[0], gy + 0.004, DGX.hgxPcie[1]], size: [0.36, 0.36] });
-  pcieX.forEach((x, k) => PD.push({ id: `pcie-${k}`, watts: PW.pcieSwitch, at: [x, my + 0.004, pcieZ], size: [0.32, 0.32] }));
+  swX.forEach((x, k) => PD.push({ id: `nvswitch-${k}`, watts: PW.nvswitch, at: [x, gy + 0.004, swZ], size: [0.75, 0.88] }));
+  PD.push({ id: 'pcie-hgx', watts: PW.pcieSwitch, at: [DGX.hgxPcie[0], gy + 0.004, DGX.hgxPcie[1]], size: [0.34, 0.34] });
+  pcieX.forEach((x, k) => PD.push({ id: `pcie-${k}`, watts: PW.pcieSwitch, at: [x, my + 0.004, pcieZ], size: [0.57, 0.36] }));
   DGX.ibcs.forEach(([x, z, w], k) => PD.push({ id: `ibc-${k}`, part: 'ibc', watts: model.rack.ibcLossKW * 1000 / perServer / DGX.ibcs.length, at: [x, gy + 0.004, z], size: [w, 0.36] }));
   cpuX.forEach((x, k) => {
-    PD.push({ id: `cpu-${k}`, part: 'cpu', watts: PW.cpu, volt: 'core', at: [x, my + 0.004, cpuZ], size: [0.74, 0.7] });
-    PD.push({ id: `cpu-vrm-${k}`, part: 'vrm', watts: PW.cpu * (1 / A_.vrmEff - 1), at: [x + Math.sign(x) * (DGX.cpuVrmX[0] + 0.18), my + 0.004, cpuZ + 0.53], size: [0.45, 0.1] });
+    PD.push({ id: `cpu-${k}`, part: 'cpu', watts: PW.cpu, volt: 'core', at: [x, my + 0.004, cpuZ], size: [0.81, 1.22] });
+    PD.push({ id: `cpu-vrm-${k}`, part: 'vrm', watts: PW.cpu * (1 / A_.vrmEff - 1), at: [x + Math.sign(x) * (DGX.cpuVrmX[0] + 0.18), my + 0.004, cpuZ + DGX.cpuVrmDZ], size: [0.45, 0.1] });
   });
   bankX.forEach((bx, k) => PD.push({ id: `dimm-bank-${k}`, part: 'dimm', watts: 8 * PW.dimm, at: [bx, my + 0.004, cpuZ], size: [8 * DGX.dimmPitch, DGX.dimmLen] }));
-  cxPts.forEach(([x, z], k) => PD.push({ id: `connectx7-${k}`, part: 'nic', watts: PW.connectx7, at: [x, ny + 0.004, z], size: [0.6, 0.56] }));
-  cards.filter(c => c.slot !== 4).forEach((c, k) => PD.push({ id: `card-nic-${k}`, part: 'nic', watts: PW.connectx7, at: [c.x + Math.sign(c.x) * 0.15, c.y + 0.012, DGX.cardZ + 0.35], size: [0.34, 0.34] }));
+  cxPts.forEach(([x, z], k) => PD.push({ id: `connectx7-${k}`, part: 'nic', watts: PW.connectx7, at: [x, ny + 0.004, z], size: [0.38, 0.91] }));
+  cards.filter(c => c.slot !== 4).forEach((c, k) => PD.push({ id: `card-nic-${k}`, part: 'nic', watts: PW.connectx7, at: [c.chip[0], c.y + 0.012, c.chip[1]], size: [0.34, 0.34] }));
   for (let i = 0; i < 6; i++) PD.push({ id: `psu-${i}`, part: 'psu', watts: PW.psuLoss, volt: 'lv', at: [psuX(i), 0.032, ZB + 1.2], size: [0.68, 2.4] });
-  const fansDrives = fanX.length * fanY.length + DGX.driveX.length * DGX.driveY.length, otherEach = A_.otherKW * 1000 / perServer / fansDrives;
-  fanY.forEach((y, r) => fanX.forEach((x, k) => PD.push({ id: `fan-${r}-${k}`, part: 'fans', watts: otherEach, at: [x, y, ZF - 0.36], size: [1.04, 0.96], normal: [0, 0, 1], fill: 0.04 })));
-  DGX.driveX.forEach((x, k) => DGX.driveY.forEach((y, r) => PD.push({ id: `drive-${k}-${r}`, part: 'nvme', watts: otherEach, at: [x, y - 0.068, ZF - 0.62], size: [0.74, 1.0] })));
+  const fansDrives = fanX.length * fanY.length + driveX.length * driveY.length, otherEach = A_.otherKW * 1000 / perServer / fansDrives;
+  fanY.forEach((y, r) => fanX.forEach((x, k) => PD.push({ id: `fan-${r}-${k}`, part: 'fans', watts: otherEach, at: [x, y - 0.476, ZF - 1.0], size: [DGX.fanW - 0.06, 1.3], margin: 0.02, fill: 0.04 })));
+  driveX.forEach((x, k) => driveY.forEach((y, r) => PD.push({ id: `drive-${k}-${r}`, part: 'nvme', watts: otherEach, at: [x, y - 0.07, ZF - 0.68], size: [0.72, 0.86], margin: 0.02 })));
   finishCompute(scene, finish);
   scene.userData.dgxCables = cbl;
   scene.userData.gpuPackageDrawn = pkgLog;
@@ -730,20 +567,20 @@ function buildHGX({ quality, model }) {
     printSpots: [etch('GPU package marking', GPU_NAME.h100, [.16, .036], gpus.map(([x, z]) => ({ from: [x, fy + .114, z + (PKG.ring.d - PKG.ring.bandD) / 2], dir: [0, -1, 0] })), { ink: RING_INK })],
     scene, flows, powerDraw: PD,
     // the glow stays inside the chassis: the supplies' reached past the rear and the side wall onto the floor, and the fans' stays
-    // inside the fan modules' own walls (0.52 out from a module's middle): a hair past them it ruled a green line across the closed boxes
-    powerDrawBounds: { min: [fanX[0] - 0.49, -0.06, ZB], max: [fanX.at(-1) + 0.49, fanY.at(-1) + 0.46, ZF] },
-    look: { env: 'studio', envIntensity: 0.5, exposure: 0.95, bloom: 0.38, threshold: 2.0, ao: 0.14, dof: true },
+    // inside the fan modules' own walls (half a module out from its middle): a hair past them it ruled a green line across the closed boxes
+    powerDrawBounds: { min: [fanX[0] - 0.46, -0.06, ZB], max: [fanX.at(-1) + 0.46, fanY.at(-1) + 0.46, ZF] },
+    look: { env: 'studio', envIntensity: 0.5, exposure: 0.95, bloom: 0.38, threshold: 2.0, ao: 0, dof: true },   // no ambient occlusion: worked out without antialiasing, it drew swirls over the close fins
     camera: { pos: [9.2, 6.4, 6.6], target: [0, 1.4, -0.2], near: 0.02, far: 400, min: 1, max: 30 },
     hotspots: {
       osfp: cageV,
       psu: psuV,
-      ibc: { pos: [DGX.ibcs[4][0], gy + 0.2, DGX.ibcs[4][1]], view: { pos: [3.6, 3.7, 3.1], target: [DGX.ibcs[4][0] - 0.3, gy, 2.5] } },
-      vrm: { pos: [g0x + 0.4, gy + 0.12, g0z], view: { pos: [g0x + 1.1, gy + 0.75, g0z + 0.8], target: [g0x + 0.4, gy + 0.05, g0z] } },
+      ibc: { pos: [DGX.ibcs[4][0], gy + 0.22, DGX.ibcs[4][1]], view: { pos: [4.2, 3.1, 1.2], target: [DGX.ibcs[4][0] - 0.3, gy + 0.05, 1.8] } },
+      vrm: { pos: [g0x + DGX.vrmDX, gy + 0.09, g0z], view: { pos: [g0x + 1.1, gy + 0.62, g0z + 0.8], target: [g0x + DGX.vrmDX, gy + 0.05, g0z] } },
       gpu: hsGpu,
       cpu: cpuV,
       dimm: { pos: [bankX[3], my + 0.34, cpuZ], view: { pos: [4.2, 1.25, -0.2], target: [bankX[3], my + 0.2, cpuZ] } },
       heatsinks: hsSink,
-      nvswitch: { pos: [swX[2], gy + 0.95, swZ], view: { pos: [1.6, 3.9, -3.5], target: [swX[2], gy + 0.4, swZ] } },
+      nvswitch: { pos: [swX[2], 2.93, swZ], view: { pos: [2.6, 4.7, -4.4], target: [swX[2], gy + 0.7, swZ + 0.2] } },
       nic: nicV,
       midplane: midV,
     },
@@ -754,14 +591,14 @@ function buildHGX({ quality, model }) {
       cpuheat: cpuV,
       psuheat: psuV,
       osfp: cageV,
-      fans: { pos: [fanX[3], fanY[2] + 0.3, ZF - 0.3], view: { pos: [1.6, 3.8, 8.6], target: [0.2, 1.8, ZF - 0.5] } },
+      fans: { pos: [fanX[3] + 0.25, fanY[2] + 0.2, ZF], view: { pos: [1.6, 3.8, 8.6], target: [0.2, 1.8, ZF - 0.5] } },
     },
     dataHotspots: {
-      nvswitch: { pos: [swX[1], gy + 0.95, swZ], view: { pos: [-.5, 3.9, -3.5], target: [swX[1], gy + 0.4, swZ] } },
-      pcie: { pos: [pcieX[1], my + 0.2, pcieZ], view: { pos: [4.0, 1.25, 0.9], target: [pcieX[1], my + 0.1, pcieZ] } },
+      nvswitch: { pos: [swX[1], 2.93, swZ], view: { pos: [-.6, 4.7, -4.6], target: [swX[1], gy + 0.7, swZ + 0.2] } },
+      pcie: { pos: [pcieX[1], my + 0.31, pcieZ], view: { pos: [3.9, 1.6, -0.6], target: [pcieX[1], my + 0.1, pcieZ] } },
       cx: nicV,
       osfp: cageV,
-      dpu: { pos: [card2.x - 0.15, card2.y + 0.12, DGX.cardZ + 0.35], view: { pos: [3.8, 1.3, -4.9], target: [card2.x, card2.y, DGX.cardZ + 0.2] } },
+      dpu: { pos: [storeX[0] / 2 + storeX[1] / 2, storeY, ZB + 0.02], view: { pos: [3.1, 1.7, -7.0], target: [storeX[0], storeY, ZB + 0.2] } },
       gpu: hsGpu,
       midplane: midV,
       nvme: nvmeV,
@@ -772,40 +609,42 @@ function buildHGX({ quality, model }) {
 }
 
 // Flow-path audit regions of the DGX H100 (tools/flow-audit.mjs): each route may share space only with the conductors it stands for.
-// Boxes [x0, y0, z0, x1, y1, z1] in tray units: the midplane (its connectors on both faces, the board's own lanes and 54 V blades), the PSU
-// card edges into the distribution board, the 54 V straps running into their converters, the inner-layer lanes and 12 V plane under each
-// SXM module, the network modules' mezzanine connectors, the CPU-to-interposer connectors, the storage risers and their cards, the drives'
-// own connectors, and the seated OSFP modules the electrical lanes end in. The rack's pulled server flows along the same routes
+// Boxes [x0, y0, z0, x1, y1, z1] in tray units: the midplane (its connectors on both faces, the boards' connectors plugged into them, its own
+// lanes and 54 V blades), the PSU card edges into the distribution board, the 54 V straps running into their converters, the inner-layer lanes
+// and 12 V plane under each SXM module, the network modules' mezzanine connectors and package, the connectors joining the two boards, the copper
+// base each NVSwitch sits under, the storage risers and their cards, the drives' own connectors, the DensiLink cables' heads, and the
+// cages with the seated OSFP modules the electrical lanes end in. The rack's pulled server flows along the same routes
 // (dgxPowerRoute, dgxNvlRoute) and declares the same regions, mapped to its frame.
 export function dgxFlowAudit() {
-  const { ZF, ZB, ZM, my, gy, gpuX, gpuZ, modX, modZ, ny, cpuX, cageX, cageY } = DGX;
+  const { ZF, ZB, ZM, my, gy, gpuX, gpuZ, swX, swZ, modX, modZ, ny, cageX, cageY, cardZ } = DGX;
   const gpus = gpuZ.flatMap(z => gpuX.map(x => [x, z]));
   const box = (x, y, z, w, h, d) => [x - w / 2, y - h / 2, z - d / 2, x + w / 2, y + h / 2, z + d / 2];
-  const MID = [[-2.2, 0.03, ZM - 0.16, 2.2, 3.48, ZM + 0.11]];
+  const MID = [[-2.2, 0.03, ZM - 0.22, 2.2, 3.48, ZM + 0.11]];
   const PDB = [[-2.2, 0.03, ZB + 2.38, 2.2, 0.2, ZB + 3.0]];
-  const STRAP = DGX.ibcs.map(([x, z, w]) => box(x, gy + 0.07, z, w + 0.02, 0.15, 0.38)).concat(DGX.gpuPwrX.map(x => box(x, gy + 0.04, 2.78, 0.32, 0.08, 0.8)));
-  const SXM = gpus.map(([x, z]) => box(x, gy + 0.02, z, 0.92, 0.08, 1.42));
-  const MEZZ = modX.map(mx => box(mx, (my + ny) / 2, modZ, 1.44, 0.1, 1.32)).concat(cpuX.map(x => box(x - Math.sign(x) * DGX.cpuPcieDX, my + 0.03, 0.16, 0.32, 0.08, 0.16)));
-  const RISER = [-1, 1].flatMap(s => [box(s * DGX.riserX, my + 0.37, DGX.cardZ + 0.35, 0.1, 0.78, 2.2), ...DGX.cardY.map(y => box(s * DGX.cardX, y, DGX.cardZ, 1.32, 0.05, 1.7))]);
-  const DRIVES = DGX.driveX.flatMap(x => DGX.driveY.map(y => box(x, y, ZF - 0.62, 0.76, 0.16, 1.02)));
-  const CAGE = cageX.map(x => box(x, cageY, ZB + 0.02, 0.24, 0.16, 0.96));   // the cage and the seated module to the end of its pull tab (parts kit, 12/10/2026)
-  const why = 'inside the connector, board, copper or module it runs through: midplane, PSU card edge, 54 V strap into its converters, inner layers under an SXM module, mezzanine and CPU connectors, risers, drive connectors, seated OSFP module';
-  return { power: { within: [...MID, ...PDB, ...STRAP, ...SXM, ...MEZZ], why }, data: { within: [...MID, ...SXM, ...MEZZ, ...RISER, ...DRIVES, ...CAGE], why } };
+  const STRAP = DGX.ibcs.map(([x, z, w]) => box(x, gy + 0.07, z, w + 0.02, 0.15, 0.42)).concat(DGX.gpuPwrX.map(x => box(x, gy + 0.04, (DGX.strapZ[0] + DGX.strapZ[1]) / 2, 0.32, 0.08, DGX.strapZ[1] - DGX.strapZ[0] + 0.02)));
+  const SXM = gpus.map(([x, z]) => box(x, gy + 0.02, z, DGX.sxm.w + 0.02, 0.08, DGX.sxm.d + 0.04));
+  const MEZZ = modX.map(mx => box(mx, (my + ny) / 2 + 0.01, modZ, DGX.modW + 0.02, 0.12, DGX.modD + 0.06)).concat([[-1.9, my - 0.01, 0, 1.9, my + 0.08, 0.29]]);
+  const NVS = swX.map(x => box(x, gy + 0.02, swZ, 0.77, 0.06, 0.9));
+  const RISER = DGX.riserX.flatMap((x, q) => [box(x, my + 0.38, cardZ + 0.12, 0.24, 0.8, 1.9), ...DGX.cardY.map(y => box(DGX.cardX[q], y, cardZ, 1.2, 0.09, DGX.cardD + 0.02))]);
+  const DRIVES = DGX.driveX.flatMap(x => DGX.driveY.map(y => box(x, y, ZF - 0.62, 0.76, 0.16, 1.05)));
+  const HEADS = DGX.mbPcieX.map(x => box(x, ny + 0.06, 0.94, 0.22, 0.16, 0.12));
+  const CAGE = cageX.map(x => [x - 0.12, cageY - 0.08, ZB - 0.46, x + 0.12, cageY + 0.09, -3.1]);   // the cage and the seated module to the end of its pull tab
+  const why = 'inside the connector, board, copper or module it runs through: midplane, PSU card edge, 54 V strap into its converters, inner layers under an SXM module, mezzanine and board-to-board connectors, under an NVSwitch, risers, drive connectors, a cable\'s head, seated OSFP module';
+  return { power: { within: [...MID, ...PDB, ...STRAP, ...SXM, ...MEZZ], why }, data: { within: [...MID, ...SXM, ...MEZZ, ...NVS, ...RISER, ...DRIVES, ...HEADS, ...CAGE], why } };
 }
 
 // The DGX H100's 54 V route into the GPU tray and its NVLink routes from each GPU to the NVSwitch row (tray units, tray frame): the
 // server level flows along them and the rack's pulled server flows along the same paths, so neither can run through the other's parts.
-const dgxGap = x => x < -1 ? -1.08 : x < 0 ? -0.02 : x < 1 ? 0.02 : 1.08;
 export function dgxPowerRoute(k) {
-  const { ZB, ZM, gy, busX, pwrStileX, gpuPwrX } = DGX, x = busX[k], sx = pwrStileX[k], px = gpuPwrX[k];
+  const { ZB, ZM, gy, busX, pwrStileX, gpuPwrX } = DGX, x = busX[k], sx = pwrStileX[k], px = gpuPwrX[k], last = Math.min(...DGX.ibcs.map(b => b[1]));
   // up from the floor copper to the stile; up the stile's copper blade to the GPU tray's 54 V connector, along its strap through the two converters behind it
-  return [[[x, 0.15, ZB + 2.75], [x, 0.15, ZM - 0.1], [sx, 0.5, ZM - 0.1]], [[sx, 0.5, ZM - 0.04], [sx, gy + 0.04, ZM - 0.04], [px, gy + 0.04, ZM - 0.12], [px, gy + 0.04, 2.15]]];
+  return [[[x, 0.15, ZB + 2.75], [x, 0.15, ZM - 0.1], [sx, 0.5, ZM - 0.1]], [[sx, 0.5, ZM - 0.04], [sx, gy + 0.04, ZM - 0.04], [px, gy + 0.04, ZM - 0.12], [px, gy + 0.04, last + 0.2]]];
 }
 export function dgxNvlRoute(i) {   // GPU i in the order the server level lists them: rows of gpuZ, each across gpuX
-  const { gy, gpuX, gpuZ, swX, swZ } = DGX, c = i % 4, x = gpuX[c], z = gpuZ[Math.floor(i / 4)], sx = swX[c], gap = dgxGap(x);
+  const { gy, gpuX, gpuZ, swX, swZ, sxm, nvlGapX } = DGX, c = i % 4, x = gpuX[c], z = gpuZ[Math.floor(i / 4)], sx = swX[c], gap = nvlGapX[c], s = Math.sign(gap - x), half = sxm.d / 2, y = gy + 0.04, end = [gy + 0.018, swZ + 0.23];
   return z > 0
-    ? [[x - Math.sign(x) * 0.15, gy + 0.04, z - 0.72], [gap, gy + 0.04, z - 0.88], [gap, gy + 0.04, -1.55], [sx, gy + 0.04, swZ + 0.25]]
-    : [[x - Math.sign(x) * 0.15, gy + 0.04, z - 0.72], [x - Math.sign(x) * 0.15, gy + 0.04, -1.55], [sx, gy + 0.04, swZ + 0.25]];
+    ? [[x + s * 0.15, y, z - half - 0.02], [gap, y, z - half - 0.18], [gap, y, gpuZ[1] - half - 0.06], [sx + s * 0.14, ...end]]     // back in the channel beside the rear module
+    : [[x - s * 0.15, y, z - half - 0.02], [x - s * 0.15, y, z - half - 0.09], [sx - s * 0.1, ...end]];
 }
 
 // ---------- NVL72 compute tray (GB200, GB300): two superchip boards, liquid-cooled ----------

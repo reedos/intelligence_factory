@@ -591,8 +591,8 @@ it('rack optics seat on compute units, retain generation port counts and termina
   const hardware=b.scene.getObjectByName('Blender complete rack hardware');hardware.updateMatrixWorld(true);
   // Limit intersections to the connector boots. Testing every screw, chassis
   // face and cable triangle for every lead needlessly scales with rack detail.
-  // Vera Rubin's boots are drawn with their leads (rack-optics.js), over the modules of the shipped fronts.
-  const connectors=meshes(id==='rubin'?b.scene:hardware).filter(o=>(Array.isArray(o.material)?o.material:[o.material]).some((m:any)=>m.name.startsWith('MPO APC connector boot')));
+  // Vera Rubin's and the DGX H100's boots are drawn with their leads (rack-optics.js), over the modules of the shipped faces.
+  const connectors=meshes(id==='rubin'||id==='h100'?b.scene:hardware).filter(o=>(Array.isArray(o.material)?o.material:[o.material]).some((m:any)=>m.name.startsWith('MPO APC connector boot')));
   expect(connectors.length).toBeGreaterThan(0);
   // the jackets are drawn natively along their routes (rack-optics.js), not baked into the GLB
   const cables=meshes(b.scene).filter(o=>(Array.isArray(o.material)?o.material:[o.material]).some((m:any)=>m.name.startsWith('Optical patch cable jacket')));

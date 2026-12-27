@@ -12,6 +12,8 @@ import { surfaceHit, realizeSpots } from './print-kit.js';
 import * as THREE from 'three';
 import { canvasTex, surfaceDetail } from '../kit.js';
 import { finishKit } from './kit-finish.js';
+import { pierceSheets } from './pierced-sheet.js';
+import { finLines, layFinFaces, stackFaces, tendFinFaces } from './fin-faces.js';
 import { xrayFlows } from './closed-flows.js';
 import { GPU_PACKAGE } from './gpu-package.js';
 import { INTERPOSER_CLOSED, MOLD_CLOSED, SILICON_CLOSED, followView, mirrorSkin, mirrorState, polishPackages } from './package-closed.js';
@@ -22,7 +24,7 @@ const physical = o => o.isMesh && !o.isReflector && !o.userData.computeDynamic &
 const variant = (_kind, model) => model.accel.id;
 const assetKey = (kind, model) => `compute-${kind}-${variant(kind, model)}`;
 
-const VERSION = { 'compute-chip-gb200': 'd3', 'compute-chip-gb300': 'd3', 'compute-chip-rubin': 'd3', 'compute-chip-h100': 'd3', 'compute-tray-rubin': 'd2', 'compute-tray-gb200': 'd3', 'compute-tray-gb300': 'd3', 'compute-tray-h100': 'd3', 'compute-rack-rubin': 'd1' };   // a file that changed since the rest
+const VERSION = { 'compute-chip-gb200': 'd3', 'compute-chip-gb300': 'd3', 'compute-chip-rubin': 'd3', 'compute-chip-h100': 'd3', 'compute-tray-rubin': 'd2', 'compute-tray-gb200': 'd3', 'compute-tray-gb300': 'd3', 'compute-tray-h100': 'd5', 'compute-rack-h100': 'd5', 'compute-rack-rubin': 'd1' };   // a file that changed since the rest
 async function load(key) {
   if (cache.has(key)) return;
   if (!pending.has(key)) pending.set(key, gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${key}.glb?v=${VERSION[key] || 'cu1225'}`)
@@ -226,7 +228,7 @@ function build(kind, native, options) {
   if (built.scene.userData.computeGeneration?.id === 'rubin') hardware.traverse(o => { if (o.isMesh && o.material.name === 'Vera die silicon') o.receiveShadow = false; });
   // (the packages a tray carries are closed, and polished once the level has its surroundings: package-closed.js polishPackages)
   if (kind === 'chip') { finishDies(hardware); finishSpacer(hardware); }
-  finishSubstrates(hardware); finishKit(hardware);
+  finishSubstrates(hardware); finishKit(hardware); pierceSheets(hardware);
   for (const o of obsolete) { o.removeFromParent(); o.geometry.dispose(); }
   // The tray's cooling layer is authored as one node of its own (build-compute.py IFX_COOLING_LAYER): the level's lift
   // control (cooling-lift.js) moves that node in place of the native group it stood in for. The file is in metres.
@@ -266,7 +268,7 @@ function build(kind, native, options) {
     seated.name = 'Blender complete tray hardware, pulled (the tray level\'s own)';
     seated.traverse(o => { delete o.userData.ifxCompute; });   // the tray file's generation stamp names the tray; this hardware is the rack's
     dress(seated);
-    finishSubstrates(seated); finishKit(seated);
+    finishSubstrates(seated); finishKit(seated); pierceSheets(seated);
     seated.scale.setScalar(10); seated.position.set(0, 0, 0); seated.updateMatrixWorld(true);
     applyPcb(seated, accel, { lod: 'rack', named: PCB_MATERIAL });
     seated.scale.setScalar(1); seated.position.set(frame.x, frame.floor, frame.z);
@@ -274,6 +276,14 @@ function build(kind, native, options) {
     built.dressReflections = envFor => beforeView(built.scene, polishPackages(seated, envFor('mirror'), { radius: .26 }));
     const tones = built.scene.userData.pulledTones, toned = new Set();   // Vera Rubin's white parts and side walls under the rack's lamps (rack.js)
     if (tones) hardware.traverse(o => { const m = o.isMesh && !Array.isArray(o.material) && !toned.has(o.material) && tones[o.material.name] ? o.material : null; if (m) { toned.add(m); const { tone = 1, metal, rough } = tones[m.name]; m.color.multiplyScalar(tone); m.metalness = metal ?? m.metalness; m.roughness = rough ?? m.roughness; } });
+    const fins = built.scene.userData.pulledFins;   // the DGX H100's finned heat sinks, a hand's width of fins in a few pixels from out here: even faces laid over them (rack.js)
+    if (fins) {
+      const own = new Map(), at = new THREE.Group(); at.name = 'Pulled server: far view of the fins'; at.scale.setScalar(.1); at.position.copy(seated.position); built.scene.add(at);
+      seated.traverse(o => { if (o.isMesh && !Array.isArray(o.material)) { own.set(o.material.name, o.material); if (/^Tray (heat sink fins|fin gray)$/.test(o.material.name)) o.receiveShadow = false; } });   // the shadow map cannot part fins 2.6 mm apart: it drew swirls on them
+      const metal = ({ share, fins: name, always }, solid) => { const like = own.get(name); return finLines(new THREE.MeshStandardMaterial({ name: 'Heat sink fins, far', color: like?.color.clone(), metalness: like?.metalness, roughness: like?.roughness, envMapIntensity: like?.envMapIntensity ?? 1, transparent: !solid, depthWrite: solid }), { share, gap: fins.gap, always }); };
+      const list = layFinFaces(stackFaces(fins.stacks, fins.tops), metal, () => at), watch = built.scene.onBeforeRender;
+      built.scene.onBeforeRender = function (renderer, s, camera, ...rest) { watch?.call(this, renderer, s, camera, ...rest); if (camera.isPerspectiveCamera && camera.position.y > 0) tendFinFaces(list, camera, renderer); };
+    }
     const shadow = contactShadow(options.model);
     if (shadow) built.scene.add(shadow);
   }

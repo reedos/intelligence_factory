@@ -1,0 +1,974 @@
+{
+ "kit": "dgx-h100",
+ "detail": "rack",
+ "accel": "h100",
+ "frame": "metres, +Y up, the tray level's own frame: place at the tray root",
+ "files": [
+  {
+   "file": "dgx-h100-rack.glb",
+   "group": "all",
+   "bytes": 582420,
+   "triangles": 17522
+  }
+ ],
+ "triangles": 17522,
+ "groups": {
+  "base": {
+   "node": "IFX_TRAY_BASE",
+   "word": "hardware",
+   "apart_move_m": [
+    0,
+    0,
+    0
+   ],
+   "meshes": {},
+   "triangles": 0
+  },
+  "packages": {
+   "node": "IFX_PACKAGE_LAYER",
+   "word": "packages",
+   "apart_move_m": [
+    0,
+    0,
+    0
+   ],
+   "meshes": {},
+   "triangles": 0
+  },
+  "cooling": {
+   "node": "IFX_COOLING_LAYER",
+   "word": "cooling",
+   "apart_move_m": [
+    0,
+    0.1,
+    0
+   ],
+   "meshes": {},
+   "triangles": 0
+  },
+  "front": {
+   "node": "IFX_FRONT_LAYER",
+   "word": "front",
+   "apart_move_m": [
+    0,
+    0,
+    0
+   ],
+   "meshes": {},
+   "triangles": 0
+  },
+  "rear": {
+   "node": "IFX_REAR_LAYER",
+   "word": "rear",
+   "apart_move_m": [
+    0,
+    0,
+    0
+   ],
+   "meshes": {
+    "Tray cage steel": 960,
+    "Tray chip black": 44,
+    "Tray connector black": 24,
+    "Tray connector white": 24,
+    "Tray contact gold": 264,
+    "Tray display dark": 28,
+    "Tray gasket black": 3230,
+    "Tray latch green": 1560,
+    "Tray link light": 528,
+    "Tray mold black": 84,
+    "Tray port light red": 96,
+    "Tray screw black": 1216,
+    "Tray screw steel": 1944,
+    "Tray sheet hex, steel": 4,
+    "Tray sheet slot, steel": 24,
+    "Tray sheet vent, steel": 88,
+    "Tray steel": 3568,
+    "Tray supply black": 2352,
+    "Tray supply steel": 96,
+    "Tray vga blue": 44
+   },
+   "triangles": 16178
+  },
+  "modules": {
+   "node": "IFX_MODULE_LAYER",
+   "word": "modules",
+   "apart_move_m": [
+    0,
+    0,
+    0
+   ],
+   "meshes": {
+    "Tray connector black": 256,
+    "Tray ferrule": 96,
+    "Tray module shell": 512,
+    "Tray pull tab": 480
+   },
+   "triangles": 1344
+  },
+  "near": {
+   "node": "IFX_NEAR_SIDE",
+   "word": "near side",
+   "apart_move_m": [
+    0,
+    0,
+    0
+   ],
+   "hd_only": true,
+   "meshes": {},
+   "triangles": 0
+  }
+ },
+ "looks": {
+  "Tray steel": {
+   "base_color_linear": [
+    0.7,
+    0.71,
+    0.715
+   ],
+   "metallic": 1.0,
+   "roughness": 0.34,
+   "finish": "Brushed",
+   "what": "the bright sheet steel: walls, pans, frames, beams, side ducts, brackets"
+  },
+  "Tray sheet hex, steel": {
+   "base_color_linear": [
+    0.72,
+    0.73,
+    0.735
+   ],
+   "metallic": 1.0,
+   "roughness": 0.36,
+   "finish": "none",
+   "what": "pierced sheet over the GPU tray's rear: hexagon holes, drawn by the page"
+  },
+  "Tray sheet vent, steel": {
+   "base_color_linear": [
+    0.72,
+    0.73,
+    0.735
+   ],
+   "metallic": 1.0,
+   "roughness": 0.36,
+   "finish": "none",
+   "what": "small hexagon vents in the rear panels, drawn by the page"
+  },
+  "Tray sheet slot, steel": {
+   "base_color_linear": [
+    0.72,
+    0.73,
+    0.735
+   ],
+   "metallic": 1.0,
+   "roughness": 0.36,
+   "finish": "none",
+   "what": "the rows of upright slots in the card brackets, drawn by the page"
+  },
+  "Tray mold black": {
+   "base_color_linear": [
+    0.0085,
+    0.0086,
+    0.009
+   ],
+   "metallic": 0.0,
+   "roughness": 0.52,
+   "finish": "Grain",
+   "what": "black air guides and liners in the GPU tray"
+  },
+  "Tray screw steel": {
+   "base_color_linear": [
+    0.74,
+    0.75,
+    0.755
+   ],
+   "metallic": 1.0,
+   "roughness": 0.28,
+   "finish": "Machined",
+   "what": "plated screws"
+  },
+  "Tray screw black": {
+   "base_color_linear": [
+    0.03,
+    0.031,
+    0.033
+   ],
+   "metallic": 0.85,
+   "roughness": 0.3,
+   "finish": "Machined",
+   "what": "black captive screws"
+  },
+  "Tray gasket black": {
+   "base_color_linear": [
+    0.0055,
+    0.0055,
+    0.006
+   ],
+   "metallic": 0.0,
+   "roughness": 0.8,
+   "finish": "none",
+   "what": "drilled holes, recesses"
+  },
+  "Tray contact gold": {
+   "base_color_linear": [
+    0.83,
+    0.61,
+    0.22
+   ],
+   "metallic": 1.0,
+   "roughness": 0.3,
+   "finish": "none",
+   "what": "gold contacts"
+  },
+  "Tray connector black": {
+   "base_color_linear": [
+    0.0115,
+    0.0118,
+    0.0125
+   ],
+   "metallic": 0.0,
+   "roughness": 0.5,
+   "finish": "Grain",
+   "what": "connector housings and DIMM slots"
+  },
+  "Tray connector white": {
+   "base_color_linear": [
+    0.66,
+    0.66,
+    0.63
+   ],
+   "metallic": 0.0,
+   "roughness": 0.5,
+   "finish": "Grain",
+   "what": "small white connectors and cable ties"
+  },
+  "Tray chip black": {
+   "base_color_linear": [
+    0.014,
+    0.014,
+    0.016
+   ],
+   "metallic": 0.05,
+   "roughness": 0.46,
+   "finish": "none",
+   "what": "molded parts"
+  },
+  "Tray supply black": {
+   "base_color_linear": [
+    0.0135,
+    0.0137,
+    0.0145
+   ],
+   "metallic": 0.0,
+   "roughness": 0.5,
+   "finish": "Grain",
+   "what": "the supplies' inlets and grips"
+  },
+  "Tray supply steel": {
+   "base_color_linear": [
+    0.36,
+    0.365,
+    0.372
+   ],
+   "metallic": 1.0,
+   "roughness": 0.42,
+   "finish": "Brushed",
+   "what": "the supplies' cases"
+  },
+  "Tray latch green": {
+   "base_color_linear": [
+    0.52,
+    0.66,
+    0.055
+   ],
+   "metallic": 0.0,
+   "roughness": 0.44,
+   "finish": "Grain",
+   "what": "yellow-green latches and thumb-screw collars: what a hand may pull"
+  },
+  "Tray vga blue": {
+   "base_color_linear": [
+    0.03,
+    0.042,
+    0.36
+   ],
+   "metallic": 0.0,
+   "roughness": 0.46,
+   "finish": "none",
+   "what": "the VGA port's insert"
+  },
+  "Tray cage steel": {
+   "base_color_linear": [
+    0.56,
+    0.56,
+    0.55
+   ],
+   "metallic": 1.0,
+   "roughness": 0.32,
+   "finish": "Brushed",
+   "what": "port cages"
+  },
+  "Tray display dark": {
+   "base_color_linear": [
+    0.0045,
+    0.005,
+    0.006
+   ],
+   "metallic": 0.0,
+   "roughness": 0.16,
+   "finish": "none",
+   "what": "the code display, off"
+  },
+  "Tray link light": {
+   "base_color_linear": [
+    0.1,
+    0.62,
+    0.16
+   ],
+   "metallic": 0.0,
+   "roughness": 0.4,
+   "finish": "none",
+   "what": "supply lights (emissive)"
+  },
+  "Tray port light red": {
+   "base_color_linear": [
+    0.55,
+    0.1,
+    0.085
+   ],
+   "metallic": 0.0,
+   "roughness": 0.42,
+   "finish": "none",
+   "what": "the small red dot on each fan module"
+  },
+  "Tray module shell": {
+   "base_color_linear": [
+    0.56,
+    0.56,
+    0.55
+   ],
+   "metallic": 1.0,
+   "roughness": 0.36,
+   "finish": "Blast",
+   "what": "optical module shells"
+  },
+  "Tray pull tab": {
+   "base_color_linear": [
+    0.02,
+    0.021,
+    0.023
+   ],
+   "metallic": 0.0,
+   "roughness": 0.6,
+   "finish": "Grain",
+   "what": "module pull tabs, black"
+  },
+  "Tray ferrule": {
+   "base_color_linear": [
+    0.5,
+    0.45,
+    0.34
+   ],
+   "metallic": 0.0,
+   "roughness": 0.5,
+   "finish": "none",
+   "what": "MPO ferrules"
+  }
+ },
+ "parts": [
+  {
+   "name": "power supply 1 rear",
+   "group": "rear",
+   "triangles": 900,
+   "materials": [
+    "Tray gasket black",
+    "Tray latch green",
+    "Tray link light",
+    "Tray screw steel",
+    "Tray sheet vent, steel",
+    "Tray steel",
+    "Tray supply black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.2184,
+     0.0032,
+     -0.4514
+    ],
+    "hi": [
+     -0.1477,
+     0.0436,
+     -0.4412
+    ]
+   }
+  },
+  {
+   "name": "power supply 2 rear",
+   "group": "rear",
+   "triangles": 900,
+   "materials": [
+    "Tray gasket black",
+    "Tray latch green",
+    "Tray link light",
+    "Tray screw steel",
+    "Tray sheet vent, steel",
+    "Tray steel",
+    "Tray supply black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.1454,
+     0.0032,
+     -0.4514
+    ],
+    "hi": [
+     -0.0747,
+     0.0436,
+     -0.4412
+    ]
+   }
+  },
+  {
+   "name": "power supply 3 rear",
+   "group": "rear",
+   "triangles": 900,
+   "materials": [
+    "Tray gasket black",
+    "Tray latch green",
+    "Tray link light",
+    "Tray screw steel",
+    "Tray sheet vent, steel",
+    "Tray steel",
+    "Tray supply black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.0724,
+     0.0032,
+     -0.4514
+    ],
+    "hi": [
+     -0.0017,
+     0.0436,
+     -0.4412
+    ]
+   }
+  },
+  {
+   "name": "power supply 4 rear",
+   "group": "rear",
+   "triangles": 900,
+   "materials": [
+    "Tray gasket black",
+    "Tray latch green",
+    "Tray link light",
+    "Tray screw steel",
+    "Tray sheet vent, steel",
+    "Tray steel",
+    "Tray supply black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.0006,
+     0.0032,
+     -0.4514
+    ],
+    "hi": [
+     0.0713,
+     0.0436,
+     -0.4412
+    ]
+   }
+  },
+  {
+   "name": "power supply 5 rear",
+   "group": "rear",
+   "triangles": 900,
+   "materials": [
+    "Tray gasket black",
+    "Tray latch green",
+    "Tray link light",
+    "Tray screw steel",
+    "Tray sheet vent, steel",
+    "Tray steel",
+    "Tray supply black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.0736,
+     0.0032,
+     -0.4514
+    ],
+    "hi": [
+     0.1443,
+     0.0436,
+     -0.4412
+    ]
+   }
+  },
+  {
+   "name": "power supply 6 rear",
+   "group": "rear",
+   "triangles": 900,
+   "materials": [
+    "Tray gasket black",
+    "Tray latch green",
+    "Tray link light",
+    "Tray screw steel",
+    "Tray sheet vent, steel",
+    "Tray steel",
+    "Tray supply black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.1466,
+     0.0032,
+     -0.4514
+    ],
+    "hi": [
+     0.2173,
+     0.0436,
+     -0.4412
+    ]
+   }
+  },
+  {
+   "name": "chassis rear frame",
+   "group": "rear",
+   "triangles": 180,
+   "materials": [
+    "Tray mold black",
+    "Tray screw steel",
+    "Tray steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.2196,
+     0.002,
+     -0.4483
+    ],
+    "hi": [
+     0.2196,
+     0.3556,
+     -0.441
+    ]
+   }
+  },
+  {
+   "name": "GPU tray rear",
+   "group": "rear",
+   "triangles": 1148,
+   "materials": [
+    "Tray gasket black",
+    "Tray latch green",
+    "Tray screw steel",
+    "Tray sheet hex, steel",
+    "Tray steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.2122,
+     0.1445,
+     -0.4595
+    ],
+    "hi": [
+     0.2122,
+     0.3505,
+     -0.442
+    ]
+   }
+  },
+  {
+   "name": "motherboard tray rear",
+   "group": "rear",
+   "triangles": 860,
+   "materials": [
+    "Tray gasket black",
+    "Tray sheet vent, steel",
+    "Tray steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.2122,
+     0.0497,
+     -0.44726
+    ],
+    "hi": [
+     0.2122,
+     0.1385,
+     -0.4448
+    ]
+   }
+  },
+  {
+   "name": "bracket right top",
+   "group": "rear",
+   "triangles": 548,
+   "materials": [
+    "Tray cage steel",
+    "Tray contact gold",
+    "Tray gasket black",
+    "Tray sheet slot, steel",
+    "Tray steel",
+    "Tray supply black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.0881,
+     0.112,
+     -0.44975
+    ],
+    "hi": [
+     0.2044,
+     0.1284,
+     -0.4235
+    ]
+   }
+  },
+  {
+   "name": "bracket right mid",
+   "group": "rear",
+   "triangles": 548,
+   "materials": [
+    "Tray cage steel",
+    "Tray contact gold",
+    "Tray gasket black",
+    "Tray sheet slot, steel",
+    "Tray steel",
+    "Tray supply black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.0881,
+     0.0908,
+     -0.44975
+    ],
+    "hi": [
+     0.2044,
+     0.1072,
+     -0.4235
+    ]
+   }
+  },
+  {
+   "name": "bracket right low",
+   "group": "rear",
+   "triangles": 92,
+   "materials": [
+    "Tray gasket black",
+    "Tray sheet vent, steel",
+    "Tray steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.0881,
+     0.0712,
+     -0.44975
+    ],
+    "hi": [
+     0.2044,
+     0.0868,
+     -0.4458
+    ]
+   }
+  },
+  {
+   "name": "bracket right holes",
+   "group": "rear",
+   "triangles": 490,
+   "materials": [
+    "Tray gasket black"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.08945,
+     0.0736,
+     -0.44722
+    ],
+    "hi": [
+     0.2089,
+     0.126,
+     -0.44722
+    ]
+   }
+  },
+  {
+   "name": "bracket left top",
+   "group": "rear",
+   "triangles": 92,
+   "materials": [
+    "Tray gasket black",
+    "Tray sheet vent, steel",
+    "Tray steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.1794,
+     0.112,
+     -0.44975
+    ],
+    "hi": [
+     -0.0571,
+     0.1284,
+     -0.4458
+    ]
+   }
+  },
+  {
+   "name": "bracket left mid",
+   "group": "rear",
+   "triangles": 548,
+   "materials": [
+    "Tray cage steel",
+    "Tray contact gold",
+    "Tray gasket black",
+    "Tray sheet slot, steel",
+    "Tray steel",
+    "Tray supply black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.1794,
+     0.0908,
+     -0.44975
+    ],
+    "hi": [
+     -0.0571,
+     0.1072,
+     -0.4235
+    ]
+   }
+  },
+  {
+   "name": "bracket left low",
+   "group": "rear",
+   "triangles": 92,
+   "materials": [
+    "Tray gasket black",
+    "Tray sheet vent, steel",
+    "Tray steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.1794,
+     0.0712,
+     -0.44975
+    ],
+    "hi": [
+     -0.0571,
+     0.0868,
+     -0.4458
+    ]
+   }
+  },
+  {
+   "name": "bracket left holes",
+   "group": "rear",
+   "triangles": 400,
+   "materials": [
+    "Tray gasket black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.17805,
+     0.08745,
+     -0.44722
+    ],
+    "hi": [
+     -0.06495,
+     0.11115,
+     -0.44722
+    ]
+   }
+  },
+  {
+   "name": "captive screw strips",
+   "group": "rear",
+   "triangles": 1392,
+   "materials": [
+    "Tray gasket black",
+    "Tray screw black",
+    "Tray screw steel",
+    "Tray steel"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.2099,
+     0.0708,
+     -0.45168
+    ],
+    "hi": [
+     0.2099,
+     0.1375,
+     -0.4466
+    ]
+   }
+  },
+  {
+   "name": "cage bay face",
+   "group": "rear",
+   "triangles": 1356,
+   "materials": [
+    "Tray cage steel",
+    "Tray gasket black",
+    "Tray screw black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.0608,
+     0.07915,
+     -0.4492
+    ],
+    "hi": [
+     0.0608,
+     0.1312,
+     -0.4428
+    ]
+   }
+  },
+  {
+   "name": "small rear ports",
+   "group": "rear",
+   "triangles": 2972,
+   "materials": [
+    "Tray cage steel",
+    "Tray chip black",
+    "Tray connector black",
+    "Tray connector white",
+    "Tray contact gold",
+    "Tray display dark",
+    "Tray gasket black",
+    "Tray latch green",
+    "Tray link light",
+    "Tray port light red",
+    "Tray screw steel",
+    "Tray steel",
+    "Tray supply steel",
+    "Tray vga blue"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.1434,
+     0.0501,
+     -0.4595
+    ],
+    "hi": [
+     0.1719,
+     0.0822,
+     -0.437
+    ]
+   }
+  },
+  {
+   "name": "optical module 1",
+   "group": "modules",
+   "triangles": 336,
+   "materials": [
+    "Tray connector black",
+    "Tray ferrule",
+    "Tray module shell",
+    "Tray pull tab"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.04879,
+     0.0907,
+     -0.4856
+    ],
+    "hi": [
+     -0.02621,
+     0.1045,
+     -0.413
+    ]
+   }
+  },
+  {
+   "name": "optical module 2",
+   "group": "modules",
+   "triangles": 336,
+   "materials": [
+    "Tray connector black",
+    "Tray ferrule",
+    "Tray module shell",
+    "Tray pull tab"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.02379,
+     0.0907,
+     -0.4856
+    ],
+    "hi": [
+     -0.00121,
+     0.1045,
+     -0.413
+    ]
+   }
+  },
+  {
+   "name": "optical module 3",
+   "group": "modules",
+   "triangles": 336,
+   "materials": [
+    "Tray connector black",
+    "Tray ferrule",
+    "Tray module shell",
+    "Tray pull tab"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.00121,
+     0.0907,
+     -0.4856
+    ],
+    "hi": [
+     0.02379,
+     0.1045,
+     -0.413
+    ]
+   }
+  },
+  {
+   "name": "optical module 4",
+   "group": "modules",
+   "triangles": 336,
+   "materials": [
+    "Tray connector black",
+    "Tray ferrule",
+    "Tray module shell",
+    "Tray pull tab"
+   ],
+   "bounds_m": {
+    "lo": [
+     0.02621,
+     0.0907,
+     -0.4856
+    ],
+    "hi": [
+     0.04879,
+     0.1045,
+     -0.413
+    ]
+   }
+  },
+  {
+   "name": "dark inside",
+   "group": "rear",
+   "triangles": 60,
+   "materials": [
+    "Tray mold black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.219,
+     0.003,
+     -0.4405
+    ],
+    "hi": [
+     0.219,
+     0.353,
+     -0.401
+    ]
+   }
+  }
+ ],
+ "failures": []
+}

@@ -34,7 +34,7 @@ const tray = (accel, files) => ({ dir: 'tray', target: `compute-tray-${accel}`, 
   pieces: files.map(f => [`tray-parts-${f}-${accel}.glb`, f === 'cold' ? 'IFX_COOLING_LAYER' : null, f === 'cold' ? 'cooling' : 'hardware']),
   nodeName: (group, mesh) => `Blender ${group} kit ${mesh}`, extras: group => group === 'cooling' ? { ifxLayer: 'cooling', kit: true } : { kit: true } });
 Object.assign(KITS, { 'tray-rubin': tray('rubin', ['front', 'static', 'cold']), 'tray-gb200': tray('gb200', ['front', 'static']),
-  'tray-gb300': tray('gb300', ['front', 'static']), 'tray-h100': tray('h100', ['motherboard']) });
+  'tray-gb300': tray('gb300', ['front', 'static']) });   // the DGX H100's tray is a kit of its own (tools/blender/dgx-h100-kit.py)
 // The racks: every piece stands over the plain face it replaces (kit-<variant>.json "covers"); nothing here
 // moves, so all of it sits at the model's root. GB200 and GB300 share the NVL72 cabinet's kit.
 // The fiber jackets and the DGX H100's supply cords leave the file: rack-optics.js and rack.js draw them along their own routes (12/25/2026).
@@ -43,7 +43,7 @@ const rack = (accel, variant, files) => ({ dir: 'rack', target: `compute-rack-${
   nodeName: (group, mesh) => `Blender ${group} kit ${mesh}`, extras: () => ({ kit: true }) });
 Object.assign(KITS, { 'rack-rubin': rack('rubin', 'rubin', ['frame', 'trays']), 'rack-gb200': rack('gb200', 'gb', ['frame', 'trays']),
   'rack-gb300': rack('gb300', 'gb', ['frame', 'trays']), 'rack-h100': rack('h100', 'h100', ['frame']) });
-// The closed DGX H100 servers' rears leave the file too: rack.js draws their panel, supplies and plugs (12/25/2026). `strip`:
+// The closed DGX H100 servers' rears leave the file too: run tools/dgx-rack-rears.mjs after this, which puts the server model's own there. `strip`:
 // a material's triangles that lie wholly inside a box [min, max] in meters, or all of them.
 const rearZ = dgxRackZ().rear;
 KITS['rack-h100'].strip = [['Molded C19/C20 plug'], ['Physical 1.023'],

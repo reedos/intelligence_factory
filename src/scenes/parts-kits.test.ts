@@ -14,7 +14,7 @@ const nodesOf = (file: string): Node[] => {
 const kit = (nodes: Node[]) => nodes.filter(n => n.extras?.kit);
 
 describe('the trays carry the parts kit', () => {
-  for (const [accel, count] of [['gb200', 20], ['gb300', 21], ['h100', 7]] as const) {
+  for (const [accel, count] of [['gb200', 20], ['gb300', 21]] as const) {
     it(`${accel}: ${count} kit meshes, named for their materials`, () => {
       const nodes = nodesOf(`compute-tray-${accel}`), parts = kit(nodes);
       expect(parts).toHaveLength(count);
@@ -41,6 +41,22 @@ describe('the trays carry the parts kit', () => {
   });
 });
 
+describe('the DGX H100 server is one model of its own (tools/blender/dgx-h100-kit.py, 12/26/2026)', () => {
+  it('six groups, each under its node, every mesh named for its group and material', () => {
+    const nodes = nodesOf('compute-tray-h100'), parts = kit(nodes); let seen = 0;
+    const groups = { IFX_TRAY_BASE: 'hardware', IFX_PACKAGE_LAYER: 'packages', IFX_COOLING_LAYER: 'cooling', IFX_FRONT_LAYER: 'front', IFX_REAR_LAYER: 'rear', IFX_MODULE_LAYER: 'modules' };
+    for (const [name, group] of Object.entries(groups)) {
+      const layer = nodes.find(n => n.name === name)!, mine = (layer?.children || []).map(i => nodes[i]);
+      expect(mine.length, name).toBeGreaterThan(0); seen += mine.length;
+      for (const n of mine) { expect(n.extras?.kit, n.name).toBe(true); expect(n.name).toMatch(new RegExp(`^Blender ${group} kit `)); }
+    }
+    expect(parts).toHaveLength(seen);
+    const under = (name: string) => nodes.find(n => n.name === name)!.children!.map(i => nodes[i].name);
+    for (const part of ['Tray champagne', 'Tray heat sink fins', 'Tray sink copper']) expect(under('IFX_COOLING_LAYER')).toContain(`Blender cooling kit ${part}`);
+    expect(under('IFX_MODULE_LAYER')).toContain('Blender modules kit Tray pull tab');
+  });
+});
+
 describe('the racks carry the parts kit', () => {
   // tools/rubin-rack-fronts.mjs: the tray model's own face, once a material, instanced at the seventeen closed trays
   it('Vera Rubin: the closed trays wear the tray level\'s own front', () => {
@@ -61,7 +77,7 @@ describe('the racks carry the parts kit', () => {
   });
   for (const [accel, count] of [['rubin', 38], ['gb200', 37], ['gb300', 37], ['h100', 15]] as const) {
     it(`${accel}: ${count} kit meshes at the model's root`, () => {
-      const nodes = nodesOf(`compute-rack-${accel}`), parts = kit(nodes).filter(n => !n.extras!.rubinFront);
+      const nodes = nodesOf(`compute-rack-${accel}`), parts = kit(nodes).filter(n => !n.extras!.rubinFront && !n.extras!.dgxRear);
       expect(parts).toHaveLength(count);
       for (const p of parts) expect(p.name).toMatch(/^Blender hardware kit (Parts|Loop) /);
       const children = new Set(nodes.flatMap(n => n.children || []));

@@ -139,6 +139,7 @@ describe('rack seated trays: OSFP cages and modules sit where the tray level put
       expect(F.cageH).toBeGreaterThan(.095);
       return;   // its closed trays wear the tray level's own modules and cages (parts-kits.test.ts)
     }
+    if (accel === 'h100') return;   // its cages and modules are the server model's, on both levels (dgx-h100-kit.test.ts reads them off the files)
     expect(cages.length).toBeGreaterThan(0);
     // neighbouring cages (tray units) do not touch: along x, and along y where a tray stacks two rows
     expect(pitch(uniq(cages.map((c: Box) => c.x)))).toBeGreaterThanOrEqual(O.cageW - 1e-9);
@@ -158,7 +159,8 @@ describe('rack seated trays: optical connectors per module come from one source 
   for (const [accel, ports] of [['h100', 2], ['gb200', 1], ['gb300', 1], ['rubin', 1]] as const) it(`${accel}: ${ports} MPO per module in the tray, on the rack's module and in its leads`, () => {
     expect(labels.modulePorts(accel)).toBe(ports);
     const { noses, faces } = trayFront(accel);
-    for (const n of noses) expect(faces(n).length, `MPO faces on the tray module at x ${n.x}`).toBe(ports);
+    // the DGX H100's connectors are in the server model itself (dgx-h100-kit.test.ts counts them there)
+    if (accel !== 'h100') for (const n of noses) expect(faces(n).length, `MPO faces on the tray module at x ${n.x}`).toBe(ports);
     const { info, mods } = rackModules(accel);
     for (const m of mods) expect(m.connectors).toBe(ports);
     expect(info.links.filter((l: any) => l.row === mods[0].row).length, 'one patch lead per connector').toBe(mods.length * ports);
@@ -176,9 +178,10 @@ describe('rack seated trays: storage cages, service sockets and E1.S drives matc
   for (const accel of ['gb200', 'gb300', 'h100']) it(`${accel}: the QSFP cages are the ones the tray draws, at its x and height`, () => {
     const { T } = trayFront(accel), Q = osfp.QSFP_U;
     const qx = T.boxes.filter((b: Box) => b.mat === kit.MAT.galv && Math.abs(b.w - Q.cageW) < 1e-9);
-    // H100: the tray draws these on its storage cards (slot 1 and 2 at the card height, and slot 3's above); the rack draws the first card height's
+    // H100: the server model carries these in its brackets, slots 1 and 2 at the first card height and slot 3's above (dgx-h100-kit.test.ts
+    // reads them off the file); the rack reports the first height's
     const yTray = accel === 'h100' ? dgxMod.DGX.cardY[0] + dgxMod.DGX.storageDY : tray.NVL_FRONT[accel].storageY;
-    const trayXs = uniq(qx.filter((b: Box) => accel !== 'h100' || Math.abs(b.y - yTray) < 1e-9).map((b: Box) => b.x));
+    const trayXs = accel === 'h100' ? dgxMod.DGX.storageX : uniq(qx.map((b: Box) => b.x));
     const { info, row } = rackModules(accel), mine = info.storageCages.filter((c: any) => c.row === row);
     expect(r6(sorted(mine.map((c: any) => c.position[0])))).toEqual(r6(trayXs.map((x: number) => x * TRAY_UNIT)));
     for (const c of mine) expect(c.position[1] - rackFloor(accel, row)).toBeCloseTo(yTray * TRAY_UNIT, 6);
