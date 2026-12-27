@@ -5,6 +5,9 @@ Vera Rubin NVL72 compute tray (docs.nvidia.com, DGX VR user guide, hardware page
 at one of two levels of detail:
   web   one GLB for the page: single-step bevels, plain screws, pin rows as strips
   hd    one GLB per take-apart group for Unreal: rounded bevels, hex sockets, contact fingers, vents, knurls, pins
+        Close up (12/26/2026, "small parts") hd also has real component bodies: capacitors and resistors with end caps on solder,
+        inductors with clip terminals, chips on every empty land of the painted board (kits/rubin-tray/footprints-hd.json),
+        copper runs for the power, lidded ConnectX-9 and BlueField-4 packages. The web file does not change with any of it
 Same layout, part names, groups and material names in both. No picture, texture, logo, wordmark or label of NVIDIA's is
 copied: shapes and places only. What the figures do not show is plain and marked representative in the layout file.
 
@@ -130,6 +133,12 @@ LOOKS = {
     'Tray connector polymer': ((.012, .012, .014), .0, .52, 'Grain', 'connector housings'),
     'Tray connector white': ((.70, .69, .64), .0, .50, 'Grain', 'white connectors on the management board'),
     'Tray connector shell': ((.075, .078, .084), .9, .42, 'Blast', 'rear connector shells, dark nickel'),
+    'Tray package laminate': ((.0060, .0150, .0115), .05, .42, 'none', 'hd: substrates of the lidded ConnectX-9 and BlueField-4 packages and of the memory'),
+    'Tray package lid': ((.50, .49, .465), 1.0, .38, 'none', 'hd: the nickel-plated lids of those two'),
+    'Tray solder': ((.62, .63, .64), .9, .38, 'none', 'hd: solder on the lands, package balls and part terminals'),
+    'Tray resistor black': ((.012, .012, .013), .0, .38, 'none', 'hd: glazed tops of chip resistors'),
+    'Tray inductor composite': ((.040, .041, .044), .10, .62, 'none', 'hd: pressed powder bodies of the inductors and transformer cores'),
+    'Tray capacitor can': ((.55, .555, .56), .9, .36, 'none', 'hd: aluminium cans of the polymer capacitors'),
     'Tray module shell': ((.53, .53, .52), 1.0, .38, 'Blast', 'optical module shells'),
     'Tray pull tab': ((.020, .021, .023), .0, .60, 'Grain', 'module pull tabs, black'),
     'Tray ferrule': ((.50, .45, .34), .0, .50, 'none', 'MPO ferrules'),
@@ -143,6 +152,8 @@ CH, CHD, BLK, DEEP, PLATE, HOSE, FITB, GASK, SCB, SCS = ('Tray champagne', 'Tray
 WALL, SPRING, FRAME, SILV, CAGES, PCB, EDGE = 'Tray wall steel', 'Tray spring white', 'Tray frame white', 'Tray coupler silver', 'Tray cage steel', 'Tray solder mask', 'Tray board edge'
 MEM, ETCH, PTOP, STIF = 'Tray memory black', 'Tray etch gray', 'Tray package top', 'Tray stiffener'
 CHIP, IND, TAN, CU, GOLD, SFING, POLY, WHT = 'Tray chip black', 'Tray inductor', 'Tray passive tan', 'Tray busbar copper', 'Tray contact gold', 'Tray contact silver', 'Tray connector polymer', 'Tray connector white'
+
+LAMI, NLID, SOLD, RES, COMP, CAN = 'Tray package laminate', 'Tray package lid', 'Tray solder', 'Tray resistor black', 'Tray inductor composite', 'Tray capacitor can'
 
 GROUPS = {   # node: the website's node name; word: the mesh name's middle; move: how it comes apart, metres
     'base': {'node': 'IFX_TRAY_BASE', 'word': 'hardware', 'apart_move_m': [0, 0, 0]},
@@ -529,6 +540,307 @@ def hole(x, y, z, r, mat=GASK, axis='y', h=.0015):
     plate(disc(*c, r, pick(8, 20)), [], *sorted((w - (.004 if h > 0 else -.004), w + h)), mat, axis, 0)
 
 
+# ------------------------------------------------------------------------------ small parts close up (hd only, 12/26/2026)
+EMPTY = []
+USED = []             # what stands on the boards by plan (x0, x1, z0, z1): no part is set on another
+
+
+def use(x, z, w, d, pad=.004):
+    USED.append((x - w / 2 - pad, x + w / 2 + pad, z - d / 2 - pad, z + d / 2 + pad))
+
+
+def free(x, z, w, d):
+    return not any(x + w / 2 > a and x - w / 2 < b and z + d / 2 > c and z - d / 2 < e for a, b, c, e in USED)
+
+
+def land(x, z, w, d, y):
+    """solder on a land: a thin film a hair over the board, half sunk into it"""
+    bare(x, y, z, w, .0024, d, SOLD)
+
+
+def chip2(x, z, y, l, w, h, body=TAN, along='x'):
+    """a two-terminal chip part (capacitor or resistor), l long: ceramic body, end caps, solder at both ends"""
+    e = min(l * .24, .010)
+    q = lambda u, v: (u, v) if along == 'x' else (v, u)
+    a, b_ = q(l - e, w - .0016)
+    cbox(x, y + h / 2, z, a, h - .0014, b_, body, b=min(.0016, h * .2))
+    for s in (-1, 1):
+        dx, dz = q(s * (l - e) / 2, 0)
+        a, b_ = q(e, w)
+        cbox(x + dx, y + h / 2 + .0002, z + dz, a, h + .0004, b_, SOLD, b=min(.0018, h * .2))
+        dx, dz = q(s * (l / 2 + .0008), 0)
+        a, b_ = q(e * .9, w * 1.12)
+        land(x + dx, z + dz, a, b_, y)
+    use(x, z, *q(l + e, w * 1.12))
+
+
+def coil(x, z, y, w, d, h, along='z'):
+    """a pressed-powder power inductor: body with a parting line, a clip terminal folded up each end, a dot at its start"""
+    cbox(x, y + h * .29 + .0010, z, w, h * .54, d, COMP, r=.004, b=.0022, both=True)
+    cbox(x, y + h * .77, z, w - .0016, h * .46, d - .0016, COMP, r=.005, b=.0036, both=True)
+    q = lambda u, v: (u, v) if along == 'x' else (v, u)
+    L, W = (w, d) if along == 'x' else (d, w)
+    for s in (-1, 1):
+        dx, dz = q(s * (L / 2 + .0002), 0)
+        a, b_ = q(.0030, W * .52)
+        cbox(x + dx, y + h * .28, z + dz, a, h * .54, b_, SOLD, b=.0008)
+        dx, dz = q(s * (L / 2 + .0025), 0)
+        a, b_ = q(.0085, W * .60)
+        land(x + dx, z + dz, a, b_, y)
+    plate(disc(x - w * .33, z - d * .33, .0030, 14), [], y + h - .001, y + h + .0006, ETCH, 'y', 0)
+    use(x, z, *q(L + .014, W))
+
+
+def leads(x, z, y, w, d, n, along='x', gull=True, t=.0022):
+    """n leads a side on the two long sides of a body w by d (rows run along `along`)"""
+    L, W = (w, d) if along == 'x' else (d, w)
+    q = lambda u, v: (u, v) if along == 'x' else (v, u)
+    p = L / n
+    for k in range(n):
+        for s in (-1, 1):
+            u = -L / 2 + (k + .5) * p
+            if gull:                                                                              # out of the body's side, down, and flat on the land
+                for v0, v1, y0, y1 in ((-.002, .0030, .0062, .0062 + t), (.0016, .0032, .0010, .0080), (.0018, .0085, .0008, .0008 + t)):
+                    dx, dz = q(u, s * (W / 2 + (v0 + v1) / 2)); a, b_ = q(p * .44, v1 - v0)
+                    bare(x + dx, y + (y0 + y1) / 2, z + dz, a, y1 - y0, b_, SOLD)
+            else:
+                dx, dz = q(u, s * (W / 2 - .0010)); a, b_ = q(p * .5, .0040)
+                bare(x + dx, y + .0016, z + dz, a, .0026, b_, SOLD)
+
+
+def moulded(x, z, y, w, d, h, n=0, along='x', gull=False, mat=CHIP, top=None):
+    """a moulded chip: body, pin-1 dot; n leads (or lands) a side; top: an exposed metal slug's share of it"""
+    y0 = y + (.0030 if gull else .0008)
+    cbox(x, y0 + (h - .0008) / 2, z, w, h - .0008, d, mat, b=min(.0018, h * .16), both=gull)
+    if gull:
+        cbox(x, y + .0018, z, w * .6, .0040, d * .6, mat, b=0)
+    plate(disc(x - w / 2 + min(w, d) * .16, z - d / 2 + min(w, d) * .16, min(.0045, min(w, d) * .07), 14), [], y0 + h - .0014, y0 + h - .0002, ETCH, 'y', 0)
+    if top:
+        cbox(x + w * .04, y0 + h - .0012, z + d * .04, w * top, .0030, d * top, SOLD, b=.0004)
+    if n:
+        leads(x, z, y, w, d, n, along, gull)
+    use(x, z, w + (.018 if gull else .002), d + (.018 if gull else .002))
+
+
+def bga(x, z, y, w, d, h, mat=MEM):
+    """a memory or controller package: a thin laminate on its balls, the mould over it, pin 1"""
+    n = max(4, int(w / .012)); m = max(4, int(d / .012))
+    for k in range(n):
+        for s in (-1, 1):
+            bare(x - w / 2 + (k + .5) * w / n, y + .0022, z + s * (d / 2 - .006), .0052, .0050, .0052, SOLD)
+    for k in range(1, m - 1):
+        for s in (-1, 1):
+            bare(x + s * (w / 2 - .006), y + .0022, z - d / 2 + (k + .5) * d / m, .0052, .0050, .0052, SOLD)
+    cbox(x, y + .0044 + .0018, z, w, .0036, d, LAMI, b=.0005)
+    cbox(x, y + .0078 + (h - .0080) / 2, z, w - .0020, h - .0080, d - .0020, mat, b=.0016)
+    plate(disc(x - w / 2 + .012, z - d / 2 + .012, .0036, 16), [], y + h - .0014, y + h + .0002, ETCH, 'y', 0)
+    use(x, z, w, d)
+
+
+def can(x, z, y, r, h):
+    """an aluminium polymer capacitor: moulded foot with cut corners, can with its rolled groove, the dark mark on its negative side"""
+    c = r * .55
+    plate([(x - r - .002 + c, z - r - .002), (x + r + .002, z - r - .002), (x + r + .002, z + r + .002), (x - r - .002 + c, z + r + .002), (x - r - .002, z + r + .002 - c), (x - r - .002, z - r - .002 + c)], [], y, y + .009, CHIP, 'y', .0015)
+    lathe([(r * .94, y + .008), (r, y + .012), (r, y + .018), (r * .93, y + .0205), (r * .93, y + .0225), (r, y + .025), (r, y + h - .005), (r * .93, y + h), (r * .80, y + h), (r * .79, y + h - .0012)], CAN, (x, 0, z), 'y', 44)
+    a = [(r * .775 * cos(t), r * .775 * sin(t)) for t in np.linspace(math.radians(118), math.radians(242), 22)]
+    plate([(x + u, z + v) for u, v in a], [], y + h - .002, y + h - .0004, GASK, 'y', 0)
+    for s in (-1, 1):
+        land(x + s * (r + .001), z, .012, .016, y)
+    use(x, z, 2 * r + .012, 2 * r + .006)
+
+
+def strip(x0, x1, z0, z1, y0, y1, b=.0012, r=.003):
+    """a run of bus copper lying on a board"""
+    box(x0, x1, y0, y1, z0, z1, CU, r=r, b=b)
+    use((x0 + x1) / 2, (z0 + z1) / 2, abs(x1 - x0), abs(z1 - z0), .002)
+
+
+def header(x, z, y, w, h, d, mat, n, rows=1, along='x'):
+    """a board connector: housing with an open well, contacts standing in it"""
+    q = lambda u, v: (u, v) if along == 'x' else (v, u)
+    t = min(w, d) * .16
+    plate(rect(x - w / 2, x + w / 2, z - d / 2, z + d / 2, .003), [rect(x - w / 2 + t, x + w / 2 - t, z - d / 2 + t, z + d / 2 - t, .002)], y - .001, y + h, mat, 'y', .0022, n=2)
+    box(x - w / 2 + t * .8, x + w / 2 - t * .8, y - .0015, y + h * .45, z - d / 2 + t * .8, z + d / 2 - t * .8, POLY if mat != POLY else FITB, b=0)
+    L, W = (w, d) if along == 'x' else (d, w)
+    for k in range(n):
+        for r_ in range(rows):
+            dx, dz = q(-L / 2 + t * 1.6 + k * (L - 3.2 * t) / max(1, n - 1), (r_ - (rows - 1) / 2) * W * .28)
+            bare(x + dx, y + h * .42 + h * .16, z + dz, .0042, h * .40, .0042, GOLD)
+    use(x, z, w, d)
+
+
+def fill_lands():
+    """a part on every empty land pattern the board's picture shows (kits/rubin-tray/footprints-hd.json, written from the
+    website's own board plan, src/scenes/tray-pcb.js pcbPlan): chips on rows of leads, capacitor and resistor arrays by their letter"""
+    f = pathlib.Path(__file__).resolve().parent / 'kits/rubin-tray/footprints-hd.json'
+    at('base', 'board small parts')
+    left = []
+    for ref, x, z, w, d, n in json.loads(f.read_text(encoding='utf-8')):
+        y = PDB['y'] if abs(x) < PDB['x1'] and PDB['z0'] < z < PDB['z1'] else BOARD_TOP
+        if not free(x, z, w, d):
+            left.append(ref); EMPTY.append([ref, x, z, w, d]); continue
+        if ref[0] in 'UQ':
+            moulded(x, z, y, w - .006, d * .66, .0105 if ref[0] == 'Q' else .0135, n, 'x', gull=True)
+        else:
+            m = max(2, min(n, int(w / .015))); p = w / m
+            for k in range(m):
+                chip2(x - w / 2 + (k + .5) * p, z, y, d * .92, min(p * .72, .020), min(p * .5, .0115), TAN if ref[0] == 'C' else RES, 'z')
+    print('RUBIN_TRAY lands left empty beside other parts:', len(left), left)
+
+
+def bay_board(i, x):
+    """hd: what stands on a ConnectX-9 board: supplies behind and ahead of the four chips, a pair of signal chips, the 12 V copper"""
+    s = np.sign(x)
+    strip(*sorted((s * .905, s * .990)), .535, .605, .0860, .0935)                                # where the 12 V strap from the power board lands
+    strip(*sorted((s * .965, s * .993)), .600, 1.577, .0860, .0925)
+    strip(*sorted((s * .966, s * 2.02)), 1.553, 1.5765, .0861, .0918)
+    for k in range(9):
+        for zz in (1.625, 2.595):
+            if k not in ((2, 4, 6) if zz < 2 else (0, 2, 4, 6, 8)):                               # the data lanes pass between them
+                u = x - .42 + k * .105
+                coil(u, zz, BOARD_TOP, .062, .064, .040)
+                if zz > 2:
+                    moulded(u, zz + .078, BOARD_TOP, .046, .050, .0085, 4, 'z', top=.55)
+                for v in (-.016, .016):
+                    chip2(u + v, zz + (.056 if zz < 2 else .130), BOARD_TOP, .016, .0100, .0085, along='z')
+    for k in range(14):
+        chip2(x - .45 + k * .069, 1.520, BOARD_TOP, .018, .0105, .0090)
+    for cx in (x - .27, x + .27):                                                                 # signal-chip-sized parts toward the cages (representative)
+        bga(cx, 3.05, BOARD_TOP, .13, .13, .0165, CHIP)
+        for k in range(7):
+            chip2(cx - .066 + k * .022, 2.945, BOARD_TOP, .014, .0085, .0075, along='z')
+            chip2(cx - .066 + k * .022, 3.155, BOARD_TOP, .014, .0085, .0075, along='z')
+    for cx, cz in [c for c in CX9 if np.sign(c[0]) == s]:                                          # decoupling along the chips' outer sides
+        e = np.sign(cx - x)
+        for k in range(8):
+            chip2(cx + e * .212, cz - .13 + k * .037, BOARD_TOP, .014, .0085, .0075)
+
+
+def dpu_board():
+    use(*DPU, DPU_SIZE, DPU_SIZE)
+    for k in range(5):
+        for s in (-1, 1):
+            z = 1.80 + k * .16
+            bga(s * .435, z, BOARD_TOP, .10, .125, .0170)
+            for e in (-.03, .03):
+                chip2(s * .500, z + e, BOARD_TOP, .014, .0085, .0075, along='z')
+    for k in range(12):
+        if abs(-.33 + k * .06) > .02:
+            chip2(-.33 + k * .06, 2.475, BOARD_TOP, .020, .0115, .0100)
+    for u in (-.30, -.20, -.10, .10, .20, .30):                                                    # its supplies: inductor, power stage ahead of it
+        coil(u, 2.575, BOARD_TOP, .066, .072, .042)
+        moulded(u, 2.665, BOARD_TOP, .052, .060, .0085, 5, 'z', top=.55)
+        for v in (-.014, .014):
+            chip2(u + v, 2.720, BOARD_TOP, .018, .0110, .0095, along='z')
+    strip(-.03, .03, 1.728, 1.792, .0860, .0925)
+
+
+def lidded(x, z, w):
+    """hd: a network chip as such parts ship: a thin laminate on its balls, one nickel-plated lid over the middle of it (a glued rim and
+    a raised top), capacitors on the margin, pin 1. The name is printed on the lid (Unreal: Tools/blender_hd/rubin_tray_prints.py lids)"""
+    h, y = w / 2, BOARD_TOP
+    n = int(w / .0165)
+    for k in range(n):                                                                            # the outer two rows of balls: all that shows
+        for r_ in (0, 1):
+            u, e = -h + (k + .5) * w / n, h - .0085 - r_ * w / n
+            for s in (-1, 1):
+                bare(x + u, y + .0034, z + s * e, .0080, .0076, .0080, SOLD)
+                if abs(u) < e - .008:
+                    bare(x + s * e, y + .0034, z + u, .0080, .0076, .0080, SOLD)
+    box(x - h * .90, x + h * .90, y - .0005, y + .0066, z - h * .90, z + h * .90, CHIP, b=0)        # no light through under it
+    box(x - h, x + h, y + .0064, y + .0200, z - h, z + h, LAMI, r=.004, b=.0010)
+    t = y + .0200
+    f, c = h * .845, h * .74                                                                      # the lid: rim, then the raised top
+    box(x - f, x + f, t - .0010, t + .0085, z - f, z + f, NLID, r=.012, b=.0018, both=False)
+    box(x - c, x + c, t + .0075, t + .0300, z - c, z + c, NLID, r=.016, b=.0042, both=False)
+    g = f + .0045
+    plate(rect(x - g, x + g, z - g, z + g, .014), [rect(x - f + .004, x + f - .004, z - f + .004, z + f - .004, .010)], t - .0008, t + .0012, GASK, 'y', .0004, n=1)   # the bead of glue
+    m = h - (h - f) * .46
+    n = int(f * 1.8 / .030)
+    for k in range(n + 1):
+        u = -f * .9 + k * f * 1.8 / n
+        for s in (-1, 1):
+            chip2(x + u, z + s * m, t, .0100, .0058, .0050)
+            if abs(u) < f * .84:
+                chip2(x + s * m, z + u, t, .0100, .0058, .0050, along='z')
+    g = h - .0045
+    plate([(x - g, z - g), (x - g + .014, z - g), (x - g, z - g + .014)], [], t - .001, t + .0008, GOLD, 'y', 0)
+
+
+def power_board(y):
+    """hd: the power board close up. 50 V comes down a copper strap from the busbar's end and out along the board to both converters;
+    their 12 V leaves on copper at the rear for the bars, at the side for the two front bays, ahead for BlueField-4."""
+    at('base', '50 V copper')
+    box(-.075, .075, y - .001, .2136, .7385, .7475, CU, b=.0015)                                   # off the end of the upper bar, straight down
+    strip(-.082, .082, .7470, 1.165, y - .0015, y + .0070, r=.008)
+    for z in (.785, 1.135):
+        screw(0, y + .0070, z, .015, .009, SCS)
+    for i, (x, z) in enumerate(IBC):
+        s = np.sign(x)
+        at('base', f'bus converter {i + 1}')
+        u = lambda a, b_: sorted((x + s * a, x + s * b_))                                          # out from the board's middle
+        cbox(x, y + .0090, z, .600, .0200, .430, 'Tray chip lid', r=.012, b=.0030)                 # base plate, then the module's own board
+        for a in (-.285, .285):
+            for b_ in (-.200, .200):
+                screw(x + a, y + .0190, z + b_, .0105, .0060, SCS)
+        t = y + .0290
+        cbox(x, y + .0235, z, .555, .0110, .372, PCB, b=.0015)
+        # planar transformer: two ferrite halves with the windings' board between them, copper turns showing at both ends
+        cbox(x, t + .0085, z, .190, .0190, .250, COMP, r=.004, b=.0030, both=True); cbox(x, t + .0350, z, .190, .0230, .250, COMP, r=.004, b=.0035, both=True)
+        cbox(x, t + .0205, z, .176, .0080, .330, PCB, b=.0010)
+        for e in (-1, 1):
+            for k in range(4):
+                cbox(x - .060 + k * .040, t + .0252, z + e * .1470, .028, .0022, .030, CU, b=.0006)
+        plate(rect(x - .070, x + .070, z - .1255, z + .1255, .003), [], t + .0455, t + .0472, GASK, 'y', .0004)   # the tape round the core
+        for a in (-.165, .165):                                                                    # power stages either side, bare metal tops
+            for k in range(5):
+                moulded(x + a, z - .140 + k * .070, t, .056, .050, .0100, 4, 'z', top=.62)
+        for k in range(7):                                                                         # input capacitors on the 50 V side, output on the other
+            if abs(k - 3) > 1:
+                chip2(x - s * .222, z - .150 + k * .050, t, .034, .0250, .0200)
+            chip2(x + s * .218, z - .150 + k * .050, t, .028, .0200, .0180)
+        for e in (-1, 1):
+            coil(x + s * .256, z + e * .080, t, .034, .110, .034)
+        # copper: the 50 V clip onto its edge, the 12 V clips at the rear and ahead
+        box(*u(-.352, -.300), y + .0062, y + .0110, z - .070, z + .070, CU, b=.0010)
+        box(*u(-.3085, -.3003), y + .0064, t + .0085, z - .066, z + .066, CU, b=.0010)
+        box(*u(-.3070, -.2050), t + .0035, t + .0083, z - .055, z + .055, CU, b=.0010)
+        for a, b_, c in ((.045, -1, .035), (0, 1, .045)):
+            zz = z + b_ * .2150
+            cbox(x + s * a, (y + t + .0060) / 2, zz + b_ * .0047, 2 * c, t + .0060 - y, .0060, CU, b=.0010)
+            cbox(x + s * a, t + .0035, zz - b_ * .0160, 2 * c - .002, .0050, .0430, CU, b=.0010)
+        at('base', '12 V copper on the power board')
+        rear = z - .2165
+        strip(*sorted((s * .058, s * .500)), .490, .578, y - .0015, y + .0060)                     # to the bar beside the midline
+        strip(*sorted((s * .430, s * .500)), .570, rear + .0005, y - .0016, y + .0055)
+        strip(*sorted((s * .495, s * .640)), .528, .572, y - .0017, y + .0055)                     # to the front bays' outlet
+        if s > 0:
+            strip(.375, .465, z + .2130, 1.318, y - .0015, y + .0060)
+            strip(-.028, .460, 1.292, 1.334, y - .0016, y + .0055)
+            strip(-.028, .028, 1.330, 1.552, y - .0017, y + .0060)
+    at('base', 'power board parts')
+    for k in range(9):
+        if k != 4:                                                                                 # the copper to BlueField-4 passes in the middle
+            can(-.56 + k * .14, 1.42, y, .0315, .062)
+    for k in range(8):
+        for v in (-.020, .020):
+            chip2(-.49 + k * .14 + v, 1.500, y, .022, .0130, .0110, along='z')
+    for s in (-1, 1):
+        cbox(s * .655, y + .020, .55, .115, .042, .090, POLY, r=.006, b=.004)                      # the 12 V outlet to a front bay, and the strap from it
+        for k in (-1, 1):
+            screw(s * .655, y + .041, .55 + k * .026, .012, .006, SCS)
+        use(s * .655, .55, .12, .10)
+        Q = [(.700, y + .012), (.780, y + .012), (.880, BOARD_TOP + .0075), (.985, BOARD_TOP + .0075), (.985, BOARD_TOP + .0035), (.879, BOARD_TOP + .0035), (.779, y + .008), (.700, y + .008)]
+        plate([(s * a, b_) for a, b_ in Q], [], .538, .602, CU, 'z', .0010)
+        moulded(s * .62, 1.31, y, .060, .060, .0120, 8, 'x', gull=True)
+        for k in range(6):
+            chip2(s * .62 - .05 + k * .020, 1.256, y, .012, .0070, .0060, along='z')
+    at('base', 'BlueField-4 12 V strap')
+    Q = [(1.500, y + .0100), (1.575, y + .0100), (1.700, BOARD_TOP + .0085), (1.765, BOARD_TOP + .0085), (1.765, BOARD_TOP + .0045), (1.699, BOARD_TOP + .0045), (1.574, y + .0055), (1.500, y + .0055)]
+    plate(Q, [], -.024, .024, CU, 'x', .0010)
+    screw(0, y + .0100, 1.525, .012, .006, SCS)
+
+
 # ----------------------------------------------------------------------------------------------------------- the parts
 def chassis():
     at('base', 'pan')
@@ -579,30 +891,45 @@ def boards():
         ball_field(x, z, *PKG['substrate'])
         for s, skip in ((-1, 3), (1, 5 if inner > 0 else 1)):
             vrm_row(x - .36, z + s * .60, 7, -s, {skip})
+            if HD and abs(x) < 1:                                                                     # 12 V: one run of copper along the outer side of a pair of GPUs' rows
+                zc, hw = z + s * (.600 + (.0665 if s > 0 else .0480)), .014 if s > 0 else .0095
+                strip(*sorted((np.sign(x) * .140, np.sign(x) * (1.53 + .41))), zc - hw, zc + hw, .0860, .0925)
         for k in range(8):
             u = -.363 + k * .1037
             for s in (-1, 1):
                 if not ((s < 0 and abs(u) < .1) or (s > 0 and abs(u - inner * .24) < .12)):
-                    bare(x + u, .096, z + s * .512, .026, .017, .014, TAN)
+                    if HD:
+                        chip2(x + u, z + s * .508, BOARD_TOP, .020, .0115, .0100)
+                        chip2(x + u + .034, z + s * .508, BOARD_TOP, .012, .0070, .0060)
+                    else:
+                        bare(x + u, .096, z + s * .512, .026, .017, .014, TAN)
     for i, (x, z) in enumerate(CPU):
         at('base', f'Vera {i + 1} regulators')
         ball_field(x, z, *CPU_SIZE)
         for s in (-1, 1):
             vrm_row(x - .24, z + s * .47, 5, -s, {1, 3})
+            if HD:
+                e = np.sign(x); zc = z + s * .5365
+                strip(*sorted((e * .78, x + e * .29)), zc - .0125, zc + .0125, .0860, .0925)          # on from the copper tab along the row
+                for k in range(9):
+                    if abs(k - 4) != 2:                                                               # the die links pass here
+                        chip2(x - .20 + k * .05, z + s * .400, BOARD_TOP, .014, .0085, .0075)
     for i, (x, z) in enumerate(NIC):
         at('base', f'ConnectX-9 board {i + 1}')
         x0, x1 = sorted((np.sign(x) * .885, np.sign(x) * 2.13))
         box(x0, x1, .0625, BOARD_TOP, .22, CAGE['rear'] - .02, PCB, r=.03, b=.003)
         for cx, cz in [c for c in CX9 if np.sign(c[0]) == np.sign(x)]:
-            ball_field(cx, cz, CX9_SIZE, CX9_SIZE)
-        for k in range(9):                                                                        # point-of-load supplies ahead of and behind the chips
+            use(cx, cz, CX9_SIZE, CX9_SIZE) if HD else ball_field(cx, cz, CX9_SIZE, CX9_SIZE)
+        if HD:
+            bay_board(i, x)
+        for k in range(0 if HD else 9):                                                                        # point-of-load supplies ahead of and behind the chips
             for zz in (1.62, 2.60):
                 if k not in ((2, 4, 6) if zz < 2 else (0, 2, 4, 6, 8)):                           # the data lanes to and from the chips pass between them
                     cbox(x - .42 + k * .105, .1165, zz, .08, .058, .08, IND, b=.006)
-        for k in range(14):
+        for k in range(0 if HD else 14):
             for zz in (1.51, 2.71):
                 bare(x - .45 + k * .069, .095, zz, .03, .016, .018, TAN)
-        for cx in (x - .27, x + .27):                                                             # retimer-sized parts toward the cages (representative)
+        for cx in () if HD else (x - .27, x + .27):                                               # retimer-sized parts toward the cages (representative)
             cbox(cx, .10, 3.05, .17, .025, .17, CHIP, b=.004)
             for k in range(6):
                 bare(cx - .1 + k * .04, .094, 2.92, .02, .013, .012, TAN)
@@ -610,6 +937,8 @@ def boards():
             screw(px, BOARD_TOP, pz, .028, .016, SCS)
     at('base', 'BlueField-4 board')
     box(X(604), X(431), .0625, BOARD_TOP, 1.72, 3.78, PCB, r=.03, b=.003)
+    if HD:
+        return dpu_board()
     ball_field(*DPU, DPU_SIZE, DPU_SIZE)
     for k in range(5):                                                                            # its memory, a row either side (representative)
         for s in (-1, 1):
@@ -625,6 +954,13 @@ def vrm_row(x0, z, n, inward, skip):
         if k in skip:
             continue
         x = x0 + k * .12
+        if HD:                                                                                        # an inductor, its power stage toward the chip, input capacitors between
+            coil(x, z - inward * .006, BOARD_TOP, .078, .072, .048)
+            moulded(x, z + inward * .056, BOARD_TOP, .050, .036, .0085, 5, 'x', top=.5)
+            if k + 1 < n and k + 1 not in skip:
+                for v in (-.020, .012):
+                    chip2(x + .06, z + v, BOARD_TOP, .020, .0115, .0100, along='z')
+            continue
         cbox(x, .1225, z, .098, .07, .09, IND, b=.009)
         bare(x, .158, z, .06, .003, .05, 'Tray chip lid')
         bare(x, .096, z + inward * .078, .06, .018, .05, CHIP)
@@ -675,6 +1011,16 @@ def packages():
         x, z = m['x'], m['z']
         cbox(x, .104, z, S['w'] - .03, .034, S['len'] - .06, POLY, b=.004)
         cbox(x, .129, z, S['w'], .02, S['len'], PCB, b=.002)
+        if HD:                                                                                        # memory at its own thickness, capacitors, low screws
+            for pz in S['pkgZ']:
+                bga(x, z + pz, .139, S['pkg'][0] - .004, S['pkg'][1] - .006, .0150)
+            for sz in S['screwZ']:
+                sx = (m['side'] if sz == 0 else -m['side']) * S['screwDx']
+                screw(x + sx, .139, z + sz, .017, .010, SCS)
+                for a in (-.0085, .0085):
+                    chip2(x - sx - .004, z + sz + a, .139, .018, .0100, .0085)
+                chip2(x - sx + .020, z + sz, .139, .013, .0075, .0065, along='z')
+            continue
         for pz in S['pkgZ']:
             cbox(x, .1565, z + pz, S['pkg'][0], .035, S['pkg'][1], MEM, b=.006)
             plate(disc(x - .036, z + pz + .056, .0065, pick(8, 16)), [], .173, .1752, ETCH, 'y', 0)   # pin 1
@@ -687,6 +1033,8 @@ def packages():
 def package(x, z, w):
     """a network chip as the site's earlier tray drew it: a dark substrate, a smaller laminate on it with a fine outline, and a
     stepped metal lid toward one corner, off the outline's middle; the chip's name is printed in the room that leaves (prints)"""
+    if HD:
+        return lidded(x, z, w)
     h, t, k = w / 2, w * .425, w / .38
     box(x - h, x + h, .1125, .1500, z - h, z + h, 'Tray package substrate', r=.008, b=.003)
     box(x - t, x + t, .1500, .1720, z - t, z + t, PTOP, r=.006, b=.003)
@@ -733,6 +1081,8 @@ def power():
     for x, z in ((-.74, .46), (.74, .46), (-.74, 1.50), (.74, 1.50)):
         lathe([(.03, .038), (.03, .084)], SCS, (x, 0, z), 'y', pick(8, 20)); screw(x, PDB['y'], z, .028, .016, SCS)
     y = PDB['y']
+    if HD:
+        return power_board(y)
     for i, (x, z) in enumerate(IBC):
         at('base', f'bus converter {i + 1}')
         cbox(x, y + .0140, z, .62, .030, .44, 'Tray chip lid', r=.02, b=.004)
@@ -780,6 +1130,14 @@ def connectors():
         for s in (-1, 1):
             z = MID_Z + s * .105
             box(x - .19, x + .19, .062, .215, z - (.087 if s > 0 else .083), z + (.083 if s > 0 else .087), POLY, r=.01, b=.007)
+            if HD:                                                                                # contacts one by one in two slots, ribs along the top
+                for r in range(2):
+                    bare(x, .115 + r * .06, z + s * .0835, .326, .018, .004, GASK)
+                    for k in range(26):
+                        bare(x - .155 + k * .0124, .115 + r * .06, z + s * .0850, .0070, .0125, .0050, GOLD)
+                for k in range(16):
+                    bare(x - .165 + k * .022, .2155, z, .008, .005, .120, FITB)
+                continue
             for r in range(2):
                 bare(x, .115 + r * .06, z + s * .084, .32, .012, .006, GOLD)
     for i, sx in enumerate((-1, 1)):
@@ -808,15 +1166,20 @@ def management():
     used = []                                                                                     # plan boxes of what is placed: nothing small lands on one
     def put_(x, z, w, h, d, m, b=.004, base=y):
         used.append((x - w / 2, x + w / 2, z - d / 2, z + d / 2)); cbox(x, base + h / 2, z, w, h, d, m, b=b)
-    put_(xm, Z(1226), .245, .058, .055, WHT)                                                      # white board connector across the rear
-    put_(X(396.5), Z(1241), .068, .075, .150, POLY)                                               # tall black connector beside it
+    def plug(x, z, w, h, d, m, n, rows, along):
+        used.append((x - w / 2, x + w / 2, z - d / 2, z + d / 2)); header(x, z, y, w, h, d, m, n, rows, along)
+    if HD:
+        plug(xm, Z(1226), .245, .040, .050, WHT, 20, 2, 'x'); plug(X(396.5), Z(1241), .062, .056, .150, POLY, 14, 2, 'z')
+    else:
+        put_(xm, Z(1226), .245, .058, .055, WHT)                                                  # white board connector across the rear
+        put_(X(396.5), Z(1241), .068, .075, .150, POLY)                                           # tall black connector beside it
     put_(X(422), Z(1238.5), .060, .040, .090, CHIP)
     lathe([(.050, y), (.050, y + .020), (.044, y + .026)], SILV, (X(407.7), 0, Z(1264)), 'y', pick(14, 36))   # the round coil
     lathe([(.022, y + .025), (.022, y + .028)], POLY, (X(407.7), 0, Z(1264)), 'y', pick(10, 24))
     used.append((X(407.7) - .056, X(407.7) + .056, Z(1264) - .056, Z(1264) + .056))
     for px, w, m in ((1250.5, .070, WHT), (1261.5, .070, TAN), (1272.0, .070, WHT)):              # three tall connectors in a row along one edge
-        put_(X(421.5), Z(px), .072, .046, w, m)
-    put_(X(395.8), Z(1270), .034, .030, .200, WHT)
+        plug(X(421.5), Z(px), .072, .034, w, m if m == WHT else POLY, 4, 2, 'x') if HD else put_(X(421.5), Z(px), .072, .046, w, m)
+    plug(X(395.8), Z(1270), .034, .024, .200, WHT, 18, 1, 'z') if HD else put_(X(395.8), Z(1270), .034, .030, .200, WHT)
     put_(X(407.7), Z(1294.6), .100, .012, .100, CU, .003); cbox(X(407.7), y + .026, Z(1294.6), .078, .032, .078, CHIP, b=.006)   # controller in its copper-colored frame
     put_(X(422.5), Z(1287), .040, .050, .060, CHIP)
     # the boot drive on its carrier: a bare drive card between two bright rails, a round cell on it
@@ -858,6 +1221,13 @@ def management():
             if rnd.random() < .10 or any(px + w / 2 > u0 - .002 and px - w / 2 < u1 + .002 and pz + d / 2 > v0 - .002 and pz - d / 2 < v1 + .002 for u0, u1, v0, v1 in used):
                 continue
             h = .010 + .002 * ((a * 3 + b_ * 5) % 7)
+            if HD:                                                                                    # the same spots, each a real small part
+                al = 'x' if rnd.random() < .5 else 'z'
+                if m in (CHIP, 'Tray chip lid'):
+                    moulded(px, pz, y, .0175, .0165, .0075, 3, al)
+                else:
+                    chip2(px, pz, y, .0150, .0090, .0080, TAN if m in (TAN, WHT) else RES, al)
+                continue
             bare(px, y + h / 2 - .001, pz, w, h + .002, d, m)
 
 
@@ -1024,7 +1394,7 @@ def bays():
         q = lambda px, py: (X(py + o), Z(px))
         y0, y1 = Y['bayPlate']
         for cx, cz in [c for c in CX9 if np.sign(c[0]) == s]:
-            box(cx - .15, cx + .15, .216, .242, cz - .15, cz + .15, CU, r=.02, b=.004)
+            box(cx - .15, cx + .15, pick(.216, .1385), .242, cz - .15, cz + .15, CU, r=.02, b=.004)      # hd: down to its lower lid
         # the black plate over the board, open round the edge connector, the cages and the two couplers
         a = [q(1003, 378), q(1003, 345), q(991, 345), q(991, 336), q(991, 253), q(991, 246), q(1003, 246), q(1003, 213), q(1340, 213), q(1340, 268), q(1346, 268), q(1346, 378)]
         plate(round_poly(a, .02, pick(1, 3)), [], y0, y1, DEEP, 'y', .005)
@@ -1088,7 +1458,7 @@ def bays():
     at('cold', 'BlueField-4 bay plate')
     a = [(X(604), Z(1099)), (X(389.5), Z(1099)), (X(389.5), Z(1190)), (X(430.5), Z(1190)), (X(430.5), Z(1335)), (X(604), Z(1335))]
     plate(round_poly(a, .02, pick(1, 3)), [], *Y['bayPlate'], DEEP, 'y', .005)
-    box(-.24, .24, .216, .242, DPU[1] - .24, DPU[1] + .24, CU, r=.02, b=.004)
+    box(-.24, .24, pick(.216, .1385), .242, DPU[1] - .24, DPU[1] + .24, CU, r=.02, b=.004)
     cb = [(X(606), Z(1098)), (X(387.5), Z(1098)), (X(387.5), Z(1145)), (X(419), Z(1145)), (X(419), Z(1123.5)), (X(574), Z(1123.5)), (X(574), Z(1145)), (X(606), Z(1145))]
     plate(round_poly(cb, [.07, .07, .07, .024, .03, .03, .024, .07]), [], *Y['crossbar'], BLK, 'y', .012)
     for py in (398.5, 595):
@@ -1748,6 +2118,8 @@ def write():
            'looks': {k: {'base_color_linear': list(c), 'metallic': m, 'roughness': q, 'finish': f, 'what': w} for k, (c, m, q, f, w) in LOOKS.items() if any(k == mm for _, mm in STORE)},
            'parts': [{'name': k, 'group': p['group'], 'triangles': p['triangles'], 'materials': sorted(p['materials']), 'bounds_m': {'lo': r(p['lo']), 'hi': r(p['hi'])}} for k, p in PARTS.items()],
            'failures': FAIL}
+    if HD:
+        doc['lands_empty'] = EMPTY            # land patterns of the board's picture with no part on them: [ref, x, z, w, d]
     (OUT / f'kit-{DETAIL}.json').write_text(json.dumps(doc, indent=1) + '\n', encoding='utf-8')
     (OUT / 'layout.json').write_text(json.dumps(layout(), indent=1) + '\n', encoding='utf-8')
     return doc
@@ -1755,6 +2127,17 @@ def write():
 
 for part in (chassis, boards, packages, power, connectors, management, gpu_covers, vera_covers, manifold, rear_loop, bays, covers, faceplate, modules):
     part()
+if HD:                                                                                            # last, round everything that stands on the boards
+    for x_, z_, w_, d_ in [(*c, CPU_SIZE[0] + .03, CPU_SIZE[1] + .03) for c in CPU] + [(*g, PKG['substrate'][0] + .03, PKG['substrate'][1] + .03) for g in GPU] + [(m['x'], m['z'], SOCAMM['w'], SOCAMM['len']) for m in SOCAMM_AT]:
+        use(x_, z_, w_, d_)
+    for a in ((X(434), X(386), Z(1190), 4.3), (X(642), X(750), Z(945), Z(992)), (X(242), X(350), Z(945), Z(992)), (-.17, .17, -3.9, .75), (X(384.5) - .04, X(384.5) + .04, .9, 4.3),
+              (X(607.5) - .04, X(607.5) + .04, .9, 4.3), (-2.2, 2.2, MID_Z - .2, MID_Z + .2), (-2.2, 2.2, CAGE['rear'] - .1, 4.4)):
+        USED.append((min(a[:2]), max(a[:2]), *a[2:]))
+    for z_ in (GPU_Z + .60, CPU_Z - .47, CPU_Z + .47):                                              # the 12 V tabs
+        use(.47, z_, .66, .14); use(-.47, z_, .66, .14)
+    for x_, z_ in [(x_ + dx, z_) for x_ in SUPER_X for dx in (-.93, .93) for z_ in (-3.47, -2.05, -.48)]:
+        use(x_, z_, .06, .06)
+    fill_lands()
 where = lambda P: ' '.join(f'{c}[{a:.3f},{b:.3f}]' for c, a, b in zip('xyz', P.reshape(-1, 3).min(0), P.reshape(-1, 3).max(0)))
 for area, (a, b, n) in shared_faces():
     FAIL.append(f'shared face {area * 100 * 100:.1f} mm2 facing {n}: {SOLIDS[a][0]} / {SOLIDS[a][1]} / {SOLIDS[a][2]} {where(SOLIDS[a][3])} and {SOLIDS[b][1]} / {SOLIDS[b][2]} {where(SOLIDS[b][3])}')
