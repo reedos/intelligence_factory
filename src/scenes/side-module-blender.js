@@ -34,7 +34,7 @@ const PIN_OFFSET = {
 const key = name => name.replace(/[\s_]+/g, ' ').trim().toLowerCase();
 const cm = point => point.map(value => value * CM);
 
-export function preload(url = `${import.meta.env?.BASE_URL || '/'}models/osfp-module-runtime.glb?v=pairs1225`) {
+export function preload(url = `${import.meta.env?.BASE_URL || '/'}models/osfp-module-runtime.glb?v=housing1226`) {
   if (cached) return Promise.resolve(cached);
   if (!pending) pending = gltfLoader().loadAsync(url).then(gltf => {
     cached = gltf;
@@ -361,6 +361,7 @@ float ifxGrain(vec3 w, vec3 n) {
   // turned the closed cover taupe from its contact end, so nickel keeps the light it mirrors and little of its tint. A
   // broad face that meets the softbox rolls off below white instead of stopping dead at a cap, and the grain is laid
   // over the result, so no light, however bright, can wash it out (12/25/2026).
+  // The grain is a third as deep since 12/26/2026: the parts are die-cast and plated satin, and at the old depth they read as brushed bar stock.
   const nickel = (shader, share = null) => { if (!matched) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   {
     vec3 ifxN = inverseTransformDirection(normal, viewMatrix);
@@ -368,16 +369,16 @@ float ifxGrain(vec3 w, vec3 n) {
     float ifxPost = smoothstep(4.0, 7.0, ifxBend) * (1.0 - smoothstep(18.0, 30.0, ifxBend));${share === null ? '' : `
     vec3 ifxR = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix);
     float ifxWall = max(smoothstep(0.6, 0.9, abs(ifxN.z)), smoothstep(0.9, 0.98, abs(ifxN.x))) * (1.0 - ifxPost), ifxS = ${grain ? 'ifxFar(vIfxWorld)' : '0.0'};
-    float ifxU = (abs(ifxN.z) > abs(ifxN.x) ? ifxR.x * 5.2 + vIfxWorld.x * 0.12 : ifxR.z * 5.2) + ifxS * 0.3;
+    float ifxU = (abs(ifxN.z) > abs(ifxN.x) ? ifxR.x * 5.2 + vIfxWorld.x * 0.12 : ifxR.z * 5.2) + ifxS * 0.1;
     float ifxBand = 0.5 + 0.32 * sin(1.7 * ifxU + 1.0) + 0.18 * sin(2.9 * ifxU + 2.4); ifxBand *= ifxBand;
-    reflectedLight.indirectSpecular *= 1.0 + ifxS * mix(0.1, 0.25, ifxWall); reflectedLight.directSpecular *= 1.0 + ifxS * 0.2;
-    reflectedLight.indirectSpecular += ifxWall * (0.07 + 0.42 * ifxBand) * (1.0 + ifxS * 0.35) * vec3(0.96, 0.99, 1.05) * ${share} * diffuseColor.rgb;`}
+    reflectedLight.indirectSpecular *= 1.0 + ifxS * mix(0.03, 0.08, ifxWall); reflectedLight.directSpecular *= 1.0 + ifxS * 0.06;
+    reflectedLight.indirectSpecular += ifxWall * (0.07 + 0.42 * ifxBand) * (1.0 + ifxS * 0.1) * vec3(0.96, 0.99, 1.05) * ${share} * diffuseColor.rgb;`}
     vec3 ifxSpec = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
     float ifxL = dot(ifxSpec, vec3(0.2126, 0.7152, 0.0722));
     ifxSpec *= mix(1.0, 0.26 / max(ifxL, 0.02), 0.65 * ifxPost); ifxL = dot(ifxSpec, vec3(0.2126, 0.7152, 0.0722));
     ifxSpec = mix(ifxL * vec3(0.985, 1.0, 1.025), ifxSpec, 0.12);
     ifxSpec *= ifxL > 0.34 ? (0.34 + 0.3 * (1.0 - exp(-(ifxL - 0.34) / 0.3))) / ifxL : 1.0;
-    ifxSpec *= 1.0 + ifxGrain(vIfxWorld, ifxN) * 0.17 * (1.0 - ifxPost);
+    ifxSpec *= 1.0 + ifxGrain(vIfxWorld, ifxN) * 0.055 * (1.0 - ifxPost);
     reflectedLight.directSpecular = vec3(0.0); reflectedLight.indirectSpecular = ifxSpec;
   }`); };
   // The scoop between the fins and the label is a curve drawn in flat facets, and bright metal shows each as a stripe:
@@ -425,7 +426,9 @@ float ifxGrain(vec3 w, vec3 n) {
     }
     node.material = shellMaterials.get(node.material);
   });
-  // the rest of the shell (the base and its rails) takes the same grain, without the cover's heat cue
+  // the rest of the shell (the base, its screws and the latch slider) takes the same grain, without the cover's heat cue. The slider is a
+  // stamped spring-steel part of its own, darker than the plated casting it runs in (NVIDIA's MMS4A00 drawings; 12/26/2026).
+  const OWN_METAL = [['Latch slider', 'Latch slider, stamped', [.235, .225, .208], .47], ['Housing screw', 'Flush screw, turned', [.50, .50, .49], .38]];
   const covered = new Set(shellMaterials.values()), grained = new Map();
   const postVertices = node => {   // of the base's solid pieces, those no more than 3 mm across
     const { index, attributes: { position } } = node.geometry, posts = new Set(), v = new THREE.Vector3();
@@ -437,12 +440,13 @@ float ifxGrain(vec3 w, vec3 n) {
     return posts;
   };
   model.traverse(node => {
-    if (!node.isMesh || covered.has(node.material) || !/Satin nickel aluminium|Base edge, tumbled/i.test(node.material?.name || '')) return;
-    if (!matched && /^01[ _]BASE/i.test(node.name)) { const posts = postVertices(node); if (posts.size) smoothFacets(node, (v, i) => posts.has(i)); }
+    if (!node.isMesh || covered.has(node.material) || !/Satin nickel aluminium|Latch slider steel|Housing screw steel/i.test(node.material?.name || '')) return;
+    if (!matched && /^01[ _]BASE[ _]+01/i.test(node.name)) { const posts = postVertices(node); if (posts.size) smoothFacets(node, (v, i) => posts.has(i)); }
     if (!grained.has(node.material)) {
-      const edge = /tumbled/i.test(node.material.name), m = edge ? node.material.clone() : plate(node.material.clone());
-      m.onBeforeCompile = shader => { worldPosition(shader); brushed(shader); nickel(shader, edge ? null : '1.0'); };
-      m.customProgramCacheKey = () => grain ? `ifx-module-shell-brushed-${edge}` : `ifx-module-shell-plain-${edge}`;
+      const own = OWN_METAL.find(([word]) => node.material.name.startsWith(word)), m = plate(node.material.clone());
+      if (own && !matched) { m.name = own[1]; m.color.setRGB(...own[2]); m.roughness = own[3]; }
+      m.onBeforeCompile = shader => { worldPosition(shader); brushed(shader); nickel(shader, '1.0'); };
+      m.customProgramCacheKey = () => grain ? 'ifx-module-shell-brushed' : 'ifx-module-shell-plain';
       grained.set(node.material, m);
     }
     node.material = grained.get(node.material);
