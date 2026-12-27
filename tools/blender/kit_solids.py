@@ -244,10 +244,10 @@ def bare(x, y, z, w, h, d, mat):
     solid(s, [(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)], mat)
 
 
-def lathe(profile, mat, c, axis='y', n=None):
-    """turned part: profile [(radius, height)] from one end to the other along `axis`, round c; radius 0 closes an end"""
+def lathe(profile, mat, c, axis='y', n=None, full=False):
+    """turned part: profile [(radius, height)] from one end to the other along `axis`, round c; radius 0 closes an end (full: every step round on a plain part too)"""
     n = n or pick(20, 40)
-    n = max(6, n // 2) if PLAIN(CTX['part']) else n
+    n = max(6, n // 2) if PLAIN(CTX['part']) and not full else n
     prof = list(profile)
     if prof[0][0] > 0:
         prof = [(0, prof[0][1])] + prof
@@ -391,7 +391,7 @@ def screw(x, y, z, r=.03, h=.018, mat=None, axis='y', s=1):
         plate(disc(*c, r, 24), [hexa], w, w + f(h), mat, axis, r * .14, n=2) if s > 0 else plate(disc(*c, r, 24), [hexa], w - h, w, mat, axis, r * .14, n=2)
         plate(disc(*c, r * .6, 12), [], *sorted((w + f(h * .1), w + f(h - d))), GASK, axis, 0)
     else:
-        lathe([(r, 0), (r, f(h * .8)), (r * .84, f(h)), (r * .5, f(h)), (r * .5, f(h * .56))], mat, (x, y, z), axis, 10)
+        lathe([(r, 0), (r, f(h * .8)), (r * .84, f(h)), (r * .5, f(h)), (r * .5, f(h * .56))], mat, (x, y, z), axis, 16 if LIGHT else 10, LIGHT)
 
 
 def hole(x, y, z, r, mat=None, axis='y', h=.0015):
@@ -399,8 +399,8 @@ def hole(x, y, z, r, mat=None, axis='y', h=.0015):
     mat = mat or GASK
     c, w = {'y': ((x, z), y), 'z': ((x, y), z), 'x': ((z, y), x)}[axis]
     if LIGHT:                                                                                      # only the face that shows
-        D = np.c_[np.array(disc(*c, r, 7)), np.full(7, w + h)]
-        F = [(0, k, k + 1) if h > 0 else (0, k + 1, k) for k in range(1, 6)]
+        D = np.c_[np.array(disc(*c, r, 12)), np.full(12, w + h)]
+        F = [(0, k, k + 1) if h > 0 else (0, k + 1, k) for k in range(1, 11)]
         return solid(D if axis == 'z' else D[:, [0, 2, 1]] if axis == 'y' else D[:, [2, 1, 0]], F if axis == 'z' else [f[::-1] for f in F], mat, closed=False)
     plate(disc(*c, r, pick(8, 20)), [], *sorted((w - (.004 if h > 0 else -.004), w + h)), mat, axis, 0)
 

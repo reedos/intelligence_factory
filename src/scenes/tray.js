@@ -13,7 +13,7 @@ import { printDecals, textTexture } from './print-kit.js';
 import { nicLabel, labelLines, modulePorts } from './lid-labels.js';
 import { OSFP_U, QSFP_U, OSFP } from './osfp-size.js';
 import { etch, GPU_NAME, RING_INK } from './package-marks.js';
-import { DGX, dgxSmooth } from './dgx-h100-layout.js';
+import { DGX, dgxNicTops, dgxSmooth, dgxStacks } from './dgx-h100-layout.js';
 import { tagHeat, balanceHeat, heatIntensity, PART_W } from '../heat.js';
 import { FABRICS } from '../model/engine.ts';
 import { trayPackage, packageLog, PACKAGE_HEIGHTS, TRAY_PER_CM } from './gpu-package.js';
@@ -401,15 +401,14 @@ function buildHGX({ quality, model }) {
   // little lower, clear of the base.
   const LIFT = 1.0, SINK_TIM = 0.004, CL = new Builder(), coolingFlows = [], SINK = DGX.sink;
   const coolMat = Object.assign(MAT.alu.clone(), { name: 'Cooling layer: sink' });
-  // the stacks' faces as the far view draws them (fin-faces.js), against the level fins' own edges. FINS: the kit's stack
-  const FINS = { n: 34, thick: 0.01, from: gy + 0.2, to: SINK.top - 0.085, w: SINK.w - 0.035, d: SINK.d - 0.06 };
-  const pitch = (FINS.to - FINS.from - FINS.thick) / (FINS.n - 1), finFaces = scene.userData.finFaces = [];
+  // every finned stack of the model, and the ruled tops of the ConnectX-7 sinks: from afar they are drawn as even faces (fin-faces.js)
+  const stacks = dgxStacks(); scene.userData.finFaces = { stacks, tops: dgxNicTops() };
   // how the kit's blacks and see-through plastic sit in the level's light (compute-art-direction.js): black shows its shape in what it mirrors
   scene.userData.traySkins = {
     'Tray fan black': { mirror: .8, direct: .5, tone: 1.25 }, 'Tray mold black': { mirror: .8, direct: .5, tone: 1.25 }, 'Tray supply black': { mirror: .7, direct: .5 }, 'Tray sheet hex, black': { mirror: .8, direct: .6, tone: 1.2 },
-    'Tray connector black': { mirror: .7, direct: .5 }, 'Tray clear gray': { mirror: .85, direct: .4 }, 'Tray clear insert': { tone: .85 },
+    'Tray connector black': { mirror: .7, direct: .5 }, 'Tray clear gray': { mirror: .85, direct: .4 }, 'Tray clear insert': { tone: .85 }, 'Tray fin shade': { tone: 1 },
   };
-  scene.userData.finStacks = { above: gy + 0.02, level: true, stacks: [...gpus.map(([x, z]) => ({ x, z, half: FINS.w / 2 - 0.004, deep: FINS.d / 2 - 0.004 })), ...swX.map(x => ({ x, z: swZ, half: 0.366, deep: 0.426 }))] };
+  scene.userData.finStacks = { above: gy + 0.02, level: true, stacks: stacks.filter(q => q.along === 'y').map(q => ({ x: q.x, z: q.z, half: q.w / 2 - 0.004, deep: q.d / 2 - 0.004 })) };
   gpus.forEach(([x, z], i) => {
     const fy = gy - 0.03;
     S.box(DGX.sxm.w, 0.03, DGX.sxm.d, MAT.pcbBlack, x, fy + 0.05, z);
@@ -423,10 +422,6 @@ function buildHGX({ quality, model }) {
     packageRing(S, PKG, x, z, fy + 0.089, top);
     const mine = i === DGX.lifted, y0 = fy + 0.12;
     (mine ? CL : S).box(SINK.w, SINK.top - y0, SINK.d, mine ? coolMat : MAT.alu, x, (SINK.top + y0) / 2, z);
-    // front, rear and the near side, a hair outside the fins
-    const e = 0.0008, fx = FINS.w / 2, fz = FINS.d / 2, up = [0, pitch, 0];
-    for (const f of [{ corner: [x + fx, FINS.from, z + fz + e], along: [-FINS.w, 0, 0] }, { corner: [x - fx, FINS.from, z - fz - e], along: [FINS.w, 0, 0] }, { corner: [x + fx + e, FINS.from, z - fz], along: [0, 0, FINS.d] }])
-      finFaces.push({ ...f, across: up, fins: FINS.n, share: FINS.thick / pitch, lifted: mine });
     hotTops.push([x, SINK.top + 0.04, z]);
   });
   cpuX.forEach(x => hotTops.push([x, my + 0.68, cpuZ]));
@@ -535,7 +530,7 @@ function buildHGX({ quality, model }) {
   // From the cut-away side above the fin tops: both rows of sinks, the lifted one included.
   const hsSink = { pos: [g5x, SINK.top + 0.02, g5z], view: { pos: [g5x + 4.6, 4.9, g5z + 2.2], target: [g5x + 0.2, gy + 1.2, g5z + 0.8] } };
   const cpuV = { pos: [cpuX[1], my + 0.65, cpuZ], view: { pos: [4.2, 1.3, -0.4], target: [cpuX[1], my + 0.35, cpuZ] } };
-  const nicV = { pos: [modX[1] + DGX.cxDX[3], ny + 0.45, modZ], view: { pos: [4.0, 1.2, 2.3], target: [modX[1], ny + 0.15, modZ] } };
+  const nicV = { pos: [modX[1] + DGX.cxDX[3], ny + 0.45, modZ], view: { pos: [4.1, 1.95, 1.95], target: [modX[1] + 0.12, ny + 0.14, modZ] } };
   const cageV = { pos: [cageX[2], cageY + 0.1, ZB - 0.02], view: { pos: [1.3, 1.75, -7.0], target: [0.1, cageY, ZB + 0.25] } };
   const psuV = { pos: [psuX(4), psuY + 0.1, ZB - 0.02], view: { pos: [3.2, 1.0, -8.2], target: [0.6, psuY, ZB + 0.6] } };
   const midV = { pos: [DGX.pwrStileX[2] + 0.03, 1.05, ZM - 0.04], view: { pos: [4.8, 2.2, 1.0], target: [1.8, 1.0, ZM - 0.1] } };
@@ -562,8 +557,8 @@ function buildHGX({ quality, model }) {
   cards.filter(c => c.slot !== 4).forEach((c, k) => PD.push({ id: `card-nic-${k}`, part: 'nic', watts: PW.connectx7, at: [c.chip[0], c.y + 0.012, c.chip[1]], size: [0.34, 0.34] }));
   for (let i = 0; i < 6; i++) PD.push({ id: `psu-${i}`, part: 'psu', watts: PW.psuLoss, volt: 'lv', at: [psuX(i), 0.032, ZB + 1.2], size: [0.68, 2.4] });
   const fansDrives = fanX.length * fanY.length + driveX.length * driveY.length, otherEach = A_.otherKW * 1000 / perServer / fansDrives;
-  fanY.forEach((y, r) => fanX.forEach((x, k) => PD.push({ id: `fan-${r}-${k}`, part: 'fans', watts: otherEach, at: [x, y, ZF - 0.36], size: [DGX.fanW, 0.96], normal: [0, 0, 1], fill: 0.04 })));
-  driveX.forEach((x, k) => driveY.forEach((y, r) => PD.push({ id: `drive-${k}-${r}`, part: 'nvme', watts: otherEach, at: [x, y - 0.07, ZF - 0.62], size: [0.72, 0.97] })));
+  fanY.forEach((y, r) => fanX.forEach((x, k) => PD.push({ id: `fan-${r}-${k}`, part: 'fans', watts: otherEach, at: [x, y - 0.476, ZF - 1.0], size: [DGX.fanW - 0.06, 1.3], margin: 0.02, fill: 0.04 })));
+  driveX.forEach((x, k) => driveY.forEach((y, r) => PD.push({ id: `drive-${k}-${r}`, part: 'nvme', watts: otherEach, at: [x, y - 0.07, ZF - 0.68], size: [0.72, 0.86], margin: 0.02 })));
   finishCompute(scene, finish);
   scene.userData.dgxCables = cbl;
   scene.userData.gpuPackageDrawn = pkgLog;

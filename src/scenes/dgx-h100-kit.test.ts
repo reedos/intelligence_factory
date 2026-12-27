@@ -46,6 +46,14 @@ describe('the server model stands on its record', () => {
     expect(DGX.gpuX[1] - DGX.gpuX[0]).toBeCloseTo(.84, 6);
     for (const x of DGX.gpuX) for (const z of DGX.gpuZ) expect([...fixed, ...lifted].some(p => Math.abs(p.at[0] - x) < .02 && Math.abs(p.at[2] - z) < .02), `a cover over the GPU at ${x}, ${z}`).toBe(true);
   });
+  it('the heat sinks are close stacks of level fins, as many as the record says, with no pipe in sight', () => {
+    const level = (name: string) => pieces(name).filter(p => p.size[1] < .012 && p.size[2] > .4 && p.size[0] > .3);
+    const gpu = level('Blender hardware kit Tray heat sink fins'), sw = level('Blender hardware kit Tray fin gray');
+    for (const x of DGX.gpuX) for (const z of DGX.gpuZ) { const n = gpu.filter(p => Math.abs(p.at[0] - x) < .06 && Math.abs(p.at[2] - z) < .06).length; if (n) expect(n, `fins over the GPU at ${x}, ${z}`).toBe(DR.fins.gpu); }
+    expect(gpu.length).toBe(7 * DR.fins.gpu); expect(sw.length % DR.fins.switch).toBe(0); expect(sw.length).toBeGreaterThan(0);
+    const copper = pieces('Blender hardware kit Tray sink copper').filter(p => p.at[1] > 1.5 && p.size[1] > .5);
+    expect(copper, 'copper standing up the stacks').toHaveLength(0);
+  });
   it('four seated twin-port OSFP modules at the cages, each with its two MPO connectors', () => {
     const shells = pieces('Blender modules kit Tray module shell').filter(p => Math.abs(p.size[0] - OS.w) < .01);
     for (const x of DGX.cageX) expect(shells.some(p => Math.abs(p.at[0] - x) < .002), `a module at x ${x}`).toBe(true);
@@ -85,7 +93,7 @@ describe("the rack's closed servers wear the server level's own rear (tools/dgx-
       expect(names.some(q => q === `Blender rear kit ${material}` || q === `Blender modules kit ${material}` || q === `Blender hardware kit ${material}`), material).toBe(true);
       triangles += n.getMesh()!.listPrimitives().reduce((s, p) => s + p.getIndices()!.getCount() / 3, 0);
     }
-    expect(triangles).toBeLessThan(15000);                             // one server; three are drawn
+    expect(triangles).toBeLessThan(18500);                             // one server; three are drawn
   });
 });
 

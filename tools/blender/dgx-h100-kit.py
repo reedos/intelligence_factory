@@ -63,11 +63,15 @@ LOOKS = {
     'Tray mold black': ((.0085, .0086, .0090), .0, .52, 'Grain', 'black air guides and liners in the GPU tray'),
     'Tray clear gray': ((.105, .110, .118), .0, .20, 'none', 'see-through gray plastic: the air shroud over the NVSwitches, the end strips of the GPU heat sinks'),
     'Tray clear tab': ((.042, .044, .048), .0, .34, 'none', 'the darker tabs at the clear strips\' ends'),
-    'Tray clear insert': ((.52, .53, .54), .0, .36, 'none', 'the plain pale strips inside the clear end strips, and the pale panel behind the rear sheet'),
+    'Tray clear insert': ((.52, .53, .54), .0, .36, 'none', 'the plain pale strips inside the clear end strips'),
     'Tray heat sink fins': ((.66, .67, .685), 1.0, .32, 'none', 'heat sink fins'),
+    'Tray fin band': ((.30, .305, .315), .90, .44, 'none', 'the gray folded strips down both sides of each finned block, front and rear (rear figure)'),
+    'Tray fin shade': ((.0100, .0102, .0108), .0, .80, 'none', 'the dark between the fins: a core 3 to 5 mm in, so nothing shows through a stack. What is really inside (the pipes) no figure shows'),
+    'Tray duct gray': ((.085, .087, .092), .3, .50, 'none', 'the dark lining on the side walls behind the NVSwitch air dam (representative)'),
+    'Tray air panel': ((.74, .742, .735), .0, .48, 'none', 'the pale plain panel high behind the rear sheet, the brightest thing there in the figure'),
     'Tray fin gray': ((.185, .188, .195), .85, .40, 'none', 'the NVSwitch heat sinks\' fins, darker behind the pierced sheet, as in the rear figure'),
     'Tray fin black': ((.032, .033, .036), .55, .40, 'none', 'the fins of the bus converters'),
-    'Tray sink copper': ((.86, .47, .30), 1.0, .30, 'Brushed', 'heat sink bases and heat pipes'),
+    'Tray sink copper': ((.86, .47, .30), 1.0, .30, 'Brushed', 'heat sink bases'),
     'Tray screw steel': ((.74, .75, .755), 1.0, .28, 'Machined', 'plated screws'),
     'Tray screw black': ((.030, .031, .033), .85, .30, 'Machined', 'black captive screws'),
     'Tray gasket black': ((.0055, .0055, .0060), .0, .80, 'none', 'drilled holes, recesses'),
@@ -155,8 +159,8 @@ def sheet(kind, x0, x1, y0, y1, z, s=1, t=.012, keep=()):
     """a pierced sheet across z (s: the side its outer face looks to), t deep. keep: rectangles without holes"""
     S = SHEETS[kind]
     if not HD:
-        for zz in (z, z - s * t):
-            solid(np.array([(x0, y0, zz), (x1, y0, zz), (x1, y1, zz), (x0, y1, zz)], float), [(0, 1, 2), (0, 2, 3)] if s > 0 else [(0, 2, 1), (0, 3, 2)], S['web'], closed=False)
+        for zz, out in ((z, s), (z - s * t, -s)):                                                  # each looks its own way, so the site's shading pass finds the sheet from both sides
+            solid(np.array([(x0, y0, zz), (x1, y0, zz), (x1, y1, zz), (x0, y1, zz)], float), [(0, 1, 2), (0, 2, 3)] if out > 0 else [(0, 2, 1), (0, 3, 2)], S['web'], closed=False)
         return
     p, H_ = S['p'], []
     if S['kind'] == 'hex':
@@ -189,13 +193,31 @@ def fins_x(x0, x1, y0, y1, z0, z1, n, t, mat=FIN):
         bare(x, (y0 + y1) / 2, (z0 + z1) / 2, t, y1 - y0, z1 - z0, mat)
 
 
-def tower(x, z, w, d, y0, y1, n, pipes, t=.010, mat=FIN):
-    """a heat pipe tower: level fins stacked on upright pipes, the air along z between them"""
+STACKS = L['stacks']                                                # every finned stack: dgx-h100-layout.js dgxStacks()
+
+
+def tower(S, mat=FIN, foot=.045):
+    """a tall sink's stack: close level fins, the air along z between them, round a dark core; the gray folded strip down either side of
+    the front and rear faces, as the rear figure shows them"""
+    x, z, w, d, y0, y1, n, t = (S[k] for k in ('x', 'z', 'w', 'd', 'y0', 'y1', 'n', 't'))
     for k in range(n):
-        y = y0 + t / 2 + (y1 - y0 - t) * k / (n - 1)
-        bare(x, y, z, w, t, d, mat)
-    for px, pz, r in pipes:
-        lathe([(r, y0 - .045), (r, y1 + .004), (r * .5, y1 + .022)], CUB, (x + px, 0, z + pz), 'y', pick(8, 20))
+        bare(x, y0 + t / 2 + (y1 - y0 - t) * k / (n - 1), z, w, t, d, mat)
+    bare(x, (y0 - foot + y1 - .010) / 2, z, w - .10, y1 - .010 - y0 + foot, d - .06, 'Tray fin shade')
+    a, b = L['fins']['band']
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            bare(x + sx * (a + b) / 2, (y0 + y1) / 2, z + sz * (d / 2 - .002), b - a, y1 - y0 - .004, .020, 'Tray fin band')
+
+
+def comb(S, mat=FIN):
+    """a sink of upright fins with open tops, the air along z"""
+    fins_x(S['x'] - S['w'] / 2, S['x'] + S['w'] / 2, S['y0'], S['y1'], S['z'] - S['d'] / 2, S['z'] + S['d'] / 2, S['n'], S['t'], mat)
+
+
+def combs(kind, x, z):
+    for S in STACKS:
+        if S['kind'] == kind and abs(S['x'] - x) < .01 and abs(S['z'] - z) < .4:
+            comb(S)
 
 
 def row(x0, x1, n, f):
@@ -250,6 +272,7 @@ def near_side():
     plate(rect(ZB + .02, ZF - .05, CUT, H), [], W / 2 - .03, W / 2, ST, 'x', .004)
     box(W / 2 - .14, W / 2 - .015, H - .025, H - .002, ZB + .02, ZF - .05, ST, b=.004)
     side_duct(1, 'near')
+    air_dam(1, 'near')
 
 
 # ---------------------------------------------------------------------------------------------------------------- front
@@ -321,7 +344,10 @@ def console():
         bare(x, y + .006, z - .038, .084, .010, .052, CWHT)
     x, y = vga
     plate(rect(x - .100, x + .100, y - .056, y + .056, .030), [rect(x - .064, x + .064, y - .030, y + .030, .014)], z - .02, z + .014, SCS, 'z', .006)
-    plate(rect(x - .068, x + .068, y - .034, y + .034, .014), [], z - .065, z - .012, CHIP, 'z', .002)
+    plate(rect(x - .0665, x + .0665, y - .0325, y + .0325, .0145), [], z - .065, z + .006, CHIP, 'z', .002)
+    for dy in (.014, 0, -.014):                                                                     # fifteen contacts in three rows
+        for k in range(5):
+            bare(x - .043 + k * .0205 + (.005 if dy == 0 else 0), y + dy, z + .0065, .0065, .0065, .003, SCS)
     lathe([(.040, 0), (.040, .006), (.030, .009), (.030, .002)], FANB, (.0, y, z - .001), 'z', pick(16, 32))                                    # the temperature sensor's hood
     bare(0, y - .022, z + .0065, .022, .006, .010, CWHT)
     for s in (-1, 1):
@@ -487,6 +513,7 @@ def motherboard_tray():
     densilink()
     cage_bay()
     risers()
+    rear_baffle()
 
 
 def cpus():
@@ -574,7 +601,7 @@ def switches():
         box(x - .15, x + .15, MY - .001, MY + .030, z - .15, z + .15, CHIP, b=.003)
         caps(x, z, .30, .30, MY, 5)
         box(x - .285, x + .285, MY + .029, MY + .056, z - .182, z + .182, FIN, r=.012, b=.004)
-        fins_x(x - .200, x + .200, MY + .055, MY + .300, z - .170, z + .170, pick(9, 14), pick(.018, .012))
+        combs('pcie', x, z)
         for sx in (-1, 1):
             for sz in (-1, 1):
                 screw(x + sx * .246, MY + .056, z + sz * .140, .020, .016)
@@ -602,10 +629,10 @@ def network_modules():
             # (the figure: folded fins, so the top reads as a plate with fine lines, cut back at two of its corners)
             top = [(x - .188, z - .285), (x + .080, z - .285), (x + .080, z - .185), (x + .188, z - .185), (x + .188, z + .285), (x - .080, z + .285), (x - .080, z + .185), (x - .188, z + .185)]
             plate([(a, b) for a, b in top], [], ny + .418, ny + .430, FIN, 'y', .003, n=1)
-            row(x - .150, x + .150, pick(6, 11), lambda fx: bare(fx, ny + .4303, z, .0045, .0012, .36, PSU))
+            if HD:                                                                                # the page draws them itself (dgxNicTops, fin-faces.js)
+                row(x - .142, x + .142, 11, lambda fx: bare(fx, ny + .4303, z, .0045, .0012, .36, PSU))
             fins_x(x - .184, x + .184, ny + .061, ny + .419, z - .280, z + .280, pick(9, 14), pick(.018, .014))
-            for s in (-1, 1):
-                fins_x(x - .186, x + .186, ny + .061, ny + .330, z + s * .37 - .083, z + s * .37 + .083, 7, .016)
+            combs('nic', x, z)
         for s in (-1, 1):
             for dz in (-.40, .40):                                                                # the module's four screws stand up between the end sinks' fins
                 lathe([(.030, ny + .055), (.030, ny + .335), (.026, ny + .35), (.012, ny + .35), (.012, ny + .335)], SCS, (mx + s * .5925, 0, z + dz), 'y', pick(10, 24))
@@ -684,11 +711,12 @@ def cage_bay():
         at('base', f'OSFP cage {i + 1}')
         z0, z1 = ZR + .04, -3.30
         w, h = OS['cageW'], OS['cageH']
+        box(x - .124, x + .124, cy + h / 2 - .001, cy + h / 2 + .031, ZR + .03, z0 + .115, MOLD, b=0)              # black over the mouth, where the vents above look down on it
         plate(rect(x - w / 2, x + w / 2, cy - h / 2, cy + h / 2, .003), [rect(x - OS['innerW'] / 2, x + OS['innerW'] / 2, cy - OS['innerH'] / 2, cy + OS['innerH'] / 2, .002)], z0, z1, CAGE, 'z', .002, n=1)
         box(x - .10, x + .10, base - .021, base + .002, z0 + .1, z1 - .01, CAGE, b=.001)
         box(x - .118, x + .118, cy - .068, cy + .068, z1 - .02, z1 + .03, CBLK, b=.004)
         # plain lids on the cage with a seam between, as the figure's
-        for a, b in ((z0 + .03, -4.33), (-4.315, -4.02), (-4.005, z1 - .02)):
+        for a, b in ((-4.310, -4.02), (-4.005, z1 - .02)):
             box(x - .108, x + .108, cy + h / 2 - .001, cy + h / 2 + .030, a, b, FIN, b=.004)
         bare(x, cy + h / 2 + .031, -4.16, .222, .006, .02, SCS)
     at('base', 'cage bay parts')
@@ -698,6 +726,15 @@ def cage_bay():
             box(s * b - .06, s * b + .06, MY - .001, MY + .07, -2.76, -2.68, CWHT, b=.003)
     box(-.12, .12, MY - .001, MY + .05, -3.14, -2.90, CBLK, b=.004)
     screw(0, MY + .05, -3.02, .040, .012)
+
+
+def rear_baffle():
+    """a black baffle 15 mm behind the tray's rear panel, open round the cages and the boards: what its hundreds of holes look into. The
+    figure shows them nearly black; what stands there is representative"""
+    at('base', 'rear baffle')
+    s, y = L['storageX'], [q + L['storageDY'] for q in L['cardY']]
+    port = lambda xs, yy: rect(min(xs) - .115, max(xs) + .115, yy - .058, yy + .058)
+    plate(rect(-2.10, 2.10, MY - .001, 1.301), [rect(-.562, .562, .862, 1.100), port(s[2:], y[0]), port(s[2:], y[1]), port(s[:2], y[0])], ZR + .150, ZR + .158, MOLD, 'z', 0)
 
 
 def risers():
@@ -745,7 +782,7 @@ def card(x0, x1, y0, cz, cd, n):
     for sx in L['storageX']:
         if x0 - .05 < sx < x1 + .05:
             qw, qh, y = QS['cageW'], QS['cageH'], y0 + L['storageDY']
-            plate(rect(sx - qw / 2, sx + qw / 2, y - qh / 2, y + qh / 2, .003), [rect(sx - QS['innerW'] / 2, sx + QS['innerW'] / 2, y - QS['innerH'] / 2, y + QS['innerH'] / 2, .002)], ZR + .04, -4.02, CAGE, 'z', .002, n=1)
+            plate(rect(sx - qw / 2, sx + qw / 2, y - qh / 2, y + qh / 2, .003), [rect(sx - QS['innerW'] / 2, sx + QS['innerW'] / 2, y - QS['innerH'] / 2, y + QS['innerH'] / 2, .002)], ZR + .165, -4.02, CAGE, 'z', .002, n=1)
             box(sx - .095, sx + .095, y - .046, y + .046, -4.12, -4.0195, CBLK, b=.002)
 
 
@@ -795,7 +832,7 @@ def gpu_tray():
     at('base', 'PCIe switch 3')
     box(hx - .15, hx + .15, GY - .001, GY + .030, hz - .15, hz + .15, CHIP, b=.003)
     box(hx - .17, hx + .17, GY + .029, GY + .052, hz - .17, hz + .17, FIN, b=.004)
-    fins_x(hx - .165, hx + .165, GY + .051, GY + .215, hz - .165, hz + .165, 10, .010)
+    combs('pcie', hx, hz)
     nvswitches()
     for i, (x, z) in enumerate(GPUS):
         gpu_module(i, x, z)
@@ -856,16 +893,16 @@ def packages():
 
 
 def gpu_sink(i, x, z):
-    """one GPU's heat sink, base to cover: copper base, a tower of level fins on heat pipes, a clear strip along both long sides of the
+    """one GPU's heat sink, base to cover: copper base, a close stack of level fins, a clear strip along both long sides of the
     top and the plain champagne cover between them on four corner screws"""
     at('cooling' if i == L['lifted'] else 'base', f'GPU {i + 1} heat sink')
     S = L['sink']
     w, d, top = S['w'], S['d'], S['top']
     y0 = GY - .03 + .12
     box(x - w / 2 + .01, x + w / 2 - .01, y0, y0 + S['base'], z - d / 2 + .04, z + d / 2 - .04, CUB, r=.02, b=.006)
-    fy0, fy1 = y0 + S['base'] + .03, top - .085
-    pipes = [(sx * px, pz, .030) for sx in (-1, 1) for px, pz in ((.30, -.52), (.30, -.18), (.30, .18), (.30, .52), *(((.11, -.36), (.11, .36)) if HD else ()))]                        # the inner four are out of sight: hd only
-    tower(x, z, w - .035, d - .06, fy0, fy1, pick(34, 58), pipes)
+    stack = [q for q in STACKS if q['kind'] == 'gpu'][i]
+    fy1 = stack['y1']
+    tower(stack)
     for sx in (-1, 1):                                                                             # its captive screws reach down to the module's board
         for sz in (-1, 1):
             lathe([(.013, y0 - .057), (.017, y0 - .045), (.017, y0 + .01)], SCS, (x + sx * .335, 0, z + sz * .660), 'y', pick(8, 18))
@@ -880,7 +917,7 @@ def gpu_sink(i, x, z):
     for s in (-1, 1):
         a, b = x + s * (cw - .010), x + s * (w / 2 - .003)
         # the strip: a clear channel folded down over the stack's side, a pale insert under it, a darker tab at each end
-        plate([(a, top - .014), (b, top - .014), (b, top - .36), (b - s * .010, top - .36), (b - s * .010, top - .026), (a, top - .026)], [], z - d / 2 + .012, z + d / 2 - .012, CLR, 'z', .0015, n=1)
+        plate([(a, top - .014), (b, top - .014), (b, top - .14), (b - s * .010, top - .14), (b - s * .010, top - .026), (a, top - .026)], [], z - d / 2 + .012, z + d / 2 - .012, CLR, 'z', .0015, n=1)
         box(*sorted((x + s * .238, x + s * .372)), fy1 - .004, top - .058, z - .722, z + .722, MOLD, b=0)
         for q in (-1, 1):
             box(*sorted((x + s * .285, x + s * .362)), top - .030, top - .010, *sorted((z + q * .003, z + q * .30)), INS, b=.002)
@@ -895,7 +932,7 @@ def nvswitches():
         caps(x, z, .42, .42, GY, 7)
         at('base', f'NVSwitch {i + 1} heat sink')
         box(x - .375, x + .375, GY + .031, GY + .090, z - .44, z + .44, CUB, r=.015, b=.005)
-        tower(x, z, .74, .86, GY + .12, 2.70, pick(24, 40), [(sx * .24, pz, .028) for sx in (-1, 1) for pz in (-.24, .24)] + [(0, 0, .028)], mat='Tray fin gray')
+        tower([q for q in STACKS if q['kind'] == 'switch'][i], 'Tray fin gray')
         for sx in (-1, 1):
             for sz in (-1, 1):
                 screw(x + sx * .335, GY + .089, z + sz * .40, .020, .016)
@@ -918,6 +955,8 @@ def guides():
     at('base', 'air guides')
     top, zs = SINK_TOP - .03, L['swZ']
     plate(round_poly([(-.84, zs + .145), (.84, zs + .145), (.84, -1.905), (-.84, -1.905)], .01, 2), [], 2.60, 2.93, MOLD, 'y', .008)     # behind the shroud's inner two boxes: the black block
+    for x in (-.84, 0, .84):                                                                         # its skirts down the gaps between the stacks, dark in the rear figure
+        box(x - .048, x + .048, GY + .16, 2.62, zs + .160, zs + .172, MOLD, b=0)
     for s in (-1, 1):
         box(s * .74, s * 1.02, 2.72, 2.885, zs + .30, -1.905, MOLD, b=.008)
         screw(s * .92, 2.885, -1.96, .034, .040)
@@ -946,12 +985,20 @@ def guides():
     box(2.085, 2.12, DECK + .02, y - .01, b - .16, b - .02, ST, b=.004)                                # its near leg
     # the pale panel high behind the rear sheet, and the steel beside it
     at('base', 'rear air panel')
-    box(-1.51, 1.59, 2.945, 3.386, ZR + .16, ZR + .18, INS, b=.004)
+    box(-1.51, 1.59, 2.945, 3.386, ZR + .16, ZR + .18, 'Tray air panel', b=.004)
     for a, b in ((-2.09, -1.53), (1.61, 2.09)):
         box(a, b, 2.96, 3.386, ZR + .28, ZR + .295, PSU, b=.003)
     box(-2.114, 2.10, 3.385, 3.40, ZR + .12, ZR + .60, ST, b=.003)
+    # a black dam between the shroud and the far wall, under the side duct: the air goes through the sinks, and the sheet looks into the dark there
+    # as in the figure (representative)
+    air_dam(-1, 'base')
     for x in (-1.528, 1.600):
         box(x - .010, x + .010, 2.945, 3.386, ZR + .15, ZR + .60, ST, b=.002)
+
+
+def air_dam(s, group):
+    plate(rect(s * 1.677, s * 2.0965, GY - .001, 2.93), [], -2.630, -2.612, MOLD, 'z', 0)
+    plate(rect(-2.620, ZR + .05, DECK + .02, 2.93), [], *sorted((s * 2.1125, s * 2.098)), 'Tray duct gray', 'x', 0)          # and a dark lining on the wall behind it
 
 
 def side_duct(s, group):
@@ -987,13 +1034,21 @@ def loop_handle(x, y, z, w=.46, out=.125):
 
 
 def thumb(x, y, z):
-    lathe([(.050, .006), (.050, -.012), (.046, -.018), (.034, -.018)], GRN, (x, y, z), 'z', pick(20, 40))
-    lathe([(.033, .004), (.033, -.026), (.028, -.032), (.010, -.032), (.010, -.025)], SCS, (x, y, z), 'z', pick(16, 32))
+    lathe([(.050, .006), (.050, -.012), (.046, -.018), (.034, -.018)], GRN, (x, y, z), 'z', pick(24, 40), True)
+    lathe([(.033, .004), (.033, -.026), (.028, -.032)], SCS, (x, y, z), 'z', pick(20, 32), True)
+    cross(x, y, z - .032, .013)
+
+
+def cross(x, y, z, r):
+    """a cross recess in a screw's head, facing the rear"""
+    bare(x, y, z, 2 * r, r * .5, .0012, GASK)
+    bare(x, y, z - .0002, r * .5, 2 * r, .0012, GASK)
 
 
 def captive(x, y, z):
-    lathe([(.052, .004), (.052, -.020), (.047, -.025)], SCB, (x, y, z), 'z', pick(16, 32))
-    lathe([(.021, .002), (.021, -.029), (.017, -.032), (.007, -.032), (.007, -.027)], SCS, (x, y, z), 'z', pick(12, 24))
+    lathe([(.052, .004), (.052, -.020), (.047, -.025)], SCB, (x, y, z), 'z', pick(24, 32), True)
+    lathe([(.031, .002), (.031, -.027), (.027, -.030)], SCS, (x, y, z), 'z', pick(20, 28), True)
+    cross(x, y, z - .030, .012)
 
 
 def back(x0, x1, y0, y1, d0=0., d1=.03, mat=ST, b=.004, r=.0):
@@ -1033,10 +1088,10 @@ def motherboard_rear(z):
     at('rear', 'motherboard tray rear')
     lo, hi = .497, 1.385
     # the panel: right (+x) card brackets, a captive-screw strip, the cage bay, the left brackets, a second strip; the I/O row under them
-    slots = {'right': (.875, 2.02), 'left': (-1.80, -.565)}
-    rows = {'top': (1.128, 1.276), 'mid': (.915, 1.055), 'low': (.722, .845)}
+    slots = {'right': (.875, 2.05), 'left': (-1.80, -.565)}
+    rows = {'top': (1.120, 1.284), 'mid': (.908, 1.072), 'low': (.712, .868)}
     cut = [rect(a + .012, b - .012, y0 + .004, y1 - .004, .004) for a, b in slots.values() for y0, y1 in rows.values()]
-    vents = [rect(.028, .485, 1.108, 1.292, .01), rect(-.485, -.028, 1.108, 1.292, .01)]
+    vents = [rect(.028, .500, 1.092, 1.304, .01), rect(-.500, -.028, 1.092, 1.304, .01)]
     ports = [rect(x - OS['cageW'] / 2 + .002, x + OS['cageW'] / 2 - .002, cy - .074, cy + .074, .004) for x in L['cageX']]
     ports = [rect(L['cageX'][0] - .122, L['cageX'][1] + .122, cy - .073, cy + .073, .004), rect(L['cageX'][2] - .1215, L['cageX'][3] + .122, cy - .073, cy + .073, .004)]
     jack = [rect(x - .078, x + .078, y - .064, y + .064, .004) for x, y in R['rj45']]
@@ -1045,11 +1100,11 @@ def motherboard_rear(z):
     plate(rect(-2.122, 2.122, lo, hi, .01), cut + ports + vents + jack + small + [rect(*p) for p in patches], z, z + .022, ST, 'z', .003)
     for a, b, c, d in patches:
         sheet('vent', a - .006, b + .006, c - .006, d + .006, z + .004, -1)
-    for x0, x1 in ((.022, .491), (-.491, -.022)):
-        sheet('hex', x0, x1, 1.102, 1.298, z + .004, -1)
+    for x0, x1 in ((.022, .506), (-.506, -.022)):
+        sheet('vent', x0, x1, 1.086, 1.310, z + .004, -1)
     # card brackets: a bright strip with upright slots round the ports; the empty ones carry small vents
     storage = L['storageX']
-    for a, b, c, d in ((.872, 2.112, .708, .714), (-2.112, -.560, .708, .714), (.644, .650, .905, 1.378), (-.5605, -.5545, .714, 1.378), (.866, .872, .714, 1.378), (-1.812, -1.806, .714, 1.378), (.030, .044 - .008, .530, .70), (-.036, -.030, .530, .70)):
+    for a, b, c, d in ((.872, 2.112, .702, .708), (-2.112, -.560, .702, .708), (.644, .650, .905, 1.378), (-.5605, -.5545, .708, 1.378), (.866, .872, .708, 1.378), (-1.812, -1.806, .708, 1.378), (.030, .044 - .008, .530, .70), (-.036, -.030, .530, .70)):
         back(a, b, c, d, .0026, .004, GASK, 0)                                                       # the seams between the tray's own panels
     occupied = {('right', 'top'): storage[2:], ('right', 'mid'): storage[2:], ('left', 'mid'): storage[:2]}
     for side, (a, b) in slots.items():
@@ -1057,8 +1112,9 @@ def motherboard_rear(z):
             at('rear', f'bracket {side} {name}')
             q = occupied.get((side, name), [])
             yq = {'top': L['cardY'][1], 'mid': L['cardY'][0]}.get(name, 0) + L['storageDY']
-            tab = b - .085                                                                       # the bent tab at the bracket's +x end
-            fields = [rect(a + .035, tab - .02, y0 + .012, y1 - .012)] if not q else [rect(a + .035, min(q) - .125, y0 + .020, y1 - .020), rect(max(q) + .125, tab - .02, y0 + .020, y1 - .020)]
+            tab = b - .078                                                                       # the bent tab at the bracket's +x end
+            # nearly the whole bracket is open, as in the port view: four rows of hexagons, or two of slots either side of the ports
+            fields = [rect(a + .014, tab - .016, y0 + .008, y1 - .008)] if not q else [rect(a + .014, min(q) - .112, y0 + .014, y1 - .014), rect(max(q) + .112, tab - .016, y0 + .014, y1 - .014)]
             fields = [f for f in fields if f[1][0] - f[0][0] > .05]
             plate(rect(a + .006, b - .006, y0, y1, .006), [rect(x - .0975, x + .0975, yq - .0485, yq + .0485, .004) for x in q] + fields, z - .004, z + .012, ST, 'z', .003, n=1)
             for f in fields:
@@ -1066,30 +1122,41 @@ def motherboard_rear(z):
                 sheet('slot' if q else 'vent', min(xs) - .004, max(xs) + .004, min(ys) - .004, max(ys) + .004, z + .001, -1, .008)
             back(tab - .008, b - .010, y0 + .022, y1 - .022, .026, .002, r=.01)
             back(tab + .012, b - .030, y0 + .042, y1 - .042, .0275, -.020, GASK, 0)
-            for x in q:                                                                          # a dark port, lipped
-                plate(rect(x - .1005, x + .1005, yq - .0525, yq + .0525, .004), [rect(x - .088, x + .088, yq - .040, yq + .040, .004)], z - .014, z + .043, CAGE, 'z', .003, n=1)
+            if q:
+                for x in q:                                                                      # the row of short slots under each port
+                    for k in range(4):
+                        bare(x - .0675 + k * .045, y0 + .0155, z - .0042, .026, .012, .0012, GASK)
+            for x in q:                                                                          # a black socket in a thin steel lip: dark walls, a dark back, the contacts' tongue
+                plate(rect(x - .0877, x + .0877, yq - .0397, yq + .0397), [rect(x - .0815, x + .0815, yq - .0345, yq + .0345)], z - .004, z + .235, GASK, 'z', 0)
+                bare(x, yq, z + .230, .170, .076, .008, GASK)
+                bare(x, yq - .006, z + .155, .140, .011, .145, 'Tray supply black')
+                bare(x, yq + .0004, z + .098, .118, .0016, .022, GOLD)
+                plate(rect(x - .1005, x + .1005, yq - .0525, yq + .0525, .004), [rect(x - .088, x + .088, yq - .040, yq + .040, .004)], z - .014, z + .016, CAGE, 'z', .003, n=1)
         at('rear', f'bracket {side} holes')
-        for y in (1.092, .880):
-            row(a + .06, b - .06, pick(14, 24), lambda x, y=y: hole(x, y, z, .0135, GASK, 'z', -.0015))
+        for y in (1.096, .890):                                                                    # a row of round holes between the cards
+            row(a + .035, b - .10, 20, lambda x, y=y: hole(x, y, z, .0155, GASK, 'z', -.0022))
+        if side == 'right':                                                                        # and three by each card's tab
+            for y0, y1 in rows.values():
+                row(y0 + .035, y1 - .035, 3, lambda y: hole(b + .028, y, z, .011, GASK, 'z', -.0022))
     at('rear', 'captive screw strips')
     for a, b in ((.655, .858), (-2.020, -1.815)):
         back(a, b, .708, 1.375, .016, .001, r=.012)
         for y in (1.265, 1.008):
             captive((a + b) / 2, y, z - .016)
         for y in (1.168, 1.10, .86, .79):
-            hole((a + b) / 2, y, z - .016, .013, GASK, 'z', -.0015)
+            hole((a + b) / 2, y, z - .016, .013, GASK, 'z', -.0022)
     for s in (-1, 1):
         lathe([(.024, .004), (.024, -.007), (.018, -.010)], SCS, (s * 2.075, 1.30, z), 'z', pick(12, 24))
     at('rear', 'cage bay face')
     for s in (-1, 1):
         for y in (.99, 1.27):
             screw(s * .588, y, z, .020, .008, SCB, 'z', -1)
-        row(1.03, 1.30, pick(5, 7), lambda y, s=s: hole(s * .535, y, z, .012, GASK, 'z', -.0015))
+        row(1.03, 1.30, pick(5, 7), lambda y, s=s: hole(s * .535, y, z, .012, GASK, 'z', -.0022))
     for x in L['cageX']:
         w, h = OS['cageW'], OS['cageH']
         plate(rect(x - w / 2 - .001, x + w / 2 + .001, cy - h / 2 - .005, cy + h / 2 + .005, .004), [rect(x - OS['innerW'] / 2, x + OS['innerW'] / 2, cy - OS['innerH'] / 2, cy + OS['innerH'] / 2, .003)], z - .022, z + .042, CAGE, 'z', .003, n=1)
-    row(-.47, .47, pick(16, 26), lambda x: hole(x, .872, z, .0125, GASK, 'z', -.0015))
-    row(.02, .58, pick(9, 15), lambda x: hole(x, .795 + (.03 if x < .24 else 0), z, .0125, GASK, 'z', -.0015) if x > .20 else None)
+    row(-.51, .51, 22, lambda x: hole(x, .872, z, .0145, GASK, 'z', -.0022))
+    row(-.545, .545, 24, lambda x: hole(x, .806, z, .0145, GASK, 'z', -.0022) if abs(x) > .215 else None)
     at('rear', 'small rear ports')
     for x, y in R['rj45']:
         plate(rect(x - .081, x + .081, y - .067, y + .067, .004), [round_poly([(x - .060, y - .048), (x + .060, y - .048), (x + .060, y + .030), (x + .028, y + .030), (x + .028, y + .050), (x - .028, y + .050), (x - .028, y + .030), (x - .060, y + .030)], .002, 1)], z - .006, z + .10, CAGE, 'z', .003, n=1)
@@ -1111,8 +1178,8 @@ def motherboard_rear(z):
     x, y, w, h = R['display']
     plate(rect(x - w / 2, x + w / 2, y - h / 2, y + h / 2, .008), [], z - .012, z + .001, 'Tray display dark', 'z', .004)
     for (x, y), mat in ((R['uid'], PSU), (R['power'], 'Tray link light'), (R['reset'], 'Tray port light red')):
-        lathe([(.022, .003), (.022, -.004), (.018, -.006)], SCS, (x, y, z), 'z', pick(12, 24))
-        lathe([(.017, .001), (.017, -.008), (.013, -.010)], mat, (x, y, z), 'z', pick(12, 24))
+        lathe([(.022, .003), (.022, -.004), (.018, -.006)], SCS, (x, y, z), 'z', pick(16, 24), True)
+        lathe([(.017, .001), (.017, -.008), (.013, -.010)], mat, (x, y, z), 'z', pick(16, 24), True)
     tx, ty = R['thumb']
     for s in (-1, 1):
         back(s * .042, s * .200, ty - .065, ty + .065, .006, .001, r=.02, b=.003)

@@ -12,6 +12,9 @@ export const DGX = {
   deck: 1.4,                                   // the GPU tray's pan: below it is the motherboard tray (tray-pcb.js decks)
   gpuX: [-1.26, -0.42, 0.42, 1.26], gpuZ: [0.505, -1.12], lifted: 3,   // 84 mm between columns, 163 mm between the two rows
   sxm: { w: 0.78, d: 1.4 }, sink: { w: 0.8, d: 1.52, base: 0.08, top: 3.2 },
+  // the level fins, 2.6 mm apart (NVIDIA's rear figure: four dark, close-finned blocks with a gray band down either side of each; `band` is
+  // that folded strip, from and to, off the block's middle). Their count is representative. Stacks: dgxStacks() below
+  fins: { gpu: 58, switch: 44, thick: 0.007, band: [0.25, 0.32] },
   swX: [-1.26, -0.42, 0.42, 1.26], swZ: -2.4,
   // Placement by signal flow (design rules 1-3). GPU tray front edge: a PCIe connector straight in front of each GPU
   // column, 54 V connectors in the two outer strips and the center, a sideband connector either side; the bus
@@ -52,8 +55,8 @@ export const DGX = {
 // cut by the sheet's edge. The Blender kit cuts them as real holes in the fine version; the page draws them (pierced-sheet.js).
 export const DGX_SHEETS = [
   { id: 'hex', kind: 'hex', material: 'Tray sheet hex, steel', p: 0.0545, open: 0.86, whole: true },
-  { id: 'vent', kind: 'hex', material: 'Tray sheet vent, steel', p: 0.042, open: 0.8, whole: true },
-  { id: 'slot', kind: 'slot', material: 'Tray sheet slot, steel', p: 0.045, q: 0.054, open: [0.62, 0.76], whole: true },
+  { id: 'vent', kind: 'hex', material: 'Tray sheet vent, steel', p: 0.036, open: 0.76, whole: true },
+  { id: 'slot', kind: 'slot', material: 'Tray sheet slot, steel', p: 0.0518, q: 0.0612, open: [0.64, 0.77], whole: true },
   { id: 'fan', kind: 'hex', material: 'Tray sheet hex, black', p: 0.0707, open: 0.85, whole: false },
 ];
 
@@ -65,6 +68,19 @@ DGX.densi = { r: 0.035, paths: [0, 1, 2, 3].map(i => {
   const side = outer ? [[1.52, 0.86, 0.22], [1.81, 0.93, -0.07], [1.985, y, -0.37], [2.055, y, -0.58]] : [[0.68, 0.80, 0.25], [1.05, 0.835, 0.0], [1.42, y, -0.06], [1.74, y, -0.13], [1.93, y, -0.27], [2.056, y, -0.52]];
   return [[x0, 0.70, 0.93], [x0, 0.735, 0.72], ...side, [2.066, y, -0.85], [2.066, y, -1.95], [2.06, y - 0.012, -2.155], [1.96, yu + 0.04, -2.29], [1.78, yu, -2.4], [outer ? 0.62 : 0.5, yu, -2.4], [outer ? 0.3 : 0.2, yu + 0.05, -2.52], [cx * 0.75, 0.93, -2.85], [cx, 0.965, -3.12], [cx, 0.965, -3.29]].map(([x, yy, z]) => [s * x, yy, z]);
 }) };
+/** The finned stacks the page also draws as one even face from afar (fin-faces.js): the box the fins fill, how many, how thick, which way they
+ * are stacked ('y' level fins, 'x' upright ones whose tops show), the group they move with. The Blender kit builds the same ones. */
+export function dgxStacks() {
+  const { gy, my, ny, gpuX, gpuZ, swX, swZ, sink, fins, modX, modZ, cxDX, pcieX, pcieZ, hgxPcie } = DGX, out = [];
+  gpuZ.forEach((z, r) => gpuX.forEach((x, c) => out.push({ kind: 'gpu', along: 'y', x, z, w: sink.w - 0.035, d: sink.d - 0.06, y0: gy + 0.2, y1: sink.top - 0.085, n: fins.gpu, t: fins.thick, lifted: r * 4 + c === DGX.lifted })));
+  for (const x of swX) out.push({ kind: 'switch', along: 'y', x, z: swZ, w: 0.74, d: 0.86, y0: gy + 0.12, y1: 2.7, n: fins.switch, t: fins.thick });
+  for (const mx of modX) for (const dx of cxDX) for (const s of [-1, 1]) out.push({ kind: 'nic', along: 'x', x: mx + dx, z: modZ + s * 0.37, w: 0.372, d: 0.166, y0: ny + 0.061, y1: ny + 0.33, n: 9, t: 0.012 });
+  for (const x of pcieX) out.push({ kind: 'pcie', along: 'x', x, z: pcieZ, w: 0.4, d: 0.34, y0: my + 0.055, y1: my + 0.3, n: 11, t: 0.012 });
+  out.push({ kind: 'pcie', along: 'x', x: hgxPcie[0], z: hgxPcie[1], w: 0.33, d: 0.33, y0: gy + 0.051, y1: gy + 0.215, n: 10, t: 0.01 });
+  return out;
+}
+/** The covers of the ConnectX-7 sinks' tall middle blocks: fine lines across a closed top (NVIDIA's motherboard-tray figure). */
+export const dgxNicTops = () => DGX.modX.flatMap(mx => DGX.cxDX.map(dx => ({ x: mx + dx, z: DGX.modZ, w: 0.31, d: 0.36, y: DGX.ny + 0.43, n: 12 })));
 /** A smooth curve through points (Catmull-Rom, evenly paced), n steps a span. */
 export function dgxSmooth(P, n = 8) {
   const lerp = (a, b, k) => a.map((v, j) => v + (b[j] - v) * k), Q = [P[0].map((v, j) => 2 * v - P[1][j]), ...P, P.at(-1).map((v, j) => 2 * v - P.at(-2)[j])], out = [];

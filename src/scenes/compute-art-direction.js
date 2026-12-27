@@ -5,7 +5,7 @@ import { attachFlowRibbons } from '../flow-ribbons.js';
 import { filmFor } from '../flow-film.js';
 import { reflectNearby } from './near-reflections.js';
 import { polishPackages } from './package-closed.js';
-import { finFace, finLines, shadeGaps, tendFinFaces } from './fin-faces.js';
+import { finLines, layFinFaces, shadeGaps, stackFaces, tendFinFaces } from './fin-faces.js';
 
 const PROFILES = {
   3: { target: [0, 1.05, 0], span: 2.2, bloom: .34, ao: .12 },
@@ -28,7 +28,7 @@ const TRAY = {
   bloom: .4, bloomMobile: .3, threshold: 2.2, exposure: 1.18,
   // smaller rooms round small or single parts, so that a face a few centimetres wide still runs from dark to light
   fins: { radius: 8, center: [0, 1.9, -.3], direct: .06 }, lids: { radius: 1.5, center: [0, .15, 2.6], direct: .3 }, shells: { radius: 2.4, center: [0, .3, -2.6], direct: .35 },
-  gapSide: .75, gap: .27,   // what shows between two fins, against their edges
+  gapSide: .38, gap: .27,   // what shows between two fins, against their edges
   tent: { intensity: .9, radius: 6.6, direct: .4, center: [0, .6, -.4] },
   dieGlow: .015, dieRoom: 2.6, packageLid: { radius: 1.9, center: [0, .15, -2.7], direct: .3 }, bare: 0x252a33, boardSheen: .3,
   rough: 0, families: { zinc_steel: [[.42, .424, .43], .4], alu_fins: [[.56, .565, .57], .38], alu_machined: [[.62, .625, .63], .34],
@@ -41,18 +41,15 @@ const LID = 'Brushed chip lid';   // the stepped nickel lids on Rubin's network 
 const PACKAGE_METAL = { ring: { bare: [.75, .725, .675], rubin: [.63, .57, .48] }, ringRough: .52, ringEnv: 1.05, ringRoom: { radius: 14, center: [0, .5, 0], direct: .12 },
   lid: { color: [.70, .665, .61], rough: .4, env: 1.15, room: { radius: 14, center: [0, .5, 0], direct: .5 } } };
 const facing = { half: new THREE.Vector3(), to: new THREE.Vector3() };
-// H100's heat sinks: the far view's sheets over the stacks' faces, in the fins' own metal
+// H100's heat sinks: the far view's sheets over the stacks' faces, in the fins' own metal as this level dressed it
 function finFaces(scene, tent, quality) {
-  const T = TRAY, [colour, rough] = T.families.alu_fins, list = [], made = new Map(), lift = scene.userData.cooling;
-  const metal = (share, solid) => { const key = `${share}|${solid}`; if (!made.has(key)) {
-    const m = finLines(new THREE.MeshStandardMaterial({ name: 'Heat sink fins, far', color: new THREE.Color(...colour), metalness: 1, roughness: rough, transparent: !solid, depthWrite: solid }), { share, gap: T.gap });
-    m.envMap = tent; m.envMapIntensity = T.tent.intensity * (quality.mobile ? T.env.mobile : 1); reflectNearby(m, T.tent); made.set(key, m); } return made.get(key); };
-  for (const f of scene.userData.finFaces) {
-    const finMaterials = { solid: metal(f.share, true), sheer: metal(f.share, false) }, mesh = new THREE.Mesh(finFace(f), finMaterials.sheer);
-    mesh.name = 'Heat sink face, far view'; Object.assign(mesh.userData, { finMaterials, runtimeOverlay: false, flowAuditIgnore: 'far view of the fins' }); mesh.receiveShadow = true; mesh.raycast = () => {};
-    if (f.lifted && lift?.authored) { mesh.scale.setScalar(lift.unit); lift.layer.add(mesh); } else scene.add(mesh);
-    list.push(mesh);
-  }
+  const T = TRAY, lift = scene.userData.cooling, own = new Map();
+  scene.traverse(o => { const m = o.isMesh && !Array.isArray(o.material) ? o.material : null; if (m && /^Tray (heat sink fins|fin gray)$/.test(m.name) && !own.has(m.name)) own.set(m.name, m); });
+  const metal = ({ kind, share, fins, always }, solid) => {
+    const like = own.get(fins), [colour, rough] = T.families.alu_fins, m = finLines(new THREE.MeshStandardMaterial({ name: 'Heat sink fins, far', color: like ? like.color.clone() : new THREE.Color(...colour), metalness: 1, roughness: like?.roughness ?? rough, transparent: !solid, depthWrite: solid }), { share, gap: T.gap, always });
+    m.envMap = tent; m.envMapIntensity = T.tent.intensity * (quality.mobile ? T.env.mobile : 1); reflectNearby(m, kind === 'gpu' || kind === 'switch' ? T.tent : T.fins); return m; };
+  const list = layFinFaces(stackFaces(scene.userData.finFaces.stacks, scene.userData.finFaces.tops), metal, g => g.lifted && lift?.authored ? lift.layer : scene);
+  for (const mesh of list) if (mesh.parent !== scene) mesh.scale.setScalar(lift.unit);
   const before = scene.onBeforeRender;
   scene.onBeforeRender = function (renderer, s, camera, ...rest) { before?.call(this, renderer, s, camera, ...rest); if (camera.isPerspectiveCamera && camera.position.y > 0) tendFinFaces(list, camera, renderer); };
 }

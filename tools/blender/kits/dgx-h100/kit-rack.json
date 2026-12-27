@@ -7,11 +7,11 @@
   {
    "file": "dgx-h100-rack.glb",
    "group": "all",
-   "bytes": 469608,
-   "triangles": 13692
+   "bytes": 582420,
+   "triangles": 17522
   }
  ],
- "triangles": 13692,
+ "triangles": 17522,
  "groups": {
   "base": {
    "node": "IFX_TRAY_BASE",
@@ -70,24 +70,24 @@
     "Tray chip black": 44,
     "Tray connector black": 24,
     "Tray connector white": 24,
-    "Tray contact gold": 192,
+    "Tray contact gold": 264,
     "Tray display dark": 28,
-    "Tray gasket black": 1536,
-    "Tray latch green": 1112,
-    "Tray link light": 468,
+    "Tray gasket black": 3230,
+    "Tray latch green": 1560,
+    "Tray link light": 528,
     "Tray mold black": 84,
-    "Tray port light red": 36,
-    "Tray screw black": 432,
-    "Tray screw steel": 1364,
-    "Tray sheet hex, steel": 12,
+    "Tray port light red": 96,
+    "Tray screw black": 1216,
+    "Tray screw steel": 1944,
+    "Tray sheet hex, steel": 4,
     "Tray sheet slot, steel": 24,
-    "Tray sheet vent, steel": 80,
+    "Tray sheet vent, steel": 88,
     "Tray steel": 3568,
-    "Tray supply black": 2280,
-    "Tray supply steel": 36,
+    "Tray supply black": 2352,
+    "Tray supply steel": 96,
     "Tray vga blue": 44
    },
-   "triangles": 12348
+   "triangles": 16178
   },
   "modules": {
    "node": "IFX_MODULE_LAYER",
@@ -555,8 +555,9 @@
   {
    "name": "GPU tray rear",
    "group": "rear",
-   "triangles": 796,
+   "triangles": 1148,
    "materials": [
+    "Tray gasket black",
     "Tray latch green",
     "Tray screw steel",
     "Tray sheet hex, steel",
@@ -581,7 +582,6 @@
    "triangles": 860,
    "materials": [
     "Tray gasket black",
-    "Tray sheet hex, steel",
     "Tray sheet vent, steel",
     "Tray steel"
    ],
@@ -601,46 +601,50 @@
   {
    "name": "bracket right top",
    "group": "rear",
-   "triangles": 316,
+   "triangles": 548,
    "materials": [
     "Tray cage steel",
+    "Tray contact gold",
     "Tray gasket black",
     "Tray sheet slot, steel",
-    "Tray steel"
+    "Tray steel",
+    "Tray supply black"
    ],
    "bounds_m": {
     "lo": [
      0.0881,
-     0.1128,
+     0.112,
      -0.44975
     ],
     "hi": [
-     0.2014,
-     0.1276,
-     -0.4427
+     0.2044,
+     0.1284,
+     -0.4235
     ]
    }
   },
   {
    "name": "bracket right mid",
    "group": "rear",
-   "triangles": 316,
+   "triangles": 548,
    "materials": [
     "Tray cage steel",
+    "Tray contact gold",
     "Tray gasket black",
     "Tray sheet slot, steel",
-    "Tray steel"
+    "Tray steel",
+    "Tray supply black"
    ],
    "bounds_m": {
     "lo": [
      0.0881,
-     0.0915,
+     0.0908,
      -0.44975
     ],
     "hi": [
-     0.2014,
-     0.1055,
-     -0.4427
+     0.2044,
+     0.1072,
+     -0.4235
     ]
    }
   },
@@ -656,12 +660,12 @@
    "bounds_m": {
     "lo": [
      0.0881,
-     0.0722,
+     0.0712,
      -0.44975
     ],
     "hi": [
-     0.2014,
-     0.0845,
+     0.2044,
+     0.0868,
      -0.4458
     ]
    }
@@ -669,20 +673,20 @@
   {
    "name": "bracket right holes",
    "group": "rear",
-   "triangles": 140,
+   "triangles": 490,
    "materials": [
     "Tray gasket black"
    ],
    "bounds_m": {
     "lo": [
-     0.09228,
-     0.08668,
-     -0.44715
+     0.08945,
+     0.0736,
+     -0.44722
     ],
     "hi": [
-     0.19735,
-     0.11052,
-     -0.44715
+     0.2089,
+     0.126,
+     -0.44722
     ]
    }
   },
@@ -698,12 +702,12 @@
    "bounds_m": {
     "lo": [
      -0.1794,
-     0.1128,
+     0.112,
      -0.44975
     ],
     "hi": [
      -0.0571,
-     0.1276,
+     0.1284,
      -0.4458
     ]
    }
@@ -711,23 +715,25 @@
   {
    "name": "bracket left mid",
    "group": "rear",
-   "triangles": 316,
+   "triangles": 548,
    "materials": [
     "Tray cage steel",
+    "Tray contact gold",
     "Tray gasket black",
     "Tray sheet slot, steel",
-    "Tray steel"
+    "Tray steel",
+    "Tray supply black"
    ],
    "bounds_m": {
     "lo": [
      -0.1794,
-     0.0915,
+     0.0908,
      -0.44975
     ],
     "hi": [
      -0.0571,
-     0.1055,
-     -0.4427
+     0.1072,
+     -0.4235
     ]
    }
   },
@@ -743,12 +749,12 @@
    "bounds_m": {
     "lo": [
      -0.1794,
-     0.0722,
+     0.0712,
      -0.44975
     ],
     "hi": [
      -0.0571,
-     0.0845,
+     0.0868,
      -0.4458
     ]
    }
@@ -756,27 +762,27 @@
   {
    "name": "bracket left holes",
    "group": "rear",
-   "triangles": 140,
+   "triangles": 400,
    "materials": [
     "Tray gasket black"
    ],
    "bounds_m": {
     "lo": [
-     -0.17522,
-     0.08668,
-     -0.44715
+     -0.17805,
+     0.08745,
+     -0.44722
     ],
     "hi": [
-     -0.06115,
-     0.11052,
-     -0.44715
+     -0.06495,
+     0.11115,
+     -0.44722
     ]
    }
   },
   {
    "name": "captive screw strips",
    "group": "rear",
-   "triangles": 632,
+   "triangles": 1392,
    "materials": [
     "Tray gasket black",
     "Tray screw black",
@@ -787,7 +793,7 @@
     "lo": [
      -0.2099,
      0.0708,
-     -0.4518
+     -0.45168
     ],
     "hi": [
      0.2099,
@@ -799,7 +805,7 @@
   {
    "name": "cage bay face",
    "group": "rear",
-   "triangles": 656,
+   "triangles": 1356,
    "materials": [
     "Tray cage steel",
     "Tray gasket black",
@@ -808,12 +814,12 @@
    "bounds_m": {
     "lo": [
      -0.0608,
-     0.07828,
+     0.07915,
      -0.4492
     ],
     "hi": [
      0.0608,
-     0.13117,
+     0.1312,
      -0.4428
     ]
    }
@@ -821,7 +827,7 @@
   {
    "name": "small rear ports",
    "group": "rear",
-   "triangles": 2260,
+   "triangles": 2972,
    "materials": [
     "Tray cage steel",
     "Tray chip black",

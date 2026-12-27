@@ -10,12 +10,12 @@ export const OUT = 'tools/blender/kits/dgx-h100/layout.json';
 const r = v => Array.isArray(v) ? v.map(r) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, r(x)])) : typeof v === 'number' ? +v.toFixed(5) + 0 : v;
 
 /** The record alone, from the two modules. */
-export function dgxLayout({ DGX, dgxSmooth, DGX_RACK, DGX_SHEETS }, { GPU_PACKAGE, PACKAGE_HEIGHTS, trayPackage }, { OSFP, QSFP }) {
+export function dgxLayout({ DGX, dgxSmooth, dgxStacks, DGX_RACK, DGX_SHEETS }, { GPU_PACKAGE, PACKAGE_HEIGHTS, trayPackage }, { OSFP, QSFP }) {
   return r({
     units: 'tray units of 10 cm; x right seen from the front, y up from the chassis floor, z toward the front', written_by: 'tools/dgx-h100-layout.mjs',
     ...DGX, psuX: [0, 1, 2, 3, 4, 5].map(DGX.psuX), densi: { ...DGX.densi, lines: DGX.densi.paths.map(p => dgxSmooth(p, 6)), linesHd: DGX.densi.paths.map(p => dgxSmooth(p, 14)) },
     osfp: OSFP, qsfp: QSFP,   // meters (osfp-size.js)
-    sheets: DGX_SHEETS, ears: DGX_RACK.ears, screws: DGX_RACK.screws, controls: DGX_RACK.controls,
+    stacks: dgxStacks(), sheets: DGX_SHEETS, ears: DGX_RACK.ears, screws: DGX_RACK.screws, controls: DGX_RACK.controls,
     package: { ...trayPackage('h100'), caps: GPU_PACKAGE.h100.capClusters, ringDrop: 0.1 * (PACKAGE_HEIGHTS.ringBelow - (GPU_PACKAGE.h100.stiffener.thick - PACKAGE_HEIGHTS.ring)) },
   });
 }

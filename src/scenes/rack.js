@@ -11,7 +11,7 @@ import { holdMetal } from './rack-metal.js';
 import { rackUnits } from './site-signs.js';
 import { RACK, LAYOUT as NVL_LAYOUT, trayY as nvlTrayY, rowH as nvlRowH, bracingTop, usedTop, U_FLOOR, UNITS, ROWS as NVL_ROWS, PULLED as NVL_PULLED, SWITCH_PULLED as NVL_SWITCH_PULLED } from './nvl72-layout.js';
 import { componentView } from '../app/housing-frame.js';
-import { DGX, DGX_RACK, dgxServerY, dgxUnitY, dgxMgmtY, dgxPduY, dgxRackZ } from './dgx-h100-layout.js';
+import { DGX, DGX_RACK, dgxNicTops, dgxStacks, dgxServerY, dgxUnitY, dgxMgmtY, dgxPduY, dgxRackZ } from './dgx-h100-layout.js';
 // The pulled compute tray's cold plates and fans come from the same layout tray.js and tray-rubin.js build the
 // tray level from, in tray units (10 cm) converted to the rack's meters below (TRAY_UNIT), so the rack's LOD
 // tray cannot silently drift from the authoritative one (tests/rack-tray-match.test.ts checks this stays wired).
@@ -570,7 +570,8 @@ function buildHGX({ quality, model, state }) {
   // mirrored the dark room and came out black, the fins' edges white.
   const steel = { tone: 0.72, metal: 0.42, rough: 0.5 };
   scene.userData.pulledTones = { 'Tray steel': steel, 'Tray sheet hex, steel': steel, 'Tray sheet vent, steel': steel, 'Tray sheet slot, steel': steel, 'Tray supply steel': { ...steel, tone: 1.1 }, 'Tray cage steel': steel,
-    'Tray module shell': steel, 'Tray champagne': { metal: ears.metal, rough: ears.rough }, 'Tray heat sink fins': { tone: 0.55, metal: 0.7 }, 'Tray clear gray': { tone: 0.8 } };
+    'Tray module shell': steel, 'Tray champagne': { metal: ears.metal, rough: ears.rough }, 'Tray heat sink fins': { tone: 0.52, metal: 0.5, rough: 0.55 }, 'Tray fin gray': { tone: 1, metal: 0.4, rough: 0.55 }, 'Tray fin band': { tone: 0.6, metal: 0.4, rough: 0.55 }, 'Tray clear gray': { tone: 0.8 }, 'Tray clear insert': { tone: 0.5 }, 'Tray gasket black': { metal: 0.8 } };
+  scene.userData.pulledFins = { stacks: dgxStacks(), tops: dgxNicTops(), gap: 0.24 };   // its finned stacks as even faces from out here (fin-faces.js), as on the server level
   const tx = x => x * 0.1, ty = y => yb + y * 0.1, tz = z => pz + z * kz;
   const pulled = new Builder();
   const fanItems = [], sinks = [];

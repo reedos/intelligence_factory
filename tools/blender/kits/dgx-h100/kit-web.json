@@ -7,11 +7,11 @@
   {
    "file": "dgx-h100-web.glb",
    "group": "all",
-   "bytes": 6024956,
-   "triangles": 189852
+   "bytes": 6190360,
+   "triangles": 192372
   }
  ],
- "triangles": 189852,
+ "triangles": 192372,
  "groups": {
   "base": {
    "node": "IFX_TRAY_BASE",
@@ -23,6 +23,7 @@
    ],
    "meshes": {
     "GPU module board": 1504,
+    "Tray air panel": 44,
     "Tray board edge": 408,
     "Tray busbar copper": 528,
     "Tray cable black": 1200,
@@ -31,31 +32,34 @@
     "Tray chip black": 3884,
     "Tray chip lid": 3088,
     "Tray clear gray": 1464,
-    "Tray clear insert": 1308,
+    "Tray clear insert": 1264,
     "Tray clear tab": 5264,
     "Tray connector black": 5816,
     "Tray connector gray": 1132,
     "Tray connector white": 544,
     "Tray contact gold": 384,
     "Tray densilink cable": 5040,
+    "Tray duct gray": 12,
     "Tray fan black": 11524,
+    "Tray fin band": 528,
     "Tray fin black": 512,
-    "Tray fin gray": 1152,
+    "Tray fin gray": 2112,
+    "Tray fin shade": 132,
     "Tray gasket black": 5300,
-    "Tray heat sink fins": 10000,
+    "Tray heat sink fins": 12272,
     "Tray inductor": 7008,
-    "Tray mold black": 1832,
+    "Tray mold black": 2020,
     "Tray passive tan": 10072,
     "Tray screw black": 1000,
     "Tray screw steel": 13796,
-    "Tray sink copper": 5716,
+    "Tray sink copper": 2068,
     "Tray solder mask": 728,
     "Tray solder pins": 2112,
     "Tray steel": 3632,
-    "Tray supply steel": 1376,
+    "Tray supply steel": 800,
     "Tray vertical board": 2716
    },
-   "triangles": 114092
+   "triangles": 113960
   },
   "packages": {
    "node": "IFX_PACKAGE_LAYER",
@@ -91,12 +95,14 @@
     "Tray clear gray": 88,
     "Tray clear insert": 176,
     "Tray clear tab": 752,
-    "Tray heat sink fins": 408,
+    "Tray fin band": 48,
+    "Tray fin shade": 12,
+    "Tray heat sink fins": 696,
     "Tray mold black": 124,
     "Tray screw steel": 592,
-    "Tray sink copper": 572
+    "Tray sink copper": 188
    },
-   "triangles": 2900
+   "triangles": 2864
   },
   "front": {
    "node": "IFX_FRONT_LAYER",
@@ -116,12 +122,12 @@
     "Tray gasket black": 316,
     "Tray port light red": 528,
     "Tray screw black": 200,
-    "Tray screw steel": 3648,
+    "Tray screw steel": 3828,
     "Tray sheet hex, black": 96,
     "Tray steel": 88,
     "Tray supply steel": 720
    },
-   "triangles": 30300
+   "triangles": 30480
   },
   "rear": {
    "node": "IFX_REAR_LAYER",
@@ -136,24 +142,24 @@
     "Tray chip black": 188,
     "Tray connector black": 24,
     "Tray connector white": 24,
-    "Tray contact gold": 192,
+    "Tray contact gold": 264,
     "Tray display dark": 188,
-    "Tray gasket black": 3744,
-    "Tray latch green": 1944,
-    "Tray link light": 504,
+    "Tray gasket black": 5804,
+    "Tray latch green": 2072,
+    "Tray link light": 528,
     "Tray mold black": 24,
-    "Tray port light red": 72,
-    "Tray screw black": 784,
-    "Tray screw steel": 2472,
-    "Tray sheet hex, steel": 12,
+    "Tray port light red": 96,
+    "Tray screw black": 976,
+    "Tray screw steel": 2384,
+    "Tray sheet hex, steel": 4,
     "Tray sheet slot, steel": 24,
-    "Tray sheet vent, steel": 80,
+    "Tray sheet vent, steel": 88,
     "Tray steel": 11376,
-    "Tray supply black": 3432,
-    "Tray supply steel": 72,
+    "Tray supply black": 3504,
+    "Tray supply steel": 96,
     "Tray vga blue": 188
    },
-   "triangles": 28928
+   "triangles": 31436
   },
   "modules": {
    "node": "IFX_MODULE_LAYER",
@@ -305,7 +311,7 @@
    "metallic": 0.0,
    "roughness": 0.36,
    "finish": "none",
-   "what": "the plain pale strips inside the clear end strips, and the pale panel behind the rear sheet"
+   "what": "the plain pale strips inside the clear end strips"
   },
   "Tray heat sink fins": {
    "base_color_linear": [
@@ -317,6 +323,50 @@
    "roughness": 0.32,
    "finish": "none",
    "what": "heat sink fins"
+  },
+  "Tray fin band": {
+   "base_color_linear": [
+    0.3,
+    0.305,
+    0.315
+   ],
+   "metallic": 0.9,
+   "roughness": 0.44,
+   "finish": "none",
+   "what": "the gray folded strips down both sides of each finned block, front and rear (rear figure)"
+  },
+  "Tray fin shade": {
+   "base_color_linear": [
+    0.01,
+    0.0102,
+    0.0108
+   ],
+   "metallic": 0.0,
+   "roughness": 0.8,
+   "finish": "none",
+   "what": "the dark between the fins: a core 3 to 5 mm in, so nothing shows through a stack. What is really inside (the pipes) no figure shows"
+  },
+  "Tray duct gray": {
+   "base_color_linear": [
+    0.085,
+    0.087,
+    0.092
+   ],
+   "metallic": 0.3,
+   "roughness": 0.5,
+   "finish": "none",
+   "what": "the dark lining on the side walls behind the NVSwitch air dam (representative)"
+  },
+  "Tray air panel": {
+   "base_color_linear": [
+    0.74,
+    0.742,
+    0.735
+   ],
+   "metallic": 0.0,
+   "roughness": 0.48,
+   "finish": "none",
+   "what": "the pale plain panel high behind the rear sheet, the brightest thing there in the figure"
   },
   "Tray fin gray": {
    "base_color_linear": [
@@ -349,7 +399,7 @@
    "metallic": 1.0,
    "roughness": 0.3,
    "finish": "Brushed",
-   "what": "heat sink bases and heat pipes"
+   "what": "heat sink bases"
   },
   "Tray screw steel": {
    "base_color_linear": [
@@ -1461,7 +1511,7 @@
   {
    "name": "console board",
    "group": "front",
-   "triangles": 2292,
+   "triangles": 2472,
    "materials": [
     "Tray cage steel",
     "Tray chip black",
@@ -2476,7 +2526,7 @@
   {
    "name": "PCIe switch 1",
    "group": "base",
-   "triangles": 1028,
+   "triangles": 1052,
    "materials": [
     "Tray chip black",
     "Tray heat sink fins",
@@ -2499,7 +2549,7 @@
   {
    "name": "PCIe switch 2",
    "group": "base",
-   "triangles": 1028,
+   "triangles": 1052,
    "materials": [
     "Tray chip black",
     "Tray heat sink fins",
@@ -2544,12 +2594,11 @@
   {
    "name": "ConnectX-7 1",
    "group": "base",
-   "triangles": 684,
+   "triangles": 660,
    "materials": [
     "Tray chip black",
     "Tray chip lid",
-    "Tray heat sink fins",
-    "Tray supply steel"
+    "Tray heat sink fins"
    ],
    "bounds_m": {
     "lo": [
@@ -2559,7 +2608,7 @@
     ],
     "hi": [
      -0.14265,
-     0.10584,
+     0.10575,
      0.1865
     ]
    }
@@ -2567,12 +2616,11 @@
   {
    "name": "ConnectX-7 2",
    "group": "base",
-   "triangles": 684,
+   "triangles": 660,
    "materials": [
     "Tray chip black",
     "Tray chip lid",
-    "Tray heat sink fins",
-    "Tray supply steel"
+    "Tray heat sink fins"
    ],
    "bounds_m": {
     "lo": [
@@ -2582,7 +2630,7 @@
     ],
     "hi": [
      -0.10315,
-     0.10584,
+     0.10575,
      0.1865
     ]
    }
@@ -2590,12 +2638,11 @@
   {
    "name": "ConnectX-7 3",
    "group": "base",
-   "triangles": 684,
+   "triangles": 660,
    "materials": [
     "Tray chip black",
     "Tray chip lid",
-    "Tray heat sink fins",
-    "Tray supply steel"
+    "Tray heat sink fins"
    ],
    "bounds_m": {
     "lo": [
@@ -2605,7 +2652,7 @@
     ],
     "hi": [
      -0.06365,
-     0.10584,
+     0.10575,
      0.1865
     ]
    }
@@ -2613,13 +2660,12 @@
   {
    "name": "ConnectX-7 4",
    "group": "base",
-   "triangles": 1084,
+   "triangles": 1060,
    "materials": [
     "Tray chip black",
     "Tray chip lid",
     "Tray heat sink fins",
-    "Tray screw steel",
-    "Tray supply steel"
+    "Tray screw steel"
    ],
    "bounds_m": {
     "lo": [
@@ -2629,7 +2675,7 @@
     ],
     "hi": [
      -0.02415,
-     0.10584,
+     0.10575,
      0.1865
     ]
    }
@@ -2659,12 +2705,11 @@
   {
    "name": "ConnectX-7 5",
    "group": "base",
-   "triangles": 684,
+   "triangles": 660,
    "materials": [
     "Tray chip black",
     "Tray chip lid",
-    "Tray heat sink fins",
-    "Tray supply steel"
+    "Tray heat sink fins"
    ],
    "bounds_m": {
     "lo": [
@@ -2674,7 +2719,7 @@
     ],
     "hi": [
      0.06215,
-     0.10584,
+     0.10575,
      0.1865
     ]
    }
@@ -2682,12 +2727,11 @@
   {
    "name": "ConnectX-7 6",
    "group": "base",
-   "triangles": 684,
+   "triangles": 660,
    "materials": [
     "Tray chip black",
     "Tray chip lid",
-    "Tray heat sink fins",
-    "Tray supply steel"
+    "Tray heat sink fins"
    ],
    "bounds_m": {
     "lo": [
@@ -2697,7 +2741,7 @@
     ],
     "hi": [
      0.10165,
-     0.10584,
+     0.10575,
      0.1865
     ]
    }
@@ -2705,12 +2749,11 @@
   {
    "name": "ConnectX-7 7",
    "group": "base",
-   "triangles": 684,
+   "triangles": 660,
    "materials": [
     "Tray chip black",
     "Tray chip lid",
-    "Tray heat sink fins",
-    "Tray supply steel"
+    "Tray heat sink fins"
    ],
    "bounds_m": {
     "lo": [
@@ -2720,7 +2763,7 @@
     ],
     "hi": [
      0.14115,
-     0.10584,
+     0.10575,
      0.1865
     ]
    }
@@ -2728,13 +2771,12 @@
   {
    "name": "ConnectX-7 8",
    "group": "base",
-   "triangles": 1084,
+   "triangles": 1060,
    "materials": [
     "Tray chip black",
     "Tray chip lid",
     "Tray heat sink fins",
-    "Tray screw steel",
-    "Tray supply steel"
+    "Tray screw steel"
    ],
    "bounds_m": {
     "lo": [
@@ -2744,7 +2786,7 @@
     ],
     "hi": [
      0.18065,
-     0.10584,
+     0.10575,
      0.1865
     ]
    }
@@ -2904,21 +2946,22 @@
   {
    "name": "OSFP cage 1",
    "group": "base",
-   "triangles": 488,
+   "triangles": 456,
    "materials": [
     "Tray cage steel",
     "Tray connector black",
     "Tray heat sink fins",
+    "Tray mold black",
     "Tray screw steel"
    ],
    "bounds_m": {
     "lo": [
-     -0.0498,
+     -0.0499,
      0.0885,
-     -0.443
+     -0.444
     ],
     "hi": [
-     -0.0252,
+     -0.0251,
      0.1088,
      -0.327
     ]
@@ -2927,21 +2970,22 @@
   {
    "name": "OSFP cage 2",
    "group": "base",
-   "triangles": 488,
+   "triangles": 456,
    "materials": [
     "Tray cage steel",
     "Tray connector black",
     "Tray heat sink fins",
+    "Tray mold black",
     "Tray screw steel"
    ],
    "bounds_m": {
     "lo": [
-     -0.0248,
+     -0.0249,
      0.0885,
-     -0.443
+     -0.444
     ],
     "hi": [
-     -0.0002,
+     -0.0001,
      0.1088,
      -0.327
     ]
@@ -2950,21 +2994,22 @@
   {
    "name": "OSFP cage 3",
    "group": "base",
-   "triangles": 488,
+   "triangles": 456,
    "materials": [
     "Tray cage steel",
     "Tray connector black",
     "Tray heat sink fins",
+    "Tray mold black",
     "Tray screw steel"
    ],
    "bounds_m": {
     "lo": [
-     0.0002,
+     0.0001,
      0.0885,
-     -0.443
+     -0.444
     ],
     "hi": [
-     0.0248,
+     0.0249,
      0.1088,
      -0.327
     ]
@@ -2973,21 +3018,22 @@
   {
    "name": "OSFP cage 4",
    "group": "base",
-   "triangles": 488,
+   "triangles": 456,
    "materials": [
     "Tray cage steel",
     "Tray connector black",
     "Tray heat sink fins",
+    "Tray mold black",
     "Tray screw steel"
    ],
    "bounds_m": {
     "lo": [
-     0.0252,
+     0.0251,
      0.0885,
-     -0.443
+     -0.444
     ],
     "hi": [
-     0.0498,
+     0.0499,
      0.1088,
      -0.327
     ]
@@ -3057,7 +3103,7 @@
     "lo": [
      -0.1415,
      0.0937,
-     -0.443
+     -0.4305
     ],
     "hi": [
      -0.0698,
@@ -3132,7 +3178,7 @@
     "lo": [
      0.1245,
      0.0937,
-     -0.443
+     -0.4305
     ],
     "hi": [
      0.1962,
@@ -3160,12 +3206,32 @@
     "lo": [
      0.1245,
      0.1157,
-     -0.443
+     -0.4305
     ],
     "hi": [
      0.1955,
      0.132,
      -0.258
+    ]
+   }
+  },
+  {
+   "name": "rear baffle",
+   "group": "base",
+   "triangles": 92,
+   "materials": [
+    "Tray mold black"
+   ],
+   "bounds_m": {
+    "lo": [
+     -0.21,
+     0.0544,
+     -0.432
+    ],
+    "hi": [
+     0.21,
+     0.1301,
+     -0.4312
     ]
    }
   },
@@ -3407,9 +3473,11 @@
   {
    "name": "NVSwitch 1 heat sink",
    "group": "base",
-   "triangles": 1116,
+   "triangles": 1176,
    "materials": [
+    "Tray fin band",
     "Tray fin gray",
+    "Tray fin shade",
     "Tray screw steel",
     "Tray sink copper"
    ],
@@ -3421,7 +3489,7 @@
     ],
     "hi": [
      -0.0885,
-     0.2722,
+     0.27,
      -0.196
     ]
    }
@@ -3450,9 +3518,11 @@
   {
    "name": "NVSwitch 2 heat sink",
    "group": "base",
-   "triangles": 1116,
+   "triangles": 1176,
    "materials": [
+    "Tray fin band",
     "Tray fin gray",
+    "Tray fin shade",
     "Tray screw steel",
     "Tray sink copper"
    ],
@@ -3464,7 +3534,7 @@
     ],
     "hi": [
      -0.0045,
-     0.2722,
+     0.27,
      -0.196
     ]
    }
@@ -3493,9 +3563,11 @@
   {
    "name": "NVSwitch 3 heat sink",
    "group": "base",
-   "triangles": 1116,
+   "triangles": 1176,
    "materials": [
+    "Tray fin band",
     "Tray fin gray",
+    "Tray fin shade",
     "Tray screw steel",
     "Tray sink copper"
    ],
@@ -3507,7 +3579,7 @@
     ],
     "hi": [
      0.0795,
-     0.2722,
+     0.27,
      -0.196
     ]
    }
@@ -3536,9 +3608,11 @@
   {
    "name": "NVSwitch 4 heat sink",
    "group": "base",
-   "triangles": 1116,
+   "triangles": 1176,
    "materials": [
+    "Tray fin band",
     "Tray fin gray",
+    "Tray fin shade",
     "Tray screw steel",
     "Tray sink copper"
    ],
@@ -3550,7 +3624,7 @@
     ],
     "hi": [
      0.1635,
-     0.2722,
+     0.27,
      -0.196
     ]
    }
@@ -3668,12 +3742,14 @@
   {
    "name": "GPU 1 heat sink",
    "group": "base",
-   "triangles": 2900,
+   "triangles": 2864,
    "materials": [
     "Tray champagne",
     "Tray clear gray",
     "Tray clear insert",
     "Tray clear tab",
+    "Tray fin band",
+    "Tray fin shade",
     "Tray heat sink fins",
     "Tray mold black",
     "Tray screw steel",
@@ -3719,12 +3795,14 @@
   {
    "name": "GPU 2 heat sink",
    "group": "base",
-   "triangles": 2900,
+   "triangles": 2864,
    "materials": [
     "Tray champagne",
     "Tray clear gray",
     "Tray clear insert",
     "Tray clear tab",
+    "Tray fin band",
+    "Tray fin shade",
     "Tray heat sink fins",
     "Tray mold black",
     "Tray screw steel",
@@ -3770,12 +3848,14 @@
   {
    "name": "GPU 3 heat sink",
    "group": "base",
-   "triangles": 2900,
+   "triangles": 2864,
    "materials": [
     "Tray champagne",
     "Tray clear gray",
     "Tray clear insert",
     "Tray clear tab",
+    "Tray fin band",
+    "Tray fin shade",
     "Tray heat sink fins",
     "Tray mold black",
     "Tray screw steel",
@@ -3821,12 +3901,14 @@
   {
    "name": "GPU 4 heat sink",
    "group": "cooling",
-   "triangles": 2900,
+   "triangles": 2864,
    "materials": [
     "Tray champagne",
     "Tray clear gray",
     "Tray clear insert",
     "Tray clear tab",
+    "Tray fin band",
+    "Tray fin shade",
     "Tray heat sink fins",
     "Tray mold black",
     "Tray screw steel",
@@ -3872,12 +3954,14 @@
   {
    "name": "GPU 5 heat sink",
    "group": "base",
-   "triangles": 2900,
+   "triangles": 2864,
    "materials": [
     "Tray champagne",
     "Tray clear gray",
     "Tray clear insert",
     "Tray clear tab",
+    "Tray fin band",
+    "Tray fin shade",
     "Tray heat sink fins",
     "Tray mold black",
     "Tray screw steel",
@@ -3923,12 +4007,14 @@
   {
    "name": "GPU 6 heat sink",
    "group": "base",
-   "triangles": 2900,
+   "triangles": 2864,
    "materials": [
     "Tray champagne",
     "Tray clear gray",
     "Tray clear insert",
     "Tray clear tab",
+    "Tray fin band",
+    "Tray fin shade",
     "Tray heat sink fins",
     "Tray mold black",
     "Tray screw steel",
@@ -3974,12 +4060,14 @@
   {
    "name": "GPU 7 heat sink",
    "group": "base",
-   "triangles": 2900,
+   "triangles": 2864,
    "materials": [
     "Tray champagne",
     "Tray clear gray",
     "Tray clear insert",
     "Tray clear tab",
+    "Tray fin band",
+    "Tray fin shade",
     "Tray heat sink fins",
     "Tray mold black",
     "Tray screw steel",
@@ -4025,12 +4113,14 @@
   {
    "name": "GPU 8 heat sink",
    "group": "base",
-   "triangles": 2900,
+   "triangles": 2864,
    "materials": [
     "Tray champagne",
     "Tray clear gray",
     "Tray clear insert",
     "Tray clear tab",
+    "Tray fin band",
+    "Tray fin shade",
     "Tray heat sink fins",
     "Tray mold black",
     "Tray screw steel",
@@ -4052,7 +4142,7 @@
   {
    "name": "air guides",
    "group": "base",
-   "triangles": 2656,
+   "triangles": 2692,
    "materials": [
     "Tray mold black",
     "Tray screw black",
@@ -4075,22 +4165,24 @@
   {
    "name": "rear air panel",
    "group": "base",
-   "triangles": 264,
+   "triangles": 288,
    "materials": [
-    "Tray clear insert",
+    "Tray air panel",
+    "Tray duct gray",
+    "Tray mold black",
     "Tray steel",
     "Tray supply steel"
    ],
    "bounds_m": {
     "lo": [
      -0.2114,
-     0.2945,
-     -0.435
+     0.142,
+     -0.442
     ],
     "hi": [
      0.21,
      0.34,
-     -0.387
+     -0.2612
     ]
    }
   },
@@ -4365,8 +4457,9 @@
   {
    "name": "GPU tray rear",
    "group": "rear",
-   "triangles": 2444,
+   "triangles": 2476,
    "materials": [
+    "Tray gasket black",
     "Tray latch green",
     "Tray screw steel",
     "Tray sheet hex, steel",
@@ -4391,7 +4484,6 @@
    "triangles": 3708,
    "materials": [
     "Tray gasket black",
-    "Tray sheet hex, steel",
     "Tray sheet vent, steel",
     "Tray steel"
    ],
@@ -4411,46 +4503,50 @@
   {
    "name": "bracket right top",
    "group": "rear",
-   "triangles": 1180,
+   "triangles": 1412,
    "materials": [
     "Tray cage steel",
+    "Tray contact gold",
     "Tray gasket black",
     "Tray sheet slot, steel",
-    "Tray steel"
+    "Tray steel",
+    "Tray supply black"
    ],
    "bounds_m": {
     "lo": [
      0.0881,
-     0.1128,
+     0.112,
      -0.44975
     ],
     "hi": [
-     0.2014,
-     0.1276,
-     -0.4427
+     0.2044,
+     0.1284,
+     -0.4235
     ]
    }
   },
   {
    "name": "bracket right mid",
    "group": "rear",
-   "triangles": 1180,
+   "triangles": 1412,
    "materials": [
     "Tray cage steel",
+    "Tray contact gold",
     "Tray gasket black",
     "Tray sheet slot, steel",
-    "Tray steel"
+    "Tray steel",
+    "Tray supply black"
    ],
    "bounds_m": {
     "lo": [
      0.0881,
-     0.0915,
+     0.0908,
      -0.44975
     ],
     "hi": [
-     0.2014,
-     0.1055,
-     -0.4427
+     0.2044,
+     0.1072,
+     -0.4235
     ]
    }
   },
@@ -4466,12 +4562,12 @@
    "bounds_m": {
     "lo": [
      0.0881,
-     0.0722,
+     0.0712,
      -0.44975
     ],
     "hi": [
-     0.2014,
-     0.0845,
+     0.2044,
+     0.0868,
      -0.4458
     ]
    }
@@ -4479,19 +4575,19 @@
   {
    "name": "bracket right holes",
    "group": "rear",
-   "triangles": 784,
+   "triangles": 1372,
    "materials": [
     "Tray gasket black"
    ],
    "bounds_m": {
     "lo": [
-     0.09215,
-     0.08665,
-     -0.44715
+     0.08945,
+     0.0736,
+     -0.44722
     ],
     "hi": [
-     0.19735,
-     0.11055,
+     0.2089,
+     0.126,
      -0.4466
     ]
    }
@@ -4508,12 +4604,12 @@
    "bounds_m": {
     "lo": [
      -0.1794,
-     0.1128,
+     0.112,
      -0.44975
     ],
     "hi": [
      -0.0571,
-     0.1276,
+     0.1284,
      -0.4458
     ]
    }
@@ -4521,23 +4617,25 @@
   {
    "name": "bracket left mid",
    "group": "rear",
-   "triangles": 1180,
+   "triangles": 1412,
    "materials": [
     "Tray cage steel",
+    "Tray contact gold",
     "Tray gasket black",
     "Tray sheet slot, steel",
-    "Tray steel"
+    "Tray steel",
+    "Tray supply black"
    ],
    "bounds_m": {
     "lo": [
      -0.1794,
-     0.0915,
+     0.0908,
      -0.44975
     ],
     "hi": [
      -0.0571,
-     0.1055,
-     -0.4427
+     0.1072,
+     -0.4235
     ]
    }
   },
@@ -4553,12 +4651,12 @@
    "bounds_m": {
     "lo": [
      -0.1794,
-     0.0722,
+     0.0712,
      -0.44975
     ],
     "hi": [
      -0.0571,
-     0.0845,
+     0.0868,
      -0.4458
     ]
    }
@@ -4566,19 +4664,19 @@
   {
    "name": "bracket left holes",
    "group": "rear",
-   "triangles": 784,
+   "triangles": 1120,
    "materials": [
     "Tray gasket black"
    ],
    "bounds_m": {
     "lo": [
-     -0.17535,
-     0.08665,
-     -0.44715
+     -0.17805,
+     0.08745,
+     -0.44722
     ],
     "hi": [
-     -0.06115,
-     0.11055,
+     -0.06495,
+     0.11115,
      -0.4466
     ]
    }
@@ -4586,7 +4684,7 @@
   {
    "name": "captive screw strips",
    "group": "rear",
-   "triangles": 1608,
+   "triangles": 1896,
    "materials": [
     "Tray gasket black",
     "Tray screw black",
@@ -4597,7 +4695,7 @@
     "lo": [
      -0.2099,
      0.0708,
-     -0.4518
+     -0.45168
     ],
     "hi": [
      0.2099,
@@ -4609,7 +4707,7 @@
   {
    "name": "cage bay face",
    "group": "rear",
-   "triangles": 2320,
+   "triangles": 2712,
    "materials": [
     "Tray cage steel",
     "Tray gasket black",
@@ -4618,7 +4716,7 @@
    "bounds_m": {
     "lo": [
      -0.0608,
-     0.07825,
+     0.07915,
      -0.4492
     ],
     "hi": [
@@ -4631,7 +4729,7 @@
   {
    "name": "small rear ports",
    "group": "rear",
-   "triangles": 5260,
+   "triangles": 5436,
    "materials": [
     "Tray cage steel",
     "Tray chip black",
