@@ -26,7 +26,7 @@ Groups (one node each in the web file, one file each in hd). What moves, and how
 Usage: blender -b --factory-startup --python-exit-code 1 -P tools/blender/dgx-h100-kit.py -- web|hd [out_dir]
 Writes dgx-h100-web.glb or dgx-h100-<group>-hd.glb and kit-<detail>.json. Ends with exit code 1 if a solid is open or inside out,
 two materials share a face or a part touches nothing. Prints DGX_H100_DONE."""
-import json, math, pathlib, sys
+import json, math, pathlib, re, sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import numpy as np
@@ -128,6 +128,30 @@ GROUPS = {
     'modules': {'node': 'IFX_MODULE_LAYER', 'word': 'modules', 'apart_move_m': [0, 0, 0]},
     'near': {'node': 'IFX_NEAR_SIDE', 'word': 'near side', 'apart_move_m': [0, 0, 0], 'hd_only': True},
 }
+# hd only: the pieces Unreal takes the server apart into (its level 4: sinks up, GPU tray up, motherboard tray out of the rear, ...), one
+# file each. What the rear face is made of goes with the tray it is bolted to, in a file of its own (-rear): the rack's closed servers
+# wear those four files. The web groups above are not changed.
+if HD:
+    GROUPS = {g: {'node': f'IFX_{g.upper()}', 'word': g, 'apart_move_m': m} for g, m in {
+        'base': [0, 0, 0], 'front': [0, 0, .20], 'gpu_tray': [0, .20, 0], 'sinks': [0, .32, 0], 'memory': [0, .10, -.56], 'motherboard': [0, 0, -.56],
+        'psus': [0, 0, -.16], 'base-rear': [0, 0, 0], 'gpu_tray-rear': [0, .20, 0], 'motherboard-rear': [0, 0, -.56], 'psus-rear': [0, 0, -.16],
+        'packages': [0, .20, 0], 'modules': [0, 0, -.56], 'near': [0, 0, 0]}.items()}
+    HOME = (('sinks', (r'GPU \d+ heat sink', r'NVSwitch \d+ heat sink', 'air shroud', 'air guides')),
+            ('gpu_tray', ('GPU tray', 'HGX', 'bus converter', 'PCIe switch 3', r'NVSwitch \d+$', 'GPU module', 'side duct', 'steel lid beam', 'front lid', 'rear air panel')),
+            ('memory', (r'CPU \d+ heat sink', 'DIMM bank')),
+            ('psus', ('power supply',)), ('front', ('fan ', r'U.2 drive \d+$')),
+            ('base', ('chassis', 'midplane', 'drive backplane', 'power distribution')))
+    _at = at
+
+    def at(group, part):
+        home = next((h for h, names in HOME if any(re.match(n, part) for n in names)), None)
+        if group == 'rear':
+            home = (home or 'motherboard') + '-rear'
+        elif group in ('base', 'cooling'):
+            home = home or 'motherboard'
+        else:
+            home = group
+        _at(home, part)
 K.setup(HD, GROUPS, LOOKS, EMISSIVE, ALPHA, GASK, SCS, plain=(lambda part: not part.startswith('power supply')) if RACK else None)
 
 
@@ -968,6 +992,7 @@ def guides():
         screw(x, top - .02, zc, .030, .016, SCS if abs(x) < 1 else SCB)
     for s in (-1, 1):
         lathe([(.022, GY - .001), (.022, top - .29)], SCS, (s * .84, 0, zc), 'y', pick(10, 20))
+    at('base', pick('air guides', 'front lid'))
     # in front of the front row: a black lid from the sinks to the beam, open over the middle converters' heat sinks
     z0, z1 = L['gpuZ'][0] + L['sink']['d'] / 2 + .012, ZT - .56
     plate([(-1.70, z0), (1.70, z0), (1.70, z0 + .06), (2.02, z0 + .36), (2.02, z1), (.36, z1), (.36, z1 - .27), (-.36, z1 - .27), (-.36, z1), (-2.02, z1), (-2.02, z0 + .36), (-1.70, z0 + .06)], [], top - .060, top - .030, MOLD, 'y', .008)
@@ -976,6 +1001,7 @@ def guides():
         screw(s * .90, top - .012, z0 + .08, .024, .012)
         box(*sorted((s * .350, s * .366)), top - .42, top - .04, z1 - .28, z1 + .02, MOLD, b=.003)
         lathe([(.020, GY - .001), (.020, top - .055)], SCS, (s * 1.66, 0, z1 - .08), 'y', pick(10, 20))
+    at('base', pick('air guides', 'steel lid beam'))
     # the steel beam over the connectors, folded, with its long swage
     a, b, y = ZT - .575, ZT - .10, 3.44
     plate(rect(-2.12, 2.12, a, b, .02), [], y - .016, y, ST, 'y', .005)
@@ -1219,4 +1245,4 @@ if RACK:
     print('DGX_H100 rack', sum(p['triangles'] for p in K.PARTS.values()), 'triangles'); print('DGX_H100_DONE'); raise SystemExit(1 if K.FAIL else 0)
 for part in (chassis, front, fan_bodies, midplane, supplies, motherboard_tray, gpu_tray, packages, rear, modules) + ((near_side,) if HD else ()):
     part()
-K.finish('dgx-h100', 'DGX_H100', 'h100', OUT, {'basis': 'Layout after NVIDIA\'s public DGX H100 user guide figures; hidden parts representative.'}, (('seated', set(GROUPS)), ('lifted', {'cooling'})), gap=.0045)     # a heat sink stands an interface layer, 0.4 mm, over its package
+K.finish('dgx-h100', 'DGX_H100', 'h100', OUT, {'basis': 'Layout after NVIDIA\'s public DGX H100 user guide figures; hidden parts representative.'}, (('seated', set(GROUPS)),) + (() if HD else (('lifted', {'cooling'}),)), gap=.0045)     # a heat sink stands an interface layer, 0.4 mm, over its package
