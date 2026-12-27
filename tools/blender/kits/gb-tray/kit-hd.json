@@ -8,8 +8,14 @@
     {
      "file": "gb-tray-gb200-base-hd.glb",
      "group": "base",
-     "bytes": 4182980,
-     "triangles": 145604
+     "bytes": 1348740,
+     "triangles": 44188
+    },
+    {
+     "file": "gb-tray-gb200-cables-hd.glb",
+     "group": "cables",
+     "bytes": 940672,
+     "triangles": 39676
     },
     {
      "file": "gb-tray-gb200-cold-hd.glb",
@@ -18,42 +24,61 @@
      "triangles": 78056
     },
     {
+     "file": "gb-tray-gb200-fans-hd.glb",
+     "group": "fans",
+     "bytes": 199492,
+     "triangles": 5520
+    },
+    {
      "file": "gb-tray-gb200-front-hd.glb",
      "group": "front",
      "bytes": 2048524,
      "triangles": 69644
+    },
+    {
+     "file": "gb-tray-gb200-io-hd.glb",
+     "group": "io",
+     "bytes": 1504356,
+     "triangles": 48660
+    },
+    {
+     "file": "gb-tray-gb200-power-hd.glb",
+     "group": "power",
+     "bytes": 216204,
+     "triangles": 7560
     }
    ],
    "triangles": 293304,
    "groups": {
     "base": {
-     "triangles": 145604,
+     "triangles": 44188,
      "meshes": {
-      "Tray board mask black": 60,
-      "Tray cable black": 37112,
       "Tray card green": 120,
       "Tray card print": 96,
       "Tray card trace": 776,
-      "Tray chip black": 912,
+      "Tray chip black": 144,
       "Tray collar yellow": 1728,
-      "Tray connector polymer": 9456,
-      "Tray connector white": 4512,
-      "Tray coupler silver": 14032,
-      "Tray cover black": 1332,
-      "Tray cover black deep": 792,
-      "Tray fitting black": 3432,
+      "Tray connector polymer": 120,
+      "Tray connector white": 1776,
+      "Tray coupler silver": 10720,
+      "Tray cover black deep": 12,
       "Tray frame white": 1452,
-      "Tray gasket black": 5756,
-      "Tray heat sink aluminum": 1640,
+      "Tray gasket black": 1368,
       "Tray hose gray": 9744,
-      "Tray inductor": 2664,
-      "Tray passive tan": 1584,
-      "Tray power orange": 3600,
-      "Tray screw black": 6432,
-      "Tray screw steel": 14424,
-      "Tray sheet steel": 16336,
-      "Tray solder mask": 1956,
-      "Tray wall steel": 5656
+      "Tray passive tan": 240,
+      "Tray screw black": 1440,
+      "Tray screw steel": 4584,
+      "Tray sheet steel": 4980,
+      "Tray wall steel": 4888
+     }
+    },
+    "cables": {
+     "triangles": 39676,
+     "meshes": {
+      "Tray cable black": 32248,
+      "Tray connector polymer": 3300,
+      "Tray fitting black": 528,
+      "Tray power orange": 3600
      }
     },
     "cold": {
@@ -73,6 +98,16 @@
       "Tray screw black": 9080,
       "Tray screw steel": 1440,
       "Tray sheet steel": 240
+     }
+    },
+    "fans": {
+     "triangles": 5520,
+     "meshes": {
+      "Tray connector polymer": 1920,
+      "Tray coupler silver": 1776,
+      "Tray cover black deep": 96,
+      "Tray fitting black": 960,
+      "Tray wall steel": 768
      }
     },
     "front": {
@@ -97,6 +132,39 @@
       "Tray port light amber": 12,
       "Tray screw steel": 2160,
       "Tray sheet steel": 120
+     }
+    },
+    "io": {
+     "triangles": 48660,
+     "meshes": {
+      "Tray cable black": 4864,
+      "Tray chip black": 648,
+      "Tray connector polymer": 3672,
+      "Tray connector white": 2736,
+      "Tray coupler silver": 1536,
+      "Tray cover black deep": 24,
+      "Tray fitting black": 1944,
+      "Tray gasket black": 4388,
+      "Tray heat sink aluminum": 1112,
+      "Tray inductor": 2664,
+      "Tray passive tan": 1344,
+      "Tray screw black": 1440,
+      "Tray screw steel": 8976,
+      "Tray sheet steel": 11356,
+      "Tray solder mask": 1956
+     }
+    },
+    "power": {
+     "triangles": 7560,
+     "meshes": {
+      "Tray board mask black": 60,
+      "Tray chip black": 120,
+      "Tray connector polymer": 444,
+      "Tray cover black": 1332,
+      "Tray cover black deep": 660,
+      "Tray heat sink aluminum": 528,
+      "Tray screw black": 3552,
+      "Tray screw steel": 864
      }
     }
    },
@@ -277,7 +345,7 @@
     },
     {
      "name": "power cables",
-     "group": "base",
+     "group": "cables",
      "triangles": 7680,
      "materials": [
       "Tray cable black",
@@ -299,7 +367,7 @@
     },
     {
      "name": "power cable clips",
-     "group": "base",
+     "group": "cables",
      "triangles": 2820,
      "materials": [
       "Tray connector polymer"
@@ -319,7 +387,7 @@
     },
     {
      "name": "power distribution board",
-     "group": "base",
+     "group": "power",
      "triangles": 924,
      "materials": [
       "Tray board mask black",
@@ -340,7 +408,7 @@
     },
     {
      "name": "bus converter 1",
-     "group": "base",
+     "group": "power",
      "triangles": 2652,
      "materials": [
       "Tray chip black",
@@ -364,7 +432,7 @@
     },
     {
      "name": "bus converter 2",
-     "group": "base",
+     "group": "power",
      "triangles": 2652,
      "materials": [
       "Tray chip black",
@@ -388,7 +456,7 @@
     },
     {
      "name": "power input block",
-     "group": "base",
+     "group": "power",
      "triangles": 1332,
      "materials": [
       "Tray connector polymer",
@@ -560,7 +628,7 @@
     },
     {
      "name": "fan tops",
-     "group": "base",
+     "group": "fans",
      "triangles": 2976,
      "materials": [
       "Tray connector polymer",
@@ -582,7 +650,7 @@
     },
     {
      "name": "fan bracket",
-     "group": "base",
+     "group": "fans",
      "triangles": 2544,
      "materials": [
       "Tray coupler silver",
@@ -657,7 +725,7 @@
     },
     {
      "name": "I/O module left",
-     "group": "base",
+     "group": "io",
      "triangles": 2460,
      "materials": [
       "Tray coupler silver",
@@ -681,7 +749,7 @@
     },
     {
      "name": "cage board left",
-     "group": "base",
+     "group": "io",
      "triangles": 1736,
      "materials": [
       "Tray chip black",
@@ -704,7 +772,7 @@
     },
     {
      "name": "module board left",
-     "group": "base",
+     "group": "io",
      "triangles": 5252,
      "materials": [
       "Tray cable black",
@@ -732,7 +800,7 @@
     },
     {
      "name": "BlueField-3 card left",
-     "group": "base",
+     "group": "io",
      "triangles": 4732,
      "materials": [
       "Tray chip black",
@@ -760,7 +828,7 @@
     },
     {
      "name": "I/O module cables left",
-     "group": "base",
+     "group": "io",
      "triangles": 1152,
      "materials": [
       "Tray cable black"
@@ -780,7 +848,7 @@
     },
     {
      "name": "I/O module right",
-     "group": "base",
+     "group": "io",
      "triangles": 2400,
      "materials": [
       "Tray coupler silver",
@@ -804,7 +872,7 @@
     },
     {
      "name": "cage board right",
-     "group": "base",
+     "group": "io",
      "triangles": 1736,
      "materials": [
       "Tray chip black",
@@ -827,7 +895,7 @@
     },
     {
      "name": "module board right",
-     "group": "base",
+     "group": "io",
      "triangles": 5252,
      "materials": [
       "Tray cable black",
@@ -855,7 +923,7 @@
     },
     {
      "name": "BlueField-3 card right",
-     "group": "base",
+     "group": "io",
      "triangles": 4732,
      "materials": [
       "Tray chip black",
@@ -883,7 +951,7 @@
     },
     {
      "name": "I/O module cables right",
-     "group": "base",
+     "group": "io",
      "triangles": 1152,
      "materials": [
       "Tray cable black"
@@ -903,7 +971,7 @@
     },
     {
      "name": "drive cage",
-     "group": "base",
+     "group": "io",
      "triangles": 2860,
      "materials": [
       "Tray gasket black",
@@ -925,7 +993,7 @@
     },
     {
      "name": "drive cable connectors",
-     "group": "base",
+     "group": "io",
      "triangles": 3696,
      "materials": [
       "Tray connector polymer",
@@ -947,7 +1015,7 @@
     },
     {
      "name": "console board",
-     "group": "base",
+     "group": "io",
      "triangles": 636,
      "materials": [
       "Tray screw steel",
@@ -968,7 +1036,7 @@
     },
     {
      "name": "front cover",
-     "group": "base",
+     "group": "io",
      "triangles": 10864,
      "materials": [
       "Tray gasket black",
@@ -989,7 +1057,7 @@
     },
     {
      "name": "network cables",
-     "group": "base",
+     "group": "cables",
      "triangles": 19720,
      "materials": [
       "Tray cable black"
@@ -1009,7 +1077,7 @@
     },
     {
      "name": "PCIe cables",
-     "group": "base",
+     "group": "cables",
      "triangles": 9456,
      "materials": [
       "Tray cable black",
@@ -1727,8 +1795,14 @@
     {
      "file": "gb-tray-gb300-base-hd.glb",
      "group": "base",
-     "bytes": 3694744,
-     "triangles": 130940
+     "bytes": 1348740,
+     "triangles": 44188
+    },
+    {
+     "file": "gb-tray-gb300-cables-hd.glb",
+     "group": "cables",
+     "bytes": 943468,
+     "triangles": 40308
     },
     {
      "file": "gb-tray-gb300-cold-hd.glb",
@@ -1737,42 +1811,61 @@
      "triangles": 78056
     },
     {
+     "file": "gb-tray-gb300-fans-hd.glb",
+     "group": "fans",
+     "bytes": 199492,
+     "triangles": 5520
+    },
+    {
      "file": "gb-tray-gb300-front-hd.glb",
      "group": "front",
      "bytes": 2290320,
      "triangles": 78536
+    },
+    {
+     "file": "gb-tray-gb300-io-hd.glb",
+     "group": "io",
+     "bytes": 1013288,
+     "triangles": 33364
+    },
+    {
+     "file": "gb-tray-gb300-power-hd.glb",
+     "group": "power",
+     "bytes": 216204,
+     "triangles": 7560
     }
    ],
    "triangles": 287532,
    "groups": {
     "base": {
-     "triangles": 130940,
+     "triangles": 44188,
      "meshes": {
-      "Tray board mask black": 60,
-      "Tray cable black": 35448,
       "Tray card green": 120,
       "Tray card print": 96,
       "Tray card trace": 776,
-      "Tray chip black": 540,
+      "Tray chip black": 144,
       "Tray collar yellow": 1728,
-      "Tray connector polymer": 7560,
-      "Tray connector white": 3996,
-      "Tray coupler silver": 13648,
-      "Tray cover black": 1332,
-      "Tray cover black deep": 792,
-      "Tray fitting black": 1380,
+      "Tray connector polymer": 120,
+      "Tray connector white": 1776,
+      "Tray coupler silver": 10720,
+      "Tray cover black deep": 12,
       "Tray frame white": 1452,
-      "Tray gasket black": 5756,
-      "Tray heat sink aluminum": 1084,
+      "Tray gasket black": 1368,
       "Tray hose gray": 9744,
-      "Tray inductor": 1332,
-      "Tray passive tan": 624,
-      "Tray power orange": 3600,
-      "Tray screw black": 6432,
-      "Tray screw steel": 11004,
-      "Tray sheet steel": 16156,
-      "Tray solder mask": 624,
-      "Tray wall steel": 5656
+      "Tray passive tan": 240,
+      "Tray screw black": 1440,
+      "Tray screw steel": 4584,
+      "Tray sheet steel": 4980,
+      "Tray wall steel": 4888
+     }
+    },
+    "cables": {
+     "triangles": 40308,
+     "meshes": {
+      "Tray cable black": 33144,
+      "Tray connector polymer": 3300,
+      "Tray fitting black": 264,
+      "Tray power orange": 3600
      }
     },
     "cold": {
@@ -1792,6 +1885,16 @@
       "Tray screw black": 9080,
       "Tray screw steel": 1440,
       "Tray sheet steel": 240
+     }
+    },
+    "fans": {
+     "triangles": 5520,
+     "meshes": {
+      "Tray connector polymer": 1920,
+      "Tray coupler silver": 1776,
+      "Tray cover black deep": 96,
+      "Tray fitting black": 960,
+      "Tray wall steel": 768
      }
     },
     "front": {
@@ -1816,6 +1919,39 @@
       "Tray port light amber": 12,
       "Tray screw steel": 2160,
       "Tray sheet steel": 120
+     }
+    },
+    "io": {
+     "triangles": 33364,
+     "meshes": {
+      "Tray cable black": 2304,
+      "Tray chip black": 276,
+      "Tray connector polymer": 1776,
+      "Tray connector white": 2220,
+      "Tray coupler silver": 1152,
+      "Tray cover black deep": 24,
+      "Tray fitting black": 156,
+      "Tray gasket black": 4388,
+      "Tray heat sink aluminum": 556,
+      "Tray inductor": 1332,
+      "Tray passive tan": 384,
+      "Tray screw black": 1440,
+      "Tray screw steel": 5556,
+      "Tray sheet steel": 11176,
+      "Tray solder mask": 624
+     }
+    },
+    "power": {
+     "triangles": 7560,
+     "meshes": {
+      "Tray board mask black": 60,
+      "Tray chip black": 120,
+      "Tray connector polymer": 444,
+      "Tray cover black": 1332,
+      "Tray cover black deep": 660,
+      "Tray heat sink aluminum": 528,
+      "Tray screw black": 3552,
+      "Tray screw steel": 864
      }
     }
    },
@@ -1996,7 +2132,7 @@
     },
     {
      "name": "power cables",
-     "group": "base",
+     "group": "cables",
      "triangles": 7680,
      "materials": [
       "Tray cable black",
@@ -2018,7 +2154,7 @@
     },
     {
      "name": "power cable clips",
-     "group": "base",
+     "group": "cables",
      "triangles": 2820,
      "materials": [
       "Tray connector polymer"
@@ -2038,7 +2174,7 @@
     },
     {
      "name": "power distribution board",
-     "group": "base",
+     "group": "power",
      "triangles": 924,
      "materials": [
       "Tray board mask black",
@@ -2059,7 +2195,7 @@
     },
     {
      "name": "bus converter 1",
-     "group": "base",
+     "group": "power",
      "triangles": 2652,
      "materials": [
       "Tray chip black",
@@ -2083,7 +2219,7 @@
     },
     {
      "name": "bus converter 2",
-     "group": "base",
+     "group": "power",
      "triangles": 2652,
      "materials": [
       "Tray chip black",
@@ -2107,7 +2243,7 @@
     },
     {
      "name": "power input block",
-     "group": "base",
+     "group": "power",
      "triangles": 1332,
      "materials": [
       "Tray connector polymer",
@@ -2279,7 +2415,7 @@
     },
     {
      "name": "fan tops",
-     "group": "base",
+     "group": "fans",
      "triangles": 2976,
      "materials": [
       "Tray connector polymer",
@@ -2301,7 +2437,7 @@
     },
     {
      "name": "fan bracket",
-     "group": "base",
+     "group": "fans",
      "triangles": 2544,
      "materials": [
       "Tray coupler silver",
@@ -2376,7 +2512,7 @@
     },
     {
      "name": "I/O module left",
-     "group": "base",
+     "group": "io",
      "triangles": 2400,
      "materials": [
       "Tray coupler silver",
@@ -2400,7 +2536,7 @@
     },
     {
      "name": "cage board left",
-     "group": "base",
+     "group": "io",
      "triangles": 1736,
      "materials": [
       "Tray chip black",
@@ -2423,7 +2559,7 @@
     },
     {
      "name": "I/O module cables left",
-     "group": "base",
+     "group": "io",
      "triangles": 1152,
      "materials": [
       "Tray cable black"
@@ -2443,7 +2579,7 @@
     },
     {
      "name": "I/O module right",
-     "group": "base",
+     "group": "io",
      "triangles": 2400,
      "materials": [
       "Tray coupler silver",
@@ -2467,7 +2603,7 @@
     },
     {
      "name": "cage board right",
-     "group": "base",
+     "group": "io",
      "triangles": 1736,
      "materials": [
       "Tray chip black",
@@ -2490,7 +2626,7 @@
     },
     {
      "name": "BlueField-3 card right",
-     "group": "base",
+     "group": "io",
      "triangles": 4732,
      "materials": [
       "Tray chip black",
@@ -2518,7 +2654,7 @@
     },
     {
      "name": "I/O module cables right",
-     "group": "base",
+     "group": "io",
      "triangles": 1152,
      "materials": [
       "Tray cable black"
@@ -2538,7 +2674,7 @@
     },
     {
      "name": "drive cage",
-     "group": "base",
+     "group": "io",
      "triangles": 2860,
      "materials": [
       "Tray gasket black",
@@ -2560,7 +2696,7 @@
     },
     {
      "name": "drive cable connectors",
-     "group": "base",
+     "group": "io",
      "triangles": 3696,
      "materials": [
       "Tray connector polymer",
@@ -2582,7 +2718,7 @@
     },
     {
      "name": "console board",
-     "group": "base",
+     "group": "io",
      "triangles": 636,
      "materials": [
       "Tray screw steel",
@@ -2603,7 +2739,7 @@
     },
     {
      "name": "front cover",
-     "group": "base",
+     "group": "io",
      "triangles": 10864,
      "materials": [
       "Tray gasket black",
@@ -2624,7 +2760,7 @@
     },
     {
      "name": "network cables",
-     "group": "base",
+     "group": "cables",
      "triangles": 19720,
      "materials": [
       "Tray cable black"
@@ -2644,7 +2780,7 @@
     },
     {
      "name": "PCIe cables",
-     "group": "base",
+     "group": "cables",
      "triangles": 10088,
      "materials": [
       "Tray cable black",

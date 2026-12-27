@@ -35,6 +35,19 @@ RESTS = {'fan tops', 'fan bracket', 'network cables', 'PCIe cables'}
 DRAW = [n for n in PIECES if not ONLY or n in ONLY]
 LAYER = {'base': 'IFX_TRAY_BASE', 'cold': 'IFX_COOLING_LAYER', 'front': 'IFX_FRONT_LAYER'}
 WORD = {'base': 'hardware', 'cold': 'cooling', 'front': 'front'}
+# hd only: the compute trays' base comes apart further in Unreal (its level 4), one file a piece; the web files are not changed. What stands
+# in the I/O bays goes forward with the front, in a file of its own: a closed tray in the rack wears `front` alone.
+APART = (('io', ('I/O module', 'cage board', 'module board', 'BlueField', 'drive cage', 'drive cable', 'console board', 'front cover')),
+         ('cables', ('power cables', 'power cable clips', 'network cables', 'PCIe cables')), ('power', ('power distribution', 'bus converter', 'power input')), ('fans', ('fan tops', 'fan bracket')))
+if HD:
+    LAYER.update({g: f'IFX_{g.upper()}' for g, _ in APART}); WORD.update({g: g for g, _ in APART})
+    _at = hw.at
+
+    def at(group, part):
+        name, g = group.split(':')
+        home = next((h for h, words in APART if part.startswith(words)), g) if name in ('gb200', 'gb300') and g == 'base' else g
+        _at(f'{name}:{home}', part)
+    hw.at = at
 
 
 def material(name):
@@ -112,7 +125,7 @@ for name in DRAW:
         FAIL.append(f'floating when {word} ({n} solids): {q[0]} / {q[1]} / {q[2]} {where(q[3])}')
     if f'{name}:cold' in {q[0] for q in SOLIDS}:                                                       # the lifting layer has a clear way up: only its hoses' nozzles start inside their couplings
         nozzle = lambda a, b: .13 if a[1].split()[1] == 'hose' and b[1].split()[0] in ('manifold', 'cross') else 0.
-        for a, b, lo, hi in hw.lift_overlaps({f'{name}:cold'}, {f'{name}:base', f'{name}:front'}, N['NVL_PLATE_LIFT'], seated=nozzle):
+        for a, b, lo, hi in hw.lift_overlaps({f'{name}:cold'}, {f'{name}:{g}' for g in LAYER if g != 'cold'}, N['NVL_PLATE_LIFT'], seated=nozzle):
             FAIL.append(f'in the way from {lo:.2f} to {hi:.2f} up: {a[1]} / {a[2]} {where(a[3])} and {b[1]} / {b[2]} {where(b[3])}')
 DOC = write()
 for f in FAIL:
