@@ -83,7 +83,10 @@ export function applyMetalLibrary(scene, { rough: added = SITE_ROUGH, families, 
       if (!m || seen.has(m) || !m.isMeshStandardMaterial) continue;
       seen.add(m);
       if (m.userData.ownFinish) continue;          // a level that sets its own finish for a part (link-shell.js)
-      if (m.transparent || m.opacity < 1 || m.emissiveMap || (m.emissiveIntensity > 0 && m.emissive?.getHex() > 0)) continue;
+      if (m.transparent || m.opacity < 1 || m.emissiveMap) continue;
+      // what glows is a lamp or a picture, not a metal; but a level whose metal is lit in one layer only says so (`litByLayer`), so it
+      // is the same metal whichever layer the level opens in (12/27/2026: level 7's lanes stayed gold when it opened in Data)
+      if (!m.userData.litByLayer && m.emissiveIntensity > 0 && m.emissive?.getHex() > 0) continue;
       const family = metalFamily(m);
       if (!family) continue;
       const [colour, rough] = table[family];

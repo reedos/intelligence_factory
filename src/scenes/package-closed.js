@@ -1,5 +1,5 @@
 // The GPU package as it ships (12/26/2026, close-up findings L5.1, L5.5, L5.6): one black mirror. The dies and the memory
-// end in one plane, ground and polished, dark mold fills what is between them, and a single clean reflection runs across the lot
+// end in one plane, ground and polished, dark mold fills what is between them, and a single soft reflection runs across the lot
 // (ServeTheHome's photo of Blackwell and H100 in hand, GTC 2024). Bare silicon mirrors about a third of the light at every angle,
 // so it is as bright as what it mirrors: black in a dark room, white where a lamp stands in it. Here it mirrors a room of its own
 // (app/stage.js 'mirror': near dark, with a few leaning soft lights round it), followed from the point itself to a sphere round
@@ -22,7 +22,7 @@ export const INTERPOSER_CLOSED = { color: [.02, .021, .023], roughness: .6, meta
 const BETWEEN = .94;   // the ground mold mirrors a little less than the silicon beside it
 export const MOLD_BETWEEN = { color: SILICON_CLOSED.color.map(v => v * BETWEEN), roughness: SILICON_CLOSED.roughness + .02, metalness: 1, ground: true };
 export const MIRROR_LIGHT = { at: .73, lean: 1.9 };   // one of the room's lights: its angle round from the front, and how it leans (app/stage.js 'mirror')
-const SWING = .13;
+const SWING = .13, DIE_TURN = .09;   // DIE_TURN: how far apart (radians) the light may stand on two dies
 
 /** One set of uniforms for every surface of one package. */
 // `turn`: how far the room is turned (follow). `haze`: an even light over the whole room, for the layers that draw on the silicon.
@@ -49,6 +49,23 @@ export function followView(state, camera, y, [x0, z0, x1, z1], swing = SWING) {
   state.turn.value = MIRROR_LIGHT.at + swing * Math.sin(2 * round) - way.y * MIRROR_LIGHT.lean - round;
 }
 
+// Dies are set down one by one: each sits a hair differently and takes the light a little apart from its neighbors (12/27/2026). Every solid
+// of a ground part gets one number from -1 to 1, by where its middle is, so a die and the stack beside it keep theirs; the mold between has none.
+/** Writes `mirrorDie` into a mesh's geometry. @param {THREE.Mesh} mesh */
+export function markDies(mesh) {
+  const g = mesh.geometry, pos = g.attributes.position; if (!pos || g.attributes.mirrorDie) return;
+  const up = [], id = new Int32Array(pos.count), same = new Map(), n = g.index ? g.index.count : pos.count, at = k => g.index ? g.index.getX(k) : k;
+  const top = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  g.computeBoundingSphere(); const fine = 1e4 / (g.boundingSphere.radius || 1);
+  for (let i = 0; i < pos.count; i++) { const k = `${Math.round(pos.getX(i) * fine)},${Math.round(pos.getY(i) * fine)},${Math.round(pos.getZ(i) * fine)}`; let q = same.get(k); if (q === undefined) { same.set(k, q = up.length); up.push(q); } id[i] = q; }
+  for (let t = 0; t + 2 < n; t += 3) for (const k of [1, 2]) up[top(id[at(t + k)])] = top(id[at(t)]);
+  const box = new Map(), val = new Map(), out = new Float32Array(pos.count), v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) { const r = top(id[i]); v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld); (box.get(r) || box.set(r, new THREE.Box3()).get(r)).expandByPoint(v); }
+  for (const [r, b] of box) { b.getCenter(v); const h = Math.sin(Math.round(v.x * 50) * 12.9898 + Math.round(v.z * 50) * 78.233) * 43758.5453; val.set(r, (h - Math.floor(h)) * 2 - 1); }
+  for (let i = 0; i < pos.count; i++) out[i] = val.get(top(id[i]));
+  g.setAttribute('mirrorDie', new THREE.BufferAttribute(out, 1));
+}
+
 /** Gives a material its closed look beside its own. `state`: mirrorState(), shared; `look`: one of the above. */
 export function mirrorSkin(material, state, look) {
   if (material.userData.mirrorSkin) return;
@@ -59,11 +76,11 @@ export function mirrorSkin(material, state, look) {
   material.onBeforeCompile = (shader, renderer) => {
     own?.call(material, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMirrorAt;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vMirrorAt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float mirrorDie; varying vec3 vMirrorAt; varying float vMirrorDie;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vMirrorAt = (modelMatrix * vec4(transformed, 1.0)).xyz; vMirrorDie = mirrorDie;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vMirrorAt; uniform sampler2D uMirrorMap; uniform float uShut, uMirrorGain, uShutGlow, uMirrorTurn, uMirrorHaze, uMirrorBetween; uniform vec4 uMirrorRoom; uniform vec2 uMirrorField; uniform vec3 uShutColor; uniform vec2 uShutFinish;`)
+varying vec3 vMirrorAt; varying float vMirrorDie; uniform sampler2D uMirrorMap; uniform float uShut, uMirrorGain, uShutGlow, uMirrorTurn, uMirrorHaze, uMirrorBetween; uniform vec4 uMirrorRoom; uniform vec2 uMirrorField; uniform vec3 uShutColor; uniform vec2 uShutFinish;`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
   vec3 shutColor = uShutColor; vec2 shutFinish = uShutFinish;
   float mirrorFlat = ${look.ground ? '1.0' : '0.0'};
@@ -84,9 +101,9 @@ varying vec3 vMirrorAt; uniform sampler2D uMirrorMap; uniform float uShut, uMirr
     vec3 mirrorRay = transformDirectionByInverseViewMatrix(reflect(-geometryViewDir, geometryNormal), viewMatrix);
     vec3 mirrorFrom = vMirrorAt - uMirrorRoom.xyz; float mirrorB = dot(mirrorFrom, mirrorRay);
     mirrorRay = normalize(mirrorFrom + mirrorRay * (sqrt(max(0.0, mirrorB * mirrorB - dot(mirrorFrom, mirrorFrom) + uMirrorRoom.w * uMirrorRoom.w)) - mirrorB));
-    float mirrorCos = cos(uMirrorTurn), mirrorSin = sin(uMirrorTurn);
+    float mirrorTurn = uMirrorTurn + ${DIE_TURN} * vMirrorDie, mirrorCos = cos(mirrorTurn), mirrorSin = sin(mirrorTurn);
     mirrorRay.xz = vec2(mirrorRay.x * mirrorCos + mirrorRay.z * mirrorSin, mirrorRay.z * mirrorCos - mirrorRay.x * mirrorSin);
-    radiance = mix(radiance, textureCubeUV(uMirrorMap, mirrorRay, material.roughness).rgb * uMirrorGain + uMirrorHaze, uShut);
+    radiance = mix(radiance, textureCubeUV(uMirrorMap, mirrorRay, material.roughness).rgb * uMirrorGain * (1.0 + 0.12 * vMirrorDie) + uMirrorHaze, uShut);
     iblIrradiance *= 1.0 - 0.8 * uShut;
   }
   #endif`)
@@ -108,7 +125,7 @@ export function polishPackages(root, map, { radius, glow }) {
   root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) {
     if (/^Package mold/.test(m.name)) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 8 });   // it ends a hair under the silicon: the silicon wins
     const [, look, kind] = TRAY_LOOKS.find(([name]) => name.test(m.name)) || []; if (!look) continue;
-    const k = kinds[kind] ||= { box: new THREE.Box3(), made: [] }; k.box.union(box.setFromObject(o)); k.made.push([m, look]); } });
+    const k = kinds[kind] ||= { box: new THREE.Box3(), made: [] }; k.box.union(box.setFromObject(o)); k.made.push([m, look]); if (look !== MOLD_BETWEEN) markDies(o); } });
   for (const { box: all, made } of Object.values(kinds)) {
     const state = mirrorState({ shut: 1, glow, room: { radius, center: all.getCenter(new THREE.Vector3()).toArray() } }); state.map.value = map;
     for (const [m, look] of made) mirrorSkin(m, state, look);

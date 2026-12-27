@@ -8,6 +8,8 @@ import { mirroredInLens } from './compute-art-direction.js';
 import { powerGlowLayer } from '../power-glow.js';
 import { reflectNearby } from './near-reflections.js';
 import { coolingLift } from './cooling-lift.js';
+import { applyMetalLibrary } from './metal-library.js';
+import { markDies } from './package-closed.js';
 import { finFace, finLines, shadeGaps } from './fin-faces.js';
 
 let blinkers: any, Flow: any;       // kit.js draws its textures when it is loaded, so it wants a canvas first
@@ -114,5 +116,22 @@ describe('close-up review 12/25/2026', () => {
     expect(kitParts.filter((p: any) => /^(ConnectX-9 \d|BlueField-4)$/.test(p.name) && p.materials.includes('Tray chip lid'))).toHaveLength(9);
     expect(kitParts.filter((p: any) => /^(Rubin GPU|Vera CPU) \d$/.test(p.name) && p.materials.includes('Tray stiffener'))).toHaveLength(6);
     expect(json('rubin').materials.some((m: any) => m.name === 'Tray chip lid')).toBe(true); expect(json('gb200').materials.some((m: any) => m.name === 'Brushed chip lid')).toBe(false);
+  });
+  // 12/27/2026: level 7's copper lanes stayed gold when the level opened in Data, where they glow a little
+  it('a metal lit in one layer only is given the finish of its kind whichever layer its level opens in; a lamp is not', () => {
+    const lanes = (lit: boolean) => { const m = new THREE.MeshStandardMaterial({ name: 'Electrical copper', color: 0xc49359, metalness: .82, roughness: .3 }); if (lit) { m.emissive.set(0xd98a4a); m.emissiveIntensity = .175; } return m; };
+    const finish = (m: THREE.MeshStandardMaterial) => { const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m)); applyMetalLibrary(s); return [m.color.getHexString(), m.roughness, m.metalness]; };
+    const plain = finish(lanes(false)), marked = lanes(true); marked.userData.litByLayer = true;
+    expect(plain[0]).not.toBe(lanes(false).color.getHexString()); expect(finish(marked)).toEqual(plain); expect(marked.emissiveIntensity).toBe(.175);
+    expect(finish(lanes(true))[0]).toBe(lanes(false).color.getHexString());
+  });
+  it('each die turns the mirrored room a little its own way, and the room has no hard bars', () => {
+    const boxes = [-1, 0, 1].map(x => new THREE.BoxGeometry(.5, .1, .5).translate(x, 0, 0)), at = (n: string, k: number) => boxes.flatMap(b => [...b.getAttribute(n).array].slice(0, 1e6)).length / k;
+    const g = new THREE.BufferGeometry(); for (const [n, k] of [['position', 3], ['normal', 3]] as const) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(boxes.flatMap(b => [...b.getAttribute(n).array])), k));
+    g.setIndex(boxes.flatMap((b, i) => [...b.index!.array].map(v => v + i * 24))); expect(at('position', 3)).toBe(72);
+    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial()); markDies(mesh);
+    const own = g.getAttribute('mirrorDie'), per = [0, 1, 2].map(i => new Set(Array.from({ length: 24 }, (_, k) => own.getX(i * 24 + k))));
+    for (const s of per) expect(s.size).toBe(1);                                   // one die, one turn
+    expect(new Set(per.map(s => [...s][0])).size).toBe(3); for (const s of per) expect(Math.abs([...s][0])).toBeLessThanOrEqual(1);
   });
 });

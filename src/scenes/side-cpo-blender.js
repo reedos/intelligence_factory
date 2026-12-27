@@ -141,6 +141,7 @@ export function build(args) {
   });
   if (!asicMaterial) throw new Error('CPO asset is missing its authored switch ASIC');
   if (!copperMaterial) throw new Error('CPO asset is missing its authored electrical copper');
+  copperMaterial.userData.litByLayer = true;       // the Data layer lifts it a little (syncPlate); it is copper in every layer (metal-library.js)
   asicMaterial.emissive.set(0xff6a1a); softLamp(asicMaterial, .2);
   if (!asicMaterial.map) { asicMaterial.map = asicFace(); asicMaterial.needsUpdate = true; }
   asset.traverse(node => {
