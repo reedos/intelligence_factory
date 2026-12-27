@@ -6,7 +6,7 @@
 // Layout numbers live in side-geometry.js (CPO_DIE, CPO_RING, CPO_MZM, CPO_EIC); floorplans are representative
 // (evidence.js 'cpo-circuit-partition', 'cpo-bailly-layout'). Each design has its own parts in data.js.
 import { THREE, canvasTex } from './side-kit.js';
-import { CPO_VARIANTS, CPO_MZM, CPO_EIC, CPO_DIE, cpoBlocks, ASIC_DIE, BAILLY, BAILLY_CAPS, BAILLY_BUILDUP, baillyLayout, baillyAsicTap, engineTraceLandings, engineEntryRadius, engineBusWidth, engineBusPoint } from './side-geometry.js';
+import { CPO_VARIANTS, CPO_MZM, CPO_EIC, CPO_DIE, cpoBlocks, ASIC_DIE, BAILLY, BAILLY_CAPS, BAILLY_BUILDUP, BAILLY_LID, baillyLayout, baillyAsicTap, engineTraceLandings, engineEntryRadius, engineBusWidth, engineBusPoint } from './side-geometry.js';
 
 export { CPO_VARIANTS };
 export const CPO_VARIANT_COLOR = { ring: '#62e6ff', mzm: '#ffcf7a' };
@@ -215,7 +215,7 @@ export function mzmSubstrateTex(small = false) {
   const tiles = baillyLayout(), D = CPO_DIE.mzm, landings = engineTraceLandings('mzm'), entryR = engineEntryRadius('mzm');
   const lanes = tiles.flatMap(t => { const { scale } = engineBusWidth('mzm', tiles, t, baillyAsicTap); return landings.map(([px, py]) => engineBusPoint('mzm', t, t.r, px, py, scale, entryR, baillyAsicTap)); });
   const t = canvasTex(N, N, (g) => {
-    const MASK = '#12342d', POUR = '#18453a', GAP = '#0c231f', LANE = '#4a7a5e', TIN = '#c9b676', SILK = 'rgba(222,232,226,0.82)';
+    const MASK = '#0e2823', POUR = '#13372f', GAP = '#0a1d1a', LANE = '#4a7a5e', TIN = '#c9b676', SILK = 'rgba(222,232,226,0.82)';
     const rect = (color, x0, z0, x1, z1) => { const [a, b] = P(x1, z1), [c, d] = P(x0, z0); g.fillStyle = color; g.fillRect(Math.min(a, c), Math.min(b, d), Math.abs(c - a), Math.abs(d - b)); };
     const frame = (color, width, x0, z0, x1, z1) => { const [a, b] = P(x1, z1), [c, d] = P(x0, z0); g.strokeStyle = color; g.lineWidth = width * k; g.strokeRect(Math.min(a, c), Math.min(b, d), Math.abs(c - a), Math.abs(d - b)); };
     const poly = (color, width, pts) => { g.strokeStyle = color; g.lineWidth = width * k; g.beginPath(); pts.forEach(([x, z], i) => { const [a, b] = P(x, z); if (i) g.lineTo(a, b); else g.moveTo(a, b); }); g.stroke(); };
@@ -273,6 +273,18 @@ export function mzmSubstrateTex(small = false) {
       const off = Math.sign(t.t) * (D.W / 2 + .13), back = D.L / 2 + .04;
       label(`OE${i + 1}`, t.x - t.out[0] * back + t.tan[0] * off, t.z - t.out[1] * back + t.tan[1] * off, .1);
     });
+    // each corner, where a lobe of the lid stands (12/27/2026: the corners were plain mask once the lid was off): the
+    // adhesive's outline, the lid's ground lands in rows, and the mounting hole in its plated ring
+    const { half: LH, bay, hole: HO, bore } = BAILLY_LID, c0 = bay.half + .14, c1 = LH - .2;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      poly('#0a1413', .06, [[c0, c0], [c1, c0], [c1, c1], [c0, c1], [c0, c0]].map(([x, z]) => [sx * x, sz * z]));
+      for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) {
+        const x = c0 + .16 + i * (c1 - c0 - .32) / 11, z = c0 + .16 + j * (c1 - c0 - .32) / 11;
+        if (Math.hypot(x - HO, z - HO) < bore[0] + .05) continue;
+        dot(GAP, sx * x, sz * z, .036); dot('#7f774f', sx * x, sz * z, .023);
+      }
+      dot(GAP, sx * HO, sz * HO, bore[1] + .09); dot('#8f8657', sx * HO, sz * HO, bore[1] + .055); dot('#050807', sx * HO, sz * HO, bore[1]);
+    }
     // fiducials at three corners and a part mark
     const F = S / 2 - .36;
     for (const [fx, fz] of [[-F, -F], [F, -F], [-F, F]]) { dot(GAP, fx, fz, .085); dot('#b98a4a', fx, fz, .038); }

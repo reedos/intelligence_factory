@@ -236,7 +236,9 @@ describe('CPO packages: authored hardware', () => {
     const board = box('CPO_MZM_LASERS__Midnight_laminate'), mother = box('CPO_BOARD__Midnight_laminate'), cage = box('CPO_MZM_LASERS__Laser_cage_frame');
     const bodies = box('CPO_MZM_LASERS__Laser_module_anodized_body'), fins = box('CPO_MZM_LASERS__Laser_module_heat-sink_fins'), bezel = box('CPO_MZM_LASERS__Front_panel_bezel');
     expect(board.min.x).toBeLessThan(mother.max.x); expect(board.max.x).toBeGreaterThanOrEqual(bezel.max.x - .01);
-    expect(Math.abs(board.max.y - mother.max.y)).toBeLessThan(.01);                       // one board, not a step
+    // one board, not a step: the motherboard's own face, clear of the power card that stands on its wing
+    const face0 = new THREE.Raycaster(new THREE.Vector3(6, 9, 6.7), new THREE.Vector3(0, -1, 0)).intersectObject(b.scene.getObjectByName('CPO_BOARD__Midnight_laminate')!)[0].point.y;
+    expect(Math.abs(board.max.y - face0)).toBeLessThan(.01);
     expect(board.max.z).toBeCloseTo(mother.max.z, 2); expect(board.min.z).toBeCloseTo(mother.min.z, 2);
     expect(cage.min.y).toBeCloseTo(board.max.y, 1);                                        // posts stand on the board
     expect(cage.max.y).toBeGreaterThan(fins.max.y);                                        // and the frame closes over the upper row

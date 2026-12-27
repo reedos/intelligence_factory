@@ -3,7 +3,7 @@
 // file's node list (the GLB's JSON chunk; no geometry is decoded) and pins what the levels rely on: the kit is there,
 // and Vera Rubin's cold-plate fittings hang under the cooling layer's node, which the lift control moves.
 // @ts-expect-error Vitest provides Node builtins.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 
 type Node = { name?: string; children?: number[]; extras?: Record<string, unknown> };
@@ -117,9 +117,17 @@ describe('the racks carry the parts kit', () => {
 // side-geometry.js BAILLY_CAPS), in its own group; neither design's stand in a group both share.
 describe('the co-packaged optics package carries the film build\'s parts', () => {
   const names = nodesOf('cpo-hardware').map(n => n.name || '');
-  it('capacitors, a finned laser module and its spring fingers, in the ring design\'s groups', () => {
+  it('capacitors, laser modules with a finned nose, a latch block and a blank label, and the champagne panel, in the ring design\'s groups', () => {
     for (const name of ['CPO_RING_PACKAGE__MLCC capacitor body', 'CPO_RING_PACKAGE__MLCC capacitor termination',
-      'CPO_ELS__Laser module heat-sink fins', 'CPO_ELS__Satin nickel retainers', 'CPO_ELS__Polished screw heads']) expect(names).toContain(name);
+      'CPO_ELS__Laser module fin channel', 'CPO_ELS__Laser module nose plating', 'CPO_ELS__Laser module latch block', 'CPO_ELS__Laser module blank label',
+      'CPO_ELS__Laser cage frame', 'CPO_ELS__Front panel champagne', 'CPO_ELS__Front panel champagne post']) expect(names).toContain(name);
+    // (12/27/2026, after photos of the switch's front) the label on an installed module is blank: no picture for it ships
+    expect(existsSync('public/textures/cpo-els-label.webp')).toBe(false);
+  });
+  it('a populated board and a molded frame round the package, in the groups both designs show', () => {
+    for (const name of ['Board capacitor body', 'Power stage package', 'Board chip molding', 'Power inductor body', 'Can capacitor shell', 'Board connector housing',
+      'Tantalum capacitor body', 'Midnight laminate']) expect(names).toContain(`CPO_BOARD__${name}`);
+    for (const name of ['Package frame molding', 'Package frame lip']) expect(names).toContain(`CPO_PACKAGE__${name}`);
   });
   it('none of them in a group both designs share; each design has its capacitors in its own package group', () => {
     for (const name of names.filter(n => /MLCC|Laser module/.test(n))) expect(name).toMatch(/^CPO_(RING_PACKAGE|ELS|MZM_PACKAGE|MZM_LASERS)__/);

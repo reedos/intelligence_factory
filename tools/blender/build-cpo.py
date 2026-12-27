@@ -63,7 +63,7 @@ laminate = material('Exposed laminate edge', (.09,.14,.105), .1,.7)
 black = material('Connector molding', (.026,.037,.043), .06,.49)
 silk = material('Silkscreen', (.5,.66,.63), .05,.58)
 copper = material('Cold plate brushed nickel', (.43,.49,.53), .86,.28)
-ceramic = material('Package ceramic', (.055,.076,.09), .3,.38)
+ceramic = material('Package ceramic', (.034,.043,.050), .25,.40)
 ghost = material('Cutaway cold plate', (.45,.5,.55), .35,.35,.055)
 silicon = material('Polished silicon', (.025,.045,.075), .78,.20)
 asic = material('Switch ASIC silicon', (1,1,1), .35,.22)
@@ -189,26 +189,10 @@ def cylinder(name, p, radius, height, mat, role, segments=24):
         o.modifiers.new('Weighted normals','WEIGHTED_NORMAL')
     return o
 
-# Board and lower stiffener remain underneath the existing package substrate.
-box('Motherboard',(0,0,0),(13.6,.14,13.6),pcb,'CPO_BOARD',.06,uv_top=True)
-for y in [-.054,-.012,.035]:
-    for z in [-6.795,6.795]: box('Laminate edge',(0,y,z),(13.45,.007,.009),laminate,'CPO_BOARD',.002)
-for x in [-6.15,6.15]:
-    for z in [-6.15,6.15]:
-        # Corner clamp stays outside the optical fiber perimeter corridor.
-        box('Corner clamp',(x,.075,z),(.62,.12,.62),nickel,'CPO_BOARD',.05)
-        screw(x,.152,z,'CPO_BOARD',.17)
-
-# The exact native substrate envelope, with representative machined support
-# below it. None of this mechanical layer creates a signal-bearing trace.
-box('Package substrate',(0,.9,0),(10.4,.28,10.4),ceramic,'CPO_PACKAGE',.045)
-box('Lower socket stiffener',(0,.48,0),(10.65,.24,10.65),dark,'CPO_PACKAGE',.11)
-for z in [-5.12,5.12]: box('Socket edge lip',(0,.62,z),(10.15,.06,.1),nickel,'CPO_PACKAGE',.02)
-for x in [-5.12,5.12]: box('Socket edge lip',(x,.62,0),(.1,.06,10.15),nickel,'CPO_PACKAGE',.02)
-for x in [-4.72,4.72]:
-    for z in [-4.72,4.72]:
-        box('Socket clamp',(x,1.105,z),(.52,.11,.52),nickel,'CPO_PACKAGE',.065)
-        screw(x,1.177,z,'CPO_PACKAGE',.10)
+# The shapes the hardware scripts share, then the board with its parts, the package's laminate and the molded frame round it
+# (12/27/2026; until then a nearly bare green board, a 10.4 cm slab on a stiffener, and four square corner clamps).
+exec((HERE/'cpo-kit-helpers.py').read_text(encoding='utf-8'))
+exec((HERE/'cpo-board-parts.py').read_text(encoding='utf-8'))
 # The switch chip: NVIDIA's photo shows a die wider than deep on a substrate wider than deep, long edges toward the
 # pairs (side-geometry ASIC_DIE, ASIC_SUB: half extents [x, z]); the Broadcom-style die stays the representative square.
 RP=LAYOUT['variants']['ringPackage']; OSA=RP['osa']; SUBX,SUBZ=RP['asicSub']; DIES=RP['asicDie']
@@ -268,31 +252,37 @@ for side,t0,rc in LAYOUT['subassemblies']:
 # over each window; here the window stays open, as in the render, so the engines show. The lids are their own group,
 # so the page shows the package closed and lifts them off.
 # Representative: NVIDIA publishes no drawing of the lid; the proportions are read from the photo (side-geometry.js).
-lidMat = material('Optical subassembly lid nickel', (.62,.60,.56), .9,.42)
+# One plate each since 12/27/2026, with rounded corners and open screw holes, as in the photo and the render (six boxes
+# side by side until then, whose seams showed); a slightly raised field marks the window's frame.
+lidMat = material('Optical subassembly lid nickel', (.74,.715,.67), .9,.40)
 LID_PLATE, LID_T = 1.72, .06                                  # plate center (pos adds .15), thickness
 LID_BAR, LID_OUTER = .72, .12                                 # the chip-side bar's depth, the thin outer bar's
 LID_STEP, LID_NARROW, LID_WIDE = .25, .21, .33                # along the side: the bar's run past the narrow arm, the arms
 LID_EAR, LID_EAR_FROM = .16, .92                              # the wide arm's ear past the bar's end, from this depth outward
 LID_TAB_T, LID_TAB_W, LID_TAB_D = .14, .62, .14               # the tab toward the chip: its place along the side, width, depth
+LID_HOLE = .062                                               # the screw holes' radius
 lid_screws=0
 for i,(side,t0,rc) in enumerate(LAYOUT['subassemblies']):
     out=[(1,0),(0,1),(-1,0),(0,-1)][side]; tan=(-out[1],out[0])
     cx,cz=out[0]*rc+tan[0]*t0,out[1]*rc+tan[1]*t0
-    angle=side*math.pi/2
-    def pos(radial,tangent,y): return (cx+out[0]*radial+tan[0]*tangent,y+.15,cz+out[1]*radial+tan[1]*tangent)
     D,L=OSA['D'],OSA['L']
-    def q(a,b): return ((a+b)/2-D/2, b-a)                     # a run a..b from the chip-side edge: its center radius, its depth
     tA,tB=-L/2+LID_STEP+LID_NARROW, L/2-LID_WIDE               # the window, along the side
-    for (qa,qb),(ta,tb) in [((0,LID_BAR),(-L/2,L/2)), ((-LID_TAB_D,0),(LID_TAB_T-LID_TAB_W/2,LID_TAB_T+LID_TAB_W/2)),
-                            ((LID_BAR,D),(tA-LID_NARROW,tA)), ((LID_BAR,D),(tB,L/2)), ((LID_EAR_FROM,D),(L/2,L/2+LID_EAR)),
-                            ((D-LID_OUTER,D),(tA,tB))]:
-        c,d=q(qa,qb); box('Subassembly lid plate',pos(c,(ta+tb)/2,LID_PLATE),(d,LID_T,tb-ta),lidMat,'CPO_OSA_LIDS',.02,angle)
+    lidAt=lambda q_,t_,h_: (cx+out[0]*(q_-D/2)+tan[0]*t_, h_+.15, cz+out[1]*(q_-D/2)+tan[1]*t_)   # q from the chip-side edge
+    rects=[((0,LID_BAR),(-L/2,L/2)), ((-LID_TAB_D,0),(LID_TAB_T-LID_TAB_W/2,LID_TAB_T+LID_TAB_W/2)),
+           ((LID_BAR,D),(tA-LID_NARROW,tA)), ((LID_BAR,D),(tB,L/2)), ((LID_EAR_FROM,D),(L/2,L/2+LID_EAR)), ((D-LID_OUTER,D),(tA,tB))]
+    inside=lambda u,v: any(a<u<b and c<v<d for (a,b),(c,d) in rects)
+    holes=[(D-.27,L/2-.09), (LID_BAR/2,-L/2+LID_STEP/2), (LID_BAR*.42,L/2-.16), (D-.2,tA-LID_NARROW/2)]
+    cells=grid([v for (a,b),_ in rects for v in (a,b)],[v for _,(c,d) in rects for v in (c,d)],lambda u,v: not inside(u,v))
+    y0,y1=LID_PLATE-LID_T/2,LID_PLATE+LID_T/2
+    panel('Subassembly lid plate',cells,y0,y1,lidMat,'CPO_OSA_LIDS',at=lidAt,bevel=.012,round_=.07)
+    for hu,hv in holes:                                        # an open screw hole, dark
+        x_,y_,z_=lidAt(hu,hv,y1+.0015); n=12
+        _put('CPO_OSA_LIDS',dark,[(x_+LID_HOLE*math.cos(math.tau*k/n),y_,z_+LID_HOLE*math.sin(math.tau*k/n)) for k in range(n)],[tuple(range(n-1,-1,-1))]); lid_screws+=1
     # walls down to the retainer on the chip side and the two ends; the outer side stays open for the fibers
-    for (qa,qb),(ta,tb) in [((0,.06),(-L/2,L/2)), ((0,D),(L/2-.06,L/2)), ((0,LID_BAR),(-L/2,-L/2+.06)), ((LID_BAR,D),(tA-LID_NARROW,tA-LID_NARROW+.06))]:
-        c,d=q(qa,qb); box('Subassembly lid wall',pos(c,(ta+tb)/2,1.58),(d,.22,tb-ta),lidMat,'CPO_OSA_LIDS',.015,angle)
-    for qq,tt in [(D-.27,L/2-.09), (LID_BAR/2,-L/2+LID_STEP/2)]:
-        screw(*pos(qq-D/2,tt,LID_PLATE+LID_T/2+.012),'CPO_OSA_LIDS',r=.06); lid_screws+=1
-print('IFX_CPO_LIDS',len(LAYOUT['subassemblies']),'lids',lid_screws,'screws')
+    angle=side*math.pi/2
+    for (qa,qb),(ta,tb) in [((.03,.08),(-L/2+.03,L/2-.03)), ((.03,D-.03),(L/2-.08,L/2-.03)), ((.03,LID_BAR-.03),(-L/2+.03,-L/2+.08)), ((LID_BAR-.03,D-.03),(tA-LID_NARROW+.03,tA-LID_NARROW+.08))]:
+        c_=lidAt((qa+qb)/2,(ta+tb)/2,1.58); lean(c_,(qb-qa,.22,tb-ta),lidMat,'CPO_OSA_LIDS',skip='bt',angle=angle)
+print('IFX_CPO_LIDS',len(LAYOUT['subassemblies']),'lids',lid_screws,'holes')
 
 # External laser sources as front-panel pluggables, one OSFP-size module each (NVIDIA's Hot Chips 2025 slide 14
 # shows its ELS module as a long pluggable with a pull tab; 22.58 mm wide and about 100 mm long, as in the OIF ELSFP
@@ -309,24 +299,7 @@ ELS=RP['els']; X0,LEN,EW,EH,EY=ELS['x0'],ELS['len'],ELS['w'],ELS['h'],ELS['y']; 
 # The front panel's bezel (the laser bays over the port rows) is drawn there too; `edges` are the bays' bounds.
 zs=RP['elsZ']; edges=[zs[0]-EW/2-.5]+[(a+b)/2 for a,b in zip(zs,zs[1:])]+[zs[-1]+EW/2+.5]
 
-# Broadcom-style: sixteen pluggable laser sources ("Pluggable Laser Modules x 16 (field serviceable)", Hot Chips
-# 2024 slide 7, which shows a finned module with a pull loop), two rows of eight. Size representative (not published).
-BL0=LAYOUT['variants']['bailly']; PL=BL0['pls']
-for z in BL0['plsZ']:
-    for y in PL['rows']:
-        x=PL['x0']+PL['len']/2
-        box('External laser case',(x,y,z),(PL['len'],PL['h']*.62,PL['w']),elsBody,'CPO_MZM_LASERS',.05)
-        y0=y-PL['h']/2+PL['h']*.62
-        for k in range(5): box('Laser heat-sink fin',(x+.3,y0+PL['h']*.19,z-PL['w']/2+.16+k*(PL['w']-.32)/4),(PL['len']-1.2,PL['h']*.38,.05),elsFin,'CPO_MZM_LASERS',0)
-        for dz in [-.42,.42]: box('Laser pull tab',(PL['x0']+PL['len']+.45,y-.1,z+dz),(.9,.04,.05),black,'CPO_MZM_LASERS',0)
-        box('Laser pull tab',(PL['x0']+PL['len']+.9,y-.1,z),(.05,.05,.9),black,'CPO_MZM_LASERS',0)
-        box('Laser aperture',(PL['x0']-.06,y,z),(.04,.14,.4),fiberCw,'CPO_MZM_LASERS',.004)
-        box('Laser module connector',(PL['x0']+.7,y-PL['h']/2-.06,z),(.9,.12,PL['w']-.4),black,'CPO_MZM_LASERS',.02)
-pz=BL0['plsZ']; pedges=[pz[0]-PL['w']/2-.4]+[(a+b)/2 for a,b in zip(pz,pz[1:])]+[pz[-1]+PL['w']/2+.4]
-for i,z in enumerate(pz):
-    for z0,z1 in [(pedges[i],z-PL['w']/2-.03),(z+PL['w']/2+.03,pedges[i+1])]:
-        if z1-z0>.01: box('Front panel bezel',(PL['panel'],1.25,(z0+z1)/2),(.2,2.2,z1-z0),bezel,'CPO_MZM_LASERS',.02)
-    box('Front panel bezel',(PL['panel'],1.25,z),(.2,.12,PL['w']+.06),bezel,'CPO_MZM_LASERS',0)
+BL0=LAYOUT['variants']['bailly']; PL=BL0['pls']                # the Broadcom-style package's sixteen modules: cpo-mzm-parts.py
 
 # A lifted, open-center cold-plate study. The translucent center is explicitly
 # an x-ray cutaway; opaque perimeter and fittings supply mechanical edge cues.
@@ -449,11 +422,6 @@ def flat_trace(a,b,y,width,role):
 
 for kind,role in [('ring','CPO_DIES'),('mzm','CPO_MZM_DIES')]:
     box('Bare switch ASIC',(0,1.62,0),(2*DIES[kind][0],.1,2*DIES[kind][1]),asic,role,.02,uv_top=True)
-for z in [-5.2,5.2]:
-    for y in [.82,.94]:box('Substrate laminate',(0,y,z),(10.4,.012,.012),laminate,'CPO_PACKAGE',.002)
-for x in [-5.2,5.2]:
-    for y in [.82,.94]:box('Substrate laminate',(x,y,0),(.012,.012,10.4),laminate,'CPO_PACKAGE',.002)
-
 # Both designs follow the signal path: electrical edge (frame x 0, local -x) toward the switch chip, fiber edge
 # (frame x W, local +x) toward the package edge, transmit and receive lanes in fiber order, each driver block over its
 # modulator and each TIA over its photodiode. Layout numbers come from side-geometry.js through link-layout.json

@@ -75,10 +75,12 @@ export const asicTap = tapOn(ASIC_DIE.ring);
 // Lambda), each a long pluggable about the size of an OSFP transceiver, as NVIDIA's Hot Chips 2025 slide 14 shows its
 // ELS module (a long module with a pull tab). Body width 22.58 mm and about 100 mm long, as in the OIF ELSFP class
 // (naddod-elsfp-datasheet, a third-party module: NVIDIA's own dimensions are not published); its height is
-// representative. The laser exit faces the package at x0; the body runs out to the panel, its pull tab outside.
+// representative. The laser exit faces the package at x0; the body runs out to the panel, its finned nose outside.
 // (y 2.0 since 12/13/2026, from 1.5: the modules lie on a deck over the board, and the engines' fiber cables run
 // under it to the ports below them, as on NVIDIA's panel)
-export const ELS = { x0: 7.3, len: 10.0, w: 2.258, h: 1.0, y: 2.0, pitch: 2.55, panel: 16.6 };
+// (12/27/2026, after close photos of the switch's front: the modules' noses stand about 2 cm out of the panel and are
+// about 19 mm tall over the cooling fins, `top`; the panel moved in from 16.6, the modules' length and place unchanged)
+export const ELS = { x0: 7.3, len: 10.0, w: 2.258, h: 1.0, y: 2.0, top: 3.3, pitch: 2.55, panel: 15.1 };
 // Each engine takes its light from the module nearest its own z, four engines (32 transmit lanes, NVIDIA) at most per
 // module: engines are ranked front to back and dealt out in fours from the front module, so a fiber's run round the
 // package stays short (design rule 5).
@@ -138,7 +140,7 @@ export const CABLE_BEND = .9;                               // the cables' corne
 // MPO cells: the panel's x, the two rows' heights (under the laser modules), nine columns; `back` is the adapters'
 // inner face, `plug` where a cable ends in its two plugs; `port` is each port's offset to either side of its cell's
 // middle; `split` sets the two cables of one column side by side on their way in.
-export const MPO = { x: 16.6, rows: [.55, 1.05], cols: 9, pitch: 1.4, port: .31, cellW: 1.24, cellH: .42, back: 15.95, plug: 15.2, split: .08 };
+export const MPO = { x: 15.1, rows: [.55, 1.05], cols: 9, pitch: 1.4, port: .31, cellW: 1.24, cellH: .42, back: 14.45, plug: 13.7, split: .08 };
 export const mpoZ = col => (col - (MPO.cols - 1) / 2) * MPO.pitch;
 // The cables' lanes. ring: one flat bundle a flank, level with the engines' edge connectors, just over the laser
 // fibers' ring; each lane turns in toward its port under the laser deck, past the laser exits (`turn`), a lane further

@@ -209,6 +209,32 @@ _xm, _len = (_x0 + _x1) / 2, _x1 - _x0
 _board_top, _top = .07, BL0['cage']['top']                       # the motherboard's top; the frame's top: over the upper fins (2.15), under the port field's fan-outs (2.6 and up)
 _body = PL['h'] * .62                                            # the module body's height (build-cpo.py)
 
+# the sixteen modules: a finned body, its nose in front of the panel with a black latch block (a small window in it) under
+# the fins' ends, and the pull loop Broadcom's slide shows (12/27/2026; plain boxes with five ribs until then)
+_front0 = PL['panel'] + .1; _n1 = PL['x0'] + PL['len']
+for _z in _pz:
+    for _y in _rows:
+        _b0, _b1, _t1 = _y - _body / 2, _y + _body / 2, _y + PL['h'] / 2
+        chamfered((PL['x0'] + PL['len'] / 2, _y, _z), (PL['len'] - .02, _body, _W), elsBody, _role, .03)
+        lean(((PL['x0'] + .95 + _n1 - .06) / 2, _b1 + .012, _z), (_n1 - .06 - PL['x0'] - .95, .024, _W - .12), elsFin, _role)
+        for _k in range(9):
+            lean(((PL['x0'] + 1.0 + _n1 - .08) / 2, (_b1 + _t1) / 2, _z + (_k - 4) * .136), (_n1 - .08 - PL['x0'] - 1.0, _t1 - _b1, .03), elsFin, _role)
+        for _s in (-1, 1):
+            for _x in (PL['x0'] + .2, PL['x0'] + .75): turned('Module screw', _x, _z + _s * (_W / 2 - .16), [(.045, _b1), (.045, _b1 + .018), (.02, _b1 + .018), (.018, _b1 + .008)], edge, _role, 8)
+            lean(((_front0 + _n1) / 2, (_b0 + _t1) / 2, _z + _s * (_W / 2 - .006)), (_n1 - _front0, _t1 - _b0, .024), nickel, _role)       # the nose's side walls
+        lean(((_front0 + _n1) / 2, _t1 + .008, _z), (_n1 - _front0, .016, _W), nickel, _role)
+        _q = grid([-.52, .52, -.10, .10], [_b0 + .04, _b1 - .05, _y - .12, _y + .08], lambda u, v: abs(u) < .1 and _y - .12 < v < _y + .08)
+        panel('Laser module latch block', [[(u + _z, v) for u, v in c] for c in _q], _n1 - .04, _n1 + .05, latchMat, _role, at=FACE, bevel=.012)
+        lean((_n1 - .01, _y - .02, _z), (.03, .2, .22), nickel, _role, skip='btlkf')
+        for _s in (-1, 1): chamfered((_n1 + .01, _y, _z + _s * .585), (.07, _body - .02, .09), nickel, _role, .01)
+        # the loop: a flat strap, out from the block's two ends and round in front of it
+        _lp = [(_n1 + .03, -.40), (_n1 + .42, -.40), (_n1 + .56, -.34), (_n1 + .62, -.22), (_n1 + .62, .22), (_n1 + .56, .34), (_n1 + .42, .40), (_n1 + .03, .40)]
+        _li = [(_n1 + .03, -.33), (_n1 + .40, -.33), (_n1 + .50, -.29), (_n1 + .55, -.19), (_n1 + .55, .19), (_n1 + .50, .29), (_n1 + .40, .33), (_n1 + .03, .33)]
+        panel('Laser module pull loop', [[(x, v + _z) for x, v in (_lp[k], _lp[k + 1], _li[k + 1], _li[k])] for k in range(7)], _y + .10, _y + .15, black, _role, bevel=.01)
+        lean((PL['x0'] - .06, _y, _z), (.04, .14, .4), fiberCw, _role, skip='')
+        box('Laser module connector', (PL['x0'] + .7, _y - PL['h'] / 2 - .06, _z), (.9, .12, _W - .4), black, _role, 0)
+pedges = [_pz[0] - _W / 2 - .4] + [(a + b) / 2 for a, b in zip(_pz, _pz[1:])] + [_pz[-1] + _W / 2 + .4]
+
 # the motherboard, on to the front panel (front_board, cpo-film-parts.py)
 front_board(PL['panel'] + .1, _role)
 # a shelf under each row (its top is the modules' underside), and a guide rail between neighbours
@@ -230,8 +256,6 @@ for _sz in (-1, 1):
     box('Laser cage top rail', (_xm, _top - .03, _sz * (_zc - .04)), (_len, .06, .08), cageMat, _role, .008)
 # the tiles' cables cross the cage on its top: a cross rail under them where they leave it for their breakouts
 box('Laser cage top rail', (BL0['cage']['rail'], _top - .03, 0), (.08, .06, 2 * _zc), cageMat, _role, .008)
-# the bezel stood 0.8 mm clear of the board: a sill closes it
-box('Front panel bezel', (PL['panel'], (_board_top + .15) / 2 + .02, 0), (.2, .15 - _board_top + .04, 2 * (_pz[-1] + _W / 2 + .4)), bezel, _role, 0)
 # ---- the port field: 128 duplex LC ports over the laser bays, and each tile's fan-out behind its block ----
 _LC = BL0['lc']
 _front = _LC['x'] + .2                                            # the adapters stand a little proud of the bezel's face
@@ -240,26 +264,39 @@ _by0, _by1 = _LC['y0'] - _LC['h'] / 2 - .05, _LC['y0'] + (_LC['rows'] - 1) * _LC
 _ports = 0
 for _t, _block in zip(BL0['tiles'], BL0['lcPorts']):
     _z = _t['elsZ']
-    box('LC adapter block', ((_LC['back'] + _front) / 2, (_by0 + _by1) / 2, _z), (_front - _LC['back'], _by1 - _by0, _bw), adapterMat, _role, .03)
+    # the block: a molded body whose face opens in sixteen duplex ports, dark inside
+    _hh, _hw = (_LC['h'] - .08) / 2, (_LC['w'] - .1) / 2
+    _py = sorted({round(p[1], 5) for p in _block}); _pzs = sorted({round(p[2], 5) for p in _block})
+    panel('LC adapter block', grid([_z - _bw / 2, _z + _bw / 2] + [v + q * _hw for v in _pzs for q in (-1, 1)], [_by0, _by1] + [v + q * _hh for v in _py for q in (-1, 1)],
+          lambda u, v: any(abs(u - w) < _hw for w in _pzs) and any(abs(v - w) < _hh for w in _py)), _front - .1, _front, adapterMat, _role, at=FACE, bevel=.01)
+    lean(((_LC['back'] + _front - .1) / 2, (_by0 + _by1) / 2, _z), (_front - .1 - _LC['back'], _by1 - _by0 - .02, _bw - .02), adapterMat, _role, skip='')
+    lean((_front - .095, (_by0 + _by1) / 2, _z), (.012, _by1 - _by0 - .1, _bw - .1), portMat, _role, skip='blktf')
+    for _x, _y, _pz in _block:                                    # the divider and the two ceramic sleeves of a duplex port
+        lean((_front - .05, _y, _pz), (.08, 2 * _hh, .016), adapterMat, _role, skip='btl')
+        for _s in (-1, 1): lean((_front - .07, _y, _pz + _s * .047), (.04, .04, .04), ivory, _role, skip='l')
     box('Fiber cable breakout', (_LC['fan'] - .06, BL0['lcY'], _z), (.34, .2, .2), boot, 'CPO_MZM_FIBERS', .05)
     for _x, _y, _pz in _block:
-        box('LC plug', (_x - .13, _y, _pz), (.3, .13, .24), bfc, 'CPO_MZM_FIBERS', .02)
-        box('LC port opening', (_front + .001, _y, _pz), (.012, _LC['h'] - .08, _LC['w'] - .1), portMat, _role, 0)
+        chamfered((_x - .13, _y, _pz), (.3, .13, .24), bfc, 'CPO_MZM_FIBERS', .02)
         _ports += 1
-# the bezel over the laser bays: a window for each block
+# the bezel: one plate from the board up, two rows of laser bays and over them a window for each block of ports
 _bz0, _bz1 = pedges[0], pedges[-1]
-_bb0 = 1.25 + 2.2 / 2 - .01                                       # the top of the laser bays' bezel (build-cpo.py)
-for _a, _b in ((_bb0, _by0), (_by1, _by1 + .16)):
-    box('Front panel bezel', (PL['panel'], (_a + _b) / 2, (_bz0 + _bz1) / 2), (.2, _b - _a, _bz1 - _bz0), bezel, _role, .02)
-_bze = [_bz0] + [v for _t in sorted(BL0['tiles'], key=lambda t: t['elsZ']) for v in (_t['elsZ'] - _bw / 2, _t['elsZ'] + _bw / 2)] + [_bz1]
-for _a, _b in zip(_bze[0::2], _bze[1::2]):
-    box('Front panel bezel', (PL['panel'], (_by0 + _by1) / 2, (_a + _b) / 2), (.2, _by1 - _by0, _b - _a), bezel, _role, .02)
+_tz = [t['elsZ'] for t in BL0['tiles']]; _top_ = _by1 + .16
+_bay = [(y - _body / 2 - .02, y + PL['h'] / 2 + .03) for y in _rows]
+_pl = BL0['plsZ']
+def _bz_open(u, v):
+    if any(a < v < b for a, b in _bay): return any(abs(u - z) < _W / 2 + .02 for z in _pl)
+    return _by0 < v < _by1 and any(abs(u - z) < _bw / 2 for z in _tz)
+panel('Front panel bezel', grid([_bz0, _bz1] + [z + q * (_W / 2 + .02) for z in _pl for q in (-1, 1)] + [z + q * _bw / 2 for z in _tz for q in (-1, 1)],
+      [_board_top - .01, _top_, _by0, _by1] + [v for b in _bay for v in b], _bz_open), PL['panel'] - .1, PL['panel'] + .1, bezel, _role, at=FACE, bevel=.015)
 # ---- a clamp over each flank's cables on the substrate's rim: two feet and a cap ----
 _rim, _cr = MZM_SUB[0], BL0['cableR']
 _capy = BL0['rimY'] + _cr + .02
 for _cx, _s, _r0, _r1 in BL0['clamps']:
     _a, _b = _r0 - _cr - .1, _r1 + _cr + .1                        # the cables and, beside the outer two, a laser fiber each
+    lean((_cx, (FLOOR + RIM - .003) / 2, _s * (_a + _b) / 2), (.3, RIM - .003 - FLOOR, _b - _a + .1), frameMat, 'CPO_MZM_FIBERS')   # a boss of the frame under it
     box('Fiber cable clamp', (_cx, _capy, _s * (_a + _b) / 2), (.16, .04, _b - _a), clampMat, 'CPO_MZM_FIBERS', .012)
     for _f in (_a + .015, _b - .015):
         box('Fiber cable clamp', (_cx, (_rim + _capy) / 2, _s * _f), (.16, _capy - _rim, .03), clampMat, 'CPO_MZM_FIBERS', 0)
 print('IFX_CPO_MZM_PARTS', json.dumps({'capacitors': _mzm_caps, 'cage': [_x0, _x1, _zc], 'lcPorts': _ports, 'bezelTop': _by1 + .16, 'rim': _rim, 'clamps': len(BL0['clamps'])}))
+
+flush()   # the small parts gathered from every script (cpo-kit-helpers.py)

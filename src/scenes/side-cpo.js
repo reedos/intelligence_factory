@@ -131,7 +131,7 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   });
   // the front panel's stand-in: a plate, the laser modules' deck and, under it, one twin MPO cell per engine
   if (!authoredHardware) {
-    const top = ELS.y + ELS.h / 2 + .3, under = ELS.y - ELS.h / 2;
+    const top = ELS.top + .4, under = ELS.y - ELS.h / 2;
     R.B.box(.2, top - .1, 13.5, MAT.darkSteel, MPO.x, (top + .1) / 2, 0);
     R.B.box(ELS_DECK.x[1] - ELS_DECK.x[0], ELS_DECK.thick, 2 * ELS_DECK.half, MAT.darkSteel, (ELS_DECK.x[0] + ELS_DECK.x[1]) / 2, under - ELS_DECK.thick / 2, 0);
     for (const p of ports) R.B.box(MPO.x + .15 - MPO.back, MPO.cellH, MPO.cellW, MAT.polymer, (MPO.x + .15 + MPO.back) / 2, MPO.rows[p.row], mpoZ(p.col));
@@ -142,7 +142,7 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // illustrative; published totals do not specify the cross-package wiring. The Broadcom-style package draws its own
   // sixteen (cpo-bailly.js).
   const ELSX = ELS.x0 + ELS.len / 2, nEls = elsOf(engines.length - 1) + 1, els = [];
-  for (let i = 0; i < nEls; i++) { const z = ELS_Z[i]; if (!authoredHardware) R.B.box(ELS.len, ELS.h, ELS.w, MAT.darkSteel, ELSX, ELS.y, z); R.B.box(0.04, 0.18, 0.5, glowMat(COL.cw, 1.5), ELS.x0 - 0.06, ELS.y, z); els.push([ELSX, z]); }
+  for (let i = 0; i < nEls; i++) { const z = ELS_Z[i]; if (!authoredHardware) R.B.box(ELS.len, ELS.top - ELS.y + ELS.h / 2, ELS.w, MAT.darkSteel, ELSX, (ELS.top + ELS.y - ELS.h / 2) / 2, z); R.B.box(0.04, 0.18, 0.5, glowMat(COL.cw, 1.5), ELS.x0 - 0.06, ELS.y, z); els.push([ELSX, z]); }
   // the cold plate, lifted and see-through; water in and out straight up
   if (!authoredHardware) {
     const plate = new THREE.Mesh(new THREE.BoxGeometry(SUB - 0.6, 0.35, SUB - 0.6), new THREE.MeshPhysicalMaterial({ color: 0xc98a5c, metalness: 0.6, roughness: 0.45, transparent: true, opacity: 0.12, depthWrite: false }));
@@ -316,8 +316,8 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   viewLabel('ring', 'The cables run under the modules’ deck · port and cable sizes and the cable routes representative', [ELSX, 0.65, ELS_Z.at(-1) + 2.5], note, 0.13);
   label(scene, 'Lower amber fibers: laser supply only · no engine-to-engine optical loop', [0, .5, 7.8], COL.cw, .14);
   label(scene, 'Electrical · copper traces in the substrate', [0, Y.subTop + 0.5, -2.6], COL.elec, 0.15);
-  viewLabel('ring', 'Laser modules · OSFP-size pluggables · 8 lasers each, 2 laser fibers per engine', [ELSX, ELS.y + 1.3, 0], COL.cw, 0.16);
-  viewLabel('ring', 'Five shown · the fifth lights two engines · allocation illustrative · 18 serve the four-package switch', [ELSX, ELS.y + 0.95, 0], note, 0.13);
+  viewLabel('ring', 'Laser modules · OSFP-size pluggables · 8 lasers each, 2 laser fibers per engine', [ELSX, ELS.top + 1.05, 0], COL.cw, 0.16);
+  viewLabel('ring', 'Five shown · the fifth lights two engines · allocation illustrative · 18 serve the four-package switch', [ELSX, ELS.top + .7, 0], note, 0.13);
 
   // ======================= Broadcom-style package =======================
   const bailly = buildBailly({ view: views.mzm, M, B: views.mzm.B, authoredHardware, Y, viewLabel, FZ });
@@ -332,9 +332,9 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // area left clear by the page title, layer switch and buttons at any aspect.
   const fitted = (p, v, t, size) => ({ pos: p, view: { pos: v, target: t, focus: p, detailSize: size } });
   const stack = w(0.1, 0.55, 0), stackSize = [3.5, 1.2, 2.5];
-  // The landscape cards' whole-package views: the package and its laser modules, out to their pull tabs, fitted at any
+  // The landscape cards' whole-package views: the package and its laser modules, out to their noses, fitted at any
   // canvas shape from the card's own direction (10/30/2026: the NVIDIA-style modules grew to OSFP size, about 10 cm).
-  const LANDSCAPE = { ring: [[6.6, 1.5, 0.5], [24.6, 3.3, 14.8]], mzm: [[4.4, 2.0, 0.5], [20.2, 4.3, 14.8]] };
+  const LANDSCAPE = { ring: [[5.7, 1.7, 0.5], [23.8, 3.7, 14.8]], mzm: [[4.4, 2.0, 0.5], [20.2, 4.3, 14.8]] };
   const landscape = (k, pin, dir) => { const [t, size] = LANDSCAPE[k]; return fitted(pin, t.map((v, i) => v + dir[i]), t, size); };
   const [r3x, r3z] = ringAt(3);
   const hs = {
@@ -345,17 +345,18 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     eic: fitted(w(pcx(CPO_RING.ringX(6)), 1.1, pcz(CPO_RING.ringZ(6))), [DX + 1.5, DY + 4.2, DZ + 4.2], stack, stackSize),
     rings: fitted(w(r3x, 0.12, r3z), [DX + 0.5, DY + 3.6, DZ + 3.8], stack, stackSize),
     pd: fitted(w(pdX, 0.12, rxRowZ(4)), [DX + 1.2, DY + 2.3, DZ - 4.0], stack, stackSize),
-    // the five modules whole, out to their pull tabs, with the package edge they feed: fitted at any canvas shape
-    els: fitted([ELSX, ELS.y + 0.6, ELS_Z[2]], [16.1, 16.4, 19.5], [11.6, 1.6, 0], [14.6, 3.2, 13.8]),
+    // the five modules whole, from the front panel's side, their noses toward the viewer (12/27/2026; from over the
+    // package until then, which hid them), with the package edge they feed: fitted at any canvas shape
+    els: fitted([ELSX, ELS.top + 0.15, ELS_Z[2]], [26.2, 8.6, 10.4], [14.6, 1.9, .4], [7.4, 3.6, 13.4]),
     fiberout: fitted([edgeConn[7][0], 1.45, edgeConn[7][1]], [edgeConn[7][0] + 4, 7.5, 10.7], [edgeConn[7][0], 1.6, 5.9], [4.2, 1.6, 3.4]),
     // Pinned on the plate's return-leg microchannels, visible from the ASIC view too.
     coldplate: view([1.65, Y.plate + 0.14, 1.0], [6, 10, 11], [0, 2.4, 0]),
-    // Landscape cards (who ships CPO, where it is heading): pinned on the substrate's two left corners, whole-package views.
-    // (fitted to the package and its laser modules, out to their pull tabs, per package: see landscape below)
-    today: landscape('ring', [-SUB / 2 + 0.5, Y.subTop + 0.05, SUB / 2 - 0.5], [-7.5, 8.8, 13]),
-    next: landscape('ring', [-SUB / 2 + 0.5, Y.subTop + 0.05, -SUB / 2 + 0.5], [-11.5, 8.8, 4]),
-    mzmToday: landscape('mzm', [-SUB / 2 + 0.5, Y.subTop + 0.05, SUB / 2 - 0.5], [-7.5, 8.8, 13]),
-    mzmNext: landscape('mzm', [-SUB / 2 + 0.5, Y.subTop + 0.05, -SUB / 2 + 0.5], [-11.5, 8.8, 4]),
+    // Landscape cards (who ships CPO, where it is heading): pinned on the molded frame's two left corner bosses, whole-package views.
+    // (fitted to the package and its laser modules, out to their noses, per package: see landscape below)
+    today: landscape('ring', [-SUB / 2 + 0.4, 1.68, SUB / 2 - 0.4], [-7.5, 8.8, 13]),
+    next: landscape('ring', [-SUB / 2 + 0.4, 1.68, -SUB / 2 + 0.4], [-11.5, 8.8, 4]),
+    mzmToday: landscape('mzm', [-SUB / 2 + 0.4, 1.22, SUB / 2 - 0.4], [-7.5, 8.8, 13]),
+    mzmNext: landscape('mzm', [-SUB / 2 + 0.4, 1.22, -SUB / 2 + 0.4], [-11.5, 8.8, 4]),
   };
   const pins = {
     ring: {

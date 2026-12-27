@@ -1,5 +1,6 @@
-// The NVIDIA-style package's raised land with its copper lanes, and the laser modules' printed labels, built when the
-// level loads (12/25/2026, both after the Unreal build: its Tools/blender_hd/cpo_film_hd.py and T_cpo_els_label.png).
+// The NVIDIA-style package's raised land with its copper lanes, built when the level loads (12/25/2026, after
+// the Unreal build: its Tools/blender_hd/cpo_film_hd.py). The laser modules' printed labels were here too until 12/27/2026;
+// their noses now carry one small blank label each, in the model (tools/blender/cpo-film-parts.py).
 //   land    a raised land on the package substrate under the chip's substrate and the six socket interposers: they sit
 //           on it. Until then they hung 3.6 mm over the substrate, see-through so that the lanes under them showed.
 //           Representative: NVIDIA publishes no section of the package.
@@ -7,10 +8,8 @@
 //           engine's along the same points as the data flows (side-geometry engineBusPoint). They show where they cross
 //           the open strip between the chip's substrate and each interposer. The model's own traces, 0.25 mm wide on
 //           the substrate below, overlapped into solid bands.
-//   labels  generic print, no maker's mark, raised 0.25 mm off the shell so the two faces never fight for the depth.
 import { THREE } from '../kit.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SUBS, OSA, ASIC_DIE, ELS, ELS_Z, engineLayout, engineTraceLandings, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
+import { SUBS, OSA, ASIC_DIE, engineLayout, engineTraceLandings, engineBusWidth, engineBusPoint, engineEntryRadius } from './side-geometry.js';
 
 export const LAND = { bottom: 1.04, top: 1.40 };                 // the substrate's top; the interposers' underside
 export const LANE_Y = LAND.top + .004;
@@ -68,27 +67,6 @@ export function ringLand({ copper, shadows = false }) {
   return { land, lanes };
 }
 
-const LABEL = { x: ELS.x0 + ELS.len - .36, w: .56, d: 1.7, y0: ELS.y + ELS.h / 2 - .005, y1: ELS.y + ELS.h / 2 + .025 };
-/** The laser modules' printed labels, read from the front panel's side. Without a page (unit tests) they stay blank. */
-export function laserLabels({ shadows = false } = {}) {
-  const page = typeof document !== 'undefined' && typeof document.createElementNS === 'function';
-
-  const print = new THREE.MeshStandardMaterial({ name: 'Laser module label print', color: page ? 0xd8d8d8 : 0xb0b0b0, metalness: 0, roughness: .6 });
-  if (page) {
-    const map = new THREE.TextureLoader().load(`${import.meta.env?.BASE_URL || '/'}textures/cpo-els-label.webp?v=1`);
-    map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; print.map = map;
-  }
-  const box = new THREE.BoxGeometry(LABEL.w, LABEL.y1 - LABEL.y0, LABEL.d);
-  // the top face (group 2): the print's lines run along z, its top toward the package, so it reads from the panel
-  // (the edges take the picture's blank margin)
-  const uv = box.attributes.uv, pos = box.attributes.position;
-  for (let i = 0; i < uv.count; i++) if (i >= 8 && i < 12) uv.setXY(i, .5 - pos.getZ(i) / LABEL.d, .5 - pos.getX(i) / LABEL.w); else uv.setXY(i, .004, .004);
-  const labels = new THREE.Mesh(mergeGeometries(ELS_Z.map(z => box.clone().translate(LABEL.x, (LABEL.y0 + LABEL.y1) / 2, z))), print);
-  labels.name = 'CPO_ELS__Laser_module_labels'; labels.receiveShadow = shadows;
-  box.dispose();
-  return labels;
-}
-
 // The studio's lamps are points and its softbox is large and bright: on a broad flat metal or silicon face their
 // reflection lands on the whole face at once from some camera, and the face goes to blank white (a lid corner, the three
 // tiles beside it). `softLamp` rolls what a face mirrors off smoothly, the lamps toward `lamp` and the room toward
@@ -103,7 +81,7 @@ ${slate ? tint('directSpecular') + tint('indirectSpecular') : ''}`); };
   material.customProgramCacheKey = () => `ifx-cpo-soft-lamp-${lamp}-${room}-${lift}-${slate}`; material.needsUpdate = true;
 }
 
-/** Two of the model's own NVIDIA-style package parts, put right when the level loads (12/25/2026). Works in the level's
+/** One of the model's own NVIDIA-style package parts, put right when the level loads (12/25/2026). Works in the level's
  *  centimetres: the meshes carry their own quantised scale. */
 export function seatRingParts(asset) {
   asset.updateMatrixWorld(true);
@@ -114,10 +92,6 @@ export function seatRingParts(asset) {
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld); move(v); v.applyMatrix4(back); p.setXYZ(i, v.x, v.y, v.z); }
     p.needsUpdate = true; mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere();
   };
-  // The capacitor groups on the package substrate stood 3.5 mm off the raised land, which is 3.6 mm tall: its wall cut
-  // the row beside it in half. Every group stands a land's height further out.
-  for (const name of ['CPO_RING_PACKAGE__MLCC_capacitor_body', 'CPO_RING_PACKAGE__MLCC_capacitor_termination'])
-    edit(name, q => { if (q.y < 1.3) { q.x += Math.sign(q.x) * .25; q.z += Math.sign(q.z) * .36; } });
   // The edge seal round the switch die: a thin bead of dark, matt epoxy, a little over half as wide as the model's.
   const [hx, hz] = ASIC_DIE.ring, inward = (c, h) => Math.abs(c) > h ? Math.sign(c) * (h + (Math.abs(c) - h) * .6) : c;
   edit('CPO_RING_PACKAGE__Underfill_epoxy', q => { q.x = inward(q.x, hx); q.z = inward(q.z, hz); });
