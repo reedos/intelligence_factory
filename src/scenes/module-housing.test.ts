@@ -32,6 +32,15 @@ const runs = (open: (z: number) => boolean, half = 11, step = .1) => {
   return n;
 };
 
+/** a page that remembers what is written and filled on its canvases */
+const paper = () => {
+  const words: string[] = [], fills: string[] = [];
+  const context = new Proxy({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), measureText: () => ({ width: 10 }), createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }), fillText: (t: string) => words.push(t) } as Record<string, unknown>, {
+    get: (t, k: string) => k in t ? t[k] : () => undefined, set: (t, k: string, v) => { if (k === 'fillStyle') fills.push(v); t[k] = v; return true; } });
+  vi.stubGlobal('document', { createElement: () => ({ width: 1, height: 1, getContext: () => context }) });
+  return { words, fills };
+};
+
 let mod: THREE.Group, coherent: THREE.Group, group: (name: string) => THREE.Object3D;
 beforeAll(async () => {
   [mod, coherent] = await Promise.all([load('osfp-module-runtime'), load('coherent-hardware')]);
@@ -43,7 +52,7 @@ describe('the pluggable module’s case (L6.3)', () => {
   it('runs a separate, darker latch slider along each side, with a window and its tongue', () => {
     const slider = meshes(group('05_PULL_TAB'), /^Latch slider steel$/), shell = meshes(group('01_BASE'), /Satin nickel/);
     expect(slider.length).toBeGreaterThan(0);
-    expect(Math.max(...slider.map(dark))).toBeLessThan(Math.min(...shell.map(dark)) * .5);
+    expect(Math.max(...slider.map(dark))).toBeLessThan(Math.min(...shell.map(dark)) * .65);
     for (const side of [-1, 1]) {
       const seen = (x: number, y: number) => look([...slider, ...shell], V(x, y, side * 20), [0, 0, -side])!;
       for (const x of [10, 25, 45]) expect(seen(x, 5).material, `x ${x}`).toBe('Latch slider steel');
@@ -53,6 +62,21 @@ describe('the pluggable module’s case (L6.3)', () => {
       expect(look(slider, V(-1, 4.5, side * 20), [0, 0, -side])).toBeTruthy();                                     // the tongue, reaching past the slider's end
     }
     const b = box(slider); expect(Math.max(-b.min.z, b.max.z) / mm).toBeLessThanOrEqual(11.29 + 1e-3);              // inside the MSA width of 22.58 mm
+  });
+  it('closes the recess behind the slider’s tongue with metal, inside and out', () => {
+    for (const side of [-1, 1]) for (const node of ['01_BASE', '04_COVER', '04_COVER_FLAT']) {
+      const y = node === '01_BASE' ? 3.05 : 6;
+      expect(look(group(node), V(-3.9, y, side * 20), [0, 0, -side])!.material, `${node} outside`).toBe('Housing recess metal');
+      expect(look(group(node), V(-1.6, y, 0), [0, 0, side])!.material, `${node} inside`).toMatch(/Satin nickel/);
+    }
+    const metal = meshes(mod, /^Housing recess metal$/), shade = meshes(mod, /^Housing recess shade$/);
+    expect(Math.min(...metal.map(dark))).toBeGreaterThan(.2);
+    for (const m of shade) expect(look([m], V(-2, 4.5, 20), [0, 0, -1]), 'shade is for the seam and the sockets').toBeUndefined();
+  });
+  it('marks its floor with whole ejector rings, a tenth of a millimetre high', () => {
+    const y = (x: number, z: number) => look(group('01_BASE'), V(x, 5, z), [0, -1, 0])!.point.y;
+    for (const [x, z] of [[-4, 6.6], [22, -6.6], [48.5, 0]]) for (let a = 0; a < 6.2; a += .7)
+      expect(y(x + 1.2 * Math.cos(a), z + 1.2 * Math.sin(a)) - y(x + 2, z)).toBeCloseTo(.1, 1.5);
   });
   it('shows four flush screws, dimples and slots under it', () => {
     const screws = meshes(group('01_BASE'), /^Housing screw steel$/);
@@ -110,6 +134,12 @@ describe('the coherent module’s case (L8.6 to L8.8, L8.10)', () => {
     expect(list.length).toBeGreaterThan(85);
     list.slice(1).forEach(([x, a], i) => expect(Math.abs(a - list[i][1]), `at ${x}`).toBeLessThan(.12));
   });
+  it('brings its inner wall down round the bracket that holds the pull tab', () => {
+    for (const side of [-1, 1]) for (const y of [4.6, 5.3, 6]) {
+      const hit = look(meshes(coherent), V(43.9, y + LIFT, side * 20), [0, 0, -side])!;
+      expect(hit.material, `${y}`).toBe('Satin nickel lifted cover'); expect(Math.abs(hit.point.z)).toBeLessThan(11.29);
+    }
+  });
   it('is one casting inside: ribs, a pedestal under the DSP and ejector marks on one floor', () => {
     const case_ = lower().filter(m => (m.material as THREE.Material).name === 'Die-cast lower case'), y = (x: number, z: number) => look(case_, V(x, 9, z), [0, -1, 0])!.point.y - DY;
     expect(case_).toHaveLength(1);
@@ -117,7 +147,7 @@ describe('the coherent module’s case (L8.6 to L8.8, L8.10)', () => {
     for (const [x, z] of [[-10, 3], [10, -3], [18, 5], [28, 0]]) expect(y(x, z), `floor at ${x}`).toBeCloseTo(floor, 2);
     for (const x of [-20.1, 4.9, 22.9, 34.3]) expect(y(x, 0), `rib at ${x}`).toBeGreaterThan(floor + .3);
     expect(y(-32, 0)).toBeGreaterThan(floor + .4);
-    for (const [x, z] of [[-14, 6.3], [12.5, -6.3], [29.5, 6.3]]) { expect(y(x, z)).toBeGreaterThan(floor + .03); expect(y(x, z)).toBeLessThan(floor + .15); }
+    for (const [x, z] of [[-14, 5.2], [12.5, -5.2], [29.5, 5.2]]) { expect(y(x, z)).toBeGreaterThan(floor + .03); expect(y(x, z)).toBeLessThan(floor + .15); }
   });
   it('wears a stepped sheet collar behind the nose with a cutout each side, and four flush fasteners', () => {
     const collar = lower().filter(m => (m.material as THREE.Material).name === 'Collar sheet steel');
@@ -137,12 +167,25 @@ describe('the coherent module’s case (L8.6 to L8.8, L8.10)', () => {
   });
 });
 
+describe('the shade between the fins (link-shell.js)', () => {
+  const text = async (fins: object) => {
+    paper();
+    const { platedShell } = await import('./link-shell.js'), m = new THREE.MeshStandardMaterial();
+    platedShell(m, { fins } as any);
+    const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+    m.onBeforeCompile(shader as any, null as any);
+    return { code: shader.fragmentShader, key: m.customProgramCacheKey() };
+  };
+  it('starts at once unless a level asks for a fade, so the copper plugs draw as they did', async () => {
+    const fins = { top: 2.77, depth: .39, along: 'z', centres: [0, 4.6], half: 1.1, run: [-2.65, 2.7] }, plain = await text(fins), soft = await text({ ...fins, fade: .3 });
+    expect(plain.code).not.toMatch(/inner \*=/); expect(plain.code).toContain('step(shN.y, 0.95);'); expect(plain.key).toMatch(/-x-0-false$/);
+    expect(soft.code).toContain('inner *= smoothstep(uFinRun.x, uFinRun.x + 0.3000, at)'); expect(soft.key).not.toBe(plain.key);
+  });
+});
+
 describe('the coherent module’s chips (L8.5)', () => {
   it('prints its marks at 1024 pixels in gray on black, the words as they were', async () => {
-    const words: string[] = [], fills: string[] = [];
-    const context = new Proxy({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), measureText: () => ({ width: 10 }), createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }), fillText: (t: string) => words.push(t) } as Record<string, unknown>, {
-      get: (t, k: string) => k in t ? t[k] : () => undefined, set: (t, k: string, v) => { if (k === 'fillStyle') fills.push(v); t[k] = v; return true; } });
-    vi.stubGlobal('document', { createElement: () => ({ width: 1, height: 1, getContext: () => context }) });
+    const { words, fills } = paper();
     const { laserMark, siliconDspTex, dressChips } = await import('./coherent-chips.js');
     for (const name of ['DRIVER', 'TIA']) expect((laserMark(name) as THREE.Texture).image).toMatchObject({ width: 1024, height: 1024 });
     expect(words).toEqual(['DRIVER', 'DISCRETE IC', 'TIA', 'DISCRETE IC']);

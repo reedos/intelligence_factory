@@ -62,6 +62,7 @@ for (const [name, spec] of Object.entries(FILES)) {
     }
   }
   const known = new Map(root.listMaterials().map(m => [m.getName(), m]));
+  for (const name of [...known.keys()]) if (/^(Housing|Latch slider|Collar sheet) /.test(name)) known.delete(name);   // the kit's own, from an earlier run: it brings them anew
   for (const [piece, parentName, names] of spec.pieces) {
     const had = new Set(root.listNodes());
     mergeDocuments(doc, await io.read(`${KIT}/housing-${piece}-web.glb`));

@@ -38,6 +38,15 @@ beforeAll(async()=>{
 });
 
 describe('coherent packaging qualifications remain visible in the interactive scene',()=>{
+  it('draws the housing kit with the normals of its file: worked out again they break along the lid’s bevels',()=>{
+    const b=build(1),kit=meshes(b.scene).filter(m=>m.userData.housingKit),shipped=new Map(meshes(assets.get('coherent').scene).map(m=>[m.name,m]));
+    expect(kit.map(m=>m.name)).toEqual(expect.arrayContaining(['coherent-hardware_cover_lid','coherent-hardware_base_shell','coherent-hardware_base_housing_collar-sheet-steel']));
+    for(const m of kit){
+      const n=m.geometry.attributes.normal,s=shipped.get(m.name)!.geometry.attributes.normal;let off=0;expect(n.count).toBe(s.count);
+      for(let i=0;i<n.count;i++)off=Math.max(off,Math.abs(n.getX(i)-s.getX(i)),Math.abs(n.getY(i)-s.getY(i)),Math.abs(n.getZ(i)-s.getZ(i)));
+      expect(off,m.name).toBeLessThan(1e-6);
+    }
+  });
   it('coherent overview sightlines reach both optical packages without a distant housing obstruction',()=>{
     const b=build(1),asset=b.scene.children.find((o:THREE.Object3D)=>o.name.startsWith('Blender'));
     b.scene.updateMatrixWorld(true);

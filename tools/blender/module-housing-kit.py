@@ -17,16 +17,17 @@ out, detail = pathlib.Path(sys.argv[sys.argv.index('--') + 1]), sys.argv[sys.arg
 out.mkdir(parents=True, exist_ok=True)
 HD = detail == 'hd'
 pick = lambda web, hd: hd if HD else web
-SHELL, CASE, LID, LATCH, COLLAR, SCREW, SHADE, STIFF = ('Housing satin nickel', 'Housing die-cast case', 'Housing plated lid', 'Latch slider steel',
-    'Collar sheet steel', 'Housing screw steel', 'Housing recess shade', 'DSP stiffener nickel')
+SHELL, CASE, LID, LATCH, COLLAR, SCREW, SHADE, RECESS, STIFF = ('Housing satin nickel', 'Housing die-cast case', 'Housing plated lid', 'Latch slider steel',
+    'Collar sheet steel', 'Housing screw steel', 'Housing recess shade', 'Housing recess metal', 'DSP stiffener nickel')
 LOOKS = {   # linear colour, metallic, roughness, finish word, what it is
     SHELL: ((.60, .60, .59), 1, .42, 'Blast', 'both halves of the level 6 module: die-cast, plated satin nickel'),
     CASE: ((.60, .60, .59), 1, .46, 'Blast', 'the coherent module\'s lower case: one casting, bead-blasted and plated'),
     LID: ((.60, .60, .59), 1, .42, 'Blast', 'the coherent module\'s lid, as the case'),
-    LATCH: ((.215, .205, .19), 1, .40, 'Brushed', 'the latch slider and its bridge: darker stamped spring steel'),
+    LATCH: ((.33, .31, .28), 1, .40, 'Brushed', 'the latch slider and its bridge: stamped spring steel, darker than the case and plainly metal'),
     COLLAR: ((.40, .395, .38), 1, .34, 'Brushed', 'the coherent module\'s sheet collar: thin stamped steel, brighter than the slider'),
     SCREW: ((.52, .52, .51), 1, .32, 'Machined', 'flush screws'),
-    SHADE: ((.012, .012, .013), .2, .7, 'Grain', 'shade in windows, sockets, holes and the parting line'),
+    SHADE: ((.012, .012, .013), .2, .7, 'Grain', 'shade in screw sockets, blind holes and the parting line, nowhere else'),
+    RECESS: ((.34, .34, .335), 1, .55, 'Blast', 'the back of the latch recess and of the latch windows: metal of the case, in shade'),
     STIFF: ((.62, .62, .61), 1, .38, 'Brushed', 'the frame round the coherent DSP, stamped in one piece'),
 }
 GROUPS = {g: {'node': g, 'word': g} for g in ('base', 'latch', 'lid', 'flat', 'cbase', 'clid', 'cboard')}
@@ -76,6 +77,17 @@ def curve(x0, x1, top, depth, n=None):
     return [(x0 + (x1 - x0) * k / n, top - depth * max(0., 1 - (2 * k / n - 1) ** 2) ** 1.4) for k in range(n + 1)]
 
 
+def cord(seam, runs):
+    """what the parting line shows: a dark gasket cord. It hangs in the lid's edge, so the lower half's rim is clean metal when the module is open"""
+    for a, b_ in runs:
+        wall([(a, seam - SEAM + .01), (b_, seam - SEAM + .01), (b_, seam + .2), (a, seam + .2)], 10.72, 11.02, SHADE, 0)
+
+
+def recess(win, y0, y1, z=10.27):
+    """the back of the recess behind the slider's tongue, laid on the wall that closes it: the case's metal in shade"""
+    wall([(win[0] - .08, y0), (win[1] + .08, y0), (win[1] + .08, y1), (win[0] - .08, y1)], z, 10.34, RECESS, 0)
+
+
 def guard(mat):
     """over the card's contacts: a plate with four slots, two long ones and two that open out at the corners"""
     s = [K.rect(-52.15, -44.75, c - 1.5, c + 1.5, 1.5, pick(5, 10)) for c in (-3.27, 3.27)]
@@ -98,7 +110,9 @@ def finned(sh, seam, mat, xa, xb, win, field, xs, front=62.1, mouth=((-9.9, 9.9,
     wall([(STOP, seam), (win[0], seam), (win[0], win[3]), (win[1], win[3]), (win[1], seam), (front - 1.1, seam), (front - 1.1, 12.0), (X(41.5), 12.0)] + low[::-1]
          + [(X(26.6), 12.0), (X(26.6), 8.7), (STOP, 8.7)], *ZL1, mat, .1)
     wall([(STOP, seam - .55), (front - 1.1, seam - .55), (front - 1.1, 8.3), (STOP, 8.3)], *ZL0, mat, .1)
-    wall([(win[0] - .1, seam - .3), (win[1] + .1, seam - .3), (win[1] + .1, win[3] + .1), (win[0] - .1, win[3] + .1)], 10.12, 10.24, SHADE, 0)
+    recess(win, seam + .02, win[3] + .1, 10.12)
+    part(CTX, 'lid seam')
+    cord(seam, ((STOP + .3, win[0] - .15), (xb + .15, front - .35)))
     part(CTX, 'lid floor')
     P(R(-44.1, thin + .5 if thin else X(28.0), -9.9, 9.9), [], 6.3, 9.2, mat, 'y', .1)
     if thin:
@@ -143,16 +157,15 @@ def base(mat, y0, top, xa, xb, win, front, floor, ledge, xc):
     wall([(STOP, y0)] + under + [(xa, win[2]), (win[0], win[2]), (win[0], top), (STOP, top)], *ZL2, mat, .25)
     wall([(xb, y0), (front, y0), (front, top), (xb, top)], *ZL2, mat, .25)
     r = y0 + .45
-    wall([(STOP, r), (front - 1.0, r), (front - 1.0, top), (win[1], top), (win[1], win[2]), (win[0], win[2]), (win[0], top), (STOP, top)], 10.2, 10.7, mat, .1)
-    part(CTX, 'base seam')
-    for a, b_ in ((STOP + .3, win[0] - .15), (xb + .15, front - .35)):          # what the parting line shows: a dark gasket cord
-        wall([(a, top - .2), (b_, top - .2), (b_, top + SEAM - .01), (a, top + SEAM - .01)], 10.45, 11.02, SHADE, 0)
-    wall([(win[0] - .1, win[2] - .1), (win[1] + .1, win[2] - .1), (win[1] + .1, top - .15), (win[0] - .1, top - .15)], 10.17, 10.26, SHADE, 0)
+    wall([(STOP, r), (front - 1.0, r), (front - 1.0, top), (win[1], top), (win[1], win[2]), (win[0], win[2]), (win[0], top), (STOP, top)], 10.26, 10.7, mat, .1)
+    part(CTX, 'base recess')
+    wall([(STOP, y0 + .45), (front - 1.0, y0 + .45), (front - 1.0, top), (STOP, top)], 10.2, 10.31, mat, .05)   # whole from end to end: no opening shows inside
+    recess(win, win[2] - .1, top - .02)
     part(CTX, 'base inside')
     lip = 8.9 if ledge > 1.2 else 8.7
     P(R(STOP + .05, front - 1.05, -10.3, 10.3), [K.rect(-42.6, front - 3.4, -lip, lip, 2.4, pick(5, 12))], floor - .1, ledge, mat, 'y', .3)
-    for x, z in EJECT[CTX]:                                                      # witness marks of the die's ejector pins
-        P(K.disc(x, z, 1.15, pick(18, 40)), [], floor - .2, floor + .07, mat, 'y', .05, False, 1)
+    for x, z in EJECT[CTX]:                                                      # witness marks of the die's ejector pins: a soft raised rim, a tenth of a millimetre, round a flat
+        turned([(1.4, floor - .2), (1.4, floor - .01), (1.2, floor + .1), (1.0, floor + .05), (0, floor + .05)], mat, x, z, pick(28, 64))
     for x0, x1, z0, z1 in RIBS[CTX]:
         P(K.rect(x0, x1, z0, z1, .45, pick(3, 6)), [], floor - .1, ledge - .14, mat, 'y', .22, False)
 
@@ -160,7 +173,7 @@ def base(mat, y0, top, xa, xb, win, front, floor, ledge, xc):
 # ------------------------------------------------------------------------------------------------ level 6
 SCREWS = {'base': [(-35.4, z) for z in (-9.0, 9.0)] + [(35.6, z) for z in (-9.0, 9.0)], 'cbase': [(-41.8, z) for z in (-9.0, 9.0)]}
 NOTCH = {'base': [K.rect(3.0, 5.6, s * 8.95 - .28, s * 8.95 + .28, .25) for s in (-1, 1)] + [K.disc(-11.5, z, .75, 14) for z in (-5.6, 5.6)], 'cbase': []}
-EJECT = {'base': [(x, z) for x in (-36, -4, 22) for z in (-6.6, 6.6)] + [(48.5, 0)], 'cbase': [(x, z) for x in (-14, 12.5, 29.5) for z in (-6.3, 6.3)] + [(39.2, 0)]}
+EJECT = {'base': [(x, z) for x in (-36, -4, 22) for z in (-6.6, 6.6)] + [(48.5, 0)], 'cbase': [(x, z) for x in (-14, 12.5, 29.5) for z in (-5.2, 5.2)] + [(39.2, 0)]}
 RIBS = {'base': [(-20.5, -19.5, -8.95, 8.95), (9.5, 10.5, -8.95, 8.95), (37.0, 38.0, -8.95, 8.95)],
         'cbase': [(-20.6, -19.6, -8.75, 8.75), (4.4, 5.4, -8.75, 8.75), (22.4, 23.4, -8.75, 8.75), (33.8, 34.8, -8.75, 8.75)]}
 WIN6, XA6, XB6 = (-4.5, 1.25, 2.6, 6.5), 1.25, 58.5
@@ -181,10 +194,9 @@ part('latch', 'latch slider')
 hook = K.rect(33.1, 37.3, 4.5, 6.8, .35)
 S = [(1.6, .95), (51.6, .95), (51.6, .03), (58.1, .03), (58.1, 8.05), (1.6, 8.05), (1.6, 6.35), (2.35, 6.35), (2.35, 5.75), (-3.3, 5.75), (-3.3, 3.35), (2.35, 3.35), (2.35, 2.75), (1.6, 2.75)]
 wall(rounded(S, [.35, 0, 0, .3, .5, .45, .15, .12, .12, .45, .45, .12, .12, .15]), 10.74, 11.25, LATCH, .12, [hook])
-wall(R(32.6, 37.8, 4.1, 7.2), 10.66, 10.76, SHADE, 0)
+wall(R(32.6, 37.8, 4.1, 7.2), 10.66, 10.76, RECESS, 0)
 wall(rounded([(33.0, 5.25), (35.3, 5.25), (35.3, 4.75), (36.1, 4.75), (36.1, 6.55), (35.3, 6.55), (35.3, 6.05), (33.0, 6.05)], .1), 10.72, 11.15, LATCH, .08)   # the sprung hook in its window
 wall([(-3.3, 3.75), (-2.75, 3.75), (-2.75, 5.35), (-3.3, 5.35)], 10.3, 10.95, LATCH, .1)                                                                    # the tongue's lip, turned in
-wall(R(6.6, 11.5, .97, 8.03), 11.1, 11.285, LATCH, .05)                         # the two bends across it
 part('latch', 'latch bridge')
 win = [rounded([(53.2, s * 4.4), (55.7, s * 4.4), (55.7, s * 6.6), (53.2, s * 6.6)], .3) for s in (-1, 1)]
 P(R(51.62, 58.1, -11.05, 11.05), win, .03, .46, LATCH, 'y', .1)
@@ -213,7 +225,8 @@ nb = nx(XB6)
 wall([(END, 8.2), (FS, 8.2), (FS, b0), (WIN6[0], b0), (WIN6[0], WIN6[3]), (XA6, WIN6[3]), (XA6, 8.2), (nb, 8.2), (nb, b0), (NF, b0)] + ramp[:1:-1] + [(END, 9.5)], *ZL2, SHELL, .25)
 wall([(FS, b0), (WIN6[0], b0), (WIN6[0], WIN6[3]), (WIN6[1], WIN6[3]), (WIN6[1], b0), (NF - 1.1, b0), (NF - 1.1, 11.9), (42.6, 11.9), (41.0, 9.0), (36.0, 8.6), (FS, 8.6)], *ZL1, SHELL, .1)
 wall([(FS, b0 - .55), (NF - 1.1, b0 - .55), (NF - 1.1, 11.9), (42.6, 11.9), (41.0, 9.0), (36.0, 8.6), (FS, 8.6)], *ZL0, SHELL, .1)
-wall([(WIN6[0] - .1, b0 - .3), (WIN6[1] + .1, b0 - .3), (WIN6[1] + .1, WIN6[3] + .1), (WIN6[0] - .1, WIN6[3] + .1)], 10.12, 10.24, SHADE, 0)
+recess(WIN6, b0 + .02, WIN6[3] + .1, 10.12)
+cord(b0, ((FS + .3, WIN6[0] - .15), (nb + .15, NF - .35)))
 P(R(FS + .15, FS + 1.15, -9.9, 9.9), [], 2.95, 8.5, SHELL, 'y', .12)
 P(R(-39.3, -27.7, -5.8, 5.8, .8), [], 5.08, 8.4, SHELL, 'y', .2)
 
@@ -223,8 +236,8 @@ SH, WINC, XAC, XBC, CF = -15.6, (.4, 6.1, 2.6, 6.5), 6.1, 43.9, 46.5
 CTX, DY = 'cbase', -.5
 base(CASE, -.1, 6.25, XAC, XBC, WINC, CF, .5, 1.05, XAC)
 part('cbase', 'case pedestal')
-P(R(-39.6, -24.4, -7.4, 7.4, 1.0), [], .4, 1.05, CASE, 'y', .3)
-P(R(-37.4, -26.6, -5.4, 5.4, .7), [], .9, 1.08, CASE, 'y', .08)
+P(R(-39.6, -24.4, -7.4, 7.4, 1.0), [], .4, .92, CASE, 'y', .3)
+P(R(-37.4, -26.6, -5.4, 5.4, .7), [], .8, 1.05, CASE, 'y', .1)
 P(R(-44.1, -43.1, -10.3, 10.3), [], .4, 1.0, CASE, 'y', .08)
 wall([(-46.6, .4), (-43.6, .4), (-43.6, 1.04), (-45.1, 1.04)], 6.9, 7.9, CASE, .1)
 part('cbase', 'case bosses')
@@ -242,7 +255,7 @@ wall([(1.6, 3.75), (2.15, 3.75), (2.15, 5.35), (1.6, 5.35)], 10.3, 10.95, COLLAR
 part('cbase', 'collar band')                                                     # the front strip laps the sleeve and stands a sheet higher: the step
 cut = rounded([(36.6, 2.7), (41.2, 2.7), (41.2, 6.3), (36.6, 6.3)], .5)
 wall(rounded([(33.4, -.09), (43.6, -.09), (43.6, 8.08), (33.4, 8.08)], [0, 0, .5, .3]), 10.9, 11.28, COLLAR, .12, [cut])
-wall(R(36.2, 41.6, 2.3, 6.7), 10.86, 10.93, SHADE, 0)
+wall(R(36.2, 41.6, 2.3, 6.7), 10.86, 10.93, RECESS, 0)
 wall(rounded([(36.5, 3.95), (39.2, 3.95), (39.2, 3.3), (40.1, 3.3), (40.1, 5.7), (39.2, 5.7), (39.2, 5.05), (36.5, 5.05)], .12), 10.82, 11.2, COLLAR, .08)
 bw = [rounded([(36.6, s * 2.6), (41.2, s * 2.6), (41.2, s * 6.2), (36.6, s * 6.2)], .5) for s in (-1, 1)]
 P(R(33.4, 43.6, -11.05, 11.05), bw, -.09, .3, COLLAR, 'y', .12)
@@ -252,6 +265,8 @@ finned(SH, 6.35, LID, XAC, XBC, WINC, K.rect(27.8, 43.2, -10.2, 10.2, .6, pick(4
        mouth=((-9.9, 9.9, 4.9), (-9.9, -4.2, 2.95), (4.2, 9.9, 2.95)), thin=4.6)
 part('clid', 'lid pedestal')
 P(R(-39.3, -24.7, -7.3, 7.3, .8), [], 3.85, 6.5, LID, 'y', .2)
+part('clid', 'lid tab lug')                                                      # the inner wall comes down round the bracket that holds the pull tab
+wall(rounded([(41.0, 6.6), (42.4, 4.3), (45.35, 4.3), (45.35, 6.6)], [0, .7, .5, 0]), 9.35, 10.36, LID, .2)
 
 CTX, DY = 'cboard', 0
 part('cboard', 'DSP stiffener')

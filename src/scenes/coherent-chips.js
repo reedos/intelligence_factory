@@ -3,7 +3,7 @@
 // were glossy navy boxes with a 256-pixel mark, and the DSP a bright blue checkerboard. The words and the blocks are the same.
 import { canvasTex } from './side-kit.js';
 
-const MARK = '#74777a', MOLD = '#141415';
+const MARK = '#74777a', MOLD = '#141415', HOT = '#f2876e', HOT_PRINT = 1.6;
 
 /** A package's laser mark, drawn at 1024: the part's name, DISCRETE IC, and the pin-1 dimple. */
 export function laserMark(name) {
@@ -17,10 +17,12 @@ export function laserMark(name) {
 }
 
 /** The DSP die from above: the blocks of side-kit.js dspTex, in the same places, as a faint print on silicon. */
-export function siliconDspTex() {
+export const siliconDspTex = () => dspPrint('#1b1e23', a => `rgba(176,186,196,${a})`);
+/** The same die as the heat layer lights it: the salmon of level 6's hot DSP, the blocks a step lighter. */
+export const hotDspTex = () => dspPrint(HOT, a => `rgba(255,214,190,${(a * HOT_PRINT).toFixed(3)})`);
+function dspPrint(base, ink) {
   return canvasTex(1024, 1024, (g, w, h) => {
-    g.fillStyle = '#1b1e23'; g.fillRect(0, 0, w, h);
-    const ink = a => `rgba(176,186,196,${a})`;
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 8; i++) {                                           // host-side SerDes (left), line-side (right): transmit above, receive below
       const y = 2 * (i < 4 ? 30 + i * 52 : 282 + (i - 4) * 52);
       g.fillStyle = ink(i < 4 ? .26 : .19); g.fillRect(16, y, 100, 76); g.fillRect(w - 116, y, 100, 76);
@@ -43,6 +45,8 @@ export function dressChips(model) {
       if (chip) {
         const molded = +chip[1] > 2;
         if (!top) m.color.setRGB(...(molded ? [.0072, .0072, .0075] : [.030, .032, .036]));
+        // the heat layer turns this up; one flat orange over the dark silicon hid the print, so the glow carries the print itself
+        if (top && chip[1] === '0') { m.emissive.set(0xffffff); m.emissiveMap = hotDspTex(); }
         if (molded || chip[1] === '0' || !top) Object.assign(m, molded ? MOLDED : SILICON);
       } else if (/^(Molded active package|Physical 7|Dark underfill epoxy)$/.test(m.name)) {
         m.color.setRGB(...(m.name === 'Physical 7' ? [.016, .016, .0165] : [.0085, .0085, .009])); Object.assign(m, MOLDED);
