@@ -488,7 +488,7 @@ function getScene(i) {
       b.look = { ...b.look, envIntensity: lookOf(i).envIntensity * lift };
     }
     // the hardware levels stand on the studio stage: a tiled floor and a lit ring wall (studio-stage.js)
-    if (i >= 3 && params.get('stage') !== '0') { b.stage = addStudioStage(b.scene, { unit: SCENES()[i].unit, camera: b.camera, rack: i === 3 }); b.scene.fog = null; }
+    if (i >= 3 && params.get('stage') !== '0') { b.stage = addStudioStage(b.scene, { unit: SCENES()[i].unit, camera: b.camera, rack: i === 3, ...b.stageOptions }); b.scene.fog = null; }
     // and every bare or plated metal on them takes its family's one set of values (metal-library.js)
     if (i >= 3 && params.get('metals') !== '0') b.metals = applyMetalLibrary(b.scene, b.metalFinish);
     b.afterMetals?.(b);   // a level's own last word on its finish, once the shared passes above have run (rack-metal.js)
@@ -948,7 +948,8 @@ function focusDof() {
 export const campusFocusInfo = () => ({ enabled: campusSoftFocus, available: !!dofs[1] && tierOf(1).dof, strength: campusFocusStrength });
 export function setCampusFocus(enabled) { campusSoftFocus = !!enabled; emit('campus-presentation'); }
 function housingFrame(c) {
-  return fitHousing(c, built[ui.scene]?.housingBounds, view.clientWidth, view.clientHeight, safeBox());
+  const b = built[ui.scene], safe = safeBox();   // `housingSafe`: a level that knows better where its hardware may stand, beside the title and not only under it
+  return fitHousing(c, b?.housingBounds, view.clientWidth, view.clientHeight, b?.housingSafe?.(view.clientWidth, view.clientHeight, safe) || safe);
 }
 // phones held upright (round-1 review, 10/11/2026): the rack's overview closes in a little, since it sat small in the
 // frame, and the package's pulls back, since it cut pins off at the sides
@@ -1982,7 +1983,7 @@ function updatePins() {
     // the hall's thirteen parts crowd a busy scene (round-3 review): there only the selected pin's name is drawn, the
     // others on hover or focus, and the numbered Parts list beside the view names them all
     const quiet = ui.scene === HALL_LEVEL && !sel;
-    const labelBox = namesInChip || p.mapNamed || quiet ? null : pinLabelBox(x, y, labelWidth, w, h, [...taken, ...circles], sel, true);
+    const labelBox = namesInChip || p.mapNamed || quiet ? null : pinLabelBox(x, y, labelWidth, w, h, [...taken, ...circles], sel, !sel && p.hs?.label === 'over');
     p.el.classList.remove('flip');
     const hideLabel = !labelBox;
     const left = labelBox?.left ?? x + 18;
@@ -1991,7 +1992,7 @@ function updatePins() {
     if (labelBox) taken.push(labelBox);
   }
   // the side levels' captions, as page text: clear of the title, buttons, pins and pin labels
-  sceneCaptions.update(isSide(ui.scene) ? built[ui.scene]?.scene : null, camera, w, h, [...taken, ...circles], THREE);
+  sceneCaptions.update(isSide(ui.scene) ? built[ui.scene]?.scene : null, camera, w, h, [...taken, ...circles], THREE, built[ui.scene]?.captionsKeepOff?.());
   syncPinChip(namesInChip ? pins.find(q => q.id === ui.selected) : null, [...taken, ...circles], w, h);
 }
 // phones: the selected pin's name, in a chip along the foot of the view (above the sheet); it moves to the top when

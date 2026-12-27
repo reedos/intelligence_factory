@@ -603,6 +603,8 @@ def coherent():
     export('coherent-hardware',m,[L,W])
 
 # ---------- the copper heads: OSFP plugs (10/31/2026; one cable a head 12/12/2026) ----------
+# Not used since 12/26/2026: tools/blender/copper-cable-kit.py draws the three plugs whole, at true length. Kept for its record;
+# do not put its copper file at public/models/copper-hardware.glb, whose mesh names the page no longer reads.
 # Scene cm, as side-geometry.js (OSFP_HEAD, COPPER_CARD): x across, y up, z along the head (host at +z). The shell
 # follows the OSFP MSA rev 5.22 (osfp-msa) and NVIDIA's MCP4Y10 drawings (nvidia-mcp4y10-specs): 22.58 mm wide,
 # 13.00 mm tall finned and 9.50 mm flat; the forward stop (the bottom case's wall faces) 9.62 mm from the back, 3.92 mm

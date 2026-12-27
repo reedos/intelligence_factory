@@ -262,6 +262,8 @@ describe('Blender mechanical layers preserve native technical diagrams',()=>{
     const cover=asset.getObjectByName('coherent-hardware_cover_lid')!,box=new THREE.Box3().setFromObject(cover),case_=new THREE.Box3().setFromObject(shell!);
     expect(box.min.x).toBeCloseTo(case_.min.x,3);expect(box.max.x).toBeCloseTo(case_.max.x,3);
   });
+  // the plugs to the end of their boots: since 12/26/2026 the copper cables run on behind them, out of the picture on purpose
+  const inPicture=(m:THREE.Object3D)=>!/^copper-hardware_cable_/.test(m.name)||/strain-boot$/.test(m.name);
   it('three copper heads including lifted covers fit compact and tall-phone overview frames',()=>{
     const b=build(2),asset=b.scene.children.find((o:THREE.Object3D)=>o.name.startsWith('Blender'));
     asset.updateMatrixWorld(true);
@@ -269,7 +271,7 @@ describe('Blender mechanical layers preserve native technical diagrams',()=>{
       const aspect=width/height,preset=cameraPresetFor(b.camera,width,height),camera=new THREE.PerspectiveCamera(aspect<.9?48:35,aspect,.05,300);
       camera.position.fromArray(preset.pos);camera.lookAt(new THREE.Vector3().fromArray(preset.target));camera.updateMatrixWorld();
       let edge=0;
-      for(const mesh of meshes(asset)) {
+      for(const mesh of meshes(asset).filter(inPicture)) {
         const positions=mesh.geometry.attributes.position,p=new THREE.Vector3();
         for(let i=0;i<positions.count;i++) {
           p.fromBufferAttribute(positions,i).applyMatrix4(mesh.matrixWorld).project(camera);
@@ -424,28 +426,28 @@ describe('the coherent module carries the parts kit of the Unreal build (12/10/2
   const b=build(2),asset=b.scene.children.find((o:THREE.Object3D)=>o.name.startsWith('Blender'));
   const box=(name:string)=>{asset.updateMatrixWorld(true);return new THREE.Box3().setFromObject(asset.getObjectByName(name));};
   expect(b.presentation).toMatchObject({startClosed:true,toggle:true,label:'plugs'});
-  const names={lid:'cover_lid',pull:'pull_pull',chip:'aec_chip_nickel',cable:'base_kit_plug-cable-jacket',boot:'base_kit_plug-strain-boot',shell:'base_shell',lower:'base_backshell',upper:'cover_backshell',insert:'base_kit_plug-backshell-insert'};
-  const read=()=>({...Object.fromEntries(Object.entries(names).map(([k,n])=>[k,box('copper-hardware_'+n)])),card:box('BLENDER_copper-internals_0000')}) as Record<string,THREE.Box3>;
+  const names={lid:'cover_lid',pull:'pull_pull',latch:'pull_latch',chip:'aec_chip_nickel-plated-package-lid',card:'card_card-laminate-edge',cable:'cable_plug-cable-jacket',boot:'cable_plug-strain-boot',shell:'base_shell',lower:'base_backshell',upper:'cover_backshell'};
+  const read=()=>Object.fromEntries(Object.entries(names).map(([k,n])=>[k,box('copper-hardware_'+n)])) as Record<string,THREE.Box3>;
   const open=read();
   b.presentation.setExplode(0,{immediate:true});b.update(1,.016);
   const shut=read(),down=(k:string)=>open[k].min.y-shut[k].min.y;
   expect(down('lid')).toBeCloseTo(1.45,2);
   expect(down('card')).toBeCloseTo(.51,2);expect(open.chip.max.y-shut.chip.max.y).toBeCloseTo(.51,2);
   expect(shut.shell.max.y).toBeCloseTo(open.shell.max.y,5);
-  // closed, a finned plug stands 13.2 mm (OSFP: 13.0); the card's mid-plane is 3.90 mm above the plug's bottom
-  // (OSFP MSA Fig. 3-8) and the tallest chip clears the ceiling
-  expect(shut.lid.max.y).toBeCloseTo(1.32,1);
-  expect((shut.card.min.y+shut.card.max.y)/2-shut.shell.min.y).toBeCloseTo(.39,2);
-  expect(shut.chip.max.y).toBeLessThan(.63+1.465-1.45);                     // the cover's underside, 6.3 mm up, lifted 14.65
-  // the backshell opens about its cable's axis: cable, boot and lower half come down 2 mm, the upper half and the pull
-  // 16.5, so shut the backshell stands on the plug's bottom plane, 14 mm tall, its halves met (12/12/2026, Reed: "don't
-  // look entirely enclosed")
-  for(const k of ['cable','boot','lower','insert']) expect(down(k),k).toBeCloseTo(.2,2);
-  for(const k of ['upper','pull']) expect(down(k),k).toBeCloseTo(1.65,2);
-  expect(shut.lower.min.y).toBeCloseTo(shut.shell.min.y,2);
-  expect(shut.upper.max.y-shut.lower.min.y).toBeCloseTo(1.41,2);
+  // closed, a finned plug stands 13.0 mm over its bottom (OSFP; the body's last 15 mm reach 1.5 mm lower, as NVIDIA
+  // dimensions it); the card's mid-plane is 3.90 mm above the bottom (OSFP MSA Fig. 3-8) and the tallest chip clears the ceiling
+  expect(shut.lid.max.y).toBeCloseTo(1.3,2);expect(shut.shell.min.y).toBeCloseTo(-.15,1);
+  expect((shut.card.min.y+shut.card.max.y)/2).toBeCloseTo(.39,2);
+  expect(shut.chip.max.y).toBeLessThan(.63);                                 // the cover's underside, 6.3 mm up
+  // the molded housing opens about its cable's axis: the cable and its boot come down with the card and its pairs, one piece;
+  // the upper half, the latch and the pull with the metal; the lower half stays. Shut, its halves meet and it stands
+  // 11.5 mm tall behind the body (12/12/2026, Reed: "don't look entirely enclosed")
+  for(const k of ['cable','boot']) expect(down(k),k).toBeCloseTo(.51,2);
+  for(const k of ['upper','pull','latch']) expect(down(k),k).toBeCloseTo(1.45,2);
+  expect(down('lower')).toBeCloseTo(0,5);
+  expect(shut.upper.max.y-shut.lower.min.y).toBeCloseTo(1.15,2);
   expect(shut.upper.min.y-shut.lower.max.y).toBeGreaterThanOrEqual(-1e-4);expect(shut.upper.min.y-shut.lower.max.y).toBeLessThan(.02);
-  expect(shut.pull.min.y).toBeGreaterThanOrEqual(shut.upper.max.y-1e-4);expect(shut.pull.min.y).toBeGreaterThan(shut.lid.max.y);
+  expect(shut.pull.min.y).toBeGreaterThanOrEqual(shut.upper.max.y-.05);                       // the pull's rails dip to rest on the housing
   // the lid prints come down with their lids; the routes stay on
   const prints:any[]=[];b.scene.traverse((o:any)=>{if(/Copper (DAC|ACC|AEC) lid print/.test(o.name))prints.push(o);});
   expect(prints).toHaveLength(3);
@@ -494,7 +496,7 @@ describe('complete link housings',()=>{
     const aspect=width/height,preset=cameraPresetFor(b.camera,width,height),camera=new THREE.PerspectiveCamera(aspect<.9?48:35,aspect,.05,300);
     camera.position.fromArray(preset.pos);camera.lookAt(new THREE.Vector3().fromArray(preset.target));camera.updateMatrixWorld();
     let edge=0,minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
-    for(const m of meshes(asset)) {
+    for(const m of meshes(asset).filter(m=>!/^copper-hardware_cable_/.test(m.name)||/strain-boot$/.test(m.name))) {   // the copper cables run on out of the picture
      const positions=m.geometry.attributes.position,p=new THREE.Vector3();
      for(let j=0;j<positions.count;j++) {p.fromBufferAttribute(positions,j).applyMatrix4(m.matrixWorld).project(camera);edge=Math.max(edge,Math.abs(p.x),Math.abs(p.y));minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y);}
     }
@@ -511,7 +513,7 @@ describe('photo-grounded copper inspection',()=>{
  it('animates all eight transmit and eight receive pairs per head in the correct directions',()=>{
   const b=build(2);expect(b.dataFlows).toHaveLength(48);
   for(const hx of [-4.6,0,4.6]) {
-   const paths=b.dataFlows.filter((f:any)=>Math.abs(f.path.getPoint(0).x-hx)<1.2&&Math.abs(f.path.getPoint(1).x-hx)<1.2);
+   const paths=b.dataFlows.filter((f:any)=>[0,1].some(u=>{const p=f.path.getPoint(u);return p.z>2&&Math.abs(p.x-hx)<1.2;}));   // by its end at the host: the other is far off along the cable
    expect(paths).toHaveLength(16);
    expect(paths.filter((f:any)=>f.path.getPoint(0).z>f.path.getPoint(1).z)).toHaveLength(8);
    expect(paths.filter((f:any)=>f.path.getPoint(0).z<f.path.getPoint(1).z)).toHaveLength(8);
@@ -524,24 +526,31 @@ describe('photo-grounded copper inspection',()=>{
   const {COPPER_HEADS,copperCables}=await import('./side-geometry.js');
   const opts=options(),b=wrappers[2].build(opts),asset=b.scene.children.find((o:THREE.Object3D)=>o.name.startsWith('Blender'));
   builds.push(b);b.scene.updateMatrixWorld(true);
-  const jacket=meshes(asset).filter(m=>/_kit_plug-(strain-boot|cable-jacket|cable-braid|cable-wrap|crimp-ferrule)$/.test(m.name));
-  expect(jacket.length).toBe(5);
-  for(const [kind,hx] of COPPER_HEADS as [string,number][]) for(const cable of copperCables(kind,hx)) for(const z of [-4.8,-5.3,-5.8]) {
+  const jacket=meshes(asset).filter(m=>/_cable_plug-(strain-boot|cable-jacket|cable-jacket-purple|cable-braid|cable-wrap|crimp-ferrule)$/.test(m.name));
+  expect(jacket.length).toBe(6);
+  for(const [kind,hx] of COPPER_HEADS as [string,number][]) for(const cable of copperCables(kind,hx)) for(const z of [-6.6,-9,-12,-14]) {
    const ray=new THREE.Raycaster(new THREE.Vector3(cable.x,3,z),new THREE.Vector3(0,-1,0));
    expect(ray.intersectObjects(jacket).length,`${kind} cable ${cable.port} at z ${z}`).toBeGreaterThan(0);
   }
   const materials=jacket.flatMap(m=>(Array.isArray(m.material)?m.material:[m.material]) as THREE.MeshStandardMaterial[]);
   b.update(1,1/60);
-  for(const m of materials){expect(m.transparent,m.name).toBe(true);expect(m.opacity,m.name).toBeLessThanOrEqual(.3);expect(m.depthWrite,m.name).toBe(false);}
+  // The jacket and the boot keep their own color over the light (review 12/26/2026: the pulses had turned all three cables green),
+  // so they are drawn after it; what lies under them stays clear.
+  const over=(m:THREE.Material)=>/cable jacket|strain boot/.test(m.name);
+  for(const m of materials){expect(m.transparent,m.name).toBe(true);expect(m.opacity,m.name).toBeLessThanOrEqual(over(m)?.92:.3);expect(m.depthWrite,m.name).toBe(/strain boot/.test(m.name));}
+  for(const m of jacket) if(over(m.material as THREE.Material)) for(const line of b.flowRibbons.batches.find((x:any)=>x.key==='dataFlows').group.children.slice(0,2)) expect(m.renderOrder,m.name).toBeGreaterThan(line.renderOrder);
+  // on the card every lane is at full strength; in the cable two each way go on, fainter
+  for(const f of b.dataFlows){expect(f.fade(new THREE.Vector3(0,1,0))).toBe(1);expect(f.fade(new THREE.Vector3(0,1,-14))).toBeLessThanOrEqual(.5);}
+  expect(b.dataFlows.filter((f:any)=>f.fade(new THREE.Vector3(0,1,-14))>0)).toHaveLength(12);
   opts.state.mode='power';b.update(2,1/60);
   for(const m of materials){expect(m.transparent,m.name).toBe(false);expect(m.opacity,m.name).toBe(1);expect(m.depthWrite,m.name).toBe(true);}
-  expect(b.inspection.scope).toContain('upper halves of the backshell are opened');
+  expect(b.inspection.scope).toContain('upper halves of the housing are opened');
  });
 });
 
 describe('copper heads drawn as OSFP plugs (OSFP MSA, NVIDIA MCP4Y10 and MCA4J80, Credo 800G OSFP AEC)',()=>{
- // scene cm: the head's back (card end) at z 2.6, the cover lifted 1.465 cm for inspection
- const LIFT=1.465,BACK=2.6;
+ // scene cm: the head's back (card end) at z 2.6, the cover lifted 1.45 cm for inspection
+ const LIFT=1.45,BACK=2.6;
  const verts=(list:THREE.Mesh[],keep:(p:THREE.Vector3)=>boolean)=>{const out:THREE.Vector3[]=[];for(const m of list){const pos=m.geometry.attributes.position;for(let i=0;i<pos.count;i++){const p=new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(m.matrixWorld);if(keep(p))out.push(p);}}return out;};
  const asset=()=>{const b=build(2),a=b.scene.children.find((o:THREE.Object3D)=>o.name.startsWith('Blender'));b.scene.updateMatrixWorld(true);return {b,a};};
  it('bottom cases are 22.58 mm wide and end at the forward stop: 9.62 mm from the back finned, 3.92 mm on the flat top (OSFP-RHS)',async()=>{
@@ -549,13 +558,14 @@ describe('copper heads drawn as OSFP plugs (OSFP MSA, NVIDIA MCP4Y10 and MCA4J80
   const shell=meshes(a).filter(m=>m.name==='copper-hardware_base_shell');
   expect(shell.length).toBe(1);
   for(const [kind,hx] of COPPER_HEADS as [string,number][]) {
-   const walls=verts(shell,p=>Math.abs(p.x-hx)<1.2&&p.y>.45&&p.y<.6);   // the walls' top edges
+   const walls=verts(shell,p=>Math.abs(p.x-hx)<1.2&&Math.abs(p.x-hx)>1.08&&p.y>.35&&p.y<.6);   // the walls' top edges
    const xs=walls.map(p=>p.x),zs=walls.map(p=>p.z);
    expect(Math.max(...xs)-Math.min(...xs),`${kind} width`).toBeCloseTo(OSFP_HEAD.W,2);
    const stop=(COPPER_HEAD_KIND as any)[kind].top==='flat'?.392:.962;
    expect(BACK-Math.max(...zs),`${kind} forward stop from the back, cm`).toBeCloseTo(stop,2);
-   // behind the stop only the sled: nothing of the case above 1.0 mm there
-   expect(verts(shell,p=>Math.abs(p.x-hx)<1.2&&p.z>BACK-stop+.02&&p.y>.105).length,`${kind}: behind the stop`).toBe(0);
+   // behind the stop only the sled and, on the finned plugs, two guide cheeks set in from the sides (NVIDIA's MCP4Y10 side view)
+   const past=verts(shell,p=>Math.abs(p.x-hx)<1.2&&p.z>BACK-stop+.02&&p.y>.105);
+   expect(past.filter(p=>stop<.5||Math.abs(p.x-hx)>OSFP_HEAD.W/2-.05||p.z>BACK-stop+.46).length,`${kind}: behind the stop`).toBe(0);
   }
  });
  it('shut, each plug is closed round its card just inside the mouth; the slot for the card stays open',async()=>{
@@ -578,10 +588,10 @@ describe('copper heads drawn as OSFP plugs (OSFP MSA, NVIDIA MCP4Y10 and MCA4J80
  it('the lifted backshell half is closed at both ends, with half-round seats for the pairs and the boot',async()=>{
   // 12/12/2026 (Reed: the closed plugs "don't look entirely enclosed"): until then the upper half was a channel open at
   // both ends, so a shut plug showed its ferrules over the metal body and daylight round the boots.
-  const {COPPER_HEADS,COPPER_TWINAX}=await import('./side-geometry.js'),{a}=asset();
+  const {COPPER_HEADS,COPPER_TWINAX,COPPER_CARD,COPPER_RUN,OSFP_HEAD}=await import('./side-geometry.js'),{a}=asset();
   const half=meshes(a).filter(m=>/_cover_backshell$/.test(m.name));
   expect(half.length).toBe(1);
-  const AXIS=.9+LIFT,FRONT=-3.4,REAR=-4.55;
+  const AXIS=COPPER_CARD.y-.51+COPPER_RUN.rise+LIFT,[FRONT,REAR]=OSFP_HEAD.housing;   // the seated cable's axis, lifted with the half
   const hit=(x:number,y:number,from:number,dir:number)=>new THREE.Raycaster(new THREE.Vector3(x,y,from),new THREE.Vector3(0,0,dir)).intersectObjects(half)[0]?.point.z;
   for(const [kind,hx] of COPPER_HEADS as [string,number][]) {
    // inside the half's hollow and outside every seat: a wall stops the ray at each end
@@ -613,15 +623,15 @@ describe('copper heads drawn as OSFP plugs (OSFP MSA, NVIDIA MCP4Y10 and MCA4J80
  it('every head leaves in one cable of sixteen pairs; every pull is black (OSFP MSA Table 3-3, copper)',async()=>{
   // 12/12/2026 (Reed): "It should be a singular cable for each of them". 9.7 mm at 30 AWG (Volex's 16-pair cables), 6.8 mm
   // for the AEC (Credo); NVIDIA's own twin-port DAC and LACC split the sixteen into two 7.2 mm cables.
-  const {COPPER_HEADS,copperCables,copperPackSlots,COPPER_TWINAX,COPPER_LANES}=await import('./side-geometry.js'),{a}=asset();
-  const solid=meshes(a).filter(m=>/_kit_plug-cable-jacket(-purple)?$/.test(m.name));   // the parts kit's jackets (12/10/2026)
-  const top=(x:number)=>new THREE.Raycaster(new THREE.Vector3(x,5,-6.45),new THREE.Vector3(0,-1,0)).intersectObjects(solid)[0]?.point.y;
+  const {COPPER_HEADS,copperCables,copperPackSlots,COPPER_TWINAX,COPPER_LANES,COPPER_CARD,COPPER_RUN}=await import('./side-geometry.js'),{a}=asset();
+  const solid=meshes(a).filter(m=>/_cable_plug-cable-jacket(-purple)?$/.test(m.name));
+  const top=(x:number)=>new THREE.Raycaster(new THREE.Vector3(x,5,-8),new THREE.Vector3(0,-1,0)).intersectObjects(solid)[0]?.point.y;
   expect((COPPER_TWINAX as any).dac.jacket).toBeCloseTo(.485,3);expect((COPPER_TWINAX as any).acc.jacket).toBeCloseTo(.485,3);expect((COPPER_TWINAX as any).aec.jacket).toBeCloseTo(.34,3);
   for(const [kind,hx] of COPPER_HEADS as [string,number][]) {
    const cables=copperCables(kind,hx),tw=(COPPER_TWINAX as any)[kind];
    expect(cables.length,kind).toBe(1);
    expect(cables[0].x,kind).toBe(hx);expect(cables[0].lanes.length,kind).toBe(16);
-   expect(top(hx)!-.9,`${kind} jacket radius`).toBeCloseTo(tw.jacket,2);
+   expect(top(hx)!-COPPER_CARD.y-COPPER_RUN.rise,`${kind} jacket radius`).toBeCloseTo(tw.jacket,2);
    // nothing of a second cable beside it
    for(const dx of [-.8,.8]) expect(top(hx+dx),`${kind}: no jacket ${dx} cm off the axis`).toBeUndefined();
    // the sixteen pairs have their own places in the pack, inside the jacket; at 30 AWG no two lying level overlap
@@ -636,7 +646,7 @@ describe('copper heads drawn as OSFP plugs (OSFP MSA, NVIDIA MCP4Y10 and MCA4J80
   const pulls=meshes(a).filter(m=>m.name.includes('_pull_'));
   expect(pulls.length).toBeGreaterThan(0);
   for(const m of pulls) for(const mat of (Array.isArray(m.material)?m.material:[m.material]) as THREE.MeshStandardMaterial[]) {
-   if(/chevron|seam|mechanical/i.test(mat.name)) continue;
+   if(/chevron|seam|mechanical|latch/i.test(mat.name)) continue;   // the sheet steel latch the pull works is steel
    expect(Math.max(mat.color.r,mat.color.g,mat.color.b),`${m.name} ${mat.name}`).toBeLessThan(.05);
   }
  });

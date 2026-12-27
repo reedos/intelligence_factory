@@ -4,12 +4,13 @@ export const keepInside = (x, y, w, h, margin = 16) => [Math.max(margin, Math.mi
 
 export const overlapsRect = (a, b, gap = 0) => a.left < b.right + gap && a.right > b.left - gap && a.top < b.bottom + gap && a.bottom > b.top - gap;
 
-export function pinLabelBox(x, y, width, canvasWidth, canvasHeight, reserved, selected = false) {
+export function pinLabelBox(x, y, width, canvasWidth, canvasHeight, reserved, selected = false, over = false) {
   const height = 18, clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   const candidates = [[x + 18, y - 9], [x - 29 - width, y - 9]];
   // beside the pin first, then under and over it; a pin that is not selected gives up (its label shows on hover)
   // when none of them is clear
   candidates.push([x - width / 2, y + 16], [x - width / 2, y - 34]);
+  if (over) candidates.unshift(candidates.pop());   // a part whose neighbor stands beside it: its name goes over the pin first
   if (selected) {
     for (const r of reserved) candidates.push([x - width / 2, r.bottom + 6], [x - width / 2, r.top - height - 6], [r.left - width - 6, y - 9], [r.right + 6, y - 9]);
   }

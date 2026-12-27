@@ -6,9 +6,12 @@ import { directLink } from './link-art-direction.js';
 import { platedShell, rolledGlint, smoothCurves } from './link-shell.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
 import { filmFor } from '../flow-film.js';
+import { surfaceDetail } from '../kit.js';
 import { finishKit } from './kit-finish.js';
 import { paintBoards } from './board-atlas.js';
 import { dressChips } from './coherent-chips.js';
+import { wovenJackets } from './cable-jacket.js';
+import { COPPER_CLOSE } from './side-geometry.js';
 import { dropCurve, rideFlows, xrayFlows, lineThrough } from './closed-flows.js';
 import { VOLT } from '../data.js';
 import { hardwareBounds } from '../app/housing-frame.js';
@@ -18,7 +21,7 @@ import { COHERENT_LABEL, COPPER_LABELS } from './lid-labels.js';
 
 const cached = new Map();
 let pending;
-const VERSION = { coherent: 'housing1226b', copper: 'kit1212' };   // a new word when the file changes, so browsers fetch it
+const VERSION = { coherent: 'housing1226b', copper: 'cable1226b' };   // a new word when the file changes, so browsers fetch it
 export function preloadLinks() {
   if (cached.size === 2) return Promise.resolve();
   if (!pending) pending = Promise.all(['coherent', 'copper'].map(async name => {
@@ -96,6 +99,20 @@ function hudFadedLineMaterial({ color, opacity }) {
   return material;
 }
 
+// The copper cards' plating (review 12/26/2026). metal-library.js gives every copper and gold one mirror finish: in this level's dark
+// room the lanes came out as pink wire and the contacts as brass. Here the lanes are dull plate, a little uneven along
+// their run, and the contacts clean bright gold.
+function cardFinish(model) {
+  const seen = new Set();
+  model.traverse(o => { if (o.isMesh) seen.add(o.material); });
+  for (const m of seen) {
+    if (m.name === 'Card plated copper trace') { m.color.setRGB(.50, .335, .155); m.metalness = .7; m.roughness = .5; surfaceDetail(m, { pattern: 'grain', meters: .0045, amount: .22, roughness: .12 }); }
+    else if (m.name === 'Gold contact pads') { m.color.setRGB(1, .70, .24); m.metalness = .62; m.roughness = .3; }
+    else continue;
+    m.userData.ownFinish = true; m.needsUpdate = true;
+  }
+}
+
 function build(name, nativeBuilder, options) {
   const source = cached.get(name);
   if (!source) throw new Error(`Call preloadLinks() before building the Blender ${name} scene.`);
@@ -136,10 +153,21 @@ function build(name, nativeBuilder, options) {
     built.camera.portrait = { pos: [10.84, 14.79, 3.95], target: [0.95, 1.6, -1], fit: { aspect: 1, fov: 35, minScale: 1.2 } };
   }
   if (name === 'copper') {
-    // The three raised covers span more width than the exposed boards. Preserve
-    // their outer edges through the compact and tall-phone aspect ranges.
-    built.camera.compact = { pos: [0, 16, 19.5], target: [0, .9, 0] };
-    built.camera.portrait = { pos: [0, 19, 12.5], target: [0, .9, -1.2], fit: { aspect: 1, fov: 35, minScale: 1.2 } };
+    // The plugs at true length (12/26/2026) are half as long again as the three are wide. Seen from the host's right they lie
+    // across the frame one behind the other, each with the empty floor off its nose for its name, and the cables sweep out of
+    // the right edge. Tall and narrow screens look down them from the front.
+    built.camera.pos = [22, 28.8, 9.2]; built.camera.target = [0, 1.3, -4.6];
+    built.camera.compact = { pos: [21.6, 34.5, 10.1], target: [0, 1.3, -4.6] };
+    built.camera.portrait = { pos: [1.2, 27.6, 15], target: [0, 1.3, -3.4], fit: { aspect: .92, fov: 35, minScale: 1 } };
+    if (options.quality.mobile) built.camera.compact = { ...built.camera.portrait, fit: undefined };
+    // The fit on the page: beside the title is empty floor here, so the plugs may stand up to the top; room is kept off their noses
+    // for the captions (on a phone in rows under them, above the legend), and the boots and cables may run on past the fit.
+    built.housingSafe = (width, height, safe) => width < 640
+      ? { x0: -.93, x1: .93, y0: Math.min(-.2, -1 + 2 * (height > 420 ? 162 : 126) / height), y1: Math.max(.25, 1 - 2 * (height > 420 ? 112 : 62) / height) }
+      : height < 320 ? { x0: -.35, x1: .6, y0: -.8, y1: .86 }
+      : { x0: Math.min(-.3, -1 + 580 / width), x1: Math.max(.3, 1 - 380 / width), y0: Math.max(-.8, safe.y0, -1 + 190 / height), y1: Math.max(safe.y1, 1 - 2 * (width < 1000 ? 104 : 74) / height) };
+    // the floor: no tile joints (the cables run on over several tiles, and two black joints crossed the picture), and right under the metal
+    built.stageOptions = { joints: 0, gap: .006 };
   }
   model.scale.setScalar(100); // GLB metres -> scene centimetres.
   model.name = `Blender ${name} complete hardware`;
@@ -147,7 +175,8 @@ function build(name, nativeBuilder, options) {
   if (name === 'coherent') dressChips(model);
   // the module board and the paddle cards wear a painted board (board-atlas.js)
   // on their two faces; the cut edge is plain laminate, the strip along the coherent board's sides with it
-  paintBoards(model, name, name === 'coherent' ? n => n === 'Physical 6' : n => n === 'Physical 0.006', { edge: true });
+  paintBoards(model, name, name === 'coherent' ? n => n === 'Physical 6' : n => n === 'Physical 0.006', name === 'copper' ? { ownUv: true, version: 'cards1226b' } : { edge: true });
+  if (name === 'copper') { wovenJackets(model); cardFinish(model); }
   if (name === 'coherent') model.traverse(o => { if (o.material?.name === 'Physical 10') { o.material.color.setRGB(.14, .135, .07); o.material.roughness = .82; o.material.metalness = 0; } });
   model.traverse(object => {
     if (!object.isMesh) return;
@@ -168,7 +197,7 @@ function build(name, nativeBuilder, options) {
   }
   built.inspection.scope = name === 'coherent'
     ? 'Discrete board-level design: the driver and TIA are each in their own electronic package, physically separate from the IQ modulator and receiver optical assemblies. No shared package or substrate joins electronics to optics here. This packaging choice, dimensions and RF routing are representative assumptions, not a teardown of a shipping 800ZR. The order along the board follows the OIF HB-CDM, micro-ICR and IC-TROSA agreements, which put each optical package’s RF interface at the end facing the DSP and its fibers at the opposite end: DSP, then driver and TIA, then the optics, with the laser toward the fiber end and off the RF path. Exact die placement varies. The OSFP shell is to scale, a Type 1 body of 100.4 mm, the OSFP MSA’s maximum, from the card end to the LC face, and so is the nano-ITLA case envelope; the remaining layout is representative. The label sits where OSFP MSA Fig. 3-4 recommends, a 15 × 20 mm field on top at the fiber end; its wording and stock are representative. The finned shell is the same shape the pluggable module draws, not authored separately; the pull tab is molded to that module’s outline and is white, the OSFP MSA color for 1550 nm modules up to 80 km, because the MSA table has no coherent row. The duplex LC receptacle, the laser’s case, feedthrough, flex and fiber ends are representative parts in the Unreal build’s detail, not a teardown. With it the model measures about 115 mm, within the 116 mm maximum length Cisco lists for its OSFP 800G modules with pull tab. Layers are separated for inspection; transfer across display gaps is schematic. The same tunable laser supplies the transmit carrier and receive local oscillator. Heat streams are sized by each part’s assumed watts on the site’s log heat scale (each 10× in power is 5× the motion); the modulator’s and photodiodes’ bias, well under half a watt, draws none.'
-    : 'Three copper cable plugs, one end of each, drawn as the OSFP heads of the parts their cards quote: the DAC end is NVIDIA’s MCP4Y10 twin-port in its flat-top version, the ACC end its MCA4J80 linear active copper cable at a switch, finned, and the AEC end Credo’s 800G OSFP CLOS AEC, finned. Across and up the shells are to scale: 22.58 mm wide, 13.0 mm tall finned and 9.5 mm flat (OSFP MSA; NVIDIA’s drawings), with the MSA’s open-top fin field, the forward stop 9.62 mm from the back (3.92 mm on the flat top, an OSFP-RHS), behind it only the guard and the sled, and the black pull the MSA gives copper cables. Along, the 100 mm metal body is drawn 60 mm and the backshell shortened. The card edge carries the OSFP pin list on the pluggable module’s own contact layout, eight lanes each way, each lane’s pair on one face of the card; seen from the host end, transmit runs on the right half and receive on the left. Every plug is drawn leaving in one cable of sixteen pairs, as single-cable 800G OSFP copper cables are built: 9.7 mm across at 30 AWG for the DAC and ACC (Volex’s 16-pair cables), 6.8 mm at 32 AWG for the AEC (Credo’s). NVIDIA’s own twin-port MCP4Y10 and MCA4J80 split the sixteen into two 7.2 mm cables of eight pairs, one for each 400G port; that split is not drawn. The backshell is drawn 14 mm tall round the 9.7 mm cable; its height is representative, as are the walls that close each plug round its card just inside the mouth. Chips, card routing, the termination and the cable’s internal layout are representative, not a teardown. Layers, pair shields and the upper halves of the backshell are opened for inspection, and the cables are cut short behind the boots to show a representative cross-section. The cables, boots and crimp ferrules are whole; on the Data layer they are drawn see-through, like the pair shields, so the signals stay in view. Every signal path is electrical. The ACC redriver handles receive; the AEC retimer handles both directions. Heat motion shows transfer from the active chips to the case and surroundings across exploded gaps, sized by each chip’s assumed watts on the site’s log heat scale (each 10× in power is 5× the motion); the passive DAC draws none. Release hardware adds no signal connections.';
+    : 'Three copper cable plugs, one end of each, drawn as the OSFP heads of the parts their cards quote: the DAC end is NVIDIA’s MCP4Y10 twin-port in its flat-top version, the ACC end its MCA4J80 linear active copper cable at a switch, finned, and the AEC end Credo’s 800G OSFP CLOS AEC, finned. The shells are to scale: the metal body 100.0 mm long and 22.58 mm wide, 13.0 mm tall finned and 9.5 mm flat (OSFP MSA; NVIDIA’s drawings), with the MSA’s open-top fin field, the forward stop 9.62 mm from the back (3.92 mm on the flat top, an OSFP-RHS), behind it only the guard and the sled, and the black pull the MSA gives copper cables. Behind it the black housing and the pull run on to 138.4 mm and the boot to 155 mm, as on NVIDIA’s drawings; the latch on each side, the window in it and the pull follow those drawings. The card edge carries the OSFP pin list on the pluggable module’s own contact layout, eight lanes each way, each lane’s pair on one face of the card; seen from the host end, transmit runs on the right half and receive on the left. Every plug is drawn leaving in one cable of sixteen pairs, as single-cable 800G OSFP copper cables are built: 9.7 mm across at 30 AWG for the DAC and ACC (Volex’s 16-pair cables), 6.8 mm at 32 AWG for the AEC (Credo’s). NVIDIA’s own twin-port MCP4Y10 and MCA4J80 split the sixteen into two 7.2 mm cables of eight pairs, one for each 400G port; that split is not drawn. The housing’s inside, the round boot and the walls that close each plug round its card just inside the mouth are representative. Chips, card routing, the termination and the cable’s internal layout are representative, not a teardown. Layers, pair shields and the upper halves of the housing are opened for inspection, and the cables run on behind the plugs, out of the picture. The cables, boots and crimp ferrules are whole; on the Data layer they are drawn see-through, like the pair shields, so the signals stay in view. Every signal path is electrical. The ACC redriver handles receive; the AEC retimer handles both directions. Heat motion shows transfer from the active chips to the case and surroundings across exploded gaps, sized by each chip’s assumed watts on the site’s log heat scale (each 10× in power is 5× the motion); the passive DAC draws none. Release hardware adds no signal connections.';
   built.inspection.scope += ' Lids lift straight above their bodies without lateral displacement. Their surfaces use an x-ray inspection treatment to keep internal paths visible; this is not transparent metal. In Heat, each lid is an x-ray thermal target.';
   const view = (label, hotspot) => ({ label, ...hotspot.view });
   built.inspection.views = name === 'coherent' ? {
@@ -198,6 +227,10 @@ function build(name, nativeBuilder, options) {
     return lidCopies.get(material);
   };
   for (const cover of covers) cover.material = Array.isArray(cover.material) ? cover.material.map(lidMaterial) : lidMaterial(cover.material);
+  // Copper: the latch and the pull lift with the half, and in a part's own view they leave with it: solid, they hung in the
+  // air over a half that was no longer there.
+  const riders = [], riderMaterials = new Set(); let riderShade = true;
+  if (name === 'copper') model.traverse(o => { if (o.isMesh && o.name.includes('_pull_')) { o.material = lidMaterial(o.material); riderMaterials.add(o.material); riders.push(o); } });
   // Copper: an edge-only outline keeps each lifted upper half reading as a metal part, not a pane of glass.
   // In close-ups the lids run behind the level title, the layer buttons and the help text, so the outline fades
   // out under those overlays instead of striking through their letters.
@@ -226,10 +259,10 @@ function build(name, nativeBuilder, options) {
   let coherentLabel = null;
   if (name === 'copper') {
     for (const [kind, x] of [['dac', -4.6], ['acc', 0], ['aec', 4.6]]) {
-      const hit = surfaceHit(model, [x, 12, -2.95], [0, -1, 0], o => /lifted cover/i.test(o.material?.name || ''));   // the cover's flat front
+      const hit = surfaceHit(model, [x, 12, -6.88], [0, -1, 0], o => /^Latch spring steel$/.test(o.material?.name || ''));   // the latch's flat back, over the body's end
       if (!hit) continue;
-      const print = printDecals(built.scene, { texture: textTexture([{ text: COPPER_LABELS[kind], size: .78, weight: 600 }], { px: 128, aspect: 2.5, ink: '#1c2228', plate: '#e6e9ec', align: 'center' }),
-        size: [1.15, .46], placements: [{ p: hit.point.toArray(), face: 'top' }], lift: .004, name: `Copper ${kind.toUpperCase()} lid print`,
+      const print = printDecals(built.scene, { texture: textTexture([{ text: COPPER_LABELS[kind], size: .98, weight: 800 }], { px: 190, aspect: 2, ink: '#0f1318', plate: '#a9afb4', align: 'center', pad: .05 }),
+        size: [1.45, .58], placements: [{ p: hit.point.toArray(), face: 'top' }], lift: .004, name: `Copper ${kind.toUpperCase()} lid print`,
         material: { roughness: .6, opacity: 1 } });
       // it holds its place in depth: the half under it is drawn after it, and hazed the print open and hid it while closing
       if (print) { print.renderOrder = .5; print.material.depthWrite = true; print.material.alphaTest = .5; }
@@ -256,7 +289,7 @@ function build(name, nativeBuilder, options) {
   // The housings' metal: one plated nickel for both halves of each (link-shell.js), lit by what stands round it.
   // The tent of light they mirror hangs over the middle of the housing (each plug has its own), closer along its short
   // axes, so that every wall and lid shows a run from dark to light from any side.
-  const tent = name === 'coherent' ? { x: -.37, near: [.14, .5, .24] } : { pitch: 4.6, z: -.4, near: [.26, .5, .17] }, SHUT_MIDDLE = .65;
+  const tent = name === 'coherent' ? { x: -.37, near: [.14, .5, .24] } : { pitch: 4.6, z: -2.3, near: [.26, .5, .11] }, SHUT_MIDDLE = .65;
   const shells = [], shell = (pattern, opts) => {
     const found = new Map();
     model.traverse(o => {
@@ -286,17 +319,27 @@ function build(name, nativeBuilder, options) {
     shell(/^Turned stainless steel$|^Coherent screw steel$/, { color: [.6, .6, .59], roughness: .45, glint: .25, detail: { meters: .007 } });
   } else {
     const cards = [-4.6, 0, 4.6];
-    shell(/^Satin die-cast zinc$/, { posts: true, covers: cards.map(x => ({ rect: [x, .55, 1, 2.05], y: .85 })) });
+    shell(/^Satin die-cast zinc$/, { posts: true, covers: cards.map(x => ({ rect: [x, -.4, 1, 3], y: .85 })) });
     // the two active plugs' lids are finned; the DAC's is a plain plate
-    shell(/^Satin nickel lifted cover/, { fins: { top: 2.77, depth: .39, along: 'z', centres: [0, 4.6], half: 1.1, run: [-2.65, 2.7] },
+    shell(/^Satin nickel lifted cover/, { fins: { top: 2.75, depth: .385, along: 'z', centres: [0, 4.6], half: .985, run: [-5.62, 1.4] },
       extra: `float ifxGraze = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
         diffuseColor.a = mix(diffuseColor.a, min(max(0.75, diffuseColor.a), diffuseColor.a * 5.0), ifxGraze * ifxGraze);   // a solid (closed) half stays solid` });
+    // the latch: sheet steel, a shade darker than the plated case it slides on, as NVIDIA's drawings show it
+    shell(/^Latch spring steel$/, { color: [.42, .415, .405], roughness: .4, detail: { meters: .009, amount: .02, roughness: .05 } });
   }
   // the cables' foil and braid and the bar that grounds them, from the ACC's own view (close-up review 12/25/2026)
   if (name === 'copper') {
     const bright = new Set();
     model.traverse(o => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (/^Plug (ground (bar|land)|twinax tape|cable (wrap|braid)|drain wire|crimp ferrule|solder)$/i.test(m.name)) bright.add(m); });
-    for (const m of bright) rolledGlint(m);
+    for (const m of bright) rolledGlint(m, /ferrule|braid|wrap/.test(m.name) ? { knee: .2, span: .3, reach: .8 } : {});   // the round collar faced the lamp behind the plugs and bloomed white
+    // the black parts (housing, pull, boot, jackets) are matt: the lamp behind the plugs drew a pale blue sheet over each
+    const matt = new Set();
+    model.traverse(o => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (/^Molded black (backshell|pull tab)|^Plug (strain boot|cable jacket|gasket rubber)/.test(m.name)) matt.add(m); });
+    for (const m of matt) {
+      // the housing and the boot a little lighter than the pull, with a soft light along their edges: at the pull's black they had no shape
+      const shape = /backshell|strain boot/.test(m.name);
+      m.envMapIntensity = shape ? .9 : .55; rolledGlint(m, shape ? { knee: .03, span: .09, reach: .3 } : { knee: .015, span: .05, reach: .25 });
+    }
   }
   built.look.shells = { materials: shells.map(s => s.material), env: 'plated', intensity: options.quality.mobile ? .75 : .9 };
   // Copper: the twinax shield, insulation and drain are solid in Power and Heat. In Data they take the same x-ray
@@ -305,6 +348,11 @@ function build(name, nativeBuilder, options) {
   const sheath = new Set();
   if (name === 'copper') model.traverse(o => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (/Twinax dielectric|Twinax foil shield|Tinned drain wire|Plug twinax (insulation|tape)|Plug drain wire|Plug cable (jacket|braid|wrap|filler)|Plug strain boot|Plug crimp ferrule/i.test(m.name)) sheath.add(m); });
   built.housingBounds = hardwareBounds(model);
+  if (name === 'copper') {                                         // the bodies and their housings; pulls, boots and cables run on behind them (housingSafe above leaves them room)
+    built.housingBounds.makeEmpty();
+    for (const o of model.children) if (o.isMesh && /_(base|cover|card)_/.test(o.name)) built.housingBounds.union(new THREE.Box3().setFromObject(o));
+    for (const o of model.children) if (/_cable_plug-(cable-jacket.*|strain-boot)$/.test(o.name)) o.renderOrder = /boot$/.test(o.name) ? 3.5 : 3;   // over the light that runs inside them, so it glows through the jacket; the boot over the jacket it grips
+  }
   Object.defineProperties(built.inspection, {
     covers: { value: true },
     coversForced: { value: true },
@@ -323,6 +371,10 @@ function build(name, nativeBuilder, options) {
     for (const cover of covers) coverBox.expandByObject(cover);
     const near = camera => THREE.MathUtils.smoothstep(coverBox.distanceToPoint(camera.position), 4, 10);
     coverOpacity = material => baseOpacity(material) * (.1 + .9 * coverFade);
+    for (const rider of riders) rider.onBeforeRender = (renderer, scene, camera, geometry, material) => {
+      if (!material.transparent || !riderMaterials.has(material)) return;
+      const open = 1 - shutNow(); material.opacity = 1 + (near(camera) - 1) * open * open; riderShade = material.depthWrite = material.opacity > .5;
+    };
     for (const cover of covers) {
       cover.onBeforeRender = (renderer, scene, camera, geometry, material) => { if (coverMaterials.has(material) && material.transparent) { coverFade = near(camera); material.opacity = coverOpacity(material); } };
       for (const edges of cover.children) if (edges.isLineSegments) edges.onBeforeRender = (renderer, scene, camera) => { outline.userData.track(renderer); outline.opacity = OUTLINE * (.12 + .88 * near(camera)); };
@@ -355,37 +407,26 @@ function build(name, nativeBuilder, options) {
   //             the case walls (31.7 mm down): measured in this model by the Unreal build's ue_if_close.py, and the
   //             closed module is then 13.1 mm tall (OSFP: 13.0). The layers are told apart as there: the pad by name,
   //             the housing and tab by standing 30 mm up, the case by ending under 10 mm, the board the rest.
-  //   copper    each plug's upper half, with its backshell half and pull, lifted 14.5 mm over the lower: measured here
-  //             (the upper shell's rim at 20.0 mm over the lower shell's top at 5.5, the two backshell halves 23.6 over
-  //             9.0), and the closed plugs are then 13.2 mm tall finned and 9.7 flat (OSFP: 13.0 and 9.5). The card
-  //             floats too: the upper half is a slab with its ceiling 1 mm above its rim, so the card and its chips
-  //             belong in the lower half's 5.5 mm well. Closing seats the card 5.1 mm down, its mid-plane 3.9 mm
-  //             above the plug's bottom as OSFP MSA Fig. 3-8 dimensions it, the tallest chip 0.1 mm under the
-  //             ceiling. The backshell is 14 mm tall round its cable and opens about the cable's axis, which the
-  //             open view holds level with the lifted card; closing brings the cable and the backshell's lower half
-  //             down 2 mm, so the closed backshell stands on the plug's bottom plane, and its upper half and the
-  //             pull come down that much farther than the metal. The fanned-out pairs between cable and card come
-  //             down with the card, out of sight in the closed plug. Each backshell half carries end walls with
-  //             half-round seats (build-links.py for the upper, the parts kit for the lower), so shut it closes
-  //             round the cable at the boot and behind the metal body. At the other end each metal half carries a
-  //             wall across the mouth just ahead of the forward stop, to 0.1 mm under the seated card and 0.15 mm
-  //             over it, so the shut plug is closed round its card (build-links.py MOUTH_WALL; representative).
+  //   copper    each plug's upper half, with the housing's upper half, the latch and the pull, is lifted 14.5 mm over the
+  //             lower, and the card with its pairs and the whole cable 5.1 mm (side-geometry.js COPPER_CLOSE). The kit
+  //             (tools/blender/copper-cable-kit.py) is drawn shut and exported in this pose, so closing puts back what the
+  //             drawings give: 13.0 mm tall finned and 9.5 flat, the card's middle 3.9 mm above the plug's bottom (OSFP
+  //             MSA Fig. 3-8), the housing closed round the cable about its own axis. Each metal half carries a wall
+  //             across the mouth just ahead of the forward stop, so the shut plug is closed round its card (representative).
   // Closed, the upper housing is solid metal (its x-ray treatment belongs to the open view) and the pins wait. The
   // routes show closed as well as open (12/12/2026; until then they waited): each point drops with the layer at its
   // height, and what the housing hides shows through it dimmed (closed-flows.js).
   let presentation = null, presentationStep = () => false, rideRoutes = () => {}, seeThrough = null, powerThrough = null, powerDrop = null, overHalf = null, shutNow = () => 0;
   {
-    const CLOSE = name === 'coherent' ? { cover: -3.17, pad: -3.17, board: -1.19 } : { cover: -1.45, top: -1.65, board: -.51, cable: -.2 }, moving = [], box = new THREE.Box3();
-    // copper: what is on the card (its own layers, the chips, the passives the base file carries, the pair terminations)
-    const onCard = /internals_|_chip_|_base_(etch|inductor|lead|package|silk|via)$|plug-(drain-wire|ground-bar|ground-land|solder|twinax-)/;
-    // copper: the backshell's upper half and the pull over it; the cable with the backshell's lower half and what that holds
-    const onTop = /_cover_backshell$|_pull_/, withCable = /_base_backshell$|plug-(cable-|strain-boot|crimp-ferrule|backshell-insert|threaded-insert)/;
+    const CLOSE = name === 'coherent' ? { cover: -3.17, pad: -3.17, board: -1.19 } : COPPER_CLOSE, moving = [], box = new THREE.Box3();
+    // copper: the kit's layers are in its meshes' names: the upper half with what rides on it; the card, its chips and the cable
+    const onTop = /_(cover|pull)_/, onCard = /_(card|acc_chip|aec_chip|cable)_/;
     model.updateMatrixWorld(true);
     let chipTop = -Infinity;                                       // copper: the tallest part on the cards
     for (const node of model.children) {
       box.setFromObject(node); if (box.isEmpty()) continue;
       if (/_chip_/.test(node.name)) chipTop = Math.max(chipTop, box.max.y);
-      const kind = name === 'copper' ? (onTop.test(node.name) ? 'top' : /_cover_/.test(node.name) ? 'cover' : onCard.test(node.name) ? 'board' : withCable.test(node.name) ? 'cable' : null)
+      const kind = name === 'copper' ? (onTop.test(node.name) ? 'cover' : onCard.test(node.name) ? 'board' : null)
         : /cover_gap/.test(node.name) || node.userData.sourceMesh === 'Coherent DSP thermal pad' ? 'pad' : box.min.y >= 3 ? 'cover' : box.max.y <= 1 ? null : 'board';
       if (kind) moving.push({ node, kind, rest: coverPositions.get(node) || node.position, y: node.position.y });
     }
@@ -399,11 +440,10 @@ function build(name, nativeBuilder, options) {
       powerDrop = dropCurve([[board.min.y + CLOSE.board, 0], [board.min.y, -CLOSE.board], [hi, -CLOSE.board], [lid.min.y, -CLOSE.cover]]);
     } else {
       // what runs on the card comes down with it, and over the chips the gap to the upper half's ceiling (1 mm above
-      // its rim) closes; along the fanned-out pairs the drop eases to the cable's own. The rim is the skirt's lower
-      // edge: the mouth wall inside the cover hangs lower, to just over the seated card.
-      const rim = box.setFromObject(moving.find(m => /_cover_edge$/.test(m.node.name)).node).min.y, byHeight = dropCurve([[chipTop, -CLOSE.board], [rim + .095, -CLOSE.cover]]);
+      // its rim) closes; behind the card everything is pairs and cable, which come down with it at any height.
+      const rim = box.setFromObject(moving.find(m => /_cover_lid$/.test(m.node.name)).node).min.y, byHeight = dropCurve([[chipTop, -CLOSE.board], [rim + .095, -CLOSE.cover]]);
       overHalf = { keys: ['heatFlows'], plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -rim), order: 6.5, rim };
-      powerDrop = (y, v) => THREE.MathUtils.lerp(-CLOSE.cable, byHeight(y), THREE.MathUtils.smoothstep(v.z, -3.1, -1.8));
+      powerDrop = (y, v) => THREE.MathUtils.lerp(-CLOSE.board, byHeight(y), THREE.MathUtils.smoothstep(v.z, -3.4, -2.6));
     }
     rideRoutes = rideFlows(flowsOf, powerDrop);
     // captions about the opened layers show with the open view only
@@ -429,7 +469,7 @@ function build(name, nativeBuilder, options) {
       boardLights.position.y = CLOSE.board * shut; glowK.value = THREE.MathUtils.smoothstep(amount, .45, 1); boardLights.visible = glowK.value > 0;
       built.powerGlow?.setNear(glowK.value);
       if (name === 'coherent') { shells[0].setCoverY(0, 1.25 + CLOSE.board * shut); shells[0].setCoverY(1, 3.55 + CLOSE.cover * shut); shells[1].setFinTop(4.42 + CLOSE.cover * shut); }
-      else { for (let i = 0; i < 3; i++) shells[0].setCoverY(i, .85 + CLOSE.board * shut); shells[1].setFinTop(2.77 + CLOSE.cover * shut); }
+      else { for (let i = 0; i < 3; i++) shells[0].setCoverY(i, .85 + CLOSE.board * shut); shells[1].setFinTop(2.75 + CLOSE.cover * shut); }
       for (const s of shells) s.setTentY(THREE.MathUtils.lerp(s.middle, SHUT_MIDDLE, shut));
       if (overHalf) overHalf.plane.constant = -(overHalf.rim + CLOSE.cover * shut);
       for (const l of lit) l.o.position.y = l.y + CLOSE.board * shut;
@@ -482,8 +522,8 @@ function build(name, nativeBuilder, options) {
     }
     const xray = options.state.mode === 'data';
     for (const material of sheath) {
-      const opacity = xray ? (/foil|tape|wrap|braid/i.test(material.name) ? .16 : .3) : 1;
-      if (material.opacity !== opacity) { material.transparent = xray; material.opacity = opacity; material.depthWrite = !xray; material.needsUpdate = true; moved = true; }
+      const opacity = xray ? (/foil|tape|wrap|braid/i.test(material.name) ? .16 : /cable jacket/i.test(material.name) ? .76 : /strain boot/i.test(material.name) ? .9 : .3) : 1;   // jacket and boot keep their own color, the light a soft glow in them
+      if (material.opacity !== opacity) { material.transparent = xray; material.opacity = opacity; material.depthWrite = !xray || /strain boot/i.test(material.name); material.needsUpdate = true; moved = true; }
     }
     // Fully closed, the housing is plain solid metal that hides what is inside it (the see-through pass then shows the
     // routes dimmed); open or moving, it is the x-ray sheet.
@@ -494,18 +534,36 @@ function build(name, nativeBuilder, options) {
       material.opacity = solid ? 1 : coverOpacity(material);
       material.depthWrite = solid;
     }
+    for (const material of riderMaterials) {
+      if (material.transparent === solid) { material.transparent = !solid; material.needsUpdate = true; moved = true; }
+      if (solid) { material.opacity = 1; riderShade = material.depthWrite = true; }
+    }
+    for (const rider of riders) { const casts = riderShade && !!options.quality.shadows; if (rider.castShadow !== casts) { rider.castShadow = casts; moved = true; } }
     return moved || changed;
   };
   built.update(0, 0);
+  // a pulse on the supply trace is short enough to turn with it at the bends
+  if (name === 'copper') for (const f of built.flows) f.setFilm({ ...filmFor(9), stretch: 3 });
   attachFlowRibbons(built, { width: name === 'copper' ? 1.6 : 2.2, glow: name === 'copper' ? 3.5 : 5.0, brightness: 2.8, mobile: options.quality.mobile,
     film: filmFor(name === 'copper' ? 9 : 8) });
+  // the dim tube along each lane's route ends where the lane fades into its cable
+  if (name === 'copper') for (const f of built.dataFlows) if (f.trail?.geometry.index) {
+    const n = f.trail.geometry.index.count, ring = f.trail.geometry.parameters.radialSegments * 6, part = Math.ceil(n / ring * Math.min(1, f.onCard / f.len)) * ring, fromHost = f.path.getPoint(0).z > 0;
+    f.trail.geometry.setDrawRange(fromHost ? 0 : n - part, part);
+  }
+  if (name === 'copper') {
+    // each plug as a block, for its captions to keep off: as tall as it stands now
+    const top = () => THREE.MathUtils.lerp(1.3, 2.78, presentation.amount), block = [-1.15, 1.15].flatMap(x => [2.75, -12.9].flatMap(z => [0, 1].map(y => [x, y, z])));
+    const blocks = [['dac', -4.6], ['acc', 0], ['aec', 4.6]].map(([id, x]) => ({ id, points: block.map(([dx, , z]) => new THREE.Vector3(x + dx, 0, z)) }));
+    built.captionsKeepOff = () => { for (const b of blocks) b.points.forEach((p, i) => { p.y = block[i][1] * top(); }); return blocks; };
+  }
   if (presentation) {
     seeThrough = xrayFlows(built, { skip: ['flows'], order: name === 'copper' ? 6.5 : null, over: overHalf, layers: name === 'copper' ? { dataFlows: .7 } : {} }); seeThrough(1 - presentation.amount);
     // the power inside a shut housing: one line a run, in the supply's own color, held under white so that it reads as light on
     // the metal and not as a scratch in it
     const THROUGH = name === 'coherent'
       ? { light: { v33: .6, core: .4 }, width: .15, least: 4, through: { top: 1.25, rect: [-5.9, -1.08, 1.4, 1.08], wall: 1.13 } }
-      : { light: { v33: .55 }, width: .11, least: 4, order: 6.5, through: { top: 1.32, rect: [-1.05, -1.9, 1.05, Infinity], pitch: 4.6 } };
+      : { light: { v33: .55 }, width: .11, least: 4, order: 6.5, through: { top: 1.32, rect: [-1.05, -5.6, 1.05, Infinity], pitch: 4.6 } };
     const light = role => role ? new THREE.Color(VOLT[role].css).multiplyScalar(THROUGH.light[role]).toArray() : [0, 0, 0];
     powerThrough = lineThrough(built, built.powerRuns.map(run => ({ points: run.points, color: [run.role].flat().length > 1 ? run.role.map(light) : light(run.role) })), { drop: powerDrop, ...THROUGH });
     powerThrough(1 - presentation.amount);
