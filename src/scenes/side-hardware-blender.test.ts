@@ -38,6 +38,15 @@ beforeAll(async()=>{
 });
 
 describe('coherent packaging qualifications remain visible in the interactive scene',()=>{
+  it('draws the housing kit with the normals of its file: worked out again they break along the lid’s bevels',()=>{
+    const b=build(1),kit=meshes(b.scene).filter(m=>m.userData.housingKit),shipped=new Map(meshes(assets.get('coherent').scene).map(m=>[m.name,m]));
+    expect(kit.map(m=>m.name)).toEqual(expect.arrayContaining(['coherent-hardware_cover_lid','coherent-hardware_base_shell','coherent-hardware_base_housing_collar-sheet-steel']));
+    for(const m of kit){
+      const n=m.geometry.attributes.normal,s=shipped.get(m.name)!.geometry.attributes.normal;let off=0;expect(n.count).toBe(s.count);
+      for(let i=0;i<n.count;i++)off=Math.max(off,Math.abs(n.getX(i)-s.getX(i)),Math.abs(n.getY(i)-s.getY(i)),Math.abs(n.getZ(i)-s.getZ(i)));
+      expect(off,m.name).toBeLessThan(1e-6);
+    }
+  });
   it('coherent overview sightlines reach both optical packages without a distant housing obstruction',()=>{
     const b=build(1),asset=b.scene.children.find((o:THREE.Object3D)=>o.name.startsWith('Blender'));
     b.scene.updateMatrixWorld(true);
@@ -401,11 +410,14 @@ describe('the coherent module carries the parts kit of the Unreal build (12/10/2
   expect(all.every((f:any)=>typeof f.warp==='function')).toBe(true);
   const onBoard=b.dataFlows[0].path.getPoint(.5),moved=onBoard.clone();b.dataFlows[0].warp(moved);
   expect(onBoard.y-moved.y).toBeGreaterThan(0);expect(onBoard.y-moved.y).toBeLessThanOrEqual(3.17+1e-6);
-  const lids:any[]=[];b.scene.traverse((o:any)=>{if(o.isMesh&&o.name.includes('_cover_'))lids.push(...(Array.isArray(o.material)?o.material:[o.material]));});
+  const lids:any[]=[];b.scene.traverse((o:any)=>{if(o.isMesh&&/_cover_(?!gap)/.test(o.name))lids.push(...(Array.isArray(o.material)?o.material:[o.material]));});
   expect(lids.length).toBeGreaterThan(0);
   expect(lids.every(m=>!m.transparent&&m.depthWrite&&m.opacity===1)).toBe(true);
   b.presentation.setExplode(1,{immediate:true});b.update(2,.016);
-  expect(lids.every(m=>m.transparent&&!m.depthWrite&&m.opacity<1)).toBe(true);
+  // lifted, the lid is still solid metal; only the thermal pad between it and the DSP is seen through (12/26/2026)
+  expect(lids.every(m=>!m.transparent&&m.depthWrite&&m.opacity===1)).toBe(true);
+  const pads=meshes(b.scene).filter(m=>m.userData.sourceMesh==='Coherent DSP thermal pad').flatMap(m=>Array.isArray(m.material)?m.material:[m.material]) as any[];
+  expect(pads.length).toBeGreaterThan(0);expect(pads.every(m=>m.transparent&&!m.depthWrite&&m.opacity<1)).toBe(true);
   expect(all.every((f:any)=>!f.warp)).toBe(true);
  });
  it('the copper plugs close: the upper halves 14.5 mm down onto the lower, the cards to 3.9 mm (OSFP MSA Fig. 3-8), the backshells shut round their cables',()=>{
@@ -466,7 +478,10 @@ describe('complete link housings',()=>{
    expect(covers.every(m=>m.visible)).toBe(true);
    opts.state.mode='heat';b.update(3,1/60);
    expect(covers.every((m,j)=>m.position.equals(coverPositions[j]))).toBe(true);
-   for(const m of covers) for(const material of Array.isArray(m.material)?m.material:[m.material]) {
+   // the copper heads' covers turn to glass over their heat; the coherent module's lid stands lifted and solid, its thermal pad alone is glass
+   const glass=i===1?all.filter(m=>m.userData.sourceMesh==='Coherent DSP thermal pad'):covers;expect(glass.length).toBeGreaterThan(0);
+   if(i===1)for(const m of covers.filter(m=>!glass.includes(m)))for(const material of Array.isArray(m.material)?m.material:[m.material])expect(material.opacity).toBe(1);
+   for(const m of glass) for(const material of Array.isArray(m.material)?m.material:[m.material]) {
     expect(material.opacity).toBe(.18);expect(material.depthWrite).toBe(false);expect(material.depthTest).toBe(true);
    }
    for(const m of all.filter(m=>m.name.includes('_base_'))) for(const material of Array.isArray(m.material)?m.material:[m.material]) expect(material.opacity).toBe(1);

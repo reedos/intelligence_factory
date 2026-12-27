@@ -8,6 +8,7 @@ import { attachFlowRibbons } from '../flow-ribbons.js';
 import { filmFor } from '../flow-film.js';
 import { finishKit } from './kit-finish.js';
 import { paintBoards } from './board-atlas.js';
+import { dressChips } from './coherent-chips.js';
 import { dropCurve, rideFlows, xrayFlows, lineThrough } from './closed-flows.js';
 import { VOLT } from '../data.js';
 import { hardwareBounds } from '../app/housing-frame.js';
@@ -17,10 +18,11 @@ import { COHERENT_LABEL, COPPER_LABELS } from './lid-labels.js';
 
 const cached = new Map();
 let pending;
+const VERSION = { coherent: 'housing1226b', copper: 'kit1212' };   // a new word when the file changes, so browsers fetch it
 export function preloadLinks() {
   if (cached.size === 2) return Promise.resolve();
   if (!pending) pending = Promise.all(['coherent', 'copper'].map(async name => {
-    const gltf = await gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${name}-hardware.glb?v=${'kit1212'}`);
+    const gltf = await gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${name}-hardware.glb?v=${VERSION[name]}`);
     cached.set(name, gltf.scene);
   })).catch(error => { pending = null; throw error; });
   return pending;
@@ -142,6 +144,7 @@ function build(name, nativeBuilder, options) {
   model.scale.setScalar(100); // GLB metres -> scene centimetres.
   model.name = `Blender ${name} complete hardware`;
   finishKit(model);
+  if (name === 'coherent') dressChips(model);
   // the module board and the paddle cards wear a painted board (board-atlas.js)
   // on their two faces; the cut edge is plain laminate, the strip along the coherent board's sides with it
   paintBoards(model, name, name === 'coherent' ? n => n === 'Physical 6' : n => n === 'Physical 0.006', { edge: true });
@@ -184,7 +187,9 @@ function build(name, nativeBuilder, options) {
   };
   const covers = [], frontFaces = [], OUTLINE = .3;
   let outline = null;
-  model.traverse(object => { if (object.isMesh && (object.name.includes('_cover_') || object.userData.sourceMesh === 'Coherent DSP thermal pad')) covers.push(object); });
+  // Coherent: the lifted lid is solid metal, as it has been shown since its label recess joined it (its own mesh group kept it out of this
+  // list); only the DSP's thermal pad under it takes the x-ray treatment.
+  model.traverse(object => { if (object.isMesh && (object.name.includes('_cover_') && name !== 'coherent' || object.userData.sourceMesh === 'Coherent DSP thermal pad')) covers.push(object); });
   // Export merges by material, so lid edge metal can share a material with the
   // lower chassis. Keep thermal x-ray treatment local to lid meshes only.
   const lidCopies = new Map();
@@ -260,17 +265,22 @@ function build(name, nativeBuilder, options) {
     });
     for (const [material, meshes] of found) {
       const bounds = new THREE.Box3();
-      for (const mesh of meshes) { smoothCurves(mesh.geometry); bounds.expandByObject(mesh); }
+      for (const mesh of meshes) { if (!mesh.userData.housingKit) smoothCurves(mesh.geometry); bounds.expandByObject(mesh); }   // the housing kit's normals are drawn in Blender: worked out again they break at the bevels
       const y = (bounds.min.y + bounds.max.y) / 2;
       shells.push(Object.assign(platedShell(material, { tent: { ...tent, y }, ...opts }), { middle: y }));
     }
   };
   if (name === 'coherent') {
-    shell(/^Die-cast lower case$/, { posts: true, covers: [{ rect: [-.77, 0, 4.57, 1.01], y: 1.25 }, { rect: [-.37, 0, 5.02, 1.13], y: 3.55 }] });
-    shell(/^Satin nickel lifted cover$|^Nose bezel nickel$/, { fins: { top: 4.42, depth: .38, along: 'x', centres: [0], half: 1.1, run: [-5.5, 1.21] } });
+    shell(/^Die-cast lower case$/, { posts: true, detail: { pattern: 'grain', meters: .0006, amount: .01, roughness: .012 }, covers: [{ rect: [-.77, 0, 4.57, 1.01], y: 1.25 }, { rect: [-.37, 0, 5.02, 1.13], y: 3.55 }] });
+    shell(/^Satin nickel lifted cover$|^Nose bezel nickel$/, { fins: { top: 4.42, depth: .38, along: 'x', centres: [0], half: .99, run: [-4.4, 1.1], fade: .3 } });   // half: to the side walls' inner faces, not the latch recess outside them
     // the laser's lid and the receptacle's bracket are flat and smooth: they threw a mirror image of the rim light at the camera
     shell(/^Nano ITLA seam-welded lid$/, { color: [.62, .62, .61], roughness: .36, glint: .12, env: 1.5 });
     shell(/^Machined edge highlights/, { color: [.66, .655, .64], roughness: .4, glint: .12 });
+    // the housing kit's own parts (12/26/2026): the sheet collar round the case behind the nose, the one-piece frame round the DSP, flush screws
+    shell(/^Collar sheet steel$/, { color: [.40, .395, .38], roughness: .36, detail: { meters: .01 } });
+    shell(/^Housing recess metal$/, { color: [.32, .32, .315], roughness: .55, glint: .12, env: .75 });   // the back of the latch recess: the case's metal, in shade
+    shell(/^Metallized package seal$/, { color: [.6, .6, .59], roughness: .42, glint: .12 });
+    shell(/^Housing screw steel$/, { color: [.5, .5, .49], roughness: .36, glint: .12, detail: { meters: .007 } });
     shell(/^LC carrier steel$/, { color: [.6, .6, .59], roughness: .5, glint: .12 });
     shell(/^ITLA case kovar$/, { color: [.44, .43, .41], roughness: .4, glint: .2, env: 1.5, detail: { pattern: 'grain', meters: .0012, amount: .02, roughness: .04 } });
     shell(/^Turned stainless steel$|^Coherent screw steel$/, { color: [.6, .6, .59], roughness: .45, glint: .25, detail: { meters: .007 } });
@@ -344,7 +354,7 @@ function build(name, nativeBuilder, options) {
   //             between. Closing seats the board on the case's ledges (11.9 mm down) and the housing with its pad onto
   //             the case walls (31.7 mm down): measured in this model by the Unreal build's ue_if_close.py, and the
   //             closed module is then 13.1 mm tall (OSFP: 13.0). The layers are told apart as there: the pad by name,
-  //             the housing and tab by standing 30 mm up, the case by ending under 7 mm, the board the rest.
+  //             the housing and tab by standing 30 mm up, the case by ending under 10 mm, the board the rest.
   //   copper    each plug's upper half, with its backshell half and pull, lifted 14.5 mm over the lower: measured here
   //             (the upper shell's rim at 20.0 mm over the lower shell's top at 5.5, the two backshell halves 23.6 over
   //             9.0), and the closed plugs are then 13.2 mm tall finned and 9.7 flat (OSFP: 13.0 and 9.5). The card
@@ -376,7 +386,7 @@ function build(name, nativeBuilder, options) {
       box.setFromObject(node); if (box.isEmpty()) continue;
       if (/_chip_/.test(node.name)) chipTop = Math.max(chipTop, box.max.y);
       const kind = name === 'copper' ? (onTop.test(node.name) ? 'top' : /_cover_/.test(node.name) ? 'cover' : onCard.test(node.name) ? 'board' : withCable.test(node.name) ? 'cable' : null)
-        : /cover_gap/.test(node.name) || node.userData.sourceMesh === 'Coherent DSP thermal pad' ? 'pad' : box.min.y >= 3 ? 'cover' : box.max.y <= .7 ? null : 'board';
+        : /cover_gap/.test(node.name) || node.userData.sourceMesh === 'Coherent DSP thermal pad' ? 'pad' : box.min.y >= 3 ? 'cover' : box.max.y <= 1 ? null : 'board';
       if (kind) moving.push({ node, kind, rest: coverPositions.get(node) || node.position, y: node.position.y });
     }
     const flowsOf = ['flows', 'dataFlows', 'heatFlows'].flatMap(key => built[key] || []);

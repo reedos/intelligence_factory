@@ -9,11 +9,12 @@
 // and its fibers at the opposite end, so the DSP, then the driver and TIA, then
 // the optics sit in a line with short electrical paths. The laser sits toward the
 // fiber end, off the RF path, and its pigtail runs back to the splitter.
-import { THREE, MAT, Builder, flow, canvasTex, setup, materials, die, strand, label, lidBox, FLOW, COL, note, unitCol, dspTex, glowMat } from './side-kit.js';
+import { THREE, MAT, Builder, flow, canvasTex, setup, materials, die, strand, label, lidBox, FLOW, COL, note, unitCol, glowMat } from './side-kit.js';
 import { componentView } from '../app/housing-frame.js';
 import { tagHeat, balanceHeat, heatWeight, PART_W } from '../heat.js';
 import { drawDiagram } from './face-diagram.js';
 import { iqDiagram, icrDiagram } from './coherent-faces.js';
+import { laserMark, siliconDspTex } from './coherent-chips.js';
 
 // The IQ modulator and the coherent receiver seen from above, drawn from checked block diagrams
 // (coherent-faces.js): RF pads at the left edge, facing the driver or TIA, both fibers on the far end (OIF HB-CDM,
@@ -22,14 +23,7 @@ export const iqTex = () => { const d = iqDiagram(); return canvasTex(d.w, d.h, g
 export const icrTex = () => { const d = icrDiagram(); return canvasTex(d.w, d.h, g => drawDiagram(g, d)); };
 
 // A visible package marking makes these closed, discrete electronics unmistakable.
-export function analogTex(name) {
-  return canvasTex(256,256,(g,w,h)=>{
-    g.fillStyle='#111a22';g.fillRect(0,0,w,h);
-    g.fillStyle='#d6dce3';g.font='600 40px system-ui';g.textAlign='center';g.fillText(name,w/2,118);
-    g.font='20px system-ui';g.fillText('DISCRETE IC',w/2,154);
-    g.fillStyle='#b7a57c';g.beginPath();g.arc(24,24,6,0,Math.PI*2);g.fill();
-  });
-}
+export const analogTex = laserMark;
 
 export function build({ quality, state, authoredHardware = false }) {
   const scene = setup(quality, 9), M = materials();
@@ -72,7 +66,7 @@ export function build({ quality, state, authoredHardware = false }) {
   // the coherent DSP
   const DSPX = mx(2.19), DH = 0.75;
   S.box(2 * DH, 0.1, 2 * DH, MAT.pcbBlack, DSPX, Y.top + 0.05, 0);
-  const dspTop = die(scene, M, 1.15, 0.06, 1.15, dspTex(), DSPX, Y.top + 0.13, 0);
+  const dspTop = die(scene, M, 1.15, 0.06, 1.15, siliconDspTex(), DSPX, Y.top + 0.13, 0);
   // Names travel into the Blender reference export (userData.sourceMesh).
   const named = name => { scene.children.at(-1).name = name; };
   named('Coherent DSP die');
@@ -108,8 +102,8 @@ export function build({ quality, state, authoredHardware = false }) {
   }
   die(scene,M,CL,.06,.66,iqTex(),CX_,Y.top+.08,cdmZ); named('Coherent IQ modulator die');
   die(scene,M,RL,.06,.66,icrTex(),RX_,Y.top+.08,icrZ); named('Coherent receiver die');
-  die(scene,M,EW,.18,EW,analogTex('DRIVER'),DRX,Y.top+.14,drvZ,0,{metalness:.08,roughness:.54}); named('Coherent driver package');
-  die(scene,M,EW,.18,EW,analogTex('TIA'),TIAX,Y.top+.14,tiaZ,0,{metalness:.08,roughness:.54}); named('Coherent TIA package');
+  die(scene,M,EW,.18,EW,analogTex('DRIVER'),DRX,Y.top+.14,drvZ,0,{metalness:0,roughness:.74}); named('Coherent driver package');
+  die(scene,M,EW,.18,EW,analogTex('TIA'),TIAX,Y.top+.14,tiaZ,0,{metalness:0,roughness:.74}); named('Coherent TIA package');
   const driverBonds=[],tiaBonds=[],driverInputs=[],tiaOutputs=[];
   const portY=Y.top+.055, boardY=Y.top+.004;
   const bridge=(x0,x1,z)=>[[x0,portY,z],[x0+(x1-x0)*.3,boardY,z],
@@ -169,7 +163,7 @@ export function build({ quality, state, authoredHardware = false }) {
   const pair3=pts=>{for(const d of [-.006,.006]) strand(N,pts.map(p=>[p[0],p[1],p[2]+d]),MAT.copper,.002,4);};
   for(let i=0;i<4;i++) {
     const ht=-.93+i*.07,hr=.72+i*.07;
-    // Match the centers of the eight visible DSP interface blocks in dspTex().
+    // Match the centers of the eight visible DSP interface blocks in siliconDspTex().
     const dt=(49+i*52)/512*1.15-.575,dr=(301+i*52)/512*1.15-.575;
     // Line side: straight from the DSP's line-side bank to the driver or TIA
     // pads beside it, about 6 mm, with no detour (OIF HB-CDM sec. 8.2 counts

@@ -1,0 +1,913 @@
+{
+ "kit": "module-housing",
+ "detail": "web",
+ "frame": "metres, +Y up; base, latch, lid, flat in the frame of public/models/osfp-module-runtime.glb (at rest, closed); cbase, clid (lifted), cboard in that of coherent-hardware.glb",
+ "files": [
+  {
+   "file": "housing-base-web.glb",
+   "group": "base",
+   "bytes": 164492,
+   "triangles": 7088
+  },
+  {
+   "file": "housing-latch-web.glb",
+   "group": "latch",
+   "bytes": 61220,
+   "triangles": 2980
+  },
+  {
+   "file": "housing-lid-web.glb",
+   "group": "lid",
+   "bytes": 174452,
+   "triangles": 7876
+  },
+  {
+   "file": "housing-flat-web.glb",
+   "group": "flat",
+   "bytes": 63544,
+   "triangles": 2368
+  },
+  {
+   "file": "housing-cbase-web.glb",
+   "group": "cbase",
+   "bytes": 240132,
+   "triangles": 10372
+  },
+  {
+   "file": "housing-clid-web.glb",
+   "group": "clid",
+   "bytes": 202444,
+   "triangles": 9136
+  },
+  {
+   "file": "housing-cboard-web.glb",
+   "group": "cboard",
+   "bytes": 9744,
+   "triangles": 480
+  }
+ ],
+ "triangles": 40300,
+ "meshes": {
+  "base / Housing recess metal": 24,
+  "base / Housing recess shade": 144,
+  "base / Housing satin nickel": 6152,
+  "base / Housing screw steel": 768,
+  "latch / Housing recess metal": 24,
+  "latch / Latch slider steel": 2956,
+  "lid / Housing recess metal": 24,
+  "lid / Housing recess shade": 48,
+  "lid / Housing satin nickel": 7804,
+  "flat / Housing recess metal": 24,
+  "flat / Housing recess shade": 48,
+  "flat / Housing satin nickel": 2296,
+  "cbase / Collar sheet steel": 3144,
+  "cbase / Housing die-cast case": 6372,
+  "cbase / Housing recess metal": 48,
+  "cbase / Housing recess shade": 424,
+  "cbase / Housing screw steel": 384,
+  "clid / Housing plated lid": 8608,
+  "clid / Housing recess metal": 24,
+  "clid / Housing recess shade": 120,
+  "clid / Housing screw steel": 384,
+  "cboard / DSP stiffener nickel": 480
+ },
+ "looks": {
+  "Housing satin nickel": {
+   "base_color_linear": [
+    0.6,
+    0.6,
+    0.59
+   ],
+   "metallic": 1,
+   "roughness": 0.42,
+   "finish": "Blast",
+   "what": "both halves of the level 6 module: die-cast, plated satin nickel"
+  },
+  "Housing die-cast case": {
+   "base_color_linear": [
+    0.6,
+    0.6,
+    0.59
+   ],
+   "metallic": 1,
+   "roughness": 0.46,
+   "finish": "Blast",
+   "what": "the coherent module's lower case: one casting, bead-blasted and plated"
+  },
+  "Housing plated lid": {
+   "base_color_linear": [
+    0.6,
+    0.6,
+    0.59
+   ],
+   "metallic": 1,
+   "roughness": 0.42,
+   "finish": "Blast",
+   "what": "the coherent module's lid, as the case"
+  },
+  "Latch slider steel": {
+   "base_color_linear": [
+    0.33,
+    0.31,
+    0.28
+   ],
+   "metallic": 1,
+   "roughness": 0.4,
+   "finish": "Brushed",
+   "what": "the latch slider and its bridge: stamped spring steel, darker than the case and plainly metal"
+  },
+  "Collar sheet steel": {
+   "base_color_linear": [
+    0.4,
+    0.395,
+    0.38
+   ],
+   "metallic": 1,
+   "roughness": 0.34,
+   "finish": "Brushed",
+   "what": "the coherent module's sheet collar: thin stamped steel, brighter than the slider"
+  },
+  "Housing screw steel": {
+   "base_color_linear": [
+    0.52,
+    0.52,
+    0.51
+   ],
+   "metallic": 1,
+   "roughness": 0.32,
+   "finish": "Machined",
+   "what": "flush screws"
+  },
+  "Housing recess shade": {
+   "base_color_linear": [
+    0.012,
+    0.012,
+    0.013
+   ],
+   "metallic": 0.2,
+   "roughness": 0.7,
+   "finish": "Grain",
+   "what": "shade in screw sockets, blind holes and the parting line, nowhere else"
+  },
+  "Housing recess metal": {
+   "base_color_linear": [
+    0.34,
+    0.34,
+    0.335
+   ],
+   "metallic": 1,
+   "roughness": 0.55,
+   "finish": "Blast",
+   "what": "the back of the latch recess and of the latch windows: metal of the case, in shade"
+  },
+  "DSP stiffener nickel": {
+   "base_color_linear": [
+    0.62,
+    0.62,
+    0.61
+   ],
+   "metallic": 1,
+   "roughness": 0.38,
+   "finish": "Brushed",
+   "what": "the frame round the coherent DSP, stamped in one piece"
+  }
+ },
+ "parts_mm": [
+  {
+   "name": "base: base floor",
+   "group": "base",
+   "triangles": 3540,
+   "materials": [
+    "Housing recess shade",
+    "Housing satin nickel",
+    "Housing screw steel"
+   ],
+   "lo": [
+    -53.9,
+    0.0,
+    -10.9
+   ],
+   "hi": [
+    62.1,
+    1.0,
+    10.9
+   ]
+  },
+  {
+   "name": "base: base walls",
+   "group": "base",
+   "triangles": 456,
+   "materials": [
+    "Housing satin nickel"
+   ],
+   "lo": [
+    -44.28,
+    0.0,
+    -11.29
+   ],
+   "hi": [
+    62.1,
+    5.45,
+    11.29
+   ]
+  },
+  {
+   "name": "base: base recess",
+   "group": "base",
+   "triangles": 112,
+   "materials": [
+    "Housing recess metal",
+    "Housing satin nickel"
+   ],
+   "lo": [
+    -44.28,
+    0.45,
+    -10.34
+   ],
+   "hi": [
+    61.1,
+    5.45,
+    10.34
+   ]
+  },
+  {
+   "name": "base: base inside",
+   "group": "base",
+   "triangles": 2276,
+   "materials": [
+    "Housing satin nickel"
+   ],
+   "lo": [
+    -44.23,
+    0.8,
+    -10.3
+   ],
+   "hi": [
+    61.05,
+    1.68,
+    10.3
+   ]
+  },
+  {
+   "name": "base: base posts",
+   "group": "base",
+   "triangles": 384,
+   "materials": [
+    "Housing satin nickel"
+   ],
+   "lo": [
+    -41.05,
+    0.9,
+    -9.55
+   ],
+   "hi": [
+    34.05,
+    1.68,
+    9.55
+   ]
+  },
+  {
+   "name": "base: base sled",
+   "group": "base",
+   "triangles": 320,
+   "materials": [
+    "Housing satin nickel"
+   ],
+   "lo": [
+    -46.6,
+    0.9,
+    -10.3
+   ],
+   "hi": [
+    61.1,
+    1.62,
+    10.3
+   ]
+  },
+  {
+   "name": "latch: latch slider",
+   "group": "latch",
+   "triangles": 2456,
+   "materials": [
+    "Housing recess metal",
+    "Latch slider steel"
+   ],
+   "lo": [
+    -3.3,
+    0.03,
+    -11.25
+   ],
+   "hi": [
+    58.1,
+    8.05,
+    11.25
+   ]
+  },
+  {
+   "name": "latch: latch bridge",
+   "group": "latch",
+   "triangles": 436,
+   "materials": [
+    "Latch slider steel"
+   ],
+   "lo": [
+    51.62,
+    0.03,
+    -11.05
+   ],
+   "hi": [
+    58.1,
+    0.46,
+    11.05
+   ]
+  },
+  {
+   "name": "latch: latch arms",
+   "group": "latch",
+   "triangles": 88,
+   "materials": [
+    "Latch slider steel"
+   ],
+   "lo": [
+    57.2,
+    2.5,
+    -10.85
+   ],
+   "hi": [
+    60.2,
+    3.6,
+    10.85
+   ]
+  },
+  {
+   "name": "lid: lid guard",
+   "group": "lid",
+   "triangles": 1308,
+   "materials": [
+    "Housing satin nickel"
+   ],
+   "lo": [
+    -53.9,
+    8.2,
+    -11.0
+   ],
+   "hi": [
+    -42.6,
+    9.35,
+    11.0
+   ]
+  },
+  {
+   "name": "lid: lid walls",
+   "group": "lid",
+   "triangles": 3712,
+   "materials": [
+    "Housing recess metal",
+    "Housing satin nickel"
+   ],
+   "lo": [
+    -53.9,
+    5.0,
+    -11.29
+   ],
+   "hi": [
+    62.1,
+    13.0,
+    11.29
+   ]
+  },
+  {
+   "name": "lid: lid seam",
+   "group": "lid",
+   "triangles": 48,
+   "materials": [
+    "Housing recess shade"
+   ],
+   "lo": [
+    -43.98,
+    5.46,
+    -11.02
+   ],
+   "hi": [
+    61.75,
+    5.75,
+    11.02
+   ]
+  },
+  {
+   "name": "lid: lid floor",
+   "group": "lid",
+   "triangles": 88,
+   "materials": [
+    "Housing satin nickel"
+   ],
+   "lo": [
+    -44.1,
+    2.95,
+    -9.9
+   ],
+   "hi": [
+    28.0,
+    9.2,
+    9.9
+   ]
+  },
+  {
+   "name": "lid: lid fins",
+   "group": "lid",
+   "triangles": 336,
+   "materials": [
+    "Housing satin nickel"
+   ],
+   "lo": [
+    -43.2,
+    9.0,
+    -7.75
+   ],
+   "hi": [
+    27.0,
+    13.0,
+    7.75
+   ]
+  },
+  {
+   "name": "lid: lid vent row",
+   "group": "lid",
+   "triangles": 1416,
+   "materials": [
+    "Housing satin nickel"
+   ],
+   "lo": [
+    22.7,
+    11.7,
+    -9.9
+   ],
+   "hi": [
+    27.2,
+    13.0,
+    9.9
+   ]
+  },
+  {
+   "name": "lid: lid nose",
+   "group": "lid",
+   "triangles": 492,
+   "materials": [
+    "Housing satin nickel"
+   ],
+   "lo": [
+    26.6,
+    8.65,
+    -10.9
+   ],
+   "hi": [
+    61.75,
+    13.0,
+    10.9
+   ]
+  },
+  {
+   "name": "lid: lid label field",
+   "group": "lid",
+   "triangles": 288,
+   "materials": [
+    "Housing satin nickel"
+   ],
+   "lo": [
+    40.55,
+    11.95,
+    -10.9
+   ],
+   "hi": [
+    62.1,
+    13.0,
+    10.9
+   ]
+  },
+  {
+   "name": "lid: lid pedestal",
+   "group": "lid",
+   "triangles": 188,
+   "materials": [
+    "Housing satin nickel"
+   ],
+   "lo": [
+    -39.3,
+    5.08,
+    -5.8
+   ],
+   "hi": [
+    -27.7,
+    6.5,
+    5.8
+   ]
+  },
+  {
+   "name": "flat: flat lid roof",
+   "group": "flat",
+   "triangles": 1056,
+   "materials": [
+    "Housing satin nickel"
+   ],
+   "lo": [
+    -53.9,
+    8.2,
+    -10.9
+   ],
+   "hi": [
+    53.9,
+    12.77,
+    10.9
+   ]
+  },
+  {
+   "name": "flat: flat lid walls",
+   "group": "flat",
+   "triangles": 1312,
+   "materials": [
+    "Housing recess metal",
+    "Housing recess shade",
+    "Housing satin nickel"
+   ],
+   "lo": [
+    -53.9,
+    2.95,
+    -11.29
+   ],
+   "hi": [
+    53.9,
+    12.77,
+    11.29
+   ]
+  },
+  {
+   "name": "cbase: base floor",
+   "group": "cbase",
+   "triangles": 1956,
+   "materials": [
+    "Housing die-cast case",
+    "Housing recess shade",
+    "Housing screw steel"
+   ],
+   "lo": [
+    -53.9,
+    -0.6,
+    -10.9
+   ],
+   "hi": [
+    46.5,
+    0.0,
+    10.9
+   ]
+  },
+  {
+   "name": "cbase: base walls",
+   "group": "cbase",
+   "triangles": 408,
+   "materials": [
+    "Housing die-cast case"
+   ],
+   "lo": [
+    -44.28,
+    -0.6,
+    -11.29
+   ],
+   "hi": [
+    46.5,
+    5.75,
+    11.29
+   ]
+  },
+  {
+   "name": "cbase: base recess",
+   "group": "cbase",
+   "triangles": 112,
+   "materials": [
+    "Housing die-cast case",
+    "Housing recess metal"
+   ],
+   "lo": [
+    -44.28,
+    -0.15,
+    -10.34
+   ],
+   "hi": [
+    45.5,
+    5.75,
+    10.34
+   ]
+  },
+  {
+   "name": "cbase: base inside",
+   "group": "cbase",
+   "triangles": 2400,
+   "materials": [
+    "Housing die-cast case"
+   ],
+   "lo": [
+    -44.23,
+    -0.2,
+    -10.3
+   ],
+   "hi": [
+    45.45,
+    0.55,
+    10.3
+   ]
+  },
+  {
+   "name": "cbase: case pedestal",
+   "group": "cbase",
+   "triangles": 508,
+   "materials": [
+    "Housing die-cast case"
+   ],
+   "lo": [
+    -46.6,
+    -0.1,
+    -10.3
+   ],
+   "hi": [
+    -24.4,
+    0.55,
+    10.3
+   ]
+  },
+  {
+   "name": "cbase: case bosses",
+   "group": "cbase",
+   "triangles": 1632,
+   "materials": [
+    "Housing die-cast case",
+    "Housing recess shade"
+   ],
+   "lo": [
+    -42.25,
+    -0.1,
+    -9.7
+   ],
+   "hi": [
+    41.35,
+    0.54,
+    9.7
+   ]
+  },
+  {
+   "name": "cbase: case front",
+   "group": "cbase",
+   "triangles": 188,
+   "materials": [
+    "Housing die-cast case"
+   ],
+   "lo": [
+    44.3,
+    -0.15,
+    -10.3
+   ],
+   "hi": [
+    45.6,
+    0.48,
+    10.3
+   ]
+  },
+  {
+   "name": "cbase: collar sleeve",
+   "group": "cbase",
+   "triangles": 1324,
+   "materials": [
+    "Collar sheet steel"
+   ],
+   "lo": [
+    1.6,
+    -0.57,
+    -11.12
+   ],
+   "hi": [
+    34.2,
+    7.55,
+    11.12
+   ]
+  },
+  {
+   "name": "cbase: collar band",
+   "group": "cbase",
+   "triangles": 1844,
+   "materials": [
+    "Collar sheet steel",
+    "Housing recess metal"
+   ],
+   "lo": [
+    33.4,
+    -0.59,
+    -11.28
+   ],
+   "hi": [
+    43.6,
+    7.58,
+    11.28
+   ]
+  },
+  {
+   "name": "clid: lid guard",
+   "group": "clid",
+   "triangles": 1308,
+   "materials": [
+    "Housing plated lid"
+   ],
+   "lo": [
+    -53.9,
+    39.4,
+    -11.0
+   ],
+   "hi": [
+    -42.6,
+    40.55,
+    11.0
+   ]
+  },
+  {
+   "name": "clid: lid walls",
+   "group": "clid",
+   "triangles": 3712,
+   "materials": [
+    "Housing plated lid",
+    "Housing recess metal"
+   ],
+   "lo": [
+    -53.9,
+    37.0,
+    -11.29
+   ],
+   "hi": [
+    46.5,
+    44.2,
+    11.29
+   ]
+  },
+  {
+   "name": "clid: lid seam",
+   "group": "clid",
+   "triangles": 48,
+   "materials": [
+    "Housing recess shade"
+   ],
+   "lo": [
+    -43.98,
+    37.46,
+    -11.02
+   ],
+   "hi": [
+    46.15,
+    37.75,
+    11.02
+   ]
+  },
+  {
+   "name": "clid: lid floor",
+   "group": "clid",
+   "triangles": 220,
+   "materials": [
+    "Housing plated lid"
+   ],
+   "lo": [
+    -44.1,
+    34.15,
+    -9.9
+   ],
+   "hi": [
+    12.4,
+    40.4,
+    9.9
+   ]
+  },
+  {
+   "name": "clid: lid fins",
+   "group": "clid",
+   "triangles": 336,
+   "materials": [
+    "Housing plated lid"
+   ],
+   "lo": [
+    -43.2,
+    40.2,
+    -7.75
+   ],
+   "hi": [
+    11.4,
+    44.2,
+    7.75
+   ]
+  },
+  {
+   "name": "clid: lid vent row",
+   "group": "clid",
+   "triangles": 1416,
+   "materials": [
+    "Housing plated lid"
+   ],
+   "lo": [
+    7.1,
+    42.9,
+    -9.9
+   ],
+   "hi": [
+    11.6,
+    44.2,
+    9.9
+   ]
+  },
+  {
+   "name": "clid: lid nose",
+   "group": "clid",
+   "triangles": 492,
+   "materials": [
+    "Housing plated lid"
+   ],
+   "lo": [
+    11.0,
+    39.85,
+    -10.9
+   ],
+   "hi": [
+    46.15,
+    44.2,
+    10.9
+   ]
+  },
+  {
+   "name": "clid: lid label field",
+   "group": "clid",
+   "triangles": 1184,
+   "materials": [
+    "Housing plated lid",
+    "Housing recess shade",
+    "Housing screw steel"
+   ],
+   "lo": [
+    24.95,
+    43.15,
+    -10.9
+   ],
+   "hi": [
+    46.5,
+    44.2,
+    10.9
+   ]
+  },
+  {
+   "name": "clid: lid pedestal",
+   "group": "clid",
+   "triangles": 188,
+   "materials": [
+    "Housing plated lid"
+   ],
+   "lo": [
+    -39.3,
+    35.05,
+    -7.3
+   ],
+   "hi": [
+    -24.7,
+    37.7,
+    7.3
+   ]
+  },
+  {
+   "name": "clid: lid tab lug",
+   "group": "clid",
+   "triangles": 232,
+   "materials": [
+    "Housing plated lid"
+   ],
+   "lo": [
+    41.0,
+    35.5,
+    -10.36
+   ],
+   "hi": [
+    45.35,
+    37.8,
+    10.36
+   ]
+  },
+  {
+   "name": "cboard: DSP stiffener",
+   "group": "cboard",
+   "triangles": 480,
+   "materials": [
+    "DSP stiffener nickel"
+   ],
+   "lo": [
+    -39.35,
+    14.5,
+    -7.35
+   ],
+   "hi": [
+    -24.65,
+    14.98,
+    7.35
+   ]
+  }
+ ],
+ "failures": []
+}

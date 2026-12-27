@@ -18,6 +18,8 @@ export const PLATED = Object.freeze({ color: [0.74, 0.735, 0.72], roughness: 0.3
  *   covers    [{ rect: [cx, cz, hx, hz], y }] sheets that stand over the surface (a card, a lid), in scene units. Up to 4;
  *             change `y` through the returned handle as the hardware closes
  *   fins      { top, depth, along: 'x' | 'z', centres: [...], half, run: [a, b] } a finned face: fins run `along`, from a to b, walls darken into the valley
+ *             fade: d (left out: the shade starts at once, over every face) the shade comes in over a distance d from a, and the fins' own
+ *             ends and sloped tips take none: fins whose ends are cut back stand in the open there
  *   tent      { pitch: [x, z], y, near: [x, y, z] } where the lighting tent hangs: over the housing's middle (housings repeat
  *             every `pitch`, 0 for a single one), at height y, and how far its picture slides per unit along each axis
  *   env       this material's share of the tent's brightness
@@ -40,7 +42,7 @@ export function platedShell(material, { color = PLATED.color, roughness = PLATED
     uFinC: { value: new THREE.Vector3(c[0], c[1] ?? c[0], c[2] ?? c[0]) },
   };
   const base = material.onBeforeCompile, key = material.customProgramCacheKey();
-  const across = fins?.along === 'z' ? 'x' : 'z';
+  const across = fins?.along === 'z' ? 'x' : 'z', open = fins?.fade > 0 ? fins.fade.toFixed(4) : '', end = `abs(shN.${across === 'z' ? 'x' : 'z'})`;
   material.onBeforeCompile = (shader, renderer) => {
     base.call(material, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
@@ -67,10 +69,11 @@ export function platedShell(material, { color = PLATED.color, roughness = PLATED
             float a = min(min(abs(vDWPos.${across} - uFinC.x), abs(vDWPos.${across} - uFinC.y)), abs(vDWPos.${across} - uFinC.z));
             float deep = clamp((uFin.x - vDWPos.y) / uFin.y, 0.0, 1.0);
             float at = vDWPos.${across === 'z' ? 'x' : 'z'}, here = step(uFinRun.x, at) * step(at, uFinRun.y);   // the lid's scoop, beyond the fins, is no valley and no bevel
-            float inner = here * step(a, uFin.z) * (abs(shN.y) < 0.5 ? 1.0 : step(0.5, deep) * step(0.0, shN.y));   // the walls and the floor between fins, not the housing's own outer walls
+            float inner = here * step(a, uFin.z) * (abs(shN.y) < 0.5 ? 1.0 : step(0.5, deep) * step(0.0, shN.y));   // the walls and the floor between fins, not the housing's own outer walls${open && `
+            inner *= smoothstep(uFinRun.x, uFinRun.x + ${open}, at) * (1.0 - smoothstep(0.25, 0.5, ${end}));`}
             shOpen *= mix(1.0, mix(0.62, 0.3, deep), inner);
             // a fin's far bevel, seen edge on, is less than a pixel wide: at full brightness it breaks into a dotted line
-            float bevel = here * step(0.3, shN.y) * step(shN.y, 0.95);
+            float bevel = here * step(0.3, shN.y) * step(shN.y, 0.95)${open && ` * (1.0 - smoothstep(0.15, 0.3, ${end}))`};
             shOpen *= mix(1.0, mix(0.4, 1.0, smoothstep(0.1, 0.5, dot(shN, normalize(cameraPosition - vDWPos)))), bevel);
           }` : ''}
           // the stage's lamps are tinted: mirrored in nickel at full strength they paint a whole lid orange or blue
@@ -87,7 +90,7 @@ export function platedShell(material, { color = PLATED.color, roughness = PLATED
         roughnessFactor = mix(roughnessFactor, 0.85, smoothstep(2.5, 5.0, shBend) * (1.0 - smoothstep(20.0, 40.0, shBend)));`);
     if (extra) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `${extra}\n#include <opaque_fragment>`);
   };
-  material.customProgramCacheKey = () => `${key}-plated-${covers.length}-${fins ? across : '-'}-${extra.length}-${posts}`;
+  material.customProgramCacheKey = () => `${key}-plated-${covers.length}-${fins ? across + open : '-'}-${extra.length}-${posts}`;
   material.needsUpdate = true;
   return {
     material,

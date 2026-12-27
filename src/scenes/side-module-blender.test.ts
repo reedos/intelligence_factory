@@ -1150,6 +1150,14 @@ describe('the module shell, as published', () => {
       });
     }
   });
+  it('draws both housings with the normals of their file', () => {
+    const shipped = new Map<string, THREE.Mesh>(); asset.scene.traverse((o: any) => { if (o.isMesh) shipped.set(o.name, o); });
+    for (const side of ['switch', 'nic']) {
+      const kit: THREE.Mesh[] = []; buildSide('gb300', side).scene.traverse((o: any) => { if (o.isMesh && o.userData.housingKit) kit.push(o); });
+      expect(kit.length).toBeGreaterThan(4);
+      for (const m of kit) expect(m.geometry.attributes.normal.array, m.name).toEqual(shipped.get(m.name)!.geometry.attributes.normal.array);
+    }
+  });
   it('keeps the switch side’s finned cover and drops the flat one', () => {
     const result = buildSide('gb300', 'switch');
     expect(result.scene.getObjectByName('04_COVER_FLAT')).toBeUndefined();
