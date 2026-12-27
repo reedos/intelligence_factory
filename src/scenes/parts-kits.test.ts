@@ -167,3 +167,32 @@ it('the Vera Rubin tray numbers the site reads are the kit layout’s own', asyn
   const text = (path: string) => (readFileSync(path, 'utf8') as string).replace(/\r\n/g, '\n');
   expect(text('src/scenes/rubin-tray-data.js')).toBe(source(trayData(JSON.parse(text('tools/blender/kits/rubin-tray/layout.json')))));
 });
+
+// The copper plugs' model, the picture on their cards and the light paths share one set of numbers (12/26/2026): side-geometry.js,
+// written out by tools/copper-layout.mjs for the Blender kit, the painter and the Unreal build.
+describe('the copper plugs follow one layout', () => {
+  type P = [number, number]; type Part = { part: string; x: number; z: number; w: number; d: number };
+  type Head = { kind: string; x: number; chip: { x: number; w: number; d: number } | null; supply: P[] | null; parts: Part[]; lanes: { name: string; runs: { face: string; points: P[] }[]; vias: P[] }[] };
+  it('the kit’s layout.json is what side-geometry.js says today', async () => {
+    const { text, PATH } = await import('../../tools/copper-layout.mjs');
+    expect((readFileSync(PATH, 'utf8') as string).replace(/\r\n/g, '\n')).toBe(text());
+  });
+  it('no trace on a card’s top face crosses a part, a chip or another trace', async () => {
+    const { layout } = await import('../../tools/copper-layout.mjs'), L = layout() as { heads: Head[]; traceW: number; supplyW: number; chipZ: number };
+    const near = (p: P, q: P, x: number, z: number) => { const v = [q[0] - p[0], q[1] - p[1]], t = Math.max(0, Math.min(1, ((x - p[0]) * v[0] + (z - p[1]) * v[1]) / (v[0] ** 2 + v[1] ** 2 || 1))); return Math.hypot(p[0] + v[0] * t - x, p[1] + v[1] * t - z); };
+    const walk = (points: P[]) => points.slice(1).flatMap((q, i) => { const p = points[i], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.02)); return Array.from({ length: n + 1 }, (_, k) => [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n] as P); });
+    for (const h of L.heads) {
+      const runs = h.lanes.flatMap(l => l.runs.filter(r => r.face === 'top').map(r => ({ name: `${h.kind} ${l.name}`, points: r.points, half: L.traceW / 2 })));
+      if (h.supply) runs.push({ name: `${h.kind} supply`, points: h.supply, half: L.supplyW / 2 });
+      for (const run of runs) for (const [x, z] of walk(run.points)) {
+        for (const p of h.parts) {
+          if (run.name.endsWith('supply') && p.part === 'inductor') continue;                            // the supply ends on the first inductor
+          expect(Math.abs(x - p.x) < p.w * 0.6 + run.half && Math.abs(z - p.z) < p.d / 2 + 0.02 + run.half, `${run.name} over the ${p.part} at ${p.x}, ${p.z}`).toBe(false);
+        }
+        if (h.chip) expect(Math.abs(x - h.chip.x) < h.chip.w / 2 - 0.04 && Math.abs(z - L.chipZ) < h.chip.d / 2 - 0.04, `${run.name} over the chip`).toBe(false);
+      }
+      for (let i = 0; i < runs.length; i++) for (let j = 0; j < i; j++) for (const [x, z] of walk(runs[i].points)) for (let k = 1; k < runs[j].points.length; k++)
+        if (near(runs[j].points[k - 1], runs[j].points[k], x, z) <= runs[i].half + runs[j].half) throw new Error(`${runs[i].name} meets ${runs[j].name} at ${x.toFixed(3)}, ${z.toFixed(3)}`);
+    }
+  });
+});

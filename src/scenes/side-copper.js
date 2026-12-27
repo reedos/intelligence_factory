@@ -11,7 +11,7 @@
 import { THREE, MAT, Builder, flow, setup, materials, trace, label, lidBox, FLOW, COL, note } from './side-kit.js';
 import {
   COPPER_HEADS, COPPER_HEAD_KIND, OSFP_HEAD, COPPER_CARD, COPPER_Z, COPPER_LANES, OSFP_PADS, PAD_SPAN, PAD_W, POWER_PAD_W, PAIR_HALF,
-  COPPER_CHIP_Z, copperChip, throughChip, copperLaneX, copperPairRoute, copperCables, COPPER_TWINAX,
+  COPPER_CHIP_Z, COPPER_SUPPLY, copperChip, throughChip, copperLaneX, copperPairRoute, copperCableLine, COPPER_TWINAX,
 } from './side-geometry.js';
 import { componentView } from '../app/housing-frame.js';
 import { tagHeat, balanceHeat, heatWeight, PART_W } from '../heat.js';
@@ -167,8 +167,8 @@ export function build({ quality, state, authoredHardware = false }) {
       N.add(sweep(curve, uFoil, uOpen, { ...foilShape, steps: 6, arc: [Math.PI * 0.89, Math.PI * 1.22] }), foil);
       N.add(sweep(curve, uOpen, 1, { ...foilShape, steps: 14 }), foil);
     }
-    // Native stand-in jackets: one per cable (Blender authors the backshell, boots and sectioned jackets).
-    if (!authoredHardware) for (const cable of copperCables(kind, hx)) N.cyl(T.jacket, 2.05, MAT.polymer, cable.x, cardY, -6.0, 32, Math.PI / 2, 0, 0);
+    // Native stand-in jackets: one per cable, along its own line (Blender authors the housing, boots and jackets).
+    if (!authoredHardware) N.add(sweep(new THREE.CatmullRomCurve3(copperCableLine(kind, hx, { n: 24 }).map(p => new THREE.Vector3(...p)), false, 'centripetal'), 0, 1, { rx: T.jacket, seg: 24, steps: 40, cap: true }), MAT.polymer);
     if (chip) {
       if (!authoredHardware) S.box(chip.w, chip.h, chip.d, MAT.silicon, chip.x, cardTop + chip.h / 2, zc);
       // AEC: power inductors on the supply line ahead of the retimer (representative placement)
@@ -184,23 +184,22 @@ export function build({ quality, state, authoredHardware = false }) {
       if (through && lane.top) pts.push([x, yF, chipFront], [x, inChip, chipFront], [x, inChip, chipBack], [x, yF, chipBack]);
       else if (through) pts.push([x, yB, Z.jog[0]], [xj, yB, Z.jog[1]], [xj, yB, Z.viaUp], [xj, yF, Z.viaUp], [xj, yF, chipFront], [xj, inChip, chipFront],
         [xj, inChip, chipBack], [xj, yF, chipBack], [xj, yF, Z.viaDown], [xj, yB, Z.viaDown], [xj, yB, Z.jogBack[0]], [x, yB, Z.jogBack[1]]);
-      const route = new THREE.CatmullRomCurve3(copperPairRoute(kind, hx, lane).map(p => new THREE.Vector3(...p)), false, 'centripetal');
-      pts.push([x, yL, term], ...route.getSpacedPoints(14).map(p => p.toArray()));
-      dataFlows.push(flow(lane.rx ? pts.reverse() : pts, 'eth', { ...FLOW.elec, count: 4, size: .016, k: 3.6 }));
+      // on through the cable to its far end, out of the picture (12/26/2026; the cables were cut 2 cm behind the plugs before)
+      pts.push([x, yL, term], ...copperPairRoute(kind, hx, lane, { whole: true, n: 42 }));
+      dataFlows.push(flow(lane.rx ? pts.reverse() : pts, 'eth', { ...FLOW.elec, count: 32, size: .016, k: 3.6 }));
     }
     // Port power enters on the top face's joined power pad (pins 45-46) and runs down the centre channel to the chip.
     if (chip) {
-      // The AEC's stops at the row of three capacitors in front of the chip (their near face is at zc + 1.40), which hands the
-      // power on: run through to the chip it poked out of the first one's face and again behind the last.
-      const yS = cardTop + 0.02, end = kind === 'aec' ? [hx, yS, zc + 1.45] : [chip.x + chip.w / 2, yS, zc];
-      const supply = [[hx, yS, z0 + 0.8], [hx, yS, Z.padRear + 0.02], ...(kind === 'aec' ? [] : [[hx, yS, zc]]), end];
-      trace(N, [hx, Z.padRear + 0.02], [hx, kind === 'aec' ? chipFront : zc], cardTop + 0.002, 0.04);
-      if (kind !== 'aec') trace(N, [hx + 0.02, zc], [end[0], zc], cardTop + 0.002, 0.04);
+      // The AEC's stops at the row of three inductors in front of the chip, which hands the power on: run through to the chip it
+      // poked out of the first one's face and again behind the last. It follows its trace round the ID memory (12/26/2026).
+      const yS = cardTop + 0.02, laid = COPPER_SUPPLY[kind].map(([x, z]) => [hx + x, yS, z]);
+      const supply = [[hx, yS, z0 + 0.8], ...laid];
+      for (let i = 1; i < laid.length; i++) trace(N, [laid[i - 1][0], laid[i - 1][2]], [laid[i][0], laid[i][2]], cardTop + 0.002, 0.04);
       const f = flow(supply, 'v33', { ...FLOW.power, count: 8, size: 0.042 });
       flows.push(f);
       // the same supply as one run, up to the chip, for the closed plug (closed-flows.js lineThrough): the capacitors in front of
       // the AEC's chip, where the route above hands over, are out of sight in there, and their trace goes on under them
-      powerRuns.push({ points: [[hx, yS, C.front + .3], ...(kind === 'aec' ? [[hx, yS, chipFront - .1]] : [[hx, yS, zc], [end[0] - .1, yS, zc]])], role: 'v33' });
+      powerRuns.push({ points: [[hx, yS, C.front + .3], ...laid.slice(1), ...(kind === 'aec' ? [[hx, yS, chipFront - .1]] : [])], role: 'v33' });
       // Power layer only: the supply trace glows as energized copper, and the port's power pad pulses where it enters.
       // Lit just under white: at 2.2 times the flow's own (already lifted) color it bloomed into a white bar as wide as
       // the chip's leads, with no edge and no color (close-up review 12/25/2026, L9.8).
@@ -257,16 +256,18 @@ export function build({ quality, state, authoredHardware = false }) {
   balanceHeat(heatFlows);
   [flows, dataFlows, heatFlows].forEach(a => a.forEach(f => scene.add(f.group)));
 
-  label(scene, 'Copper cables · one end of each', [0, 0.9, z0 + 2.6], '#e8ecf2', 0.34);
-  label(scene, 'OSFP shells to scale across, drawn short; cards representative', [0, 0.5, z0 + 2.6], note, 0.18);
+  // a phone has no room beside the plugs: there the captions stand in a stair under their noses, each from its own plug on
+  const at = (wide, phone) => quality.mobile ? phone : wide;
+  label(scene, 'Copper cables · one end of each', at([7.6, 0.4, z0 + 4.4], [0, 0.4, z0 + 4.9]), '#e8ecf2', 0.34);
+  label(scene, 'OSFP shells to scale; cards representative', [7.6, 0.4, z0 + 5.7], note, 0.18);
   // each head's caption carries its cable's wire gauge (COPPER_TWINAX): the AEC's thinner 32 AWG cable is its visible advantage
   const awg = kind => `${COPPER_TWINAX[kind].awg} AWG`;
-  label(scene, `DAC · passive · flat top · ${awg('dac')}`, [-4.6, 0.4, z0 + 0.6], '#e8ecf2', 0.2);
-  label(scene, `ACC · receive redriver · ${awg('acc')}`, [0, 0.4, z0 + 0.6], '#e8ecf2', 0.2);
-  label(scene, `AEC · retimer, both ways · ${awg('aec')}`, [4.6, 0.4, z0 + 0.6], '#e8ecf2', 0.2);
+  label(scene, `DAC · passive · flat top · ${awg('dac')}`, at([-9.4, 0.4, -6.4], [-4.6, 0.4, z0 + 1.1]), '#e8ecf2', 0.2);
+  label(scene, `ACC · receive redriver · ${awg('acc')}`, at([1.9, 0.4, z0 + 1.7], [0, 0.4, z0 + 2.4]), '#e8ecf2', 0.2);
+  label(scene, `AEC · retimer, both ways · ${awg('aec')}`, at([4.6, 0.4, z0 + 0.6], [4.6, 0.4, z0 + 3.65]), '#e8ecf2', 0.2);
   for (const hx of [-4.6, 0, 4.6]) { label(scene, 'RX', [hx - 0.5, 1.35, z0 + 0.35], COL.rx, 0.14); label(scene, 'TX', [hx + 0.5, 1.35, z0 + 0.35], COL.tx, 0.14); }
-  label(scene, 'Electrical · traces, then twinax pairs', [0, 1.6, -5.6], COL.elec, 0.16);
-  label(scene, 'Pair shields opened for illustration', [0, 0.35, cardRear - 0.5], note, 0.13);
+  label(scene, 'Electrical · traces, then twinax pairs', [0, 2.2, H.front - 1.1], COL.elec, 0.16);
+  label(scene, 'Pair shields opened for illustration', at([-9.6, 0.35, cardRear - 0.5], [0, 0.35, cardRear - 0.5]), note, 0.13);
 
   const hs = {}, heatHotspots = {};
   for (const h of heads) {

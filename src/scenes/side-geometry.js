@@ -602,14 +602,19 @@ export const COPPER_HEADS = [['dac', -4.6], ['acc', 0], ['aec', 4.6]];
 // The shell, after the OSFP MSA rev 5.22 (osfp-msa) and NVIDIA's MCP4Y10 drawings (nvidia-mcp4y10-specs): 22.58 mm
 // wide; 13.00 mm tall finned, 9.50 mm flat; the forward stop (the bottom case's wall faces, datum B) 9.62 mm from the
 // back (Fig. 3-8), 3.92 mm on the flat top, an OSFP-RHS (sec. 12.2, 5.7 mm nearer the back); behind it only the top
-// guard, its underside 8.20 mm up (Fig. 3-8), and the bottom sled. NVIDIA's metal body is 100.0 mm long and its black
-// backshell runs to 138.40 mm, 22.80 mm wide; here the body is drawn 60 mm and the backshell 11.5 mm (shortened for
-// the diagram), everything across and up to scale.
+// guard, its underside 8.20 mm up (Fig. 3-8), and the bottom sled. True length since 12/26/2026 (Reed: "full length
+// included"; until then the body was drawn 60 mm and the housing 11.5 mm): the metal body is 100.0 mm from the guard's
+// tip, 0.98 mm ahead of the card's end; the black housing behind it and the pull run on to 138.40 mm, the boot to
+// 155 mm, and the cable goes on from there. `front` is the metal's rear end, `housing` the molded block's two ends.
 export const OSFP_HEAD = {
-  W: 2.258, finned: 1.3, flat: 0.95, back: 2.6, front: -3.4, guard: 0.82,
+  W: 2.258, finned: 1.3, flat: 0.95, back: 2.6, tip: 2.698, front: -7.302, guard: 0.82,
   stop: { finned: 0.962, flat: 0.392 },
-  backshell: [-3.4, -4.55], exit: 2.28,
+  housing: [-7.302, -9.322], pull: -11.142, boot: -12.802, exit: 2.28,
 };
+// How far each layer comes down when the plug shuts (world cm): the upper half with the housing's upper half, the latch and the
+// pull; and the card with its pairs and the cable, one piece. The card's middle then sits 3.9 mm over the plug's underside
+// (Fig. 3-8) and the cable's axis 4.85 mm, in the middle of the molded housing.
+export const COPPER_CLOSE = { cover: -1.45, board: -0.51 };
 // Which shell each head has. Every head leaves in one cable of sixteen pairs (COPPER_TWINAX below).
 export const COPPER_HEAD_KIND = {
   dac: { top: 'flat' },
@@ -618,8 +623,9 @@ export const COPPER_HEAD_KIND = {
 };
 // The paddle card: OSFP MSA Figs. 3-11 and 3-24, 18.77 mm wide at the contacts, a 16.25 mm neck behind them, 1.00 mm
 // thick; drawn lifted clear of the bottom case (exploded) so the signal chains read. Behind the neck the card is
-// drawn 20 mm wide, the module board's width inside the walls.
-export const COPPER_CARD = { front: 2.6, rear: -1.5, w: 1.877, neck: 1.625, neckAt: [2.17, 1.87], body: 2.0, t: 0.1, y: 0.9 };
+// drawn 20 mm wide, the module board's width inside the walls, and 60 mm long (representative: 41 mm until 12/26/2026,
+// in a plug drawn short).
+export const COPPER_CARD = { front: 2.6, rear: -3.4, w: 1.877, neck: 1.625, neckAt: [2.17, 1.87], body: 2.0, t: 0.1, y: 0.9 };
 // The card edge: the OSFP pin list (MSA Table 15-2) on the module's own contact layout (the pluggable module asset's
 // metadata contacts): 30 contacts a face at 0.60 mm, pins 1-30 on the bottom face and 31-60 on the top; transmit on
 // one half, receive on the other, each lane's pair on one face. Seen from the host end with the top face up, pin 1's
@@ -656,12 +662,13 @@ export const COPPER_LANES = (() => {
   return out;
 })();
 export const PAIR_HALF = 0.02;                              // each routed pair's two traces sit this far either side of its centerline
+export const TRACE_W = 0.016, SUPPLY_W = 0.04;               // a lane's trace and the supply's, across
 export const LANE_JOG = 0.09;                               // a bottom-face pair that reaches a top-side chip jogs half a pitch outward first
 // the chip in each plug's path: none (DAC), a receive redriver over the receive half (NVIDIA's LACC: "an additional IC
 // in each end"), or one retimer across both halves (AEC). h: package height above the card (representative: a leaded
 // QFN redriver; a lidded flip-chip BGA retimer). Each spans its lanes as they reach it, jogged pairs included.
 export const copperChip = (kind, hx) => kind === 'acc' ? { x: hx - 0.555, w: 0.74, d: 0.6, h: 0.085, rxOnly: true }
-  : kind === 'aec' ? { x: hx, w: 1.84, d: 0.95, h: 0.194, rxOnly: false } : null;
+  : kind === 'aec' ? { x: hx, w: 1.84, d: 0.95, h: 0.182, rxOnly: false } : null;
 export const COPPER_CHIP_Z = -0.2;
 /** Whether a lane passes through the head's chip. */
 export const throughChip = (kind, lane) => kind === 'aec' || (kind === 'acc' && lane.rx);
@@ -670,6 +677,25 @@ export const copperLaneX = (hx, lane, jogged = false) => hx + lane.x + (jogged ?
 // Where the routing changes along the card (z, cm): pads end, the neck, the jog and via up before a chip, the via down
 // and jog back after it, the rear termination.
 export const COPPER_Z = { padRear: COPPER_CARD.front - PAD_SPAN.g[1], jog: [1.75, 1.66], viaUp: 1.55, viaDown: -1.0, jogBack: [-1.08, -1.17], term: COPPER_CARD.rear + 0.14 };
+// The supply trace of an active plug, [x, z] from the card's joined power pad down the centre channel: past the ID memory on
+// the transmit-free side, then to the redriver's edge, or to the first of the retimer's three inductors.
+export const COPPER_SUPPLY = {
+  acc: [[0, COPPER_Z.padRear + 0.02], [0, 2.06], [-0.1, 1.96], [-0.1, COPPER_CHIP_Z], [-0.2, COPPER_CHIP_Z]],
+  aec: [[0, COPPER_Z.padRear + 0.02], [0, 2.06], [-0.1, 1.96], [-0.1, 1.44], [0, 1.34], [0, 1.25]],
+};
+// The few small parts on each card's top face (12/26/2026; representative): kind, x, z, and the size across and along the
+// card. All of them stand where no lane runs: the centre channel between the two halves, or the strip outside the lanes on
+// a side whose bottom-face pairs do not jog out to a chip.
+export const COPPER_CARD_PARTS = (() => {
+  const cap = (x, z) => ({ part: 'cap', x, z, w: 0.05, d: 0.1 }), res = (x, z) => ({ part: 'resistor', x, z, w: 0.05, d: 0.1 });
+  const memory = { part: 'memory', x: 0.09, z: 1.7, w: 0.14, d: 0.22 }, edge = (s, z) => [cap(s * 0.925, z), cap(s * 0.925, z - 0.16)];
+  return {
+    dac: [memory, res(-0.09, 1.78), res(-0.09, 1.62), cap(0.09, 1.44), ...edge(1, 0.9), ...edge(-1, 0.9)],
+    acc: [memory, cap(0.06, 0.34), cap(0.14, 0.34), cap(0.06, -0.1), cap(0.14, -0.1), res(0.06, -0.62), res(-0.06, -0.62), ...edge(1, 0.9), ...edge(1, -0.6)],
+    aec: [memory, ...[0, 1, 2].map(i => ({ part: 'inductor', x: 0, z: COPPER_CHIP_Z + 0.78 + i * 0.26, w: 0.2, d: 0.202 })),
+      { part: 'oscillator', x: 0, z: -1.42, w: 0.2, d: 0.25 }, cap(-0.1, -1.72), cap(0, -1.72), cap(0.1, -1.72), res(-0.05, -1.92), res(0.05, -1.92)],
+  };
+})();
 // Twinax by cable type (hardware audit 10/30/2026; per part 10/31/2026; one cable a head 12/12/2026), world cm.
 // Every head leaves in one cable of sixteen pairs (Reed, 12/12/2026: "It should be a singular cable for each of
 // them"), as single-cable 800G OSFP copper cables are built: Volex's passive and active cables are "16-pair", 9.7 mm
@@ -706,11 +732,46 @@ export function copperPackSlots(kind, cable) {
   }
   return out;
 }
-/** Centerline control points (world cm) for a lane's twinax pair, from the card's rear termination into its cable. */
-export function copperPairRoute(kind, hx, lane, { cardTop = COPPER_CARD.y + COPPER_CARD.t / 2, cardBottom = COPPER_CARD.y - COPPER_CARD.t / 2, cardY = COPPER_CARD.y, start = COPPER_CARD.rear - 0.02, end = -6.4, diel = COPPER_TWINAX[kind].diel } = {}) {
-  const [cable] = copperCables(kind, hx), slot = copperPackSlots(kind, cable).get(lane);
-  const x = copperLaneX(hx, lane), s = lane.top ? 1 : -1, yA = lane.top ? cardTop + diel : cardBottom - diel;
-  const px = cable.x + slot.dx, py = cardY + slot.dy;
-  const mid = [x * 0.35 + px * 0.65, cardY + (py - cardY) * 0.7 + (yA - cardY) * 0.3, -2.4];
-  return [[x, yA, start], [x, yA + s * 0.02, start - 0.33], mid, [px, py, -3.05], [px, py, end]];
+/** The cable's own line (world cm), as `n` points from inside the metal body to its cut end: straight out of the boot, one
+ * easy bend on the floor, straight again. `run` is how far it goes on behind the boot: past the edge of every view of the level (15 to 25 cm of it are seen), `bend`
+ * the radius of its centre line: MCP4Y10's published minimum is 7.2 cm at 30 AWG. The axis sits `rise` over the card's
+ * middle; past the boot it settles by `sag` onto the floor the plug lies on. Every cable bends alike, so none meets its
+ * neighbour. */
+export const COPPER_RUN = { from: -6.25, lead: 2.2, bend: 15, turn: 0.95, run: 100, rise: 0.095, side: 1 };
+export function copperCableLine(kind, hx, { n = 64, y = COPPER_CARD.y + COPPER_RUN.rise } = {}) {
+  const R = COPPER_RUN, sag = COPPER_TWINAX[kind].jacket - 0.485 - 0.14, z1 = OSFP_HEAD.boot - R.lead, out = [];
+  const straight = R.from - z1, arc = R.bend * R.turn, tail = R.run - R.lead - arc, total = straight + arc + tail;
+  const near = straight + arc + 5, far = 6;                    // the last straight needs few points
+  for (let i = 0; i <= n; i++) {
+    const s = i <= n - far ? near * i / (n - far) : near + (total - near) * (i - n + far) / far;
+    let x = 0, z = R.from - Math.min(s, straight);
+    if (s > straight) {
+      const a = Math.min(s - straight, arc) / R.bend, t = Math.max(0, s - straight - arc);
+      x = R.side * (R.bend * (1 - Math.cos(a)) + t * Math.sin(a)); z = z1 - R.bend * Math.sin(a) - t * Math.cos(a);
+    }
+    const k = Math.min(1, Math.max(0, (OSFP_HEAD.boot - 0.3 - (R.from - s)) / 6));
+    out.push([hx + x, y + sag * k * k * (3 - 2 * k), z]);
+  }
+  return out;
+}
+/** Where the plug's sixteen pairs stand on their way from the card's two rows into the cable's round pack: 0 on the card,
+ * 1 in the pack, at depth z. They come together in height first, then sideways, so that neighbours keep clear. */
+export const COPPER_GATHER = [COPPER_CARD.rear - 0.35, COPPER_RUN.from];
+/** Centerline points (world cm) for a lane's twinax pair, from the card's rear termination into its cable and, with
+ * `whole`, along the cable's own line to its far end. */
+export function copperPairRoute(kind, hx, lane, { whole = false, cardTop = COPPER_CARD.y + COPPER_CARD.t / 2, cardBottom = COPPER_CARD.y - COPPER_CARD.t / 2, start = COPPER_CARD.rear - 0.02, diel = COPPER_TWINAX[kind].diel, n = 64 } = {}) {
+  const [cable] = copperCables(kind, hx), slot = copperPackSlots(kind, cable).get(lane), line = copperCableLine(kind, hx, { n });
+  const x = copperLaneX(hx, lane), yA = lane.top ? cardTop + diel : cardBottom - diel, ease = u => { const t = Math.min(1, Math.max(0, u)); return t * t * (3 - 2 * t); };
+  const px = cable.x + slot.dx, py = line[0][1] + slot.dy, [g0, g1] = COPPER_GATHER, out = [[x, yA, start]];
+  for (let k = 0; k <= 8; k++) {
+    const u = k / 8, across = ease(u), up = ease(u * 1.0);
+    out.push([x + (px - x) * across, yA + (py - yA) * up, g0 + (g1 - g0) * u]);
+  }
+  // in the cable the pair keeps its place round the axis: sideways along the line's own level normal
+  const last = whole ? line.length - 1 : line.findIndex(p => p[2] < -7.05);
+  for (let i = 1; i <= last; i++) {
+    const a = line[i - 1], b = line[Math.min(i + 1, line.length - 1)], tx = b[0] - a[0], tz = b[2] - a[2], l = Math.hypot(tx, tz) || 1;
+    out.push([line[i][0] - tz / l * slot.dx, line[i][1] + slot.dy, line[i][2] + tx / l * slot.dx]);
+  }
+  return out;
 }

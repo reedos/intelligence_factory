@@ -1,4 +1,4 @@
-// A level's parts kit, merged into its GLB: node tools/merge-link-kit.mjs coherent|copper|tray-<accel>|rack-<accel>
+// A level's parts kit, merged into its GLB: node tools/merge-link-kit.mjs coherent|tray-<accel>|rack-<accel>
 // The kits (tools/blender/kits/<dir>, carried from the Unreal build, 12/09/2026) are GLBs of added parts in the frame
 // and pose of the level's model (public/models/<name>-hardware.glb, or compute-<name>.glb for the trays). Each kit file's meshes go under one node of that model (or its root),
 // so they ride with that layer when the module closes, and the plain stand-ins they replace are removed. Kit nodes take
@@ -21,12 +21,7 @@ const KITS = {
     replaced: ['Molded LC receptacle body', 'Zirconia ferrule sleeve', 'Molded black cable boot', 'Kovar fiber feedthrough', 'Polyimide flex tail',
       'Nano ITLA nickel case', 'Fiber attach glass', 'Physical 9', 'Pull tab white (coherent, no MSA row)'],
   },
-  copper: {
-    // nothing here closes: every piece sits at the model's root (kit.json "replaces_hide")
-    pieces: [['copper-twinax.glb', null, 'base'], ['copper-cable.glb', null, 'base'], ['copper-shell.glb', null, 'base']],
-    replaced: ['Twinax foil shield', 'Twinax dielectric', 'Twinax conductor copper', 'Tinned drain wire', 'Solder fillet', 'Molded black cable boot.001',
-      'Purple LSZH jacket (Credo AEC)', 'Cable end copper', 'Cable end filler', 'Cable end insulation', 'Cable end shield foil', 'Sectioned overmold face'],
-  },
+// the copper plugs left this list on 12/26/2026: tools/blender/copper-cable-kit.py draws them whole
 };
 // The trays: nothing is removed (every piece encloses its stand-in or stands over it: kit-<accel>.json "hide_note").
 // The front and rear pieces sit at the model's root; Vera Rubin's cold-plate fittings go under the cooling layer.

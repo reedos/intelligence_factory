@@ -9,10 +9,10 @@
 import { THREE } from '../kit.js';
 
 const cache = new Map();
-function maps(stem) {
+function maps(stem, version = 1) {
   if (!cache.has(stem)) {
     const load = (kind, srgb) => {
-      const t = new THREE.TextureLoader().load(`${import.meta.env?.BASE_URL || '/'}textures/pcb/${stem}-${kind}.webp?v=1`);
+      const t = new THREE.TextureLoader().load(`${import.meta.env?.BASE_URL || '/'}textures/pcb/${stem}-${kind}.webp?v=${version}`);
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
       return t;
@@ -60,14 +60,15 @@ function splitEdge(mesh, { color = [0.14, 0.135, 0.07], roughness = 0.82, name =
 /**
  * Paint every mesh under root whose material name passes `match`. `ownUv`: the mesh already has 0-1 UVs over its top.
  * `edge`: true (or a colour and roughness) gives the board's cut edge a plain laminate instead of the picture run down it.
+ * `version`: the picture's own tag, for one that has been painted again, so browsers fetch it.
  * Returns the number painted. Without a document (unit tests) nothing is loaded and nothing changes.
  */
-export function paintBoards(root, stem, match, { ownUv = false, bump = 1, edge = null } = {}) {
+export function paintBoards(root, stem, match, { ownUv = false, bump = 1, edge = null, version = 1 } = {}) {
   if (typeof document === 'undefined' || typeof document.createElementNS !== 'function') return 0;   // the unit tests' stub document cannot load an image
   // ?boards=0 leaves the boards plain: the Unreal build's level export (its Tools/web_export) paints its own atlas on its
   // own high-detail boards, and a board that arrives textured stays on the website's mesh there. As stage=0, metals=0.
   if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('boards') === '0') return 0;
-  const { col, surf } = maps(stem), done = new Set(), painted = [];
+  const { col, surf } = maps(stem, version), done = new Set(), painted = [];
   let count = 0;
   root.traverse(o => {
     if (!o.isMesh || Array.isArray(o.material) || !match(o.material.name)) return;
