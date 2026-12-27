@@ -11,11 +11,12 @@ import { attachFlowRibbons } from '../flow-ribbons.js';
 import { filmFor } from '../flow-film.js';
 import { paintBoards } from './board-atlas.js';
 import { ringLand, seatRingParts, softLamp } from './cpo-ring-detail.js';
+import { platedShell } from './link-shell.js';
 
 let source, pending;
 export function preload() {
   if (source) return Promise.resolve(source);
-  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/cpo-hardware.glb?v=42`)
+  return pending ||= gltfLoader().loadAsync(`${import.meta.env.BASE_URL}models/cpo-hardware.glb?v=44`)
     .then(gltf => { source = gltf.scene; return source; })
     .catch(error => { pending = undefined; throw error; });
 }
@@ -78,7 +79,28 @@ function ribbonStripes(accent) {
   return tex;
 }
 const RIBBONS = { 'Transmit ribbon': [.37, .80, .90], 'Receive ribbon': [.82, .37, .66] };
-const PALE_METAL = /^(Laser cage frame|Laser module nose plating|Laser module heat-sink fins|Front panel (beam|champagne|champagne post)|Can capacitor shell|Board capacitor termination)$/;
+const PALE_METAL = /^(Laser cage frame|Laser module (heat-sink fins|anodized body)|Front panel (beam|champagne|champagne post)|Can capacitor shell|Board capacitor termination)$/;
+
+// The front of the switch as metal, not as painted card (second round, 12/27/2026). The modules' noses, the sheet covers over
+// their cages and the beam behind the panel mirror a lighting tent hung close over them (link-shell.js, as the coherent and
+// copper levels' housings do), so that every flat face runs from dark to light and shows its brushing, and the lamps' own
+// mirror image stays small. The latches' blue-black moldings stand in it too: their upright faces mirrored only the dark.
+const FRONT_METAL = {
+  'Laser module nose plating': { color: [.60, .55, .485], roughness: .33, glint: .10, env: 1.15, detail: { meters: .007, amount: .022, roughness: .10 }, tent: { x: 16.2, y: 2.4, z: 0, near: [.30, .5, .13] } },
+  'Laser cage cover steel': { color: [.50, .505, .51], roughness: .42, glint: .08, env: .95, detail: { meters: .016, amount: .055, roughness: .10 }, tent: { x: 10.6, y: 3.3, z: 0, near: [.16, .5, .09] } },
+  'Front panel beam': { color: [.26, .265, .275], roughness: .42, glint: .08, env: .9, detail: { meters: .016, amount: .04, roughness: .08 }, tent: { x: 14.6, y: 3.6, z: 0, near: [.2, .5, .09] } },
+  'Laser module latch block': { metal: .6, color: [.082, .094, .118], roughness: .46, glint: .06, env: 1, detail: { meters: .006, amount: .008, roughness: .05 }, tent: { x: 17.2, y: 1.4, z: 0, near: [.2, 1.1, .16] } },
+};
+function dressPanelParts(built, asset, quality) {
+  const seen = new Set(); built.panelMetals = [];
+  asset.traverse(node => {
+    const m = node.isMesh && node.material; if (!m || seen.has(m)) return; seen.add(m);
+    if (FRONT_METAL[m.name]) { platedShell(m, FRONT_METAL[m.name]); m.metalness = FRONT_METAL[m.name].metal ?? 1; built.panelMetals.push(m); }
+    if (/^(Package frame (molding|lip)|Board chip molding|Fiber port opening)$/.test(m.name)) softLamp(m, .10, .14);
+    // the near-black board mirrored the stage's blue rim light at a low angle, and a third of it turned to pale blue plastic
+    if (m.name === 'Midnight laminate') softLamp(m, .06, .10);
+  });
+}
 
 export function build(args) {
   if (!source) throw new Error('CPO hardware preload required');
@@ -153,7 +175,7 @@ export function build(args) {
   // The laser cages, the modules' noses, the front panel and the capacitor cans are broad pale metal: held to their own colour
   // and a gradient from above, where the lamps turned them to blank white (12/27/2026).
   asset.traverse(node => {
-    if (node.isMesh && PALE_METAL.test(node.material.name) && !node.material.userData.soft) { node.material.userData.soft = true; softLamp(node.material, /nose/.test(node.material.name) ? .2 : .3, .62, 1.05); }
+    if (node.isMesh && PALE_METAL.test(node.material.name) && !node.material.userData.soft) { node.material.userData.soft = true; softLamp(node.material, .3, .62, 1.05); }
   });
   // The engine details' faces: the ring view's EIC and the Mach-Zehnder view's EIC (its driver blocks over the
   // electrode segments). One texture each.
@@ -217,8 +239,9 @@ export function build(args) {
   // The inspection layers' rendering notes (supply paths out of sight, cold plate or heat sink) live in the
   // 'Model boundaries and scale' text (SCOPE below), not as captions in the scene.
   directLink({ built, model: asset, kind: 'cpo', quality: args.quality, state: args.state });
+  dressPanelParts(built, asset, args.quality);
   // Keep machined highlights crisp while the animated signal cores still bloom.
-  Object.assign(built.look, { bloom: .54, threshold: 1.7, envIntensity: .7, exposure: 1.0 });
+  Object.assign(built.look, { shells: { materials: built.panelMetals, env: 'plated', intensity: args.quality.mobile ? .8 : .95 }, aoSteady: true, bloom: .54, threshold: 1.7, envIntensity: .7, exposure: 1.0 });
   // X-ray plate and heat sink: a view-angle rim keeps the translucent sheet readable face-on
   // and under bloom, instead of vanishing over the glowing die.
   asset.traverse(node => {
@@ -346,7 +369,7 @@ export function build(args) {
     const acrylic = !args.quality.mobile;
     const CLEAR = [
       [/Engine cover clear pane/i, 0xdbeaf7, { opacity: .1, depthWrite: false, roughness: .05 }, 3,
-        { color: 0x000000, roughness: .04, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.6, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }],
+        { color: 0x000000, roughness: .07, envMapIntensity: 1.6, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }],
       [/Engine cover frosted rim/i, 0xa6bbd0, { opacity: .55, depthWrite: true, roughness: .35 }, 2,
         { color: 0xeef4fa, roughness: .4, transmission: .88, thickness: .004, ior: 1.49, attenuationColor: new THREE.Color(0xbcd6ea), attenuationDistance: .8, envMapIntensity: 1 }],
     ];
@@ -357,11 +380,13 @@ export function build(args) {
       if (clear) {
         if (acrylic) o.material = new THREE.MeshPhysicalMaterial({ name: o.material.name, metalness: 0, side: THREE.FrontSide, ...clear[4] });
         else { o.material.color.setHex(clear[1]); Object.assign(o.material, { transparent: true, metalness: 0, side: THREE.FrontSide }, clear[2]); }
+        if (acrylic && clear[3] === 3) softLamp(o.material, .10, .30);   // a lamp's mirror image is a soft sheen on the window, not a flare over the engines under it (second round, 12/27/2026)
         o.renderOrder = clear[3]; o.castShadow = false;
       }
       else if (NICKEL[0].test(o.material.name)) { o.material.color.setHex(NICKEL[1]); Object.assign(o.material, NICKEL[2]); }
       // the subassemblies' plated lids: satin metal, not a white sheet with a flaring corner (12/25/2026)
       if (/Optical subassembly lid nickel/i.test(o.material.name)) softLamp(o.material, .4, .9, 1.1);
+      if (/Package lid nickel/i.test(o.material.name)) softLamp(o.material, .22, .6, 1.05);
       lidMaterials.push({ m: o.material, opacity: o.material.opacity, transparent: o.material.transparent });
     });
     let amount = 1, target = 1, from = 1, time = 1;

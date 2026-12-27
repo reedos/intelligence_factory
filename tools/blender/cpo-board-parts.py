@@ -137,7 +137,9 @@ def _circle(a, x, z, r):
 _corners = [(sx * BOSS, sz * BOSS) for sx in (-1, 1) for sz in (-1, 1)]
 _out = lambda a: max(_sq(a, 5.12, .5), *(_circle(a, x, z, .46) for x, z in _corners))
 _in = lambda a: _sq(a, PKG + .04, .16)
-_angles = sorted(set([math.tau * k / 96 for k in range(96)] + [k * math.pi / 2 + math.pi / 4 + d for k in range(4) for d in (-.10, -.07, -.045, -.02, .02, .045, .07, .10)]))
+# (round each boss the outline is cut at even steps of the boss's own circle, so it reads as round from near)
+_round = [math.atan2(z + .46 * math.sin(a), x + .46 * math.cos(a)) % math.tau for x, z in _corners for a in (math.atan2(z, x) + math.radians(d) for d in range(-98, 99, 14))]
+_angles = sorted(set(round(a, 6) for a in [math.tau * k / 96 for k in range(96) if abs((math.tau * k / 96) % (math.pi / 2) - math.pi / 4) > .085] + _round))
 _at = lambda a, r: (r * math.cos(a), r * math.sin(a))
 
 
@@ -148,8 +150,8 @@ def frame_ring(name, r0, r1, y0, y1, mat, role, angles=None, bevel=.012):
 
 
 frame_ring('Package frame', _in, _out, BOARD_TOP, FLOOR, frameMat, 'CPO_PACKAGE', bevel=0)
-frame_ring('Package frame outer lip', lambda a: _out(a) - .09, _out, FLOOR - .01, RIM, frameLip, 'CPO_PACKAGE')
-frame_ring('Package frame inner lip', _in, lambda a: _in(a) + .08, FLOOR - .01, RIM, frameLip, 'CPO_PACKAGE')
+frame_ring('Package frame outer lip', lambda a: _out(a) - .09, _out, FLOOR, RIM, frameLip, 'CPO_PACKAGE')
+frame_ring('Package frame inner lip', _in, lambda a: _in(a) + .08, FLOOR, RIM, frameLip, 'CPO_PACKAGE')
 for _s in (-1, 1):                            # ribs across the channel, and a pocket between two of them
     for _t in (-3.3, -2.35, -1.25, -.45, .45, 1.25, 2.35, 3.3):
         lean((_t, (FLOOR + RIM) / 2 - .012, _s * 4.6), (.06, RIM - FLOOR - .02, .9), frameMat, 'CPO_PACKAGE', skip='bkf')
@@ -158,12 +160,12 @@ for _s in (-1, 1):                            # ribs across the channel, and a p
         lean((_t, FLOOR + .004, _s * 4.6), (.5, .006, .34), chipMat, 'CPO_PACKAGE'); lean((_s * 4.6, FLOOR + .004, _t), (.34, .006, .5), chipMat, 'CPO_PACKAGE')
 
 
-def boss(x, z, r, y0, y1, role, n=20, depth=.12):
+def boss(x, z, r, y0, y1, role, n=32, depth=.12):
     """A hollow screw boss with a brass insert, the molding's own feature in NVIDIA's render."""
     turned('Frame boss', x, z, [(r + .03, y0), (r, y0 + .06), (r, y1 - .02), (r - .02, y1), (r - .07, y1), (r - .085, y1 - .015), (r - .085, y1 - depth)], frameMat, role, n)
     turned('Frame boss lip', x, z, [(r - .012, y1 + .0005), (r - .012, y1 + .006), (r - .075, y1 + .006), (r - .075, y1 + .0005)], frameLip, role, n, ring=True)
-    turned('Frame boss insert', x, z, [(.13, y1 - depth), (.13, y1 - depth + .06), (.115, y1 - depth + .07), (.07, y1 - depth + .07), (.07, y1 - depth + .02)], gold, role, 14)
-    turned('Frame boss bore', x, z, [(.07, y1 - depth + .015), (.07, y1 - depth + .045)], dark, role, 8)
+    turned('Frame boss insert', x, z, [(.13, y1 - depth), (.13, y1 - depth + .06), (.115, y1 - depth + .07), (.07, y1 - depth + .07), (.07, y1 - depth + .02)], gold, role, 32)
+    turned('Frame boss bore', x, z, [(.07, y1 - depth + .015), (.07, y1 - depth + .045)], dark, role, 12)
 
 
 for _x, _z in _corners: boss(_x, _z, .33, FLOOR, 1.16, 'CPO_PACKAGE')
@@ -172,7 +174,7 @@ for _x, _z in _corners: boss(_x, _z, .33, FLOOR, 1.16, 'CPO_PACKAGE')
 _R = 'CPO_RING_PACKAGE'
 for _sx in (-1, 1):
     for _sz in (-1, 1):
-        boss(_sx * BOSS, _sz * BOSS, .40, RIM - .05, 1.62, _R, 24, .14)
+        boss(_sx * BOSS, _sz * BOSS, .40, RIM - .05, 1.62, _R, 36, .14)
         boss(_sx * 4.72, _sz * 2.35, .30, RIM - .05, 1.50, _R)
         A = [.31] + [q for q in _angles if .32 < q < 1.03] + [1.035]    # one wall round the corner, following the molding's own outline
         A = [math.atan2(_sz * math.sin(a), _sx * math.cos(a)) for a in A]
@@ -182,5 +184,9 @@ for _sx in (-1, 1):
         frame_ring('Package frame wall lip', lambda a: _out(a) - .085, lambda a: _out(a) + .003, h - .002, h + .025, frameLip, _R, A)
 for _i, (_e, _cn) in enumerate(zip(LAYOUT['engines'], LAYOUT['connectors'])):
     _o, _tn, _a = _e['out'], _e['tan'], _e['rot']
-    box('Fiber connector pad', (_cn[0] - _o[0] * .1 + _tn[0] * .035, 1.02, _cn[1] - _o[1] * .1 + _tn[1] * .035), (.5, .135, .52), frameMat, _R, .02, _a)
+    # (notched since the second round: a shelf under the connector's inner half, with one prong on out under it. The engine's two
+    # laser fibers come up beside the prong into the connector's underside, in open air; until then the pad ran right
+    # across and they went in through its bottom. build-cpo.py checks every fiber against these parts.)
+    _pad = lambda r0, r1, t0, t1: ((_cn[0] + _o[0] * (r0 + r1) / 2 + _tn[0] * (t0 + t1) / 2, 1.02, _cn[1] + _o[1] * (r0 + r1) / 2 + _tn[1] * (t0 + t1) / 2), (r1 - r0, .135, t1 - t0))
+    for _p, _d in (_pad(-.35, -.13, -.225, .295), _pad(-.14, .13, -.205, .15)): box('Fiber connector pad', _p, _d, frameMat, _R, .02, _a)
 print('IFX_CPO_BOARD', json.dumps({'parts': len(BRD.parts), 'package': PKG, 'frame': [PKG + .04, 5.12]}))

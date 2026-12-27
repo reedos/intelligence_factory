@@ -231,8 +231,9 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
     mod: fitted(w(pcx(PIN_MOD_X), 0.12, pcz(Z.row(0))), [DX - 1.2, DY + 3.8, DZ + 4.2], stack, stackSize),
     pd: fitted(w(pdx, 0.12, pcz(Z.rxRow(Z.lanes - 1))),   // the last receive lane: its label clears the die lettering
       [DX + 1.8, DY + 2.5, DZ - 4.4], stack, stackSize),
-    // all sixteen modules whole, out to their pull loops, with the package edge they feed: fitted at any canvas shape
-    laser: fitted([PLSX, PLS.rows[1] + 0.45, PLS_Z[4]], [13.3, 14.8, 17], [9.3, 2.0, 0], [10.2, 4.2, 13.2]),
+    // all sixteen modules, their noses and pull loops toward the viewer, from the front panel's side (second round, 12/27/2026;
+    // from over the package until then, which showed them from behind): fitted at any canvas shape
+    laser: fitted([PLS.x0 + PLS.len - .1, PLS.rows[1] + 0.45, PLS_Z[5]], [22.8, 7.6, 9.6], [12.2, 1.9, .3], [4.4, 3.8, 13.0]),
     fiberout: fitted(fo, [fo[0] + 1.0, 7.5, fo[2] + 5.0], [fo[0], 1.6, fo[2] + 1.0], [3.2, 1.6, 3.0]),
     sink: at([1.5, Y.plate + 0.9, 1.0], [6, 10, 11], [0, 2.4, 0]),
   };

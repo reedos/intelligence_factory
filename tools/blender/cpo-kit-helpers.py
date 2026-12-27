@@ -65,6 +65,7 @@ def _solid(name, verts, faces, mat, role, sharp=35, drop=0):
 def turned(name, x, z, profile, mat, role, n=16, ring=False):
     """profile: (radius, y) from the foot up; its last ring is closed with a flat cap, its foot left open (it stands on
     something). `ring`: a hollow band instead, no cap: the last ring joins the first."""
+    if HD and n > 6: n *= 2
     verts, faces = [], []
     for r, y in profile:
         verts += [world((x + r * math.cos(math.tau * k / n), y, z + r * math.sin(math.tau * k / n))) for k in range(n)]
@@ -102,7 +103,7 @@ def panel(name, cells, t0, t1, mat, role, at=FLAT, bevel=.012, round_=0, sharp=3
     if round_:
         corners = [v for v in bm.verts if v.is_boundary and len(v.link_edges) == 2 and abs(v.link_edges[0].calc_length()) > 1e-9
                    and abs((v.link_edges[0].other_vert(v).co - v.co).normalized().dot((v.link_edges[1].other_vert(v).co - v.co).normalized())) < .9]
-        if corners: bmesh.ops.bevel(bm, geom=corners, offset=round_ * CM, segments=4, profile=.5, affect='VERTICES', clamp_overlap=True)
+        if corners: bmesh.ops.bevel(bm, geom=corners, offset=round_ * CM, segments=10 if HD else 4, profile=.5, affect='VERTICES', clamp_overlap=True)
     out = bmesh.ops.extrude_face_region(bm, geom=bm.faces[:])
     bmesh.ops.translate(bm, verts=[e for e in out['geom'] if isinstance(e, bmesh.types.BMVert)], vec=axis * (t0 - t1))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
@@ -111,9 +112,40 @@ def panel(name, cells, t0, t1, mat, role, at=FLAT, bevel=.012, round_=0, sharp=3
     mesh.set_sharp_from_angle(angle=math.radians(sharp))
     o = bpy.data.objects.new(name, mesh); S.collection.objects.link(o); o.parent = groups[role]; mesh.materials.append(mat)
     if bevel:
-        m = o.modifiers.new('Edge', 'BEVEL'); m.width = bevel * CM; m.segments = 1; m.limit_method = 'ANGLE'; m.angle_limit = math.radians(50); m.harden_normals = False
+        m = o.modifiers.new('Edge', 'BEVEL'); m.width = bevel * CM; m.segments = 3 if HD else 1; m.limit_method = 'ANGLE'; m.angle_limit = math.radians(50); m.harden_normals = False
         m = o.modifiers.new('Weighted normals', 'WEIGHTED_NORMAL'); m.keep_sharp = True
     return o
+
+
+def drill(o, holes, r, y0, y1, bevel, n=24):
+    """Round openings through a plate that panel(bevel=0) made: holes [(x, z)], cut from y0 to y1; then the plate's edges, the
+    openings' rims with them, get their small chamfer."""
+    if HD: n *= 2
+    bm = bmesh.new()
+    for x, z in holes:
+        lo, hi = ([bm.verts.new(world((x + r * math.cos(math.tau * k / n), y, z + r * math.sin(math.tau * k / n)))) for k in range(n)] for y in (y0, y1))
+        bm.faces.new(lo); bm.faces.new(hi[::-1])
+        for k in range(n): bm.faces.new((lo[k], hi[k], hi[(k + 1) % n], lo[(k + 1) % n]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    mesh = bpy.data.meshes.new('Drill'); bm.to_mesh(mesh); bm.free()
+    cut = bpy.data.objects.new('Drill', mesh); S.collection.objects.link(cut)
+    before = o.data; mod = o.modifiers.new('Holes', 'BOOLEAN'); mod.operation = 'DIFFERENCE'; mod.object = cut; mod.solver = 'EXACT'
+    o.data = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); o.modifiers.remove(mod)
+    bpy.data.objects.remove(cut); bpy.data.meshes.remove(mesh); bpy.data.meshes.remove(before)
+    assert len(o.data.polygons) > n * len(holes), 'the holes were not cut'
+    for f in o.data.polygons: f.use_smooth = True
+    o.data.set_sharp_from_angle(angle=math.radians(35))
+    m = o.modifiers.new('Edge', 'BEVEL'); m.width = bevel * CM; m.segments = 3 if HD else 1; m.limit_method = 'ANGLE'; m.angle_limit = math.radians(50); m.harden_normals = False
+    m = o.modifiers.new('Weighted normals', 'WEIGHTED_NORMAL'); m.keep_sharp = True
+    return o
+
+
+def sunk_screw(x, z, top, r, role, head, socket, depth=.066, floor=.05, n=20):
+    """What stands in a round opening of radius r in a plate whose top is at `top`: a dark counterbore whose wall runs on down
+    from the plate, and in it a screw head `floor` below the plate's top, clear of the wall all round, with a hexagon socket."""
+    turned('Sunk screw bore', x, z, [(r * 1.25, top - depth), (r * 1.25, top - .054)], socket, role, 12)          # its floor, let into the plate just over its underside, round the head
+    turned('Sunk screw head', x, z, [(r * .80, top - depth), (r * .80, top - floor - .010), (r * .70, top - floor), (r * .44, top - floor), (r * .40, top - floor - .02)], head, role, n)
+    turned('Sunk screw socket', x, z, [(r * .42, top - depth), (r * .42, top - floor - .016)], socket, role, 6)
 
 
 def quad_outline(x0, x1, z0, z1): return [[(x0, z0), (x0, z1), (x1, z1), (x1, z0)]]

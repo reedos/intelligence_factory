@@ -75,10 +75,12 @@ export function ringLand({ copper, shadows = false }) {
 export function softLamp(material, lamp, room = 0, lift = 1, slate = 0) {
   const roll = (term, knee) => `reflectedLight.${term} *= ${lift.toFixed(3)} / (1.0 + max(reflectedLight.${term}.r, max(reflectedLight.${term}.g, reflectedLight.${term}.b)) / ${knee.toFixed(3)});`;
   const tint = term => `reflectedLight.${term} = mix(reflectedLight.${term}, dot(reflectedLight.${term}, vec3(.2126, .7152, .0722)) * vec3(.80, .97, 1.36), ${slate.toFixed(2)});\n`;
-  material.onBeforeCompile = shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>',
+  const base = material.onBeforeCompile;            // a finish set before this one (kit.js surfaceDetail) stays under it
+  material.onBeforeCompile = (shader, renderer) => { base.call(material, shader, renderer); shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>',
     `#include <lights_fragment_end>\n${roll('directSpecular', lamp)}\n${room ? roll('indirectSpecular', room) : ''}
 ${slate ? tint('directSpecular') + tint('indirectSpecular') : ''}`); };
-  material.customProgramCacheKey = () => `ifx-cpo-soft-lamp-${lamp}-${room}-${lift}-${slate}`; material.needsUpdate = true;
+  const key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => `${key}-ifx-cpo-soft-lamp-${lamp}-${room}-${lift}-${slate}`; material.needsUpdate = true;
 }
 
 /** One of the model's own NVIDIA-style package parts, put right when the level loads (12/25/2026). Works in the level's

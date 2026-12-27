@@ -549,6 +549,7 @@ function getComposer(i) {
       const ao = new HardwareGTAOPass(b.scene, camera, 1, 1);
       ao.blendIntensity = 0.75;
       ao.updateGtaoMaterial({ radius: L.ao, distanceExponent: 1.5, thickness: 1, scale: 1, samples: 12 });
+      if (L.aoSteady) ao.steadyDenoise();
       ao.enabled = tierOf(i).ao; aos[i] = ao;
       c.addPass(ao);
     }

@@ -22,7 +22,10 @@ import bpy, bmesh, math, json, pathlib
 import os, shutil, subprocess, sys
 
 # Fail fast, before minutes of modeling, if the quantize step cannot run.
-SKIP_QUANTIZE = os.environ.get('IFX_SKIP_QUANTIZE') == '1'
+# IFX_HD=<file.glb>: the same model for close film shots, uncompressed, with twice the segments on turned parts, holes and rounded
+# corners and rounder edges on plates. It goes to that file; the site's own model and the .blend stay as they are.
+HD = os.environ.get('IFX_HD')
+SKIP_QUANTIZE = bool(HD) or os.environ.get('IFX_SKIP_QUANTIZE') == '1'
 NPX = None if SKIP_QUANTIZE else (shutil.which('npx') or shutil.which('npx.cmd'))
 if not SKIP_QUANTIZE and not NPX:
     sys.exit('build-cpo.py: npx not found on PATH. Install Node.js (the export is quantized with '
@@ -260,7 +263,8 @@ LID_BAR, LID_OUTER = .72, .12                                 # the chip-side ba
 LID_STEP, LID_NARROW, LID_WIDE = .25, .21, .33                # along the side: the bar's run past the narrow arm, the arms
 LID_EAR, LID_EAR_FROM = .16, .92                              # the wide arm's ear past the bar's end, from this depth outward
 LID_TAB_T, LID_TAB_W, LID_TAB_D = .14, .62, .14               # the tab toward the chip: its place along the side, width, depth
-LID_HOLE = .062                                               # the screw holes' radius
+LID_HOLE = .066                                                # the screw holes' radius
+lidScrew = material('Lid fastener', (.20,.20,.205), .8,.5); lidBore = material('Lid screw recess', (.006,.006,.007), 0,.95)
 lid_screws=0
 for i,(side,t0,rc) in enumerate(LAYOUT['subassemblies']):
     out=[(1,0),(0,1),(-1,0),(0,-1)][side]; tan=(-out[1],out[0])
@@ -272,12 +276,13 @@ for i,(side,t0,rc) in enumerate(LAYOUT['subassemblies']):
            ((LID_BAR,D),(tA-LID_NARROW,tA)), ((LID_BAR,D),(tB,L/2)), ((LID_EAR_FROM,D),(L/2,L/2+LID_EAR)), ((D-LID_OUTER,D),(tA,tB))]
     inside=lambda u,v: any(a<u<b and c<v<d for (a,b),(c,d) in rects)
     holes=[(D-.27,L/2-.09), (LID_BAR/2,-L/2+LID_STEP/2), (LID_BAR*.42,L/2-.16), (D-.2,tA-LID_NARROW/2)]
-    cells=grid([v for (a,b),_ in rects for v in (a,b)],[v for _,(c,d) in rects for v in (c,d)],lambda u,v: not inside(u,v))
+    us=[v for (a,b),_ in rects for v in (a,b)]; vs=[v for _,(c,d) in rects for v in (c,d)]
+    cells=grid(us,vs,lambda u,v: not inside(u,v))
     y0,y1=LID_PLATE-LID_T/2,LID_PLATE+LID_T/2
-    panel('Subassembly lid plate',cells,y0,y1,lidMat,'CPO_OSA_LIDS',at=lidAt,bevel=.012,round_=.07)
-    for hu,hv in holes:                                        # an open screw hole, dark
-        x_,y_,z_=lidAt(hu,hv,y1+.0015); n=12
-        _put('CPO_OSA_LIDS',dark,[(x_+LID_HOLE*math.cos(math.tau*k/n),y_,z_+LID_HOLE*math.sin(math.tau*k/n)) for k in range(n)],[tuple(range(n-1,-1,-1))]); lid_screws+=1
+    plate=panel('Subassembly lid plate',cells,y0,y1,lidMat,'CPO_OSA_LIDS',at=lidAt,bevel=0,round_=.07)
+    drill(plate,[lidAt(hu,hv,0)[::2] for hu,hv in holes],LID_HOLE,y0+.1,y1+.2,.014)
+    for hu,hv in holes:                                        # a chamfered hole through the plate, a dark screw sunk in it (second round, 12/27/2026: flat dark disks until then)
+        x_,y_,z_=lidAt(hu,hv,y1); sunk_screw(x_,z_,y_,LID_HOLE,'CPO_OSA_LIDS',lidScrew,lidBore); lid_screws+=1
     # walls down to the retainer on the chip side and the two ends; the outer side stays open for the fibers
     angle=side*math.pi/2
     for (qa,qb),(ta,tb) in [((.03,.08),(-L/2+.03,L/2-.03)), ((.03,D-.03),(L/2-.08,L/2-.03)), ((.03,LID_BAR-.03),(-L/2+.03,-L/2+.08)), ((LID_BAR-.03,D-.03),(tA-LID_NARROW+.03,tA-LID_NARROW+.08))]:
@@ -654,6 +659,36 @@ for parent in groups.values():
         for o in objects:o.select_set(True)
         bpy.context.view_layer.objects.active=objects[0]; bpy.ops.object.join()
         bpy.context.object.name=parent.name+'__'+matname
+# Every fiber runs in open air (second round, 12/27/2026: the pads under the edge connectors had been drawn across the laser
+# fibers): each drawn fiber path, sampled every quarter of a millimetre, must clear the board, the package, its molded frame
+# and the lids by its own radius. Left out: the runs inside the connector, the engine's fiber block and the laser exits.
+from mathutils.bvhtree import BVHTree
+def clear_paths(kind,paths,skip):
+    trees=[]
+    for g in ['CPO_BOARD','CPO_PACKAGE',*{'ring':['CPO_RING_PACKAGE','CPO_RETAINERS','CPO_OSA_LIDS','CPO_ELS'],'mzm':['CPO_MZM_PACKAGE','CPO_MZM_LID','CPO_MZM_LASERS']}[kind]]:
+        for o in groups[g].children:
+            if o.type!='MESH' or o.name.split('__')[1] in ('Laser glass','Engine cover frosted rim'): continue
+            trees.append((o.name,BVHTree.FromPolygons([o.matrix_world@v.co for v in o.data.vertices],[tuple(f.vertices) for f in o.data.polygons])))
+    worst={}; n=0
+    for name,pts,r in paths:
+        for a,b in zip(pts,pts[1:]):
+            m=max(1,math.ceil(math.dist(a,b)/.025))
+            for k in range(m):
+                p=[a[j]+(b[j]-a[j])*k/m for j in range(3)]
+                if skip(p): continue
+                n+=1; q=Vector(world(p))
+                for solid,t in trees:
+                    hit=t.find_nearest(q,r*CM)
+                    if hit[0] is not None: worst.setdefault((name.split(' ')[0],solid),[]).append([round(v,3) for v in p])
+    print('IFX_CPO_FIBERS',kind,n,'points',len(paths),'paths','clear' if not worst else 'BLOCKED '+json.dumps({f'{k[0]} in {k[1]}':[len(v),v[:4]] for k,v in worst.items()}))
+    return worst
+_edge=lambda p:max(abs(p[0]),abs(p[2]))
+_fp=[(f'laser {i}',round_corners(q,keep_cw,.4),.009) for i,r in enumerate(LAYOUT['fiberRoutes']) for q in r['cw']]
+_fp+=[(f'data {i}',round_corners(q),.012) for i,r in enumerate(LAYOUT['fiberRoutes']) for w in ('tx','rx') for q in r[w]]+[(f'cable {i}',round_corners(q,radius=RP['cableBend'],steps=10),RP['cableR']) for i,r in enumerate(LAYOUT['fiberRoutes']) for q in r['cable']]
+_bad=clear_paths('ring',_fp,lambda p:p[0]>7.12 and (p[1]>1.8 or p[0]>13.0) or _edge(p)<3.2)
+_mp=[(f'laser {i}',round_corners(q,radius=BL['cableBend'],steps=10),.009) for i,r in enumerate(BL['fiberRoutes']) for q in r['cw']]+[(f'cable {i}',round_corners(q,radius=BL['cableBend'],steps=10),BL['cableR']) for i,r in enumerate(BL['fiberRoutes']) for q in r['cable']]
+_badm=clear_paths('mzm',_mp,lambda p:p[0]>7.12 or _edge(p)<3.7)
+assert not _bad and not _badm, 'a fiber runs through a solid part (IFX_CPO_FIBERS above)'
 root=group('IFX_CPO_HARDWARE')
 for o in groups.values():o.parent=root
 root['ifx']=json.dumps({'version':8,'units':'m','coordinates':'gltf-root-rest','representative':True,
@@ -664,8 +699,8 @@ root['ifx']=json.dumps({'version':8,'units':'m','coordinates':'gltf-root-rest','
     'scope':'all static physical geometry; runtime owns animated overlays, labels and selection guides',
     'physicalMeshes':'Blender authored', 'fiberRoutesCm':LAYOUT['fiberRoutes'], 'detailRingCount':8,'engineVariants':VARIANTS,'variantGroups':VIEW_GROUPS,'coolingGroups':{'ring':'CPO_COLDPLATE','mzm':'CPO_MZM_HEATSINK'},'baillyTiles':len(BL['tiles']),'baillyFiberRoutesCm':BL['fiberRoutes'],'txFibersPerEngine':8,'rxFibersPerEngine':8,'laserFibersPerEngine':2,
     'fiberCablesPerEngine':1,'mpoPorts':2*len(RP['mpoCells']),'lcPorts':sum(len(p) for p in BL['lcPorts'])})
-out=ROOT/'public/models/cpo-hardware.glb'; out.parent.mkdir(parents=True,exist_ok=True)
-bpy.ops.wm.save_as_mainfile(filepath=str(HERE/'cpo-hardware.blend'))
+out=pathlib.Path(HD) if HD else ROOT/'public/models/cpo-hardware.glb'; out.parent.mkdir(parents=True,exist_ok=True)
+if not HD: bpy.ops.wm.save_as_mainfile(filepath=str(HERE/'cpo-hardware.blend'))
 bpy.ops.export_scene.gltf(filepath=str(out),export_format='GLB',export_extras=True,export_yup=True,export_cameras=False,export_lights=False)
 # Quantize positions/normals (KHR_mesh_quantization, decoded natively by three's
 # GLTFLoader; no decoder library needed). Extras, names and materials survive.

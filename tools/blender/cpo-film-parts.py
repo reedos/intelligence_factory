@@ -111,7 +111,7 @@ for c in RP['mpoCells']:
     box('Fiber cable breakout', (MP['plug'] + .02, y, ze), (.3, .12, .13), boot, 'CPO_FIBERS', .04)
     for s_ in (-1, 1):
         zp = z + s_ * MP['port']
-        tube('MPO cable leg', round_corners([[MP['plug'] + .08, y, ze], [MP['plug'] + .3, y, zp], [MP['back'] - .3, y, zp]], radius=.12, steps=4), .026, jacket, 'CPO_FIBERS', 6)
+        tube('MPO cable leg', round_corners([[MP['plug'] + .08, y, ze], [MP['plug'] + .3, y, zp], [MP['back'] - .33, y, zp]], radius=.12, steps=4), .026, jacket, 'CPO_FIBERS', 6)
         box('Connector strain relief boot', (MP['back'] - .4, y, zp), (.2, .11, .2), boot, 'CPO_FIBERS', .03)
         box('MPO plug', (MP['back'] - .14, y, zp), (.36, .18, .44), bfc, 'CPO_FIBERS', .025)
     # the twin adapter: a molded body whose face opens in two ports, each with its key slot over it; a ferrule deep in each
@@ -135,11 +135,12 @@ print('IFX_CPO_PARTS mpo cells', len(RP['mpoCells']))
 ES = RP['els']; TOP = ES['top']                                # the module's top at the panel; its body is EH tall inside
 BOT = EY - EH / 2
 cageMat = material('Laser cage frame', (.40, .405, .41), .85, .42)
-noseMat = material('Laser module nose plating', (.40, .387, .358), .6, .4)     # pale from every side: part metal, part diffuse
+cageTop = material('Laser cage cover steel', (.44, .44, .435), 1, .42)          # the covers' own sheet: brushed, seen from above in every wide view
+noseMat = material('Laser module nose plating', (.60, .555, .485), 1, .36)     # warm nickel plate, as in the photo of the installed switch
 noseFin = elsFin
 finChan = material('Laser module fin channel', (.055, .056, .06), .3, .6)       # the fins' sides, in each other's shade
 beamMat = material('Front panel beam', (.20, .205, .215), .8, .45)
-latchMat = material('Laser module latch block', (.022, .024, .031), .1, .42)
+latchMat = material('Laser module latch block', (.030, .034, .046), 0, .5)      # blue-black molding
 labelMat = material('Laser module blank label', (.80, .80, .80), 0, .55)
 bezelGold = material('Front panel champagne', (.62, .52, .385), .45, .48)
 bezelPost = material('Front panel champagne post', (.55, .455, .33), .45, .42)
@@ -150,13 +151,13 @@ for z in RP['elsZ']:
     H = EW / 2
     # the body inside, dark behind the perforations
     lean((X0 + LEN / 2 - .1, (BOT + TOP) / 2 - .06, z), (LEN - 2.4, TOP - BOT - .2, EW - .06), elsBody, 'CPO_ELS', skip='b')
-    lean((X0 + 1.3, TOP - .10, z), (2.4, .02, EW - .02), dark, 'CPO_ELS')
+    lean((X0 + 1.3, TOP - .10, z), (2.4, .02, EW - .02), portMat, 'CPO_ELS')
     lean((X0 + .12, (BOT + TOP) / 2, z), (.02, TOP - BOT - .05, EW - .04), dark, 'CPO_ELS', skip='btkf')
     # the cage: a top with six by four square holes over the inner end, an end wall with upright slots, two sides
     hx, hz = [X0 + .22 + k * .34 for k in range(4)], [(k - 2.5) * .335 for k in range(6)]
     cells = grid([X0, PANEL - .1] + [h + s_ * .115 for h in hx for s_ in (-1, 1)], [-H - .03, H + .03] + [h + s_ * .115 for h in hz for s_ in (-1, 1)],
                  lambda u, v: any(abs(u - h) < .115 for h in hx) and any(abs(v - h) < .115 for h in hz))
-    panel('Laser cage top', [[(u, v + z) for u, v in c] for c in cells], TOP - .02, TOP + .02, cageMat, 'CPO_ELS', bevel=0)
+    panel('Laser cage top', [[(u, v + z) for u, v in c] for c in cells], TOP - .02, TOP + .02, cageTop, 'CPO_ELS', bevel=0)
     sl = [(k - 4) * .235 for k in range(9)]
     def _slot(u, v):
         if EY - .16 < v < EY + .16: return abs(u) < .33                       # the laser exit, in its receptacle
@@ -164,20 +165,27 @@ for z in RP['elsZ']:
     cells = grid([-H - .03, H + .03, -.33, .33] + [q + s_ * .075 for q in sl for s_ in (-1, 1)], [BOT, EY - .16, EY + .16, EY + .24, TOP - .14, TOP - .02], _slot)
     panel('Laser cage end', [[(u + z, v) for u, v in c] for c in cells], X0 + .0, X0 + .04, cageMat, 'CPO_ELS', at=FACE, bevel=0)
     for s_ in (-1, 1):
-        lean(((X0 + PANEL - .1) / 2, (BOT + TOP) / 2, z + s_ * (H + .015)), (PANEL - .1 - X0, TOP - BOT - .02, .03), cageMat, 'CPO_ELS')
-        for x_ in (X0 + 2.3, X0 + 4.4, X0 + 6.5):               # the spot-welded tabs that hold the cage's sides to its top
-            lean((x_, TOP + .024, z + s_ * (H - .12)), (.22, .008, .1), cageMat, 'CPO_ELS')
-    lean((X0 + 1.75, TOP + .025, z), (.05, .012, EW - .1), cageMat, 'CPO_ELS')   # a pressed rib behind the perforations
+        lean(((X0 + PANEL - .1) / 2, (BOT + TOP) / 2, z + s_ * (H + .015)), (PANEL - .1 - X0, TOP - BOT - .042, .03), cageMat, 'CPO_ELS')
+        # the folded edge down each side of the cover, standing a little over it, its tabs riveted through (second round: hairline marks until then)
+        chamfered(((X0 + 1.62 + PANEL - .1) / 2, TOP + .032, z + s_ * (H - .035)), (PANEL - .1 - X0 - 1.62, .065, .13), cageTop, 'CPO_ELS', .018)
+        for k in range(4):
+            turned('Cage rivet', X0 + 2.1 + k * 1.64, z + s_ * (H - .035), [(.038, TOP + .060), (.038, TOP + .070), (.026, TOP + .080)], cageMat, 'CPO_ELS', 10)
+    # the cover's one-piece sheet, a step up from the perforated end, with a long shallow stiffening bead pressed in it
+    chamfered(((X0 + 1.62 + PANEL - .1) / 2, TOP + .024, z), (PANEL - .1 - X0 - 1.62, .038, EW - .19), cageTop, 'CPO_ELS', .018)
+    for s_ in (-1, 1): chamfered((X0 + 4.55, TOP + .046, z + s_ * .52), (4.9, .022, .11), cageTop, 'CPO_ELS', .020)
     # ---- the nose, in front of the panel ----
     n0, n1 = _fx - .02, NOSE1
     y0, yb0, yb1, yf0, yf1 = BOT - .03, BOT + .05, BOT + .79, BOT + .89, TOP - .07      # its foot, the block, the fins' floor and ceiling
     nl = n1 - n0; nx = (n0 + n1) / 2
     lean((nx + .03, (y0 + yb0) / 2, z), (nl + .06, yb0 - y0, EW - .04), noseMat, 'CPO_ELS', skip='l')                  # the tray under it, a lip in front
-    chamfered((nx, (yf1 + TOP + .01) / 2, z), (nl, TOP + .01 - yf1, EW), noseMat, 'CPO_ELS', .02)                      # the lid over the fins
+    # the lid over the fins, let in between the two side walls, which stand a little over it as thin rails (NVIDIA's render)
+    chamfered((nx, (yf1 + TOP + .01) / 2, z), (nl, TOP + .01 - yf1, EW - .09), noseMat, 'CPO_ELS', .02)
+    chamfered((_fx + .10, TOP + .022, z), (.20, .026, EW - .16), noseMat, 'CPO_ELS', .012)                             # a pressed step along the panel
     lean((nx - .05, yf1 - .003, z), (nl - .1, .006, EW - .06), finChan, 'CPO_ELS', skip='tlkf')
     chamfered((nx + .012, (yb1 + .02 + yf0) / 2, z), (nl + .024, yf0 - yb1 - .02, EW), noseMat, 'CPO_ELS', .015)       # the ledge between block and fins
     for s_ in (-1, 1):
-        lean((nx, (y0 + TOP) / 2, z + s_ * (H - .02)), (nl, TOP - y0 - .01, .04), noseMat, 'CPO_ELS', skip='bl')       # the two side walls
+        chamfered((nx, (y0 + TOP + .055) / 2, z + s_ * (H - .02)), (nl, TOP + .055 - y0, .04), noseMat, 'CPO_ELS', .012)   # the two side walls, up past the lid
+        lean((nx, yb1 + .055, z + s_ * (H + .002)), (nl - .03, .012, .006), dark, 'CPO_ELS', skip='b')             # the seam between the fins' box and the module's body
         lean((n1 + .004, (yf0 + yf1) / 2, z + s_ * (H - .035)), (.03, yf1 - yf0, .07), noseMat, 'CPO_ELS', skip='btl')
     for k in range(NFIN):
         dz = (k - (NFIN - 1) / 2) * (EW - .1) / NFIN
@@ -200,7 +208,7 @@ for z in RP['elsZ']:
     chamfered((n1 - .12, y0 + .02, z + .9), (.34, .07, .2), noseMat, 'CPO_ELS', .015)                                  # the latch's foot, at one end
     lean((_fx + .012, (y0 + TOP) / 2 + .01, z), (.024, TOP - y0 + .1, EW + .1), dark, 'CPO_ELS', skip='l')            # the EMI gasket round it, on the panel
     # the host connector under the inner end and the receptacle frame round the laser exit, as before
-    box('Laser module connector', (X0 + .9, BOT - .1, z), (1.2, .2, EW - .5), black, 'CPO_ELS', .02)
+    box('Laser module connector', (X0 + .9, BOT - .104, z), (1.2, .2, EW - .5), black, 'CPO_ELS', .02)
     for dy in (-.13, .13): lean((X0 - .08, EY + dy, z), (.16, .05, .62), black, 'CPO_ELS', skip='')
     for dz in (-.29, .29): lean((X0 - .08, EY, z + dz), (.16, .21, .04), black, 'CPO_ELS', skip='')
     lean((X0 - .06, EY, z), (.04, .18, .5), fiberCw, 'CPO_ELS', skip='')

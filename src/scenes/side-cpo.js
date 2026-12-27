@@ -401,8 +401,8 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
     ...powerDraw.filter(e => /^engine-/.test(e.id)).map(e => pool(e, { margin: .55 })),
     ...SUBS.map(osaRect).map(([x0, z0, x1, z1]) => pool({ variants: ['ring'], watts: 3 * pw.engine, at: [(x0 + x1) / 2, Y.subTop + .012, (z0 + z1) / 2], size: [x1 - x0, z1 - z0], margin: 1.1 })),
     ...powerDraw.filter(e => /^tile-/.test(e.id)).map(e => pool(e, { margin: .6 })),
-    ...risers(ELS_Z.map(z => [0, z]), ELS.x0, ELS.w - .5, 2 * pw.els).map(e => pool(e, { variants: ['ring'], margin: 1.3 })),
-    ...risers(bailly.lasers.map(([, , z]) => [0, z]), PLS.x0, PLS.w - .4, 2 * pw.els).map(e => pool(e, { variants: ['mzm'], margin: 1.1 })),
+    ...risers(ELS_Z.map(z => [0, z]), ELS.x0, ELS.w - .5, 2 * pw.els).map(e => pool(e, { variants: ['ring'], margin: .75, gain: .5 })),   // (a rim at the modules' feet: wider and brighter it washed the black board blue)
+    ...risers(bailly.lasers.map(([, , z]) => [0, z]), PLS.x0, PLS.w - .4, 2 * pw.els).map(e => pool(e, { variants: ['mzm'], margin: .75, gain: .5 })),
   ], { color: VOLT.core.css, refWatts: pw.asic });
   pools.mesh.name = 'Power pools from further off'; scene.add(pools.mesh);
   const poolsAt = new THREE.Vector3(0, Y.eng, 0), eye = new THREE.Vector3();
