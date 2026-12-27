@@ -1,10 +1,22 @@
 """Blender-authored infrastructure symbols for the regional map, 9/28/2026.
 Cartographic dimensions are deliberately exaggerated; these are not plant CAD.
 Runtime places the assets at the existing illustrative plant/route coordinates.
+
+  blender -b --factory-startup --python-exit-code 1 -P tools/blender/build-across-assets.py -- [web|hd] [samples=1024]
+
+web (the default) writes public/models/across-infrastructure.glb and the plants' baked light, public/textures/across/
+plants*.webp (through tools/across-plants-light.py); then run tools/compress-models.mjs on the GLB. hd writes the
+power plants only, for Unreal, to tools/blender/kits/across-plants/: named materials, finer geometry, their own light.
+The gas, coal and nuclear plants, the substation, the solar array and the turbine pad are across_plants.py's since
+12/27/2026 (close-up findings L0.4, L0.12); across_plants_bake.py lights and packs them.
 """
-import bpy, math, json, pathlib
+import bpy, math, json, pathlib, sys, subprocess
 from mathutils import Vector
 HERE=pathlib.Path(__file__).resolve().parent;ROOT=HERE.parent.parent
+sys.path.insert(0,str(HERE))
+import across_plants_bake as plants
+ARGS=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+HD='hd' in ARGS;SAMPLES=int(next((a.split('=')[1] for a in ARGS if a.startswith('samples=')),1024))
 for o in list(bpy.data.objects):bpy.data.objects.remove(o,do_unlink=True)
 S=bpy.context.scene;S.unit_settings.system='METRIC'
 def mat(n,c,metal=0,rough=.4,emission=0):
@@ -18,7 +30,7 @@ dark=mat('Graphite recess',(.035,.055,.075),.4,.4)
 steel=mat('Brushed structural steel',(.3,.38,.45),.75,.34)
 concrete=mat('Satin concrete',(.38,.40,.42),.05,.72)
 glass=mat('Photovoltaic glazing',(.015,.07,.12),.55,.22)
-names=['MAP_SURFACE','GAS_PLANT','NUCLEAR_PLANT','WIND_MAST','WIND_ROTOR','SOLAR_ROW','SOLAR_SKID','SOLAR_ROAD','GRID_PYLON','HUT_SITE','TERMINAL_TRIM','GRID_SUBSTATION','COAL_PLANT','MAP_CAMPUS','MAP_HUT','MAP_TERMINAL',
+names=['MAP_SURFACE','GAS_PLANT','NUCLEAR_PLANT','WIND_MAST','WIND_ROTOR','SOLAR_ROW','WIND_PAD','SOLAR_SKID','SOLAR_PAD','GRID_PYLON','HUT_SITE','TERMINAL_TRIM','GRID_SUBSTATION','COAL_PLANT','MAP_CAMPUS','MAP_HUT','MAP_TERMINAL',
  'MINI_HALL','MINI_BAY','MINI_OFFICE','MINI_TOWER','MINI_TANK','MINI_XFMR','MINI_EHOUSE','MINI_BUS','MINI_PLANT','MINI_GENSET','MINI_FUEL','MINI_BESS']
 groups={}
 for n in names:
@@ -56,77 +68,6 @@ uv=o.data.uv_layers.new(name='Map coordinates')
 for loop in o.data.loops:
  # glTF flips V on export; retain the original Three CanvasTexture convention.
  co=o.data.vertices[loop.vertex_index].co;uv.data[loop.index].uv=(co.x+.5,.5-co.y)
-# Gas generation: a 2x1 combined-cycle symbol. Turbine hall facing +z, a transition
-# duct and heat-recovery steam generator (HRSG) behind each gas turbine, and a steel
-# exhaust stack at the far (downstream) end of each HRSG, where combined-cycle
-# stacks stand. Step-up transformers and a small gantry on +x, where the HV line
-# leaves. Representative proportions (stacks exaggerated), not one plant's CAD.
-g='GAS_PLANT'
-stackSteel=steel;soot=dark;casing=steel
-eave=mat('Hall eave lights',(1,.81,.54),0,.5,.7)
-cladding=mat('Turbine hall cladding',(.3,.34,.37),.45,.5)
-redlight=mat('Obstruction light',(1,.12,.08),0,.5,8)
-box('Turbine hall',(0,4.25,3),(20,8.5,7),cladding,g,.22)
-box('Standing seam roof',(0,8.6,3),(20.5,.3,7.5),pearl,g,.14)
-for x in [-8,-4,0,4,8]:
- box('Intake bay',(x,3.4,6.55),(3.1,5.6,.24),steel,g,.08)
- for y in [1.2,1.8,2.4,3,3.6,4.2,4.8,5.4]:box('Vent louver',(x,y,6.72),(2.9,.13,.18),pearl,g,0)
-box('Eave light strip',(0,7.75,6.62),(19,.22,.12),eave,g,.02)
-for x in [-5,5]:
- # transition duct: flares from the turbine exhaust (hall back wall) to the HRSG inlet
- a0,a1=(1.3,1.6),(1.6,2.75);z0,z1=-.5,-3.1
- v=[(x+sx*w,h0+sy*hh,z) for z,(w,hh),h0 in [(z0,a0,3.2),(z1,a1,2.9)] for sy in [-1,1] for sx in [-1,1]]
- mesh('Transition duct',v,[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)],casing,g)
- box('HRSG casing',(x,2.9,-7.6),(3.2,5.8,9),casing,g,.12)
- for z in [-4.4,-7.6,-10.8]:box('HRSG stiffener',(x,2.95,z),(3.45,5.95,.22),steel,g,0)
- box('HRSG roof walkway',(x,5.9,-7.6),(3.5,.14,9.3),steel,g,.02)
- box('Breeching duct',(x,2.6,-12.6),(2.3,3.4,1.4),casing,g,.08)
- o=lathe('Steel exhaust stack',[(0,1.3),(17.4,1.15),(18,1.15)],stackSteel,g,20);o.location=pt((x,0,-13.6))
- o=lathe('Stack soot band',[(17.4,1.18),(18.02,1.18)],soot,g,20);o.location=pt((x,0,-13.6))
- o=lathe('Stack platform',[(12.5,1.2),(12.5,1.9),(12.65,1.9),(12.65,1.2)],steel,g,20);o.location=pt((x,0,-13.6))
- box('CEMS gallery',(x,13.3,-12.1),(1.1,1.2,.8),pearl,g,.05)
- cyl('Stack obstruction light',(x,18.15,-13.6),.22,.3,redlight,g,8)
-# generator step-up transformers and the line gantry the HV route leaves from
-for z in [1,5]:
- box('GSU transformer',(13,1.6,z),(3,3.2,2.6),steel,g,.12)
- for i in range(4):box('GSU radiator',(11.3,1.4,z-.9+i*.6),(.35,2.4,.4),steel,g,0)
- for dz in [-.7,0,.7]:cyl('GSU bushing',(13.5,3.9,z+dz),.13,1.4,pearl,g,8)
-for z in [.6,5.4]:beam('Line gantry post',(16,0,z),(16,7,z),.14,steel,g)
-box('Line gantry beam',(16,7,3),(.3,.3,5.4),steel,g,.02)
-# Nuclear generation: two natural-draft cooling towers standing on a ring of
-# X-braced columns (the open air inlet), a containment building beside them, a
-# turbine hall and a switchyard where the HV line leaves. Tower proportions follow
-# the usual hyperboloid (height about 1.1x base diameter); representative, not
-# any one plant.
-g='NUCLEAR_PLANT'
-towerConcrete=mat('Tower concrete',(.55,.55,.52),.02,.85)
-towerInside=dark
-nuc=mat('Nuclear aviation light',(1,.1,.06),0,.5,6)
-H2=34;lip=H2*.06;waist=H2*.62
-def tr(y):return 9+(15-9)*((waist-y)/waist)**2 if y<=waist else 9+(12-9)*((y-waist)/(H2-waist))**2
-profile=[(lip+(H2-lip)*i/22,tr(lip+(H2-lip)*i/22)) for i in range(23)]
-for x in [-17,17]:
- o=lathe('Cooling tower shell',profile,towerConcrete,g,48,smooth=True);o.location=pt((x,0,0))
- o=lathe('Tower shell interior',[(y,r-.35) for y,r in profile[8:]],towerInside,g,48,smooth=True,inward=True);o.location=pt((x,0,0))
- o=lathe('Tower rim',[(33.7,11.9),(34,12.15),(34,11.65),(33.7,11.45)],pearl,g,48);o.location=pt((x,0,0))
- cyl('Tower basin',(x,.2,0),tr(lip)-.3,.4,towerInside,g,32)
- rb=tr(lip)-.25;n=28
- for k in range(n):
-  a0=k*math.tau/n;a1=(k+1)*math.tau/n
-  p0=(x+rb*math.cos(a0),0,rb*math.sin(a0));p1=(x+rb*math.cos(a1),0,rb*math.sin(a1))
-  q0=(x+rb*math.cos(a0),lip+.1,rb*math.sin(a0));q1=(x+rb*math.cos(a1),lip+.1,rb*math.sin(a1))
-  beam('Inlet column',p0,q1,.16,towerConcrete,g);beam('Inlet column',p1,q0,.16,towerConcrete,g)
- for a in [0,2.1,4.2]:cyl('Tower rim light',(x+12*math.cos(a),34.15,12*math.sin(a)),.2,.25,nuc,g,8)
-# reactor island beside the towers: containment, turbine hall, switchyard
-cyl('Containment cylinder',(42,7.5,-2),7,15,pearl,g,32)
-o=lathe('Containment dome',[(15+5*math.sin(i*math.pi/40),7*math.cos(i*math.pi/40)) for i in range(21)],pearl,g,32,smooth=True);o.location=pt((42,0,-2))
-box('Turbine building',(42,3.2,12),(12,6.4,14),cladding,g,.15)
-box('Turbine building roof',(42,6.5,12),(12.4,.25,14.4),pearl,g,.05)
-for z in [9,15]:
- box('Main transformer',(51,1.5,z),(3,3,2.4),steel,g,.1)
- for dz in [-.6,0,.6]:cyl('Transformer bushing',(51.4,3.7,z+dz),.12,1.3,pearl,g,8)
-for z in [9.5,14.5]:beam('Switchyard gantry post',(55,0,z),(55,6.5,z),.13,steel,g)
-box('Switchyard gantry beam',(55,6.5,12),(.3,.3,5.6),steel,g,.02)
 # Wind mast and a three-bladed rotor, normalized to blade radius 1 for native
 # animation (runtime scales it to R=10 on a 16.5 hub: rotor diameter about 1.2x
 # hub height, near the US 2023 average of 133.8 m on 103.4 m hubs, LBNL).
@@ -154,44 +95,6 @@ for i in range(3):
    v.append((x*math.cos(a)-z2*math.sin(a),t+x*cone,x*math.sin(a)+z2*math.cos(a)))
  l=len(poly);f=[tuple(range(l-1,-1,-1)),tuple(range(l,l*2))]+[(j,(j+1)%l,(j+1)%l+l,j+l) for j in range(l)]
  mesh('Slender turbine blade',v,f,bladeWhite,g)
-# One single-axis tracker row, running north-south (runtime z) with its modules
-# turned about the row axis toward the west. Nearly all new US utility-scale PV
-# tracks on one axis (LBNL). Two modules in portrait (2.6 wide) across a torque
-# tube on driven piles, one slew drive at mid-row, 32 long. Runtime sets rows at a
-# 6.5 pitch (ground coverage ratio 0.4) in blocks of ten between gravel roads.
-g='SOLAR_ROW'
-pvGlass=mat('Tracker module glass',(.03,.1,.19),.3,.08,.45)
-pvFrame=mat('Module frame aluminum',(.62,.66,.7),.8,.3)
-TILT=math.radians(15);AX=1.0;RL=32;RW=2.6
-def tbox(n,c,d,m,g):
- # a box turned about the row axis (z) through (0, AX)
- v=[]
- for z in [-1,1]:
-  for y in [-1,1]:
-   for x in [-1,1]:
-    px,py=c[0]+x*d[0]/2,c[1]+y*d[1]/2-AX
-    v.append((px*math.cos(TILT)-py*math.sin(TILT),AX+px*math.sin(TILT)+py*math.cos(TILT),c[2]+z*d[2]/2))
- return mesh(n,v,[(0,4,6,2),(1,3,7,5),(0,1,5,4),(2,6,7,3),(0,2,3,1),(4,5,7,6)],m,g)
-tbox('Module plane',(0,AX+.12,0),(RW,.05,RL),pvGlass,g)
-for z in [-RL/2+i*1.6 for i in range(1,20)]:tbox('Module seam',(0,AX+.15,z),(RW,.01,.05),pvFrame,g)
-tbox('Portrait gap',(0,AX+.15,0),(.04,.01,RL),pvFrame,g)
-for x in [-RW/2,RW/2]:tbox('Module frame edge',(x,AX+.13,0),(.06,.04,RL),pvFrame,g)
-beam('Torque tube',(0,AX,-RL/2),(0,AX,RL/2),.07,steel,g)
-for z in [-RL/2+i*4 for i in range(9)]:box('Driven pile',(0,AX/2,z),(.1,AX,.1),steel,g,0)
-box('Slew drive',(0,AX-.04,0),(.3,.3,.35),steel,g,0)
-# Inverter skid, one per block: a concrete pad, two central inverters, a pad-mount
-# medium-voltage transformer with cooling fins and a small work light. Representative.
-g='SOLAR_SKID'
-skidLamp=mat('Skid work lamp',(1,.78,.45),0,.5,5)
-box('Skid pad',(0,.12,0),(5.2,.24,2.6),concrete,g,.03)
-for x in [-1.6,-.2]:box('Central inverter',(x,.95,0),(1.2,1.4,1.6),pearl,g,.05)
-box('MV transformer',(1.55,.85,0),(1.3,1.2,1.4),steel,g,.05)
-for z in [-.8,.8]:box('Transformer fins',(1.55,.8,z),(1.1,.95,.2),steel,g,0)
-cyl('Skid lamp',(0,1.75,1.05),.12,.14,skidLamp,g,8)
-# Gravel access road, a unit strip the runtime stretches to each road's length.
-g='SOLAR_ROAD'
-gravel=mat('Access road gravel',(.3,.29,.26),0,.95)
-box('Gravel road',(0,.05,0),(1,.06,1),gravel,g,0)
 # Transmission pylon symbol: tapered four-leg lattice braced on all four faces,
 # two crossarms with three insulator strings a side, shield-wire peaks. Runtime
 # turns each tower square to its line and hangs the line from an insulator tip.
@@ -243,70 +146,6 @@ g='TERMINAL_TRIM'
 goldLamp=mat('Fiber gold lamp',(1,.83,.36),0,.5,4)
 box('Fiber entrance vault',(5.3,.18,0),(.9,.36,1.1),dark,g,.04)
 box('Vault gold rim',(5.3,.39,0),(1.0,.08,1.2),goldLamp,g,0)
-# Grid substation: a utility transmission switchyard where a remote campus takes
-# its grid supply. A fenced yard, a line gantry at each end (lines
-# from the plants land on the -x gantry, the campus line leaves from the +x one),
-# a rigid bus on post insulators between them, a row of dead-tank breakers, two
-# power transformers and a control house, with a few yard lights so it reads at
-# night. Two materials (galvanized steel, yard lights) keep it to two draws; the
-# map shows through as the yard floor. Runtime turns +x toward the campus.
-# Representative, not any real station.
-g='GRID_SUBSTATION'
-yardLamp=mat('Substation yard light',(1,.86,.6),0,.5,3)
-for i in range(12):
- for z in [-8,8]:box('Yard fence post',(-11+i*2,1.1,z),(.12,1.6,.12),galv,g,0)
-for i in range(9):
- for x in [-11,11]:box('Yard fence post',(x,1.1,-8+i*2),(.12,1.6,.12),galv,g,0)
-for y in [.8,1.8]:
- for z in [-8,8]:box('Yard fence rail',(0,y,z),(22,.06,.06),galv,g,0)
- for x in [-11,11]:box('Yard fence rail',(x,y,0),(.06,.06,16),galv,g,0)
-for x in [-9.5,9.5]:
- for z in [-3.4,3.4]:beam('Line gantry column',(x,0,z),(x,7,z),.16,galv,g)
- box('Line gantry beam',(x,7,0),(.34,.34,7.2),galv,g,.02)
- for z in [-2.2,0,2.2]:beam('Gantry insulator string',(x,7,z),(x,5.9,z),.1,galv,g)
-for x in [-6.5,-2,2.5,7]:
- for z in [-2.2,0,2.2]:
-  beam('Bus support post',(x,0,z),(x,3.6,z),.1,galv,g)
-  beam('Bus post insulator',(x,3.6,z),(x,5,z),.13,galv,g)
-for z in [-2.2,0,2.2]:beam('Rigid bus tube',(-9.5,5.05,z),(9.5,5.05,z),.08,galv,g)
-for z in [-2.2,0,2.2]:
- box('Dead-tank breaker',(-4.2,1.3,z),(1.6,.9,.9),galv,g,.08)
- for dx in [-.5,.5]:beam('Breaker bushing',(-4.2+dx,1.7,z),(-4.2+dx*1.8,3.4,z),.11,galv,g)
-for z in [-5.2,5.2]:
- box('Power transformer tank',(4.2,1.9,z),(4.4,3.2,2.8),galv,g,.12)
- for i in range(5):box('Transformer radiator',(2.4+i*.9,1.7,z+(1.75 if z>0 else -1.75)),(.35,2.4,.7),galv,g,0)
- for dz in [-.8,0,.8]:beam('Transformer bushing',(5.2,3.5,z+dz),(5.2,5,z+dz),.14,galv,g)
-box('Control house',(-7.6,1.6,5.6),(4,2.6,3),galv,g,.1)
-box('Control house roof',(-7.6,3,5.6),(4.3,.2,3.3),galv,g,.03)
-box('Control house door lamp',(-6.6,2.55,4.02),(.8,.1,.12),yardLamp,g,0)
-for x,z in [(-10.4,-7.4),(10.4,7.4),(10.4,-7.4),(-10.4,7.4)]:
- beam('Yard light pole',(x,0,z),(x,4.2,z),.08,galv,g)
- box('Yard floodlight',(x,4.3,z),(.6,.22,.6),yardLamp,g,0)
-# Coal generation: a tall boiler house beside a lower turbine hall, a flue-gas
-# scrubber and one tall concrete chimney, a coal pile fed to the boiler by an
-# inclined conveyor, and generator step-up transformers and a line gantry on +x
-# like the gas plant's. Representative proportions (chimney exaggerated), not any
-# one plant.
-g='COAL_PLANT'
-chimney=mat('Coal plant concrete and steel',(.5,.5,.48),.2,.7)
-box('Boiler house',(-2,10.3,-3),(9,20,9),chimney,g,.2)
-box('Boiler house roof',(-2,20.45,-3),(9.4,.3,9.4),chimney,g,.05)
-box('Turbine hall',(1,4.2,5),(18,8,7),chimney,g,.2)
-box('Turbine hall roof',(1,8.35,5),(18.4,.3,7.4),chimney,g,.05)
-box('Flue gas scrubber',(-9,4.3,-9),(5,8.2,5),chimney,g,.15)
-box('Flue duct',(-5.2,12,-6.2),(4,2.2,2.2),chimney,g,.05)
-box('Scrubber outlet duct',(-11.6,7.5,-10.5),(2.6,1.8,1.8),chimney,g,.05)
-o=lathe('Concrete chimney',[(0,2.1),(33.4,1.3),(34,1.3)],chimney,g,20);o.location=pt((-14,0,-12))
-o=lathe('Chimney soot band',[(33,1.33),(34.02,1.33)],dark,g,20);o.location=pt((-14,0,-12))
-v=[(-9,0,-21),(9,0,-21),(9,0,-15),(-9,0,-15),(-6.5,3.2,-18),(6.5,3.2,-18)]
-mesh('Coal pile',[(x,y,z) for x,y,z in v],[(0,1,2,3),(4,5,1,0),(5,4,3,2),(4,0,3),(5,2,1)],dark,g)
-beam('Coal conveyor',(0,.5,-16),(-.5,16,-7.6),.45,chimney,g)
-beam('Conveyor trestle',(-.25,0,-12),(-.25,8.3,-12),.15,chimney,g)
-for z in [1,5]:
- box('GSU transformer',(13,1.6,z),(3,3.2,2.6),chimney,g,.12)
- for dz in [-.7,0,.7]:beam('GSU bushing',(13.5,3.2,z+dz),(13.5,4.6,z+dz),.13,chimney,g)
-for z in [.6,5.4]:beam('Line gantry post',(16,0,z),(16,7,z),.14,chimney,g)
-box('Line gantry beam',(16,7,3),(.3,.3,5.4),chimney,g,.02)
 # Map symbols for a campus, an amplifier hut and a line terminal. They moved here from build-campus-catalog.py
 # on 10/11/2026 so the first view loads one GLB instead of the whole campus catalog. They keep the catalog's
 # finishes, three-segment box bevels and primitive cylinders and rings, so they look as they did; the local
@@ -331,36 +170,9 @@ def map_symbols():
  def ring(n,p,r,minor,m,g,major=32,minor_seg=8):
   bpy.ops.mesh.primitive_torus_add(major_radius=r,minor_radius=minor,major_segments=major,minor_segments=minor_seg,location=pt(p));o=bpy.context.object;o.name=n;o.parent=groups[g];o.data.materials.append(m);return o
  g='MAP_CAMPUS'
- # Map symbol for a campus (the across-map level instances it, uniformly scaled). Two halls with vertical
- # pilasters, a warm clerestory band and bright eave lamps on both long edges so the icon holds at map
- # distances, six rooftop cooler fans per hall, and a small substation yard at the -X edge of the plinth
- # (fenced pad, two transformers, a gantry and a glowing bus) for the grid routes to end at.
- clere=mat('Symbol warm clerestory',(1,.83,.6),0,.4,1.2)
- hvGlow=mat('Symbol HV bus glow',(.72,.62,1),0,.3,2.0)
- box('Campus symbol plinth',(0,.3,0),(34,.6,26),base,g,.2)
- for z in [-6,6]:
-  box('Campus symbol hall',(2,3.1,z),(24,5,8),shadow,g,.2)
-  box('Folded symbol roof',(2,5.73,z),(24.8,.35,8.4),pearl,g,.13)
-  for sz in [-1,1]:
-   for i in range(7):box('Symbol pilaster',(-9.6+i*3.9,3.0,z+sz*4.12),(.5,4.8,.3),pearl,g,.04)
-   for i in range(6):box('Symbol bay',(-7.65+i*3.9,2.5,z+sz*4.03),(2.6,3.2,.1),pearl,g,.04)
-   box('Symbol clerestory band',(2,4.95,z+sz*4.05),(23,.45,.08),clere,g,0)
-   box('Symbol roof edge light',(2,5.98,z+sz*4.1),(22.5,.3,.3),lamp,g,.04)
-  for i in range(6):
-   cyl('Symbol cooler fan',(-7.5+i*3.8,6.03,z),.9,.06,black,g,'y',16);ring('Symbol fan ring',(-7.5+i*3.8,6.05,z),.92,.08,steel,g,20,4)
- box('Campus symbol service wing',(-14,2.1,0),(6,3,10),steel,g,.15)
- # substation yard at the plinth edge
- box('Symbol substation pad',(-21.5,.2,0),(8,.4,11),base,g,.05)
- for x in [-25.3,-17.7]:
-  for zz in [-5.3,-2.65,0,2.65,5.3]:box('Symbol fence post',(x,1.0,zz),(.12,1.6,.12),steel,g,0)
-  box('Symbol fence rail',(x,1.75,0),(.08,.08,10.6),steel,g,0)
- for zz in [-5.3,5.3]:box('Symbol fence rail',(-21.5,1.75,zz),(7.6,.08,.08),steel,g,0)
- for zz in [-2.3,2.3]:
-  box('Symbol transformer',(-20.2,1.45,zz),(2.4,2.1,2.6),pearl,g,.08)
-  for dz in [-.7,0,.7]:cyl('Symbol bushing',(-21.0,2.9,zz+dz),.12,.9,steel,g,'y',8)
- for zz in [-4.4,4.4]:box('Symbol gantry column',(-23.6,2.5,zz),(.35,4.6,.35),steel,g,0)
- box('Symbol gantry beam',(-23.6,4.75,0),(.35,.35,9.2),steel,g,0)
- box('Symbol HV bus',(-22.4,3.6,0),(.22,.22,8.0),hvGlow,g,0)
+ # The map draws each campus from its own layout (MINI_*, below); this symbol only marks where the lines land, at a
+ # thousandth of its size. It was 17,980 triangles a campus that nobody could see: one plate since 12/27/2026.
+ box('Campus line anchor',(0,.3,0),(34,.6,26),base,g,0)
  g='MAP_HUT'
  box('Fiber shelter plinth',(0,.15,0),(6.5,.3,4.5),base,g,.12)
  box('Fiber shelter casing',(0,1.65,0),(6,3,4),white,g,.2)
@@ -517,7 +329,15 @@ def mini_campus():
  bx('Battery vent',(1.4,4.55,0),(3.6,.2,2.8),recess,g)
 mini_campus()
 # Bake modifiers, merge by semantic asset/material, then write reusable assets.
-for o in list(S.objects):
+SMALL=[o for o in S.objects if o.type=='MESH']
+OUT=HERE/'kits/across-plants'
+light=OUT/'plants-hd.png' if HD else ROOT/'public/textures/across/plants.webp'
+if HD:OUT.mkdir(parents=True,exist_ok=True)
+# every other asset stands at the same origin: out of the bake, or it covers the plants' yards and shades them
+for o in SMALL:o.hide_render=True
+made=plants.build('hd' if HD else 'web',str(light),True,SAMPLES)
+for o in SMALL:o.hide_render=False
+for o in SMALL:
  if o.type=='MESH':
   bpy.ops.object.select_all(action='DESELECT');o.select_set(True);bpy.context.view_layer.objects.active=o
   for m in list(o.modifiers):bpy.ops.object.modifier_apply(modifier=m.name)
@@ -531,10 +351,30 @@ for parent in groups.values():
    for o in obs:o.select_set(True)
    bpy.context.view_layer.objects.active=obs[0];bpy.ops.object.join()
   obs[0].name=parent.name+'__'+n
+def join(name,obs):
+ bpy.ops.object.select_all(action='DESELECT')
+ for o in obs:o.hide_render=False;o.select_set(True)
+ bpy.context.view_layer.objects.active=obs[0]
+ if len(obs)>1:bpy.ops.object.join()
+ obs[0].name=obs[0].data.name=name;return obs[0]
+for n,g in made.items():
+ parts=[join(n+('__Plant baked' if not HD else '__body'),g['body'])] if g['body'] else []
+ if g['ground']:parts.append(join(n+'__Plant ground',[g['ground']]))
+ for o in g['extra']:parts.append(join(n+'__'+o.data.materials[0].name,[o]))
+ for o in parts:o.parent=groups[n]
 root=bpy.data.objects.new('IFX_ACROSS_INFRASTRUCTURE',None);S.collection.objects.link(root)
 root['ifx']=json.dumps({'version':1,'authoredIn':'Blender','representative':True,'units':'exaggerated cartographic symbols','assets':names,'windBlades':3})
 for g in groups.values():g.parent=root
-bpy.ops.wm.save_as_mainfile(filepath=str(HERE/'across-infrastructure.blend'))
-out=ROOT/'public/models/across-infrastructure.glb'
-bpy.ops.export_scene.gltf(filepath=str(out),export_format='GLB',export_extras=True,export_yup=True)
-print('ACROSS_ASSET',out.stat().st_size)
+# the picture of the plants' light, from the raw bake to the files the page and Unreal read (Blender has no PIL)
+subprocess.run(['python','-I',str(ROOT/'tools/across-plants-light.py'),str(light)],check=True)
+if HD:
+ for n in made:
+  bpy.ops.object.select_all(action='DESELECT')
+  for o in groups[n].children:o.select_set(True)
+  bpy.ops.export_scene.gltf(filepath=str(OUT/f'{n.lower().replace("_","-")}-hd.glb'),export_format='GLB',use_selection=True,export_yup=True,export_image_format='NONE')
+else:
+ for im in [i for i in bpy.data.images]:bpy.data.images.remove(im)
+ bpy.ops.wm.save_as_mainfile(filepath=str(HERE/'across-infrastructure.blend'))
+ out=ROOT/'public/models/across-infrastructure.glb'
+ bpy.ops.export_scene.gltf(filepath=str(out),export_format='GLB',export_extras=True,export_yup=True)
+ print('ACROSS_ASSET',out.stat().st_size)

@@ -11,3 +11,6 @@ cf-stage/
 /work/
 *.blend1
 __pycache__/
+
+# the 4096 light picture for Unreal, 14 MB: tools/blender/build-across-assets.py -- hd makes it
+tools/blender/kits/across-plants/plants-hd.png

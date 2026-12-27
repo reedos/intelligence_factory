@@ -15,7 +15,8 @@ the straightest way through each junction as one line. Survey corners of the sta
 
   public/textures/across/lines.bin
     'IFL1', uint32 number of polylines, uint32 number of points
-    per polyline: uint16 points, uint8 kind (0 power line, 1 border, 2 coast), uint8 strength (0-255)
+    per polyline: uint16 points, uint8 kind (0 power line, 1 border, 2 coast, 3 river; +16 and +32: a river
+    whose first or last point is its source, where it thins out), uint8 strength (0-255)
     padded to 4 bytes, then the points: int16 x, z over the inner ground's extent (-32767 to 32767)
 
   python -I tools/across-lines.py [geo=<if_unreal_59 SourceArt/geo/raw>] [out=<file>]
@@ -33,9 +34,9 @@ META = json.loads((ROOT / 'src' / 'scenes' / 'across-ground.json').read_text())
 X0, X1, Z0, Z1 = META['inner']
 FEATHER_KM = 220.0                                # the far ground takes over at the inner ground's edge
 # by kind: km between samples; km a line may leave its source by; km of line it is drawn tight over; km its bends are rounded over
-SMOOTH = {0: (1.0, 3.5, 14.0, 3.0), 1: (0.5, 2.0, 5.0, 2.0), 2: (0.7, 1.5, 3.0, 1.2)}
+SMOOTH = {0: (1.0, 3.5, 14.0, 3.0), 1: (0.5, 2.0, 5.0, 2.0), 2: (0.7, 1.5, 3.0, 1.2), 3: (0.6, 0.5, 1.5, 0.8)}
 # km the drawn points may leave the smoothed line by, near a campus and far from all of them, and where the one gives way to the other
-TOL, REACH = {0: (0.06, 1.0), 1: (0.06, 0.8), 2: (0.3, 1.4)}, (220.0, 560.0)
+TOL, REACH = {0: (0.06, 1.0), 1: (0.06, 0.8), 2: (0.3, 1.4), 3: (0.12, 0.8)}, (220.0, 560.0)
 # src/model/sites.ts PLACES and DEFAULT_PLACE: where a camera comes close (the plants stand round the home campus)
 CAMPUSES = [(-99.75, 32.45), (-90.06, 35.05), (-84.46, 33.45), (-87.88, 42.71), (-91.75, 32.47), (-86.51, 41.7), (-82.76, 40.07), (-84.4, 39.3)]
 SHARED = 0.8                                      # km: two lines this close are on one corridor
@@ -313,6 +314,75 @@ def network(lines):
     return list(pieces.values())
 
 
+class Near:
+    """nearest of a set of points, a block at a time"""
+    def __init__(self, pts): self.p = np.asarray(pts, np.float32)
+
+    def query(self, q):
+        one = np.ndim(q) == 1; q = np.atleast_2d(np.asarray(q, np.float32)); d, j = np.empty(len(q)), np.empty(len(q), int)
+        for a in range(0, len(q), 256):
+            e = (q[a:a + 256, None, 0] - self.p[None, :, 0]) ** 2 + (q[a:a + 256, None, 1] - self.p[None, :, 1]) ** 2
+            j[a:a + 256] = e.argmin(1); d[a:a + 256] = np.sqrt(e.min(1))
+        return (d[0], j[0]) if one else (d, j)
+
+    def within(self, q, r): return np.flatnonzero(np.hypot(*(self.p - q).T) < r)
+
+
+def follow(lines, out):
+    """where a state border runs down a river, it is drawn on the river's own line (12/27/2026: from two sources, they
+    wandered side by side, up to a whole bend apart). A border's points take the river's from the first to the last place
+    the two meet; whatever borders ended at the old place end at the new one"""
+    near_, reach = 9.0, 1.0                                                  # km a border may stand off its river; km that counts as meeting it
+    rivers = [i for i, l in enumerate(lines) if l[0] == 3]
+    if not rivers:
+        return out
+    pts = np.concatenate([out[i] for i in rivers]); who = np.concatenate([np.full(len(out[i]), i) for i in rivers]); at = np.concatenate([np.arange(len(out[i])) for i in rivers])
+    tree = Near(pts); trees = {i: Near(out[i]) for i in rivers}; length = lambda p: float(np.hypot(*np.diff(p, axis=0).T).sum())
+    moved, total, done = {}, 0, 0
+    for n, (k, _, p0) in enumerate(lines):
+        if k != 1:
+            continue
+        p = out[n]; d, j = tree.query(p); river = np.where(d < near_, who[j], -1); new, last, i = [], 0, 0; step = SMOOTH[1][0]
+        while i < len(p):
+            r = river[i]; e = i
+            if r < 0:
+                i += 1; continue
+            gap = 0; m = i; far = trees[r].query(p[i:i + 4000])[0]                                                 # a run beside one river, over gaps of up to 12 km
+            while m < len(p) and gap * step < 12:
+                if m - i < len(far) and far[m - i] < near_: e, gap = m, 0
+                else: gap += 1
+                m += 1
+            dr, jr = trees[r].query(p[i:e + 1]); total += (e - i) * step; meets = np.flatnonzero(dr < reach)
+            if len(meets) and (meets[-1] - meets[0]) * step > 10:
+                a, b = i + int(meets[0]), i + int(meets[-1]); u, v = int(jr[meets[0]]), int(jr[meets[-1]])
+                own = out[r][u:v + 1] if v >= u else out[r][v:u + 1][::-1]
+                if len(own) > 2 and .4 < length(own) / length(p[a:b + 1]) < 2.2 and Near(p[a:b + 1]).query(own)[0].max() < near_ + 6:
+                    if a * step < 6: moved[tuple(np.round(p[0], 1))] = own[0]; a = 0
+                    if (len(p) - 1 - b) * step < 6: moved[tuple(np.round(p[-1], 1))] = own[-1]; b = len(p) - 1
+                    new += [p[last:a], own]; last = b + 1; done += (b - a) * step; i = b + 1; continue
+            i = e + 1
+        if new: out[n] = np.concatenate([*new, p[last:]])
+    for n, (k, _, p0) in enumerate(lines):
+        if k == 1:
+            for e in (0, -1):
+                to = moved.get(tuple(np.round(p0[e], 1)))
+                if to is not None and np.hypot(*(out[n][e] - to)) > .05: out[n] = np.r_[[to], out[n]] if e == 0 else np.r_[out[n], [to]]
+    print(f'borders beside a river: {total:.0f} km, {done:.0f} km now on its line'); return out
+
+
+def sources(got):
+    """the ends of a river that touch no other river and no shore: it thins out toward them"""
+    out, wet = [], [p for k, _, p in got if k in (2, 3)]
+    dense = [resample(p, .5) for p in wet]; ids = np.concatenate([np.full(len(p), i) for i, p in enumerate(dense)]); tree = Near(np.concatenate(dense)); n = -1
+    for k, s, p in got:
+        n += k in (2, 3)
+        if k == 3:
+            for e, bit in ((0, 16), (-1, 32)):
+                if all(ids[j] == n for j in tree.within(p[e], 3.0)): k |= bit
+        out.append((k, s, p))
+    return out
+
+
 def shaped(lines):
     """smoothed, and every line that ended on another's side still ends on it"""
     def nearest(q, p):
@@ -336,6 +406,7 @@ def shaped(lines):
                 move = nearest(out[i][e], out[j])[1] - out[i][e]
                 w = np.clip(1 - np.arange(len(out[i])) * SMOOTH[k][0] / min(12, 0.8 * SMOOTH[k][0] * (len(out[i]) - 1)), 0, 1)
                 out[i] = out[i] + (w if e == 0 else w[::-1])[:, None] * move
+    out = follow(lines, out)
     out = [simplify(x, tolerance(x, k)) for (k, *_), x in zip(lines, out)]
     for i, e, j in tied:                                                     # and on the line as it is drawn
         out[i][e] = nearest(out[i][e], out[j])[1]
@@ -384,15 +455,30 @@ for name, floor in (('ne_10m_land', 60), ('ne_10m_lakes', LAKE_KM2)):
             if a >= floor:
                 add(2, 255, ll)
 
+# the rivers the ground picture holds at 1.5 km a pixel (Natural Earth, the same files), so they read as rivers close in
+# (close-up review L0.5, 12/27/2026). Only within 700 km of a campus: they are drawn close in and nowhere else.
+home = world(CAMPUSES)
+for name in ('ne_10m_rivers_lake_centerlines', 'ne_10m_rivers_north_america'):
+    for f in ne(name):
+        pr = f['properties']; rank = pr.get('scalerank') or 9; g = f['geometry']
+        if rank > (9 if 'america' in name else 8) or not g or pr.get('featurecla') == 'Lake Centerline':
+            continue
+        for ll in parts(g, LINE):
+            if near(ll):
+                w = world(ll)
+                if min(np.hypot(*(w - c).T).min() for c in home) < 700:
+                    add(3, {0: 255, 1: 255, 2: 240, 3: 220, 4: 200, 5: 180, 6: 150}.get(int(rank), 110), ll)
+
 got = shaped(network([g for g in got if g[0] == 0]) + joined([g for g in got if g[0]]))
 got.sort(key=lambda g: g[0])
+got = sources(got)
 n = sum(len(p) for *_, p in got)
 buf = b'IFL1' + struct.pack('<II', len(got), n) + b''.join(struct.pack('<HBB', len(p), k, s) for k, s, p in got)
 q = np.concatenate([p for *_, p in got])
 q = np.stack([(q[:, 0] - X0) / (X1 - X0), (q[:, 1] - Z0) / (Z1 - Z0)], 1) * 2 - 1
 buf += np.round(q * 32767).astype('<i2').tobytes()
 OUT.write_bytes(buf)
-for k, name in enumerate(('power lines', 'borders', 'coast')):
-    g = [p for kk, _, p in got if kk == k]
+for k, name in enumerate(('power lines', 'borders', 'coast', 'rivers')):
+    g = [p for kk, _, p in got if kk & 15 == k]
     print(f'{name}: {len(g)} lines, {sum(len(p) - 1 for p in g)} segments')
 print(f'{OUT.name}: {len(buf) / 1024:.0f} KB')

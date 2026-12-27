@@ -3,6 +3,15 @@
 //
 // Everything here is a representative cartographic symbol at the map's exaggerated scale, not a real plant's plan:
 // spacings are given in rotor diameters or row pitch so the proportions read right, not in map kilometers.
+import TOWNS from './across-towns.json';
+
+// is this spot in a lit town, or right beside one? (tools/across-towns.py, from the ground's own picture of the lights)
+let towns = null;
+export function inTown(x, z) {
+  towns ||= Uint8Array.from(atob(TOWNS.bits), c => c.charCodeAt(0));
+  const i = Math.floor((x - TOWNS.x0) / TOWNS.cell), j = Math.floor((z - TOWNS.z0) / TOWNS.cell), k = j * TOWNS.w + i;
+  return i >= 0 && j >= 0 && i < TOWNS.w && j < TOWNS.h && !!(towns[k >> 3] & 128 >> (k & 7));
+}
 
 // ~40 major US metro areas, lon/lat and a rough population weight (millions) for glow size only: purely decorative
 // city lights, no labels and no invented figures reach the page.
@@ -43,11 +52,14 @@ export function windLayout(mobile, size = mobile ? [6, 3] : [7, 4]) {
 }
 
 // ---- solar: blocks of single-axis tracker rows, rows running north-south ----
-// A row is 2.6 wide (two modules in portrait) and 32 long; rows repeat at a 6.5 pitch (ground coverage ratio 0.4)
-// in blocks of 10, separated by gravel access roads, with one inverter skid per block on the road north of it (map north is -z).
-export const SOLAR = { rowW: 2.6, rowL: 32, pitch: 6.5, perBlock: 10, road: 8 };
-export function solarLayout(mobile) {
-  const bx = 2, bz = mobile ? 2 : 3, { rowL, pitch, perBlock, road } = SOLAR;
+// The authored row is 2.6 wide (two modules in portrait) and 32 long at a 6.5 pitch (ground coverage ratio 0.4), set at
+// 0.62 scale in four blocks of 8, separated by gravel access roads, with one inverter skid per block on the road north
+// of it (map north is -z). It was 60 rows at full scale, the largest and palest thing on the map from the opening view
+// (close-up review L0.12, 12/25/2026); now it covers less ground than the wind farm.
+const SK = 0.62;
+export const SOLAR = { scale: SK, rowW: 2.6 * SK, rowL: 32 * SK, pitch: 6.5 * SK, perBlock: 8, road: 5, skid: [5.2 * SK, 2.6 * SK] };
+export function solarLayout() {
+  const bx = 2, bz = 2, { rowL, pitch, perBlock, road } = SOLAR;
   const blockW = perBlock * pitch, W = bx * blockW + (bx - 1) * road, L = bz * rowL + (bz - 1) * road;
   const rows = [], skids = [], roads = [];
   for (let i = 0; i < bx; i++) for (let j = 0; j < bz; j++) {
@@ -80,14 +92,15 @@ export function footprintSamples(halfW, halfL, step = 6) {
 }
 
 // Set a plant down near (H + offset), turning the offset around the campus and trying nearer and farther spots,
-// until every sample point stands on land the map shades with a carbon figure, which reads as lit land (it may
-// straddle a line between two shaded states). An unshaded state fills nearly as dark as the sea, and a plant on it
-// looks offshore, so that is only the fallback: all on land inside one state. It also keeps clear of the campus and
-// of every circle in `taken`. Returns [x, z] or null.
-export function sitePlant({ H, offset, samples, radius, stateAt, shaded, taken = /** @type {number[][]} */ ([]), clearOfCampus = 60 }) {
+// until every sample point stands in one of the `shaded` states (it may straddle a line between two). The remote
+// campuses' plants keep to the states the map tints with a carbon figure, the home campus's to any land at all, since
+// the ground is drawn real everywhere (across.js). The fallback is all on land inside one state. It also keeps clear of the campus and
+// of every circle in `taken`, and, where it can, of every spot `open` turns down. Returns [x, z] or null.
+export function sitePlant({ H, offset, samples, radius, stateAt, shaded, taken = /** @type {number[][]} */ ([]), clearOfCampus = 60, open = null }) {
   const [dx, dz] = offset;
+  const whole = (x, z) => samples.every(([px, pz]) => shaded.has(stateAt(x + px, z + pz)));
   const tiers = [
-    (x, z) => samples.every(([px, pz]) => shaded.has(stateAt(x + px, z + pz))),
+    ...(open ? [(x, z) => open(x, z) && whole(x, z)] : []), whole,
     (x, z) => { const id = stateAt(x, z); return id !== null && samples.every(([px, pz]) => stateAt(x + px, z + pz) === id); },
   ];
   for (const ok of tiers) for (const s of [1, 0.85, 1.2, 0.7, 1.4, 0.55, 0.45, 0.35, 1.65]) for (let k = 0; k < 48; k++) {
@@ -104,8 +117,8 @@ export function sitePlant({ H, offset, samples, radius, stateAt, shaded, taken =
 // then the wide ones (those with a footprint) set down whole by sitePlant, clear of the rest. Keeps the order of
 // `around`, since the grid lines seed their routes by it. `avoid` lists [x, z, r] circles the wide plants keep out
 // of as well: city light pools and the other campuses, whose glow would otherwise spill over an array. `clear` is
-// the gap kept between a plant's footprint and H.
-export function placePlants({ H, around, footprints, stateAt, shaded, avoid = /** @type {number[][]} */ ([]), clear = 60 }) {
+// the gap kept between a plant's footprint and H. `open` names, by kind, a test of a spot the plant should pass if any does.
+export function placePlants({ H, around, footprints, stateAt, shaded, avoid = /** @type {number[][]} */ ([]), clear = 60, open = /** @type {Record<string, (x: number, z: number) => boolean>} */ ({}) }) {
   const turnToLand = ([dx, dz, kind]) => {
     for (let k = 0; k < 24; k++) {
       const a = k * Math.PI / 12, x = H[0] + dx * Math.cos(a) - dz * Math.sin(a), z = H[1] + dx * Math.sin(a) + dz * Math.cos(a);
@@ -118,7 +131,7 @@ export function placePlants({ H, around, footprints, stateAt, shaded, avoid = /*
   around.forEach(([dx, dz, kind], i) => {
     if (plants[i]) return;
     const samples = footprints[kind], radius = Math.max(...samples.map(([x, z]) => Math.hypot(x, z)));
-    const at = sitePlant({ H, offset: [dx, dz], samples, radius, stateAt, shaded, taken, clearOfCampus: clear });
+    const at = sitePlant({ H, offset: [dx, dz], samples, radius, stateAt, shaded, taken, clearOfCampus: clear, open: open[kind] });
     plants[i] = at ? [at[0], at[1], kind] : turnToLand([dx, dz, kind]);
     taken.push([plants[i][0], plants[i][1], radius]);
   });
@@ -133,6 +146,18 @@ export const windFootprint = pts => {
   return footprintSamples((x1 - x0) / 2, (z1 - z0) / 2).map(([x, z]) => [x + (x0 + x1) / 2, z + (z0 + z1) / 2]);
 };
 export const solarFootprint = a => footprintSamples(a.W / 2 + SHORE, a.L / 2 + SHORE);
+
+// ---- the plants round this campus ----
+// [dx, dz, kind] from the campus in map km (x east, z south). Their order is fixed: the lines' routes are seeded by it.
+// The wind farm stands toward Iowa and Illinois, the plains' wind country, and the solar array to the southeast (L0.12):
+// the farm was set north into Michigan and the array straight south.
+export function plantsAround(H, plains) {
+  const to = [plains[0] - H[0], plains[1] - H[1]], far = Math.hypot(...to) || 1, d = Math.max(400, Math.min(560, far)) / far;
+  return [[-420, -300, 'gas'], [-260, 330, 'nuclear'], [to[0] * d, to[1] * d, 'wind'], [380, 180, 'gas'], [290, 350, 'solar']];
+}
+export const PLAINS = [-90.34, 40.57];                                // lon, lat: open farmland in western Illinois, by the Iowa line: no turbine within 4 km of a lit town
+// each plant's graded yard, [x0, x1, z0, z1] in its own units (tools/blender/across_plants.py): no town's light shows under one
+export const YARDS = { GAS_PLANT: [-20.6, 19.2, -18.2, 13.8], COAL_PLANT: [-20.6, 19.2, -26.2, 13.4], NUCLEAR_PLANT: [-37, 59.4, -29, 25.4], GRID_SUBSTATION: [-11.6, 11.6, -9.2, 8.6], SOLAR_PAD: [-38.3, 38.3, -25.9, 25.9], WIND_PAD: [-3.4, 3.4, -3, 3.6] };
 
 // ---- where each remote campus draws its power ----
 // Every HV line on the map starts at a drawn source and ends at a campus. A remote campus's supply follows what its
