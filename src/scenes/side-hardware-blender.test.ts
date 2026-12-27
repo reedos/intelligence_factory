@@ -519,7 +519,14 @@ describe('photo-grounded copper inspection',()=>{
   }
   const materials=jacket.flatMap(m=>(Array.isArray(m.material)?m.material:[m.material]) as THREE.MeshStandardMaterial[]);
   b.update(1,1/60);
-  for(const m of materials){expect(m.transparent,m.name).toBe(true);expect(m.opacity,m.name).toBeLessThanOrEqual(.3);expect(m.depthWrite,m.name).toBe(false);}
+  // The jacket and the boot keep their own color over the light (review 12/26/2026: the pulses had turned all three cables green),
+  // so they are drawn after it; what lies under them stays clear.
+  const over=(m:THREE.Material)=>/cable jacket|strain boot/.test(m.name);
+  for(const m of materials){expect(m.transparent,m.name).toBe(true);expect(m.opacity,m.name).toBeLessThanOrEqual(over(m)?.92:.3);expect(m.depthWrite,m.name).toBe(/strain boot/.test(m.name));}
+  for(const m of jacket) if(over(m.material as THREE.Material)) for(const line of b.flowRibbons.batches.find((x:any)=>x.key==='dataFlows').group.children.slice(0,2)) expect(m.renderOrder,m.name).toBeGreaterThan(line.renderOrder);
+  // on the card every lane is at full strength; in the cable two each way go on, fainter
+  for(const f of b.dataFlows){expect(f.fade(new THREE.Vector3(0,1,0))).toBe(1);expect(f.fade(new THREE.Vector3(0,1,-14))).toBeLessThanOrEqual(.5);}
+  expect(b.dataFlows.filter((f:any)=>f.fade(new THREE.Vector3(0,1,-14))>0)).toHaveLength(12);
   opts.state.mode='power';b.update(2,1/60);
   for(const m of materials){expect(m.transparent,m.name).toBe(false);expect(m.opacity,m.name).toBe(1);expect(m.depthWrite,m.name).toBe(true);}
   expect(b.inspection.scope).toContain('upper halves of the housing are opened');

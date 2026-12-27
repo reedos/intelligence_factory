@@ -12,6 +12,11 @@ describe('pin labels respect visible UI reservations',()=>{
     expect(box).not.toBeNull();expect(overlapsRect(box!,hud,4)).toBe(false);
     expect(box!.bottom).toBeLessThan(750);expect(box!.left).toBeGreaterThanOrEqual(6);
   });
+  it('puts a label over its pin first when the part asks for it',()=>{
+    const box=pinLabelBox(300,300,90,800,600,[],false,true);
+    expect(box!.bottom).toBeLessThan(300);expect(box!.left).toBe(255);
+    expect(pinLabelBox(300,300,90,800,600,[])!.left).toBe(318);
+  });
   it('flips to the clear side instead of hiding a label whose marker remains clear',()=>{
     const right={left:230,right:390,top:10,bottom:100};
     const box=pinLabelBox(210,65,90,390,445,[right]);

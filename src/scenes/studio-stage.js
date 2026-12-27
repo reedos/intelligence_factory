@@ -28,7 +28,7 @@ export const STAGE = {
 };
 
 // one tile: an even face with a little mottling and a 3 mm matte joint round it (colour, and roughness in green)
-function tileMaps(faceRough, jointRough) {
+function tileMaps(faceRough, jointRough, joints = 1) {
   const N = 512, joint = 5;                       // 5 px each side of 512 on a 60 cm tile: a 12 mm joint, which still shows from across the stage
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const paint = (face, line, speck) => canvasTex(N, N, (g, w, h) => {
@@ -37,10 +37,10 @@ function tileMaps(faceRough, jointRough) {
     for (let i = 0; i < 260; i++) { g.fillStyle = speck(rnd()); const r = 6 + rnd() * 34; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, r, r * (0.4 + rnd() * 0.6), rnd() * 3.14, 0, 6.2832); g.fill(); }
     g.fillStyle = line; g.fillRect(0, 0, w, joint); g.fillRect(0, h - joint, w, joint); g.fillRect(0, 0, joint, h); g.fillRect(w - joint, 0, joint, h);
   }, { srgb: false });
-  const colour = paint('#ffffff', '#3d3d3d', k => `rgba(${k > 0.5 ? '255,255,255' : '0,0,0'},0.014)`);
+  const dark = Math.round(255 + (0x3d - 255) * joints), fr = Math.round(255 * faceRough / jointRough);
+  const colour = paint('#ffffff', `rgb(${dark},${dark},${dark})`, k => `rgba(${k > 0.5 ? '255,255,255' : '0,0,0'},${joints < 1 ? 0.005 : 0.014})`);
   colour.colorSpace = THREE.SRGBColorSpace;
-  const fr = Math.round(255 * faceRough / jointRough);
-  const rough = paint(`rgb(0,${fr},0)`, 'rgb(0,255,0)', k => `rgba(0,${k > 0.5 ? 255 : 0},0,0.05)`);
+  const rough = paint(`rgb(0,${fr},0)`, `rgb(0,${Math.round(fr + (255 - fr) * joints)},0)`, k => `rgba(0,${k > 0.5 ? 255 : 0},0,0.05)`);
   return { colour, rough };
 }
 
@@ -123,7 +123,10 @@ function poolLight(material, { centre, d, footprint, shadow }) {
 
 // Adds the stage to a built level. `unit` is the level's metres per scene unit; `camera` its overview camera.
 // A level's own floor gives the height and is hidden; otherwise the stage lies just under the lowest hardware.
-export function addStudioStage(scene, { unit, camera, rack = false }) {
+// `joints`: how strongly the joints between the tiles show, 1 to 0: a level whose hardware runs on past its tile (the copper cables) fades
+// them (and the tile's mottling, which reads as stains where one tile fills the picture). `gap`: how far under the lowest hardware the floor lies, in scene units, for a level that is looked at along the floor.
+/** @param {any} scene @param {{ unit: number, camera: any, rack?: boolean, joints?: number, gap?: number }} options */
+export function addStudioStage(scene, { unit, camera, rack = false, joints = 1, gap }) {
   const target = new THREE.Vector3(...camera.target), d = new THREE.Vector3(...camera.pos).distanceTo(target);
   // The level's own floor: the builder's (named 'Studio floor'), or on the rack the copy of it that arrives inside the
   // Blender model (one flat sheet at least 15 m square; only the rack is looked through this way, since the smaller
@@ -137,7 +140,7 @@ export function addStudioStage(scene, { unit, camera, rack = false }) {
     box.setFromObject(o);
     if (box.max.y - box.min.y < 0.01 && box.max.x - box.min.x >= 15 && box.max.z - box.min.z >= 15) own.push(o);
   });
-  const y = own.length ? Math.max(...own.map(o => box.setFromObject(o).max.y)) : hardwareFloor(scene, d) - 0.01 * d;
+  const y = own.length ? Math.max(...own.map(o => box.setFromObject(o).max.y)) : hardwareFloor(scene, d) - (gap ?? 0.01 * d);
   // The replaced floor is moved to a layer no camera draws, not hidden: the flow audit sizes its tolerances from the
   // extent of everything shown (tools/flow-audit.mjs), and with the rack's 20 m floor gone from that count it read the
   // first 8 mm of five routes, inside the part they start from, as passing through it.
@@ -146,7 +149,7 @@ export function addStudioStage(scene, { unit, camera, rack = false }) {
   const stage = new THREE.Group(); stage.name = 'Studio stage'; stage.userData.studioStage = true;
 
   const faceRough = rack ? STAGE.rough.rack : STAGE.rough.close, jointRough = rack ? STAGE.jointRough.rack : STAGE.jointRough.close;
-  const maps = tileMaps(faceRough, jointRough), repeat = 2 * R / tile, offset = 0.5 - ((repeat / 2) % 1);
+  const maps = tileMaps(faceRough, jointRough, joints), repeat = 2 * R / tile, offset = 0.5 - ((repeat / 2) % 1);
   for (const t of [maps.colour, maps.rough]) { t.repeat.set(repeat, repeat); t.offset.set(offset, offset); }
   const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 96), new THREE.MeshPhysicalMaterial({
     color: new THREE.Color().setRGB(...STAGE.floor).multiplyScalar(rack ? 1 : STAGE.closeGain), map: maps.colour, roughness: jointRough, roughnessMap: maps.rough, metalness: 0,

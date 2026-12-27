@@ -107,7 +107,9 @@ export function attachFlowRibbons(built, { width = 2.3, glow = 5.5, brightness =
         colors.push(c.r, c.g, c.b, c.r, c.g, c.b); lifts.push(flow.filmLift?.() ?? 0); skins.push(flow.ribbonSkin?.[n] ?? -1, (n === 0 ? 1 : 0) + (n === flow.path.curves.length - 1 ? 2 : 0));
         distances.push(distance / period, (distance + length) / period); distance += length;
       }
-      entries.push({ flow, start, end: positions.length / 6, period, matrix: null });
+      // a route with a `fade` (point => 0 to 1) is that much fainter there: each length keeps its own share of the route's alpha
+      const shares = flow.fade ? flow.path.curves.filter(c => c.getPoint(0).distanceTo(c.getPoint(1)) >= 1e-9).map(c => flow.fade(c.getPoint(.5))) : null;
+      entries.push({ flow, start, end: positions.length / 6, period, matrix: null, shares });
     }
     if (!positions.length) continue;
     const geometry = new LineSegmentsGeometry().setPositions(positions).setColors(colors);
@@ -171,7 +173,7 @@ export function attachFlowRibbons(built, { width = 2.3, glow = 5.5, brightness =
         const p = -((flow.acc * 1.6 / period + flow.phase) % 1);
         // every segment of a route shares one phase and one alpha; write them only when they changed
         if (p !== entry.p) { batch.phase.array.fill(p, start, end); entry.p = p; phaseChanged = true; }
-        if (value !== entry.value) { batch.alpha.array.fill(value, start, end); entry.value = value; alphaChanged = true; }
+        if (value !== entry.value) { if (entry.shares) entry.shares.forEach((k, i) => { batch.alpha.array[start + i] = value * k; }); else batch.alpha.array.fill(value, start, end); entry.value = value; alphaChanged = true; }
       }
       if (geometryChanged) { starts.needsUpdate = true; ends.needsUpdate = true; }
       batch.group.visible = any;

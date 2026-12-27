@@ -341,6 +341,7 @@ export class Flow {
     for (let i = 0; i < activeCount; i++) {
       const u = ((i / activeCount + step + this.phase) % 1 + 1) % 1;
       this.sampler.pointAt(u, this.v);
+      const keep = this.fade ? this.fade(this.v) : 1;           // a level may let a route grow faint along its way (flow-ribbons.js reads it too)
       if (this.warp) this.warp(this.v);
       const style = this.motionStyle, film = this.film;
       let radius = this.size * (style?.radius || 1) * (film?.radiusK ?? 1);
@@ -370,7 +371,8 @@ export class Flow {
         }
         _o.quaternion.setFromUnitVectors(this.pulseAxis, this.tangent);
       } else _o.rotation.set(0, 0, 0);
-      _o.scale.set(s, s, long); _o.updateMatrix();
+      if (keep < 1) _o.scale.set(s * keep, s * keep, long * keep); else _o.scale.set(s, s, long);
+      _o.updateMatrix();
       this.mesh.setMatrixAt(i, _o.matrix);
     }
     this.mesh.instanceMatrix.clearUpdateRanges();

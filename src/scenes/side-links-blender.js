@@ -6,6 +6,7 @@ import { directLink } from './link-art-direction.js';
 import { platedShell, rolledGlint, smoothCurves } from './link-shell.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
 import { filmFor } from '../flow-film.js';
+import { surfaceDetail } from '../kit.js';
 import { finishKit } from './kit-finish.js';
 import { paintBoards } from './board-atlas.js';
 import { wovenJackets } from './cable-jacket.js';
@@ -17,7 +18,7 @@ import { THREE } from './side-kit.js';
 import { printDecals, textTexture, surfaceHit, MONO } from './print-kit.js';
 import { COHERENT_LABEL, COPPER_LABELS } from './lid-labels.js';
 
-const cached = new Map(), TAG = { copper: 'cable1226' };   // a model file built again takes a tag of its own, so browsers fetch it
+const cached = new Map(), TAG = { copper: 'cable1226b' };   // a model file built again takes a tag of its own, so browsers fetch it
 let pending;
 export function preloadLinks() {
   if (cached.size === 2) return Promise.resolve();
@@ -96,6 +97,20 @@ function hudFadedLineMaterial({ color, opacity }) {
   return material;
 }
 
+// The copper cards' plating (review 12/26/2026). metal-library.js gives every copper and gold one mirror finish: in this level's dark
+// room the lanes came out as pink wire and the contacts as brass. Here the lanes are dull plate, a little uneven along
+// their run, and the contacts clean bright gold.
+function cardFinish(model) {
+  const seen = new Set();
+  model.traverse(o => { if (o.isMesh) seen.add(o.material); });
+  for (const m of seen) {
+    if (m.name === 'Card plated copper trace') { m.color.setRGB(.50, .335, .155); m.metalness = .7; m.roughness = .5; surfaceDetail(m, { pattern: 'grain', meters: .0045, amount: .22, roughness: .12 }); }
+    else if (m.name === 'Gold contact pads') { m.color.setRGB(1, .70, .24); m.metalness = .62; m.roughness = .3; }
+    else continue;
+    m.userData.ownFinish = true; m.needsUpdate = true;
+  }
+}
+
 function build(name, nativeBuilder, options) {
   const source = cached.get(name);
   if (!source) throw new Error(`Call preloadLinks() before building the Blender ${name} scene.`);
@@ -136,19 +151,29 @@ function build(name, nativeBuilder, options) {
     built.camera.portrait = { pos: [10.84, 14.79, 3.95], target: [0.95, 1.6, -1], fit: { aspect: 1, fov: 35, minScale: 1.2 } };
   }
   if (name === 'copper') {
-    // The plugs at true length (12/26/2026) are half as long again as the three are wide: seen from the host's left they run
-    // back across the frame, and the cables go on behind them, out of it. Tall screens look down them from the front.
-    built.camera.pos = [-13.6, 24, 15.6]; built.camera.target = [0, 1.3, -5.1];
-    built.camera.compact = { pos: [-11.6, 31, 15.6], target: [0, 1.3, -5.1] };
-    built.camera.portrait = { pos: [-1.8, 26.4, 15.5], target: [0, 1.3, -2.5], fit: { aspect: .92, fov: 35, minScale: 1 } };
+    // The plugs at true length (12/26/2026) are half as long again as the three are wide. Seen from the host's right they lie
+    // across the frame one behind the other, each with the empty floor off its nose for its name, and the cables sweep out of
+    // the right edge. Tall and narrow screens look down them from the front.
+    built.camera.pos = [22, 28.8, 9.2]; built.camera.target = [0, 1.3, -4.6];
+    built.camera.compact = { pos: [21.6, 34.5, 10.1], target: [0, 1.3, -4.6] };
+    built.camera.portrait = { pos: [1.2, 27.6, 15], target: [0, 1.3, -3.4], fit: { aspect: .92, fov: 35, minScale: 1 } };
+    if (options.quality.mobile) built.camera.compact = { ...built.camera.portrait, fit: undefined };
+    // The fit on the page: beside the title is empty floor here, so the plugs may stand up to the top; room is kept off their noses
+    // for the captions (on a phone in rows under them, above the legend), and the boots and cables may run on past the fit.
+    built.housingSafe = (width, height, safe) => width < 640
+      ? { x0: -.93, x1: .93, y0: Math.min(-.2, -1 + 2 * (height > 420 ? 162 : 126) / height), y1: Math.max(.25, 1 - 2 * (height > 420 ? 112 : 62) / height) }
+      : height < 320 ? { x0: -.35, x1: .6, y0: -.8, y1: .86 }
+      : { x0: Math.min(-.3, -1 + 580 / width), x1: Math.max(.3, 1 - 380 / width), y0: Math.max(-.8, safe.y0, -1 + 190 / height), y1: Math.max(safe.y1, 1 - 2 * (width < 1000 ? 104 : 74) / height) };
+    // the floor: no tile joints (the cables run on over several tiles, and two black joints crossed the picture), and right under the metal
+    built.stageOptions = { joints: 0, gap: .006 };
   }
   model.scale.setScalar(100); // GLB metres -> scene centimetres.
   model.name = `Blender ${name} complete hardware`;
   finishKit(model);
   // the module board and the paddle cards wear a painted board (board-atlas.js)
   // on their two faces; the cut edge is plain laminate, the strip along the coherent board's sides with it
-  paintBoards(model, name, name === 'coherent' ? n => n === 'Physical 6' : n => n === 'Physical 0.006', name === 'copper' ? { ownUv: true, version: 'cards1226' } : { edge: true });
-  if (name === 'copper') wovenJackets(model);
+  paintBoards(model, name, name === 'coherent' ? n => n === 'Physical 6' : n => n === 'Physical 0.006', name === 'copper' ? { ownUv: true, version: 'cards1226b' } : { edge: true });
+  if (name === 'copper') { wovenJackets(model); cardFinish(model); }
   if (name === 'coherent') model.traverse(o => { if (o.material?.name === 'Physical 10') { o.material.color.setRGB(.14, .135, .07); o.material.roughness = .82; o.material.metalness = 0; } });
   model.traverse(object => {
     if (!object.isMesh) return;
@@ -229,10 +254,10 @@ function build(name, nativeBuilder, options) {
   let coherentLabel = null;
   if (name === 'copper') {
     for (const [kind, x] of [['dac', -4.6], ['acc', 0], ['aec', 4.6]]) {
-      const hit = surfaceHit(model, [x, 12, -6.82], [0, -1, 0], o => /^Latch spring steel$/.test(o.material?.name || ''));   // the latch's flat back, over the body's end
+      const hit = surfaceHit(model, [x, 12, -6.88], [0, -1, 0], o => /^Latch spring steel$/.test(o.material?.name || ''));   // the latch's flat back, over the body's end
       if (!hit) continue;
-      const print = printDecals(built.scene, { texture: textTexture([{ text: COPPER_LABELS[kind], size: .78, weight: 600 }], { px: 128, aspect: 2.5, ink: '#1c2228', plate: '#e6e9ec', align: 'center' }),
-        size: [1.15, .46], placements: [{ p: hit.point.toArray(), face: 'top' }], lift: .004, name: `Copper ${kind.toUpperCase()} lid print`,
+      const print = printDecals(built.scene, { texture: textTexture([{ text: COPPER_LABELS[kind], size: .98, weight: 800 }], { px: 190, aspect: 2, ink: '#0f1318', plate: '#a9afb4', align: 'center', pad: .05 }),
+        size: [1.45, .58], placements: [{ p: hit.point.toArray(), face: 'top' }], lift: .004, name: `Copper ${kind.toUpperCase()} lid print`,
         material: { roughness: .6, opacity: 1 } });
       // it holds its place in depth: the half under it is drawn after it, and hazed the print open and hid it while closing
       if (print) { print.renderOrder = .5; print.material.depthWrite = true; print.material.alphaTest = .5; }
@@ -296,11 +321,15 @@ function build(name, nativeBuilder, options) {
   if (name === 'copper') {
     const bright = new Set();
     model.traverse(o => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (/^Plug (ground (bar|land)|twinax tape|cable (wrap|braid)|drain wire|crimp ferrule|solder)$/i.test(m.name)) bright.add(m); });
-    for (const m of bright) rolledGlint(m);
+    for (const m of bright) rolledGlint(m, /ferrule|braid|wrap/.test(m.name) ? { knee: .2, span: .3, reach: .8 } : {});   // the round collar faced the lamp behind the plugs and bloomed white
     // the black parts (housing, pull, boot, jackets) are matt: the lamp behind the plugs drew a pale blue sheet over each
     const matt = new Set();
     model.traverse(o => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (/^Molded black (backshell|pull tab)|^Plug (strain boot|cable jacket|gasket rubber)/.test(m.name)) matt.add(m); });
-    for (const m of matt) { m.envMapIntensity = .55; rolledGlint(m, { knee: .015, span: .05, reach: .25 }); }
+    for (const m of matt) {
+      // the housing and the boot a little lighter than the pull, with a soft light along their edges: at the pull's black they had no shape
+      const shape = /backshell|strain boot/.test(m.name);
+      m.envMapIntensity = shape ? .9 : .55; rolledGlint(m, shape ? { knee: .03, span: .09, reach: .3 } : { knee: .015, span: .05, reach: .25 });
+    }
   }
   built.look.shells = { materials: shells.map(s => s.material), env: 'plated', intensity: options.quality.mobile ? .75 : .9 };
   // Copper: the twinax shield, insulation and drain are solid in Power and Heat. In Data they take the same x-ray
@@ -309,10 +338,10 @@ function build(name, nativeBuilder, options) {
   const sheath = new Set();
   if (name === 'copper') model.traverse(o => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (/Twinax dielectric|Twinax foil shield|Tinned drain wire|Plug twinax (insulation|tape)|Plug drain wire|Plug cable (jacket|braid|wrap|filler)|Plug strain boot|Plug crimp ferrule/i.test(m.name)) sheath.add(m); });
   built.housingBounds = hardwareBounds(model);
-  if (name === 'copper') {                                         // the plugs to the end of their boots; the cables go on out of the picture
+  if (name === 'copper') {                                         // the bodies and their housings; pulls, boots and cables run on behind them (housingSafe above leaves them room)
     built.housingBounds.makeEmpty();
-    for (const o of model.children) if (o.isMesh && (!/_cable_/.test(o.name) || /strain-boot$/.test(o.name))) built.housingBounds.union(new THREE.Box3().setFromObject(o));
-    if (options.quality.mobile) built.housingBounds.expandByPoint(new THREE.Vector3(0, .4, 7));   // a phone's captions stand under the noses (side-copper.js)
+    for (const o of model.children) if (o.isMesh && /_(base|cover|card)_/.test(o.name)) built.housingBounds.union(new THREE.Box3().setFromObject(o));
+    for (const o of model.children) if (/_cable_plug-(cable-jacket.*|strain-boot)$/.test(o.name)) o.renderOrder = /boot$/.test(o.name) ? 3.5 : 3;   // over the light that runs inside them, so it glows through the jacket; the boot over the jacket it grips
   }
   Object.defineProperties(built.inspection, {
     covers: { value: true },
@@ -483,8 +512,8 @@ function build(name, nativeBuilder, options) {
     }
     const xray = options.state.mode === 'data';
     for (const material of sheath) {
-      const opacity = xray ? (/foil|tape|wrap|braid/i.test(material.name) ? .16 : .3) : 1;
-      if (material.opacity !== opacity) { material.transparent = xray; material.opacity = opacity; material.depthWrite = !xray; material.needsUpdate = true; moved = true; }
+      const opacity = xray ? (/foil|tape|wrap|braid/i.test(material.name) ? .16 : /cable jacket/i.test(material.name) ? .76 : /strain boot/i.test(material.name) ? .9 : .3) : 1;   // jacket and boot keep their own color, the light a soft glow in them
+      if (material.opacity !== opacity) { material.transparent = xray; material.opacity = opacity; material.depthWrite = !xray || /strain boot/i.test(material.name); material.needsUpdate = true; moved = true; }
     }
     // Fully closed, the housing is plain solid metal that hides what is inside it (the see-through pass then shows the
     // routes dimmed); open or moving, it is the x-ray sheet.
@@ -503,8 +532,21 @@ function build(name, nativeBuilder, options) {
     return moved || changed;
   };
   built.update(0, 0);
+  // a pulse on the supply trace is short enough to turn with it at the bends
+  if (name === 'copper') for (const f of built.flows) f.setFilm({ ...filmFor(9), stretch: 3 });
   attachFlowRibbons(built, { width: name === 'copper' ? 1.6 : 2.2, glow: name === 'copper' ? 3.5 : 5.0, brightness: 2.8, mobile: options.quality.mobile,
     film: filmFor(name === 'copper' ? 9 : 8) });
+  // the dim tube along each lane's route ends where the lane fades into its cable
+  if (name === 'copper') for (const f of built.dataFlows) if (f.trail?.geometry.index) {
+    const n = f.trail.geometry.index.count, ring = f.trail.geometry.parameters.radialSegments * 6, part = Math.ceil(n / ring * Math.min(1, f.onCard / f.len)) * ring, fromHost = f.path.getPoint(0).z > 0;
+    f.trail.geometry.setDrawRange(fromHost ? 0 : n - part, part);
+  }
+  if (name === 'copper') {
+    // each plug as a block, for its captions to keep off: as tall as it stands now
+    const top = () => THREE.MathUtils.lerp(1.3, 2.78, presentation.amount), block = [-1.15, 1.15].flatMap(x => [2.75, -12.9].flatMap(z => [0, 1].map(y => [x, y, z])));
+    const blocks = [['dac', -4.6], ['acc', 0], ['aec', 4.6]].map(([id, x]) => ({ id, points: block.map(([dx, , z]) => new THREE.Vector3(x + dx, 0, z)) }));
+    built.captionsKeepOff = () => { for (const b of blocks) b.points.forEach((p, i) => { p.y = block[i][1] * top(); }); return blocks; };
+  }
   if (presentation) {
     seeThrough = xrayFlows(built, { skip: ['flows'], order: name === 'copper' ? 6.5 : null, over: overHalf, layers: name === 'copper' ? { dataFlows: .7 } : {} }); seeThrough(1 - presentation.amount);
     // the power inside a shut housing: one line a run, in the supply's own color, held under white so that it reads as light on

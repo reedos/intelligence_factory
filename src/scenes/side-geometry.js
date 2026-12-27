@@ -677,11 +677,24 @@ export const copperLaneX = (hx, lane, jogged = false) => hx + lane.x + (jogged ?
 // Where the routing changes along the card (z, cm): pads end, the neck, the jog and via up before a chip, the via down
 // and jog back after it, the rear termination.
 export const COPPER_Z = { padRear: COPPER_CARD.front - PAD_SPAN.g[1], jog: [1.75, 1.66], viaUp: 1.55, viaDown: -1.0, jogBack: [-1.08, -1.17], term: COPPER_CARD.rear + 0.14 };
+// A route on a card with its corners turned on an arc of radius r, as wide traces are drawn, so that a light that runs along it
+// turns with it: at a sharp corner it shot straight on over the bare board.
+function rounded(points, r, steps = 5) {
+  const out = [points[0]];
+  for (let i = 1; i < points.length - 1; i++) {
+    const [p, q, s] = [points[i - 1], points[i], points[i + 1]], a = Math.hypot(p[0] - q[0], p[1] - q[1]), b = Math.hypot(s[0] - q[0], s[1] - q[1]);
+    const u = [(p[0] - q[0]) / a, (p[1] - q[1]) / a], v = [(s[0] - q[0]) / b, (s[1] - q[1]) / b], half = Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1]))) / 2;
+    const reach = Math.min(r / Math.tan(half), a * 0.49, b * 0.49), rad = reach * Math.tan(half), c = [q[0] + (u[0] + v[0]) / Math.hypot(u[0] + v[0], u[1] + v[1]) * rad / Math.sin(half), q[1] + (u[1] + v[1]) / Math.hypot(u[0] + v[0], u[1] + v[1]) * rad / Math.sin(half)];
+    const from = [q[0] + u[0] * reach - c[0], q[1] + u[1] * reach - c[1]], to = [q[0] + v[0] * reach - c[0], q[1] + v[1] * reach - c[1]], turn = Math.atan2(from[0] * to[1] - from[1] * to[0], from[0] * to[0] + from[1] * to[1]);
+    for (let k = 0; k <= steps; k++) { const t = turn * k / steps; out.push([c[0] + from[0] * Math.cos(t) - from[1] * Math.sin(t), c[1] + from[0] * Math.sin(t) + from[1] * Math.cos(t)]); }
+  }
+  return [...out, points[points.length - 1]];
+}
 // The supply trace of an active plug, [x, z] from the card's joined power pad down the centre channel: past the ID memory on
 // the transmit-free side, then to the redriver's edge, or to the first of the retimer's three inductors.
 export const COPPER_SUPPLY = {
-  acc: [[0, COPPER_Z.padRear + 0.02], [0, 2.06], [-0.1, 1.96], [-0.1, COPPER_CHIP_Z], [-0.2, COPPER_CHIP_Z]],
-  aec: [[0, COPPER_Z.padRear + 0.02], [0, 2.06], [-0.1, 1.96], [-0.1, 1.44], [0, 1.34], [0, 1.25]],
+  acc: rounded([[0, COPPER_Z.padRear + 0.02], [0, 2.09], [-0.1, 1.93], [-0.1, COPPER_CHIP_Z], [-0.2, COPPER_CHIP_Z]], 0.08),
+  aec: rounded([[0, COPPER_Z.padRear + 0.02], [0, 2.09], [-0.1, 1.93], [-0.1, 1.48], [0, 1.32], [0, 1.25]], 0.08),
 };
 // The few small parts on each card's top face (12/26/2026; representative): kind, x, z, and the size across and along the
 // card. All of them stand where no lane runs: the centre channel between the two halves, or the strip outside the lanes on
@@ -739,7 +752,7 @@ export function copperPackSlots(kind, cable) {
  * neighbour. */
 export const COPPER_RUN = { from: -6.25, lead: 2.2, bend: 15, turn: 0.95, run: 100, rise: 0.095, side: 1 };
 export function copperCableLine(kind, hx, { n = 64, y = COPPER_CARD.y + COPPER_RUN.rise } = {}) {
-  const R = COPPER_RUN, sag = COPPER_TWINAX[kind].jacket - 0.485 - 0.14, z1 = OSFP_HEAD.boot - R.lead, out = [];
+  const R = COPPER_RUN, sag = COPPER_TWINAX[kind].jacket - 0.485 - 0.165, z1 = OSFP_HEAD.boot - R.lead, out = [];
   const straight = R.from - z1, arc = R.bend * R.turn, tail = R.run - R.lead - arc, total = straight + arc + tail;
   const near = straight + arc + 5, far = 6;                    // the last straight needs few points
   for (let i = 0; i <= n; i++) {

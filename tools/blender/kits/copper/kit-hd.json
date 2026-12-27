@@ -8,7 +8,7 @@
    "layers": [
     "base"
    ],
-   "bytes": 551920,
+   "bytes": 551904,
    "triangles": 19872
   },
   {
@@ -18,8 +18,8 @@
     "acc_chip",
     "aec_chip"
    ],
-   "bytes": 11052200,
-   "triangles": 374232
+   "bytes": 11062680,
+   "triangles": 374512
   },
   {
    "file": "copper-cable-cable-hd.glb",
@@ -34,7 +34,7 @@
    "layers": [
     "cover"
    ],
-   "bytes": 582988,
+   "bytes": 582972,
    "triangles": 21552
   },
   {
@@ -46,7 +46,7 @@
    "triangles": 36804
   }
  ],
- "triangles": 594276,
+ "triangles": 594556,
  "close_m": {
   "cover": -0.014499999999999999,
   "board": -0.0051
@@ -66,7 +66,7 @@
    "meshes": {
     "Card laminate edge": 276,
     "Card mask underside": 30,
-    "Card plated copper trace": 3920,
+    "Card plated copper trace": 4200,
     "Chip resistor body": 360,
     "Gold contact pads": 32712,
     "Laser etched package mark": 108,
@@ -85,7 +85,7 @@
     "Recessed mechanical seams": 4992,
     "Tinned package leads": 4680
    },
-   "triangles": 356360
+   "triangles": 356640
   },
   "acc_chip": {
    "moves": "with the card",
@@ -204,12 +204,12 @@
   },
   "Molded black backshell": {
    "base_color_linear": [
-    0.0135,
-    0.013,
-    0.0125
+    0.03,
+    0.0292,
+    0.0282
    ],
    "metallic": 0.0,
-   "roughness": 0.52,
+   "roughness": 0.5,
    "finish": "Grain",
    "what": "the molded housing behind the body"
   },
@@ -259,36 +259,36 @@
   },
   "Card laminate edge": {
    "base_color_linear": [
-    0.14,
-    0.135,
-    0.07
+    0.03,
+    0.046,
+    0.026
    ],
    "metallic": 0.0,
-   "roughness": 0.82,
+   "roughness": 0.85,
    "finish": "none",
-   "what": "cut glass fibre"
+   "what": "cut glass fibre: dull dark green, as the drawings show the card edge"
   },
   "Card plated copper trace": {
    "base_color_linear": [
-    0.78,
-    0.47,
-    0.24
+    0.5,
+    0.335,
+    0.155
    ],
-   "metallic": 0.85,
-   "roughness": 0.36,
+   "metallic": 0.7,
+   "roughness": 0.5,
    "finish": "none",
-   "what": "plated traces, set in the mask"
+   "what": "plated traces, set in the mask: dull, less pink than bare copper"
   },
   "Gold contact pads": {
    "base_color_linear": [
     1.0,
-    0.72,
-    0.3
+    0.7,
+    0.24
    ],
-   "metallic": 0.72,
+   "metallic": 0.62,
    "roughness": 0.3,
    "finish": "none",
-   "what": "hard gold contacts"
+   "what": "hard gold contacts: bright and clean against the dark laminate"
   },
   "Plug ground land": {
    "base_color_linear": [
@@ -435,12 +435,12 @@
   },
   "Plug strain boot": {
    "base_color_linear": [
-    0.012,
-    0.0118,
-    0.0115
+    0.02,
+    0.0195,
+    0.019
    ],
    "metallic": 0.0,
-   "roughness": 0.6,
+   "roughness": 0.58,
    "finish": "Grain",
    "what": "molded strain relief boot"
   },
@@ -865,7 +865,7 @@
    "bounds_m": {
     "lo": [
      -0.050854,
-     0.003699,
+     0.003449,
      -0.761974
     ],
     "hi": [
@@ -909,12 +909,12 @@
    "bounds_m": {
     "lo": [
      0.693486,
-     0.00405,
+     0.0038,
      -0.761706
     ],
     "hi": [
      0.698998,
-     0.01305,
+     0.0128,
      -0.754188
     ]
    }
@@ -1087,7 +1087,7 @@
   {
    "name": "ACC traces",
    "layer": "card",
-   "triangles": 7844,
+   "triangles": 7964,
    "materials": [
     "Card plated copper trace",
     "Plug ground land",
@@ -1272,7 +1272,7 @@
    "bounds_m": {
     "lo": [
      -0.004854,
-     0.003699,
+     0.003449,
      -0.761974
     ],
     "hi": [
@@ -1316,12 +1316,12 @@
    "bounds_m": {
     "lo": [
      0.739486,
-     0.00405,
+     0.0038,
      -0.761706
     ],
     "hi": [
      0.744998,
-     0.01305,
+     0.0128,
      -0.754188
     ]
    }
@@ -1494,7 +1494,7 @@
   {
    "name": "AEC traces",
    "layer": "card",
-   "triangles": 15020,
+   "triangles": 15180,
    "materials": [
     "Card plated copper trace",
     "Plug ground land",
@@ -1726,7 +1726,7 @@
    "bounds_m": {
     "lo": [
      0.042596,
-     0.003698,
+     0.003448,
      -0.760794
     ],
     "hi": [
@@ -1770,12 +1770,12 @@
    "bounds_m": {
     "lo": [
      0.78633,
-     0.00405,
+     0.0038,
      -0.760527
     ],
     "hi": [
      0.790155,
-     0.01015,
+     0.0099,
      -0.755367
     ]
    }

@@ -44,9 +44,9 @@ def paint_card(i, h):
     keep = []                                                         # (x0, x1, z0, z1): no stitching via inside
     lanes = [r['points'] for q in h['lanes'] for r in q['runs'] if r['face'] == 'top']
     for pts in lanes:                                                 # the pour stands back from every trace; the mask is raised over its edge
-        line(D['gap'], pts, L['traceW'] + .058); line(D['edge'], pts, L['traceW'] + .012)
+        line(D['gap'], pts, L['traceW'] + .032); line(D['edge'], pts, L['traceW'] + .011)
     if h['supply']:
-        line(D['gap'], h['supply'], L['supplyW'] + .05); line(D['edge'], h['supply'], L['supplyW'] + .012)
+        line(D['gap'], h['supply'], L['supplyW'] + .034); line(D['edge'], h['supply'], L['supplyW'] + .011)
     vias = [v for q in h['lanes'] for v in q['vias']]
     for x, z in vias:
         dot(D['gap'], x, z, .021 + .022)
@@ -136,8 +136,8 @@ for i, h in enumerate(L['heads']):
     paint_card(i, own(h))
 A = lambda im: np.asarray(im, np.float32) / 255
 blur = lambda im, r: A(im.filter(ImageFilter.GaussianBlur(r * OVER)))
-poured = np.clip(blur(pour, .7) - blur(gap, .7), 0, 1); opened = blur(opening, .6); v, o = blur(via, .8), blur(hole, .6)
-line_ = blur(silk, .5); lip = np.clip(blur(edge, .6), 0, 1)
+poured = np.clip(blur(pour, 1.2) - blur(gap, 1.2), 0, 1); opened = blur(opening, .6); v, o = blur(via, .8), blur(hole, .6)
+line_ = blur(silk, .5); lip = np.clip(blur(edge, 1.1), 0, 1)
 # fine disorder: the glass weave under the mask and its slow change of thickness
 yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
 weave = (np.sin(xx * 2 * np.pi / (.05 * PX)) * np.sin(yy * 2 * np.pi / (.05 * PX)))
@@ -145,16 +145,16 @@ slow = np.asarray(Image.fromarray((rng.random((12, 12)) * 255).astype(np.uint8))
 grain = np.asarray(Image.fromarray((rng.random((N // 4, N // 4)) * 255).astype(np.uint8)).resize((N, N), 2), np.float32) / 255 - .5
 mix = lambda a, b, t: a + (b - a) * t[..., None]
 rgb = lambda *q: np.array(q, np.float32) / 255
-C = np.broadcast_to(rgb(10, 42, 33), (N, N, 3)).copy()                # mask over bare laminate
+C = np.broadcast_to(rgb(13, 55, 41), (N, N, 3)).copy()                # mask over bare laminate: a shade darker than over copper, not a trench
 C *= (1 + .05 * weave)[..., None]
 C = mix(C, np.broadcast_to(rgb(15, 66, 48), C.shape), poured)         # mask over copper
 C = mix(C, np.broadcast_to(rgb(22, 82, 58), C.shape), v * .75)        # vias under the mask: a raised ring and a dimple
 C = mix(C, np.broadcast_to(rgb(7, 34, 26), C.shape), o * .85)
-C = mix(C, np.broadcast_to(rgb(9, 36, 28), C.shape), lip * .6)        # the mask's edge along each trace
+C = mix(C, np.broadcast_to(rgb(40, 82, 50), C.shape), lip * .75)      # the mask runs up over each trace's edges and lets its copper show through
 C = mix(C, np.broadcast_to(rgb(178, 184, 180), C.shape), line_ * .8)
-C = mix(C, np.broadcast_to(rgb(74, 70, 44), C.shape) * (1 + .06 * weave)[..., None], opened)
+C = mix(C, np.broadcast_to(rgb(27, 40, 28), C.shape), opened)         # bare laminate between the contacts: dull dark green, so the gold stands out
 C *= (1 + .10 * slow + .05 * grain)[..., None]
-height = .42 + .20 * poured + .06 * v - .16 * o + .05 * line_ + .03 * lip; height = height * (1 - opened) + .30 * opened + .008 * grain + .006 * weave * opened
+height = .42 + .20 * poured + .06 * v - .16 * o + .05 * line_ + .03 * lip; height = height * (1 - opened) + .30 * opened + .008 * grain
 rough = .40 + .05 * (1 - poured) + .18 * line_; rough = rough * (1 - opened) + .72 * opened + .05 * slow + .06 * grain
 S = np.stack([height, rough, np.zeros_like(height)], -1)
 OUT.mkdir(parents=True, exist_ok=True)

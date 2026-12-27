@@ -11,7 +11,7 @@
 import { THREE, MAT, Builder, flow, setup, materials, trace, label, lidBox, FLOW, COL, note } from './side-kit.js';
 import {
   COPPER_HEADS, COPPER_HEAD_KIND, OSFP_HEAD, COPPER_CARD, COPPER_Z, COPPER_LANES, OSFP_PADS, PAD_SPAN, PAD_W, POWER_PAD_W, PAIR_HALF,
-  COPPER_CHIP_Z, COPPER_SUPPLY, copperChip, throughChip, copperLaneX, copperPairRoute, copperCableLine, COPPER_TWINAX,
+  COPPER_CHIP_Z, COPPER_SUPPLY, SUPPLY_W, copperChip, throughChip, copperLaneX, copperPairRoute, copperCableLine, COPPER_TWINAX,
 } from './side-geometry.js';
 import { componentView } from '../app/housing-frame.js';
 import { tagHeat, balanceHeat, heatWeight, PART_W } from '../heat.js';
@@ -45,6 +45,17 @@ function sweep(curve, u0, u1, { ox = 0, oy = 0, rx, ry = rx, seg = 8, steps = 16
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   return g;
+}
+// a flat strip `w` wide along points [x, y, z] that lie in one plane, at height y, mitred at its bends
+function strip(points, w, y) {
+  const P = points.filter((p, i) => !i || Math.hypot(p[0] - points[i - 1][0], p[2] - points[i - 1][2]) > 1e-6), pos = [], idx = [];
+  P.forEach(([x, , z], i) => {
+    const way = (a, b) => { const l = Math.hypot(b[0] - a[0], b[2] - a[2]); return [(b[0] - a[0]) / l, (b[2] - a[2]) / l]; };
+    const a = i ? way(P[i - 1], P[i]) : way(P[0], P[1]), b = i < P.length - 1 ? way(P[i], P[i + 1]) : a, nx = -(a[1] + b[1]), nz = a[0] + b[0], k = w / (nx * -a[1] + nz * a[0]);
+    pos.push(x + nx * k / 2, y, z + nz * k / 2, x - nx * k / 2, y, z - nz * k / 2);
+    if (i) idx.push(2 * i - 2, 2 * i, 2 * i - 1, 2 * i, 2 * i + 1, 2 * i - 1);
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
 }
 // a soft round falloff for glows that should read as light on the board, not as a disc
 let softDot;
@@ -186,13 +197,19 @@ export function build({ quality, state, authoredHardware = false }) {
         [xj, inChip, chipBack], [xj, yF, chipBack], [xj, yF, Z.viaDown], [xj, yB, Z.viaDown], [xj, yB, Z.jogBack[0]], [x, yB, Z.jogBack[1]]);
       // on through the cable to its far end, out of the picture (12/26/2026; the cables were cut 2 cm behind the plugs before)
       pts.push([x, yL, term], ...copperPairRoute(kind, hx, lane, { whole: true, n: 42 }));
-      dataFlows.push(flow(lane.rx ? pts.reverse() : pts, 'eth', { ...FLOW.elec, count: 32, size: .016, k: 3.6 }));
+      const route = flow(lane.rx ? pts.reverse() : pts, 'eth', { ...FLOW.elec, count: 32, size: .016, k: 3.6 });
+      // Full strength on the card. In the jacket the sixteen close up into one bright bundle that hid the cable and its color
+      // (review 12/26/2026): from the ferrule on, one lane each way a port goes on to show the direction, softly, and the others fade out.
+      const on = lane.lane === 2 || lane.lane === 6 ? .5 : 0;
+      route.fade = p => on + (1 - on) * THREE.MathUtils.smoothstep(p.z, -8.6, -6.2);
+      route.onCard = z0 + 1 + 8.6;                                  // cm of it before it has faded
+      dataFlows.push(route);
     }
     // Port power enters on the top face's joined power pad (pins 45-46) and runs down the centre channel to the chip.
     if (chip) {
       // The AEC's stops at the row of three inductors in front of the chip, which hands the power on: run through to the chip it
       // poked out of the first one's face and again behind the last. It follows its trace round the ID memory (12/26/2026).
-      const yS = cardTop + 0.02, laid = COPPER_SUPPLY[kind].map(([x, z]) => [hx + x, yS, z]);
+      const yS = cardTop + 0.008, laid = COPPER_SUPPLY[kind].map(([x, z]) => [hx + x, yS, z]);
       const supply = [[hx, yS, z0 + 0.8], ...laid];
       for (let i = 1; i < laid.length; i++) trace(N, [laid[i - 1][0], laid[i - 1][2]], [laid[i][0], laid[i][2]], cardTop + 0.002, 0.04);
       const f = flow(supply, 'v33', { ...FLOW.power, count: 8, size: 0.042 });
@@ -206,13 +223,9 @@ export function build({ quality, state, authoredHardware = false }) {
       const lit = f.base.color.clone(); lit.multiplyScalar(1.05 / Math.max(lit.r, lit.g, lit.b));
       const hot = new THREE.MeshBasicMaterial({ color: lit, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false });
       const line = new THREE.Group();
-      for (let k = 0; k < supply.length - 1; k++) {
-        const a = new THREE.Vector3(...supply[k]).setY(cardTop + 0.0055), b = new THREE.Vector3(...supply[k + 1]).setY(cardTop + 0.0055);
-        if (k === 0) a.z = Z.padRear + 0.02;
-        const len = a.distanceTo(b); if (len < 1e-4) continue;
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.002, len), hot);
-        bar.position.copy(a).add(b).multiplyScalar(0.5); bar.lookAt(b); line.add(bar);
-      }
+      // one strip, as wide as the trace and lying on it, through its bends (bars of their own width floated beside it)
+      hot.polygonOffset = true; hot.polygonOffsetFactor = -2; hot.polygonOffsetUnits = -4;
+      line.add(new THREE.Mesh(strip(laid, SUPPLY_W, cardTop + 0.0016), hot));
       const pad = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: softTex(), color: lit, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
       pad.rotation.x = -Math.PI / 2; pad.position.set(hx, cardTop + 0.006, C.front - 0.21);
       line.add(pad); line.userData.pad = pad; line.visible = false;
@@ -256,18 +269,23 @@ export function build({ quality, state, authoredHardware = false }) {
   balanceHeat(heatFlows);
   [flows, dataFlows, heatFlows].forEach(a => a.forEach(f => scene.add(f.group)));
 
-  // a phone has no room beside the plugs: there the captions stand in a stair under their noses, each from its own plug on
+  // The captions stand clear of every plug, each beside its own nose (scene-captions.js; captionsKeepOff in side-links-blender.js):
+  // to the left of it as the overview looks (LEFT is the picture's left on the card's plane), the notes together in the empty
+  // corner under the cables. A phone has no room beside the plugs: there they stand in a stair under the noses. Where room is
+  // short a plug's own caption goes first, then the heading, then the notes.
+  const put = (own, rank, ...args) => Object.assign(label(scene, ...args).userData.caption, { own: quality.mobile ? null : own, rank }), LEFT = [-0.53, 0.848];
+  const nose = hx => [hx + LEFT[0] * 4.1, 0.4, z0 + LEFT[1] * 4.1];
   const at = (wide, phone) => quality.mobile ? phone : wide;
-  label(scene, 'Copper cables · one end of each', at([7.6, 0.4, z0 + 4.4], [0, 0.4, z0 + 4.9]), '#e8ecf2', 0.34);
-  label(scene, 'OSFP shells to scale; cards representative', [7.6, 0.4, z0 + 5.7], note, 0.18);
+  put(null, 1, 'Copper cables · one end of each', at([10.1, 0.4, -6.6], [0, 0.4, z0 + 4.25]), '#e8ecf2', 0.34);
+  put(null, 2, 'OSFP shells to scale; cards representative', at([10.65, 0.4, -6.25], [0, 0.4, z0 + 7]), note, 0.18);
   // each head's caption carries its cable's wire gauge (COPPER_TWINAX): the AEC's thinner 32 AWG cable is its visible advantage
   const awg = kind => `${COPPER_TWINAX[kind].awg} AWG`;
-  label(scene, `DAC · passive · flat top · ${awg('dac')}`, at([-9.4, 0.4, -6.4], [-4.6, 0.4, z0 + 1.1]), '#e8ecf2', 0.2);
-  label(scene, `ACC · receive redriver · ${awg('acc')}`, at([1.9, 0.4, z0 + 1.7], [0, 0.4, z0 + 2.4]), '#e8ecf2', 0.2);
-  label(scene, `AEC · retimer, both ways · ${awg('aec')}`, at([4.6, 0.4, z0 + 0.6], [4.6, 0.4, z0 + 3.65]), '#e8ecf2', 0.2);
+  put('dac', 0, `DAC · passive · flat top · ${awg('dac')}`, at(nose(-4.6), [-4.6, 0.4, z0 + 0.95]), '#e8ecf2', 0.2);
+  put('acc', 0, `ACC · receive redriver · ${awg('acc')}`, at(nose(0), [0, 0.4, z0 + 2.05]), '#e8ecf2', 0.2);
+  put('aec', 0, `AEC · retimer, both ways · ${awg('aec')}`, at(nose(4.6), [4.6, 0.4, z0 + 3.15]), '#e8ecf2', 0.2);
   for (const hx of [-4.6, 0, 4.6]) { label(scene, 'RX', [hx - 0.5, 1.35, z0 + 0.35], COL.rx, 0.14); label(scene, 'TX', [hx + 0.5, 1.35, z0 + 0.35], COL.tx, 0.14); }
   label(scene, 'Electrical · traces, then twinax pairs', [0, 2.2, H.front - 1.1], COL.elec, 0.16);
-  label(scene, 'Pair shields opened for illustration', at([-9.6, 0.35, cardRear - 0.5], [0, 0.35, cardRear - 0.5]), note, 0.13);
+  put(null, 3, 'Pair shields opened for illustration', at([11.2, 0.4, -5.9], [0, 0.4, z0 + 8.3]), note, 0.13);
 
   const hs = {}, heatHotspots = {};
   for (const h of heads) {
@@ -277,6 +295,7 @@ export function build({ quality, state, authoredHardware = false }) {
     // baseline instead of into the AEC pin beside it. Views still frame the chip itself.
     hs[h.kind] = { pos: h.kind === 'acc' ? [focus[0], cardTop + 0.02, zc + h.chip.d / 2 + 0.75] : focus };
     hs[h.kind].view = componentView(focus, [1.3, 1.55, 3.0], h.kind === 'dac' ? [2.45, .45, 3.1] : h.kind === 'acc' ? [1.9, .45, 1.9] : [2.5, .5, 2.0]);
+    if (h.kind === 'dac') hs.dac.label = 'over';                    // to the right of its pin it ran on over the ACC
     if (h.chip) heatHotspots[h.kind] = hs[h.kind];
   }
   return {
