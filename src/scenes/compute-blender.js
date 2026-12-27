@@ -16,7 +16,8 @@ import { pierceSheets } from './pierced-sheet.js';
 import { finLines, layFinFaces, stackFaces, tendFinFaces } from './fin-faces.js';
 import { xrayFlows } from './closed-flows.js';
 import { GPU_PACKAGE } from './gpu-package.js';
-import { INTERPOSER_CLOSED, MOLD_CLOSED, SILICON_CLOSED, followView, mirrorSkin, mirrorState, polishPackages } from './package-closed.js';
+import { paintBoards } from './board-atlas.js';
+import { INTERPOSER_CLOSED, MOLD_CLOSED, SILICON_CLOSED, followView, markDies, mirrorSkin, mirrorState, polishPackages } from './package-closed.js';
 
 const cache = new Map(), pending = new Map();
 const physical = o => o.isMesh && !o.isReflector && !o.userData.computeDynamic && !o.userData.nativeOverlay && !o.userData.printed   // nativeOverlay: kept native, never baked (rack-mgmt.js)
@@ -24,7 +25,7 @@ const physical = o => o.isMesh && !o.isReflector && !o.userData.computeDynamic &
 const variant = (_kind, model) => model.accel.id;
 const assetKey = (kind, model) => `compute-${kind}-${variant(kind, model)}`;
 
-const VERSION = { 'compute-chip-gb200': 'd3', 'compute-chip-gb300': 'd3', 'compute-chip-rubin': 'd3', 'compute-chip-h100': 'd3', 'compute-tray-rubin': 'd2', 'compute-tray-gb200': 'd4', 'compute-tray-gb300': 'd4', 'compute-tray-h100': 'd5', 'compute-rack-h100': 'd5', 'compute-rack-rubin': 'd4', 'compute-rack-gb200': 'd4', 'compute-rack-gb300': 'd4' };   // a file that changed since the rest
+const VERSION = { 'compute-chip-gb200': 'd3', 'compute-chip-gb300': 'd3', 'compute-chip-rubin': 'd3', 'compute-chip-h100': 'd3', 'compute-tray-rubin': 'd2', 'compute-tray-gb200': 'e1', 'compute-tray-gb300': 'e1', 'compute-tray-h100': 'd5', 'compute-rack-h100': 'd5', 'compute-rack-rubin': 'e1', 'compute-rack-gb200': 'e1', 'compute-rack-gb300': 'e1' };   // a file that changed since the rest
 async function load(key) {
   if (cache.has(key)) return;
   if (!pending.has(key)) pending.set(key, gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${key}.glb?v=${VERSION[key] || 'cu1225'}`)
@@ -272,10 +273,12 @@ function build(kind, native, options) {
     seated.scale.setScalar(10); seated.position.set(0, 0, 0); seated.updateMatrixWorld(true);
     applyPcb(seated, accel, { lod: 'rack', named: PCB_MATERIAL });
     seated.scale.setScalar(1); seated.position.set(frame.x, frame.floor, frame.z);
+    // the opened switch tray's boards (GB200, GB300), painted round their own parts (tools/switch-board-art.py); Vera Rubin's has only two small cards
+    if (/^gb/.test(accel)) paintBoards(hardware, `switch-${accel}`, n => n === 'Tray board green', { ownUv: true, bump: .6, tone: .3 });
     hardware.add(seated);   // the rack hardware is at scale 1 (metres), the file's own unit
     built.dressReflections = envFor => beforeView(built.scene, polishPackages(seated, envFor('mirror'), { radius: .26 }));
     const tones = built.scene.userData.pulledTones, toned = new Set();   // Vera Rubin's white parts and side walls under the rack's lamps (rack.js)
-    if (tones) hardware.traverse(o => { const m = o.isMesh && !Array.isArray(o.material) && !toned.has(o.material) && tones[o.material.name] ? o.material : null; if (m) { toned.add(m); const { tone = 1, metal, rough } = tones[m.name]; m.color.multiplyScalar(tone); m.metalness = metal ?? m.metalness; m.roughness = rough ?? m.roughness; } });
+    if (tones) hardware.traverse(o => { const m = o.isMesh && !Array.isArray(o.material) && !toned.has(o.material) && !o.material.userData.boardAtlas && tones[o.material.name] ? o.material : null; if (m) { toned.add(m); const { tone = 1, metal, rough } = tones[m.name]; m.color.multiplyScalar(tone); m.metalness = metal ?? m.metalness; m.roughness = rough ?? m.roughness; } });
     const fins = built.scene.userData.pulledFins;   // the DGX H100's finned heat sinks, a hand's width of fins in a few pixels from out here: even faces laid over them (rack.js)
     if (fins) {
       const own = new Map(), at = new THREE.Group(); at.name = 'Pulled server: far view of the fins'; at.scale.setScalar(.1); at.position.copy(seated.position); built.scene.add(at);
@@ -400,7 +403,7 @@ function packageStack(built, hardware, covers, options) {
   };
   const meshes = [];
   hardware.traverse(o => { if (o.isMesh && o.geometry?.attributes.position) meshes.push(o); });
-  for (const o of meshes) for (const m of Array.isArray(o.material) ? o.material : [o.material]) { const look = MIRRORED.find(([name]) => name.test(m.name))?.[1]; if (look) mirrorSkin(m, mirror, look); }
+  for (const o of meshes) for (const m of Array.isArray(o.material) ? o.material : [o.material]) { const look = MIRRORED.find(([name]) => name.test(m.name))?.[1]; if (look) { mirrorSkin(m, mirror, look); if (look === SILICON_CLOSED) markDies(o); } }
   // the ground field: the rectangle round every die and stack
   const polished = new THREE.Box3(); for (const o of meshes) if (/^GPU die silicon backside|^HBM molded top/.test(o.material?.name || '')) polished.expandByObject(o);
   if (!polished.isEmpty()) mirror.field.value.set(polished.max.x + .02, polished.max.z + .02);

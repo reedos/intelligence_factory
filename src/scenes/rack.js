@@ -801,7 +801,7 @@ function buildNVL({ quality, model, state }) {
   // The bronze is a mirror of dark surroundings here: less metallic, it keeps the
   // color NVIDIA's rack figures give the whole front. Vera Rubin's champagne the same: its upright face stood near black under the handles.
   const steel = { tone: 0.62, metal: 0.5, rough: 0.6 }, bronze = { tone: 1.04, metal: 0.7, rough: 0.42 }, champagne = { tone: 0.98, metal: 0.6, rough: 0.44 };
-  scene.userData.pulledTones = { 'Tray frame white': { tone: 0.34 }, 'Tray spring white': { tone: 0.5 }, 'Tray wall steel': steel, 'Tray hose gray': { tone: 0.5 }, 'Tray connector white': { tone: 0.55 }, 'Tray board green': { tone: 0.42 },
+  scene.userData.pulledTones = { 'Tray frame white': { tone: 0.34 }, 'Tray spring white': { tone: 0.5 }, 'Tray wall steel': steel, 'Tray hose gray': { tone: 0.5 }, 'Tray flat cable gray': { tone: 0.5 }, 'Tray connector white': { tone: 0.55 }, 'Tray board green': { tone: 0.42 },
     'Tray bronze': bronze, 'Tray bronze carrier': bronze, 'Tray bronze shade': bronze, 'Tray champagne': champagne, 'Tray champagne door': champagne, 'Tray sheet steel': { tone: 0.72, metal: 0.6 }, 'Tray pan gray': { tone: 0.8, metal: 0.6 } };
   const pulled = new Builder();
   const TU = TRAY_UNIT;

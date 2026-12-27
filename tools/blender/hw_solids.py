@@ -386,7 +386,7 @@ def hole(x, y, z, r, mat=GASK, axis='y', h=.0015):
     plate(disc(*c, r, pick(8, 20)), [], *sorted((w - (.004 if h > 0 else -.004), w + h)), mat, axis, 0)
 
 
-def mesh(name, P, N, mat):
+def mesh(name, P, N, mat, picture=None):
     """triangle corners to a Blender mesh in metres, Z up, welded, with the normals worked out above"""
     P, N = P.reshape(-1, 3), N.reshape(-1, 3)
     B = np.c_[P[:, 0], -P[:, 2], P[:, 1]] * .1
@@ -399,7 +399,9 @@ def mesh(name, P, N, mat):
     me.loops.add(len(inv)); me.loops.foreach_set('vertex_index', inv.astype(np.int32))
     me.polygons.add(n); me.polygons.foreach_set('loop_start', np.arange(0, n * 3, 3, dtype=np.int32))
     me.polygons.foreach_set('use_smooth', np.ones(n, bool))
-    if CFG['hd']:                                                                                         # box-projected coordinates in decimetres, as the other kits carry
+    if picture is not None:                                                                               # its own, for a painted picture: (u, v) a corner
+        me.uv_layers.new(name='UVMap').data.foreach_set('uv', (picture * (1, -1) + (0, 1)).astype(np.float32).ravel())
+    elif CFG['hd']:                                                                                         # box-projected coordinates in decimetres, as the other kits carry
         a = np.abs(N).argmax(1)
         uv = np.where((a == 0)[:, None], P[:, [2, 1]], np.where((a == 1)[:, None], P[:, [0, 2]], P[:, [0, 1]]))
         me.uv_layers.new(name='UVMap').data.foreach_set('uv', uv.astype(np.float32).ravel())

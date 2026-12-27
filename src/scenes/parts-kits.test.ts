@@ -14,11 +14,11 @@ const nodesOf = (file: string): Node[] => {
 const kit = (nodes: Node[]) => nodes.filter(n => n.extras?.kit);
 
 describe('the trays carry the parts kit', () => {
-  for (const [accel, count] of [['gb200', 74], ['gb300', 75]] as const) {
+  for (const [accel, count] of [['gb200', 81], ['gb300', 82]] as const) {   // the cables, plugs and sleeves are kit too since 12/27/2026 (gb_tray_cables.py)
     it(`${accel}: ${count} kit meshes, named for their materials`, () => {
       const nodes = nodesOf(`compute-tray-${accel}`), parts = kit(nodes);
       expect(parts).toHaveLength(count);
-      for (const p of parts) expect(p.name).toMatch(/^Blender (hardware|cooling|front) kit Tray /);
+      for (const p of parts) expect(p.name).toMatch(/^Blender (hardware|cooling|front) kit (Tray |12 V |DensiLink |MCIO |Signal )/);
       // seated modules with their pull tabs on every tray
       expect(parts.some(p => p.name === 'Blender hardware kit Tray pull tab')).toBe(true);
     });

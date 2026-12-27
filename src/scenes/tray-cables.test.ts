@@ -188,3 +188,42 @@ describe('no cable runs through the tray\'s hardware or through another cable', 
     expect([...clash]).toEqual([]);
   }, 60000);
 });
+
+// 12/27/2026, second close-up review: cut cable ends, facets at bends, lines of light that left their cable
+describe('the cables as drawn: smooth, seated in their plugs, their lines down the middle', () => {
+  const off = (p: number[], P: number[][]) => Math.min(...P.slice(1).map((b, i) => {
+    const a = P[i], d = b.map((v, k) => v - a[k]), t = Math.max(0, Math.min(1, d.reduce((s, v, k) => s + v * (p[k] - a[k]), 0) / (d.reduce((s, v) => s + v * v, 0) || 1)));
+    return Math.hypot(...p.map((v, k) => v - a[k] - d[k] * t));
+  }));
+  for (const accel of ['gb200', 'gb300']) it(`${accel}`, async () => {
+    const { nvlCourses } = await import('./nvl-cable-courses.js' as string), W = nvlCourses(accel), F = L.NVL_FRONT[accel], C = F.cables;
+    expect([W.eth, W.trunk, W.leg, W.pcie, W.bus12, W.module12, W.management].map((q: any) => q.length)).toEqual([8, C.host.length, C.host.length * 4, 4, 4, 2, 2]);
+    for (const c of Object.values(W).flat() as any[]) for (let i = 1; i < c.pts.length - 1; i++) {
+      const [a, b] = [0, 1].map(k => c.pts[i + k].map((v: number, j: number) => v - c.pts[i + k - 1][j]));
+      const turn = Math.acos(Math.min(1, a.reduce((s: number, v: number, j: number) => s + v * b[j], 0) / Math.hypot(...a) / Math.hypot(...b)));
+      expect(turn * 180 / Math.PI, `${c.kind}: a corner at ${c.pts[i]}`).toBeLessThan(12);   // a bend of 5 mm radius, at points 1 mm apart
+    }
+    // each course stays with the cable the layout leads there: 6 mm at most, and that only where it is led into its plug
+    for (const c of W.eth) { const P = C.densilink.find((q: any) => q.nic === c.nic && q.k === c.k).poly; for (const p of c.pts.filter((p: number[]) => p[1] < 0.3 && p[2] < 3.2)) expect(off(p, P)).toBeLessThan(0.06); }
+    for (const [i, c] of W.pcie.entries()) for (const p of c.pts.slice(12, -40)) expect(off(p, C.drive[i].poly)).toBeLessThan(0.075);
+    // and none cuts the power board's black input cover (gb_tray_compute.py)
+    for (const c of W.pcie) for (const p of c.pts) expect(p[0] > -0.015 - c.r && p[0] < 0.355 + c.r && p[2] > 1.712 - c.r && p[2] < 2.02 + c.r && p[1] < 0.29 + c.r, `drive ${c.drive} at ${p}`).toBe(false);
+    // the drives' cables leave their plugs straight, at the plugs' own middle
+    for (const [i, c] of W.pcie.entries()) { expect(Math.abs(c.pts[0][0] - F.driveConn.x[i])).toBeLessThan(0.01); expect((c.pts[0][2] - c.pts[1][2]) / Math.hypot(...c.pts[0].map((v: number, k: number) => v - c.pts[1][k]))).toBeGreaterThan(0.98); }
+    // every line of the network and the drives runs down the middle of its cable, and is gone inside the plugs
+    const b = tray.build(opts(accel)), eth = b.dataFlows.filter((f: any) => f.cls === 'eth' && f.count === 10), drive = b.dataFlows.filter((f: any) => f.storageDrive !== undefined);
+    expect(eth).toHaveLength(4); expect(drive).toHaveLength(4);
+    for (const [fs, cs] of [[eth, W.eth], [drive, W.pcie]]) for (const f of fs as any[]) {
+      const on = (cs as any[]).find((c: any) => c.pts.every((p: number[]) => f.path.curves.some((q: any) => Math.hypot(...q.getPoint(0).toArray().map((v: number, k: number) => v - p[k])) < 1e-4)));
+      expect(on, 'a line on no cable').toBeTruthy();
+      expect(f.skin).toBeGreaterThan(on.r); expect(f.skin).toBeLessThan(3 * on.r);
+      const mid = on.pts[on.pts.length >> 1]; expect(f.fade({ x: mid[0], y: mid[1], z: mid[2] })).toBe(1);
+    }
+    for (const f of drive) expect(f.fade(f.path.getPoint(0))).toBe(0);
+  }, 30000);
+  it('a drive is marked with its kind only: no capacity on any tray', async () => {
+    // @ts-expect-error Vitest provides Node builtins.
+    const { readFileSync } = await import('node:fs');
+    for (const file of ['tray.js', 'tray-rubin.js', 'nvl-tray-layout.js']) for (const row of readFileSync(`src/scenes/${file}`, 'utf8').split('\n').filter((r: string) => r.includes('3.84'))) expect(row.trim(), file).toMatch(/^(\/\/|\*)/);
+  });
+});

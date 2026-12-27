@@ -19,6 +19,7 @@ LOOKS.update({
     'Tray sheet steel': ((.50, .505, .515), 1.0, .42, 'Brushed', 'covers, brackets and folded sheet, zinc-plated'),
     'Tray pan gray': ((.40, .405, .415), .85, .46, 'Blast', 'the switch trays\' large gray pans and manifold beds'),
     'Tray hose gray': ((.60, .605, .60), .0, .46, 'Grain', 'light gray coolant hoses'),
+    'Tray flat cable gray': ((.33, .345, .37), .0, .52, 'none', 'the flat cables of the switch trays: a shade under the hoses'),
     'Tray power orange': ((.86, .155, .060), .0, .44, 'Grain', 'the orange-red power cables'),
     'Tray cable black': ((.0115, .0117, .0122), .0, .50, 'Grain', 'black cable jackets'),
     'Tray collar yellow': ((.78, .70, .20), .0, .42, 'none', 'the yellow collars on the couplers'),
@@ -45,6 +46,7 @@ CHIP, IND, TAN, CU, SFING, POLY, WHT, LINK, AMBER, PALE = ('Tray chip black', 'T
                                                           'Tray connector white', 'Tray link light', 'Tray port light amber', 'Tray button pale')
 EMISSIVE = {LINK: ((.35, .9, .35), .3), AMBER: ((.9, .32, .24), .2)}
 MASK, CARD, TRACE, SILK = 'Tray solder mask', 'Tray card green', 'Tray card trace', 'Tray card print'
+FLAT = 'Tray flat cable gray'
 piece = {'name': ''}
 
 

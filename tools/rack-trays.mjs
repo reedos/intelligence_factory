@@ -74,7 +74,7 @@ const drawn = () => root.listNodes().reduce((n, node) => { const I = node.getExt
 // ---------- the old rack, one connected piece at a time ----------
 for (const n of root.listNodes()) {
   if (!n.getMesh() || n.getExtras().rubinFront) continue;
-  if (n.getExtras().rackTray) { n.dispose(); continue; }                                                   // the last run's
+  if (n.getExtras().rackTray) { const mesh = n.getMesh(); n.dispose(); mesh.listPrimitives().forEach(p => p.dispose()); mesh.dispose(); continue; }   // the last run's, with its geometry (or every run leaves its copy in the file)
   const m = n.getWorldMatrix(), inverse = invert(m);
   for (const p of n.getMesh().listPrimitives()) {
     const name = p.getMaterial()?.getName() || '', pos = p.getAttribute('POSITION'), index = p.getIndices().getArray();

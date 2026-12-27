@@ -8,20 +8,20 @@
     {
      "file": "gb-tray-gb200-base-hd.glb",
      "group": "base",
-     "bytes": 1348740,
-     "triangles": 44188
+     "bytes": 1393188,
+     "triangles": 46156
     },
     {
      "file": "gb-tray-gb200-cables-hd.glb",
      "group": "cables",
-     "bytes": 940672,
-     "triangles": 39676
+     "bytes": 1605628,
+     "triangles": 71540
     },
     {
      "file": "gb-tray-gb200-cold-hd.glb",
      "group": "cold",
-     "bytes": 2035660,
-     "triangles": 78056
+     "bytes": 2036892,
+     "triangles": 78112
     },
     {
      "file": "gb-tray-gb200-fans-hd.glb",
@@ -42,16 +42,22 @@
      "triangles": 48660
     },
     {
+     "file": "gb-tray-gb200-plugs-hd.glb",
+     "group": "plugs",
+     "bytes": 1119860,
+     "triangles": 47924
+    },
+    {
      "file": "gb-tray-gb200-power-hd.glb",
      "group": "power",
      "bytes": 216204,
      "triangles": 7560
     }
    ],
-   "triangles": 293304,
+   "triangles": 375116,
    "groups": {
     "base": {
-     "triangles": 44188,
+     "triangles": 46156,
      "meshes": {
       "Tray card green": 120,
       "Tray card print": 96,
@@ -64,7 +70,7 @@
       "Tray cover black deep": 12,
       "Tray frame white": 1452,
       "Tray gasket black": 1368,
-      "Tray hose gray": 9744,
+      "Tray hose gray": 11712,
       "Tray passive tan": 240,
       "Tray screw black": 1440,
       "Tray screw steel": 4584,
@@ -73,16 +79,16 @@
      }
     },
     "cables": {
-     "triangles": 39676,
+     "triangles": 71540,
      "meshes": {
-      "Tray cable black": 32248,
+      "Tray cable black": 63072,
       "Tray connector polymer": 3300,
-      "Tray fitting black": 528,
+      "Tray fitting black": 1568,
       "Tray power orange": 3600
      }
     },
     "cold": {
-     "triangles": 78056,
+     "triangles": 78112,
      "meshes": {
       "Tray busbar copper": 2496,
       "Tray connector polymer": 1776,
@@ -93,7 +99,7 @@
       "Tray frame white": 5064,
       "Tray gasket black": 968,
       "Tray hose black": 5440,
-      "Tray hose gray": 13384,
+      "Tray hose gray": 13440,
       "Tray plate black": 6080,
       "Tray screw black": 9080,
       "Tray screw steel": 1440,
@@ -152,6 +158,19 @@
       "Tray screw steel": 8976,
       "Tray sheet steel": 11356,
       "Tray solder mask": 1956
+     }
+    },
+    "plugs": {
+     "triangles": 47924,
+     "meshes": {
+      "12 V power cable": 14000,
+      "DensiLink cable heat-shrink boot": 12264,
+      "DensiLink cable plug housing": 480,
+      "DensiLink cable plug pull tab (polypropylene)": 9408,
+      "MCIO cable plug overmold": 4704,
+      "MCIO plug stainless latch": 720,
+      "Signal cable jacket": 5160,
+      "Tray connector polymer": 1188
      }
     },
     "power": {
@@ -355,7 +374,7 @@
      "bounds_m": {
       "lo": [
        -0.01313,
-       0.0126,
+       0.01245,
        -0.35
       ],
       "hi": [
@@ -531,7 +550,7 @@
       "lo": [
        -0.21378,
        0.0122,
-       -0.38503
+       -0.38504
       ],
       "hi": [
        -0.18993,
@@ -543,7 +562,7 @@
     {
      "name": "cross pipe warm",
      "group": "base",
-     "triangles": 2224,
+     "triangles": 3192,
      "materials": [
       "Tray coupler silver",
       "Tray hose gray"
@@ -555,7 +574,7 @@
        -0.05264
       ],
       "hi": [
-       0.11897,
+       0.11898,
        0.02007,
        -0.0224
       ]
@@ -594,13 +613,13 @@
      ],
      "bounds_m": {
       "lo": [
-       0.18923,
+       0.18924,
        0.0122,
        -0.38513
       ],
       "hi": [
        0.21598,
-       0.02856,
+       0.02857,
        -0.05429
       ]
      }
@@ -608,16 +627,16 @@
     {
      "name": "cross pipe cool",
      "group": "base",
-     "triangles": 2144,
+     "triangles": 3144,
      "materials": [
       "Tray coupler silver",
       "Tray hose gray"
      ],
      "bounds_m": {
       "lo": [
-       -0.11751,
-       0.00036,
-       -0.05332
+       -0.11753,
+       0.00034,
+       -0.05336
       ],
       "hi": [
        0.0401,
@@ -1058,41 +1077,126 @@
     {
      "name": "network cables",
      "group": "cables",
-     "triangles": 19720,
+     "triangles": 33152,
      "materials": [
       "Tray cable black"
      ],
      "bounds_m": {
       "lo": [
-       -0.20096,
-       0.00628,
-       -0.09194
+       -0.20094,
+       0.00629,
+       -0.09154
       ],
       "hi": [
-       0.16893,
-       0.04005,
-       0.32205
+       0.1689,
+       0.03913,
+       0.32504
+      ]
+     }
+    },
+    {
+     "name": "network cable plugs",
+     "group": "plugs",
+     "triangles": 22152,
+     "materials": [
+      "DensiLink cable heat-shrink boot",
+      "DensiLink cable plug housing",
+      "DensiLink cable plug pull tab (polypropylene)"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1987,
+       0.0073,
+       -0.09607
+      ],
+      "hi": [
+       0.1667,
+       0.04003,
+       0.32464
       ]
      }
     },
     {
      "name": "PCIe cables",
      "group": "cables",
-     "triangles": 9456,
+     "triangles": 27888,
      "materials": [
       "Tray cable black",
       "Tray fitting black"
      ],
      "bounds_m": {
       "lo": [
-       -0.1732,
-       0.01255,
-       -0.13937
+       -0.173,
+       0.01283,
+       -0.1398
       ],
       "hi": [
-       0.1732,
-       0.03997,
-       0.22843
+       0.173,
+       0.03983,
+       0.23042
+      ]
+     }
+    },
+    {
+     "name": "PCIe cable plugs",
+     "group": "plugs",
+     "triangles": 5424,
+     "materials": [
+      "MCIO cable plug overmold",
+      "MCIO plug stainless latch"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.18151,
+       0.01375,
+       -0.1409
+      ],
+      "hi": [
+       0.18151,
+       0.03045,
+       0.2128
+      ]
+     }
+    },
+    {
+     "name": "12 V cables",
+     "group": "plugs",
+     "triangles": 15152,
+     "materials": [
+      "12 V power cable",
+      "Tray connector polymer"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.11797,
+       0.0048,
+       -0.07492
+      ],
+      "hi": [
+       0.11797,
+       0.02912,
+       0.2208
+      ]
+     }
+    },
+    {
+     "name": "management cable",
+     "group": "plugs",
+     "triangles": 5196,
+     "materials": [
+      "Signal cable jacket",
+      "Tray connector polymer"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0637,
+       0.0058,
+       -0.07457
+      ],
+      "hi": [
+       0.0472,
+       0.04141,
+       0.0873
       ]
      }
     },
@@ -1246,21 +1350,21 @@
     {
      "name": "supply hose left",
      "group": "cold",
-     "triangles": 4860,
+     "triangles": 4916,
      "materials": [
       "Tray coupler silver",
       "Tray hose gray"
      ],
      "bounds_m": {
       "lo": [
-       -0.12202,
+       -0.12204,
        0.01075,
-       -0.25004
+       -0.25002
       ],
       "hi": [
-       -0.08191,
-       0.04968,
-       -0.01856
+       -0.08189,
+       0.04964,
+       -0.01858
       ]
      }
     },
@@ -1274,13 +1378,13 @@
      ],
      "bounds_m": {
       "lo": [
-       -0.09311,
+       -0.09312,
        0.00835,
-       -0.18422
+       -0.18423
       ],
       "hi": [
        -0.02725,
-       0.04734,
+       0.04735,
        -0.02275
       ]
      }
@@ -1448,8 +1552,8 @@
       ],
       "hi": [
        0.11011,
-       0.0475,
-       -0.03068
+       0.04751,
+       -0.03065
       ]
      }
     },
@@ -1463,14 +1567,14 @@
      ],
      "bounds_m": {
       "lo": [
-       0.08701,
+       0.087,
        0.01075,
        -0.18459
       ],
       "hi": [
-       0.13579,
-       0.04821,
-       -0.01856
+       0.1358,
+       0.04822,
+       -0.01853
       ]
      }
     },
@@ -1795,20 +1899,20 @@
     {
      "file": "gb-tray-gb300-base-hd.glb",
      "group": "base",
-     "bytes": 1348740,
-     "triangles": 44188
+     "bytes": 1393188,
+     "triangles": 46156
     },
     {
      "file": "gb-tray-gb300-cables-hd.glb",
      "group": "cables",
-     "bytes": 943468,
-     "triangles": 40308
+     "bytes": 1667452,
+     "triangles": 74452
     },
     {
      "file": "gb-tray-gb300-cold-hd.glb",
      "group": "cold",
-     "bytes": 2035660,
-     "triangles": 78056
+     "bytes": 2036892,
+     "triangles": 78112
     },
     {
      "file": "gb-tray-gb300-fans-hd.glb",
@@ -1829,16 +1933,22 @@
      "triangles": 33364
     },
     {
+     "file": "gb-tray-gb300-plugs-hd.glb",
+     "group": "plugs",
+     "bytes": 1064496,
+     "triangles": 46036
+    },
+    {
      "file": "gb-tray-gb300-power-hd.glb",
      "group": "power",
      "bytes": 216204,
      "triangles": 7560
     }
    ],
-   "triangles": 287532,
+   "triangles": 369736,
    "groups": {
     "base": {
-     "triangles": 44188,
+     "triangles": 46156,
      "meshes": {
       "Tray card green": 120,
       "Tray card print": 96,
@@ -1851,7 +1961,7 @@
       "Tray cover black deep": 12,
       "Tray frame white": 1452,
       "Tray gasket black": 1368,
-      "Tray hose gray": 9744,
+      "Tray hose gray": 11712,
       "Tray passive tan": 240,
       "Tray screw black": 1440,
       "Tray screw steel": 4584,
@@ -1860,16 +1970,16 @@
      }
     },
     "cables": {
-     "triangles": 40308,
+     "triangles": 74452,
      "meshes": {
-      "Tray cable black": 33144,
+      "Tray cable black": 66768,
       "Tray connector polymer": 3300,
-      "Tray fitting black": 264,
+      "Tray fitting black": 784,
       "Tray power orange": 3600
      }
     },
     "cold": {
-     "triangles": 78056,
+     "triangles": 78112,
      "meshes": {
       "Tray busbar copper": 2496,
       "Tray connector polymer": 1776,
@@ -1880,7 +1990,7 @@
       "Tray frame white": 5064,
       "Tray gasket black": 968,
       "Tray hose black": 5440,
-      "Tray hose gray": 13384,
+      "Tray hose gray": 13440,
       "Tray plate black": 6080,
       "Tray screw black": 9080,
       "Tray screw steel": 1440,
@@ -1939,6 +2049,19 @@
       "Tray screw steel": 5556,
       "Tray sheet steel": 11176,
       "Tray solder mask": 624
+     }
+    },
+    "plugs": {
+     "triangles": 46036,
+     "meshes": {
+      "12 V power cable": 14000,
+      "DensiLink cable heat-shrink boot": 12264,
+      "DensiLink cable plug housing": 480,
+      "DensiLink cable plug pull tab (polypropylene)": 9408,
+      "MCIO cable plug overmold": 3056,
+      "MCIO plug stainless latch": 480,
+      "Signal cable jacket": 5160,
+      "Tray connector polymer": 1188
      }
     },
     "power": {
@@ -2142,7 +2265,7 @@
      "bounds_m": {
       "lo": [
        -0.01313,
-       0.0126,
+       0.01245,
        -0.35
       ],
       "hi": [
@@ -2318,7 +2441,7 @@
       "lo": [
        -0.21378,
        0.0122,
-       -0.38503
+       -0.38504
       ],
       "hi": [
        -0.18993,
@@ -2330,7 +2453,7 @@
     {
      "name": "cross pipe warm",
      "group": "base",
-     "triangles": 2224,
+     "triangles": 3192,
      "materials": [
       "Tray coupler silver",
       "Tray hose gray"
@@ -2342,7 +2465,7 @@
        -0.05264
       ],
       "hi": [
-       0.11897,
+       0.11898,
        0.02007,
        -0.0224
       ]
@@ -2381,13 +2504,13 @@
      ],
      "bounds_m": {
       "lo": [
-       0.18923,
+       0.18924,
        0.0122,
        -0.38513
       ],
       "hi": [
        0.21598,
-       0.02856,
+       0.02857,
        -0.05429
       ]
      }
@@ -2395,16 +2518,16 @@
     {
      "name": "cross pipe cool",
      "group": "base",
-     "triangles": 2144,
+     "triangles": 3144,
      "materials": [
       "Tray coupler silver",
       "Tray hose gray"
      ],
      "bounds_m": {
       "lo": [
-       -0.11751,
-       0.00036,
-       -0.05332
+       -0.11753,
+       0.00034,
+       -0.05336
       ],
       "hi": [
        0.0401,
@@ -2761,41 +2884,126 @@
     {
      "name": "network cables",
      "group": "cables",
-     "triangles": 19720,
+     "triangles": 33152,
      "materials": [
       "Tray cable black"
      ],
      "bounds_m": {
       "lo": [
-       -0.20096,
-       0.00628,
-       -0.09194
+       -0.20094,
+       0.00629,
+       -0.09154
       ],
       "hi": [
-       0.16893,
-       0.04005,
-       0.32205
+       0.1689,
+       0.03913,
+       0.32504
+      ]
+     }
+    },
+    {
+     "name": "network cable plugs",
+     "group": "plugs",
+     "triangles": 22152,
+     "materials": [
+      "DensiLink cable heat-shrink boot",
+      "DensiLink cable plug housing",
+      "DensiLink cable plug pull tab (polypropylene)"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.1987,
+       0.0073,
+       -0.09607
+      ],
+      "hi": [
+       0.1667,
+       0.04003,
+       0.32464
       ]
      }
     },
     {
      "name": "PCIe cables",
      "group": "cables",
-     "triangles": 10088,
+     "triangles": 30800,
      "materials": [
       "Tray cable black",
       "Tray fitting black"
      ],
      "bounds_m": {
       "lo": [
-       -0.12607,
-       0.01252,
-       -0.13937
+       -0.12644,
+       0.01282,
+       -0.1398
       ],
       "hi": [
-       0.1732,
-       0.04288,
-       0.22853
+       0.173,
+       0.04277,
+       0.23027
+      ]
+     }
+    },
+    {
+     "name": "PCIe cable plugs",
+     "group": "plugs",
+     "triangles": 3536,
+     "materials": [
+      "MCIO cable plug overmold",
+      "MCIO plug stainless latch"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.12693,
+       0.01375,
+       -0.1409
+      ],
+      "hi": [
+       0.18151,
+       0.03215,
+       0.2128
+      ]
+     }
+    },
+    {
+     "name": "12 V cables",
+     "group": "plugs",
+     "triangles": 15152,
+     "materials": [
+      "12 V power cable",
+      "Tray connector polymer"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.11797,
+       0.0048,
+       -0.07492
+      ],
+      "hi": [
+       0.11797,
+       0.02912,
+       0.2208
+      ]
+     }
+    },
+    {
+     "name": "management cable",
+     "group": "plugs",
+     "triangles": 5196,
+     "materials": [
+      "Signal cable jacket",
+      "Tray connector polymer"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.0637,
+       0.0058,
+       -0.07457
+      ],
+      "hi": [
+       0.0472,
+       0.04141,
+       0.0873
       ]
      }
     },
@@ -2949,21 +3157,21 @@
     {
      "name": "supply hose left",
      "group": "cold",
-     "triangles": 4860,
+     "triangles": 4916,
      "materials": [
       "Tray coupler silver",
       "Tray hose gray"
      ],
      "bounds_m": {
       "lo": [
-       -0.12202,
+       -0.12204,
        0.01075,
-       -0.25004
+       -0.25002
       ],
       "hi": [
-       -0.08191,
-       0.04968,
-       -0.01856
+       -0.08189,
+       0.04964,
+       -0.01858
       ]
      }
     },
@@ -2977,13 +3185,13 @@
      ],
      "bounds_m": {
       "lo": [
-       -0.09311,
+       -0.09312,
        0.00835,
-       -0.18422
+       -0.18423
       ],
       "hi": [
        -0.02725,
-       0.04734,
+       0.04735,
        -0.02275
       ]
      }
@@ -3151,8 +3359,8 @@
       ],
       "hi": [
        0.11011,
-       0.0475,
-       -0.03068
+       0.04751,
+       -0.03065
       ]
      }
     },
@@ -3166,14 +3374,14 @@
      ],
      "bounds_m": {
       "lo": [
-       0.08701,
+       0.087,
        0.01075,
        -0.18459
       ],
       "hi": [
-       0.13579,
-       0.04821,
-       -0.01856
+       0.1358,
+       0.04822,
+       -0.01853
       ]
      }
     },
@@ -3498,7 +3706,7 @@
     {
      "file": "gb-tray-switch-gb200-base-hd.glb",
      "group": "base",
-     "bytes": 3760480,
+     "bytes": 3761568,
      "triangles": 133704
     },
     {
@@ -3524,11 +3732,12 @@
       "Tray coupler silver": 3920,
       "Tray cover black": 4836,
       "Tray fitting black": 3552,
+      "Tray flat cable gray": 3888,
       "Tray frame white": 6056,
       "Tray gasket black": 3996,
       "Tray gasket cream": 888,
       "Tray hose black": 5044,
-      "Tray hose gray": 21148,
+      "Tray hose gray": 17260,
       "Tray pan gray": 2208,
       "Tray passive tan": 1224,
       "Tray power orange": 1440,
@@ -4086,7 +4295,7 @@
       "Tray connector polymer",
       "Tray connector white",
       "Tray contact gold",
-      "Tray hose gray"
+      "Tray flat cable gray"
      ],
      "bounds_m": {
       "lo": [
@@ -4334,7 +4543,7 @@
     {
      "file": "gb-tray-switch-gb300-base-hd.glb",
      "group": "base",
-     "bytes": 3887004,
+     "bytes": 3888092,
      "triangles": 130672
     },
     {
@@ -4364,10 +4573,11 @@
       "Tray cover black": 4440,
       "Tray cover black deep": 60,
       "Tray fitting black": 3552,
+      "Tray flat cable gray": 1788,
       "Tray frame white": 6440,
       "Tray gasket black": 6268,
       "Tray hose black": 2160,
-      "Tray hose gray": 10280,
+      "Tray hose gray": 8492,
       "Tray pan gray": 1164,
       "Tray passive tan": 732,
       "Tray screw black": 24,
@@ -4852,7 +5062,7 @@
      "triangles": 2676,
      "materials": [
       "Tray connector polymer",
-      "Tray hose gray"
+      "Tray flat cable gray"
      ],
      "bounds_m": {
       "lo": [
@@ -5971,19 +6181,19 @@
     {
      "file": "gb-tray-side-gb-base-hd.glb",
      "group": "base",
-     "bytes": 30608,
-     "triangles": 528
+     "bytes": 29636,
+     "triangles": 516
     }
    ],
-   "triangles": 528,
+   "triangles": 516,
    "groups": {
     "base": {
-     "triangles": 528,
+     "triangles": 516,
      "meshes": {
       "Tray gasket black": 12,
       "Tray rail steel": 12,
       "Tray screw steel": 432,
-      "Tray side steel": 72
+      "Tray side steel": 60
      }
     }
    },
@@ -5991,7 +6201,7 @@
     {
      "name": "folded wall",
      "group": "base",
-     "triangles": 36,
+     "triangles": 24,
      "materials": [
       "Tray side steel"
      ],
@@ -6002,7 +6212,7 @@
        -0.38
       ],
       "hi": [
-       0.2214,
+       0.2206,
        0.0432,
        0.372
       ]
@@ -6059,19 +6269,19 @@
     {
      "file": "gb-tray-side-rubin-base-hd.glb",
      "group": "base",
-     "bytes": 30612,
-     "triangles": 528
+     "bytes": 29640,
+     "triangles": 516
     }
    ],
-   "triangles": 528,
+   "triangles": 516,
    "groups": {
     "base": {
-     "triangles": 528,
+     "triangles": 516,
      "meshes": {
       "Tray gasket black": 12,
       "Tray rail steel": 12,
       "Tray screw steel": 432,
-      "Tray side steel": 72
+      "Tray side steel": 60
      }
     }
    },
@@ -6079,7 +6289,7 @@
     {
      "name": "folded wall",
      "group": "base",
-     "triangles": 36,
+     "triangles": 24,
      "materials": [
       "Tray side steel"
      ],
@@ -6090,7 +6300,7 @@
        -0.43
       ],
       "hi": [
-       0.2214,
+       0.2206,
        0.0432,
        0.43
       ]
@@ -6147,19 +6357,19 @@
     {
      "file": "gb-tray-side-switch-rubin-base-hd.glb",
      "group": "base",
-     "bytes": 30608,
-     "triangles": 528
+     "bytes": 29640,
+     "triangles": 516
     }
    ],
-   "triangles": 528,
+   "triangles": 516,
    "groups": {
     "base": {
-     "triangles": 528,
+     "triangles": 516,
      "meshes": {
       "Tray gasket black": 12,
       "Tray rail steel": 12,
       "Tray screw steel": 432,
-      "Tray side steel": 72
+      "Tray side steel": 60
      }
     }
    },
@@ -6167,7 +6377,7 @@
     {
      "name": "folded wall",
      "group": "base",
-     "triangles": 36,
+     "triangles": 24,
      "materials": [
       "Tray side steel"
      ],
@@ -6178,7 +6388,7 @@
        -0.37
       ],
       "hi": [
-       0.2214,
+       0.2206,
        0.0432,
        0.426
       ]
@@ -6235,16 +6445,16 @@
     {
      "file": "gb-tray-side-shelf-base-hd.glb",
      "group": "base",
-     "bytes": 25596,
-     "triangles": 420
+     "bytes": 24628,
+     "triangles": 408
     }
    ],
-   "triangles": 420,
+   "triangles": 408,
    "groups": {
     "base": {
-     "triangles": 420,
+     "triangles": 408,
      "meshes": {
-      "Tray cover black": 36,
+      "Tray cover black": 24,
       "Tray gasket black": 96,
       "Tray screw steel": 288
      }
@@ -6254,7 +6464,7 @@
     {
      "name": "folded wall",
      "group": "base",
-     "triangles": 36,
+     "triangles": 24,
      "materials": [
       "Tray cover black"
      ],
@@ -6265,7 +6475,7 @@
        -0.355
       ],
       "hi": [
-       0.2214,
+       0.2206,
        0.0432,
        0.37
       ]
@@ -6299,16 +6509,16 @@
     {
      "file": "gb-tray-side-shelf-rubin-base-hd.glb",
      "group": "base",
-     "bytes": 25596,
-     "triangles": 420
+     "bytes": 24624,
+     "triangles": 408
     }
    ],
-   "triangles": 420,
+   "triangles": 408,
    "groups": {
     "base": {
-     "triangles": 420,
+     "triangles": 408,
      "meshes": {
-      "Tray cover black": 36,
+      "Tray cover black": 24,
       "Tray gasket black": 96,
       "Tray screw steel": 288
      }
@@ -6318,7 +6528,7 @@
     {
      "name": "folded wall",
      "group": "base",
-     "triangles": 36,
+     "triangles": 24,
      "materials": [
       "Tray cover black"
      ],
@@ -6329,7 +6539,7 @@
        -0.525
       ],
       "hi": [
-       0.2214,
+       0.2206,
        0.1314,
        0.37
       ]
@@ -6363,16 +6573,16 @@
     {
      "file": "gb-tray-side-mgmt-base-hd.glb",
      "group": "base",
-     "bytes": 17828,
-     "triangles": 324
+     "bytes": 16860,
+     "triangles": 312
     }
    ],
-   "triangles": 324,
+   "triangles": 312,
    "groups": {
     "base": {
-     "triangles": 324,
+     "triangles": 312,
      "meshes": {
-      "Tray pan gray": 36,
+      "Tray pan gray": 24,
       "Tray screw steel": 288
      }
     }
@@ -6381,7 +6591,7 @@
     {
      "name": "folded wall",
      "group": "base",
-     "triangles": 36,
+     "triangles": 24,
      "materials": [
       "Tray pan gray"
      ],
@@ -6392,7 +6602,7 @@
        -0.12
       ],
       "hi": [
-       0.2214,
+       0.2206,
        0.0432,
        0.37
       ]
@@ -6882,6 +7092,17 @@
    "finish": "Grain",
    "what": "light gray coolant hoses"
   },
+  "Tray flat cable gray": {
+   "base_color_linear": [
+    0.33,
+    0.345,
+    0.37
+   ],
+   "metallic": 0.0,
+   "roughness": 0.52,
+   "finish": "none",
+   "what": "the flat cables of the switch trays: a shade under the hoses"
+  },
   "Tray power orange": {
    "base_color_linear": [
     0.86,
@@ -7057,6 +7278,83 @@
    "roughness": 0.62,
    "finish": "none",
    "what": "the foam strips along the GB200 switch tray's front board"
+  },
+  "DensiLink cable heat-shrink boot": {
+   "base_color_linear": [
+    0.0037,
+    0.004,
+    0.0048
+   ],
+   "metallic": 0.02,
+   "roughness": 0.78,
+   "finish": "none",
+   "what": "heat-shrink sleeves on the network cables"
+  },
+  "DensiLink cable plug housing": {
+   "base_color_linear": [
+    0.0091,
+    0.0097,
+    0.0116
+   ],
+   "metallic": 0.03,
+   "roughness": 0.56,
+   "finish": "none",
+   "what": "network cable plugs"
+  },
+  "DensiLink cable plug pull tab (polypropylene)": {
+   "base_color_linear": [
+    0.6867,
+    0.6584,
+    0.5647
+   ],
+   "metallic": 0.0,
+   "roughness": 0.62,
+   "finish": "none",
+   "what": "pull tabs on the network cable plugs"
+  },
+  "MCIO cable plug overmold": {
+   "base_color_linear": [
+    0.0103,
+    0.011,
+    0.013
+   ],
+   "metallic": 0.04,
+   "roughness": 0.5,
+   "finish": "none",
+   "what": "PCIe cable plugs"
+  },
+  "MCIO plug stainless latch": {
+   "base_color_linear": [
+    0.4508,
+    0.4851,
+    0.521
+   ],
+   "metallic": 0.92,
+   "roughness": 0.62,
+   "finish": "Brushed",
+   "what": "the latches of the PCIe plugs"
+  },
+  "12 V power cable": {
+   "base_color_linear": [
+    0.0116,
+    0.0123,
+    0.0144
+   ],
+   "metallic": 0.05,
+   "roughness": 0.55,
+   "finish": "none",
+   "what": "12 V cables"
+  },
+  "Signal cable jacket": {
+   "base_color_linear": [
+    0.0086,
+    0.0091,
+    0.011
+   ],
+   "metallic": 0.04,
+   "roughness": 0.6,
+   "finish": "none",
+   "what": "management cable"
   }
  },
  "failures": []

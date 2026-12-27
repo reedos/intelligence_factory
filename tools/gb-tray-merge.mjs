@@ -1,7 +1,7 @@
 // The GB200 and GB300 trays' files: what stays of the authored tray, and the new hardware round it.
 //   node tools/gb-tray-merge.mjs [gb200 gb300] [from=<git revision or folder>] [plain=<folder for an uncompressed copy, for gb-tray-render.py>]
-// The boards, the packages, the memory, the NIC heads with their cables' plugs, the rear connectors, the fans and the optical modules stay
-// as they are. The chassis, the plumbing, the cold plates (now under covers), the power parts, the I/O modules, the cover and the front come
+// The boards, the packages, the memory, the NIC heads with their cables' headers, the rear connectors, the fans and the optical modules stay
+// as they are. The chassis, the plumbing, the cold plates (now under covers), the power parts, the I/O modules, the loose cables plug to plug, the cover and the front come
 // from tools/blender/gb-tray-kit.py (kits/gb-tray/gb-tray-<accel>-web.glb), read off NVIDIA's figures. The old file is read from `from`
 // (by default the last revision before the kit), so running it again gives the same file. What lifts goes under IFX_COOLING_LAYER.
 import { execFileSync } from 'node:child_process';
@@ -25,8 +25,8 @@ const STAYS = [
   [/^Blender cooling/, () => false],
   [/hardware kit Tray (cage|bezel)/, () => false],                                           // the kit's own cages
   [/hardware (kit|Connector|Package)/, all],
-  [/hardware (12 V|BMC module card|CoWoS|DensiLink (?!twinax)|GPU|HBM|MCIO (?!twinax|cable heat)|Mirror Mezz|OverPass|PCB|SlimSAS)/, all],
-  [/hardware Signal cable jacket/, b => b.lo[1] > .02 && b.hi[2] < 2],
+  [/hardware (BMC module card|CoWoS|DensiLink header|GPU|HBM|MCIO receptacle|Mirror Mezz|OverPass|PCB|SlimSAS)/, all],   // the cables, their plugs, sleeves and tabs: the kit's (gb_tray_cables.py)
+  [/hardware Signal cable jacket/, b => b.lo[1] > .02 && b.hi[1] < .15 && b.hi[2] < 2],      // the fan leads; the management cable is the kit's
   [/hardware Tray solder mask/, b => b.hi[1] < .062 && b.lo[2] > -4 && b.hi[2] < 2],         // the superchip boards and the BMC card's
   [/hardware Physical 26/, all],
   [/hardware Hero (molded fan|polished edge)/, b => b.hi[2] < 1],

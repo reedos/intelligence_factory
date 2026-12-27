@@ -52,9 +52,9 @@ describe('complete Blender compute hardware',()=>{
       const b=wrappers[1].build(opts),routes=b.dataFlows.filter((f:any)=>f.cls==='eth'&&f.count===10);
       expect(routes.length).toBe(4);
       for(const [i,f]of routes.entries()){
-        // Renderer can enlarge a core to 1.6x; reserve that radius plus 1 mm
-        // in this scene's 10 cm units. Sampling is finer than the clearance.
-        const obstacles=[...fans,...sinks].map(box=>box.clone().expandByScalar(f.size*1.6+.01));
+        // The route is the middle of its drawn cable (12/27/2026, nvl-cable-courses.js), and the line is seen on that cable's
+        // jacket: reserve the cable's own radius, so the cable itself clears them. Sampling is finer than the clearance.
+        const obstacles=[...fans,...sinks].map(box=>box.clone().expandByScalar(F.cables.densilink[0].r));
         for(const curve of f.path.curves)for(let t=0;t<=1;t+=.01){
           const point=curve.getPoint(t);
           expect(obstacles.some(box=>box.containsPoint(point))).toBe(false);

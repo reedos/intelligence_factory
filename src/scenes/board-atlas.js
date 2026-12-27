@@ -63,7 +63,7 @@ function splitEdge(mesh, { color = [0.14, 0.135, 0.07], roughness = 0.82, name =
  * `version`: the picture's own tag, for one that has been painted again, so browsers fetch it.
  * Returns the number painted. Without a document (unit tests) nothing is loaded and nothing changes.
  */
-export function paintBoards(root, stem, match, { ownUv = false, bump = 1, edge = null, version = 1 } = {}) {
+export function paintBoards(root, stem, match, { ownUv = false, bump = 1, edge = null, version = 1, tone = 1 } = {}) {
   if (typeof document === 'undefined' || typeof document.createElementNS !== 'function') return 0;   // the unit tests' stub document cannot load an image
   // ?boards=0 leaves the boards plain: the Unreal build's level export (its Tools/web_export) paints its own atlas on its
   // own high-detail boards, and a board that arrives textured stays on the website's mesh there. As stage=0, metals=0.
@@ -76,7 +76,7 @@ export function paintBoards(root, stem, match, { ownUv = false, bump = 1, edge =
     const m = o.material; count++; painted.push(o);
     if (done.has(m)) return;
     done.add(m);
-    m.map = col; m.color.set(0xffffff);
+    m.map = col; m.color.setScalar(tone);        // tone: a stronger lamp's share taken off (the rack's pulled trays)
     m.roughnessMap = m.metalnessMap = m.bumpMap = surf; m.roughness = 1; m.metalness = 1; m.bumpScale = bump;
     m.userData.boardAtlas = stem; m.needsUpdate = true;
   });

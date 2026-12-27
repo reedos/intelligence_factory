@@ -31,13 +31,13 @@ OUT = pathlib.Path(next((a for a in ARGS[1:] if '=' not in a), HERE / 'kits/gb-t
 OUT.mkdir(parents=True, exist_ok=True)
 ONLY = next((a.split('=')[1].split(',') for a in ARGS[1:] if a.startswith('only=')), None)
 PIECES = {**gb_tray_compute.PIECES, **gb_tray_switch.PIECES, **gb_tray_seat.PIECES}
-RESTS = {'fan tops', 'fan bracket', 'network cables', 'PCIe cables'}
+RESTS = {'fan tops', 'fan bracket', 'network cables', 'PCIe cables', 'network cable plugs', 'PCIe cable plugs', '12 V cables', 'management cable'}
 DRAW = [n for n in PIECES if not ONLY or n in ONLY]
 LAYER = {'base': 'IFX_TRAY_BASE', 'cold': 'IFX_COOLING_LAYER', 'front': 'IFX_FRONT_LAYER'}
 WORD = {'base': 'hardware', 'cold': 'cooling', 'front': 'front'}
 # hd only: the compute trays' base comes apart further in Unreal (its level 4), one file a piece; the web files are not changed. What stands
 # in the I/O bays goes forward with the front, in a file of its own: a closed tray in the rack wears `front` alone.
-APART = (('io', ('I/O module', 'cage board', 'module board', 'BlueField', 'drive cage', 'drive cable', 'console board', 'front cover')),
+APART = (('plugs', ('network cable plugs', 'PCIe cable plugs', '12 V cables', 'management cable')), ('io', ('I/O module', 'cage board', 'module board', 'BlueField', 'drive cage', 'drive cable', 'console board', 'front cover')),
          ('cables', ('power cables', 'power cable clips', 'network cables', 'PCIe cables')), ('power', ('power distribution', 'bus converter', 'power input')), ('fans', ('fan tops', 'fan bracket')))
 if HD:
     LAYER.update({g: f'IFX_{g.upper()}' for g, _ in APART}); WORD.update({g: g for g, _ in APART})
@@ -48,6 +48,25 @@ if HD:
         home = next((h for h, words in APART if part.startswith(words)), g) if name in ('gb200', 'gb300') and g == 'base' else g
         _at(f'{name}:{home}', part)
     hw.at = at
+
+
+def picture_uv(name, group, mat):
+    """The opened GB200 and GB300 switch trays' green boards carry the coordinates of a picture of the whole tray (tools/switch-board-art.py
+    for the site, Tools/blender_hd/gb_switch_board.py in the Unreal repo): u along x -2.2..2.2, v along z -3.85..3.85. A small card that
+    stands over a board has a patch of its own, in rows of the picture no board lies in."""
+    if mat != 'Tray board green' or name not in SPARE:
+        return None
+    S = [q[3] for q in SOLIDS if q[0] == f'{name}:{group}' and q[2] == mat]
+    lo, hi = np.array([P.reshape(-1, 3).min(0) for P in S]), np.array([P.reshape(-1, 3).max(0) for P in S])
+    big, used, shift = sorted(range(len(S)), key=lambda k: -np.prod((hi - lo)[k][[0, 2]])), SPARE[name][0], np.zeros((len(S), 2))
+    for i, k in enumerate(big):
+        if any((lo[k][[0, 2]] < hi[j][[0, 2]]).all() and (hi[k][[0, 2]] > lo[j][[0, 2]]).all() for j in big[:i]):
+            shift[k] = [-2.1 - lo[k][0], used - lo[k][2]]; used += hi[k][2] - lo[k][2] + .05
+            assert used < SPARE[name][1], used
+    return np.concatenate([(P.reshape(-1, 3)[:, [0, 2]] + d - (-2.2, -3.85)) / (4.4, 7.7) for P, d in zip(S, shift)])
+
+
+SPARE = {'switch-gb200': (.35, 1.30), 'switch-gb300': (-1.6, .6)}
 
 
 def material(name):
@@ -65,7 +84,7 @@ def write():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     old = OUT / f'kit-{DETAIL}.json'
     pieces = json.loads(old.read_text(encoding='utf-8'))['pieces'] if ONLY and old.exists() else {}
-    opts = dict(export_format='GLB', export_apply=False, export_yup=True, export_extras=True, export_normals=True, export_texcoords=HD, export_animations=False, export_cameras=False, export_lights=False)
+    opts = dict(export_format='GLB', export_apply=False, export_yup=True, export_extras=True, export_normals=True, export_texcoords=True, export_animations=False, export_cameras=False, export_lights=False)
     r = lambda v: [round(float(q) / 10, 5) for q in v]
     mats = {}
     for name in DRAW:
@@ -82,7 +101,7 @@ def write():
                 mats[m] = material(m)
             P, Nn = np.concatenate(P), np.concatenate(Nn)
             q = f'Blender {WORD[g]} kit {m}'
-            o = bpy.data.objects.new(q, hw.mesh(q, P, Nn, mats[m])); o.parent = objs[g][0]; o['kit'] = True; o['ifxLayer'] = objs[g][0]['ifxLayer']
+            o = bpy.data.objects.new(q, hw.mesh(q, P, Nn, mats[m], picture_uv(name, g, m))); o.parent = objs[g][0]; o['kit'] = True; o['ifxLayer'] = objs[g][0]['ifxLayer']
             bpy.context.collection.objects.link(o); objs[g].append(o)
             info[g]['meshes'][m] = len(P); info[g]['triangles'] += len(P)
         for g in (objs if HD else ['all']):

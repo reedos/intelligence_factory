@@ -1,6 +1,7 @@
 """The GB200 and GB300 compute tray's new hardware, for gb-tray-kit.py: chassis, rear frame, power, manifold, fans' tops, I/O modules, drive
 bay, cover, front, and the cooling layer that lifts. Places come from kits/gb-tray/native.json, shapes from NVIDIA's compute tray figures."""
 from gb_tray_common import *
+from gb_tray_cables import cables
 from hw_solids import ccw, inset, hole
 
 ZB = -3.83
@@ -69,7 +70,7 @@ def power():
     for k, u in enumerate(LANES):
         p = [(u, .17, -3.50), (u, .17, -2.6), (u, .17, .30), (u + ox * .35, .165, .62), (ox + u, .155, .95), (ox + u, .155, 1.64)]
         sweep(spline(p, pick(5, 10)), .0278, ORANGE if k < 2 else CABLE, pick(10, 20), .12)
-        turned(ox + u, .155, 1.58, [(.0265, 0), (.0275, .008), (.0278, .15)], POLY, 'z', 1, pick(10, 20))
+        turned(ox + u, .155, 1.58, [(.0285, 0), (.0305, .004), (.0305, .15)], POLY, 'z', 1, pick(10, 20))
     A('base', 'power cable clips')
     for z in (-2.93, -2.52, -1.9, -.05, .42):
         box(-.120, .120, .1955, .2115, z - .045, z + .045, POLY, r=.01, b=.003)
@@ -118,7 +119,7 @@ def manifold():
         A('base', f'wall pipe {"cold" if s < 0 else "warm"}')
         sweep(N['wallLines'][i], N['NVL_WALL_R'], HOSE, pick(16, 28), pick(.12, .06))
         A('base', f'cross pipe {"warm" if s < 0 else "cool"}')
-        sweep(N['hoseLines'][i]['cross'], K['r'], HOSE, pick(10, 20))
+        sweep(N['hoseLines'][i]['cross'], K['r'], HOSE, pick(14, 24), pick(.045, .03))
         x, y, z = N['hoseLines'][i]['cross'][-1 if s > 0 else 0]                                       # the coupling its board's hose comes down into
         turned(x, 0, z, [(.050, FLOOR - .002), (.050, y - .034), (.066, y - .028), (.066, y - .004), (.062, y), (.050, y), (.048, y - .024)], SILV, 'y', 1, pick(20, 36))
 
@@ -444,24 +445,6 @@ def gpu_cover(n, gx, bx, gz):
         box(*ccy(xo - s * .046, xo - s * .076), .236, .300, z - .045, z + .045, PLATE, r=.014, b=.006)
 
 
-def cables(F):
-    C = F['cables']
-    A('base', 'network cables')
-    for c in C['densilink']:
-        sweep(c['poly'], c['r'], CABLE, pick(10, 20), .08)
-    A('base', 'PCIe cables')
-    for h in C['host']:
-        sweep(h['trunk'], h['r'], CABLE, pick(12, 22), .08)
-        for leg in h['legs']:
-            sweep(leg, h['legR'], CABLE, pick(8, 18), .06)
-        T = np.array(h['trunk'])                                                                       # the boots where it splits
-        d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(T, axis=0), axis=1))]
-        for q in (0, d[-1] - .07):
-            sweep([[np.interp(q + k * .07, d, T[:, j]) for j in range(3)] for k in (0, .5, 1)], N['MCIO']['split']['r'], FITB, pick(12, 22), .05)
-    for c in C['drive']:
-        sweep(c['poly'], c['r'], CABLE, pick(8, 16), .08)
-
-
 # ---------------------------------------------------------------------------------------------------------- the front
 def carrier(x):
     """an E1.S carrier's front: a plain body with a seam near its top, a turned-under lower lip, a column of seven square holes"""
@@ -581,7 +564,7 @@ def front(acc, F):
 
 def tray(acc):
     F = N['NVL_FRONT'][acc]
-    chassis(); rear(); power(); manifold(); fans(); edge_cards(); io_modules(acc, F); drive_bay(F); cover(F); cables(F)
+    chassis(); rear(); power(); manifold(); fans(); edge_cards(); io_modules(acc, F); drive_bay(F); cover(F); cables(F, acc)
     cold()
     front(acc, F)
 

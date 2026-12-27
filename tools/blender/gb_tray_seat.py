@@ -150,9 +150,8 @@ def side(zb, zf, wall, rail=None, vents=0, h=.424, high=1):
     the slide rail it runs in. Shelves have no rail."""
     x = 2.206
     A('base', 'folded wall')
-    bare(x - .02, h / 2 + .004, (zb + zf) / 2, .04, h - .008, zf - zb, wall)
-    bare(x - .052, h + .003, (zb + zf) / 2, .115, .010, zf - zb, wall)                        # the lid, folded over the wall's edge
-    bare(x + .003, h - .020, (zb + zf) / 2, .010, .036, zf - zb, wall)
+    bare(x - .02, h / 2 + .003, (zb + zf) / 2, .04, h - .010, zf - zb, wall)
+    bare(x - .05475, h + .003, (zb + zf) / 2, .1095, .010, zf - zb, wall)                       # the lid, folded over the wall's edge, flush with it: a lip of half a millimetre broke up into dashes from the aisle
     A('base', 'wall screws and slots')
     q = lambda y, z, w, k, m, off=GAP: put(np.array([[(x + off, y - k / 2, z + w / 2), (x + off, y - k / 2, z - w / 2), (x + off, y + k / 2, z - w / 2)], [(x + off, y - k / 2, z + w / 2), (x + off, y + k / 2, z - w / 2), (x + off, y + k / 2, z + w / 2)]]), np.tile((1., 0, 0), (2, 3, 1)), m)
     for i, z in enumerate(np.linspace(zb + .40, zf - .50, 8)):

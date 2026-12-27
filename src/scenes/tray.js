@@ -649,7 +649,8 @@ export function dgxNvlRoute(i) {   // GPU i in the order the server level lists 
 
 // ---------- NVL72 compute tray (GB200, GB300): two superchip boards, liquid-cooled ----------
 // Layout: nvl-tray-layout.js (NVIDIA's DGX GB top and front views, Lenovo LP2357), shared with the board atlas, the rack and Blender.
-import { NVL_TRAY, NVL_ZF, NVL_ZB, NVL_FLOOR_Y, NVL_PLATE_LIFT, NVL_BOARD_X, NVL_BOARD, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_COLD_PLATES, NVL_FANS, NVL_FAN_ROTORS, NVL_MANIFOLD, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_REAR, NVL_MEZZ, DENSILINK, MCIO, NVL_SIDE_CHANNEL, nvlHose, nvlWallTube } from './nvl-tray-layout.js';
+import { NVL_TRAY, NVL_ZF, NVL_ZB, NVL_FLOOR_Y, NVL_PLATE_LIFT, NVL_BOARD_X, NVL_BOARD, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_COLD_PLATES, NVL_FANS, NVL_FAN_ROTORS, NVL_MANIFOLD, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_REAR, NVL_MEZZ, DENSILINK, MCIO, catmullRom, nvlHose, nvlWallTube } from './nvl-tray-layout.js';
+import { nvlCourses } from './nvl-cable-courses.js';
 import { nvlCoolingParts, PLUMB } from './nvl-cooling-parts.js';
 export { NVL_TRAY, NVL_BOARD_X, NVL_BOARD, NVL_GPU, NVL_CPU, NVL_LPDDR, NVL_NIC, NVL_NIC_LINK, NVL_COLD_PLATES, NVL_FANS, NVL_FAN_ROTORS, NVL_MANIFOLD, NVL_PDB, NVL_BMC, NVL_FRONT, NVL_REAR, NVL_MEZZ, DENSILINK, MCIO, nvlHose, nvlWallTube, nvlFrontForBlender } from './nvl-tray-layout.js';
 
@@ -838,8 +839,11 @@ function buildNVL({ quality, model }) {
     const boardW = 2 * gpuW + cpuW + 2 * nicEach;
     const { sup: supAll, ret: retAll, hoseSup: supHose, hoseRet: retHose, cross, crossKind } = nvlHose(bx);
     // the beads keep inside the drawn tube: they start and stop a hose's width short of its open end, which shows once the layer is lifted
-    const short = L => { const [a, b] = L, d = Math.hypot(...b.map((v, k) => v - a[k])), u = Math.min(.9, .075 / d); return [a.map((v, k) => v + (b[k] - v) * u), ...L.slice(1)]; };
-    const back = L => short(L.slice().reverse()).reverse(), sup = short(supAll), hoseSup = short(supHose), ret = back(retAll), hoseRet = back(retHose);
+    const short = L => { const P = L.slice(); let s = .075; while (P.length > 2) { const d = Math.hypot(...P[1].map((v, k) => v - P[0][k])); if (d > s) { P[0] = P[0].map((v, k) => v + (P[1][k] - v) * s / d); break; } s -= d; P.shift(); } return P; };
+    // on the curve the hose is drawn along (12/27/2026: straight from one of its control points to the next, the line left the hose at
+    // every bend); under the covers straight on, as before
+    const drawn = L => catmullRom(L, 8), back = L => short(L.slice().reverse()).reverse(), hoseSup = short(drawn(supHose)), hoseRet = back(drawn(retHose));
+    const sup = [...hoseSup, ...supAll.slice(supHose.length)], ret = [...retAll.slice(0, -retHose.length), ...hoseRet];
     // power-mode coolant beads stay small and below clipping: the heat layer carries the coolant story, and only it draws the water under
     // the closed covers (thin bright lines over black covers looked like cracks in them)
     const beads = [flow(hoseSup, 'cool', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false }), flow(hoseRet, 'warm', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false })];
@@ -847,14 +851,14 @@ function buildNVL({ quality, model }) {
       tagHeat(flow(ret, 'warm', { count: 20, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), `water-${bx}`, boardW, 'carrier')];
     for (const f of [...beads, ...carriers]) f.skin = PLUMB.hose * 1.5;   // drawn on the hose they run in (kit.js filmLift)
     // the far side's water on its cross pipe, which stays on the tray's floor when the layer lifts
-    const under = [flow(cross, crossKind, { count: 8, speed: 0.8, size: 0.022, k: 1.5, trail: false }), tagHeat(flow(cross, crossKind, { count: 10, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), `water-${bx}`, boardW, 'carrier')];
+    const under = [flow(drawn(cross), crossKind, { count: 8, speed: 0.8, size: 0.022, k: 1.5, trail: false }), tagHeat(flow(drawn(cross), crossKind, { count: 10, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), `water-${bx}`, boardW, 'carrier')];
     for (const f of under) f.skin = M.cross.r * 1.5;
     flows.push(under[0]); heatFlows.push(under[1]);
     flows.push(...beads); heatFlows.push(...carriers); coolingFlows.push(...beads, ...carriers);
   }
   const trayWaterW = 4 * gpuW + 2 * cpuW + 4 * nicEach;
   for (const s of [-1, 1]) {
-    const pts = nvlWallTube(s);
+    const pts = catmullRom(nvlWallTube(s), 8);
     flows.push(flow(pts, s < 0 ? 'cool' : 'warm', { count: 10, speed: 0.8, size: 0.022, k: 1.5, trail: false }));
     heatFlows.push(tagHeat(flow(pts, s < 0 ? 'cool' : 'warm', { count: 18, speed: 0.8, size: 0.045, k: 2.4, trailR: 0.034, trailK: 0.45 }), 'water-tray', trayWaterW, 'carrier'));
   }
@@ -1196,12 +1200,23 @@ function buildNVL({ quality, model }) {
 
   // ---------- power: busbar clip -> DC cables -> PDB converters -> 12 V cables -> each board's regulators ----------
   const inPdb = [P.x - P.w / 2, floorY, P.z - P.d / 2, P.x + P.w / 2, floorY + 0.35, P.z + P.d / 2];
-  for (const s of [-1, 1]) flows.push(flow([[0, 0.2, ZB - 0.2], [0, 0.2, ZB + 0.2], ...dcPath(s), [P.ibcX[s < 0 ? 0 : 1], floorY + 0.1, P.ibcZ]], 'dc',
-    { count: 12, speed: 1.2, size: 0.028, k: 1.8, trailR: 0.01, audit: { within: [...dcBox, inPdb], why: 'through the busbar clip contacts in their housing, then inside the drawn DC cable to the PDB input block and across the board to its converter' } }));
+  // Along the drawn cables (12/27/2026: nvl-cable-courses.js, and the parts kit's two orange 48 V cables): every line runs down the middle of
+  // the cable it belongs to and is seen on its jacket (`skin`, kit.js filmLift), so it bends where the cable bends and ends in its plug.
+  const CW = nvlCourses(model.accel.id), DC_LANE = [-0.084, -0.028], DC_R = 0.0278;
+  // Where a route is inside a plug, a sleeve, a cage or under a card's heat sink (`hidden`, boxes [x0, y0, z0, x1, y1, z1]) it fades out:
+  // the line drawn on the jacket would else lie on top of them.
+  const inCable = (f, r, hidden = []) => {
+    f.skin = r * 1.2 + 0.025;
+    if (hidden.length) f.fade = p => hidden.reduce((k, b) => Math.min(k, Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[3]), Math.max(b[1] - p.y, 0, p.y - b[4]), Math.max(b[2] - p.z, 0, p.z - b[5])) / 0.05), 1);
+    return f;
+  };
+  const dcCourse = u => catmullRom([[u, 0.17, -3.5], [u, 0.17, -2.6], [u, 0.17, 0.3], [u + P.inX * 0.35, 0.165, 0.62], [P.inX + u, 0.155, 0.95], [P.inX + u, 0.155, 1.64]], 8);
+  DC_LANE.forEach((u, k) => flows.push(inCable(flow([[0, 0.2, ZB - 0.2], [0, 0.2, ZB + 0.2], ...dcCourse(u), [P.inX + u, floorY + 0.1, P.inZ - 0.08], [P.ibcX[k], floorY + 0.1, P.ibcZ]], 'dc',
+    { count: 12, speed: 1.2, size: 0.028, k: 1.8, trailR: 0.01, audit: { within: [...dcBox, inPdb, [-0.13, 0.12, -3.5, 0.13, 0.21, 1.7]], why: 'through the busbar clip contacts in their housing, then inside the drawn DC cable to the PDB input block and across the board to its converter' } }), DC_R)));
   const bars12 = [];
   NVL_BOARD_X.forEach(bx => {
-    const path = cable12Path(bx, 0.12 * Math.sign(bx));
-    flows.push(flow([[P.ibcX[bx < 0 ? 0 : 1], floorY + 0.1, P.ibcZ], ...path], 'bus12', { count: 14, speed: 1.1, size: 0.03, trailR: 0.01, audit: { through: true, why: 'out of the converter onto the PDB, then inside the drawn 12 V cable to the board lug' } }));
+    const lugX = bx + 0.12 * Math.sign(bx), c12 = CW.bus12.find(c => Math.abs(c.pts.at(-1)[0] - lugX) < 0.02);
+    flows.push(inCable(flow([[P.ibcX[bx < 0 ? 0 : 1], floorY + 0.1, P.ibcZ], ...c12.pts], 'bus12', { count: 14, speed: 1.1, size: 0.03, trailR: 0.01, audit: { through: true, why: 'out of the converter onto the PDB, then inside the drawn 12 V cable to the board lug' } }), c12.r));
     // on the board: from the lug back along the 12 V plane to each GPU's regulator row (an inner-layer pour)
     const lug = [bx + 0.12 * Math.sign(bx), floorY + 0.02, P.lugZ];
     for (const [gx, gz] of NVL_GPU.filter(([gx]) => Math.sign(gx) === Math.sign(bx))) {
@@ -1238,26 +1253,15 @@ function buildNVL({ quality, model }) {
         { count: 6, speed: 0.75, size: 0.026, k: 2.2, trailR: 0.009, audit: { within: [...inBoard.within, [Math.min(l.connX, nx) - l.mmW / 2 - 0.02, floorY, l.endZ - 0.02, Math.max(l.connX, nx) + l.mmW / 2 + 0.02, MZ.top + 0.03, nicZ]], why: inBoard.why + '; under the mezzanine into its Mirror Mezz connector and up through it to the chip' } }));
     });
   });
-  // Along a drawn cable (nvl-tray-layout.js nvlCables poly), just over it: lifted clear of the round cable,
-  // every few samples.
-  const SC = NVL_SIDE_CHANNEL, chanZ0 = SC.z0 - 0.08, chanZ1 = SC.z1 + 0.08;
-  const overRound = (c, lift) => c.poly.filter((_, j) => j % 3 === 0 || j === c.poly.length - 1).map(([px, py, pz]) => [px, py + c.r + lift, pz]);
-  const overPoly = (poly, r, lift) => poly.filter((_, j) => j % 3 === 0 || j === poly.length - 1).map(([px, py, pz]) => [px, py + r + lift, pz]);
-  // each NIC's lanes: out of the chip into its DensiLink header, along its cable (in the fan row's side channel near the channel's
-  // middle, just over one cable of the bundle), through the OverPass termination into its cage and the module seated there
-  const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+  // each NIC's lanes: out of the chip into its DensiLink header, down the middle of its cable, through the OverPass termination into its cage and the module seated there
   nicCardX.forEach((x, i) => {
-    const s = Math.sign(x), c = CBL.densilink.find(c => c.nic === i && Math.abs(c.head[0]) < Math.abs(x)), cx = nicX[i];
-    const top = DL.rows[1] + DL.r + 0.015 + (c.row === 'high' ? 0.012 : 0);
-    const ride = overRound(c, 0.012).map(([px, py, pz]) => {
-      const w = smooth((pz - (chanZ0 - 0.22)) / 0.22) * smooth(((chanZ1 + 0.22) - pz) / 0.22);   // 1 inside the channel, easing out over 22 mm
-      return [px + (s * (SC.x + 0.015) - px) * w, py + (top - py) * w, pz];
-    });
+    const c = CBL.densilink.find(c => c.nic === i && Math.abs(c.head[0]) < Math.abs(x)), cx = nicX[i], ride = CW.eth.find(q => q.nic === i && q.k === c.k);
     const [mx] = c.cage, termZ = CBL.termZ;
-    dataFlows.push(flow([[x, mezzY + 0.03, nicZ], [c.head[0], mezzTop + 0.02, c.head[1]], ...ride, [mx, cageY, termZ + DL.term.d], [cx, cageY, ZF - 0.3], [cx, cageY, ZF + 0.1]], 'eth', { count: 10, speed: 0.9, size: 0.03, k: 2.3, trailR: 0.01,
+    const lanes = flow([[x, mezzY + 0.03, nicZ], [c.head[0], mezzTop + 0.02, c.head[1]], ...ride.pts, [mx, cageY, termZ + DL.term.d], [cx, cageY, ZF - 0.3], [cx, cageY, ZF + 0.1]], 'eth', { count: 10, speed: 0.9, size: 0.03, k: 2.3, trailR: 0.01,
       audit: { within: [[c.head[0] - DL.header.w / 2 - 0.02, mezzY - 0.02, c.head[1] - DL.header.d / 2 - 0.03, c.head[0] + DL.header.w / 2 + 0.02, mezzTop + DL.header.h + 0.02, c.head[1] + DL.header.d / 2 + 0.02],
         [Math.min(mx, cx) - OSFP_U.cageW / 2 - 0.02, cageY - OSFP_U.cageH / 2 - 0.02, termZ - 0.03, Math.max(mx, cx) + OSFP_U.cageW / 2 + 0.02, cageY + OSFP_U.cageH / 2 + 0.02, ZF + 0.15]],
-        why: 'out of the chip into its DensiLink header and plug; at the front through the OverPass termination into the cage and the module seated in it' } }));
+        why: 'out of the chip into its DensiLink header and plug; at the front through the OverPass termination into the cage and the module seated in it' } });
+    dataFlows.push(inCable(lanes, ride.r, lanes.audit.within));
   });
   // Storage (NVIDIA's block diagrams): each fitted E1.S drive's lanes out of the drive through its backplane and housing
   // connector, along its MCIO 4X cable to its BlueField-3 (GB200) or ConnectX-8 (GB300): into the card's right-angle receptacle
@@ -1272,19 +1276,23 @@ function buildNVL({ quality, model }) {
     const end = st.to === 'dpu' ? [Math.min(lx, chip[0]) - MCIO.ra4.w / 2 - 0.02, DCARD.y - 0.02, plugZ - 0.02, Math.max(lx, chip[0]) + MCIO.ra4.w / 2 + 0.02, plugY + MCIO.plug.t, DSINK.z + 0.05]
       : [Math.min(lx, chip[0]) - 0.06, mezzY - 0.02, Math.min(lz, nicZ) - MCIO.v4.w / 2 - 0.02, Math.max(lx, chip[0]) + 0.06, mezzTop + MCIO.plug.top + 0.02, Math.max(lz, nicZ) + MCIO.v4.w / 2 + 0.02];
     const tail = st.to === 'dpu' ? [[lx, plugY, DCARD.z0 + 0.03], chip] : [[lx, mezzTop + 0.01, lz], chip];
-    const f = flow([[x, dv.y, dv.z], [x, DCN.y, dv.z - dv.d / 2 - 0.03], ...overPoly(c.poly, c.r, 0.01), ...tail], 'pcie', { count: 5, speed: 0.6, size: 0.024, k: 2.0, trailR: 0.008,
+    const f = flow([[x, dv.y, dv.z], [x, DCN.y, dv.z - dv.d / 2 - 0.03], ...CW.pcie[k].pts, ...tail], 'pcie', { count: 5, speed: 0.6, size: 0.024, k: 2.0, trailR: 0.008,
       audit: { within: [[x - 0.08, floorY, DCN.z - 0.16, x + 0.08, floorY + 0.36, dv.z + 0.6], end], why: 'out of the drive through its backplane, housing and cable plug; at the far end through its MCIO plug and receptacle and across the card or mezzanine to the chip' } });
-    f.storageDrive = k; dataFlows.push(f);
+    f.storageDrive = k; dataFlows.push(inCable(f, c.r, [f.audit.within[0], st.to === 'dpu' ? end : [lx - 0.08, mezzTop - 0.01, lz - MCIO.v4.w / 2, lx + 0.08, mezzTop + MCIO.plug.top + 0.02, lz + MCIO.v4.w / 2]]));
   });
   FRONT.dpuHost.forEach((h, d) => {
     const s = Math.sign(h.board[0][0]), gx = NVL_BOARD_X[s < 0 ? 0 : 1], cz = NVL_CPU[0][1], chip = [dpuX[d] + DSINK.dx, DCARD.y + 0.02, DSINK.z];
     const c = CBL.host.find(c => c.dpu === d), [[bx, bz], [, zB]] = c.board, [hx] = c.card;
-    const f = flow([[gx, yIn, cz + 0.25], [bx, yIn, bz], [bx, boardTop + MCIO.v8.h, bz], ...overPoly(c.x8[0], c.legR, 0.01), [hx, plugY, DCARD.z0 + 0.03], chip], 'pcie', { count: 6, speed: 0.6, size: 0.024, k: 2.0, trailR: 0.008,
+    // up its board plug's leg, on in the x16 cable from sleeve to sleeve, out in the leg to its card plug
+    const T = CW.trunk.find(q => q.dpu === d).pts, leg = (card, lx, lz) => CW.leg.find(q => q.dpu === d && q.card === card && Math.abs(q.x - lx) < 0.02 && (card || Math.abs(q.z - lz) < 0.02)).pts;
+    // (each split's own few points are left out: the leg starts beside the cable's middle, and the step across showed as a corner on the sleeve)
+    const clearOf = (L, o) => L.filter(p => Math.hypot(...p.map((v, k) => v - o[k])) > 0.1), x8 = [...clearOf(leg(false, bx, bz), T[0]).reverse(), ...clearOf(clearOf(T, T[0]), T.at(-1)), ...clearOf(leg(true, hx), T.at(-1))];
+    const f = flow([[gx, yIn, cz + 0.25], [bx, yIn, bz], [bx, boardTop + MCIO.v8.h, bz], ...x8, [hx, plugY, DCARD.z0 + 0.03], chip], 'pcie', { count: 6, speed: 0.6, size: 0.024, k: 2.0, trailR: 0.008,
       audit: { within: [...inBoard.within, [bx - MCIO.v8.w / 2 - 0.02, floorY, Math.min(bz, zB) - 0.06, bx + MCIO.v8.w / 2 + 0.02, boardTop + MCIO.plug.top + 0.03, Math.max(bz, zB) + 0.06],
         ...c.splits.map(([sx, sy, sz]) => [sx - 0.1, sy - 0.08, sz - 0.1, sx + 0.1, sy + 0.08, sz + 0.1]),
         [Math.min(hx, chip[0]) - MCIO.ra8.w / 2 - 0.02, DCARD.y - 0.02, plugZ - 0.02, Math.max(hx, chip[0]) + MCIO.ra8.w / 2 + 0.02, plugY + MCIO.plug.t, DSINK.z + 0.05]],
         why: inBoard.why + '; up through its MCIO receptacle and plug, along the cable through the boot at each split; at the card through the right-angle plug and receptacle and across the card to the chip' } });
-    f.dpuHost = d; dataFlows.push(f);
+    f.dpuHost = d; dataFlows.push(inCable(f, c.r, f.audit.within.slice(inBoard.within.length)));
   });
   // the DPU's ports: out of the chip under its sink, forward over its card to its QSFP112 cages
   // (into the first cage, ending behind its mouth: a path out through the front face crossed the face plate between the cages)
@@ -1298,7 +1306,14 @@ function buildNVL({ quality, model }) {
   // air over the parts water does not reach, front to back through the fan row: one tray's share of the rack's NICs, DPUs,
   // drives, fans and management, and of its bus-converter losses
   const trayAirW = (model.accel.nicKW + model.accel.otherKW + model.rack.ibcLossKW) * 1000 / 18;
-  NVL_FANS.forEach(f => heatFlows.push(tagHeat(flow([[f.x * 0.9, 0.3, ZF - 0.8], [f.x, 0.25, f.z + 0.4], [f.x, 0.25, f.z - 0.4], [f.x * 0.9, 0.3, ZB + 1.2]], 'air', { count: 6, speed: 0.9, size: 0.04, k: 2.0, opacity: 0.8, trail: false }), 'tray-air', trayAirW, 'carrier')));
+  // each stream comes out from under the front cover, goes through its fan's opening above the hub, and on over the covers and the hoses,
+  // going out at its end (12/27/2026: straight lines ran through the fans' bodies, the covers and the chips)
+  const AIR = [[3.03, 0.375, 0], [2.55, 0.38, 0.3], [1.7, 0.385, 1], [0.98, 0.37, 1], [0.62, 0.335, 1], [0.488, 0.325, 1], [0.2, 0.325, 1], [-0.088, 0.325, 1], [-0.24, 0.36, 1], [-0.52, 0.5, 1], [-1.1, 0.53, 1], [-2.63, 0.5, 0]];
+  const airFade = p => THREE.MathUtils.smoothstep(p.z, -2.63, -1.7) * (1 - THREE.MathUtils.smoothstep(p.z, 2.75, 3.03));
+  NVL_FANS.forEach(f => {
+    const air = tagHeat(flow(catmullRom(AIR.map(([z, y, k]) => [f.x * (0.9 + 0.1 * k), y, z]), 6), 'air', { count: 6, speed: 0.9, size: 0.04, k: 2.0, opacity: 0.8, trail: false }), 'tray-air', trayAirW, 'carrier');
+    air.fade = airFade; heatFlows.push(air);
+  });
   balanceHeat(heatFlows);
   heatFlows.forEach(f => scene.add(f.group));
 
@@ -1364,9 +1379,9 @@ function buildNVL({ quality, model }) {
   return {
     // the GPU name etched on each package's front substrate margin, clear of its capacitor ring (package-marks.js)
     printSpots: [etch('GPU package marking', GPU_NAME[model.accel.id], [.2, .055], gpus.map(([x, z]) => ({ from: [x - .15, floorY + .0895, z + (PKG.ring.d - PKG.ring.bandD) / 2], dir: [0, -1, 0] })), { ink: RING_INK }),
-      // each E1.S sled's front carries its capacity: NVIDIA's DGX GB guide lists "4x 3.84TB E1.S NVMe per compute tray" for both
-      // generations (Lenovo's reference BOM fits 3.84 TB as well; 7.68 TB is an option)
-      { name: 'E1.S drive capacity', lines: [{ text: 'E1.S', size: .34, weight: 700 }, { text: '3.84 TB', size: .4, weight: 700 }],
+      // each E1.S sled's front carries its kind; its capacity came off on 12/27/2026 (second close-up review). The name stays: the
+      // Unreal hand-off looks the print up by it, and keeps the picture's upper half: the second line is empty for that.
+      { name: 'E1.S drive capacity', lines: [{ text: 'E1.S', size: .34, weight: 700 }, { text: '', size: .4 }],
         text: { px: 96, aspect: 0.6, ink: '#2a2620', align: 'center', pad: .04 }, size: [.084, .14],
         spots: dv.fitted.map(b => ({ from: [dv.x[b] - .0245, dv.y + .02, ZF + .7], dir: [0, 0, -1] })), material: { roughness: .5 } }],
     scene, flows, powerDraw: PD,
