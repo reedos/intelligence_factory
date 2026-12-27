@@ -22,7 +22,10 @@ LOOKS.update({
     'Tray power orange': ((.86, .155, .060), .0, .44, 'Grain', 'the orange-red power cables'),
     'Tray cable black': ((.0115, .0117, .0122), .0, .50, 'Grain', 'black cable jackets'),
     'Tray collar yellow': ((.78, .70, .20), .0, .42, 'none', 'the yellow collars on the couplers'),
-    'Tray board green': ((.128, .235, .046), .06, .48, 'none', 'small boards and the switch boards, green solder mask'),
+    'Tray board green': ((.045, .150, .070), .06, .48, 'none', 'small boards and the switch boards, green solder mask'),
+    'Tray card green': ((.0095, .056, .030), .05, .44, 'none', 'the small cards that stand on edge: the main boards\' green'),
+    'Tray card trace': ((.022, .118, .062), .10, .36, 'none', 'traces under the small cards\' solder mask, a shade lighter'),
+    'Tray card print': ((.60, .63, .58), .0, .55, 'none', 'printed outlines on the small cards'),
     'Tray board mask black': ((.0085, .0095, .0092), .08, .46, 'none', 'black solder mask'),
     'Tray copper pipe': ((.86, .42, .235), 1.0, .30, 'Brushed', 'bare copper pipe and cold plates of the switch trays'),
     'Tray copper dark': ((.60, .25, .115), 1.0, .36, 'Brushed', 'the recessed middle of the GB300 switch blocks'),
@@ -41,6 +44,7 @@ CHAMP, BLK, DEEP, PLATE, BHOSE, WALL, WHITE, SILV, CAGES = ('Tray champagne', 'T
 CHIP, IND, TAN, CU, SFING, POLY, WHT, LINK, AMBER, PALE = ('Tray chip black', 'Tray inductor', 'Tray passive tan', 'Tray busbar copper', 'Tray contact silver', 'Tray connector polymer',
                                                           'Tray connector white', 'Tray link light', 'Tray port light amber', 'Tray button pale')
 EMISSIVE = {LINK: ((.35, .9, .35), .3), AMBER: ((.9, .32, .24), .2)}
+MASK, CARD, TRACE, SILK = 'Tray solder mask', 'Tray card green', 'Tray card trace', 'Tray card print'
 piece = {'name': ''}
 
 
@@ -87,6 +91,42 @@ def sweep(poly, r, mat, n=None, step=None):
 def turned(x, y, z, profile, mat, axis, s=1, n=None):
     """a turned part, its profile [(radius, distance)] running from (x, y, z) along `axis`, the way of s"""
     lathe([(r, s * h) for r, h in profile], mat, (x, y, z), axis, n or pick(16, 36))
+
+
+def ending(p, d, profile, mat, n=None):
+    """a turned part, its profile [(radius, distance)] running from p the way of d (any direction): what ends a hose, a pipe or a lead"""
+    n = n or pick(14, 28)
+    d = np.array(d, float); d /= np.linalg.norm(d)
+    a = np.cross(d, (0, 1, 0) if abs(d[1]) < .9 else (1, 0, 0)); a /= np.linalg.norm(a); b = np.cross(d, a)
+    prof = ([] if profile[0][0] <= 0 else [(0, profile[0][1])]) + list(profile) + ([] if profile[-1][0] <= 0 else [(0, profile[-1][1])])
+    V, idx, F = [], [], []
+    for r, h in prof:
+        m = 1 if r <= 0 else n
+        idx.append([len(V) + (k if m > 1 else 0) for k in range(n)])
+        V += [np.array(p, float) + d * h + r * (cos(2 * pi * k / n) * a + sin(2 * pi * k / n) * b) for k in range(m)]
+    for x, y in zip(idx, idx[1:]):
+        for k in range(n):
+            j = (k + 1) % n
+            F += ([(x[k], x[j], y[k])] if x[k] != x[j] else []) + ([(x[j], y[j], y[k])] if y[k] != y[j] else [])
+    solid(V, F, mat)
+
+
+def flat(quads, y, mat, axis='y', s=1):
+    """thin printed or plated marks lying on a face: quads [(4 points across `axis`)] at height y, facing the way of s"""
+    V, F = [], []
+    for q in quads:
+        q = np.array(q, float); area = sum(q[k][0] * q[(k + 1) % 4][1] - q[(k + 1) % 4][0] * q[k][1] for k in range(4))
+        k = len(V)
+        V += [(u, y, w) if axis == 'y' else (y, w, u) for u, w in q]
+        up = (area < 0) if axis == 'y' else (area < 0)
+        F += [(k, k + 1, k + 2), (k, k + 2, k + 3)] if up == (s > 0) else [(k, k + 2, k + 1), (k, k + 3, k + 2)]
+    solid(V, F, mat, closed=False)
+
+
+def bar(a, b, w):
+    """a stroke from a to b in a plane, as one quad"""
+    a, b = np.array(a, float), np.array(b, float); d = b - a; d = d / max(np.linalg.norm(d), 1e-9) * w / 2; q = np.array([-d[1], d[0]])
+    return [a - d + q, b + d + q, b + d - q, a - d - q]
 
 
 def wire(path, r, mat, bend=.12, n=None):

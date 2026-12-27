@@ -23,7 +23,7 @@ export const OWN_VIEWS = [
   { level: 'campus', part: 'fiber', ops: { aim: 'pin', dolly: 0.31 }, why: 'the hand-hole was 0.6 % of the view from 42 m' },
   { level: 'campus', layer: 'data', part: 'dci', ops: { aim: 'pin', dolly: 0.36 }, why: 'the hut was 1.5 % of the view from 104 m' },
   // rack
-  { level: 'rack', part: 'nvswitch', pos: [0.44, 1.43, 1.6], target: [-0.02, 1.04, 0.66], why: 'the fitted view stands level with the pulled switch tray, so its board was seen edge-on under the compute tray above; from 1.43 m it looks 22 degrees down into the tray' },
+  { level: 'rack', part: 'nvswitch', pos: [0.42, 1.5, 1.62], target: [-0.02, 1.04, 0.74], why: 'the fitted view stands too low to see over the front; from 1.5 m, just clear of the compute tray above, it looks 25 degrees down into the opened tray with every switch in the picture' },
   // tray
   { scen: 'gb200', level: 'tray', layer: 'heat', part: 'qd', ops: { aim: 'pin', dolly: 0.5 }, why: 'the quick disconnect was 4 % of the view' },
   { scen: 'gb300', level: 'tray', layer: 'heat', part: 'qd', ops: { aim: 'pin', dolly: 0.5 }, why: 'as GB200' },

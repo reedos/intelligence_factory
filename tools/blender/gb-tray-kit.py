@@ -15,14 +15,14 @@ flows and the pins agree.
 
 Usage: blender -b --factory-startup --python-exit-code 1 -P tools/blender/gb-tray-kit.py -- web|hd [out_dir] [only=gb200,switch-rubin]
 Writes one GLB a piece (hd: one a piece and group) and kit-<detail>.json. Ends with exit code 1 if a solid is open, two materials share a
-face or a part floats. Prints GB_TRAY_DONE."""
+face, a part floats or the cooling layer meets a fixed part anywhere on its way up. Prints GB_TRAY_DONE."""
 import json, pathlib, sys
 import bpy
 import numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import hw_solids as hw
 from hw_solids import FAIL, PARTS, SOLIDS, STORE
-from gb_tray_common import EMISSIVE, HD, HERE, LOOKS, piece
+from gb_tray_common import EMISSIVE, HD, HERE, LOOKS, N, piece
 import gb_tray_compute, gb_tray_seat, gb_tray_switch
 
 ARGS = sys.argv[sys.argv.index('--') + 1:]
@@ -110,6 +110,10 @@ for name in DRAW:
         if n > 40 or q[1] in RESTS or name.startswith(('seat-', 'side-')) and np.ptp(q[3].reshape(-1, 3), axis=0).min() < 1e-6:   # painted patches                                                                    # each board's own cooling, and what rests on the tray files' own parts
             continue
         FAIL.append(f'floating when {word} ({n} solids): {q[0]} / {q[1]} / {q[2]} {where(q[3])}')
+    if f'{name}:cold' in {q[0] for q in SOLIDS}:                                                       # the lifting layer has a clear way up: only its hoses' nozzles start inside their couplings
+        nozzle = lambda a, b: .13 if a[1].split()[1] == 'hose' and b[1].split()[0] in ('manifold', 'cross') else 0.
+        for a, b, lo, hi in hw.lift_overlaps({f'{name}:cold'}, {f'{name}:base', f'{name}:front'}, N['NVL_PLATE_LIFT'], seated=nozzle):
+            FAIL.append(f'in the way from {lo:.2f} to {hi:.2f} up: {a[1]} / {a[2]} {where(a[3])} and {b[1]} / {b[2]} {where(b[3])}')
 DOC = write()
 for f in FAIL:
     print('GB_TRAY_FAIL', f)

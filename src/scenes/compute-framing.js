@@ -44,8 +44,10 @@ export function frameCompute(built, kind, accel) {
     // Vera Rubin's tray is covered and low: seen from higher up and nearer its long side, the covers, hoses and front all show.
     // On a phone it stands back until both end posts of the front are in the picture. With the cooling lifted the camera comes down
     // to the side and looks between the two layers (camera.lifted, app/stage.js): from above the plates would cover what they uncover.
+    const view = (target, offset, onPhone, back) => ({ pos: overviewPos(target, offset), target, portrait: { pos: overviewPos(onPhone, back), target: onPhone } });
+    // GB200's and GB300's covers lift as high: the same look between the two layers, a little nearer over the shorter tray
+    if (accel === 'gb200' || accel === 'gb300') built.camera.lifted = view([0, .8, -.1], [9.4, 4.4, 5.0], [.05, .85, -.1], [11.4, 6.6, 8.2]);
     if (accel === 'rubin') {
-      const view = (target, offset, onPhone, back) => ({ pos: overviewPos(target, offset), target, portrait: { pos: overviewPos(onPhone, back), target: onPhone } });
       built.camera = { ...built.camera, ...view([0, 0, .3], [7.4, 8.6, 8.2], [-.05, 0, .55], [8.5, 9.9, 9.4]), lifted: view([0, .95, .2], [10.4, 4.3, 5.2], [.1, .95, 0], [12.4, 6.8, 9]) };
     }
   } else if (kind === 'chip') {
@@ -112,9 +114,9 @@ export function frameCompute(built, kind, accel) {
       continue;
     }
     if (kind === 'rack' && !h100 && id === 'nvswitch') {
-      // Inspect below the extended compute tray instead of looking through it.
+      // Down into the opened tray from under the extended compute tray's floor, over the whole tray with every switch in it.
       const y=nvlTrayY(NVL_SWITCH_PULLED, accel);
-      h.view=componentView([0,y+.018,.665],[.45,.17,1.1],[.48,.09,.82]);
+      h.view=componentView([0,y+.018,.82],[.3,.42,1.0],[.48,.09,.8]);
       continue;
     }
     if (kind === 'tray' && accel === 'rubin' && id === 'c2c') {

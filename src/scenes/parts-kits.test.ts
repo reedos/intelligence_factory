@@ -14,7 +14,7 @@ const nodesOf = (file: string): Node[] => {
 const kit = (nodes: Node[]) => nodes.filter(n => n.extras?.kit);
 
 describe('the trays carry the parts kit', () => {
-  for (const [accel, count] of [['gb200', 69], ['gb300', 70], ['h100', 7]] as const) {
+  for (const [accel, count] of [['gb200', 74], ['gb300', 75], ['h100', 7]] as const) {
     it(`${accel}: ${count} kit meshes, named for their materials`, () => {
       const nodes = nodesOf(`compute-tray-${accel}`), parts = kit(nodes);
       expect(parts).toHaveLength(count);

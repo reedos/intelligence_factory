@@ -14,8 +14,9 @@ export const NVL_RACK_SEAT = Object.freeze({
 export const TRAY_BOX = Object.freeze({ halfWidth: 0.213, y0: 0.001, y1: 0.0408 });
 // NVIDIA's switch-tray figures: GB200's and GB300's two switch chips stand side by side at the rear, Vera Rubin's four in two pairs.
 //   z          a closed tray's origin; open: how far the opened tray's origin stands from the middle of its depth
+//   out        the opened tray's origin: far enough that every switch stands ahead of the closed tray above it and its handles
 //   faceZ      the front's plane, handleZ the bow handles' edge, rearZ the rear wall, jack the first of the four RJ45s, chips [x, z]: tray units
-const GB = { z: NVL_RACK_SEAT.z, open: 0, faceZ: 3.832, handleZ: 4.24, rearZ: -3.83, jack: [-1.905, 0.155], jackPitch: 0.205, lampX: -0.885, lampY: 0.3 };
+const GB = { z: NVL_RACK_SEAT.z, open: 0, out: 0.84, faceZ: 3.832, handleZ: 4.24, rearZ: -3.83, jack: [-1.905, 0.155], jackPitch: 0.205, lampX: -0.885, lampY: 0.3 };
 const RUBIN = { ...GB, z: 0.0205, open: 0.0055, faceZ: 4.372, handleZ: 4.78, rearZ: -3.7, connectorZ: -3.74, couplerZ: -4.44 };
 export const SWITCH_TRAY = Object.freeze({
   gb200: { ...GB, chips: [[-0.52, -2.71], [0.52, -2.71]] },

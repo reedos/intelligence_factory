@@ -867,7 +867,8 @@ function buildNVL({ quality, model }) {
   // the fan row's center channel, over the PDB between its two converters into the 48 V input block ahead of them (NVIDIA's
   // top views: thick cables down the center ending in a black block between the finned converters)
   const P = NVL_PDB, pdbRear = P.z - P.d / 2, dcY = 0.17;
-  const dcPath = s => [[s * 0.04, 0.17, ZB + 0.25], [s * 0.04, dcY, ZB + 0.6], [s * 0.04, dcY, P.inZ - 0.34], [P.inX + s * 0.05, floorY + 0.1, P.inZ - 0.08]];
+  // straight up the middle, across ahead of the fans and beside the right converter to the input block, as the parts kit runs them
+  const dcPath = s => [[s * 0.04, 0.17, ZB + 0.25], [s * 0.04, dcY, ZB + 0.6], [s * 0.04, dcY, 0.3], [s * 0.04 + P.inX * 0.35, 0.165, 0.62], [P.inX + s * 0.05, 0.155, 0.95], [P.inX + s * 0.05, 0.155, 1.6], [P.inX + s * 0.05, floorY + 0.1, P.inZ - 0.08]];
   for (const s of [-1, 1]) tube(N, dcPath(s), 0.03, dcCable, { seg: 14 });
   const dcBox = [[-0.25, 0.03, ZB - 0.3, 0.25, 0.33, ZB + 0.3], [-0.08, 0.1, ZB + 0.2, P.inX + 0.1, 0.22, P.inZ]];
 
@@ -996,7 +997,10 @@ function buildNVL({ quality, model }) {
   const coolingFlows = [];                                 // the beads that ride in the hoses lift with the layer
   for (const bx of NVL_BOARD_X) {
     const boardW = 2 * gpuW + cpuW + 2 * nicEach;
-    const { sup, ret, hoseSup, hoseRet, cross, crossKind } = nvlHose(bx);
+    const { sup: supAll, ret: retAll, hoseSup: supHose, hoseRet: retHose, cross, crossKind } = nvlHose(bx);
+    // the beads keep inside the drawn tube: they start and stop a hose's width short of its open end, which shows once the layer is lifted
+    const short = L => { const [a, b] = L, d = Math.hypot(...b.map((v, k) => v - a[k])), u = Math.min(.9, .075 / d); return [a.map((v, k) => v + (b[k] - v) * u), ...L.slice(1)]; };
+    const back = L => short(L.slice().reverse()).reverse(), sup = short(supAll), hoseSup = short(supHose), ret = back(retAll), hoseRet = back(retHose);
     // power-mode coolant beads stay small and below clipping: the heat layer carries the coolant story, and only it draws the water under
     // the closed covers (thin bright lines over black covers looked like cracks in them)
     const beads = [flow(hoseSup, 'cool', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false }), flow(hoseRet, 'warm', { count: 14, speed: 0.8, size: 0.022, k: 1.5, trail: false })];
@@ -1305,12 +1309,13 @@ function buildNVL({ quality, model }) {
   }
   for (const c of CBL.drive) sweepRound(N, thinPoly(c.poly, 4, 0.12), c.r, CM.mcioSleeve, 12);
   // cable ties: a nylon band round each DensiLink bundle just behind the fan row and round each NIC's pair before its cage, its
-  // locking head on top (nvl-tray-layout.js ties)
+  // locking head on it (nvl-tray-layout.js ties)
   for (const t of CBL.ties) {
     const b = 0.013, w = 0.046, cx = (t.x0 + t.x1) / 2, cy = (t.y0 + t.y1) / 2, iw = t.x1 - t.x0, ih = t.y1 - t.y0;
     for (const sy of [-1, 1]) N.box(iw + 2 * b, b, w, CM.tie, cx, cy + sy * (ih / 2 + b / 2), t.z);
     for (const sx of [-1, 1]) N.box(b, ih, w, CM.tie, cx + sx * (iw / 2 + b / 2), cy, t.z);
-    N.box(0.07, 0.05, 0.062, CM.tie, cx + iw / 2 - 0.035, t.y1 + b + 0.025, t.z);
+    if (t.z < 0) N.box(0.05, 0.07, 0.062, CM.tie, cx + Math.sign(cx) * (iw / 2 + b + 0.025), t.y0 + 0.05, t.z);   // beside it: the drive cables pass over this one
+    else N.box(0.07, 0.05, 0.062, CM.tie, cx + iw / 2 - 0.035, t.y1 + b + 0.025, t.z);
   }
   // the connectors at each superchip board's front edge: the BMC's
   for (const x of FRONT.edgeConn.x) S.box(0.1, 0.04, 0.05, MAT.black, x, floorY + 0.04, FRONT.edgeConn.z);
@@ -1494,28 +1499,25 @@ function buildNVL({ quality, model }) {
   // seats it. The plates' pin rides with the layer.
   const cooling = coolingLift(scene, { liftOnPick: ['gpu', 'grace', 'nic', 'gpuheat', 'cx', 'vrm', 'lpddr', 'c2c'], seatOnPick: ['coldplates'] });
   const coldplatesHot = { pos: [NVL_GPU[1][0], 0.42, NVL_GPU[1][1]], rides: 'cooling', view: { pos: [-3.2, 2.3, -0.4], target: [-0.9, 0.22, -2.4] } };
-  // GPU close-up: from the front, in the gap between the board and the lifted plates, looking down on the package (dies and
-  // HBM), as on H100 and Rubin. Picking the part lifts the cooling layer first (cooling-lift.js). Farther out along the same
-  // line Grace's lifted plate stands in the way, so the view stays inside it; a phone, which has to stand back, looks from the rear.
-  const gpuClose = { pos: [gpus[3][0], 0.2, gpus[3][1]], exposure: 0.9,
-    view: { exact: true, pos: [gpus[3][0] - 0.16, 0.62, gpus[3][1] + 0.96], target: [gpus[3][0], 0.07, gpus[3][1] - 0.02],
-      portrait: { pos: [gpus[3][0] + 0.06, 0.98, gpus[3][1] - 1.01], target: [gpus[3][0], 0.07, gpus[3][1] - 0.02] } } };
-  // One cover lies over Grace and one over each pair of GPUs, so what is under them is looked at from the side or the front, low enough to
-  // pass under the lifted covers (their copper stands 0.12 + NVL_PLATE_LIFT over the floor); a phone, which stands back, on the same line.
+  // Picking a part under the covers lifts them first (cooling-lift.js), 16 cm up, clear of these views: each looks down over the front of
+  // its part from under the lifted layer (its copper stands 0.12 + NVL_PLATE_LIFT over the floor, its hoses' free ends as high), steep
+  // enough to see over the walls and the fan row. A phone stands farther back on the same line.
+  const under = (at, from, far, more = {}) => ({ exact: true, pos: from, target: at, portrait: { pos: far, target: at }, ...more });
+  const gpuAt = [gpus[3][0], 0.07, gpus[3][1] - 0.02];
+  const gpuClose = { pos: [gpus[3][0], 0.2, gpus[3][1]], exposure: 0.9, view: under(gpuAt, [gpuAt[0] - 0.16, 1.02, gpuAt[2] + 1.18], [gpuAt[0] - 0.12, 1.42, gpuAt[2] + 1.5]) };
   const c0 = cpus[0][0], vrmAt = [g0x, 0.07, g0z + VRM_DZ];
-  const under = (at, from, far) => ({ exact: true, pos: from, target: at, portrait: { pos: far, target: at } });
-  const graceView = under([c0, 0.07, cpus[0][1]], [c0 - 1.3, 0.85, cpus[0][1] + 0.35], [c0 - 2.2, 1.35, cpus[0][1] + 0.5]);
-  const c2cView = under([c0 + 0.1, 0.06, -2.32], [c0 - 1.2, 0.84, -2.2], [c0 - 2.1, 1.34, -2.1]);
-  const vrmView = under(vrmAt, [g0x + 0.12, 0.58, vrmAt[2] + 1.0], [g0x + 0.1, 0.95, vrmAt[2] - 2.0]);
-  const heatView = under([gpus[3][0], 0.24, gpus[3][1] + 0.05], [gpus[3][0] + 1.5, 0.85, gpus[3][1] + 0.75], [gpus[3][0] + 2.5, 1.25, gpus[3][1] + 1.2]);
+  const graceView = under([c0, 0.07, cpus[0][1] - 0.02], [c0 + 0.2, 1.42, cpus[0][1] + 1.5], [c0 + 0.16, 1.5, cpus[0][1] + 1.75]);
+  const c2cView = under([c0 + 0.1, 0.06, -2.36], [c0 + 0.32, 1.4, -0.86], [c0 + 0.2, 1.52, -0.72]);
+  const vrmView = under(vrmAt, [g0x + 0.14, 0.98, vrmAt[2] + 1.12], [g0x + 0.1, 1.4, vrmAt[2] + 1.5]);
+  const heatView = under([gpus[3][0] - 0.1, 0.5, gpus[3][1] + 0.05], [gpus[3][0] + 2.3, 1.45, gpus[3][1] + 1.3], [gpus[3][0] + 2.7, 1.5, gpus[3][1] + 1.6]);
   scene.userData.traySkins = NVL_SKINS;   // how the authored model's blacks, bronze and boards sit in the level's light (compute-art-direction.js)
   finishCompute(scene, finish);
   scene.userData.gpuPackageDrawn = pkgLog;
   scene.userData.computeGeneration = { id: model.accel.id, gpus: 4, cpus: 2, fans: NVL_FANS.length, fanRotors: NVL_FAN_ROTORS.length, dpuCount: dpuX.length, nicCount: 4, nic: ultra ? 'ConnectX-8' : 'ConnectX-7',
     memoryModules: 'soldered LPDDR5X', lpddrPerCpu: nLp, nicBoards: 2, densiLinkCables: FRONT.cables.densilink.length, mcioCables: 2 * FRONT.cables.host.length + FRONT.cables.drive.length, cableTies: FRONT.cables.ties.length, quickDisconnects: 2, mgmtJacks: FRONT.mgmt.length, driveBays: dv.x.length, drivesFitted: dv.fitted.length, depthMm: D * 100, representative: true };
   const hs = (p, off) => ({ pos: p, view: { pos: p.map((v, i) => v + off[i]), target: p } });
-  // the NICs are seen with the cooling lifted, from the front and low: under the lifted plates and hoses
-  const nicHot = hs([nicCardX[2], 0.3, nicZ], [0.9, 0.5, 1.5]);
+  // the NICs are seen with the cooling lifted, from the front over the fan row
+  const nicHot = hs([nicCardX[2], 0.3, nicZ], [0.3, 1.15, 1.2]);
   const osfpHot = { pos: [nicX[2], 0.46, ZF - 0.2], view: { pos: [nicX[2] + 0.6, 1.4, ZF + 3.0], target: [nicX[2], 0.2, ZF - 0.3] } };
   const fansHot = hs([0.42, 0.5, NVL_FANS[0].z], [1.9, 1.9, 3.2]);
   const qdHot = { pos: [NVL_REAR.qd.outlet, 0.4, ZB - 0.1], view: { pos: [3.4, 2.2, ZB - 2.6], target: [1.6, 0.2, ZB] } };

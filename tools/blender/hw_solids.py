@@ -493,3 +493,21 @@ def floating(sets, gap=.0025):
                             up[x] = y
         bad += [(word, SOLIDS[g[0]], len(g)) for g in groups_()[1:]]
     return bad
+
+
+def lift_overlaps(moves, stays, lift, step=.012, seated=lambda a, b: 0.):
+    """what a lifting layer runs into on its way straight up: every solid of `moves` against every solid of `stays`, from its seat to `lift` in
+    steps of `step`. seated(a, b): how far up a pair may still be inside one another (a hose's nozzle in its coupling), else none at all"""
+    def tree(groups, dy=0.):
+        L = [k for k, q in enumerate(SOLIDS) if q[0] in groups]
+        T = np.concatenate([SOLIDS[k][3] for k in L]); own = np.concatenate([np.full(len(SOLIDS[k][3]), k) for k in L])
+        V = T.reshape(-1, 3) + (0, dy, 0)
+        return BVHTree.FromPolygons(V.tolist(), np.arange(len(V)).reshape(-1, 3).tolist(), all_triangles=True), own
+    fixed, of = tree(stays)
+    bad = {}
+    for dy in np.arange(0., lift + step / 2, step):
+        up, om = tree(moves, dy)
+        for a, b in {(int(om[a]), int(of[b])) for a, b in up.overlap(fixed)}:
+            if dy > seated(SOLIDS[a], SOLIDS[b]) - 1e-9:
+                q = bad.setdefault((a, b), [dy, dy]); q[1] = dy
+    return [(SOLIDS[a], SOLIDS[b], *q) for (a, b), q in sorted(bad.items())]

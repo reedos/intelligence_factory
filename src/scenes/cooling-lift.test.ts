@@ -201,7 +201,11 @@ describe('Vera Rubin and the DGX H100 are seated too', () => {
     for (const [seated, lifted] of [[c, c.lifted], [c.portrait, c.lifted.portrait]]) expect(up(lifted)).toBeLessThan(up(seated) - .15);
     // the camera's line to the middle of the board passes under the raised plates' near edge, so they do not hide it
     const [x, y, z] = c.lifted.pos, at = 2.2 / x; expect(y * at).toBeLessThan(b.scene.userData.cooling.lift); expect(z).toBeGreaterThan(0);
-    expect(tray.build(opts('gb300')).camera.lifted).toBeUndefined();
+  });
+  for (const accel of ['gb200', 'gb300']) it(`${accel}: with the cooling lifted the overview looks in between the two layers, and the covers clear the boards`, () => {
+    const b = tray.build(opts(accel)), c = b.camera, up = (v: any) => (v.pos[1] - v.target[1]) / Math.hypot(...v.pos.map((p: number, i: number) => p - v.target[i]));
+    expect(up(c.lifted)).toBeLessThan(up(c)); expect(up(c.lifted.portrait)).toBeLessThan(up(c));
+    expect(c.lifted.pos[2]).toBeGreaterThan(0); expect(b.scene.userData.cooling.lift).toBeGreaterThanOrEqual(1.5);
   });
   it('DGX H100: the front-right GPU heat sink is the layer, seated, and lifts on a pick of the GPU', () => {
     const b = tray.build(opts('h100')), c = b.scene.userData.cooling, box = new THREE.Box3().setFromObject(c.layer);

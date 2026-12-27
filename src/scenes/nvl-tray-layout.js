@@ -20,8 +20,9 @@ export const NVL_ZF = NVL_TRAY.D / 2, NVL_ZB = -NVL_ZF, NVL_FLOOR_Y = 0.03;
 // stands above its drawing datum (floor + 0.1): the package tops are 0.122 (GPU dies and HBM), 0.12 (Grace's lid) and 0.14
 // (ConnectX on its mezzanine). The viewer lifts the whole layer NVL_PLATE_LIFT to show the chips (stage: the Lift cooling
 // control; picking a part under a plate lifts it). Until 12/03/2026 the layer was drawn lifted all the time; seated with a
-// lift is Reed's choice of 11/02/2026 for the Unreal build, carried here on 12/03/2026.
-export const NVL_PLATE_LIFT = 0.55, NVL_PLATE_TIM = 0.004, NVL_PLATE_SEAT = { gpu: 0.036, cpu: 0.034, nic: 0.054 };
+// lift is Reed's choice of 11/02/2026 for the Unreal build, carried here on 12/03/2026. 16 cm since 12/26/2026 (0.55 until then):
+// the covers clear the view of the boards, as Vera Rubin's do.
+export const NVL_PLATE_LIFT = 1.6, NVL_PLATE_TIM = 0.004, NVL_PLATE_SEAT = { gpu: 0.036, cpu: 0.034, nic: 0.054 };
 // Two superchip boards ("2 Bianca boards", SemiAnalysis), each one Grace and two GPUs, side by side across the rear half.
 export const NVL_BOARD_X = [-1.04, 1.04];
 export const NVL_BOARD = { w: 1.9, z0: NVL_ZB + 0.12, z1: -0.7 };
@@ -258,7 +259,7 @@ function nvlCables(F) {
   const pairs = NVL_NIC.map(([nx], i) => {
     const s = Math.sign(nx), inner = Math.abs(nx) < 1, ry = DL.rows[inner ? 0 : 1], cg = F.cageX[i], C = s * CH;
     const approach = inner ? [[nx + s * 0.03, 0.31, -0.62], [nx + s * 0.09, 0.2, -0.44], [C, ry + 0.012, -0.27]]
-      : [[nx - s * 0.01, 0.345, -0.64], [nx - s * 0.3, 0.33, -0.5], [C + s * 0.16, ry + 0.07, -0.34], [C, ry + 0.01, -0.2]];
+      : [[nx - s * 0.01, 0.345, -0.64], [nx - s * 0.3, 0.33, -0.5], [C + s * 0.16, ry + 0.05, -0.34], [C, ry + 0.005, -0.2]];
     // in the module the outer NIC's pair stays up over the inner NIC's until it is clear of it, then drops to the floor
     const module = inner ? [[C + s * 0.3, ry, 0.88], [cg + s * 0.05, F.cageY, 1.35], [cg + s * 0.15, F.cageY, 1.9], [cg + s * 0.05, F.cageY, 2.45]]
       : [[C + s * 0.3, ry, 0.88], [C + s * 0.62, 0.216, 1.1], [cg - s * 0.14, 0.195, 1.36], [cg, F.cageY, 1.66]];
@@ -312,7 +313,7 @@ function nvlCables(F) {
   // the module's low inner wall and forward into the card's rear edge. GB300: back over the PDB beside its converters (the left
   // outer one over the PDB's left edge), side by side through the fan row's center channel above the host cable, back between
   // the superchip boards, then out over the receptacles and behind the DensiLink heads to the mezzanine beside its ConnectX-8 (the
-  // outer NIC's passing in front of the inner NIC's receptacle).
+  // outer NIC's passing in front of the inner NIC's receptacle). Rerouted 12/26/2026 (close-up review D4): see below.
   const DC = F.driveConn;
   const drive = F.storage.map((st, k) => {
     const x = DC.x[k], start = [x, +(DC.y + 0.005).toFixed(4), +(DC.z - 0.11).toFixed(4)], [lx, lz] = st.land, s = Math.sign(lx);
@@ -324,18 +325,19 @@ function nvlCables(F) {
       // the drive nearest its card carries its slack as a low bow in the center bay, under the other's cable
       if (!far && s < 0) pts.splice(1, 3, [x + 0.01, 0.19, 2.08], [-0.67, 0.225, 1.8], [-0.65, 0.245, 1.6], [-0.69, 0.25, 1.48], [-0.76, 0.25, 1.455], [-0.82, 0.255, 1.54], [-0.92, 0.27, 1.7]);
     } else {
-      const outer = Math.abs(NVL_NIC[st.index][0]) > 1, xc = s < 0 ? (outer ? -0.5 : -0.08) : (outer ? 0.3 : 0.07), xch = s * (outer ? 0.146 : 0.06);   // 0.146 (was 0.14): the left pair came within 0.057 of each other ahead of the fans, under two cable radii
-      // Across the NIC row the two cables of a board lie side by side over the inner NIC's seated cold plate (its lid and screws end at
-      // 0.297), under that plate's hose (from 0.39) and between its fitting (to z -1.095) and the DensiLink boots (from
-      // z -0.93): at y 0.336, the inner NIC's cable in the lane at z -1.034, the outer NIC's beside it at -0.962, which then
-      // passes in front of the inner NIC's landing. They come down to that height only past the centre's host cable.
-      // (Until 12/03/2026 they crossed at 0.385, where the hose and fitting of the seated plate now are; the lanes are the
-      // Unreal build's, seat_plates.py gb300_cable.)
-      const top = +(NVL_MEZZ.top + MCIO.plug.top).toFixed(4), yc = 0.336, lane = outer ? -0.962 : -1.034;
-      pts = [start, [x, 0.22, 2.08], [xc, 0.34, 1.8], [xc, 0.34, 0.9], [xch, 0.365, 0.42], [xch, 0.36, FAN_Z0 - 0.04], [xch, 0.365, -0.42], [xch + s * 0.02, 0.375, -0.7],
-        // (the inner one stays up over the host cable's split boot, which stands to 0.34 at |x| 0.21)
-        [s * (outer ? 0.34 : 0.25), yc + (outer ? 0.03 : 0.05), lane + (outer ? 0.13 : 0.07)], [s * (outer ? 0.46 : 0.4), yc, lane], [s * 0.72, yc, lane],
-        ...(outer ? [[lx - s * 0.14, yc, lane - 0.02], [lx - s * 0.02, yc + 0.012, lz + 0.05]] : [[lx - s * 0.01, yc + 0.005, lz + 0.05]]), [lx, top, lz]];
+      // Two a side: stacked between the 48 V cables and that side's converter (NVIDIA's top view keeps the orange pair in sight), across
+      // ahead of the fans and back through the fan row's side channel over the DensiLink bundle, then straight back under the hoses to the
+      // gap beside the inner NIC's cover: nothing runs over a cover, so the cooling layer lifts clear. The outer NIC's goes on out along the
+      // covers' front edge. On the right they pass over the BlueField-3's host cable ahead of the fans.
+      const outer = Math.abs(NVL_NIC[st.index][0]) > 1, top = +(NVL_MEZZ.top + MCIO.plug.top).toFixed(4), m = L => L.map(([a, b, c]) => [s * a, b, c]);
+      const front = s < 0
+        ? (outer ? [start, [x + 0.02, 0.2, 2.13], [-0.45, 0.255, 2.0], [-0.2, 0.262, 1.87], [-0.088, 0.25, 1.68], [-0.088, 0.24, 1.3], [-0.09, 0.25, 0.92], ...m([[0.24, 0.31, 0.68], [0.48, 0.335, 0.62], [0.68, 0.325, 0.56]])]
+          : [start, [x + 0.03, 0.17, 2.13], [-0.2, 0.17, 1.98], [-0.088, 0.17, 1.75], [-0.088, 0.17, 1.3], [-0.09, 0.18, 0.92], ...m([[0.17, 0.235, 0.66], [0.4, 0.27, 0.555], [0.58, 0.295, 0.535]])])
+        : (outer ? [start, [x + 0.02, 0.24, 2.13], [0.3, 0.36, 1.96], [0.327, 0.396, 1.72], [0.327, 0.338, 1.4], [0.327, 0.33, 0.88], [0.4, 0.39, 0.69], [0.56, 0.395, 0.6], [0.69, 0.35, 0.535]]
+          : [start, [x + 0.01, 0.2, 2.15], [0.06, 0.32, 2.02], [0.24, 0.335, 1.84], [0.327, 0.318, 1.66], [0.327, 0.255, 1.4], [0.327, 0.253, 0.88], [0.345, 0.354, 0.63], [0.45, 0.362, 0.55], [0.6, 0.32, 0.53]]);
+      const xch = outer ? 0.755 : 0.686, back = outer ? 0.866 : 0.8;
+      pts = [...front, ...m([[xch, 0.3, 0.42], [xch, 0.3, FAN_Z0 - 0.02], [outer ? 0.822 : 0.742, 0.324, -0.24], [outer ? 0.866 : 0.795, 0.35, outer ? -0.4 : -0.36], [outer ? 0.868 : 0.806, outer ? 0.334 : 0.324, -0.53], [back, 0.326, -0.64], [back, 0.33, -0.78],
+        ...(outer ? [[0.93, 0.33, -0.895], [1.05, 0.33, -0.92], [1.17, 0.33, -0.922], [1.225, 0.332, -0.99]] : [[0.795, 0.335, -0.94]])]), [lx, top + 0.014, lz + 0.045], [lx, top, lz]];
     }
     pts = pts.map(r4);
     return { kind: 'mcio4', drive: k, to: st.to, index: st.index, from: [x, start[2]], land: st.land, r: BU.x4, pts, poly: curve(pts) };
@@ -376,14 +378,14 @@ export function nvlHose(bx) {
   const gz = NVL_GPU[0][1], cz = NVL_CPU[0][1], [xL, xR] = NVL_GPU.filter(([x]) => Math.sign(x) === s).map(([x]) => x), yG = 0.345, yN = 0.42, yC = 0.3;
   const long = s > 0
     ? [[0.66, 0.335, -0.36], [0.79, yN, -0.58], [0.85, yN, -0.8], [0.93, yN, -1.0], [1.0, yN, -1.22], [1.04, 0.36, -1.5], [bx + 0.01, yG, -1.8], [bx + 0.01, yG, -2.5]]
-    : [[-1.02, 0.31, -0.235], [-0.93, 0.395, -0.27], [-0.85, 0.43, -0.4], [-0.86, 0.43, -0.52], [-0.98, 0.43, -0.68], [-1.12, 0.43, -0.85], [-1.17, 0.433, -1.05], [-1.14, yN, -1.28], [-1.075, 0.36, -1.52], [bx + 0.01, yG, -1.85], [bx + 0.01, yG, -2.5]];
+    : [[-1.02, 0.31, -0.235], [-0.94, 0.4, -0.27], [-0.875, 0.445, -0.39], [-0.88, 0.44, -0.52], [-0.98, 0.43, -0.68], [-1.12, 0.43, -0.85], [-1.17, 0.433, -1.05], [-1.14, yN, -1.28], [-1.075, 0.36, -1.52], [bx + 0.01, yG, -1.85], [bx + 0.01, yG, -2.5]];
   const short = s > 0
     ? [[1.22, yG, -1.84], [1.26, 0.36, -1.5], [1.3, 0.41, -1.28], [1.3, yN, -1.06], [1.21, 0.43, -0.85], [1.05, 0.43, -0.67], [0.94, 0.43, -0.52], [0.92, 0.43, -0.4], [0.96, 0.395, -0.27], [1.04, 0.31, -0.235]]
     : [[-0.86, yG, -1.84], [-0.87, 0.36, -1.5], [-0.88, 0.41, -1.28], [-0.87, yN, -1.02], [-0.79, yN, -0.8], [-0.69, yN, -0.58], [-0.54, 0.375, -0.42], [-0.4, 0.22, -0.32]];
   const [wx, wz] = K.drop.warm, [kx, kz] = K.drop.cool, y0 = K.y;
   // the drawn hose's end at its manifold: into a coupler, or down onto a cross pipe
-  const from = s > 0 ? [[kx, y0 + 0.04, kz], [r(kx + 0.03), 0.14, kz], [0.5, 0.25, -0.4]] : [[-cap, C.y, C.z[0]], [-1.1, 0.2, -0.255]];
-  const to = s > 0 ? [[1.1, 0.2, -0.255], [cap, C.y, C.z[0]]] : [[-0.35, 0.12, wz], [wx, y0 + 0.04, wz]];
+  const from = s > 0 ? [[kx, y0 + 0.04, kz], [r(kx + 0.01), 0.16, kz], [0.48, 0.26, -0.41]] : [[-cap, C.y, C.z[0]], [-1.11, 0.18, -0.262]];
+  const to = s > 0 ? [[1.11, 0.18, -0.262], [cap, C.y, C.z[0]]] : [[-0.345, 0.16, -0.293], [wx, y0 + 0.04, wz]];
   const hoseSup = P([...from, ...long]), hoseRet = P([...short, ...to]);
   // under the covers: along the bar to the right GPU, straight across both; off the left one down its middle and in to Grace
   const x0 = hoseRet[0][0], zi = r(gz + 0.12), zo = r(gz - 0.12), zg = r((gz + 0.5 + cz - 0.45) / 2);

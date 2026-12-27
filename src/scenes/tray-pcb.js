@@ -127,6 +127,16 @@ function nvlLayout(accel) {
     L.boards.push({ x: bx, z: (CB.z0 + CB.z1) / 2, w: CB.w, d: CB.z1 - CB.z0 });
     for (const sx of [-1, 1]) for (const z of [CB.z0 + 0.27, CB.z1 - 0.05]) L.holes.push([bx + sx * (CB.w / 2 - 0.04), z, 0.014]);
   }
+  // GB200's small board at the rear of each I/O module (gb_tray_compute.py module_board): two connectors on its rear edge, one along its
+  // front, three packages between them
+  if (accel === 'gb200') for (const bx of F.bays) {
+    const x0 = bx - 0.475, x1 = bx + 0.335, z0 = 1.055, z1 = 1.525;
+    L.boards.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 });
+    for (const c of [x0 + 0.235, x0 + 0.525]) part(L, 'module board connector', c, z0 + 0.08, 0.25, 0.17);
+    part(L, 'module board front connector', (x0 + 0.2 + x1 - 0.15) / 2, z1 - 0.047, x1 - x0 - 0.35, 0.03);
+    [[x1 - 0.265, z0 + 0.3, 0.075], [x0 + 0.29, z0 + 0.31, 0.055], [x1 - 0.3, z0 + 0.42, 0.035]].forEach(([x, z, w], i) => L.pkgs.push({ x, z, w, d: w, ref: `U${80 + i}`, fan: 1, m: 0.006 }));
+    for (const x of [x0 + 0.045, x1 - 0.045]) for (const z of [z0 + 0.07, z1 - 0.055]) L.holes.push([x, z, 0.014]);
+  }
   // each BlueField-3 card over its bay's cage board (painted over it: the card is the upper deck), its chip under the sink
   // and its two standoffs
   for (const x of F.dpuX) {

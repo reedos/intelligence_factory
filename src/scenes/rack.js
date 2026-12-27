@@ -868,10 +868,10 @@ function buildNVL({ quality, model, state }) {
   // the tray level tones its own white parts down (tray-rubin.js SKINS); under the rack's stronger lamps they burned out
   // its side walls are bare steel, which stands black against this level's dark surroundings: the pan's satin finish instead
   // The bronze is a mirror of dark surroundings here: less metallic, it keeps the
-  // color NVIDIA's rack figures give the whole front.
-  const steel = { tone: 0.62, metal: 0.5, rough: 0.6 }, bronze = { tone: 1.04, metal: 0.7, rough: 0.42 };
+  // color NVIDIA's rack figures give the whole front. Vera Rubin's champagne the same: its upright face stood near black under the handles.
+  const steel = { tone: 0.62, metal: 0.5, rough: 0.6 }, bronze = { tone: 1.04, metal: 0.7, rough: 0.42 }, champagne = { tone: 0.98, metal: 0.6, rough: 0.44 };
   scene.userData.pulledTones = { 'Tray frame white': { tone: 0.34 }, 'Tray spring white': { tone: 0.5 }, 'Tray wall steel': steel, 'Tray hose gray': { tone: 0.5 }, 'Tray connector white': { tone: 0.55 }, 'Tray board green': { tone: 0.42 },
-    'Tray bronze': bronze, 'Tray bronze carrier': bronze, 'Tray bronze shade': bronze, 'Tray sheet steel': { tone: 0.72, metal: 0.6 }, 'Tray pan gray': { tone: 0.8, metal: 0.6 } };
+    'Tray bronze': bronze, 'Tray bronze carrier': bronze, 'Tray bronze shade': bronze, 'Tray champagne': champagne, 'Tray champagne door': champagne, 'Tray sheet steel': { tone: 0.72, metal: 0.6 }, 'Tray pan gray': { tone: 0.8, metal: 0.6 } };
   const pulled = new Builder();
   const TU = TRAY_UNIT;
   const plates = (rubin ? RUBIN_COLD_PLATES : NVL_COLD_PLATES).map(p => ({ x: p.x * TU, z: p.z * TU, w: p.w * TU, d: p.d * TU, kind: p.kind }));
@@ -888,8 +888,8 @@ function buildNVL({ quality, model, state }) {
   // One of the nine existing switch trays is opened for service inspection.
   // Its rear remains connected to the illustrative spine through schematic
   // motion only; the service displacement is not extra production cabling.
-  // the opened switch tray keeps its front where it was (z 1.065) at its own depth (770 mm on GB200/GB300)
-  const swD = DEPTH.switch, sy = trayY(SWITCH_PULLED), sz = 1.065 - swD / 2, sw0 = sz + switchTray.open;
+  // the opened switch tray stands out until its switches clear the closed tray above it (nvl-rack-seat.js), at its own depth
+  const swD = DEPTH.switch, sy = trayY(SWITCH_PULLED), sw0 = switchTray.out, sz = sw0 - switchTray.open;
   scene.userData.switchTray = { y: sy, z: sz, depth: swD, floor: sy - U / 2, origin: sw0 };   // the opened switch tray's frame; origin: the kit's own (tools/rack-trays.mjs)
   S.box(trayW,.004,swD,PAN,0,sy-U/2+.004,sz);
   S.box(.405,.003,swD-.22,MAT.pcbBlack,0,sy-U/2+.009,sz-.02);
@@ -910,7 +910,7 @@ function buildNVL({ quality, model, state }) {
       {count:8,speed:.55,size:.006,trailR:.002,audit:{within:[[cart-.03,yb-.02,swRear-.01,cart+.03,yb+.03,swRear+.05],[cart-.04,sy-.03,face-.013,cart+.04,sy+.03,Math.max(RZ+.025,rubin?sw0+switchTray.connectorZ*TRAY_UNIT+.002:0)]],why:'through the tray rear NVLink connector, then its own slot connector and cartridge'}}));
   });
   switchFront(N, sy - U / 2, sw0, switchTray);
-  slide(S,sy-U/2,-.335,1.01);
+  slide(S,sy-U/2,-.335,sz+swD/2-.055);
   scene.userData.computeGeneration={id:model.accel.id,computeTrays:18,switchTrays:9,switchChipsPerTray:switchChips,openedSwitchChips:switchPositions.length,computeFans:rubin?0:8,representative:true};
 
   // ---------- rear: busbar, clips, NVLink spine, manifolds ----------
@@ -1277,7 +1277,7 @@ function buildNVL({ quality, model, state }) {
       shelves: { pos: [0.25, trayY(33), ZF - 0.05], view: { pos: [0.7, 1.9, 1.5], target: [0, trayY(33), ZF] } },
       busbar: { pos: [0.03, trayY(11), bbRear], view: { pos: [0.3, 1.3, -1.65], target: [0, 0.95, bbRear] } },
       compute: { pos: [0.2, py + 0.03, pz + 0.2], view: { pos: [0.6, 1.8, 1.7], target: [0, py, pz] } },
-      nvswitch: { pos: [-.12, sy + .04, sz], view: { pos: [.65, sy + .75, sz + 1.0], target: [0, sy, sz] } },
+      nvswitch: { pos: [switchPositions[0][0], sy + .012, sz + switchPositions[0][1]], view: { pos: [.65, sy + .75, sz + 1.0], target: [0, sy, sz] } },
       spine: spineHot,
       manifold: manifoldHot,
     },
@@ -1289,7 +1289,7 @@ function buildNVL({ quality, model, state }) {
     },
     dataHotspots: {
       tp: { pos: [-0.2, trayY(16), ZF - 0.05], view: { pos: [1.2, 1.4, 2.2], target: [0, 1.0, 0] } },
-      nvswitch: { pos: [-.12, sy + .04, sz], view: { pos: [.65, sy + .75, sz + 1.0], target: [0, sy, sz] } },
+      nvswitch: { pos: [switchPositions[0][0], sy + .012, sz + switchPositions[0][1]], view: { pos: [.65, sy + .75, sz + 1.0], target: [0, sy, sz] } },
       spine: spineHot,
       uplinks: { pos: [fx, H + 0.2, fz], view: { pos: [1.3, 2.9, 2.2], target: [0.2, 2.2, fz] } },
       // Front cage rows, fiber managers and the patch strip, with the opened

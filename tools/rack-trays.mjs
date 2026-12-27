@@ -29,7 +29,7 @@ const near = (a, b, t = 6e-4) => Math.abs(a - b) < t;
 const rubin = accel === 'rubin', sw = SWITCH_TRAY[accel], seat = rubin ? RUBIN_RACK_SEAT : NVL_RACK_SEAT, FACE = RACK.D / 2 - 0.07, REAR = FACE - (rubin ? 0.9 : 0.766), RAIL = RACK.D / 2 - 0.06;
 const y0 = i => trayY(i, accel) - U / 2, rows = kind => LAYOUT.map((k, i) => k === kind ? i : -1).filter(i => i >= 0);
 const trays = [...rows('compute'), ...rows('switch')], rowOf = y => trays.find(i => Math.abs(y - trayY(i, accel)) < U / 2);
-const middle = 1.065 - (rubin ? 0.45 : 0.385), opened = middle + sw.open;      // the opened switch tray (rack.js scene.userData.switchTray)
+const opened = sw.out, railEnd = sw.out - sw.open + (rubin ? 0.45 : 0.385) - 0.055;      // the opened switch tray (rack.js scene.userData.switchTray) and its slide rails' front end
 const pulledFront = FACE + (rubin ? 0.95 : 0.95 - (0.9 - 0.766) / 2);                                // the pulled compute tray's front (rack.js)
 const STAYS = /^(Cable manager|Hook-and-loop|Tray (?!pan satin|cavity black))/;   // Tray ...: a front already here from the kit
 let dropped = 0;
@@ -51,10 +51,10 @@ function fate(name, b) {
     }
   }
   // the two opened trays' slide rails, with their edges: from 34 mm off the tray's walls to right against them (rack.js slide)
-  const out = row === PULLED ? [0.254, 0.266, pulledFront - 0.05] : row === SWITCH_PULLED ? [0.245, 0.255, 1.01] : null;
+  const out = row === PULLED ? [0.254, 0.266, pulledFront - 0.05] : row === SWITCH_PULLED ? [0.245, 0.255, railEnd] : null;
   if (out && Math.min(Math.abs(lo[0]), Math.abs(hi[0])) > 0.2415 && x < 0.2675 && size[2] > 0.5 && size[1] < 0.014 && !STAYS.test(name)) {
     if (!/^Physical/.test(name)) return null;                                                                // hairline edges on the old, wider rail
-    return v => [Math.sign(v[0]) * (0.2222 + (Math.abs(v[0]) - out[0]) / (out[1] - out[0]) * 0.0042), y0(row) + (v[1] > c[1] ? 0.014 : 0.002), Math.min(v[2], out[2])];
+    return v => [Math.sign(v[0]) * (0.2222 + (Math.abs(v[0]) - out[0]) / (out[1] - out[0]) * 0.0042), y0(row) + (v[1] > c[1] ? 0.014 : 0.002), v[2] > c[2] ? out[2] : v[2]];
   }
   if (rubin) return undefined;                                                                               // the rails and ears moved with its compute trays' fronts
   if (near(lo[2], RAIL - 0.006) && near(hi[2], RAIL + 0.006) && size[1] > 1.9) return v => [Math.abs(v[0]) < 0.23 ? Math.sign(v[0]) * seat.railInner : v[0], v[1], v[2] + seat.railZ - RAIL];
