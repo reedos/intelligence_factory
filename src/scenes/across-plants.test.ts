@@ -3,7 +3,7 @@ import { it, expect } from 'vitest';
 import { feature } from 'topojson-client';
 import us from 'us-atlas/states-10m.json';
 import { SITES, DEFAULT_PLACE, albers } from '../model/sites';
-import { WIND_R, windLayout, windFootprint, solarLayout, solarFootprint, SOLAR, placePlants, plantAvoid, siteSupply, SITE_SUPPLY, STATE_LEAD, plantsAround, PLAINS } from './across-plants.js';
+import { WIND_R, windLayout, windFootprint, solarLayout, solarFootprint, SOLAR, placePlants, plantAvoid, siteSupply, SITE_SUPPLY, STATE_LEAD, plantsAround, PLAINS, YARDS, inTown } from './across-plants.js';
 
 // the same projection and state rings as across.js
 const ORIGIN = albers(-92, 37);
@@ -69,6 +69,23 @@ it('the wind farm stands toward Iowa and Illinois and the solar array toward the
   const plants = placePlants({ H, around: p, footprints: { wind: windFootprint(windLayout(false)), solar: solarFootprint(solarLayout()) }, stateAt, shaded: LAND, avoid: AVOID });
   expect(['17', '19']).toContain(stateAt(plants[2][0], plants[2][1]));
   expect(plants[4][0]).toBeGreaterThan(H[0]); expect(plants[4][1]).toBeGreaterThan(H[1]);
+});
+
+it('no turbine of a campus wind farm stands in a lit town', () => {
+  for (const [lon, lat] of [[-90.55, 41.55], [-95.95, 36.13], [-87.68, 41.85]]) expect(inTown(...(world(lon, lat) as [number, number]))).toBe(true);       // Davenport, Tulsa, Chicago
+  for (const mobile of [false, true]) for (const { name, H } of homes) {
+    const t = windLayout(mobile), open = { wind: (x: number, z: number) => !t.some(([a, b]: number[]) => inTown(x + a, z + b)) };
+    const [x, z] = placePlants({ H, around: around(H), footprints: { wind: windFootprint(t) }, stateAt, shaded: LAND, avoid: AVOID, open })[2];
+    expect(t.filter(([a, b]: number[]) => inTown(x + a, z + b)).length, name).toBe(0);
+  }
+});
+
+it('the solar array stands whole on its own baked yard', () => {
+  const a = solarLayout(), [x0, x1, z0, z1] = YARDS.SOLAR_PAD;
+  for (const r of a.roads) { expect(Math.abs(r.x) + r.w / 2).toBeLessThan(x1); expect(Math.abs(r.z) + r.l / 2).toBeLessThan(z1); }
+  expect([x0, z0]).toEqual([-x1, -z1]);
+  // tools/blender/across_plants.py ARRAY repeats the layout: these are the numbers it was baked with
+  expect([SOLAR.scale, SOLAR.perBlock, SOLAR.road, a.rows.length, a.skids.length]).toEqual([.62, 8, 5, 32, 4]);
 });
 
 it('the solar array is tracker blocks smaller than the wind farm, whose rows, roads and skids never collide', () => {

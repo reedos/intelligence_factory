@@ -27,7 +27,7 @@ LOOK = {
     'louver': ((.27, .29, .30), 'slats', .5), 'hoods': ((.50, .52, .53), 'hoods', .5), 'grate': ((.17, .18, .19), 'grate', .6), 'rungs': ((.50, .51, .52), 'rungs', .5),
     'deck': ((.27, .275, .275), 'panels', .8), 'fan': ((.09, .095, .10), 'fan', .5), 'roller': ((.44, .45, .45), 'slats', .5), 'door': ((.16, .27, .33), None, .5),
     'glass lit': ((.10, .10, .10), 'windows', .3), 'car': ((.30, .31, .33), None, .3), 'car glass': ((.02, .025, .03), None, .2),
-    'coal': ((.052, .052, .056), 'heap', .8), 'pv': ((.010, .016, .030), 'modules', .2), 'solar ground': ((.115, .10, .066), 'earth', .95),
+    'coal': ((.052, .052, .056), 'heap', .8), 'pv': ((.010, .016, .030), 'modules', .2),
 }
 
 
@@ -83,7 +83,6 @@ def material(name, plan=None):
     elif pat == 'rungs': tone = q.m('ADD', .12, q.m('MULTIPLY', .95, LT(F(v, .34), .28)))
     elif pat == 'fan': tone = q.m('ADD', .35, q.m('MULTIPLY', 1.2, GT(F(u, .72), .5)))
     elif pat == 'heap': tone = q.m('ADD', .3, q.m('MULTIPLY', 1.5, q.noise(pos, 3.2, 6))); height = q.noise(pos, 2.6, 6)
-    elif pat == 'earth': tone = q.m('ADD', .55, q.m('MULTIPLY', .9, q.noise(pos, 1.1, 6)))
     elif pat == 'windows':
         pane = q.node('ShaderNodeTexWhiteNoise', noise_dimensions='2D'); cb = q.node('ShaderNodeCombineXYZ'); q.l.new(q.m('FLOOR', q.m('DIVIDE', u, .8)), cb.inputs[0])
         sp = q.node('ShaderNodeSeparateXYZ'); q.l.new(pos, sp.inputs[0]); q.l.new(q.m('FLOOR', q.m('ADD', sp.outputs[2], sp.outputs[1])), cb.inputs[1]); q.l.new(cb.outputs[0], pane.inputs[0])
@@ -144,7 +143,7 @@ def build(mode, out_png, bake=True, samples=1024, only=None):
     charts = []                                         # (site, part or 'pad', chart, w, h, k)
     for s in sites:
         for p, _ in s.items: charts += [(p, i, w, h, k) for i, (w, h, k) in enumerate(p.charts)]
-        if s.pad: v, f, fade = AP.pad_mesh(s.pad); s.pm = (v, f, fade); xs = [a[0] for a in v]; zs = [a[2] for a in v]; s.pb = (min(xs), max(xs), min(zs), max(zs)); charts.append((s, 'pad', s.pb[1] - s.pb[0], s.pb[3] - s.pb[2], .45 if s.name == 'NUCLEAR_PLANT' else .8))
+        if s.pad: v, f, fade = AP.pad_mesh(s.pad); s.pm = (v, f, fade); xs = [a[0] for a in v]; zs = [a[2] for a in v]; s.pb = (min(xs), max(xs), min(zs), max(zs)); charts.append((s, 'pad', s.pb[1] - s.pb[0], s.pb[3] - s.pb[2], s.pad.get('k', .8)))
     lo, hi, best = 2, 60, None
     while hi - lo > .05:
         d = (lo + hi) / 2; r = [(max(3, math.ceil(w * k * d)), max(3, math.ceil(h * k * d))) for _, _, w, h, k in charts]
@@ -186,7 +185,7 @@ def build(mode, out_png, bake=True, samples=1024, only=None):
             if v:
                 me = bpy.data.meshes.new(f'{s.name} {nm}'); me.from_pydata([pt(p) for p in v], [], f); me.update(); me.materials.append(m); o = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(o); extra.append(o)
         result[s.name] = dict(body=obs, ground=ground, extra=extra, site=s)
-        if bake: bake_site(s, obs, ground, extra, img, mats, samples)
+        if bake: bake_site(s, obs, ground, extra, img, mats, samples, result)
         for o in obs + ([ground] if ground else []) + extra: o.hide_render = True
     if bake: finish(img, where, got, r, out_png)
     # what is exported
@@ -227,7 +226,11 @@ def lights(s):
     return made
 
 
-def bake_site(s, obs, ground, extra, img, mats, samples):
+def bake_site(s, obs, ground, extra, img, mats, samples, result):
+    shade = []                                          # other assets that stand on this one: there for their shadows only
+    for n, places in s.shade:
+        for o in result[n]['body']:
+            for x, z, k in places: c = bpy.data.objects.new('shade', o.data); c.location = pt((x, 0, z)); c.scale = (k, k, k); bpy.context.scene.collection.objects.link(c); shade.append(c)
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = samples; sc.cycles.use_denoising = False; sc.cycles.max_bounces = 4; sc.cycles.sample_clamp_indirect = 2
     pr = bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type = 'OPTIX'; pr.refresh_devices()
     for d in pr.devices: d.use = d.type == 'OPTIX'
@@ -237,14 +240,14 @@ def bake_site(s, obs, ground, extra, img, mats, samples):
     ls = lights(s) + [so]
     b = sc.render.bake; b.use_clear = False; b.margin = 2; b.margin_type = 'EXTEND'; b.use_pass_direct = b.use_pass_indirect = b.use_pass_diffuse = b.use_pass_emit = True; b.use_pass_glossy = b.use_pass_transmission = False
     for o in extra: o.visible_shadow = False
-    for o in [obs[0]] + ([ground] if ground else []):
+    for o in obs[:1] + ([ground] if ground else []):
         for m in o.data.materials:
             n = m.node_tree.nodes.get('bake') or m.node_tree.nodes.new('ShaderNodeTexImage'); n.name = 'bake'; n.image = img; m.node_tree.nodes.active = n
         o.data.uv_layers.active = o.data.uv_layers['light']; o.data.uv_layers['light'].active_render = True
         for q in bpy.context.selected_objects: q.select_set(False)
         o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type='COMBINED')
-    for m in {m for o in [obs[0]] + ([ground] if ground else []) for m in o.data.materials}: m.node_tree.nodes.remove(m.node_tree.nodes['bake'])
-    for o in ls: bpy.data.objects.remove(o, do_unlink=True)
+    for m in {m for o in obs[:1] + ([ground] if ground else []) for m in o.data.materials}: m.node_tree.nodes.remove(m.node_tree.nodes['bake'])
+    for o in ls + shade: bpy.data.objects.remove(o, do_unlink=True)
 
 
 def finish(img, where, got, r, out_png):

@@ -97,7 +97,7 @@ class Site:
     """an asset: parts drawn once or several times. A copy uses the first one's charts, so it costs no picture; only
     the first is baked (its copies stand beside it while it is)"""
 
-    def __init__(self, name): self.name = name; self.items = []; self.lamps = []; self.glows = []
+    def __init__(self, name): self.name = name; self.items = []; self.lamps = []; self.glows = []; self.shade = []
 
     def add(self, build, places=((0, 0, 0, 0),)):
         p = Part(); build(p); self.items.append((p, [tuple(q) + (0,) * (4 - len(q)) for q in places]))
@@ -495,17 +495,19 @@ def coal(HD):
 # ------------------------------------------------------------------------------------------------ nuclear: two pressurized-water units
 def nuclear(HD):
     s = Site('NUCLEAR_PLANT')
-    H, lip, waist = 34, 34 * .072, 34 * .66
+    H, lip, waist = 34, 34 * .072, 34 * .78
 
-    def tr(y): return 9.1 + (15 - 9.1) * ((waist - y) / waist) ** 1.9 if y <= waist else 9.1 + (11.9 - 9.1) * ((y - waist) / (H - waist)) ** 1.7
+    # one hyperbola, as the real shells are: narrowest 78% of the way up and 7% wider at the mouth (Watts Bar, Paradise)
+    def tr(y): return 9.6 * math.sqrt(1 + ((waist - y) / 20.05) ** 2)
+    mouth = tr(H - .5)
     n, seg = (30, 72) if HD else (14, 44)
 
     def tower(p):
         P = [(lip + (H - .5 - lip) * i / n, tr(lip + (H - .5 - lip) * i / n)) for i in range(n + 1)]
         p.lathe('tower', (0, 0, 0), P, seg, .62)
-        t = [(H - .5, 11.72), (H - .5, 12.25), (H, 12.25), (H, 11.35)]                    # a stiffening ring at the mouth, and the shell's thickness
+        t = [(H - .5, mouth - .1), (H - .5, mouth + .35), (H, mouth + .35), (H, mouth - .55)]                    # a stiffening ring at the mouth, and the shell's thickness
         p.lathe('concrete', (0, 0, 0), t, seg, .7, smooth=False)
-        p.lathe('tower in', (0, 0, 0), [(y, r - .55) for y, r in P[n // 3:]] + [(H, 11.35)], seg, .34, inward=True)
+        p.lathe('tower in', (0, 0, 0), [(y, r - .55) for y, r in P[n // 3:]] + [(H, mouth - .55)], seg, .34, inward=True)
         p.lathe('dark', (0, 0, 0), [(P[n // 3][0], P[n // 3][1] - .55), (P[n // 3][0], .02)], seg, .2, smooth=False)
         p.lathe('shade', (0, 0, 0), [(0, tr(lip) - 1.5), (lip + .6, tr(lip) - 1.7)], 32, .4)                               # the fill behind the open inlet
         p.lathe('concrete', (0, 0, 0), [(lip - .3, tr(lip) + .28), (lip + .1, tr(lip) + .28)], seg, .6); p.lathe('concrete', (0, 0, 0), [(lip + .1, tr(lip) + .28), (lip + .1, tr(lip) - .1)], seg, .5, smooth=False)
@@ -530,7 +532,7 @@ def nuclear(HD):
         p.tube('galv', (0, 18.6, 0), (0, 20.2, 0), .07, 4)
         for a in (.7, 2.5, 4.4): p.box('concrete', (6.75 * math.cos(a), 6.8, -6.75 * math.sin(a)), (.5, 13.6, 1.3), 'b', .7, a)
         ladder(p, 0, 0, 0, 14.6, 6.72, -.4, HD)
-    s.add(reactor, [(42, 0, -2), (42, 0, -19)])
+    s.add(reactor, [(42, 0, -2), (42, 0, -19, math.pi)])                       # the second is turned about: its open side faces out
 
     def island(p):
         flat_hall(p, 'contain', (42.4, -10.5), (11, 9.2, 6.2), None, HD=HD); flat_hall(p, 'contain', (34.2, -10.5), (6, 6, 14), (3.6, .6), HD=HD)      # auxiliary and fuel buildings
@@ -553,8 +555,8 @@ def nuclear(HD):
     fence(s, 24.6, 58.4, -28, 24.4, ('f', 47, 50.4), HD, 2.6)
     poles(s, [(27, 21.4), (36.6, 23.2), (46, 23.2), (57.2, 23.2), (57.2, 4), (57.2, -8), (57.2, -20), (46, -26.8), (30, -26.4), (28.6, -4.6), (47.6, 4.4), (35.2, 3.6)], 4.8, 1.25)
     poles(s, [(0, 20), (-16, 21), (-32, 14), (0, -20), (-16, -21), (-32, -14), (18, 21), (18, -21)], 4.8, 1.0)
-    s.beacons = [((x + 12 * math.cos(a), H + .15, 12 * math.sin(a)), .22) for x in (-17, 17) for a in (0, 2.1, 4.2)]
-    s.pad = dict(rect=(-37, 59.4, -29, 25.4), r=7.0, soft=5.0,
+    s.beacons = [((x + (mouth + .1) * math.cos(a), H + .15, (mouth + .1) * math.sin(a)), .22) for x in (-17, 17) for a in (0, 2.1, 4.2)]
+    s.pad = dict(rect=(-37, 59.4, -29, 25.4), r=7.0, soft=5.0, k=.45,
                  roads=[([(48.7, 31), (48.7, 21.8)], 2.2), ([(-34.6, 21.8), (56.4, 21.8)], 1.8), ([(56.4, 21.8), (56.4, -25.4)], 1.6), ([(-34.6, 21.8), (-34.6, -22)], 1.6), ([(-34.6, -22), (24.6, -22), (24.6, -25.4), (56.4, -25.4)], 1.6), ([(26.6, 21.8), (26.6, -24)], 1.6)],
                  slabs=[(34, 48.4, 2, 21), (30.4, 53, -26.6, 5), (48.6, 56.4, 6.6, 17.4), (27.8, 34.4, 11.6, 19.6)], rounds=[(-17, 0, 17.6), (17, 0, 17.6)],
                  stains=[(50.6, 9, 1.8), (50.6, 15, 1.8)], bays=[(27 + i * .8, 22.4, 23.5) for i in range(10)])
@@ -599,25 +601,38 @@ def substation(HD):
                      [p.box('tank grey', (3 + i * 1.15, .8, 6.0), (.9, 1.4, .9), 'b', .9) for i in range(5)]))
     wall_lamp(None, s, -4.4, 1.5, 4.5, .5, 'k')
     fence(s, -11, 11, -8.6, 8, ('f', -1.4, 1.6), HD, 1.8)
-    poles(s, [(-10.3, -7.8), (10.3, -7.8), (10.3, 7.2), (-10.3, 7.2), (0, -7.6)], 4.4, .85)
+    poles(s, [(-10.3, -7.8), (10.3, -7.8), (10.3, 7.2), (-10.3, 7.2), (-1.7, -7.6)], 4.4, .85)
+    poles(s, [(-6.1, -1.1), (-6.1, 3.8), (3.0, 1.1), (6.1, 3.8), (6.1, -3.9)], 4.4, .6)          # in the bay, between the phases
     s.beacons = []
-    s.pad = dict(rect=(-11.6, 11.6, -9.2, 8.6), r=1.2, soft=3.2, crushed=True,
+    s.pad = dict(rect=(-11.6, 11.6, -9.2, 8.6), r=1.2, soft=3.2, crushed=True, k=1.25,
                  roads=[([(0.1, 13), (0.1, 5.6)], 1.7), ([(0.1, 4.3), (10, 4.3)], 1.2)], slabs=[], stains=[(1.6, -5.9, 1.8), (-5, -5.9, 1.8)])
     return s
 
 
 # ------------------------------------------------------------------------------------------------ solar and wind ground
 SOLAR = dict(rowW=2.6, rowL=32, pitch=6.5, tilt=28, axis=1.35)
+# the array as the map sets it down (src/scenes/across-plants.js solarLayout): 2 x 2 blocks of 8 rows at .62 scale
+ARRAY = dict(scale=.62, blocks=(2, 2), per=8, road=5)
+
+
+def solar_layout():
+    """(row places, skid places, half width, half length) in map units"""
+    k, (bx, bz), n, road = ARRAY['scale'], ARRAY['blocks'], ARRAY['per'], ARRAY['road']; pitch, L = SOLAR['pitch'] * k, SOLAR['rowL'] * k
+    W, D = bx * n * pitch + (bx - 1) * road, bz * L + (bz - 1) * road; rows, skids = [], []
+    for i in range(bx):
+        for j in range(bz):
+            x0, zc = -W / 2 + i * (n * pitch + road), -D / 2 + j * (L + road) + L / 2
+            rows += [(x0 + (m + .5) * pitch, zc) for m in range(n)]; skids.append((x0 + n * pitch / 2, zc - L / 2 - road / 2))
+    return rows, skids, W / 2, D / 2
 
 
 def solar_row(HD):
-    """one tracker row with its strip of ground, so its shadow is on the ground it stands on"""
+    """one tracker row; the ground under it, with every row's shadow, is the array's own (solar_pad)"""
     s = Site('SOLAR_ROW'); S = SOLAR; t = math.radians(S['tilt']); W, L, A = S['rowW'], S['rowL'], S['axis']
     R = lambda x, y, z: (x * math.cos(t) - y * math.sin(t), A + x * math.sin(t) + y * math.cos(t), z)
 
     def row(p):
-        g = 5 if HD else 1                                                       # tables of modules with a gap at each bearing
-        n = 4
+        n = 4                                                                    # tables of modules with a gap at each bearing
         for i in range(n):
             z0, z1 = -L / 2 + L * i / n + (.08 if i else 0), -L / 2 + L * (i + 1) / n - (.08 if i < n - 1 else 0)
             p.poly([R(-W / 2, .12, z1), R(W / 2, .12, z1), R(W / 2, .12, z0), R(-W / 2, .12, z0)], 'pv')
@@ -627,22 +642,49 @@ def solar_row(HD):
             p.poly(q if sx > 0 else q[::-1], 'silver', .5)
         p.tube('steel', (0, A, -L / 2), (0, A, L / 2), .08, 4)
         for i in range(9 if HD else 5): z = -L / 2 + L * i / (8 if HD else 4); p.box('steel', (0, A / 2, z), (.12, A, .12), 'bt', .5)
-        P = S['pitch'] / 2
-        p.poly([(-P, .03, L / 2 + .6), (P, .03, L / 2 + .6), (P, .03, -L / 2 - .6), (-P, .03, -L / 2 - .6)], 'solar ground', .7)
     s.add(row); s.beacons = []; s.pad = None
     return s
 
 
+def solar_skid(HD):
+    """one block's power station: two inverters and a transformer on a slab, and a work light"""
+    s = Site('SOLAR_SKID')
+
+    def skid(p):
+        p.box('concrete', (0, .12, 0), (5.6, .24, 2.9), 'b')
+        for x in (-1.75, -.3):
+            p.box('white', (x, 1.0, 0), (1.2, 1.5, 1.7), 'b', 1.2, f='louver', k='louver'); p.box('trim', (x, 1.79, 0), (1.3, .08, 1.8), 'b', .9)
+        p.box('tank grey', (1.55, .95, 0), (1.2, 1.4, 1.2), 'b', 1.2)
+        for z in (-.82, .82): p.box('radiator', (1.55, .9, z), (1.1, 1.1, .32), 'b', 1.2)
+        p.tube('galv', (.45, 0, 1.2), (.45, 2.5, 1.2), .05, 4)
+    s.add(skid); s.glows.append(((.45, 2.5, 1.3), (.3, .07, .22))); s.lamp(.45, 2.42, 1.35, .3)
+    s.beacons = []; s.pad = None
+    return s
+
+
+def solar_pad(HD):
+    """the array's ground, in map units: dry graded earth, gravel roads, the rows' shadows and the four work lights"""
+    s = Site('SOLAR_PAD'); rows, skids, W, D = solar_layout(); k = ARRAY['scale']; m = 3.6
+    s.shade = [('SOLAR_ROW', [(x, z, k) for x, z in rows]), ('SOLAR_SKID', [(x, z, k) for x, z in skids])]
+    for x, z in skids: s.lamp(x + .45 * k, 2.42 * k, z + 1.35 * k, .3)
+    s.beacons = []
+    e = 2.4; s.pad = dict(rect=(-W - m, W + m, -D - m, D + m), r=2.4, soft=4.0, k=.5, earth=True,
+                          roads=[([(-W - e, -D - 2.5), (W + e, -D - 2.5)], 2.3), ([(-W - e, D + 2.2), (W + e, D + 2.2)], 1.9), ([(-W - e, -D - 2.5), (-W - e, D + 2.2)], 1.9), ([(W + e, -D - 2.5), (W + e, D + 2.2)], 1.9),
+                                 ([(0, -D - 2.5), (0, D + 2.2)], 2.6), ([(-W - e, 0), (W + e, 0)], 2.6), ([(W * .5, -D - 2.5), (W * .5, -D - 12)], 2.0)],
+                          slabs=[(x - 2.3, x + 2.3, z - 1.3, z + 1.3) for x, z in skids], stains=[])
+    return s
+
+
 def wind_pad(HD):
-    """crane pad and access track at a turbine's foot"""
+    """crane pad and access track at a turbine's foot: moonlit gravel, with one small lamp at the tower door"""
     s = Site('WIND_PAD')
-    s.add(lambda p: (p.lathe('concrete', (0, 0, 0), [(0, 1.5), (.16, 1.4), (.22, .5)], 16, 1.2)))
-    s.lamp(0, 3.2, 1.2, .5)
+    s.add(lambda p: (p.lathe('concrete', (0, 0, 0), [(0, 1.5), (.16, 1.4), (.22, .3)], 16, 1.2)))
+    s.lamp(.5, 1.4, .9, .05)
     s.beacons = []; s.pad = dict(rect=(-3.4, 3.4, -3.0, 3.6), r=2.2, soft=2.6, rings=2, roads=[([(1.2, 8), (1.2, 1.0)], 1.0)], slabs=[], stains=[])
     return s
 
 
-ASSETS = [gas, coal, nuclear, substation, solar_row, wind_pad]
+ASSETS = [gas, coal, nuclear, substation, solar_row, solar_skid, solar_pad, wind_pad]
 
 
 # ------------------------------------------------------------------------------------------------ the pads
@@ -703,6 +745,9 @@ def pad_plan(pad, px=24, seed=5):
     out = np.hypot(np.maximum(np.maximum(a + r - X, X - b + r), 0), np.maximum(np.maximum(c + r - Z, Z - d + r), 0)) - r
     dirt = c3(.115, .098, .062) * (.6 + .8 * n1[..., None]) * (.85 + .3 * n3[..., None])
     img = img * (1 - cov(-(out - .1 + 1.6 * (n1 - .5)), .9)) + dirt * cov(-(out - .1 + 1.6 * (n1 - .5)), .9)
+    if pad.get('earth'):                                                         # dry grass and graded earth, mown in lanes along the rows
+        k = cov(rect(a + 1, b - 1, c + 1, d - 1) + 1.2 * (n1 - .5), .8)
+        img = img * (1 - k) + (c3(.29, .255, .19) * (.62 + .76 * n1[..., None]) * (.8 + .4 * n3[..., None]) + c3(-.03, .012, -.012) * np.clip(2 * n2 - .8, 0, 1)[..., None]) * k
     if 'coal' in pad: k = cov(rect(*pad['coal']) + 1.6 * (n1 - .5), 1.0); img = img * (1 - k * .82) + c3(.02, .02, .02) * k * .82
     for x, z, rr in pad.get('rounds', []): k = cov(np.hypot(X - x, Z - z) - rr); img = img * (1 - k) + c3(.33, .325, .31) * (.8 + .3 * n2[..., None]) * k
     for q in pad['slabs']:
@@ -710,6 +755,9 @@ def pad_plan(pad, px=24, seed=5):
         img = img * (1 - k) + c3(.36, .355, .34) * (.78 + .34 * n2[..., None]) * (1 - .3 * cov(j - .03, .03)) * k
     for pts, w in pad['roads']:
         d = np.min([line(p, q, w) for p, q in zip(pts, pts[1:])], 0); k = cov(d); e = cov(np.abs(d + .06) - .05, .03)
+        if pad.get('earth'):                                                     # gravel, worn pale in two wheel tracks
+            u = np.min([line(p, q, 0) for p, q in zip(pts, pts[1:])], 0); rut = cov(np.abs(u - .42) - .16, .12)
+            img = img * (1 - k) + c3(.33, .315, .285) * (.62 + .5 * n2[..., None]) * (.75 + .5 * n3[..., None]) * (1 + .28 * rut) * k; continue
         img = img * (1 - k) + c3(.105, .105, .108) * (.8 + .4 * n2[..., None]) * k
         img = img * (1 - .55 * e) + c3(.42, .4, .34) * .55 * e
         if w > 1.55 and not pad.get('crushed'):

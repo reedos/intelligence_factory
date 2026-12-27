@@ -13,7 +13,7 @@ import { rbox, plumes } from '../fx.js';
 import { tagHeat, balanceHeat } from '../heat.js';
 import { SITES, STATE_CARBON, DEFAULT_PLACE, PLACES, placeKey, placeMeterMW, powerText, albers, greatCircleKm } from '../model/sites.ts';
 import { preloadAcrossAssets, hasAcrossAssets, acrossAssetInstances, acrossSymbolInstances, acrossSurfaceGeometry, replaceWindRotor } from './across-blender-assets.js';
-import { WIND_R, WIND_SCALE, WIND_HUB, windLayout, windFootprint, solarLayout, solarFootprint, SOLAR, placePlants, plantAvoid, siteSupply, REMOTE_SCALE, compactFootprint, plantsAround, PLAINS, YARDS } from './across-plants.js';
+import { WIND_R, WIND_SCALE, WIND_HUB, windLayout, windFootprint, solarLayout, solarFootprint, SOLAR, placePlants, plantAvoid, siteSupply, REMOTE_SCALE, compactFootprint, plantsAround, PLAINS, YARDS, inTown } from './across-plants.js';
 import { compute } from '../model/engine.ts';
 import { campusFootprint, campusBounds, campusHallCells, campusYardItems } from './campus-layout.js';
 import { campusRoadPlan } from './campus-road-plan.js';
@@ -236,7 +236,7 @@ export function build({ quality, model, state = {} }) {
   const ground = acrossGround({ mobile: quality.mobile, carbon: carbonTexture(),
     unit: () => authored ? acrossSurfaceGeometry() : new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2) });
   ground.update(state.mode);
-  scene.add(ground.group, ground.lines.mesh);
+  scene.add(ground.group, ground.lines.bed, ground.lines.mesh);
 
   const power = new THREE.Group(), data = new THREE.Group();
   scene.add(power, data);
@@ -424,7 +424,8 @@ export function build({ quality, model, state = {} }) {
   // on land, clear of the campus, the cities and the other plants, so no part of them lands on water
   const windAt = windLayout(quality.mobile), solar = solarLayout();
   const footprints = { wind: windFootprint(windAt), solar: solarFootprint(solar) };
-  const plants = placePlants({ H, around, footprints, stateAt, shaded: LAND, avoid: plantAvoid(world, PLACES.map(p => p.site)) });
+  const plants = placePlants({ H, around, footprints, stateAt, shaded: LAND, avoid: plantAvoid(world, PLACES.map(p => p.site)),
+    open: { wind: (x, z) => !windAt.some(([a, b]) => inTown(x + a, z + b)) } });                          // no turbine in a lit town
   let towerGeo = null;
   const GAS_RY = -0.85;
   // a scene-local glass so the shared MAT.glass elsewhere is untouched: a clearcoat catches the key light as a
@@ -458,7 +459,7 @@ export function build({ quality, model, state = {} }) {
       P.addM(towerGeo, MAT.concrete, mtx(x - 17, 0, z)); P.addM(towerGeo, MAT.concrete, mtx(x + 17, 0, z));
       P.cyl(7, 15, MAT.white, x + 42, 7.5, z - 2, 20);
       }
-      nuclearEmitters.push({ p: [x - 17, H2, z], dir: [0.1, 1, 0] }, { p: [x + 17, H2, z], dir: [-0.1, 1, 0] });
+      nuclearEmitters.push({ p: [x - 17, H2 - 3, z], dir: [0.1, 1, 0], k: 1 }, { p: [x + 17, H2 - 3, z], dir: [-0.1, 1, 0], k: 1 });
     }
     if (kind === 'wind') {                                             // three-blade rotors, turning in update()
       // the authored turbine at 0.6 scale; a dense farm of staggered rows (across-plants.js has the spacing)
@@ -477,12 +478,12 @@ export function build({ quality, model, state = {} }) {
       for (const [ox, oz] of solar.rows) {
         const rx = x + ox, rz = z + oz;
         if (![-1, -0.5, 0, 0.5, 1].every(t => onLand(rx, rz + t * half))) continue;
-        if (authored) placePlant('SOLAR_ROW', mtx(rx, .1, rz, 0, SOLAR.scale));
+        if (authored) placePlant('SOLAR_ROW', mtx(rx, .02, rz, 0, SOLAR.scale));
         else P.box(SOLAR.rowW, 0.12, SOLAR.rowL, solarGlass, rx, 1.1, rz, 0, 0, 0.26);
       }
-      if (authored) {                                                  // set a little up, over the map's rivers and borders
-        for (const [ox, oz] of solar.skids) placePlant('SOLAR_SKID', mtx(x + ox, .1, z + oz, 0, SOLAR.scale));
-        for (const r of solar.roads) placePlant('SOLAR_ROAD', new THREE.Matrix4().makeScale(r.w, SOLAR.scale, r.l).setPosition(x + r.x, .1, z + r.z));
+      if (authored) {                                                  // on one graded yard with its roads and the rows' shadows
+        placePlant('SOLAR_PAD', mtx(x, .02, z));
+        for (const [ox, oz] of solar.skids) placePlant('SOLAR_SKID', mtx(x + ox, .02, z + oz, 0, SOLAR.scale));
       }
     }
   });
@@ -542,7 +543,7 @@ export function build({ quality, model, state = {} }) {
     else P.box(18 * s, (q.kind === 'coal' ? 20 : 8.5) * s, 9 * s, MAT.steel, q.x, (q.kind === 'coal' ? 10 : 4.25) * s, q.z, q.ry);
     if (q.kind === 'gas') for (const lx of [-5, 5]) { const [ex, ez] = at(lx, -13.6); gasEmitters.push({ p: [ex, 18.2 * s, ez], dir: [0.1, 1, 0] }); }
     if (q.kind === 'coal') { const [ex, ez] = at(-14, -12); gasEmitters.push({ p: [ex, 34 * s, ez], dir: [0.1, 1, 0] }); }
-    if (q.kind === 'nuclear') for (const lx of [-17, 17]) { const [ex, ez] = at(lx, 0); nuclearEmitters.push({ p: [ex, 34 * s, ez], dir: [0.1, 1, 0] }); }
+    if (q.kind === 'nuclear') for (const lx of [-17, 17]) { const [ex, ez] = at(lx, 0); nuclearEmitters.push({ p: [ex, 31 * s, ez], dir: [0.1, 1, 0], k: s }); }
   }
   for (const [name, matrices] of plantMatrices) power.add(acrossAssetInstances(name, matrices));
   {
@@ -551,7 +552,7 @@ export function build({ quality, model, state = {} }) {
     for (const [name, mats] of [...sites.map(([n, m]) => [n, [m]]), ['WIND_PAD', plantMatrices.get('WIND_PAD') || []]]) for (const m of mats) {
       m.decompose(p, q, sc); const e = up.set(1, 0, 0).applyQuaternion(q); yards.push({ x: p.x, z: p.z, ry: Math.atan2(-e.z, e.x), s: sc.x, rect: YARDS[name] });
     }
-    plants.forEach(([x, z, kind]) => { if (kind === 'solar') yards.push({ x, z, rect: [-solar.W / 2, solar.W / 2, -solar.L / 2, solar.L / 2] }); });
+    plants.forEach(([x, z, kind]) => { if (kind === 'solar') yards.push({ x, z, rect: YARDS.SOLAR_PAD }); });
     pads.forEach(c => yards.push({ x: c.x, z: c.z, rect: [-c.w / 2, c.w / 2, -c.d / 2, c.d / 2] }));
     ground.quiet(yards);
   }
@@ -560,7 +561,11 @@ export function build({ quality, model, state = {} }) {
   power.traverse(o => { if (o.material && /aviation light|obstruction light/i.test(o.material.name) && !beacons.some(b => b.m === o.material)) beacons.push({ m: o.material, k: o.material.emissiveIntensity }); });
   power.add(P.build({ cast: false }));
   const plumeUpdates = [];
-  if (nuclearEmitters.length) { const pl = plumes(nuclearEmitters, { perEmitter: quality.mobile ? 10 : 22, size: 2.2, grow: 5, life: 9, rise: 2.1, drift: [0.4, 0, 0.15], spread: 0.6, color: '#eef3f8', opacity: 0.3 }); power.add(pl.points); plumeUpdates.push(pl.update); }
+  // a tower's steam leaves by its whole mouth: a remote plant's towers are drawn smaller, and their steam with them
+  for (const k of new Set(nuclearEmitters.map(e => e.k))) {
+    const pl = plumes(nuclearEmitters.filter(e => e.k === k), { perEmitter: quality.mobile ? 14 : 30, size: 9 * k, grow: 0.9, life: 9, rise: 2.8 * k, drift: [0.9 * k, 0, 0.3 * k], spread: 10 * k, color: '#e4eaf0', opacity: 0.2 });
+    power.add(pl.points); plumeUpdates.push(pl.update);
+  }
   if (gasEmitters.length) { const pl = plumes(gasEmitters, { perEmitter: quality.mobile ? 8 : 16, size: 1.6, grow: 4, life: 6, rise: 2.6, drift: [0.5, 0, 0.1], spread: 0.5, color: '#c9cfd6', opacity: 0.28 }); power.add(pl.points); plumeUpdates.push(pl.update); }
   const turbines = turbineItems.length ? spinners(turbineItems, MAT.white, { blades: 3, speed: 1.8 }) : null;
   if (authored && turbines) replaceWindRotor(turbines.mesh);

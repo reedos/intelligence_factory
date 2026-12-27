@@ -7,7 +7,7 @@ Runtime places the assets at the existing illustrative plant/route coordinates.
 web (the default) writes public/models/across-infrastructure.glb and the plants' baked light, public/textures/across/
 plants*.webp (through tools/across-plants-light.py); then run tools/compress-models.mjs on the GLB. hd writes the
 power plants only, for Unreal, to tools/blender/kits/across-plants/: named materials, finer geometry, their own light.
-The gas, coal and nuclear plants, the substation, the solar row and the turbine pad are across_plants.py's since
+The gas, coal and nuclear plants, the substation, the solar array and the turbine pad are across_plants.py's since
 12/27/2026 (close-up findings L0.4, L0.12); across_plants_bake.py lights and packs them.
 """
 import bpy, math, json, pathlib, sys, subprocess
@@ -30,7 +30,7 @@ dark=mat('Graphite recess',(.035,.055,.075),.4,.4)
 steel=mat('Brushed structural steel',(.3,.38,.45),.75,.34)
 concrete=mat('Satin concrete',(.38,.40,.42),.05,.72)
 glass=mat('Photovoltaic glazing',(.015,.07,.12),.55,.22)
-names=['MAP_SURFACE','GAS_PLANT','NUCLEAR_PLANT','WIND_MAST','WIND_ROTOR','SOLAR_ROW','WIND_PAD','SOLAR_SKID','SOLAR_ROAD','GRID_PYLON','HUT_SITE','TERMINAL_TRIM','GRID_SUBSTATION','COAL_PLANT','MAP_CAMPUS','MAP_HUT','MAP_TERMINAL',
+names=['MAP_SURFACE','GAS_PLANT','NUCLEAR_PLANT','WIND_MAST','WIND_ROTOR','SOLAR_ROW','WIND_PAD','SOLAR_SKID','SOLAR_PAD','GRID_PYLON','HUT_SITE','TERMINAL_TRIM','GRID_SUBSTATION','COAL_PLANT','MAP_CAMPUS','MAP_HUT','MAP_TERMINAL',
  'MINI_HALL','MINI_BAY','MINI_OFFICE','MINI_TOWER','MINI_TANK','MINI_XFMR','MINI_EHOUSE','MINI_BUS','MINI_PLANT','MINI_GENSET','MINI_FUEL','MINI_BESS']
 groups={}
 for n in names:
@@ -95,19 +95,6 @@ for i in range(3):
    v.append((x*math.cos(a)-z2*math.sin(a),t+x*cone,x*math.sin(a)+z2*math.cos(a)))
  l=len(poly);f=[tuple(range(l-1,-1,-1)),tuple(range(l,l*2))]+[(j,(j+1)%l,(j+1)%l+l,j+l) for j in range(l)]
  mesh('Slender turbine blade',v,f,bladeWhite,g)
-# Inverter skid, one per block: a concrete pad, two central inverters, a pad-mount
-# medium-voltage transformer with cooling fins and a small work light. Representative.
-g='SOLAR_SKID'
-skidLamp=mat('Skid work lamp',(1,.78,.45),0,.5,5)
-box('Skid pad',(0,.12,0),(5.2,.24,2.6),concrete,g,.03)
-for x in [-1.6,-.2]:box('Central inverter',(x,.95,0),(1.2,1.4,1.6),pearl,g,.05)
-box('MV transformer',(1.55,.85,0),(1.3,1.2,1.4),steel,g,.05)
-for z in [-.8,.8]:box('Transformer fins',(1.55,.8,z),(1.1,.95,.2),steel,g,0)
-cyl('Skid lamp',(0,1.75,1.05),.12,.14,skidLamp,g,8)
-# Gravel access road, a unit strip the runtime stretches to each road's length.
-g='SOLAR_ROAD'
-gravel=mat('Access road gravel',(.105,.08,.05),0,.95)
-box('Gravel road',(0,.05,0),(1,.06,1),gravel,g,0)
 # Transmission pylon symbol: tapered four-leg lattice braced on all four faces,
 # two crossarms with three insulator strings a side, shield-wire peaks. Runtime
 # turns each tower square to its line and hangs the line from an insulator tip.
@@ -371,7 +358,7 @@ def join(name,obs):
  if len(obs)>1:bpy.ops.object.join()
  obs[0].name=obs[0].data.name=name;return obs[0]
 for n,g in made.items():
- parts=[join(n+('__Plant baked' if not HD else '__body'),g['body'])]
+ parts=[join(n+('__Plant baked' if not HD else '__body'),g['body'])] if g['body'] else []
  if g['ground']:parts.append(join(n+'__Plant ground',[g['ground']]))
  for o in g['extra']:parts.append(join(n+'__'+o.data.materials[0].name,[o]))
  for o in parts:o.parent=groups[n]

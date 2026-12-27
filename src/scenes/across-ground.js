@@ -28,6 +28,9 @@ export const LOOK = {
   // out as a pixel grows from `fine` to `coarse` km, before its lines are too thin to draw
   streets: { main: 4.4, side: 3.8, floor: 0.14, fine: 0.13, coarse: 0.42, white: 0.25 },
   arterials: { scale: 0.21, near: 0.8, far: 1.5 },            // tile scale; km a pixel over which they give way to the districts
+  // from about 150 km up (km a pixel it comes in over): sharp is how far a place stands out from the 20 km round it, quarter how
+  // unlike the city's quarters are, town the lone town's soft glow and the light of the road or two through it
+  city: { from: 0.1, full: 0.3, sharp: 1.7, quarter: 6, town: [0.42, 1.5] },
   districts: { cell: 2.7, sharp: 9, gain: 2.6, amt: 0.8 },   // farther off: a city as a web of brighter and darker districts
 };
 // the layer sets how far the real grid stands out: it is the Power layer's subject, context in the other two
@@ -98,13 +101,22 @@ const FRAGMENT = /* glsl */`
     // what glows: towns, the carbon tint
     vec3 gE = texture2D(uEmit, vMapUv).rgb;
     float lit = gE.r * gE.r; lit *= uLights.a / (1.0 + uLightRoll * lit);      // bright centres keep their streets
+    // from the middle distance a city is no even mat: its bright and dark quarters are the satellite's own, brought out against
+    // the light round about; and a lone town is a glow with a road or two through it, too small for a web of streets
+    float cK = smoothstep(uCity.x, uCity.y, gPix) * (1.0 - smoothstep(uArterial.y, uArterial.z, gPix));
+    float gRound = textureLod(uEmit, vMapUv, 3.6).r, gTown = 1.0 - smoothstep(0.14, 0.34, gRound);
+    lit *= mix(1.0, clamp(pow(gE.r / max(gRound, 0.05), uCity.z), 0.2, 1.35), cK * (1.0 - gTown));
     // from orbit the streets are under a pixel, and a dense city's picture is one flat bright patch: broken into districts
     // between the two, a city is a web of its great roads: the same tile laid out five times larger
     float mK = (1.0 - sK) * (1.0 - smoothstep(uArterial.y, uArterial.z, gPix)) * smoothstep(0.12, 0.5, gE.r);
     vec3 gGreat = vec3(0.0);
     if (mK + sK > 0.001 && lit > 0.0) {
       gGreat = textureGrad(uLand, gT * uArterial.x + 0.17, gX * uArterial.x, gY * uArterial.x).rgb;
-      lit *= mix(1.0, 0.3 + gGreat.g * 5.6 + gGreat.b * 3.6, mK);
+      float gRoad = max(0.0, gGreat.g - 0.05);                                          // thinned: only the great roads' own middles
+      float gQuarter = clamp(1.0 + (textureGrad(uLand, gT * 0.29 + 0.53, gX * 0.29, gY * 0.29).r - 0.49) * uCity.w, 0.3, 1.7);
+      lit *= mix(1.0, mix(0.72 * gQuarter, 1.0, gTown), cK);
+      gGreat.g = mix(gGreat.g, gRoad, cK); gGreat.b *= 1.0 - cK;
+      lit *= mix(1.0, mix(mix(0.3, 0.19, cK) + gGreat.g * 5.6 + gGreat.b * 3.6, uCityTown.x + gGreat.g * uCityTown.y, gTown * cK), mK);
     }
     vec2 dP = vGroundPos.xz / uDistrict.x;
     float dK = uDistrict.w * (1.0 - sK) * (1.0 - mK) * (1.0 - smoothstep(0.4, 1.0, max(fwidth(dP.x), fwidth(dP.y)))) * smoothstep(0.12, 0.6, gE.r);
@@ -125,7 +137,8 @@ const FRAGMENT = /* glsl */`
     vec3 gLamp = uLights.rgb;
     if (sK > 0.001 && lit > 0.0) {                 // close range: the glow is its streets. Only main ones where a town is thin
       float web = uStreet.z + gTile.g * uStreet.x * mix(0.55, 1.0, smoothstep(0.05, 0.3, gE.r)) + gTile.b * uStreet.y * smoothstep(0.16, 0.5, gE.r);
-      web *= mix(1.0, 0.42 + gGreat.g * 3.8 + gGreat.b * 1.2, smoothstep(0.2, 0.55, gE.r));      // and the great roads run through the streets of a large one
+      web *= mix(1.0, mix(0.42, 0.26, cK) + gGreat.g * mix(3.8, 5.0, cK) + gGreat.b * 1.2, smoothstep(0.2, 0.55, gE.r));      // and the great roads run through the streets of a large one
+      web = mix(web, uCityTown.x + gGreat.g * uCityTown.y + gTile.g * 0.8, gTown * cK);
       lit *= mix(1.0, web, sK);
       gLamp = mix(gLamp, vec3(1.0, 0.86, 0.70) * 0.85, sK * uStreetB.y * smoothstep(0.35, 0.75, gTile.b));      // lots and side streets lit white
     }
@@ -176,6 +189,7 @@ export function acrossGround({ mobile = false, unit, carbon }) {
     uStreetB: { value: new THREE.Vector2(L.streets.coarse, L.streets.white) },
     uLand: { value: landTile(mobile) }, uTileKm: { value: TILE_KM }, uApex: { value: new THREE.Vector3(...APEX) }, uQuiet: { value: quiet.texture },
     uArterial: { value: new THREE.Vector3(L.arterials.scale, L.arterials.near, L.arterials.far) },
+    uCity: { value: new THREE.Vector4(L.city.from, L.city.full, L.city.sharp, L.city.quarter) }, uCityTown: { value: new THREE.Vector2(...L.city.town) },
     uDistrict: { value: new THREE.Vector4(L.districts.cell, L.districts.sharp, L.districts.gain, L.districts.amt) },
   };
   const material = new THREE.MeshBasicMaterial({ map: p.col, color: night });
@@ -191,10 +205,10 @@ export function acrossGround({ mobile = false, unit, carbon }) {
         uniform sampler2D uEmit; uniform sampler2D uCarbon;
         uniform vec4 uLights; uniform float uLightRoll;
         uniform vec3 uCarbonLook; uniform vec2 uCarbonK; uniform vec4 uField; uniform vec4 uStreet; uniform vec2 uStreetB; uniform vec4 uDistrict;
-        uniform sampler2D uLand; uniform sampler2D uQuiet; uniform float uTileKm; uniform vec3 uApex; uniform vec3 uMoon; uniform vec3 uArterial;`)
+        uniform sampler2D uLand; uniform sampler2D uQuiet; uniform float uTileKm; uniform vec3 uApex; uniform vec3 uMoon; uniform vec3 uArterial; uniform vec4 uCity; uniform vec2 uCityTown;`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${FRAGMENT}`);
   };
-  material.customProgramCacheKey = () => 'across-night-ground-3';
+  material.customProgramCacheKey = () => 'across-night-ground-4';
 
   const sheet = (ext, mat, y, name) => {
     const m = new THREE.Mesh(unit(), mat);
@@ -211,7 +225,7 @@ export function acrossGround({ mobile = false, unit, carbon }) {
   const R = 60000;
   const sea = sheet([-R, R, -R, R], back(new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...SEA, THREE.LinearSRGBColorSpace) }), 80), -0.5, 'Scale across sea');
   const group = new THREE.Group(); group.name = 'Scale across ground'; group.add(sea, far, inner);
-  const lines = acrossLines({ inner: GROUND.inner, mobile });
+  const lines = acrossLines({ inner: GROUND.inner, mobile, quiet: quiet.texture });
   let lineK = null, carbonK = null;
   const ease = (now, goal, dt) => now == null ? goal : now + (goal - now) * Math.min(1, dt * 4);
   return {
