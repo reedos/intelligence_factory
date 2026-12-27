@@ -39,8 +39,13 @@ export function frameCompute(built, kind, accel) {
     // one place the two measure far enough apart - about 1.7 units on a ~10-unit tray - to need separate
     // pivots). gb200, gb300 and rubin measure within 0.07 of each other (one buildNVL() code path; see
     // tray.js), comfortably inside the 3% tolerance, so they still share a pivot.
-    const [focus, offset] = h100 ? [[0, 2.1, -.43], [9.5, 4.4, 5.6]] : [[0, .47, .02], [7, 7, 9]];
-    built.camera = { ...built.camera, pos: overviewPos(focus, offset), target: focus };
+    // The server stands whole in the picture, its near front corner included (12/27/2026: that corner ran off the bottom); `fit`
+    // steps back on a squarer canvas, where its sides would go next.
+    const [focus, offset] = h100 ? [[0, 1.85, -.2], [11.9, 5.65, 7.1]] : [[0, .47, .02], [7, 7, 9]];
+    built.camera = { ...built.camera, pos: overviewPos(focus, offset), target: focus, ...(h100 ? { fit: { aspect: 1.5, fov: 35, minScale: 1 } } : {}) };
+    // An upright phone has one opening view of its own for every tray, from the front to the rear connectors: a level without one
+    // arrives closer in than its overview rests (app/stage.js go), so the picture changed once the cooling had been lifted and seated.
+    built.camera.portrait = h100 ? { pos: overviewPos([0, 1.6, -.1], [12.4, 9.6, 13.1]), target: [0, 1.6, -.1], fit: { aspect: .72, fov: 48, minScale: .76 } } : { pos: overviewPos(focus, offset), target: focus };
     // Vera Rubin's tray is covered and low: seen from higher up and nearer its long side, the covers, hoses and front all show.
     // On a phone it stands back until both end posts of the front are in the picture. With the cooling lifted the camera comes down
     // to the side and looks between the two layers (camera.lifted, app/stage.js): from above the plates would cover what they uncover.
@@ -132,6 +137,7 @@ export function frameCompute(built, kind, accel) {
     if (kind === 'tray' && !['fans','psu'].includes(id)) focus = h.pos.map((v,i) => i === 1 ? v - .15 : v);
     if (kind === 'chip' && id === 'hbm') focus = [...h.pos];
     const offset = h.view.pos.map((v,i) => v - h.view.target[i]);
-    h.view = componentView(focus, offset, size);
+    const { behind } = h.view;   // parts the view has out of sight stay so: only the distance is refitted
+    h.view = { ...componentView(focus, offset, size), ...(behind && { behind }) };
   }
 }

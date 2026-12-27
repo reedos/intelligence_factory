@@ -47,9 +47,32 @@ export function gapTo(box, shape) {
   return gap;
 }
 
+/** The corners of every part a level shows now, in the world: what its captions keep off (update's keepOff). */
+export function partCorners(root, THREE) {
+  const box = new THREE.Box3(), out = [];
+  root.updateWorldMatrix(true, true);
+  root.traverseVisible(o => {
+    if (!o.isMesh || !o.geometry?.attributes.position) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    if (o.isInstancedMesh && !o.boundingBox) o.computeBoundingBox();
+    box.copy(o.isInstancedMesh ? o.boundingBox : o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+    if (!box.isEmpty()) for (let i = 0; i < 8; i++) out.push(new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+  });
+  return out;
+}
+// a caption over more than one line is as wide as its longest line, not as wide as it may get: its backing ended far past the words
+function fitLines(el) {
+  el.style.width = '';
+  const range = document.createRange(); range.selectNodeContents(el);
+  const lines = [...range.getClientRects()], tops = new Set(lines.map(r => Math.round(r.top)));
+  if (tops.size < 2) return;
+  const style = getComputedStyle(el), words = Math.max(...lines.map(r => r.right)) - Math.min(...lines.map(r => r.left));
+  el.style.width = `${Math.ceil(words + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)) + 1}px`;
+}
+
 const FAR = [0, 14, -14, 28, -28, 42, -42, 56, -56, 70, -70, 84, -84, 98, -98, 112, -112];
 export function createSceneCaptions(container) {
-  let owner = null, entries = [], frame = 0, lastW = 0;
+  let owner = null, entries = [], frame = 0, lastW = 0, corners = null;
   const v = { project: null };
   const collect = root => {
     const found = [];
@@ -66,15 +89,18 @@ export function createSceneCaptions(container) {
     });
     for (const [s, e] of known) if (!found.includes(s)) e.el.remove();
   };
-  const clear = () => { for (const e of entries) e.el.remove(); entries = []; owner = null; };
+  const clear = () => { for (const e of entries) e.el.remove(); entries = []; owner = null; corners = null; };
   return {
     // root: the level's THREE.Scene, or null where captions stay sprites; obstacles: boxes in the view's CSS pixels
     // keepOff: a level's hardware its captions must not cover: [{ id, points: [Vector3, ...] }]. A caption with an `own` id is the
     // name of that piece and stands nearer to it than to any other; `rank` (0 first) says who is placed first where room is short
-    update(root, camera, cw, ch, obstacles, THREE, keepOff = null) {
+    // `hardware`: the level's model. A caption that says so (`offHardware`) stands clear of all of it; on a phone every caption does:
+    // the picture is small there, and one line of type covered the part it named
+    update(root, camera, cw, ch, obstacles, THREE, keepOff = null, hardware = null) {
       if (root !== owner) { clear(); owner = root; frame = 0; }
       if (!root) return;
-      if (frame++ % 30 === 0) collect(root);
+      const small = cw < 640, count = frame++;
+      if (count % 30 === 0) { collect(root); corners = !keepOff && hardware && (small || entries.some(e => e.sprite.userData.caption.offHardware)) ? partCorners(hardware, THREE) : null; }
       v.project ||= new THREE.Vector3();
       for (const e of entries) if (!e.el.isConnected) container.appendChild(e.el);   // a level's panel rebuild empties the container
       const placed = [], wide = cw !== lastW; lastW = cw;
@@ -82,16 +108,16 @@ export function createSceneCaptions(container) {
         .map(e => { e.sprite.getWorldPosition(v.project); const p = v.project.clone().project(camera); return { e, x: (p.x + 1) / 2 * cw, y: (1 - p.y) / 2 * ch, ok: p.z > -1 && p.z < 1 }; })
         .sort((a, b) => b.e.height - a.e.height || a.y - b.y);
       live.sort((a, b) => (a.e.sprite.userData.caption.rank ?? 0) - (b.e.sprite.userData.caption.rank ?? 0));
-      const shapes = keepOff?.map(({ id, points }) => ({ id, shape: outlineOf(points.map(q => { v.project.copy(q).project(camera); return [(v.project.x + 1) / 2 * cw, (1 - v.project.y) / 2 * ch]; })) }));
+      const shapes = (keepOff || (corners?.length ? [{ id: 'hardware', points: corners }] : null))?.map(({ id, points }) => ({ id, shape: outlineOf(points.map(q => { v.project.copy(q).project(camera); return [(v.project.x + 1) / 2 * cw, (1 - v.project.y) / 2 * ch]; })) }));
       const show = new Set();
       for (const { e, x, y, ok } of live) {
         if (!ok) continue;
-        if (!e.w || wide) { e.el.style.display = 'block'; e.el.style.transform = 'translate(-9999px,0)'; const r = e.el.getBoundingClientRect(); e.w = r.width; e.h = r.height; }
+        if (!e.w || wide) { e.el.style.display = 'block'; e.el.style.transform = 'translate(-9999px,0)'; fitLines(e.el); const r = e.el.getBoundingClientRect(); e.w = r.width; e.h = r.height; }
         // a headline may step further (it names the whole model, not one part): at 320 px the module's would otherwise
         // give way to a pin group badge
-        const { own, rank } = e.sprite.userData.caption, clear = shapes && rank !== undefined && (b => {
+        const { own, rank, offHardware } = e.sprite.userData.caption, clear = shapes && (rank !== undefined || (!keepOff && (small || offHardware))) && (b => {
           const gaps = shapes.map(s => [s.id, gapTo(b, s.shape)]), mine = gaps.find(([id]) => id === own)?.[1] ?? Infinity;
-          return gaps.every(([id, g]) => g >= 6 && (!own || id === own || g > mine));
+          return gaps.every(([id, g]) => g >= (small ? 3 : 6) && (!own || id === own || g > mine));
         });
         const box = clear ? placeClear(x, y, e.w, e.h, [...obstacles, ...placed], cw, ch, clear) : placeCaption(x, y, e.w, e.h, [...obstacles, ...placed], cw, ch, e.height >= 0.3 ? FAR : undefined);
         if (!box) continue;

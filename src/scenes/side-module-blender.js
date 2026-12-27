@@ -593,7 +593,7 @@ float ifxGrain(vec3 w, vec3 n) {
     scene, flows, dataFlows, heatFlows, look,
     powerDraw, powerDrawRef: P.dsp, powerDrawParent: boardOverlay, powerDrawActive: glowActive, powerDrawClip: boardEdge,
     powerDrawWhen: () => amount === 1 && targetAmount === 1,
-    housingBounds: hardwareBounds(model).union(captionBounds),
+    housingBounds: hardwareBounds(model).union(captionBounds), captionHardware: model,
     camera: { pos: quality.mobile ? [1.6, 13.5, 20.5] : [1.6, 12, 17.5], target: [0.5, 2.1, 0], near: 0.05, far: 300, min: 1.2, max: 40,
       portrait: { pos: [4.2, 9.5, 12], target: [0.9, 2.1, 0.2] } },
     hotspots: { fingers: hs.fingers, dcdc: hs.dcdc, dsp: hs.dsp, driver: hs.driver, tia: hs.tia, lasers: hs.lasers },

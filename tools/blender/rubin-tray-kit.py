@@ -1792,15 +1792,17 @@ def layout():
         return L[::-1] if back else L
     def heat(id, cls, pts, **kw):
         add(id, 'heat', cls, smooth(pts, .05, 4), 'cold', **kw)
-    # power: rack busbar -> clip -> busbar under its cover -> power board -> converters -> 12 V bars -> regulators -> dies
-    add('dc main', 'power', 'dc', [[0, .202, -4.72], [0, .202, -4.0], [0, .222, -3.7], [0, .222, .72]], under='busbar cover')
+    # power: the clip's fingers -> busbar under its cover -> power board -> converters -> 12 V bars -> regulators -> dies. Each run lies
+    # on the copper or the board that carries it (12/27/2026): the first drawing hung over them, and began behind the tray in open air
+    lying, on = PDB['y'] + .006, BOARD_TOP + .0105                                                  # on the power board; on a bay's board
+    add('dc main', 'power', 'dc', [[0, .202, -4.31], [0, .202, -4.0], [0, .218, -3.7], [0, .218, .72]], under='busbar cover')
     for i, (x, z) in enumerate(IBC):
         s = 1 if x > 0 else -1
-        add(f'dc converter {i + 1}', 'power', 'dc', [[0, .222, .70], [s * .10, PDB['y'] + .03, .76], [s * .16, PDB['y'] + .06, z], [x - .1 * s, PDB['y'] + .12, z]], under='power board cover')
+        add(f'dc converter {i + 1}', 'power', 'dc', [[0, .218, .70], [0, .218, .75], [s * .035, lying, .75], [s * .035, lying, z], [s * .108, lying, z], [s * .112, .134, z], [s * .20, .146, z], [s * .30, .146, z]], under='power board cover')   # over the bar's end, along the board, between the converter's power stages
         b = s * BAR12_X
-        add(f'12 V trunk {i + 1}', 'power', 'bus12', [[x, PDB['y'] + .12, z - .20], [x, PDB['y'] + .03, .60], [b, .120, .46], [b, .120, GPU_Z - .60]], under='busbar cover')
-        add(f'12 V to ConnectX-9 bay {i + 1}', 'power', 'bus12', [[x + s * .10, PDB['y'] + .06, z - .20], [x + s * .10, PDB['y'] + .03, .74], [s * .62, PDB['y'] + .03, .70], [s * .62, PDB['y'] + .10, .60], [s * .78, PDB['y'] + .03, .60], [s * .98, lay, .66], [s * .98, lay, 1.62], [NIC[i][0] - s * .42, lay, 1.62]])   # into the first of the bay's supplies
-    add('12 V to BlueField-4', 'power', 'bus12', [[IBC[1][0] - .10, PDB['y'] + .06, 1.20], [IBC[1][0] - .10, PDB['y'] + .03, 1.31], [0, PDB['y'] + .03, 1.31], [0, PDB['y'] + .03, 1.55], [0, lay, 1.74], [0, lay, 1.84]])
+        add(f'12 V trunk {i + 1}', 'power', 'bus12', [[x, .170, z - .15], [x, lying, z - .235], [x, lying, .55], [b, lying, .55], [b, .118, .50], [b, .118, GPU_Z - .60]], under='busbar cover')
+        add(f'12 V to ConnectX-9 bay {i + 1}', 'power', 'bus12', [[x + s * .10, lying, z - .235], [s * .62, lying, .70], [s * .62, .16, .58], [s * .80, .11, .56], [s * .88, on, .56], [s * .98, on, .60], [s * .98, on, 1.62], [NIC[i][0] - s * .42, on, 1.62]])   # through the board's outlet, across the gap, into the first of the bay's supplies
+    add('12 V to BlueField-4', 'power', 'bus12', [[IBC[1][0] - .10, .145, 1.21], [IBC[1][0] - .10, lying, 1.25], [IBC[1][0] - .10, lying, 1.33], [.07, lying, 1.33], [.07, lying, 1.545], [.07, on, 1.72], [.07, on, 1.84]])   # between two of the board's capacitors
     for i, (x, z) in enumerate(GPU):
         s, near = (1 if x > 0 else -1), abs(x) < 1
         for e in (-1, 1):

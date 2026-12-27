@@ -17,6 +17,7 @@ import { finLines, layFinFaces, stackFaces, tendFinFaces } from './fin-faces.js'
 import { xrayFlows } from './closed-flows.js';
 import { GPU_PACKAGE } from './gpu-package.js';
 import { paintBoards } from './board-atlas.js';
+import { PULL_TAB } from './osfp-size.js';
 import { INTERPOSER_CLOSED, MOLD_CLOSED, SILICON_CLOSED, followView, markDies, mirrorSkin, mirrorState, polishPackages } from './package-closed.js';
 
 const cache = new Map(), pending = new Map();
@@ -140,6 +141,21 @@ function finishDies(root) {
   }
 }
 
+// One steel and one rack paint at every level (12/27/2026): the rack's file has its frame, sheets and covers in a slate blue, where the
+// hall draws the same cabinet near black and the tray level's steel is a plain gray. Every gray the file tints blue keeps its
+// lightness and loses the tint; the cabinet's own paint is the black powder coat, held just over the hall's so its edges still read here.
+const CABINET = [.09, .127, .17], PAINT = [.0265, .027, .0278];   // the frame's slate in every rack file (the files number their materials apart)
+function neutralRack(root) {
+  const seen = new Set();
+  root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) {
+    if (seen.has(m) || m.map) continue; seen.add(m);
+    const { r, g, b } = m.color;
+    if (Math.max(Math.abs(r - CABINET[0]), Math.abs(g - CABINET[1]), Math.abs(b - CABINET[2])) < .003) { m.color.setRGB(...PAINT); continue; }
+    if (!(r <= g && g <= b && b > r * 1.06 && b < r * 2.2)) continue;   // a gray leaning blue; a blue cable or a green boot is none
+    const light = .2126 * r + .7152 * g + .0722 * b; m.color.setRGB(light * .995, light, light * 1.015);
+  } });
+}
+
 // H100's sixth memory site holds a plain piece of silicon. The file has it pale, under full clearcoat, the brightest thing in
 // the opening view; photos show it as dark as the stacks (close-up review 12/25/2026, L5.11): the stacks' molded-top finish.
 function finishSpacer(root) {
@@ -220,6 +236,7 @@ function build(kind, native, options) {
     o.receiveShadow = !!options.quality.shadows;
     for (const material of materials) {
       if (transparent) material.depthWrite = false;
+      if (material.name === 'Tray pull tab') { material.color.setRGB(...PULL_TAB.color); material.roughness = PULL_TAB.roughness; material.metalness = PULL_TAB.metalness; }
       const sourceMaterial = materialSources.get(material.userData.ifxAnimatedSurface);
       if (sourceMaterial) pulses.push([material, sourceMaterial]);
     }
@@ -228,6 +245,7 @@ function build(kind, native, options) {
   // Vera's die takes no cast shadow: the lifted covers laid one straight edge across it, the only one in its picture
   if (built.scene.userData.computeGeneration?.id === 'rubin') hardware.traverse(o => { if (o.isMesh && o.material.name === 'Vera die silicon') o.receiveShadow = false; });
   // (the packages a tray carries are closed, and polished once the level has its surroundings: package-closed.js polishPackages)
+  if (kind === 'rack') neutralRack(hardware);
   if (kind === 'chip') { finishDies(hardware); finishSpacer(hardware); }
   finishSubstrates(hardware); finishKit(hardware); pierceSheets(hardware);
   for (const o of obsolete) { o.removeFromParent(); o.geometry.dispose(); }

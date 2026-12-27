@@ -312,8 +312,8 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   viewLabel('ring', 'Fibers couple through micro-lenses on top, not the edge', [DX - PW / 2 - 1.6, DY + 0.45, DZ], note, 0.13);
   viewLabel('ring', 'TX / RX fibers · one cable per engine → its two MPO ports at the front panel', [0, 2.4, 7.8], COL.tx, .16);
   // (the ports' captions in front of the panel's near end: the ports lie under the laser modules, as on NVIDIA's panel)
-  viewLabel('ring', 'Front panel · MPO ports under the laser modules · 36 of the switch’s 144 · two 800G ports per engine', [ELSX, 1.0, ELS_Z.at(-1) + 2.5], COL.tx, 0.16);
-  viewLabel('ring', 'The cables run under the modules’ deck · port and cable sizes and the cable routes representative', [ELSX, 0.65, ELS_Z.at(-1) + 2.5], note, 0.13);
+  viewLabel('ring', 'Front panel · MPO ports under the laser modules · 36 of the switch’s 144 · two 800G ports per engine', [ELSX, 1.0, ELS_Z.at(-1) + 2.5], COL.tx, 0.16).userData.caption.offHardware = true;
+  viewLabel('ring', 'The cables run under the modules’ deck · port and cable sizes and the cable routes representative', [ELSX, 0.65, ELS_Z.at(-1) + 2.5], note, 0.13).userData.caption.offHardware = true;   // two lines long: it lay over the panel it stands before
   label(scene, 'Lower amber fibers: laser supply only · no engine-to-engine optical loop', [0, .5, 7.8], COL.cw, .14);
   label(scene, 'Electrical · copper traces in the substrate', [0, Y.subTop + 0.5, -2.6], COL.elec, 0.15);
   viewLabel('ring', 'Laser modules · OSFP-size pluggables · 8 lasers each, 2 laser fibers per engine', [ELSX, ELS.top + 1.05, 0], COL.cw, 0.16);

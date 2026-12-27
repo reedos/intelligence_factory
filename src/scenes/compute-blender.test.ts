@@ -10,6 +10,7 @@ import { compute, DEFAULT_SCENARIO } from '../model/engine';
 import { cameraPresetFor } from '../app/camera-presets.js';
 import { auditFlows } from '../../tools/flow-audit.mjs';
 import { GPU_PACKAGE, PACKAGE_HEIGHTS } from './gpu-package.js';
+import { PULL_TAB } from './osfp-size.js';
 
 const kinds=['rack','tray','chip'], ids=['gb200','gb300','rubin','h100'];
 const assets=new Map<string,any>(); let native:any[],wrappers:any[];
@@ -227,6 +228,27 @@ describe('complete Blender compute hardware',()=>{
         for(const part of data){joined.set(part,at);at+=part.length;}
         expect(new Set(inflateSync(joined)).size).toBeGreaterThan(16);
       }
+    }
+  });
+  // the fan wall hides the parts behind it: their pins stay off its face, through the wrapper's refit of the view (stage.js updatePins)
+  it('h100: the fans view keeps the list of parts it has out of sight',()=>{
+    const heat=wrappers[1].build(options('h100')).heatHotspots;
+    expect(heat.fans.view.behind).toEqual(['gpuheat','cpuheat','psuheat','osfp']);
+    for(const id of heat.fans.view.behind)expect(heat[id],id).toBeDefined();
+  });
+  // second review, 12/27/2026: a part keeps one finish at every level, and a GPU package carries no name of our own
+  for(const id of ids)it(`${id}: one tab yellow, one black rack frame and a bare GPU substrate`,()=>{
+    for(const i of [0,1]){
+      const b=wrappers[i].build(options(id)),mats=new Map<any,string>(),names:string[]=[];
+      b.scene.traverse((o:any)=>{if(o.isMesh){names.push(o.name);for(const m of [].concat(o.material) as any[])mats.set(m,m.name);}});
+      const tabs=[...mats.keys()].filter((m:any)=>m.name==='Tray pull tab');
+      expect(tabs.length,`${kinds[i]} tabs`).toBeGreaterThan(0);
+      for(const m of tabs as any[])PULL_TAB.color.forEach((v:number,k:number)=>expect(m.color.toArray()[k]).toBeCloseTo(v,5));
+      expect(names.some(n=>/GPU package marking/.test(n))).toBe(false);
+      if(i===0)b.scene.traverse((o:any)=>{   // the rack's own metals: the pulled tray inside it wears the tray level's
+        for(let p=o;p;p=p.parent)if(/tray hardware, pulled/.test(p.name))return;
+        if(o.isMesh)for(const m of [].concat(o.material) as any[])if(m.color&&/^(Physical|NVLink cartridge|Tap-off|Parts panel)/.test(m.name)&&!m.map){const {r,g,b:blue}=m.color;expect(r<=g&&g<=blue&&blue>r*1.06&&blue<r*2.2,`${m.name} ${m.color.toArray()}`).toBe(false);}
+      });
     }
   });
   for(const [i,kind]of kinds.entries())for(const id of ids)it(`${kind}/${id}: full replacement preserves all routes, hotspot coordinates and update contract`,()=>{

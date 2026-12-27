@@ -1,5 +1,6 @@
 // Studio finish for the representative Blender module. This changes illumination
 // and material response only: no geometry, physical connections, or signal colors.
+import { DARK_SILICON, MOLD_COMPOUND } from './coherent-chips.js';
 import { THREE } from './side-kit.js';
 import { moduleLabel, moduleLabelLines } from './lid-labels.js';
 import { drawLines, SANS, MONO } from './print-kit.js';
@@ -25,8 +26,6 @@ const FINISHES = [
   [/Midnight green solder mask/i, { metalness: 0.06, roughness: 0.4, envMapIntensity: 0.55 }],
   [/Gold contacts and wire bonds/i, { metalness: 0.86, roughness: 0.27, envMapIntensity: 0.85 }],
   [/Copper circuitry/i, { metalness: 0.78, roughness: 0.34, envMapIntensity: 0.8 }],
-  [/Molded packages/i, { metalness: 0.02, roughness: 0.46, envMapIntensity: 0.55 }],
-  [/Bare silicon/i, { metalness: 0.6, roughness: 0.25, envMapIntensity: 0.7 }],
   [/Silkscreen|Label stock/i, { metalness: 0, roughness: 0.68, envMapIntensity: 0.35 }],
   [/Connector ferrule/i, { metalness: 0, roughness: 0.48, envMapIntensity: 0.45 }],
   // Receptacle bodies: a charcoal glass-filled moulding with a soft sheen, so their
@@ -147,6 +146,9 @@ export function applyArtDirection({ scene, model, quality = {}, accel, side = "s
       seen.add(material);
       const finish = FINISHES.find(([pattern]) => pattern.test(material.name));
       if (finish) Object.assign(material, finish[1]);
+      // the board's chips wear what the coherent module's do: black mold compound and dark bare silicon (they were a glossy navy and a blue)
+      const chip = /Molded packages/i.test(material.name) ? MOLD_COMPOUND : /Bare silicon/i.test(material.name) ? DARK_SILICON : null;
+      if (chip) { const { color, ...finish } = chip; material.color.setRGB(...color); Object.assign(material, finish); }
       if (/Molded optical ports/i.test(material.name)) material.color.set(0x4b5059);
       if (/Thermal interface pad/i.test(material.name) && !material.normalMap) {
         const peel = orangePeelNormal();

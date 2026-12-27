@@ -35,6 +35,10 @@ function dspPrint(base, ink) {
 
 // the shipped asset's materials: 0 to 4 are the DSP, the IQ modulator, the receiver, the driver and the TIA; .002 is each one's top
 const SILICON = { metalness: .35, roughness: .42, envMapIntensity: .5 }, MOLDED = { metalness: 0, roughness: .74, envMapIntensity: .42 };
+/** A signal chip's bare die, on both modules. */
+export const DARK_SILICON = { color: [.030, .032, .036], ...SILICON };
+/** The black mold compound of every small package, on the pluggable module's board too (module-art-direction.js), where it was a glossy navy. */
+export const MOLD_COMPOUND = { color: [.0085, .0085, .009], ...MOLDED };
 /** Give the chips' sides and the molded parts their own finish. Run on a build-owned clone of coherent-hardware.glb. */
 export function dressChips(model) {
   const seen = new Set();
@@ -44,12 +48,12 @@ export function dressChips(model) {
       const chip = m.name.match(/^Physical ([0-4])(?:\.(\d+))?$/), top = Number.isInteger(m.userData.ifxDiagramSlot);
       if (chip) {
         const molded = +chip[1] > 2;
-        if (!top) m.color.setRGB(...(molded ? [.0072, .0072, .0075] : [.030, .032, .036]));
+        if (!top) m.color.setRGB(...(molded ? [.0072, .0072, .0075] : DARK_SILICON.color));
         // the heat layer turns this up; one flat orange over the dark silicon hid the print, so the glow carries the print itself
         if (top && chip[1] === '0') { m.emissive.set(0xffffff); m.emissiveMap = hotDspTex(); }
         if (molded || chip[1] === '0' || !top) Object.assign(m, molded ? MOLDED : SILICON);
       } else if (/^(Molded active package|Physical 7|Dark underfill epoxy)$/.test(m.name)) {
-        m.color.setRGB(...(m.name === 'Physical 7' ? [.016, .016, .0165] : [.0085, .0085, .009])); Object.assign(m, MOLDED);
+        m.color.setRGB(...(m.name === 'Physical 7' ? [.016, .016, .0165] : MOLD_COMPOUND.color)); Object.assign(m, MOLDED);
       } else continue;
       m.userData.ownFinish = true; m.needsUpdate = true;
     }

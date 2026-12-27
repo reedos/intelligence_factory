@@ -22,6 +22,7 @@ export const INTERPOSER_CLOSED = { color: [.02, .021, .023], roughness: .6, meta
 const BETWEEN = .94;   // the ground mold mirrors a little less than the silicon beside it
 export const MOLD_BETWEEN = { color: SILICON_CLOSED.color.map(v => v * BETWEEN), roughness: SILICON_CLOSED.roughness + .02, metalness: 1, ground: true };
 export const MIRROR_LIGHT = { at: .73, lean: 1.9 };   // one of the room's lights: its angle round from the front, and how it leans (app/stage.js 'mirror')
+const HIGHLIGHT = .3;   // the most a hard light adds to an open die, linear
 const SWING = .13, DIE_TURN = .09;   // DIE_TURN: how far apart (radians) the light may stand on two dies
 
 /** One set of uniforms for every surface of one package. */
@@ -109,7 +110,13 @@ varying vec3 vMirrorAt; varying float vMirrorDie; uniform sampler2D uMirrorMap; 
   #endif`)
       // the hard lights' own highlight on a mirror this smooth is a white-hot point: closed, the room's own lamps are the reflection
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-  reflectedLight.directSpecular *= 1.0 - uShut;`);
+  reflectedLight.directSpecular *= 1.0 - uShut;
+  // open, the same lamps on a polished die still whitened a whole area of it at some angles: it keeps its highlight and its hue, but
+  // rolls off below white, so what lies on the die stays readable (12/27/2026)
+  reflectedLight.directSpecular /= 1.0 + max(reflectedLight.directSpecular.r, max(reflectedLight.directSpecular.g, reflectedLight.directSpecular.b)) / ${HIGHLIGHT.toFixed(2)};
+  #ifdef USE_CLEARCOAT
+    clearcoatSpecularDirect /= 1.0 + max(clearcoatSpecularDirect.r, max(clearcoatSpecularDirect.g, clearcoatSpecularDirect.b)) / ${HIGHLIGHT.toFixed(2)};
+  #endif`);
   };
   material.customProgramCacheKey = () => `${ownKey}|mirror${look.field ? '|field' : look.ground ? '|ground' : ''}`;
   material.needsUpdate = true;

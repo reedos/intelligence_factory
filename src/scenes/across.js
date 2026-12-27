@@ -78,7 +78,9 @@ RINGS.forEach(({ id, rings }) => {                               // label point:
 
 // the states' grid carbon as a picture over the inner ground: the ground's material tints the land with it from far
 // off (across-ground.js). Drawn here from STATE_CARBON, so a new figure recolours its state without a new bake.
+let carbonOnce = null;                                  // one picture for every build: no material holds it in a slot of its own, so each rebuild left one behind
 function carbonTexture() {
+  if (carbonOnce) return carbonOnce;
   const [x0, x1, z0, z1] = GROUND.inner, W = 1024, H = Math.round(W * (z1 - z0) / (x1 - x0)), sx = W / (x1 - x0), sz = H / (z1 - z0);
   const t = canvasTex(W, H, (g) => {
     RINGS.forEach(({ id, rings }) => {
@@ -89,7 +91,7 @@ function carbonTexture() {
     });
   }, { srgb: true });
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.name = 'State grid carbon';
-  return t;
+  return carbonOnce = t;
 }
 function labelSprite(text, color = '#ffe7a3', size = 30) {
   const c = document.createElement('canvas'), g = c.getContext('2d');

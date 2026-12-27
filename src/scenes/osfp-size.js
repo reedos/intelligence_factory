@@ -22,8 +22,11 @@ const envelope = e => ({ w: mm(e.w), h: mm(e.h), cageW: mm(e.cageInnerW + 2 * e.
 export const OSFP = { ...envelope(OSFP_MM), len: mm(OSFP_MM.len),
   label: [0.019, 0.0088] };   // the printed lid label every level draws on the module's exposed top (lid-labels.js text)
 export const QSFP = envelope(QSFP_MM);
+// The module's pull tab, linear: yellow, as NVIDIA marks its single-mode modules (hall.js) and as the module level's own file has it
+// ('Pull tab moulding', tools/blender/module-parts-kit.py). The trays' files carry it black; compute-blender.js puts this on them.
+export const PULL_TAB = { color: [.85, .6, .06], roughness: .52, metalness: 0 };
 
-/** The same, in the tray level's units (10 cm). */
+/** The envelopes again, in the tray level's units (10 cm). */
 export const toTrayUnits = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? v.map(x => x * 10) : v * 10]));
 export const OSFP_U = toTrayUnits(OSFP);
 export const QSFP_U = toTrayUnits(QSFP);

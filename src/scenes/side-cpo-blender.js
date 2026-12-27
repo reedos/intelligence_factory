@@ -442,7 +442,7 @@ export function build(args) {
     }
     return box;
   };
-  const overviewBounds = {};
+  const overviewBounds = {}; built.captionHardware = asset;
   for (const k of CPO_VARIANTS) {
     for (const v of CPO_VARIANTS) for (const group of viewGroups[v]) group.visible = v === k;
     for (const c of Object.values(cooling)) c.visible = false;

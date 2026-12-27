@@ -347,7 +347,7 @@ function build(name, nativeBuilder, options) {
   // The parts kit's whole cables (12/10/2026: wrap, braid, jacket, boot, crimp ferrule) take it too: the pairs run inside them.
   const sheath = new Set();
   if (name === 'copper') model.traverse(o => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (/Twinax dielectric|Twinax foil shield|Tinned drain wire|Plug twinax (insulation|tape)|Plug drain wire|Plug cable (jacket|braid|wrap|filler)|Plug strain boot|Plug crimp ferrule/i.test(m.name)) sheath.add(m); });
-  built.housingBounds = hardwareBounds(model);
+  built.housingBounds = hardwareBounds(model); built.captionHardware = model;
   if (name === 'copper') {                                         // the bodies and their housings; pulls, boots and cables run on behind them (housingSafe above leaves them room)
     built.housingBounds.makeEmpty();
     for (const o of model.children) if (o.isMesh && /_(base|cover|card)_/.test(o.name)) built.housingBounds.union(new THREE.Box3().setFromObject(o));

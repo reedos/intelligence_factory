@@ -26,7 +26,7 @@ const STYLE = {
 // The closed tray's power, plainly: [kind, points], tray units (buildRubin says why).
 const SHUT_Y=.21,BAR_END=RUBIN_TRAY.ibc[0][1],both=line=>[-1,1].map(s=>line(s));
 const SHUT=[
-  ['dc',[[0,.202,-4.72],[0,.202,-4.2],[0,SHUT_Y,-4],[0,SHUT_Y,BAR_END]]],
+  ['dc',[[0,.202,-4.31],[0,.202,-4.2],[0,SHUT_Y,-4],[0,SHUT_Y,BAR_END]]],
   ...both(s=>['dc',[[0,SHUT_Y,BAR_END],[s*RUBIN_TRAY.ibc[1][0],SHUT_Y,BAR_END]]]),
   ...both(s=>['bus12',[[s*RUBIN_TRAY.ibc[1][0],SHUT_Y,BAR_END],[s*1.2,SHUT_Y,BAR_END],[s*1.2,SHUT_Y,1.66]]]),
   ['bus12',[[RUBIN_TRAY.ibc[1][0],SHUT_Y,BAR_END],[RUBIN_TRAY.ibc[1][0],SHUT_Y,1.66]]],
@@ -37,7 +37,7 @@ const SHUT=[
 // `tone` a factor on its colour (one a channel, or one for all). The covers stay the darkest, hoses a little softer, mouldings a little glossier.
 export const TRAY_BLACKS = {
   'Tray cover black': { mirror: 1.7, direct: .5 }, 'Tray cover black deep': { mirror: 1.2, direct: .5 }, 'Tray plate black': { mirror: 1.7, direct: .45 }, 'Tray hose black': { mirror: 2.3, direct: .9 },
-  'Tray fitting black': { mirror: 2.4, direct: .35, rough: .42 }, 'Tray coupler silver': { mirror: .9, direct: .15, tone: .74, rough: .4 }, 'Tray pull tab': { mirror: 1.6 }, 'Tray connector polymer': { mirror: 1.6 },
+  'Tray fitting black': { mirror: 2.4, direct: .35, rough: .42 }, 'Tray coupler silver': { mirror: .9, direct: .15, tone: .74, rough: .4 }, 'Tray connector polymer': { mirror: 1.6 },
 };
 const SKINS = {
   ...TRAY_BLACKS,
@@ -148,7 +148,7 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  // pair's regulators and each Vera. The 12 V bars run along the busbar, so what leaves them leaves the busbar's line. They run just
  // under the lowest cover's top, so a line is hidden all along and meets the part it ends at from any side.
  for(const [cls,pts] of SHUT){
-  const made=flow(pts,cls,{count:count(pts,...STYLE[cls].slice(0,3)),...STYLE[cls][3],audit:{...(pts[0][2]<REAR.couplerZ?{external:'start'}:{}),within:[[-2.2,.05,-4.75,2.2,.42,2.6]],why:'the closed tray\'s plain drawing: seen only through its covers, never in the open'}});
+  const made=flow(pts,cls,{count:count(pts,...STYLE[cls].slice(0,3)),...STYLE[cls][3],audit:{...(pts[0][2]<-4.2?{external:'start'}:{}),within:[[-2.2,.05,-4.75,2.2,.42,2.6]],why:'the closed tray\'s plain drawing: seen only through its covers, never in the open'}});
   made.routeId='closed '+cls;made.onlyThrough=true;made.ribbonAlpha=0;made.mesh.material.visible=false;flows.push(made);
  }
  // Coolant: every route is drawn on the skin of the hose it runs in and rides the cooling. Supply and return of a branch carry
@@ -195,8 +195,8 @@ export function buildRubin({quality,model}, {lights,pkgTex,dieTex,nvConnector,tr
  // Picking a part that lies under the covers lifts them with the cooling; the busbar and the rear connectors lie under the
  // covers alone, so only those rise; the cooling's own parts seat everything (cooling-lift.js).
  const LISTS=RUBIN_TRAY.coolingLists,cooling=coolingLift(scene,{liftOnPick:LISTS.liftOnPick,seatOnPick:LISTS.seatOnPick,coversOnly:LISTS.coversOnly});
- // the GPU name on the front edge of each package's substrate (package-marks.js): the lid over it carries no lettering
- return {cooling,printSpots:[etch('GPU package marking','Rubin',RUBIN_TRAY.prints.gpuNameSize,RUBIN_TRAY.prints.gpuName),...chipNames()],scene,flows,dataFlows,heatFlows,hotspots,powerDraw,
+ // no name on the GPU packages: their substrates are bare in every public photo, and on the package level (package-marks.js)
+ return {cooling,printSpots:chipNames(),scene,flows,dataFlows,heatFlows,hotspots,powerDraw,
   powerDrawBounds:{min:[-2.18,-1,-4.5],max:[2.18,1,4.5]},   // the glow stays between the side walls
   heatHotspots,dataHotspots,
   // tools/flows.mjs: NVLink and C2C stay over a board

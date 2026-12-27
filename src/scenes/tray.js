@@ -12,7 +12,6 @@ import { rolledSteel } from './rolled-steel.js';
 import { printDecals, textTexture } from './print-kit.js';
 import { nicLabel, labelLines, modulePorts } from './lid-labels.js';
 import { OSFP_U, QSFP_U, OSFP } from './osfp-size.js';
-import { etch, GPU_NAME, RING_INK } from './package-marks.js';
 import { DGX, dgxNicTops, dgxSmooth, dgxStacks } from './dgx-h100-layout.js';
 import { tagHeat, balanceHeat, heatIntensity, PART_W } from '../heat.js';
 import { FABRICS } from '../model/engine.ts';
@@ -434,7 +433,9 @@ function buildHGX({ quality, model }) {
 
   // ---------- power: AC in, 54 V along the floor copper, up the midplane into both trays, 12 V to the GPU modules ----------
   const [inX, inY] = DGX.inlet;
-  for (let i = 0; i < 6; i++) flows.push(flow([[psuX(i) + inX, inY, ZB - 0.8], [psuX(i) + inX, inY, ZB + 0.05]], 'lv', { count: 4, speed: 0.6, size: 0.03, trailR: 0.01 }));
+  // the server is out of its rack and unplugged, so no cord is drawn: each supply's mains runs from the mouth of its inlet through the supply
+  // to its output, instead of coming in through open air (12/27/2026; the Unreal build's tray_h100.py rule does the same)
+  for (let i = 0; i < 6; i++) flows.push(flow([[psuX(i) + inX, inY, ZB - 0.02], [psuX(i) + inX, inY, ZB + 2.3]], 'lv', { count: 8, speed: 0.6, size: 0.03, trailR: 0.01 }));
   const nearest = (xs, x) => xs.reduce((a, b) => Math.abs(b - x) < Math.abs(a - x) ? b : a);
   for (let i = 0; i < 6; i++) { const px = psuX(i), bx = nearest(DGX.busX, px); flows.push(flow([[px, 0.15, ZB + 2.42], [px, 0.1, ZB + 2.75], [bx, 0.1, ZB + 2.75]], 'dc', { count: 4, speed: 0.6, size: 0.03, trailR: 0.01 })); }
   DGX.busX.forEach((x, k) => {
@@ -493,7 +494,7 @@ function buildHGX({ quality, model }) {
   });
   // Flow-path audit (tools/flow-audit.mjs): each route may share space only with the conductors it stands for (dgxFlowAudit)
   const AUDIT = dgxFlowAudit();
-  for (const f of flows) if (f.cls === 'dc' || f.cls === 'bus12') f.audit = AUDIT.power;
+  for (const f of flows) if (f.cls === 'lv' || f.cls === 'dc' || f.cls === 'bus12') f.audit = AUDIT.power;
   for (const f of dataFlows) f.audit = AUDIT.data;
   dataFlows.forEach(f => scene.add(f.group));
 
@@ -564,7 +565,6 @@ function buildHGX({ quality, model }) {
   scene.userData.gpuPackageDrawn = pkgLog;
   scene.userData.computeGeneration = { id: 'h100', gpus: 8, cpus: 2, fans: 12, fanRotors: rotors.length, dimms: 32, drives: 8, psus: 6, dpuCount: 0, nicCount: 8, networkModules: 2, densiLinkCables: cbl.length, storageNicCount: 2, opticalPorts: 4, pcieSwitches: 3, midplane: true, trays: ['GPU tray (top)', 'motherboard tray', 'power supplies (bottom)'], representative: true };
   return {
-    printSpots: [etch('GPU package marking', GPU_NAME.h100, [.16, .036], gpus.map(([x, z]) => ({ from: [x, fy + .114, z + (PKG.ring.d - PKG.ring.bandD) / 2], dir: [0, -1, 0] })), { ink: RING_INK })],
     scene, flows, powerDraw: PD,
     // the glow stays inside the chassis: the supplies' reached past the rear and the side wall onto the floor, and the fans' stays
     // inside the fan modules' own walls (half a module out from its middle): a hair past them it ruled a green line across the closed boxes
@@ -591,7 +591,8 @@ function buildHGX({ quality, model }) {
       cpuheat: cpuV,
       psuheat: psuV,
       osfp: cageV,
-      fans: { pos: [fanX[3] + 0.25, fanY[2] + 0.2, ZF], view: { pos: [1.6, 3.8, 8.6], target: [0.2, 1.8, ZF - 0.5] } },
+      // from in front the fan wall hides everything behind it, and the pins of the parts back there stood on the wrong fans
+      fans: { pos: [fanX[3] + 0.25, fanY[2] + 0.2, ZF], view: { pos: [1.6, 3.8, 8.6], target: [0.2, 1.8, ZF - 0.5], behind: ['gpuheat', 'cpuheat', 'psuheat', 'osfp'] } },
     },
     dataHotspots: {
       nvswitch: { pos: [swX[1], 2.93, swZ], view: { pos: [-.6, 4.7, -4.6], target: [swX[1], gy + 0.7, swZ + 0.2] } },
@@ -620,7 +621,7 @@ export function dgxFlowAudit() {
   const gpus = gpuZ.flatMap(z => gpuX.map(x => [x, z]));
   const box = (x, y, z, w, h, d) => [x - w / 2, y - h / 2, z - d / 2, x + w / 2, y + h / 2, z + d / 2];
   const MID = [[-2.2, 0.03, ZM - 0.22, 2.2, 3.48, ZM + 0.11]];
-  const PDB = [[-2.2, 0.03, ZB + 2.38, 2.2, 0.2, ZB + 3.0]];
+  const PDB = [[-2.2, 0.03, ZB + 2.38, 2.2, 0.2, ZB + 3.0]], PSU = Array.from({ length: 6 }, (_, i) => box(DGX.psuX(i), DGX.psuY, ZB + 1.17, 0.7, 0.42, 2.5));   // a supply's mains, inlet to output
   const STRAP = DGX.ibcs.map(([x, z, w]) => box(x, gy + 0.07, z, w + 0.02, 0.15, 0.42)).concat(DGX.gpuPwrX.map(x => box(x, gy + 0.04, (DGX.strapZ[0] + DGX.strapZ[1]) / 2, 0.32, 0.08, DGX.strapZ[1] - DGX.strapZ[0] + 0.02)));
   const SXM = gpus.map(([x, z]) => box(x, gy + 0.02, z, DGX.sxm.w + 0.02, 0.08, DGX.sxm.d + 0.04));
   const MEZZ = modX.map(mx => box(mx, (my + ny) / 2 + 0.01, modZ, DGX.modW + 0.02, 0.12, DGX.modD + 0.06)).concat([[-1.9, my - 0.01, 0, 1.9, my + 0.08, 0.29]]);
@@ -629,8 +630,8 @@ export function dgxFlowAudit() {
   const DRIVES = DGX.driveX.flatMap(x => DGX.driveY.map(y => box(x, y, ZF - 0.62, 0.76, 0.16, 1.05)));
   const HEADS = DGX.mbPcieX.map(x => box(x, ny + 0.06, 0.94, 0.22, 0.16, 0.12));
   const CAGE = cageX.map(x => [x - 0.12, cageY - 0.08, ZB - 0.46, x + 0.12, cageY + 0.09, -3.1]);   // the cage and the seated module to the end of its pull tab
-  const why = 'inside the connector, board, copper or module it runs through: midplane, PSU card edge, 54 V strap into its converters, inner layers under an SXM module, mezzanine and board-to-board connectors, under an NVSwitch, risers, drive connectors, a cable\'s head, seated OSFP module';
-  return { power: { within: [...MID, ...PDB, ...STRAP, ...SXM, ...MEZZ], why }, data: { within: [...MID, ...SXM, ...MEZZ, ...NVS, ...RISER, ...DRIVES, ...HEADS, ...CAGE], why } };
+  const why = 'inside the connector, board, copper or module it runs through: midplane, a power supply, PSU card edge, 54 V strap into its converters, inner layers under an SXM module, mezzanine and board-to-board connectors, under an NVSwitch, risers, drive connectors, a cable\'s head, seated OSFP module';
+  return { power: { within: [...MID, ...PDB, ...PSU, ...STRAP, ...SXM, ...MEZZ], why }, data: { within: [...MID, ...SXM, ...MEZZ, ...NVS, ...RISER, ...DRIVES, ...HEADS, ...CAGE], why } };
 }
 
 // The DGX H100's 54 V route into the GPU tray and its NVLink routes from each GPU to the NVSwitch row (tray units, tray frame): the
@@ -1377,8 +1378,7 @@ function buildNVL({ quality, model }) {
   const qdHot = { pos: [NVL_REAR.qd.outlet, 0.4, ZB - 0.1], view: { pos: [3.4, 2.2, ZB - 2.6], target: [1.6, 0.2, ZB] } };
   const nvconnHot = { pos: [NVL_REAR.connectorX[3], 0.4, NVL_REAR.connectorZ], view: { pos: [3.4, 2.2, ZB - 2.6], target: [1.3, 0.2, ZB] } };
   return {
-    // the GPU name etched on each package's front substrate margin, clear of its capacitor ring (package-marks.js)
-    printSpots: [etch('GPU package marking', GPU_NAME[model.accel.id], [.2, .055], gpus.map(([x, z]) => ({ from: [x - .15, floorY + .0895, z + (PKG.ring.d - PKG.ring.bandD) / 2], dir: [0, -1, 0] })), { ink: RING_INK }),
+    printSpots: [
       // each E1.S sled's front carries its kind; its capacity came off on 12/27/2026 (second close-up review). The name stays: the
       // Unreal hand-off looks the print up by it, and keeps the picture's upper half: the second line is empty for that.
       { name: 'E1.S drive capacity', lines: [{ text: 'E1.S', size: .34, weight: 700 }, { text: '', size: .4 }],

@@ -1,5 +1,5 @@
 // Text-only package markings (no logos): the device name each scenario's hardware uses, printed on the tray-level parts.
-export const GPU_NAME = { h100: 'H100', gb200: 'B200', gb300: 'B300', rubin: 'Rubin' };
+// None on a GPU package: its substrate and its ring are bare in every public photo (GPU_MARKS below), here as on the package level.
 export const CPU_NAME = { h100: 'XEON', gb200: 'GRACE', gb300: 'GRACE', rubin: 'VERA' };   // as printed on the CPU package tops (tray.js, tray-rubin.js)
 export const NIC_NAME = { h100: 'ConnectX-7', gb200: 'ConnectX-7', gb300: 'ConnectX-8', rubin: 'ConnectX-9' };
 export const DPU_NAME = { gb200: 'BlueField-3', gb300: 'BlueField-3', rubin: 'BlueField-4' };
@@ -25,8 +25,6 @@ export const GPU_MARKS = {
   // reads along the package's +x, which on the board runs toward the rear: up the lid, as in NVIDIA's photo
   rubin: { lid: { lines: ['NVIDIA'], size: [2.4, 0.56] } },
 };
-
-export const RING_INK = '#4b4e52';   // on a GPU package's metal ring: engraved, darker than the metal
 
 /** A print group for realizeSpots: one marking repeated on several packages, laser-etched grey on dark mould. */
 export function etch(name, text, size, spots, { ink = '#8f99a5', aspect = size[0] / size[1] } = {}) {

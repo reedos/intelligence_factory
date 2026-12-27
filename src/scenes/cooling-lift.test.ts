@@ -186,7 +186,7 @@ describe('Vera Rubin and the DGX H100 are seated too', () => {
   });
   it('Vera Rubin: the closed tray draws its power plainly, and its coolant ends at a coupler', () => {
     const b = tray.build(opts('rubin')), ends = (f: any) => [f.path.getPoint(0), f.path.getPoint(1)];
-    const shut = b.flows.filter((f: any) => f.onlyThrough), run = shut.find((f: any) => ends(f)[0].z < -4.5)!;
+    const shut = b.flows.filter((f: any) => f.onlyThrough), run = shut.find((f: any) => ends(f)[0].z < -4.2)!;
     expect(shut.length).toBeLessThan(12); expect(ends(run)[1].z).toBeGreaterThan(.9);
     for (const f of shut) {
       expect(f.mesh.material.visible).toBe(false); expect(f.ribbonAlpha).toBe(0);           // never drawn in the open

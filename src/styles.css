@@ -566,7 +566,7 @@ body.story #story-btn, body.story #layer-play { display: none; }
   .step[aria-current="step"] .meta span:last-child { display: inline; overflow: hidden; text-overflow: ellipsis; }
   .hud.tl { display: none; }
   .hud.tr { top: 10px; right: 10px; }
-  .hud.vl { top: 58px; left: auto; right: 10px; }   /* under the layer toggle, not beside it */
+  .hud.vl { top: 58px; left: auto; right: 10px; max-width: calc(100% - 20px); justify-content: flex-end; }   /* under the layer toggle, not beside it, and across the view: nothing stands beside it here (the wide view's limit pushed Mach-Zehnder off the edge) */
   .mode button { min-height: 34px; padding: 0 12px; font-size: 11px; gap: 7px; }
   .viewer { height: auto; }
   .view { flex: none; height: 70vh; height: 70svh; min-height: 340px; }

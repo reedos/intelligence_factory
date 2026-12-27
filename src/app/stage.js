@@ -153,6 +153,8 @@ document.querySelectorAll('[data-variant]').forEach(b => b.addEventListener('cli
 // The geometry differs (the NIC side's single-port module is one engine of the twin-port drawing), so a change drops the
 // built level and builds it again for the new side; the tab text, the panel and the address follow. Door, tab and link
 // entries set the side before the level is built (go); the toggle flips it in place.
+const KEEP_LEVELS = 4;                                  // on a computer: the level on screen and the three seen before it
+let recent = [];                                        // levels by when they were last on screen, newest first
 function dropLevel(i) {
   if (built[i]) { disposeScene(built[i]); built[i] = undefined; }
   if (composers[i]) { disposeComposer(composers[i]); composers[i] = undefined; }
@@ -1719,7 +1721,10 @@ export async function go(i, fromId, { force = false, keepCamera = false, fromSho
   b.inspection?.setView?.('diagram');
   if (b.inspection) b.inspection.currentView = 'diagram';
   DETAIL.unit.value = SCENES()[i].unit;                   // surface detail at this scale's real size
-  if (mobile) built.forEach((bb, j) => { if (bb && Math.abs(j - i) > 1) { disposeScene(bb); disposeComposer(composers[j]); built[j] = undefined; composers[j] = undefined; } });
+  // Levels left behind are freed: on a phone all but the neighbors, on a computer all but the last few seen (12/27/2026: it kept all
+  // ten, about 3.6 GB of textures, buffers and targets; now about 1.5). A freed level is built again from its files, already loaded.
+  recent = [i, ...recent.filter(j => j !== i)];
+  built.forEach((bb, j) => { if (bb && j !== i && (mobile ? Math.abs(j - i) > 1 : recent.indexOf(j) >= KEEP_LEVELS || !recent.includes(j))) dropLevel(j); });
   closeForOpening(b);
   const c = (isSide(i) && b.cameraFrom?.[sideVia]) || openingCamera(b);   // the side level opens on the half you came in for
   camera.near = c.near; camera.far = c.far; camera.updateProjectionMatrix();
@@ -1783,6 +1788,7 @@ export async function go(i, fromId, { force = false, keepCamera = false, fromSho
     })();
   } else veil.classList.add('off');
   busy = false;
+  if (same && keepCamera) reframe(b); else restBefore = null;
   emit('scene', i);
   if (say) notice(say);
   idlePreload = setTimeout(() => {
@@ -1859,8 +1865,21 @@ function beacon(id) {
   setTimeout(() => pin.el.classList.remove('beacon'), 2600);
 }
 
-// a new scenario rebuilds every scene from the new model; the camera stays where it is
+// A new scenario rebuilds every scene from the new model. The camera stays where it is, unless the new accelerator's level opens
+// on another view: a DGX H100 is eight times as tall as an NVL72 tray, and framed as the other it sat low and cut off. With no part
+// picked and no tour running, the camera then moves to the new hardware's own overview (go, `reframe`).
+const restingView = b => { const v = cameraPreset(openingCamera(b)); return { pos: v.pos, target: v.target }; };
+let restBefore = null;   // the view the level on screen would rest in, before its scenario changed: { scene, accel, view }
+function reframe(b) {
+  const was = restBefore; restBefore = null;
+  if (!was || was.scene !== ui.scene || was.accel === store.M.accel.id || ui.selected || cinema) return;
+  const v = restingView(b), far = Math.hypot(...v.pos.map((p, k) => p - v.target[k]));
+  const moved = Math.max(Math.hypot(...v.pos.map((p, k) => p - was.view.pos[k])), Math.hypot(...v.target.map((p, k) => p - was.view.target[k])));
+  if (moved > .03 * far) flyTo(v.pos, v.target, reduced || transitions === 'instant' ? 0.01 : 1.2);
+}
 on('scenario', () => {
+  const now = built[ui.scene];
+  if (now?.camera && !busy && !restBefore) restBefore = { scene: ui.scene, accel: now.model?.accel.id, view: restingView(now) };
   built.forEach(b => b && disposeScene(b));
   composers.forEach(disposeComposer);
   built.length = 0; composers.length = 0; aos.length = 0; dofs.length = 0; finishes.length = 0;
@@ -1929,11 +1948,12 @@ function updatePins() {
   // pile folds into a group badge. The selected pin never joins a cluster. Wide screens leave the interconnects'
   // compact pins to their own rule below. A short view (a phone held sideways) counts as small too.
   const small = w < 640 || h < 300;
+  const behind = pins.find(p => p.id === ui.selected)?.hs?.view?.behind;   // parts the picked part's own view has out of sight: no pin on what stands before them
   let clutter = null;
   if ((small || !compact) && !presentation?.hidePins) {
     const cands = [];
     for (const q of pinPoints) {
-      if (q.id === ui.selected || q.z > 1 || q.x < 6 || q.x > w - 6 || q.y < 6 || q.y > h - 6) continue;
+      if (q.id === ui.selected || behind?.includes(q.id) || q.z > 1 || q.x < 6 || q.x > w - 6 || q.y < 6 || q.y > h - 6) continue;
       if (reserved.some(r => overlapsRect({ left: q.x - 13, right: q.x + 13, top: q.y - 13, bottom: q.y + 13 }, r, 4))) continue;
       cands.push(q);
     }
@@ -1958,7 +1978,7 @@ function updatePins() {
     // intercepting each other; every part remains selectable in the inspector.
     const overlaps = !clutter && compact && p.id !== ui.selected && placed.some(q => Math.hypot(q[0] - x, q[1] - y) < 28);
     const markerBlocked = !spot && reserved.some(r => overlapsRect({ left: x - 13, right: x + 13, top: y - 13, bottom: y + 13 }, r, 4));
-    const off = presentation?.hidePins || overlaps || !!clutter?.hidden.has(p.id) || (markerBlocked && p.id !== ui.selected) || pv.z > 1 || x < 6 || x > w - 6 || y < 6 || y > h - 6;
+    const off = presentation?.hidePins || !!behind?.includes(p.id) || overlaps || !!clutter?.hidden.has(p.id) || (markerBlocked && p.id !== ui.selected) || pv.z > 1 || x < 6 || x > w - 6 || y < 6 || y > h - 6;
     p.el.classList.toggle('off', off);
     if (off) continue;
     [x, y] = keepInside(x, y, w, h);
@@ -1993,7 +2013,7 @@ function updatePins() {
     if (labelBox) taken.push(labelBox);
   }
   // the side levels' captions, as page text: clear of the title, buttons, pins and pin labels
-  sceneCaptions.update(isSide(ui.scene) ? built[ui.scene]?.scene : null, camera, w, h, [...taken, ...circles], THREE, built[ui.scene]?.captionsKeepOff?.());
+  sceneCaptions.update(isSide(ui.scene) ? built[ui.scene]?.scene : null, camera, w, h, [...taken, ...circles], THREE, built[ui.scene]?.captionsKeepOff?.(), built[ui.scene]?.captionHardware);
   syncPinChip(namesInChip ? pins.find(q => q.id === ui.selected) : null, [...taken, ...circles], w, h);
 }
 // phones: the selected pin's name, in a chip along the foot of the view (above the sheet); it moves to the top when
