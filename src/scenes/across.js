@@ -74,6 +74,13 @@ export const onLand = (x, z) => stateAt(x, z) !== null;
 // `home`: as this campus, which is drawn larger.
 export const CAMPUS_MOVES = { 'site-fairwater-wi': { by: [-17.5, 0], home: [-22, 0] } };
 const drawnAt = (p, as = 'by') => { const [x, z] = world(p.site.lon, p.site.lat), [dx, dz] = CAMPUS_MOVES[placeKey(p)]?.[as] || [0, 0]; return [x + dx, z + dz]; };
+// where the land ends east of a place, taken over `half` km to either side of it (the middle of what is found there), or null with none within `far` km
+const eastShore = (x, z, half, far) => {
+  const found = [];
+  for (let k = -4; k <= 4; k++) { let e = 0; while (e < far && onLand(x + e, z + half * k / 4)) e += .5; found.push(e); }
+  const e = found.sort((a, b) => a - b)[4];
+  return e > 0 && e < far ? x + e : null;
+};
 const SHADED = new Set(Object.keys(STATE_CARBON));                // states the map fills with a carbon color
 const LAND = new Set(RINGS.map(r => r.id));                       // every state: with the real ground drawn, all of it reads as land
 const CENTROID = {};
@@ -195,6 +202,20 @@ function route(a, b, wiggle, seed) {
   }
   return pts;
 }
+// The same line kept off the water (12/27/2026: with Fairwater Wisconsin as the home campus one ran out over Lake Michigan on its towers): where
+// the straight way leaves the land it goes by the nearest point to the side that keeps all of it ashore, its corner there rounded.
+export function routeAshore(a, b, wiggle, seed) {
+  const dry = pts => pts.every((p, i) => onLand(p[0], p[2]) && (!i || onLand((p[0] + pts[i - 1][0]) / 2, (p[2] + pts[i - 1][2]) / 2)));
+  const straight = route(a, b, wiggle, seed); if (dry(straight)) return straight;
+  const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+  for (let off = 20; off <= len; off += 20) for (const u of [.5, .35, .65]) for (const side of [-1, 1]) {
+    const via = [a[0] + dx * u - dz / len * off * side, a[1] + dz * u + dx / len * off * side];
+    let pts = [...route(a, via, wiggle * .3, seed), ...route(via, b, wiggle * .3, seed + 1).slice(1)];
+    for (let n = 0; n < 5; n++) pts = pts.map((p, i) => (i && i < pts.length - 1 ? [(pts[i - 1][0] + 2 * p[0] + pts[i + 1][0]) / 4, p[1], (pts[i - 1][2] + 2 * p[2] + pts[i + 1][2]) / 4] : p));
+    if (dry(pts)) return pts;
+  }
+  return straight;
+}
 const polyLen = pts => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[2] - pts[i][2]), 0);
 function pointAt(pts, d) {
   for (let i = 1; i < pts.length; i++) {
@@ -304,7 +325,6 @@ export function build({ quality, model, state = {} }) {
     yo = (ncampus++ % 17) * 0.05;
     // the night glow lies under every campus's own ground, whatever height that campus took above
     const glowY = 0.12 + yo;
-    halos.push([x, z, (main ? 150 : 125) * k, main ? 1 : 0.8, glowY]);
     const F = campusFootprint(campusModel), B = campusBounds(F), L = campusModel.layout;
     const bw = Math.max(1, B.x1 - B.x0), bd = Math.max(1, B.z1 - B.z0);
     const sc = k * Math.min(56 / bw, 45 / bd);                         // fit the real footprint into the old icon's box
@@ -320,7 +340,9 @@ export function build({ quality, model, state = {} }) {
     // ground: the graded site, then the campus's own roads from its road plan, clipped to it. The power glow hugs the site
     const pad = EARTH.reach, padW = (bw + 2 * pad) * sc, padD = (bd + 2 * pad) * sc;
     pads.push({ id, x, z, y: glowY, w: padW, d: padD, k });
-    powerDraw.push({ id, part: id, watts, at: [x, glowY, z], size: [padW, padD], margin: 36 });
+    const shore = eastShore(x, z, padD / 2 + 36, padW / 2 + 36);          // the glow is light on the land: it ends at the water
+    powerDraw.push({ id, part: id, watts, at: [x, glowY, z], size: [padW, padD], margin: 36, ...(shore && { clip: [-1e6, -1e6, shore, 1e6] }) });
+    halos.push([x, z, (main ? 150 : 125) * k, main ? 1 : 0.8, glowY, shore ?? 1e6]);
     const plan = campusRoadPlan({ extra: F.extra, perCol: F.perCol, cols: F.cols, hallX1: F.hallX1, nHalls: F.nHalls, batteryYard: F.batteryYard, gensets: L.gensets });
     const lampStep = 70;
     for (const s of plan.segments) {
@@ -396,6 +418,14 @@ export function build({ quality, model, state = {} }) {
       new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color('#ff9a3c').multiplyScalar(0.3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), halos.length);
     const hm = new THREE.Matrix4();
     halos.forEach(([x, z, size, a, y], i) => { hm.makeScale(size, 1, size).setPosition(x, y, z); halo.setMatrixAt(i, hm); halo.setColorAt(i, new THREE.Color(a, a, a)); });
+    // its light ends at the water too, as the power glow's does
+    halo.geometry.setAttribute('aShore', new THREE.InstancedBufferAttribute(new Float32Array(halos.map(h => h[5])), 1));
+    halo.material.onBeforeCompile = shader => {
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aShore; varying float vShore;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShore = aShore - (instanceMatrix * vec4(position, 1.0)).x;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShore;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= smoothstep(0.0, 12.0, vShore);');
+    };
     halo.name = 'Campus night-light halo'; halo.renderOrder = 1; halo.userData.runtimeOverlay = true;
     scene.add(halo);
   }
@@ -670,13 +700,13 @@ export function build({ quality, model, state = {} }) {
       : kind === 'nuclear' ? [px + 55, pz + 12]                         // gas and nuclear lines leave from their switchyard gantries
       : kind === 'wind' ? farmEdge(px, pz, windAt)                      // the wind farm's from the turbine nearest the campus,
       : kind === 'solar' ? arrayEdge(px, pz) : [px, pz];                // the solar array's from the skid nearest the campus
-    let pts = route(from, [HG[0], HG[2]], 60, 100 + i).map(p => [p[0], 6, p[2]]);
+    let pts = routeAshore(from, [HG[0], HG[2]], 60, 100 + i).map(p => [p[0], 6, p[2]]);
     // a line arriving from the far side swings around the plinth to the gantry instead of crossing the roofs
     const overCampus = pts.some(([x, , z]) => Math.abs(x - H[0]) < 19 && Math.abs(z - H[1]) < 16);
     if (overCampus) {
       // a second one on the same side keeps a wider way round, so their towers never stand in one another
       const side = Math.sign(from[1] - H[1]) || 1, n = round[side > 0 ? 1 : 0]++, via = [H[0] - 22 - 8 * n, H[1] + side * (26 + 16 * n)];
-      pts = [...route(from, via, 60, 100 + i).map(p => [p[0], 6, p[2]]), [HG[0] - 4 - 5 * n, 6, HG[2] + side * 10], [HG[0], 6, HG[2]]];
+      pts = [...routeAshore(from, via, 60, 100 + i).map(p => [p[0], 6, p[2]]), [HG[0] - 4 - 5 * n, 6, HG[2] + side * 10], [HG[0], 6, HG[2]]];
     }
     // a farm's and an array's line leave from a tower of their own: its insulator holds the line's first point
     if (kind === 'wind' || kind === 'solar') { const [p, q] = pts, ry = Math.atan2(q[0] - p[0], q[2] - p[2]), k = p[1] / 5.3; towerMatrices.push(mtx(p[0] - 1.6 * k * Math.cos(ry), 0, p[2] + 1.6 * k * Math.sin(ry), ry, k)); }
@@ -860,7 +890,7 @@ export function build({ quality, model, state = {} }) {
   // +300 on z: room under the spread for the key hint at the foot of the view (round-5 review: Abilene sat behind it at 1280x720)
   const fitK = Math.max(1, (x1 - x0 + 300) / 1250, (z1 - z0 + 560) / 1000), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2 + 40;
   const built = {
-    scene, flows, dataFlows, heatFlows, layers: { power, data }, powerDraw,
+    scene, flows, dataFlows, heatFlows, layers: { power, data }, powerDraw, powerDrawSoft: 12,
     look: { exposure: 1.45, bloom: 0.42, bloomRadius: 0.08, threshold: 0.92, ao: 0, env: 'night', envIntensity: 0.5 },
     // `fit` (round-3 review): a tall phone canvas pulls back along the same line until the spread is as wide as on a
     // desktop canvas (aspect 1.25), so all eleven campuses stay in frame; wider canvases keep the authored distance

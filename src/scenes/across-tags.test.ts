@@ -52,3 +52,27 @@ it('a tag reads on from its own pin name, and is not drawn when its pin is not o
   expect(under[1]).toBeGreaterThanOrEqual(name[3]); expect(under[1] - name[3]).toBeLessThan(12);
   expect((under[0] + under[2]) / 2).toBeCloseTo((name[0] + name[2]) / 2, 0);
 });
+
+// 12/27/2026: with Fairwater Wisconsin as the home campus a line on its towers ran out over Lake Michigan
+it('the home campus is fed over land, whichever real campus it is', () => {
+  for (const place of PLACES) {
+    const model = compute({ ...DEFAULT_SCENARIO, site: place.ids[0] });
+    const map = across.build({ quality: { mobile: false, shadows: false }, model, state: { mode: 'power' } });
+    const home = map.powerDraw.find((d: any) => d.id === 'home'), wet: number[] = [];
+    for (const f of map.flows) {
+      const end = f.path.getPoint(1); if (Math.hypot(end.x - home.at[0], end.z - home.at[2]) > 60) continue;
+      // (between its two ends: a coastal plant and the yard may stand on the outline's edge, which is coarser than the ground drawn)
+      let n = 0; for (let k = 10; k <= 90; k++) { const p = f.path.getPoint(k / 100); if (!across.onLand(p.x, p.z)) n++; }
+      if (n) wet.push(n);
+    }
+    expect(wet, place.ids[0]).toEqual([]);
+  }
+});
+
+it('a line kept ashore starts and ends where it did, and one already on land does not move', () => {
+  const at = (id: string) => { const m = across.build({ quality: { mobile: false, shadows: false }, model: compute({ ...DEFAULT_SCENARIO, site: id }), state: { mode: 'power' } }).powerDraw.find((d: any) => d.id === 'home').at; return [m[0], m[2]]; };
+  const chi = [at('fairwater-wi'), at('rainier')];   // on either side of the lake's foot
+  const pts = across.routeAshore(chi[0], chi[1], 20, 5);
+  expect([pts[0][0], pts[0][2]]).toEqual(chi[0]); expect([pts.at(-1)[0], pts.at(-1)[2]]).toEqual(chi[1]);
+  expect(pts.filter((p: number[]) => !across.onLand(p[0], p[2]))).toEqual([]);
+});

@@ -302,10 +302,10 @@ export function build({ quality, state, authoredHardware = false, authoredAsicMa
   // captions that belong to one design; setVariant shows the current design's
   const viewLabel = (k, ...a) => { const sprite = label(scene, ...a); sprite.userData.cpoVariant = k; return sprite; };
   label(scene, 'Co-packaged optics · one switch package', [0, 0.6, FZ], '#e8ecf2', 0.36);
-  viewLabel('ring', 'Layout after NVIDIA’s package photo · sizes representative · counts are NVIDIA’s', [0, 0.1, FZ], note, 0.2);
+  viewLabel('ring', 'Layout after NVIDIA’s package photo · sizes representative · counts are NVIDIA’s', [0, 0.1, FZ], note, 0.2).userData.caption.offHardware = true;
   viewLabel('ring', '18 engines × 1.6 Tb/s = 28.8 Tb/s each way', [0, -0.3, FZ], unitCol, 0.2);
   viewLabel('ring', 'Each engine: 8 lanes × 200 Gb/s = 1.6 Tb/s each way, like one 1.6T module', [0, -0.65, FZ], unitCol, 0.17);
-  viewLabel('ring', `One engine lifted out · ${s}× · rings drawn larger`, [DX, DY - 0.45, DZ + 2.2], '#e8ecf2', 0.15);
+  viewLabel('ring', `One engine lifted out · ${s}× · rings drawn larger`, [DX, DY - 0.45, DZ + 2.2], '#e8ecf2', 0.15).userData.caption.offHardware = true;
   viewLabel('ring', 'Electronic chip: drivers (TX) and TIAs (RX)', [DX, DY + 2.35, DZ - 1.6], unitCol, 0.15);
   viewLabel('ring', 'Photonic chip: ring modulators (TX), photodiodes (RX)', [DX, DY + 0.55, DZ + 2.0], unitCol, 0.15);
   viewLabel('ring', 'Light · all 8 lanes each way: 8 TX, 8 RX fibers, 2 laser fibers', [DX - PW / 2 - 1.6, DY + 0.75, DZ], COL.tx, 0.15);

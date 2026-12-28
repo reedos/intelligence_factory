@@ -183,8 +183,10 @@ export function attachFlowRibbons(built, { width = 2.3, glow = 5.5, brightness =
   };
   const previousUpdate = built.update;
   built.update = (...args) => { const result = previousUpdate?.(...args); update(); return result; };
+  // what a level hung on these groups goes with them, its own geometry included (closed-flows.js lineThrough): they leave the scene here,
+  // before the level's own clean-up walks it (app/stage.js disposeScene)
   const previousDispose = built.dispose;
-  built.dispose = () => { previousDispose?.(); for (const b of batches) { b.geometry.dispose(); b.group.children.forEach(o => o.material.dispose()); } root.removeFromParent(); };
+  built.dispose = () => { previousDispose?.(); for (const b of batches) { b.geometry.dispose(); b.group.children.forEach(o => { o.geometry.dispose(); o.material.dispose(); }); } root.removeFromParent(); };
   const effect = { root, batches, update, film, drawCallsPerVisibleLayer: 2,
     setQuality({ halo = true } = {}) {
       for (const batch of batches) batch.group.children[0].visible = halo;

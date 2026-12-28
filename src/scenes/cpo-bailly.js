@@ -198,18 +198,18 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
   });
 
   // ---- captions ----
-  viewLabel('mzm', 'Layout after Broadcom’s package photo · sizes representative · counts are Broadcom’s, 51.2T Bailly', [0, 0.1, FZ], note, 0.2);
+  viewLabel('mzm', 'Layout after Broadcom’s package photo · sizes representative · counts are Broadcom’s, 51.2T Bailly', [0, 0.1, FZ], note, 0.2).userData.caption.offHardware = true;
   viewLabel('mzm', '8 engines × 6.4 Tb/s = 51.2 Tb/s', [0, -0.3, FZ], unitCol, 0.2);
   viewLabel('mzm', 'Each engine: 16 × 400G FR4 = 64 lanes × 100 Gb/s each way (106.25 Gb/s line rate)', [0, -0.65, FZ], unitCol, 0.17);
-  viewLabel('mzm', `One engine tile lifted out · ${s}× · photonic chip on top`, [DX, DY + EY - 0.55, DZ + W / 2 + 1.1], '#e8ecf2', 0.15);
+  viewLabel('mzm', `One engine tile lifted out · ${s}× · photonic chip on top`, [DX, DY + EY - 0.55, DZ + W / 2 + 1.1], '#e8ecf2', 0.15).userData.caption.offHardware = true;   // these stand beside the hardware: they lay over the lifted engine, the cables and the lasers (12/27/2026)
   viewLabel('mzm', 'Photonic chip: Mach-Zehnder modulators, wavelength mux/demux, photodiodes', [DX - 0.6, DY + 0.55, DZ + W / 2 + 0.5], unitCol, 0.15);
   viewLabel('mzm', 'Electronic chip below, in a fan-out package: drivers under the electrodes (TX), TIAs (RX)', [DX + 1.6, DY + EY + 0.3, DZ + W / 2 + 0.5], unitCol, 0.15);
-  viewLabel('mzm', 'Through-mold vias beside it · representative', [DX + 1.6, DY + EY + 0.02, DZ + W / 2 + 0.5], note, 0.13);
+  viewLabel('mzm', 'Through-mold vias beside it · representative', [DX + 1.6, DY + EY + 0.02, DZ + W / 2 + 0.5], note, 0.13).userData.caption.offHardware = true;
   viewLabel('mzm', 'All 64 lanes each way · 16 TX + 16 RX fibers, 4 wavelengths each · 2 laser fibers', [DX - L / 2 - 1.6, DY + 0.75, DZ], COL.tx, 0.15);
   const lcTop = LC.y0 + (LC.rows - 1) * LC.rowPitch;
   viewLabel('mzm', 'TX / RX fibers · one cable per engine → its 16 duplex LC ports at the front panel', [0, 2.6, 7.8], COL.tx, .16);
   viewLabel('mzm', 'Front panel · 128 duplex LC ports over the laser modules · 16 per engine, one 400G FR4 port each', [PLSX, lcTop + 1.15, 0], COL.tx, 0.16);
-  viewLabel('mzm', 'Port and cable sizes and the cable routes representative', [PLSX, lcTop + .8, 0], note, 0.13);
+  viewLabel('mzm', 'Port and cable sizes and the cable routes representative', [PLSX, lcTop + .8, 0], note, 0.13).userData.caption.offHardware = true;
   // (in front of the modules since 12/13/2026: the cables to the ports pass over them)
   viewLabel('mzm', '16 pluggable laser modules · front panel, field-serviceable (Broadcom)', [PLSX, 1.0, PLS_Z.at(-1) + 2.2], COL.cw, 0.16);
   viewLabel('mzm', 'Two per engine as drawn, under its ports · size and allocation illustrative', [PLSX, 0.65, PLS_Z.at(-1) + 2.2], note, 0.13);
