@@ -12,6 +12,7 @@ import { filmFor } from '../flow-film.js';
 import { paintBoards } from './board-atlas.js';
 import { ringLand, seatRingParts, softLamp } from './cpo-ring-detail.js';
 import { platedShell } from './link-shell.js';
+import { baillySink } from './cpo-bailly-sink.js';
 
 let source, pending;
 export function preload() {
@@ -243,10 +244,10 @@ export function build(args) {
   dressPanelParts(built, asset, args.quality);
   // Keep machined highlights crisp while the animated signal cores still bloom.
   Object.assign(built.look, { shells: { materials: built.panelMetals, env: 'plated', intensity: args.quality.mobile ? .8 : .95 }, aoSteady: true, bloom: .54, threshold: 1.7, envIntensity: .7, exposure: 1.0 });
-  // X-ray plate and heat sink: a view-angle rim keeps the translucent sheet readable face-on
+  // X-ray cold plate: a view-angle rim keeps the translucent sheet readable face-on
   // and under bloom, instead of vanishing over the glowing die.
   asset.traverse(node => {
-    if (!node.isMesh || !['Cutaway cold plate', 'Cutaway heat sink', 'Heat sink fins'].includes(node.material.name)) return;
+    if (!node.isMesh || node.material.name !== 'Cutaway cold plate') return;
     const m = node.material;
     m.onBeforeCompile = shader => {
       shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
@@ -260,6 +261,15 @@ export function build(args) {
   const cooling = { ring: asset.getObjectByName(meta.coolingGroups.ring), mzm: asset.getObjectByName(meta.coolingGroups.mzm) };
   if (!cooling.ring || !cooling.mzm) throw new Error('CPO mechanical asset is missing its cooling assemblies');
   const plate = cooling.ring;
+  // The heat sink is solid, cut through its middle (cpo-bailly-sink.js): it takes the place of the model's see-through sheets.
+  {
+    const old = [...cooling.mzm.children], sink = baillySink(4.2, { shadows: !!args.quality.shadows });
+    for (const o of old) { o.removeFromParent(); o.geometry?.dispose(); }
+    sink.position.multiplyScalar(.01); sink.scale.setScalar(.01); cooling.mzm.add(sink);   // drawn in centimetres; the model is in metres
+    // brushed aluminium in the panel's lighting tent, hung over the cut face, so that the tall flat fin in front runs from dark to light
+    platedShell(sink.material, { color: [.60, .61, .63], roughness: .36, glint: .10, env: 1.1, detail: { meters: .016, amount: .05, roughness: .09 }, tent: { x: 0, y: 4.75, z: -1.2, near: [.24, .5, .12] } });
+    built.panelMetals.push(sink.material);
+  }
   // Neither package is x-rayed. The Broadcom-style one is drawn solid since 12/12/2026 (Reed: "everything seems like
   // its floating in air"), the NVIDIA-style one since 12/25/2026: until then its chip substrate and socket interposers
   // went to 10 % in Data and Power, and in Power its board and ceramic to 16 % and its switch die to 58 %, a glass box

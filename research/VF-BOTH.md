@@ -64,3 +64,6 @@ same way (`die-heat`, level 5 heat, from 11.25,9.6,13.75 to 0,2.1,0; `tray-token
 0.06,-0.3,0.91), far enough back that the desktop page's crop, the middle two thirds, keeps the subject. And with one hall the
 campus's spine-road feeder (`trunk` in campus.js) stops at the battery yard's tie; it used to run on under the road and end where
 no hall is. A design rule holds it now. The Unreal build has the same change (its `Tools/flows/trim_spine_feeder.py`).
+
+12/27/2026: `die-heat` and `tray-tokens` taken again with the rebuilt package and tray. `die-heat` from the same camera;
+`tray-tokens` with the plates seated (`?closed`), from 7.07,6.98,9.79 to 0.06,-0.3,0.91: the new handles are wider.

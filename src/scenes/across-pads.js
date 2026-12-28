@@ -18,7 +18,8 @@ export const EARTH = {
 };
 
 // pads: [{ id, x, z, y, w, d, k }] in map km, y the glow's height, k the campus's size on the map
-export function campusPads(pads) {
+// `ground` (across-ground.js): worked earth stops at the shore, where the ground's own picture has water
+export function campusPads(pads, ground = null) {
   const n = pads.length, over = EARTH.soft + EARTH.wobble / 2 + .1;
   const light = new THREE.InstancedBufferAttribute(new Float32Array(4 * n), 4), glowing = { value: 0 };
   const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), half = new Float32Array(3 * n);
@@ -31,14 +32,14 @@ export function campusPads(pads) {
   });
   geo.setAttribute('aPad', new THREE.InstancedBufferAttribute(half, 3)); geo.setAttribute('aLight', light);
   mat.onBeforeCompile = shader => {
-    shader.uniforms.uGlowing = glowing;
+    shader.uniforms.uGlowing = glowing; shader.uniforms.uShore = { value: ground?.material.map ?? null }; shader.uniforms.uShoreAt = { value: new THREE.Vector4(...(ground?.extent ?? [0, 1, 0, 1])) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aPad; attribute vec4 aLight; varying vec4 vLight; varying vec3 vPad; varying vec2 vPadAt; varying vec2 vPadWorld;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vPad = aPad; vLight = aLight; vPadAt = position.xz * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz)); vPadWorld = vPadAt + instanceMatrix[3].xz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec4 vLight; uniform float uGlowing;
+        varying vec4 vLight; uniform float uGlowing; uniform sampler2D uShore; uniform vec4 uShoreAt;
         varying vec3 vPad; varying vec2 vPadAt; varying vec2 vPadWorld;
         float padHash(ivec2 i) { uint h = (uint(i.x + 1000000) * 73856093u) ^ (uint(i.y + 1000000) * 19349663u); h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15; return float(h & 0xffffu) / 65535.0; }
         float padNoise(vec2 p) { ivec2 i = ivec2(floor(p)); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -63,6 +64,8 @@ export function campusPads(pads) {
         float pPass = padNoise(vec2(vPadWorld.x / (3.0 * pK), vPadWorld.y / (0.34 * pK))) - 0.5;
         float pTone = 0.93 + 0.1 * (pBay - 0.5) + 0.19 * pGrain + 0.12 * pPass * (1.0 - smoothstep(0.35, 0.9, pPix / 0.34));
         diffuseColor.a = 0.5 + 0.5 * cos(3.14159 * clamp(pFade + 0.03 * pGrain * smoothstep(0.0, 0.25, pFade), 0.0, 1.0));
+        ${ground ? `vec3 pSea = texture2D(uShore, vec2((vPadWorld.x - uShoreAt.x) / (uShoreAt.y - uShoreAt.x), (uShoreAt.w - vPadWorld.y) / (uShoreAt.w - uShoreAt.z))).rgb;
+        diffuseColor.a *= 1.0 - smoothstep(2.2, 3.4, pSea.b / max(pSea.r, 1e-5));` : ''}
         diffuseColor.rgb *= pTone;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance *= pTone;
@@ -75,7 +78,7 @@ export function campusPads(pads) {
           totalEmissiveRadiance += vLight.rgb * mix(vec3(1.1, 0.86, 0.66), vec3(1.0), pOver) * pLit * ${EARTH.lit.edge.toFixed(2)} * pTone * uGlowing;
         }`);
   };
-  mat.customProgramCacheKey = () => 'across-campus-pad-3';
+  mat.customProgramCacheKey = () => `across-campus-pad-4-${!!ground}`;
   m.name = 'Campus graded pads'; m.renderOrder = 2.5; m.frustumCulled = false; m.castShadow = m.receiveShadow = false;
   // the glow of the same campuses, once the stage has made it: its color and strength, and whether its layer is on
   const own = pads.map(p => p.id); let from = null;

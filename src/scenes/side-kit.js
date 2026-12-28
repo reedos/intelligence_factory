@@ -69,6 +69,13 @@ export function lidBox(scene, M, w, d, pos) {
   return lid;
 }
 // flows ride exactly on the drawn paths; `opts` sets how they look, by kind
+// Heat rising off a chip: one straight line from y0 to y1 that comes up softly out of the chip and thins away at its top (12/27/2026: with hard
+// ends, or bent over at the top, the lines over a shut housing read as loose sparks). `solid`: the share of its height at full strength from the foot.
+export function rise(x, z, y0, y1, opts, solid = .45) {
+  const n = 6, top = y0 + solid * (y1 - y0), f = flow(Array.from({ length: n + 1 }, (_, i) => [x, y0 + (y1 - y0) * i / n, z]), 'hot', opts);
+  f.fade = v => 1 - THREE.MathUtils.smoothstep(v.y, top, y1);
+  return f;
+}
 export const FLOW = {
   elec: { count: 3, speed: 1.5, size: 0.028, k: 2.8, trail: false },
   // The CPO package-trace bus (cpo-bailly.js, side-cpo.js): several real lanes land close together on one small

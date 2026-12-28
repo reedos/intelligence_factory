@@ -8,7 +8,7 @@
 // own twin-port cables split them into two of eight: side-geometry.js COPPER_TWINAX). The shell, card edge, lane
 // pitch and gauge follow the cited parts; chips, card routing and the termination are representative (no labeled
 // teardown is public).
-import { THREE, MAT, Builder, flow, setup, materials, trace, label, lidBox, FLOW, COL, note } from './side-kit.js';
+import { THREE, MAT, Builder, flow, rise, setup, materials, trace, label, lidBox, FLOW, COL, note } from './side-kit.js';
 import {
   COPPER_HEADS, COPPER_HEAD_KIND, OSFP_HEAD, COPPER_CARD, COPPER_Z, COPPER_LANES, OSFP_PADS, PAD_SPAN, PAD_W, POWER_PAD_W, PAIR_HALF,
   COPPER_CHIP_Z, COPPER_SUPPLY, SUPPLY_W, copperChip, throughChip, copperLaneX, copperPairRoute, copperCableLine, COPPER_TWINAX,
@@ -101,7 +101,7 @@ export function build({ quality, state, authoredHardware = false }) {
   const drain = new THREE.MeshStandardMaterial({ name: 'Tinned drain wire', color: 0xc9ccd0, metalness: 0.85, roughness: 0.3 });
   const solder = new THREE.MeshStandardMaterial({ name: 'Solder fillet', color: 0xd9dbde, metalness: 0.85, roughness: 0.22 });
   const card = cardGeometry(C);
-  const heads = [], powerGlows = [], heatGlows = [], powerDraw = [], powerRuns = [];
+  const heads = [], powerGlows = [], heatGlows = [], powerDraw = [], powerRuns = [], lidHeat = [];
   // the lights that lie on the cards, and how lit they are: the wrapper lowers and dims them as the plugs close
   const boardLights = new THREE.Group(), boardLightK = { value: 1 }; scene.add(boardLights);
   COPPER_HEADS.forEach(([kind, hx]) => {
@@ -237,12 +237,9 @@ export function build({ quality, state, authoredHardware = false }) {
     const chipW = PART_W.copper[kind], chipK = heatWeight(chipW, PART_W.copper.aec);
     if (chip && chipK) {
       const ctop = cardTop + chip.h;
-      [-0.36, -0.18, 0, 0.18, 0.36].forEach((u, k) => {
-        const dx = u * chip.w, dz = (k % 2 ? 0.2 : -0.12) * chip.d;
-        heatFlows.push(flow([[chip.x + dx, ctop, zc + dz], [chip.x + dx * 1.1, 2.44, zc + dz],
-          [chip.x + dx * 1.9, 3.3 + Math.abs(u) * 0.3, zc + dz - 0.3]], 'hot', { ...FLOW.heat, count: 4, size: 0.05 }));
-        tagHeat(heatFlows[heatFlows.length - 1], kind, chipW);
-      });
+      // straight up, in one row along the plug (12/27/2026; until then five lines that fanned out over the lid and read as sparks)
+      [-0.42, -0.14, 0.14, 0.42].forEach(u => heatFlows.push(tagHeat(rise(chip.x, zc + u * chip.d, ctop, 3.35, { ...FLOW.heat, count: 4, size: 0.05 }), kind, chipW)));
+      lidHeat.push({ at: [chip.x, zc], reach: [1.0, 1.5], k: chipK });
       const hot = heatFlows[heatFlows.length - 1].base.color;
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: softTex(), color: hot.clone().multiplyScalar(1.8), transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
       glow.rotation.x = -Math.PI / 2; glow.scale.set(Math.min(chip.w * 1.5, C.body - 2 * Math.abs(chip.x - hx)), chip.d * 1.6, 1); glow.position.set(chip.x, ctop + 0.004, zc);
@@ -299,7 +296,7 @@ export function build({ quality, state, authoredHardware = false }) {
     if (h.chip) heatHotspots[h.kind] = hs[h.kind];
   }
   return {
-    scene, flows, dataFlows, heatFlows, powerDraw, powerRuns, boardLights, boardLightK,
+    scene, flows, dataFlows, heatFlows, powerDraw, powerRuns, lidHeat, boardLights, boardLightK,
     camera: { pos: [0, 12.5, 14], target: [0, 0.9, 0], near: 0.05, far: 300, min: 1.5, max: 60, portrait: { pos: [0, 18, 22], target: [0, 0.6, 0.5] } },
     hotspots: { dac: hs.dac, acc: hs.acc, aec: hs.aec },
     dataHotspots: { dac: hs.dac, acc: hs.acc, aec: hs.aec },

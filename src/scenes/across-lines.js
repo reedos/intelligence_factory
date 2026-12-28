@@ -14,10 +14,11 @@ export const LINES = {
   power: { color: [0.62, 0.45, 1.0], gain: 0.16, width: 1.2, nearAmt: 0.4 },
   border: { color: [0.55, 0.6, 0.72], gain: 0.11, width: 1.1, nearAmt: 0.45 },
   coast: { color: [0.42, 0.52, 0.72], gain: 0.05, width: 1.0, nearAmt: 0.5 },
-  // close in only: the ground's picture holds the rivers at 1.5 km a pixel, enough from afar. Moonlight on dark water:
-  // wider and narrower by turns, thin toward its source (over `source` km), soft at the banks
-  river: { color: [0.24, 0.44, 0.58], gain: 0.1, width: 1.1, nearAmt: 1, km: 0.9, source: 110 },
-  bed: { color: [0.0016, 0.0030, 0.0058], alpha: 0.9, width: 2.6, wider: 1.7 },
+  // close in only: the ground's picture holds the rivers at 1.5 km a pixel, enough from afar. Flat dark water, wider and narrower by turns, thin
+  // toward its source (over `source` km), soft at the banks. A bright middle in a wider dark bed read as a raised pipe (outside review, 12/27/2026),
+  // so the water's faint light is even from bank to bank and the bed is hardly wider than it
+  river: { color: [0.10, 0.17, 0.26], gain: 0.085, width: 1.1, nearAmt: 1, km: 0.9, source: 110 },
+  bed: { color: [0.0022, 0.0042, 0.0085], alpha: 0.94, width: 1.8, wider: 1.12 },
   near: 200, far: 900, haze: [1300, 4500],
 };
 const KINDS = ['power', 'border', 'coast', 'river'];
@@ -45,14 +46,14 @@ export function preloadAcrossLines() {
 
 const VERTEX = /* glsl */`
 attribute vec4 aSeg;          // the segment's two ends over the ground, -1 to 1
-attribute vec4 aKind;         // 0 power, 1 border, 2 coast, 3 river; strength; a river's share of its width at each end
+attribute vec4 aKind;         // 0 power, 1 border, 2 coast, 3 river; strength; a river's share of its width at each end (a border's: 0 where a river runs along it)
 uniform vec4 uExtent;         // centre x, z; half width, depth (km)
 uniform vec2 uView; uniform float uPixel; uniform vec4 uWidth; uniform float uRiverKm; uniform vec4 uFade;
 #ifdef BED
 uniform vec2 uBedWidth;
 #endif
 float wander(vec3 p) { return 1.0 + 0.24 * sin(p.x * 0.11 + p.z * 0.07) + 0.2 * sin(p.z * 0.17 - p.x * 0.05 + 1.7); }
-varying float vAcross; varying float vHalf; varying vec3 vPos; varying vec2 vKind;
+varying float vAcross; varying float vHalf; varying vec3 vPos; varying vec2 vKind; varying float vDry;
 void main() {
   vec3 a = vec3(uExtent.x + aSeg.x * uExtent.z, 0.05, uExtent.y + aSeg.y * uExtent.w);
   vec3 b = vec3(uExtent.x + aSeg.z * uExtent.z, 0.05, uExtent.y + aSeg.w * uExtent.w);
@@ -79,7 +80,7 @@ void main() {
   vec4 c = position.x < 0.5 ? ca : cb;
   // half a pixel past each end, so a bend has no notch
   vec2 off = vec2(-along.y, along.x) * vAcross + along * (position.x - 0.5) * vHalf;
-  vPos = position.x < 0.5 ? a : b; vKind = aKind.xy;
+  vPos = position.x < 0.5 ? a : b; vKind = aKind.xy; vDry = aKind.x > 0.5 && aKind.x < 1.5 ? (position.x < 0.5 ? aKind.z : aKind.w) : 1.0;
   gl_Position = vec4(c.xy + off * 2.0 / uView * c.w, c.z - 1e-5 * c.w, c.w);
 }`;
 const FRAGMENT = /* glsl */`
@@ -88,7 +89,7 @@ uniform sampler2D uQuiet; uniform vec4 uExtent;
 #ifdef BED
 uniform vec4 uBed;
 #endif
-varying float vAcross; varying float vHalf; varying vec3 vPos; varying vec2 vKind;
+varying float vAcross; varying float vHalf; varying vec3 vPos; varying vec2 vKind; varying float vDry;
 void main() {
   float d = distance(cameraPosition, vPos);
   float far = clamp((d - uFade.x) / (uFade.y - uFade.x), 0.0, 1.0);
@@ -98,13 +99,13 @@ void main() {
   // a line goes under a plant's yard; a river fades out before it reaches one
   float yard = texture2D(uQuiet, vec2(0.5, 0.5) + vec2(0.5, -0.5) * (vPos.xz - uExtent.xy) / uExtent.zw).r;
   k *= vKind.x > 2.5 ? 1.0 - smoothstep(0.38, 0.49, yard) : 1.0 - smoothstep(0.49, 0.53, yard);
-  if (vKind.x > 2.5) k *= mix(1.0, smoothstep(0.0, 0.6, 1.0 - abs(vAcross) / (vHalf + 0.5)), smoothstep(1.0, 3.0, vHalf));      // soft banks, once it is wide enough to have any
+  if (vKind.x > 2.5) k *= mix(1.0, smoothstep(0.0, 0.3, 1.0 - abs(vAcross) / (vHalf + 0.5)), smoothstep(1.0, 3.0, vHalf));      // soft banks, once it is wide enough to have any
 #ifdef BED
   // gone before it could draw a black line on a tinted state
   gl_FragColor = vec4(uBed.rgb, uBed.a * min(1.0, k * 1.6) * (1.0 - smoothstep(0.75, 1.9, d / uFade.x))); return;
 #endif
   if (vKind.x > 2.5) k *= 0.72 + 0.3 * sin(vPos.x * 0.21 + vPos.z * 0.13) * sin(vPos.z * 0.31 - vPos.x * 0.08);      // moonlight comes and goes along it
-  k *= vKind.y * c.a * mix(n, vKind.x > 2.5 ? 0.0 : 1.0, far) * mix(1.0, 0.45, smoothstep(uFade.z, uFade.w, d));
+  k *= mix(vDry, 1.0, far) * vKind.y * c.a * mix(n, vKind.x > 2.5 ? 0.0 : 1.0, far) * mix(1.0, 0.45, smoothstep(uFade.z, uFade.w, d));
   gl_FragColor = vec4(c.rgb * k, 1.0);
 }`;
 
@@ -121,6 +122,13 @@ export function acrossLines({ inner, mobile = false, quiet = null }) {
     uBed: { value: new THREE.Vector4(...L.bed.color, L.bed.alpha) }, uBedWidth: { value: new THREE.Vector2(L.bed.width, L.bed.wider) },
   };
   const seg = [], kind = [];
+  // a state border that runs down a river is not drawn close in: a light line down the middle of dark water made a pipe of it. River points by 4 km cells
+  const wet = new Set(), CELL = 4, kx = uniforms.uExtent.value.z / 32767, kz = uniforms.uExtent.value.w / 32767, cell = (x, z) => Math.round(x / CELL) * 4096 + Math.round(z / CELL);
+  if (data) for (const l of data.lines) if (l.kind === 3) for (let i = l.at; i < l.at + l.count - 1; i++) {
+    const [ax, az, bx, bz] = [data.xz[2 * i] * kx, data.xz[2 * i + 1] * kz, data.xz[2 * i + 2] * kx, data.xz[2 * i + 3] * kz], n = Math.ceil(Math.hypot(bx - ax, bz - az) / CELL) + 1;
+    for (let k = 0; k <= n; k++) wet.add(cell(ax + (bx - ax) * k / n, az + (bz - az) * k / n));
+  }
+  const dry = i => { const x = data.xz[2 * i] * kx, z = data.xz[2 * i + 1] * kz; for (const a of [-2, 0, 2]) for (const b of [-2, 0, 2]) if (wet.has(cell(x + a, z + b))) return 0; return 1; };
   let rivers = 0;                                                             // the last in the file: the beds are drawn from here on
   if (data) for (const l of data.lines) {
     if (mobile && l.kind === 2) continue;
@@ -128,7 +136,7 @@ export function acrossLines({ inner, mobile = false, quiet = null }) {
     // how far along the river each point is, for its width toward a source
     const [sx, sz] = [uniforms.uExtent.value.z / 32767, uniforms.uExtent.value.w / 32767], run = [0];
     if (l.kind === 3) for (let i = l.at + 1; i < l.at + l.count; i++) run.push(run[run.length - 1] + Math.hypot((data.xz[2 * i] - data.xz[2 * i - 2]) * sx, (data.xz[2 * i + 1] - data.xz[2 * i - 1]) * sz));
-    const share = d => Math.min(1, 0.22 + 0.78 * d / L.river.source), at = i => l.kind !== 3 ? 1 : Math.min(l.source[0] ? share(run[i - l.at]) : 1, l.source[1] ? share(run[run.length - 1] - run[i - l.at]) : 1);
+    const share = d => Math.min(1, 0.22 + 0.78 * d / L.river.source), at = i => l.kind === 1 ? dry(i) : l.kind !== 3 ? 1 : Math.min(l.source[0] ? share(run[i - l.at]) : 1, l.source[1] ? share(run[run.length - 1] - run[i - l.at]) : 1);
     for (let i = l.at; i < l.at + l.count - 1; i++) {
       seg.push(data.xz[2 * i], data.xz[2 * i + 1], data.xz[2 * i + 2], data.xz[2 * i + 3]);
       kind.push(l.kind, l.strength / 255, at(i), at(i + 1));

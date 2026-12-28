@@ -225,8 +225,8 @@ def upper_half(kind, x, finned):
     ceiling = [(100, 1.12), (90.8, 1.12), (87.4, 1.03 if finned else .85), (84.2, .835), (62, .835), (60.4, .63), (stop, .63)]
     if finned:
         inner = HW - .164
-        # floor of the fin field, the deep notch behind it and the step up to the latch
-        across([(10.5, .92), (82.8, .92), (83.0, .905), (84.2, .905), (87.9, 1.26), (90.2, 1.26), (90.2, 1.195), (100, 1.195)] + ceiling[:-1] + [(10.5, .63)], x - inner - .002, x + inner + .002, NICKEL, .008, lift=U)
+        # floor of the fin field, the deep notch behind it and the step up to the latch. It lies .03 mm under the guard's top (.919): level with it or over it, its end showed as a hairline that flickered. It starts behind the guard's outer slots
+        across([(11.25, .916), (82.8, .916), (83.0, .905), (84.2, .905), (87.9, 1.26), (90.2, 1.26), (90.2, 1.195), (100, 1.195)] + ceiling[:-1] + [(10.5, .63)], x - inner - .002, x + inner + .002, NICKEL, .008, lift=U)
         # the guard over the connector, with its four openings
         slot = lambda c, w, a, b: [(x + p, q) for p, q in rect(c - w / 2, c + w / 2, D(b), D(a), w / 2 - .001, pick(5, 9))]
         ear = lambda s: [(x + s * p, D(q)) for p, q in round_poly([(.935, 1.7), (.935, 6.3), (.86, 7.6), (.86, 11.2), (.61, 11.2), (.61, 1.7)], [.1, .06, .06, .1, .12, .12], pick(3, 6))]

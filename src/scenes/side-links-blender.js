@@ -3,7 +3,7 @@ import { gltfLoader } from './gltf-loader.js';
 import { build as buildCoherent } from './side-coherent.js';
 import { build as buildCopper } from './side-copper.js';
 import { directLink } from './link-art-direction.js';
-import { platedShell, rolledGlint, smoothCurves } from './link-shell.js';
+import { platedShell, rolledGlint, smoothCurves, warmLid } from './link-shell.js';
 import { attachFlowRibbons } from '../flow-ribbons.js';
 import { filmFor } from '../flow-film.js';
 import { surfaceDetail } from '../kit.js';
@@ -21,7 +21,7 @@ import { COHERENT_LABEL, COPPER_LABELS } from './lid-labels.js';
 
 const cached = new Map();
 let pending;
-const VERSION = { coherent: 'housing1226b', copper: 'cable1226b' };   // a new word when the file changes, so browsers fetch it
+const VERSION = { coherent: 'housing1226b', copper: 'cable1227' };   // a new word when the file changes, so browsers fetch it
 export function preloadLinks() {
   if (cached.size === 2) return Promise.resolve();
   if (!pending) pending = Promise.all(['coherent', 'copper'].map(async name => {
@@ -327,6 +327,8 @@ function build(name, nativeBuilder, options) {
     // the latch: sheet steel, a shade darker than the plated case it slides on, as NVIDIA's drawings show it
     shell(/^Latch spring steel$/, { color: [.42, .415, .405], roughness: .4, detail: { meters: .009, amount: .02, roughness: .05 } });
   }
+  // Heat: the shut lid is warm over the chips that heat it (the open view's lifted lid is as it was)
+  const warmth = built.lidHeat ? warmLid(shells[1].material, built.lidHeat) : () => {};
   // the cables' foil and braid and the bar that grounds them, from the ACC's own view (close-up review 12/25/2026)
   if (name === 'copper') {
     const bright = new Set();
@@ -511,6 +513,7 @@ function build(name, nativeBuilder, options) {
   built.update = (t, dt) => {
     const stepped = presentationStep(dt), changed = update(t, dt) || stepped, visible = true;   // the step first and always: Power and Heat change every frame, and the plugs never moved there
     seeThrough?.sync(); powerThrough?.sync();
+    warmth(options.state.mode === 'heat' ? THREE.MathUtils.smoothstep(shutNow(), .5, 1) : 0);
     for (const [target, source] of diagramTargets) target.emissiveIntensity = source.emissiveIntensity;
     let moved = coversDirty; coversDirty = false;
     for (const cover of covers) {

@@ -101,6 +101,29 @@ export function platedShell(material, { color = PLATED.color, roughness = PLATED
 }
 
 /**
+ * A shut housing over its chips in the Heat layer: the metal over each heat source glows warm, brightest over the source and gone a chip's
+ * length or two away. `spots`: [{ at: [x, z], reach: [x, z], k }] in scene units, k from the site's heat rule (heat.js heatWeight), so the
+ * brightest patch is over the part that makes the most heat. Goes over platedShell. Returns set(0..1).
+ */
+export function warmLid(material, spots, { color = [1.0, .30, .055], light = .27 } = {}) {
+  const base = material.onBeforeCompile, key = material.customProgramCacheKey(), on = { value: 0 }, n = v => v.toFixed(4);
+  material.onBeforeCompile = (shader, renderer) => {
+    base.call(material, shader, renderer); shader.uniforms.uWarmLid = on;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWarmLid;')
+      .replace('#include <opaque_fragment>', `if (uWarmLid > 0.0) {
+          float warm = 0.0;
+          ${spots.map(({ at, reach, k }) => `{ vec2 q = (vDWPos.xz - vec2(${n(at[0])}, ${n(at[1])})) / vec2(${n(reach[0])}, ${n(reach[1])}); warm += ${n(k)} * exp(-dot(q, q)); }`).join('\n          ')}
+          float lit = dot(outgoingLight, vec3(.2126, .7152, .0722));
+          outgoingLight = mix(outgoingLight, lit * vec3(${color.map(v => n(1.9 * v)).join(', ')}), uWarmLid * min(warm, 1.0) * .45) + uWarmLid * warm * vec3(${color.map(v => n(light * v)).join(', ')});
+        }
+        #include <opaque_fragment>`);
+  };
+  material.customProgramCacheKey = () => `${key}-warm-${spots.map(s => [...s.at, ...s.reach, s.k].map(n).join()).join('|')}-${light}-${color}`;
+  material.needsUpdate = true;
+  return value => { on.value = value; };
+}
+
+/**
  * Small bright metal round the cards (the pairs' foil, the ground bar, the braid): the stage's lamps are points, and where
  * one is mirrored straight at the eye the metal went far past white and bloomed over its neighbours. Their mirror image
  * rolls off below that instead; metal lit less than `knee` is as it was. Presentation only.

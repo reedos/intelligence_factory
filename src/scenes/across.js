@@ -18,6 +18,7 @@ import { compute } from '../model/engine.ts';
 import { campusFootprint, campusBounds, campusHallCells, campusYardItems } from './campus-layout.js';
 import { campusRoadPlan } from './campus-road-plan.js';
 import { campusPads, EARTH } from './across-pads.js';
+import { campusYards, lampPools, nightPaint, paintRoofs, YARD_KIND } from './across-yards.js';
 import { acrossGround, preloadAcrossGround, GROUND } from './across-ground.js';
 export const preload = options => Promise.all([preloadAcrossAssets(!!options?.quality?.mobile), preloadAcrossGround(!!options?.quality?.mobile)]);
 
@@ -66,7 +67,20 @@ function stateAt(x, z) {
   }
   return null;
 }
-const onLand = (x, z) => stateAt(x, z) !== null;
+export const onLand = (x, z) => stateAt(x, z) !== null;
+// A campus is drawn some 45 km long, so near a shore part of it can stand in the water. Km on the map such a campus is moved by, just far
+// enough to bring all of it ashore (12/27/2026, as in the Unreal build: Tools/geo/campus_moves.py). Its pin and its figure stay at its true place, which
+// is on the campus still. Fairwater Wisconsin: its two east halls stood on Lake Michigan.
+// `home`: as this campus, which is drawn larger.
+export const CAMPUS_MOVES = { 'site-fairwater-wi': { by: [-17.5, 0], home: [-22, 0] } };
+const drawnAt = (p, as = 'by') => { const [x, z] = world(p.site.lon, p.site.lat), [dx, dz] = CAMPUS_MOVES[placeKey(p)]?.[as] || [0, 0]; return [x + dx, z + dz]; };
+// where the land ends east of a place, taken over `half` km to either side of it (the middle of what is found there), or null with none within `far` km
+const eastShore = (x, z, half, far) => {
+  const found = [];
+  for (let k = -4; k <= 4; k++) { let e = 0; while (e < far && onLand(x + e, z + half * k / 4)) e += .5; found.push(e); }
+  const e = found.sort((a, b) => a - b)[4];
+  return e > 0 && e < far ? x + e : null;
+};
 const SHADED = new Set(Object.keys(STATE_CARBON));                // states the map fills with a carbon color
 const LAND = new Set(RINGS.map(r => r.id));                       // every state: with the real ground drawn, all of it reads as land
 const CENTROID = {};
@@ -93,12 +107,13 @@ function carbonTexture() {
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.name = 'State grid carbon';
   return carbonOnce = t;
 }
+// The plate is all but solid: a power line or a fiber behind it is drawn many times brighter than white, and at 0.82 it ran through the words.
 function labelSprite(text, color = '#ffe7a3', size = 30) {
   const c = document.createElement('canvas'), g = c.getContext('2d');
   g.font = '600 44px "IBM Plex Mono", ui-monospace, monospace';
   const w = Math.ceil(g.measureText(text).width) + 36; c.width = w; c.height = 72;
   g.font = '600 44px "IBM Plex Mono", ui-monospace, monospace';
-  g.fillStyle = 'rgba(10,14,20,0.82)'; g.beginPath(); g.roundRect(2, 4, w - 4, 64, 14); g.fill();
+  g.fillStyle = 'rgba(10,14,20,0.97)'; g.beginPath(); g.roundRect(2, 4, w - 4, 64, 14); g.fill();
   g.strokeStyle = color; g.globalAlpha = 0.7; g.lineWidth = 2.5; g.stroke(); g.globalAlpha = 1;
   g.fillStyle = color; g.textBaseline = 'middle'; g.fillText(text, 18, 37);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
@@ -187,6 +202,20 @@ function route(a, b, wiggle, seed) {
   }
   return pts;
 }
+// The same line kept off the water (12/27/2026: with Fairwater Wisconsin as the home campus one ran out over Lake Michigan on its towers): where
+// the straight way leaves the land it goes by the nearest point to the side that keeps all of it ashore, its corner there rounded.
+export function routeAshore(a, b, wiggle, seed) {
+  const dry = pts => pts.every((p, i) => onLand(p[0], p[2]) && (!i || onLand((p[0] + pts[i - 1][0]) / 2, (p[2] + pts[i - 1][2]) / 2)));
+  const straight = route(a, b, wiggle, seed); if (dry(straight)) return straight;
+  const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+  for (let off = 20; off <= len; off += 20) for (const u of [.5, .35, .65]) for (const side of [-1, 1]) {
+    const via = [a[0] + dx * u - dz / len * off * side, a[1] + dz * u + dx / len * off * side];
+    let pts = [...route(a, via, wiggle * .3, seed), ...route(via, b, wiggle * .3, seed + 1).slice(1)];
+    for (let n = 0; n < 5; n++) pts = pts.map((p, i) => (i && i < pts.length - 1 ? [(pts[i - 1][0] + 2 * p[0] + pts[i + 1][0]) / 4, p[1], (pts[i - 1][2] + 2 * p[2] + pts[i + 1][2]) / 4] : p));
+    if (dry(pts)) return pts;
+  }
+  return straight;
+}
 const polyLen = pts => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[2] - pts[i][2]), 0);
 function pointAt(pts, d) {
   for (let i = 1; i < pts.length; i++) {
@@ -225,7 +254,7 @@ export function build({ quality, model, state = {} }) {
   const authored = hasAcrossAssets();
   const siteId = model.scenario.site, site = siteId ? SITES[siteId] : null;
   const here = site ? { name: site.name, lat: site.lat, lon: site.lon } : DEFAULT_PLACE;
-  const H = world(here.lon, here.lat);
+  const own = site && PLACES.find(p => p.ids.includes(siteId)), H = own ? drawnAt({ ...own, site }, 'home') : world(here.lon, here.lat);
   const others = PLACES.filter(p => !site || !p.ids.includes(siteId));
 
   const scene = new THREE.Scene();
@@ -267,11 +296,12 @@ export function build({ quality, model, state = {} }) {
   const powerDraw = [];
   // instanced across every campus, filled in by campus() below, drawn once after the loop
   const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
-  const pads = [], hallMx = [], yardMx = [], yardCol = [], litMx = [], litCol = [];
+  const pads = [], hallMx = [], yards = [], litMx = [], litCol = [], lamps = [], busAt = new Map();
+  const roofs = [];                                                                    // the hall roofs' materials: dark near by, as pale as before from orbit
   let earth = null, yo = 0, ncampus = 0;                                              // a hair of height per campus so neighbours never share a plane
-  const yardBox = (x, z, w, d, h, hex, y = 0) => { y += yo; yardMx.push(new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z)); yardCol.push(new THREE.Color(hex)); };
+  const yardBox = (x, z, w, d, h, kind, k, y = 0) => yards.push({ m: new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y + yo, z), kind: YARD_KIND[kind], k });
+  const lamp = (x, z, k, glow, size = 1, amt = 1) => { litBox(x, z, .3 * k, .3 * k, .35 * k, glow, .3); lamps.push({ x, y: .33 + yo, z, k, size, amt }); };
   const litBox = (x, z, w, d, h, col, y = 0) => { litMx.push(new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y + yo, z)); litCol.push(col); };
-  const YARD = { pad: 0x8c8983, bus: 0xc9d0d4, xfmr: 0x4a5560, ehouse: 0xe4e8ea, tower: 0xd5dadd, tank: 0xe4e8ea, plant: 0xe4e8ea, genset: 0xb3a58c, fuel: 0xeef0f0, bess: 0xdfe4e6 };
   // the authored module per yard kind, and every module's placements (a unit box each: x and z from -.5 to .5, y from 0 to 1)
   const MINI = { bus: 'MINI_BUS', xfmr: 'MINI_XFMR', ehouse: 'MINI_EHOUSE', tower: 'MINI_TOWER', tank: 'MINI_TANK', plant: 'MINI_PLANT', genset: 'MINI_GENSET', fuel: 'MINI_FUEL', bess: 'MINI_BESS' };
   const miniMx = {}, mini = (name, x, y, z, w, h, d) => (miniMx[name] ||= []).push(new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z));
@@ -295,7 +325,6 @@ export function build({ quality, model, state = {} }) {
     yo = (ncampus++ % 17) * 0.05;
     // the night glow lies under every campus's own ground, whatever height that campus took above
     const glowY = 0.12 + yo;
-    halos.push([x, z, (main ? 150 : 125) * k, main ? 1 : 0.8, glowY]);
     const F = campusFootprint(campusModel), B = campusBounds(F), L = campusModel.layout;
     const bw = Math.max(1, B.x1 - B.x0), bd = Math.max(1, B.z1 - B.z0);
     const sc = k * Math.min(56 / bw, 45 / bd);                         // fit the real footprint into the old icon's box
@@ -311,7 +340,9 @@ export function build({ quality, model, state = {} }) {
     // ground: the graded site, then the campus's own roads from its road plan, clipped to it. The power glow hugs the site
     const pad = EARTH.reach, padW = (bw + 2 * pad) * sc, padD = (bd + 2 * pad) * sc;
     pads.push({ id, x, z, y: glowY, w: padW, d: padD, k });
-    powerDraw.push({ id, part: id, watts, at: [x, glowY, z], size: [padW, padD], margin: 36 });
+    const shore = eastShore(x, z, padD / 2 + 36, padW / 2 + 36);          // the glow is light on the land: it ends at the water
+    powerDraw.push({ id, part: id, watts, at: [x, glowY, z], size: [padW, padD], margin: 36, ...(shore && { clip: [-1e6, -1e6, shore, 1e6] }) });
+    halos.push([x, z, (main ? 150 : 125) * k, main ? 1 : 0.8, glowY, shore ?? 1e6]);
     const plan = campusRoadPlan({ extra: F.extra, perCol: F.perCol, cols: F.cols, hallX1: F.hallX1, nHalls: F.nHalls, batteryYard: F.batteryYard, gensets: L.gensets });
     const lampStep = 70;
     for (const s of plan.segments) {
@@ -321,9 +352,9 @@ export function build({ quality, model, state = {} }) {
       const hi = horiz ? Math.min(Math.max(ax, bx), B.x1 + pad) : Math.min(Math.max(az, bz), B.z1 + pad);
       if (hi - lo < 4) continue;
       const w = Math.max(s.width * sc * 1.6, .22 * k);
-      if (horiz) yardBox(toX((lo + hi) / 2), toZ(az), (hi - lo) * sc, w, .14, 0x827e78, .17); else yardBox(toX(ax), toZ((lo + hi) / 2), w, (hi - lo) * sc, .14, 0x827e78, .17);
-      // road lamps along the spine and the loops: small warm lit dots
-      for (let t = lo + lampStep / 2; t < hi; t += lampStep) litBox(horiz ? toX(t) : toX(ax) + w * .7, horiz ? toZ(az) + w * .7 : toZ(t), .3 * k, .3 * k, .35 * k, glow.clone().multiplyScalar(1.5), .3);
+      if (horiz) yardBox(toX((lo + hi) / 2), toZ(az), (hi - lo) * sc, w, .14, 'road', k, .17); else yardBox(toX(ax), toZ((lo + hi) / 2), w, (hi - lo) * sc, .14, 'road', k, .17);
+      // road lamps along the spine and the loops: small warm lit dots, each with its pool of light on the road and the ground beside it
+      for (let t = lo + lampStep / 2; t < hi; t += lampStep) lamp(horiz ? toX(t) : toX(ax) + w * .7, horiz ? toZ(az) + w * .7 : toZ(t), k, glow.clone().multiplyScalar(1.5), Math.min(1.25, sc * 28));
     }
     // the halls: the real cells (detailed pair plus any repeated expansion halls), pale roofs, lit edges and apron
     campusHallCells(F).forEach((c, ci) => {
@@ -335,7 +366,7 @@ export function build({ quality, model, state = {} }) {
         // the detailed halls' office block, in the strip the bounds keep west of them (campusBounds: hallX0 - 28)
         if (ci < F.nHalls) mini('MINI_OFFICE', cx - w / 2 - OFFICE.w * sc / 2, .16, cz, OFFICE.w * sc, h * OFFICE.h, d * OFFICE.d);
       }
-      if (ci < F.nHalls) litBox(cx, cz, w * 1.1, d * 1.35, .05, glow.clone().multiplyScalar(.2), .3);                    // the apron glow
+      if (ci < F.nHalls) yardBox(cx, cz, w * 1.1, d * 1.35, .05, 'apron', k, .3);                    // the apron glow
       for (const e of [-1, 1]) litBox(cx, cz + e * d * .5, w, .3 * k, .3 * k, glow.clone().multiplyScalar(ci < F.nHalls ? 1.1 : .6), h + .02);      // lit roof edges
     });
     // the yards, where the campus level has them
@@ -347,11 +378,18 @@ export function build({ quality, model, state = {} }) {
       const grow = authored && GROW[it.kind];                         // the modules stand on their pads
       if (grow) mini(MINI[it.kind], toX(it.x), .3 + yo, toZ(it.z), it.w * sc * grow[0], it.h * sc * grow[2], it.d * sc * grow[1]);
       else if (authored && MINI[it.kind]) mini(MINI[it.kind], toX(it.x), .3 + yo, toZ(it.z), it.kind === 'bus' ? Math.max(w, BUS_W * sc) : w, h, d);
-      else yardBox(toX(it.x), toZ(it.z), w, d, h, YARD[it.kind], it.kind === 'pad' ? .17 : .5);
+      else yardBox(toX(it.x), toZ(it.z), w, d, h, 'gravel', k, it.kind === 'pad' ? .17 : .5);
+      // where the power lines come down: the posts on the west side of the substation's bus gantries
+      if (it.kind === 'bus') { const bw = Math.max(w, BUS_W * sc); busAt.set(gkey(x, z), { x: toX(it.x) - .46 * bw, y: .3 + yo + h, z: toZ(it.z), d }); }
+      // yard lamps: a mast in each corner of a large yard, one at each end of a small one
+      if (it.kind === 'pad') {
+        const far = it.w > 120 ? .44 : .47, glowY = glow.clone().multiplyScalar(1.2), ends = it.w > 120 ? [[-far, -far], [far, -far], [-far, far], [far, far]] : [[-far, far], [far, -far]];
+        for (const [a, b] of ends) lamp(toX(it.x) + a * w, toZ(it.z) + b * d, k, glowY, Math.min(1.5, sc * 34), .8);
+      }
     }
   };
   campus(H, true, model.meterMW * 1e6, 'home', model);
-  others.forEach(p => campus(world(p.site.lon, p.site.lat), false, placeMeterMW(p) * 1e6, placeKey(p),
+  others.forEach(p => campus(drawnAt(p), false, placeMeterMW(p) * 1e6, placeKey(p),
     compute({ ...SITES[p.ids[0]].scenario, site: p.ids[0] })));
   balanceHeat(heatFlows);
   if (authored) scene.add(acrossSymbolInstances('MAP_CAMPUS', campusSymbols));    // anchor-only: where the HV lines land
@@ -362,28 +400,17 @@ export function build({ quality, model, state = {} }) {
       mats.forEach((mm, i) => { m.setMatrixAt(i, mm); if (cols) m.setColorAt(i, cols[i]); });
       m.castShadow = m.receiveShadow = false; m.frustumCulled = false; return m;
     };
-    // Pale roofs with pale units that catch the light, each with its fan deck in gray. The map's only light is a blue sky,
-    // so gray metal went navy under it and the rows of units read as solar panels: they are painted, not metal, and carry
-    // a warm gray light of their own against the blue.
-    const ROOF = { 'Mini pale roof': [0xd6d1c6, 0x36332d], 'Mini rooftop plant': [0xf7f2e8, 0x625d53], 'Mini dark recess': [0xb8b4ab, 0x3d3a35] };
-    const paleRoof = g => g.traverse(o => {
-      const m = o.material, tone = ROOF[m?.name]; if (!tone) return;
-      m.color.set(tone[0]); m.emissive.set(tone[1]); m.emissiveIntensity = 1; m.metalness = 0; m.roughness = .7;
-      // the fan decks stand 9 m of map over their units: a nudge in depth keeps them in front from any height
-      if (m.name === 'Mini dark recess') Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-    });
     // the halls: the authored body, one instance a hall (its first mesh carries the layout the tests read), or the plain roofs
-    const group = authored ? acrossAssetInstances('MINI_HALL', hallMx) : new THREE.Group(); group.name = 'Mini campus halls'; paleRoof(group);
+    const group = authored ? acrossAssetInstances('MINI_HALL', hallMx) : new THREE.Group(); group.name = 'Mini campus halls'; nightPaint(group, roofs);
     if (!authored) group.add(mk('Mini hall roofs', new THREE.MeshLambertMaterial({ color: 0xf0f3f5, emissive: 0x4c535a }), hallMx));
     scene.add(group);
     for (const [name, mats] of Object.entries(miniMx)) {
       const g = acrossAssetInstances(name, mats);
-      if (name === 'MINI_BAY') paleRoof(g);
+      nightPaint(g, name === 'MINI_BAY' ? roofs : null);
       scene.add(g);
     }
-    const yards = mk('Mini campus yards', new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x24282c }), yardMx, yardCol); yards.name = 'Mini campus yards';
     const lit = mk('Mini campus lights', new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), litMx, litCol);
-    earth = campusPads(pads); scene.add(earth, yards, lit);
+    earth = campusPads(pads, ground); scene.add(earth, campusYards(unit, yards), lampPools(lamps, radialTex()), lit);
   }
   {
     const tex = radialTex();
@@ -391,6 +418,14 @@ export function build({ quality, model, state = {} }) {
       new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color('#ff9a3c').multiplyScalar(0.3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), halos.length);
     const hm = new THREE.Matrix4();
     halos.forEach(([x, z, size, a, y], i) => { hm.makeScale(size, 1, size).setPosition(x, y, z); halo.setMatrixAt(i, hm); halo.setColorAt(i, new THREE.Color(a, a, a)); });
+    // its light ends at the water too, as the power glow's does
+    halo.geometry.setAttribute('aShore', new THREE.InstancedBufferAttribute(new Float32Array(halos.map(h => h[5])), 1));
+    halo.material.onBeforeCompile = shader => {
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aShore; varying float vShore;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShore = aShore - (instanceMatrix * vec4(position, 1.0)).x;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShore;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= smoothstep(0.0, 12.0, vShore);');
+    };
     halo.name = 'Campus night-light halo'; halo.renderOrder = 1; halo.userData.runtimeOverlay = true;
     scene.add(halo);
   }
@@ -503,7 +538,7 @@ export function build({ quality, model, state = {} }) {
   const facing = (from, to) => Math.atan2(-(to[1] - from[1]), to[0] - from[0]);   // turns a symbol's +x toward `to`
   const local = (x, z, ry, s) => (lx, lz) => [x + s * (lx * Math.cos(ry) + lz * Math.sin(ry)), z + s * (-lx * Math.sin(ry) + lz * Math.cos(ry))];
   const remote = others.map(p => {
-    const C = world(p.site.lon, p.site.lat), G = gantry(C, 0.85), supply = siteSupply(p.ids[0], p.site.state);
+    const C = world(p.site.lon, p.site.lat), G = gantry(drawnAt(p), 0.85), supply = siteSupply(p.ids[0], p.site.state);
     // keep clear of the campus's pin label too, which reads to the right (+x) of the campus
     const avoid = [...occupied.filter(([x, z]) => Math.hypot(x - C[0], z - C[1]) > 1), [C[0] + 40, C[1] - 6, 24], [C[0] + 85, C[1] - 6, 24]];
     const put = (at, around, clear) => placePlants({ H: at, around, footprints: remoteFoot, stateAt, shaded: SHADED, avoid, clear })
@@ -524,7 +559,7 @@ export function build({ quality, model, state = {} }) {
       grid.forEach(q => { q.ry = facing([q.x, q.z], [sub.x, sub.z]); });
     }
     onsite.forEach(q => { q.ry = facing([q.x, q.z], [G[0], G[2]]); });
-    return { p, C, G, onsite, sub, grid };
+    return { p, C, G, at: gkey(...drawnAt(p)), onsite, sub, grid };
   });
   for (const { onsite, sub, grid } of remote) for (const q of [...onsite, ...grid, ...(sub ? [sub] : [])]) {
     const s = REMOTE_SCALE[q.kind] ?? 1, at = local(q.x, q.z, q.ry, s);
@@ -602,7 +637,9 @@ export function build({ quality, model, state = {} }) {
     }
     return out;
   };
-  const hvLine = (pts, count, { legs: rawLegs = [pts], trail = true } = {}) => {
+  // `home`: the campus whose substation it ends at (busAt). All of a campus's lines are set down together (landLines), so here a line is only noted.
+  const strung = [];
+  const hvLine = (pts, count, { legs: rawLegs = [pts], trail = true, home = null } = {}) => {
     const legs = rawLegs.map(detour);
     const anchors = [legs[0][0]];
     for (const leg of legs) {
@@ -614,13 +651,34 @@ export function build({ quality, model, state = {} }) {
       }
       anchors.push(leg[leg.length - 1]);
     }
-    const path = [anchors[0]];
-    for (let j = 1; j < anchors.length; j++) {
-      const p = anchors[j - 1], q = anchors[j];
-      for (let k = 1; k <= 4; k++) { const u = k / 4; path.push([p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u - 0.8 * Math.sin(u * Math.PI), p[2] + (q[2] - p[2]) * u]); }
+    strung.push({ anchors, count, trail, home, sags: anchors.map(() => 0.8) });
+  };
+  // The lines that come to a campus used to meet at a bare point in the air beside its substation (12/27/2026, outside review). Now a last
+  // tower stands there, each line hangs from an arm of its own and comes down to a post of the substation's gantry; a line that comes round from
+  // the far side goes straight from its last tower to its post. Arms: km to the side of the tower's middle and up; posts: shares of the gantry's length.
+  const ARMS = [[], [[1.6, 5.3]], [[-1.6, 5.3], [1.6, 5.3]], [[-1.6, 5.3], [.5, 3.8], [1.6, 5.3]], [[-1.6, 5.3], [-1, 3.8], [1, 3.8], [1.6, 5.3]], [[-1.6, 5.3], [-1, 3.8], [-.4, 3.8], [1, 3.8], [1.6, 5.3]]];
+  const POSTS = [[], [0], [-.24, .24], [-.48, 0, .48], [-.48, -.24, .24, .48], [-.48, -.24, 0, .24, .48]];
+  const landLines = () => {
+    for (const home of new Set(strung.map(l => l.home).filter(Boolean))) {
+      const bus = busAt.get(home), lines = strung.filter(l => l.home === home); if (!bus) continue;
+      const last = l => l.anchors[l.anchors.length - 2], meet = lines[0].anchors[lines[0].anchors.length - 1];
+      const byZ = list => list.sort((a, b) => last(a)[2] - last(b)[2]), west = byZ(lines.filter(l => last(l)[0] <= meet[0])), east = byZ(lines.filter(l => last(l)[0] > meet[0]));
+      const posts = POSTS[Math.min(5, lines.length)], post = i => [bus.x, bus.y, bus.z + posts[Math.min(i, posts.length - 1)] * bus.d];
+      if (west.length) towerMatrices.push(mtx(meet[0], 0, meet[2], Math.PI / 2));
+      west.forEach((l, i) => { const [side, up] = ARMS[Math.min(5, west.length)][Math.min(i, 4)]; l.anchors.splice(-1, 1, [meet[0], up, meet[2] + side], post(i)); l.sags.push(0.12); l.dim = [[meet[0], meet[2]], bus.x]; });
+      east.forEach((l, i) => { l.anchors.splice(-1, 1, post(west.length + i)); });
     }
-    const f = flow(path, 'hv', { count, speed: 160, size: 1.4, trailR: .38, trailK: 0.45, trail });
-    flows.push(f); power.add(f.group);
+    for (const { anchors, count, trail, sags, dim } of strung) {
+      const path = [anchors[0]];
+      for (let j = 1; j < anchors.length; j++) {
+        const p = anchors[j - 1], q = anchors[j];
+        for (let k = 1; k <= 4; k++) { const u = k / 4; path.push([p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u - sags[j] * Math.sin(u * Math.PI), p[2] + (q[2] - p[2]) * u]); }
+      }
+      const f = flow(path, 'hv', { count, speed: 160, size: 1.4, trailR: .38, trailK: 0.45, trail });
+      // the last few km, where all of a campus's lines run side by side, are drawn fainter: at full strength they pile up into one white glare over the yard
+      if (dim) { const [[mx, mz], bx] = dim; f.fade = v => (Math.abs(v.z - mz) < 4 && v.x > mx - 3 && v.x < bx + .5 ? 1 - .72 * THREE.MathUtils.smoothstep(v.x, mx - 3, mx) : 1); }
+      flows.push(f); power.add(f.group);
+    }
   };
   const farmEdge = (px, pz, pts, to = H) => {
     let best = null, d = Infinity;
@@ -642,17 +700,17 @@ export function build({ quality, model, state = {} }) {
       : kind === 'nuclear' ? [px + 55, pz + 12]                         // gas and nuclear lines leave from their switchyard gantries
       : kind === 'wind' ? farmEdge(px, pz, windAt)                      // the wind farm's from the turbine nearest the campus,
       : kind === 'solar' ? arrayEdge(px, pz) : [px, pz];                // the solar array's from the skid nearest the campus
-    let pts = route(from, [HG[0], HG[2]], 60, 100 + i).map(p => [p[0], 6, p[2]]);
+    let pts = routeAshore(from, [HG[0], HG[2]], 60, 100 + i).map(p => [p[0], 6, p[2]]);
     // a line arriving from the far side swings around the plinth to the gantry instead of crossing the roofs
     const overCampus = pts.some(([x, , z]) => Math.abs(x - H[0]) < 19 && Math.abs(z - H[1]) < 16);
     if (overCampus) {
       // a second one on the same side keeps a wider way round, so their towers never stand in one another
       const side = Math.sign(from[1] - H[1]) || 1, n = round[side > 0 ? 1 : 0]++, via = [H[0] - 22 - 8 * n, H[1] + side * (26 + 16 * n)];
-      pts = [...route(from, via, 60, 100 + i).map(p => [p[0], 6, p[2]]), [HG[0] - 4 - 5 * n, 6, HG[2] + side * 10], [HG[0], 6, HG[2]]];
+      pts = [...routeAshore(from, via, 60, 100 + i).map(p => [p[0], 6, p[2]]), [HG[0] - 4 - 5 * n, 6, HG[2] + side * 10], [HG[0], 6, HG[2]]];
     }
     // a farm's and an array's line leave from a tower of their own: its insulator holds the line's first point
     if (kind === 'wind' || kind === 'solar') { const [p, q] = pts, ry = Math.atan2(q[0] - p[0], q[2] - p[2]), k = p[1] / 5.3; towerMatrices.push(mtx(p[0] - 1.6 * k * Math.cos(ry), 0, p[2] + 1.6 * k * Math.sin(ry), ry, k)); }
-    hvLine(pts, 18);
+    hvLine(pts, 18, { home: gkey(...H) });
   });
   // Remote campus lines: each leaves a drawn source's line gantry and lands on a campus gantry, through the
   // substation's two gantries when it comes from the grid. Their paths are illustrative, not surveyed lines. The
@@ -663,13 +721,13 @@ export function build({ quality, model, state = {} }) {
     const at = local(q.x, q.z, q.ry, s);
     return q.kind === 'nuclear' ? at(55, 12) : at(16, 3);             // the switchyard gantry of each plant symbol
   };
-  remote.forEach(({ G, onsite, sub, grid }, i) => {
+  remote.forEach(({ G, at: home, onsite, sub, grid }, i) => {
     const end = [G[0], G[1], G[2]], gz = [G[0], G[2]];
     onsite.forEach((q, j) => {
       const from = leaves(q, REMOTE_SCALE[q.kind]);
       const pts = route(from, gz, 8, 300 + i * 7 + j).map(r => [r[0], 6, r[2]]);
       pts[pts.length - 1] = end;
-      hvLine(pts, 5, { trail: false });
+      hvLine(pts, 5, { trail: false, home });
     });
     if (!sub) return;
     const ss = REMOTE_SCALE.sub, at = local(sub.x, sub.z, sub.ry, ss), gIn = lift(at(-9.5, 0), 6.5 * ss), gOut = lift(at(9.5, 0), 6.5 * ss);   // under the gantry beam (at 7), on its insulators
@@ -678,14 +736,17 @@ export function build({ quality, model, state = {} }) {
       const from = q.kind === 'wind' ? farmEdge(q.x, q.z, remoteWind, [gIn[0], gIn[2]]) : leaves(q, REMOTE_SCALE[q.kind]);
       const inn = route(from, [gIn[0], gIn[2]], 14, 320 + i * 7 + j).map(r => [r[0], 6, r[2]]); inn[inn.length - 1] = gIn;
       // the first plant's line runs on through the yard to the campus; a second one ends at the substation
-      if (j === 0) hvLine(null, 7, { legs: [inn, [gIn, gOut], out], trail: false });
+      if (j === 0) hvLine(null, 7, { legs: [inn, [gIn, gOut], out], trail: false, home });
       else hvLine(inn, 5, { trail: false });
     });
   });
-  if (authored) power.add(acrossAssetInstances('GRID_PYLON', towerMatrices));
+  landLines();
+  // the towers stand only where their wires are drawn: the heat layer keeps the plants but not the lines
+  let pylons;
+  if (authored) power.add(pylons = acrossAssetInstances('GRID_PYLON', towerMatrices));
   else {
     const tb = new Builder(); tb.cyl(0.6, 6, MAT.galv, 0, 3, 0, 5); tb.box(4, 0.4, 0.4, MAT.galv, 0, 6, 0);
-    power.add(tb.instance(towerMatrices));
+    power.add(pylons = tb.instance(towerMatrices));
   }
 
   // ---------- data layer: DWDM routes to the two nearest other campuses ----------
@@ -707,7 +768,7 @@ export function build({ quality, model, state = {} }) {
   const northFirst = near.map(({ p }, i) => [world(p.site.lon, p.site.lat)[1], i]).sort((a, b) => a[0] - b[0])[0]?.[1];
   const homeFor = i => near.length > 1 && i === northFirst ? { t: HN, north: true } : { t: HT, north: false };
   near.forEach(({ p, km }, i) => {
-    const B = world(p.site.lon, p.site.lat), bs = farSide(B), BT = terminalAt(B, 0.85, bs), home = homeFor(i);
+    const B = drawnAt(p), bs = farSide(B), BT = terminalAt(B, 0.85, bs), home = homeFor(i);
     // near the ground: long-haul fiber runs in buried conduit and enters each amplifier hut, rather than overhead
     const pts = route(vaultAt(home.t, home.north), vaultAt(BT, false, bs), Math.min(160, km * 0.12), 7 + i * 10).map(q => [q[0], 1.25, q[2]]);
     const L = polyLen(pts);
@@ -762,7 +823,7 @@ export function build({ quality, model, state = {} }) {
   hut.cyl(.16, .14, glowMat('#ffd35c', 1.4), 2.4, 3.3, 1.5, 10);
   data.add(hut.instance(huts.map(p => mtx(p[0], 0, p[2]))));
   }
-  const farTerminals = near.map(({ p }) => { const B = world(p.site.lon, p.site.lat), bs = farSide(B); return { t: terminalAt(B, 0.85, bs), ry: bs < 0 ? Math.PI : 0 }; });
+  const farTerminals = near.map(({ p }) => { const B = drawnAt(p), bs = farSide(B); return { t: terminalAt(B, 0.85, bs), ry: bs < 0 ? Math.PI : 0 }; });
   const terminals = [HT, ...(near.length > 1 ? [HN] : []), ...farTerminals.map(f => f.t)];
   // the north terminal is the east one turned a quarter, so its vault faces north toward its route
   const homeCount = near.length > 1 ? 2 : 1;
@@ -813,6 +874,7 @@ export function build({ quality, model, state = {} }) {
   };
   scene.onBeforeRender = (renderer, _scene, camera) => {
     renderer.getSize(viewport);
+    paintRoofs(roofs, Math.min(...pads.map(c => Math.hypot(camera.position.x - c.x, camera.position.y, camera.position.z - c.z))));
     layoutMapCaptions(mapCaptions, camera, viewport.x, viewport.y, state.selected, reservedBoxes(renderer.domElement), state.mode, pinNames(renderer.domElement));
   };
 
@@ -828,7 +890,7 @@ export function build({ quality, model, state = {} }) {
   // +300 on z: room under the spread for the key hint at the foot of the view (round-5 review: Abilene sat behind it at 1280x720)
   const fitK = Math.max(1, (x1 - x0 + 300) / 1250, (z1 - z0 + 560) / 1000), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2 + 40;
   const built = {
-    scene, flows, dataFlows, heatFlows, layers: { power, data }, powerDraw,
+    scene, flows, dataFlows, heatFlows, layers: { power, data }, powerDraw, powerDrawSoft: 12,
     look: { exposure: 1.45, bloom: 0.42, bloomRadius: 0.08, threshold: 0.92, ao: 0, env: 'night', envIntensity: 0.5 },
     // `fit` (round-3 review): a tall phone canvas pulls back along the same line until the spread is as wide as on a
     // desktop canvas (aspect 1.25), so all eleven campuses stay in frame; wider canvases keep the authored distance
@@ -856,7 +918,7 @@ export function build({ quality, model, state = {} }) {
       home: { pos: [hx - 40, 10, hz + 40], mapNamed: true, view: view(hx, hz, 220) },
     },
     update(t, dt) {
-      ground.update(state.mode, dt); earth.userData.follow(built.powerGlow);
+      ground.update(state.mode, dt); pylons.visible = (state.mode ?? 'power') === 'power'; earth.userData.follow(built.powerGlow);
       plumeUpdates.forEach(u => u(t)); if (turbines) turbines.update(t);
       const on = (t % 2) < 0.45 ? 1 : 0.12; beacons.forEach(b => { b.m.emissiveIntensity = b.k * on; });
     },

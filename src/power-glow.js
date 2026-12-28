@@ -70,7 +70,7 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(local, 1.0);
 }`;
 const FRAG = `
-uniform float uTime, uPulse, uBoost, uNear, uRim, uRound;
+uniform float uTime, uPulse, uBoost, uNear, uRim, uRound, uSoft;
 varying vec4 vClip;
 varying vec2 vP; varying vec4 vRect; varying vec3 vColor; varying float vPhase; varying float vFill;
 #ifdef GLOW_BOUNDS
@@ -91,6 +91,7 @@ void main() {
                     : mix(vFill, 1.0, exp(uRim * d / max(1e-4, min(half_.x, half_.y))));
   float breath = 1.0 + uPulse * sin(uTime * 2.2 + vPhase);
   float k = a * vRect.w * breath * uBoost * uNear;
+  if (uSoft > 0.0) k *= smoothstep(0.0, uSoft, min(min(vP.x - vClip.x, vClip.z - vP.x), min(vP.y - vClip.y, vClip.w - vP.y)));
   #ifdef GLOW_BOUNDS
   vec3 in_ = min(vAt - uMin, uMax - vAt);
   k *= smoothstep(0.0, uEdge, min(in_.x, min(in_.y, in_.z)));
@@ -104,8 +105,8 @@ void main() {
 
 const UP = new THREE.Vector3(0, 1, 0);
 // The layer for one view. entries: the level's powerDraw. Returns null when nothing in the view draws power.
-/** @param {any[]} entries @param {{ color?: string, reduced?: boolean, refWatts?: number, when?: () => boolean, bounds?: { min: number[], max: number[], edge?: number }, clip?: number[] }} [opts] */
-export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, refWatts, when, bounds, clip } = {}) {
+/** @param {any[]} entries @param {{ color?: string, reduced?: boolean, refWatts?: number, when?: () => boolean, bounds?: { min: number[], max: number[], edge?: number }, clip?: number[], soft?: number }} [opts] `soft`: how far inside an entry's own clip its light fades out (0: it ends there sharply, as at a board's edge) */
+export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, refWatts, when, bounds, clip, soft = 0 } = {}) {
   const ref = refWatts ?? Math.max(0, ...(entries || []).map(e => e.watts || 0));
   const parts = (entries || []).map(e => ({ ...e, glow: glowFor(e.watts, ref) })).filter(e => e.glow)
     .sort((a, b) => b.glow.weight - a.glow.weight);           // brightest first: a saver tier draws a prefix
@@ -115,7 +116,7 @@ export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, re
   const mat = new THREE.ShaderMaterial({
     name: 'Power draw glow', vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false,
     blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
-    uniforms: { uTime: { value: 0 }, uPulse: { value: reduced ? 0 : POWER_GLOW.pulse }, uBoost: { value: 1 }, uNear: { value: 1 }, uRim: { value: 5 }, uRound: { value: .3 } },   // uRim: how fast the light falls off inside the outline; uRound: its corners, as a share of the half size
+    uniforms: { uTime: { value: 0 }, uPulse: { value: reduced ? 0 : POWER_GLOW.pulse }, uBoost: { value: 1 }, uNear: { value: 1 }, uRim: { value: 5 }, uRound: { value: .3 }, uSoft: { value: soft } },   // uRim: how fast the light falls off inside the outline; uRound: its corners, as a share of the half size
   });
   if (bounds) {
     mat.defines = { ...mat.defines, GLOW_BOUNDS: 1 };
@@ -175,7 +176,7 @@ export function powerGlowLayer(entries, { color = '#8fd3ff', reduced = false, re
 /** @param {any} built @param {{ color?: string, reduced?: boolean, mode?: string }} [opts] */
 export function attachPowerGlow(built, { color, reduced = false, mode = 'power' } = {}) {
   if (built.powerGlow || !built.powerDraw?.length) return built.powerGlow || null;
-  const layer = powerGlowLayer(built.powerDraw, { color, reduced, refWatts: built.powerDrawRef, when: built.powerDrawWhen, bounds: built.powerDrawBounds, clip: built.powerDrawClip });
+  const layer = powerGlowLayer(built.powerDraw, { color, reduced, refWatts: built.powerDrawRef, when: built.powerDrawWhen, bounds: built.powerDrawBounds, clip: built.powerDrawClip, soft: built.powerDrawSoft });
   if (!layer) return null;
   (built.powerDrawParent || built.scene).add(layer.mesh);   // a parent that moves (an exploding board) carries its glow
   built.powerGlow = layer;

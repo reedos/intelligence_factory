@@ -1619,6 +1619,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------- scene switching ----------
 let busy = false, queued = null, goingTo = -1, levelMin = 0;
+const loadFailures = BUILDERS.map(() => 0);   // how often each level's files could not be loaded (show, below, stops waiting on it)
 let idlePreload = 0, loadingAssets = false;
 const priorProgress = THREE.DefaultLoadingManager.onProgress;
 THREE.DefaultLoadingManager.onProgress = (url, loaded, total) => {
@@ -1689,11 +1690,12 @@ export async function go(i, fromId, { force = false, keepCamera = false, fromSho
     await sleep(cut ? 0 : 420);
   }
   // the move to GB300, now that the view is covered; busy is set, so on('scenario') leaves the rebuild to this switch
-  if (toCpo) {
+  const moveToCpo = () => {
     const was = store.M, cooling = was.cooling.id;
     setScenario({ accel: CPO_FALLBACK });
     say = `Switched from ${was.accel.short} to ${store.M.accel.short}${store.M.cooling.id !== cooling ? `, ${store.M.cooling.short.toLowerCase()} cooled` : ''}. CPO switches run in the GB300 and Vera Rubin halls; ${was.accel.short} halls use pluggable optics.`;
-  }
+  };
+  if (toCpo) moveToCpo();
   // a rebuild in place (a new scenario) never touches the veil: it may be holding a transition's level name
   if (!travel && !swap && !same) veil.textContent = `Building ${SCENES()[i].title.toLowerCase()}…`;
   if (!same && !travel && !swap) veil.classList.remove('off');
@@ -1705,9 +1707,11 @@ export async function go(i, fromId, { force = false, keepCamera = false, fromSho
       loadingAssets = true;
       try { await assetLoaders.get(i)?.({ model: requestedModel, quality }); }
       finally { loadingAssets = false; veil.querySelector('.asset-progress')?.remove(); }
+      // GB200 or H100 picked while this level was still loading: the same move as on the way in (12/27/2026: it stayed, with no such switch)
+      if (i === CPO_LEVEL && !same && !cpoInHall(store.scenario.accel)) moveToCpo();
     } while (requestedModel !== store.M);
   } catch (error) {
-    busy = false; goingTo = -1;
+    busy = false; goingTo = -1; loadFailures[i]++;
     view.classList.remove('diving'); veil.classList.remove('iris');
     veil.textContent = 'This model could not load. Select the level again to retry.';
     veil.classList.remove('off');
@@ -1835,7 +1839,13 @@ export async function show({ scene, mode, part }, { scroll = true, still = () =>
   const my = ++showSeq, live = () => my === showSeq && still();
   if (scroll) $('view').closest('.stage').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
   if (mode && mode !== ui.mode) setMode(mode);
-  if (scene !== ui.scene || !built[scene]) { go(scene, cinema ? ui.selected : null, { fromShow: true }); await until(() => !live() || (ui.scene === scene && !busy && !!built[scene])); }
+  if (scene !== ui.scene || !built[scene]) {
+    // for as long as the level takes on a slow line, or until its files fail (12/27/2026: after 30 seconds it gave up and left the part unpicked)
+    const failures = loadFailures[scene], ready = () => ui.scene === scene && !busy && !!built[scene];
+    go(scene, cinema ? ui.selected : null, { fromShow: true, force: scene === ui.scene && !busy });   // (the level on screen, not there because its files failed: again)
+    await until(() => !live() || ready() || loadFailures[scene] !== failures, Infinity);
+    if (!ready()) return;
+  }
   if (!live()) return;                                   // a newer jump, or the reader, took over while this scene was building
   if (mode && mode !== ui.mode) setMode(mode);
   // a part of the other CPO package brings that package up first (its parts are mzm-*, the landscape cards are shared)

@@ -30,6 +30,12 @@ describe('batched engineering motion ribbons',()=>{
     for(const layer of effect.batches){expect(layer.group.children).toHaveLength(2);for(const line of layer.group.children){expect((line as any).material.depthTest).toBe(true);expect((line as any).material.depthWrite).toBe(false);}}
     expect(attachFlowRibbons(built)).toBe(effect);
   });
+  it('frees everything hung on its groups when the level is freed (12/27/2026)',()=>{
+    const {built}=fixture(),effect=attachFlowRibbons(built),extra=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial()),freed:string[]=[];
+    extra.geometry.addEventListener('dispose',()=>freed.push('geometry'));extra.material.addEventListener('dispose',()=>freed.push('material'));
+    effect.batches[0].group.add(extra);built.dispose();
+    expect(freed.sort()).toEqual(['geometry','material']);
+  });
   it('animates zero-core routes at an independent ribbon density',()=>{
     const {built,dataFlows}=fixture();Object.assign(dataFlows[0],{count:0,ribbonCount:20});
     const effect=attachFlowRibbons(built),batch=effect.batches.find((b:any)=>b.key==='dataFlows')!;

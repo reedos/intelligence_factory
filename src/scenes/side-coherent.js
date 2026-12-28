@@ -9,7 +9,7 @@
 // and its fibers at the opposite end, so the DSP, then the driver and TIA, then
 // the optics sit in a line with short electrical paths. The laser sits toward the
 // fiber end, off the RF path, and its pigtail runs back to the splitter.
-import { THREE, MAT, Builder, flow, canvasTex, setup, materials, die, strand, label, lidBox, FLOW, COL, note, unitCol, glowMat } from './side-kit.js';
+import { THREE, MAT, Builder, flow, rise, canvasTex, setup, materials, die, strand, label, lidBox, FLOW, COL, note, unitCol, glowMat } from './side-kit.js';
 import { componentView } from '../app/housing-frame.js';
 import { tagHeat, balanceHeat, heatWeight, PART_W } from '../heat.js';
 import { drawDiagram } from './face-diagram.js';
@@ -256,11 +256,13 @@ export function build({ quality, state, authoredHardware = false }) {
   // Heat streams follow the site's one log rule (src/heat.js) on each part's assumed watts (PART_W.coherent):
   // the DSP, the laser, the driver and the TIA. The modulator's and photodiodes' bias, well under half a watt, draws none.
   const P = PART_W.coherent;
-  for (let i = 0; i < 10; i++) { const x = DSPX + (i % 5 - 2) * 0.18, z = (Math.floor(i / 5) - 0.5) * 0.45; heatFlows.push(tagHeat(flow([[x, Y.top + 0.16, z], [x, Y.lid, z], [x, Y.lid + 1.2, z]], 'hot', FLOW.heat), 'cdsp', P.dsp)); }
-  for (let i = 0; i < 4; i++) heatFlows.push(tagHeat(flow([[ITX - 0.9 + i * 0.6, Y.top + ITH, 0], [ITX - 0.9 + i * 0.6, Y.lid, 0], [ITX - 0.9 + i * 0.6, Y.lid + 1.0, 0]], 'hot', FLOW.heat), 'itla', P.itla));
+  // One row along the module over the DSP and the laser, evenly spaced (12/27/2026; ten in two rows and four until then, a cloud of sparks over
+  // the shut lid). What each part's lines add up to still follows its watts.
+  for (let i = 0; i < 5; i++) heatFlows.push(tagHeat(rise(DSPX + (i - 2) * 0.32, 0, Y.top + 0.16, Y.lid + 1.5, FLOW.heat), 'cdsp', P.dsp));
+  for (const u of [-.6, .6]) heatFlows.push(tagHeat(rise(ITX + u, 0, Y.top + ITH, Y.lid + 1.2, FLOW.heat), 'itla', P.itla));
   for (const [x, z, part, watts] of [[CX_, cdmZ, 'cdm', P.modulator], [DRX, drvZ, 'driver', P.driver], [RX_, icrZ, 'icr', P.receiverOptics], [TIAX, tiaZ, 'tia', P.tia]]) {
     if (!heatWeight(watts, P.dsp)) continue;
-    for (const dx of [-.18, .18]) heatFlows.push(tagHeat(flow([[x+dx,Y.top+(x===DRX?.25:.16),z],[x+dx,Y.lid,z],[x+dx,Y.lid+1,z]], 'hot', FLOW.heat), part, watts));
+    heatFlows.push(tagHeat(rise(x, z, Y.top + (x === DRX ? .25 : .16), Y.lid + 1.2, FLOW.heat), part, watts));
   }
   balanceHeat(heatFlows);
   [flows, dataFlows, heatFlows].forEach(a => a.forEach(f => scene.add(f.group)));
@@ -329,6 +331,8 @@ export function build({ quality, state, authoredHardware = false }) {
     hs[id].view = componentView(hs[id].pos.map((v, i) => v + shift[i]), offset, size);
   return {
     scene, flows, dataFlows, heatFlows, powerDraw, powerRuns,
+    // where the shut lid is warm in the Heat layer (link-shell.js warmLid), by the same rule and the same watts
+    lidHeat: [{ at: [DSPX, 0], reach: [1.5, 1.5], k: 1 }, { at: [ITX, 0], reach: [1.5, 1.1], k: heatWeight(P.itla, P.dsp) }],
     camera: { pos: [1.2, 10.5, 14.5], target: [0, 1.3, 0], near: 0.05, far: 300, min: 1.2, max: 40, portrait: { pos: [0.6, 12.5, 16.5], target: [0, 0.9, 0.4] } },
     hotspots: { cdsp: hs.cdsp, itla: hs.itla, driver: hs.driver, cdm: hs.cdm, icr: hs.icr, tia: hs.tia },
     dataHotspots: { cdsp: hs.cdsp, driver: hs.driver, cdm: hs.cdm, itla: hs.itla, icr: hs.icr, tia: hs.tia, lc: hs.lc, pluggable: hs.pluggable },

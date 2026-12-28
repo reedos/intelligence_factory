@@ -39,7 +39,7 @@ const LID = 'Brushed chip lid';   // the stepped nickel lids on Rubin's network 
 // Level 5: the ring round the package, matt and pale (ServeTheHome's photo of Blackwell and H100; champagne on Vera Rubin, as in NVIDIA's
 // renders), and Vera Rubin's lid, pale warm silver (NVIDIA's photo of the board, 10/2025)
 const PACKAGE_METAL = { ring: { bare: [.75, .725, .675], rubin: [.63, .57, .48] }, ringRough: .52, ringEnv: 1.05, ringRoom: { radius: 14, center: [0, .5, 0], direct: .12 },
-  lid: { color: [.70, .665, .61], rough: .4, env: 1.15, room: { radius: 14, center: [0, .5, 0], direct: .5 } } };
+  lid: { color: [.70, .665, .61], rough: .4, env: 1.15, room: { radius: 14, center: [0, .5, 0], direct: .5, most: .12 } } };   // most: seen from the front corner the rim light washed the whole lid pale (12/27/2026)
 const facing = { half: new THREE.Vector3(), to: new THREE.Vector3() };
 // H100's heat sinks: the far view's sheets over the stacks' faces, in the fins' own metal as this level dressed it
 function finFaces(scene, tent, quality) {

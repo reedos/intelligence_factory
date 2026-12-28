@@ -78,10 +78,13 @@ const FRAGMENT = /* glsl */`
     vec3 gC = diffuseColor.rgb;
     // the sea, lakes and rivers are one flat colour in the picture: bluer than any land
     float gWater = smoothstep(2.6, 4.0, gC.b / max(gC.r, 1e-5));
+    // a lake, not a river: still water in the picture averaged over a few km. Lakes keep their own dark; a tint over them read as a red lake
+    vec3 gWide = textureLod(map, vMapUv, 1.0).rgb;
+    float gLake = gWater * smoothstep(2.0, 3.2, gWide.b / max(gWide.r, 1e-5));
     // the states' grid carbon: a tint from far off that fades close in
     vec4 gCarbon = texture2D(uCarbon, vMapUv);
     float gFade = clamp((gD - uCarbonK.x) / max(1.0, uCarbonK.y - uCarbonK.x), 0.0, 1.0);
-    gC = mix(gC, gCarbon.rgb * uCarbonLook.y, gCarbon.a * uCarbonLook.x * gFade);
+    gC = mix(gC, gCarbon.rgb * uCarbonLook.y, gCarbon.a * uCarbonLook.x * gFade * (1.0 - gLake));
     // close range: farmland and streets, on a grid that follows the meridians
     vec2 gA = vGroundPos.xz - uApex.xy; float gR = length(gA);
     vec2 gT = vec2(atan(gA.x, gA.y) * uApex.z, gR) / uTileKm;
@@ -142,9 +145,9 @@ const FRAGMENT = /* glsl */`
       lit *= mix(1.0, web, sK);
       gLamp = mix(gLamp, vec3(1.0, 0.86, 0.70) * 0.85, sK * uStreetB.y * smoothstep(0.35, 0.75, gTile.b));      // lots and side streets lit white
     }
-    lit *= gQuiet;
+    lit *= gQuiet * (1.0 - gLake);                                                       // nor does a town's glow lie on one
     vec3 e = gLamp * lit;
-    e += gCarbon.rgb * gCarbon.a * uCarbonLook.z * gFade;
+    e += gCarbon.rgb * gCarbon.a * uCarbonLook.z * gFade * (1.0 - gLake);
     diffuseColor.rgb = gC + e;
   }
 `;
@@ -208,7 +211,7 @@ export function acrossGround({ mobile = false, unit, carbon }) {
         uniform sampler2D uLand; uniform sampler2D uQuiet; uniform float uTileKm; uniform vec3 uApex; uniform vec3 uMoon; uniform vec3 uArterial; uniform vec4 uCity; uniform vec2 uCityTown;`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${FRAGMENT}`);
   };
-  material.customProgramCacheKey = () => 'across-night-ground-4';
+  material.customProgramCacheKey = () => 'across-night-ground-5';
 
   const sheet = (ext, mat, y, name) => {
     const m = new THREE.Mesh(unit(), mat);
@@ -229,7 +232,7 @@ export function acrossGround({ mobile = false, unit, carbon }) {
   let lineK = null, carbonK = null;
   const ease = (now, goal, dt) => now == null ? goal : now + (goal - now) * Math.min(1, dt * 4);
   return {
-    group, inner, far, sea, material, uniforms, lines, quiet: quiet.set,
+    group, inner, far, sea, material, uniforms, lines, extent: GROUND.inner, quiet: quiet.set,
     // the grid lines and the carbon tint ease to the layer's level
     update(mode, dt = 0.016) {
       lineK = ease(lineK, LINE_BY_MODE[mode] ?? 1, dt); carbonK = ease(carbonK, CARBON_BY_MODE[mode] ?? 1, dt);

@@ -827,11 +827,14 @@ function buildNVL({ quality, model }) {
   const cool = { hose: hoseGray('Cooling layer: gray hose') };
   const nicEach = model.accel.nicKW * 1000 / 18 / (NVL_NIC.length + NVL_FRONT[model.accel.id].dpuX.length);
   const plateWatts = p => p.kind === 'gpu' ? gpuW : p.kind === 'cpu' ? cpuW : nicEach;
+  const HEAT_AT = floorY + 0.09, HEAT_UP = 0.18, HEAT_SEATED = 0.44, chipHeat = [];   // where the chips' heat starts, how tall it stands, and the share of that under seated plates
   NVL_COLD_PLATES.forEach((p, k) => {
     coldPlateDetail(S, finish, p.x, p.y, p.z, p.w, heavy && p.kind !== 'nic', p.d);
     const part = `${p.kind}-${k}`;
-    // heat out of the package top into the plate's copper face
-    for (const [dx, dz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) heatFlows.push(tagHeat(flow([[p.x + dx * p.w, floorY + 0.09, p.z + dz * p.d], [p.x + dx * p.w, p.y - 0.04, p.z + dz * p.d]], 'hot', { count: 3, speed: 0.5, size: 0.028, k: 2.6, trail: false }), part, plateWatts(p)));
+    // heat out of the package top and up: over the bare chip a short rising stream, as on the other trays; with the plates seated it is drawn
+    // in to stay inside them (standHeat; 12/27/2026: it stopped at the copper's face, half a millimetre up, and drew as a still dot)
+    for (const [dx, dz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) heatFlows.push(tagHeat(flow([[p.x + dx * p.w, HEAT_AT, p.z + dz * p.d], [p.x + dx * p.w, HEAT_AT + HEAT_UP, p.z + dz * p.d]], 'hot', { count: 3, speed: 0.5, size: 0.028, k: 2.6, trail: false }), part, plateWatts(p)));
+    chipHeat.push(...heatFlows.slice(-4));
   });
   // Two hoses a board, from the manifold's couplers or a cross pipe to the blocks on its covers (nvl-tray-layout.js nvlHose).
   CL.addM(plumbing.hose, cool.hose, here);
@@ -1353,6 +1356,13 @@ function buildNVL({ quality, model }) {
   // The cooling layer's control: seated to start; picking a part that lies under a plate lifts it, picking the plates
   // seats it. The plates' pin rides with the layer.
   const cooling = coolingLift(scene, { liftOnPick: ['gpu', 'grace', 'nic', 'gpuheat', 'cx', 'vrm', 'lpddr', 'c2c'], seatOnPick: ['coldplates'] });
+  let heatStood = -1;
+  const standHeat = () => {
+    const up = Math.min(1, cooling.height / 0.4); if (up === heatStood) return;
+    heatStood = up; const less = (1 - HEAT_SEATED) * (1 - up);
+    for (const f of chipHeat) { f.warp = less ? p => { p.y -= (p.y - HEAT_AT) * less; } : null; f.rewarp(); }
+  };
+  standHeat();
   const coldplatesHot = { pos: [NVL_GPU[1][0], 0.42, NVL_GPU[1][1]], rides: 'cooling', view: { pos: [-3.2, 2.3, -0.4], target: [-0.9, 0.22, -2.4] } };
   // Picking a part under the covers lifts them first (cooling-lift.js), 16 cm up, clear of these views: each looks down over the front of
   // its part from under the lifted layer (its copper stands 0.12 + NVL_PLATE_LIFT over the floor, its hoses' free ends as high), steep
@@ -1364,7 +1374,9 @@ function buildNVL({ quality, model }) {
   const graceView = under([c0, 0.07, cpus[0][1] - 0.02], [c0 + 0.2, 1.42, cpus[0][1] + 1.5], [c0 + 0.16, 1.5, cpus[0][1] + 1.75]);
   const c2cView = under([c0 + 0.1, 0.06, -2.36], [c0 + 0.32, 1.4, -0.86], [c0 + 0.2, 1.52, -0.72]);
   const vrmView = under(vrmAt, [g0x + 0.14, 0.98, vrmAt[2] + 1.12], [g0x + 0.1, 1.4, vrmAt[2] + 1.5]);
-  const heatView = under([gpus[3][0] - 0.1, 0.5, gpus[3][1] + 0.05], [gpus[3][0] + 2.3, 1.45, gpus[3][1] + 1.3], [gpus[3][0] + 2.7, 1.5, gpus[3][1] + 1.6]);
+  // over the side wall and well back: the whole GPU with its heat rising, and the lifted plates over it (12/27/2026: from low beside
+  // the tray the wall cut the GPU off and the plates were out of the picture)
+  const heatView = under([gpus[3][0] - 0.26, 0.8, gpus[3][1] + 0.02], [gpus[3][0] + 2.54, 2.6, gpus[3][1] + 3.02], [gpus[3][0] + 2.74, 3.1, gpus[3][1] + 3.72]);
   scene.userData.traySkins = NVL_SKINS;   // how the authored model's blacks, bronze and boards sit in the level's light (compute-art-direction.js)
   finishCompute(scene, finish);
   scene.userData.gpuPackageDrawn = pkgLog;
@@ -1419,6 +1431,6 @@ function buildNVL({ quality, model }) {
       gpu: gpuClose,
     },
     cooling,
-    update(t, dt) { nvlFans.update(t); leds.update(t); if (shimmer) shimmer.update(t); return cooling.step(dt); },
+    update(t, dt) { nvlFans.update(t); leds.update(t); if (shimmer) shimmer.update(t); const moved = cooling.step(dt); standHeat(); return moved; },
   };
 }
