@@ -18,6 +18,7 @@ import { CPO_MZM, CPO_EIC, CPO_DIE, BAILLY, BAILLY_STACK, PLS, PLS_Z, LC, lcPort
 import { eicMzmTex, mzmCpoPicTex } from './cpo-variants.js';
 import { roundCorners, alongCable, CPO_AUDIT as AU } from './side-cpo-routes.js';
 import { fadeNear } from './cpo-ring-detail.js';
+import { baillySink, gapZ, finZ, SINK } from './cpo-bailly-sink.js';
 import { tagHeat, PART_W } from '../heat.js';
 
 export const BAILLY_DETAIL = BAILLY.detail;
@@ -51,9 +52,7 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
     const top = LC.y0 + (LC.rows - 1) * LC.rowPitch + .35;
     B.box(.2, top - .1, 12.4, MAT.darkSteel, LC.x, (top + .1) / 2, 0);
     for (const t of tiles) for (const [, y, z] of lcPorts(t)) B.box(LC.x + .15 - LC.back, LC.h, LC.w, MAT.polymer, (LC.x + .15 + LC.back) / 2, y, z);
-    // the heat sink's stand-in: a see-through block where the authored fins stand
-    const sink = new THREE.Mesh(new THREE.BoxGeometry(9.27, 0.95, 9.27), new THREE.MeshPhysicalMaterial({ color: 0xb0b8c0, metalness: 0.6, roughness: 0.4, transparent: true, opacity: 0.1, depthWrite: false }));
-    sink.position.set(0, Y.plate + 0.4, 0); sink.name = 'CPO heat sink stand-in'; group.add(sink);
+    group.add(baillySink(Y.plate));                                   // the heat sink, as the authored build draws it too
     const dp = mzmCpoPicTex(), de = eicMzmTex(), ed = eicBox('mzm', s);
     die(group, M, D.L * s, 0.15, D.W * s, dp, DX, DY, DZ, Math.PI);                       // the photonic die, on top
     die(group, M, ed.w, 0.12, ed.d, de, DX - ed.cx, DY + EY, DZ - ed.cz, Math.PI);         // the electronic die, below it
@@ -180,8 +179,10 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
     const ec = eicBox('mzm').cx, [ex, ez] = [t.x + t.out[0] * ec, t.z + t.out[1] * ec];   // over the electronic die
     addFlow('heat', tagHeat(flow([[ex, MY + 0.13, ez], [ex, Y.plate - 0.2, ez]], 'hot', FLOW.heat), `tile-${i}`, PART_W.cpo.tile));
   });
-  // air through the heat sink's fin channels, front (+x, the panel) to back, along the fins
-  for (const z of [-3.3, -0.9, 1.5, 3.3]) addFlow('heat', tagHeat(flow([[4.9, Y.plate + 0.55, z], [-4.9, Y.plate + 0.55, z], [-6.2, Y.plate + 1.2, z]], 'air', { count: 8, speed: 1.6, size: 0.06, k: 1.6, trail: false }), 'heatsink-air', PART_W.cpo.asic + tiles.length * PART_W.cpo.tile, 'carrier'));
+  // air through the heat sink's fin channels, front (+x, the panel) to back: straight along four of them, coming in and going out softly
+  // (it bent upward behind the fins until 12/27/2026, and ran through where the cut-away half was)
+  const AIR = [6.1, 5.6, 5.1, -5.1, -5.6, -6.1], airFade = v => 1 - THREE.MathUtils.smoothstep(Math.abs(v.x), 4.9, 6.1);
+  for (const k of [1, 4, 7, 10]) addFlow('heat', tagHeat(Object.assign(flow(AIR.map(x => [x, Y.plate + 0.75, gapZ(k)]), 'air', { count: 8, speed: 1.6, size: 0.06, k: 1.6, trail: false }), { fade: airFade }), 'heatsink-air', PART_W.cpo.asic + tiles.length * PART_W.cpo.tile, 'carrier'));
   // the detail: moving light on three sampled lanes of the 64 (every lane is drawn), one bond on each electrode segment
   const pdx = pcx(Z.pdX), FY = 0.091;   // flows ride just above the waveguides and electrodes, under the pads
   [5, 30, 58].forEach((i, n) => {
@@ -235,7 +236,7 @@ export function buildBailly({ view, M, B, authoredHardware, Y, viewLabel, FZ }) 
     // from over the package until then, which showed them from behind): fitted at any canvas shape
     laser: fitted([PLS.x0 + PLS.len - .1, PLS.rows[1] + 0.45, PLS_Z[5]], [22.8, 7.6, 9.6], [12.2, 1.9, .3], [4.4, 3.8, 13.0]),
     fiberout: fitted(fo, [fo[0] + 1.0, 7.5, fo[2] + 5.0], [fo[0], 1.6, fo[2] + 1.0], [3.2, 1.6, 3.0]),
-    sink: at([1.5, Y.plate + 0.9, 1.0], [6, 10, 11], [0, 2.4, 0]),
+    sink: at([1.5, Y.plate + SINK.top + 0.03, finZ(SINK.fins - 1)], [6, 10, 11], [0, 2.4, 0]),
   };
   // the laser modules' power: up from the host board under their cage, through the berth's connector and the shelf
   // into the module, then to its inner end (the board runs on to the front panel since 12/12/2026; before, these

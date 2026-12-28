@@ -26,7 +26,7 @@ try {
           // a part under the cooling lifts it: the view is judged with that motion finished, as the reader sees it
           await page.evaluate(part => { ifx.select(part, true); ifx.settle(); const c = ifx.built[ifx.state.scene]?.cooling; for (let i = 0; i < 40 && c?.step?.(.1); i++); }, part);
           await page.waitForTimeout(35);
-          const result = await page.evaluate(() => {
+          const judge = () => page.evaluate(() => {
             const T = ifx.THREE, s = ifx.state, b = ifx.built[s.scene];
             const h = b[({power:'hotspots',data:'dataHotspots',heat:'heatHotspots'})[s.mode]][s.selected];
             const point = new T.Vector3(...h.pos), ndc = point.clone().project(ifx.camera);
@@ -51,6 +51,10 @@ try {
               overflow: document.querySelector('.panel-scroll').scrollWidth > document.querySelector('.panel-scroll').clientWidth,
               viewport: [view.width, view.height] };
           });
+          // in the hall the camera can still be on its way when it is judged: a view that fails is judged again once it has arrived (12/27/2026;
+          // three runs in a row had failed on three different lists of parts, on the untouched site too)
+          let result = await judge();
+          if (result.blocked || result.covers.length || result.overflow) { await page.waitForTimeout(1500); result = await judge(); }
           const row = { accel, form, scene, mode, part, ...result }; rows.push(row);
           if (result.blocked || result.covers.length || result.overflow) failures.push(row);
         }
