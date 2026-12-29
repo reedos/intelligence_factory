@@ -29,20 +29,46 @@ export function coolingLift(scene, { liftOnPick = [], seatOnPick = [], clear = n
   if (!c) return null;
   let bare = 0, off = 0;                              // the covers' own lift
   let value = 0, target = 0, extra = 0, wide = 0;   // the lift, and the extra height on top of it: where each is, where each goes
+  let isHidden = false;                               // hide the cooling layer and covers completely, leaving the tray open
   const height = () => ease(value) * c.lift + (clear ? ease(extra) * clear.by : 0);
   const apply = () => {
     const y = height();
     c.layer.position.y = y * (c.unit ?? 1);
-    if (c.covers) c.covers.layer.position.y = Math.max(y, ease(bare) * c.lift) * (c.unit ?? 1);
+    c.layer.visible = !isHidden;
+    if (c.covers) {
+      c.covers.layer.position.y = Math.max(y, ease(bare) * c.lift) * (c.unit ?? 1);
+      c.covers.layer.visible = !isHidden;
+    }
     for (const f of c.flows || []) f.group.position.y = y;
   };
   const api = {
     liftOnPick, seatOnPick, coversOnly, travel: c.lift,
-    get lifted() { return target === 1; },
+    get lifted() { return !isHidden && target === 1; },
+    get hidden() { return isHidden; },
     get height() { return height(); },
     get covers() { return ease(bare); },
-    set(on, { immediate = false } = {}) { target = on ? 1 : 0; wide = 0; off = 0; if (immediate) { value = target; extra = wide; bare = off; apply(); } return api; },
-    pick(id) { if (liftOnPick.includes(id)) api.set(true); else if (seatOnPick.includes(id) || coversOnly.includes(id)) api.set(false); wide = target && clear?.ids.includes(id) ? 1 : 0; off = coversOnly.includes(id) ? 1 : 0; },
+    set(on, { immediate = false } = {}) {
+      const wasHidden = isHidden;
+      isHidden = false; target = on ? 1 : 0; wide = 0; off = 0;
+      if (immediate) { value = target; extra = wide; bare = off; apply(); }
+      else if (wasHidden) apply();
+      return api;
+    },
+    setHidden(on) {
+      isHidden = !!on;
+      if (isHidden) { target = 0; value = 0; wide = 0; extra = 0; off = 0; bare = 0; }
+      apply();
+      return api;
+    },
+    pick(id) {
+      if (seatOnPick.includes(id)) api.set(false);
+      else if (!isHidden) {
+        if (liftOnPick.includes(id)) api.set(true);
+        else if (coversOnly.includes(id)) api.set(false);
+      }
+      wide = !isHidden && target && clear?.ids.includes(id) ? 1 : 0;
+      off = !isHidden && coversOnly.includes(id) ? 1 : 0;
+    },
     clear() { wide = 0; off = 0; return api; },
     step(dt) {
       if (value === target && extra === wide && bare === off) return false;

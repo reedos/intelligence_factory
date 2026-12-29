@@ -418,7 +418,7 @@ function build(name, nativeBuilder, options) {
   // Closed, the upper housing is solid metal (its x-ray treatment belongs to the open view) and the pins wait. The
   // routes show closed as well as open (12/12/2026; until then they waited): each point drops with the layer at its
   // height, and what the housing hides shows through it dimmed (closed-flows.js).
-  let presentation = null, presentationStep = () => false, rideRoutes = () => {}, seeThrough = null, powerThrough = null, powerDrop = null, overHalf = null, shutNow = () => 0;
+  let presentation = null, presentationStep = () => false, rideRoutes = () => {}, seeThrough = null, powerThrough = null, powerDrop = null, overHalf = null, shutNow = () => 0, hideTop = false;
   {
     const CLOSE = name === 'coherent' ? { cover: -3.17, pad: -3.17, board: -1.19 } : COPPER_CLOSE, moving = [], box = new THREE.Box3();
     // copper: the kit's layers are in its meshes' names: the upper half with what rides on it; the card, its chips and the cable
@@ -461,27 +461,33 @@ function build(name, nativeBuilder, options) {
     built.powerDrawParent = boardLights; built.powerDrawWhen = () => glowK.value > 0;
     let amount = 1, target = 1, from = 1, time = 1;
     const apply = () => {
-      const shut = 1 - amount;
-      for (const m of moving) m.rest.y = m.y + CLOSE[m.kind] * shut / 100;       // the model is in metres under a x100 node
+      const shut = 1 - amount, obscured = hideTop ? 0 : shut;
+      for (const m of moving) {
+        m.rest.y = m.y + CLOSE[m.kind] * shut / 100;       // the model is in metres under a x100 node
+        if (m.kind === 'cover' || m.kind === 'pad') m.node.visible = !hideTop;
+      }
       for (const m of moving) if (m.rest !== m.node.position) m.node.position.y = m.rest.y;
-      for (const p of prints) { p.o.position.y = p.y + CLOSE.cover * shut; if (name === 'copper') p.o.renderOrder = shut > 0 ? 7 : .5; }   // over the routes seen through the lid, but behind what rises in front of it open
-      for (const o of outlines) o.visible = amount > .5;
+      for (const p of prints) { p.o.position.y = p.y + CLOSE.cover * shut; p.o.visible = !hideTop; if (name === 'copper') p.o.renderOrder = shut > 0 ? 7 : .5; }   // over the routes seen through the lid, but behind what rises in front of it open
+      for (const o of outlines) o.visible = !hideTop && amount > .5;
       openNotes.visible = amount === 1 && target === 1;
       // the card's lights go down with it and are out before the housing shuts over them
-      boardLights.position.y = CLOSE.board * shut; glowK.value = THREE.MathUtils.smoothstep(amount, .45, 1); boardLights.visible = glowK.value > 0;
+      boardLights.position.y = CLOSE.board * shut; glowK.value = hideTop ? 1 : THREE.MathUtils.smoothstep(amount, .45, 1); boardLights.visible = glowK.value > 0;
       built.powerGlow?.setNear(glowK.value);
       if (name === 'coherent') { shells[0].setCoverY(0, 1.25 + CLOSE.board * shut); shells[0].setCoverY(1, 3.55 + CLOSE.cover * shut); shells[1].setFinTop(4.42 + CLOSE.cover * shut); }
       else { for (let i = 0; i < 3; i++) shells[0].setCoverY(i, .85 + CLOSE.board * shut); shells[1].setFinTop(2.75 + CLOSE.cover * shut); }
       for (const s of shells) s.setTentY(THREE.MathUtils.lerp(s.middle, SHUT_MIDDLE, shut));
       if (overHalf) overHalf.plane.constant = -(overHalf.rim + CLOSE.cover * shut);
       for (const l of lit) l.o.position.y = l.y + CLOSE.board * shut;
-      rideRoutes(shut); seeThrough?.(shut); powerThrough?.(shut);
+      rideRoutes(shut); seeThrough?.(obscured); powerThrough?.(obscured);
     };
     shutNow = () => 1 - amount;
     const xray = coverOpacity;
     coverOpacity = material => amount >= 1 ? xray(material) : 1 + (xray(material) - 1) * amount * amount;
     presentation = {
       startClosed: true, toggle: true, compactPins: true, label: name === 'copper' ? 'plugs' : 'module',
+      canHideTop: true, topLabel: name === 'copper' ? 'lids' : 'cover',
+      get topHidden() { return hideTop; },
+      setHideTop(on) { hideTop = !!on; apply(); },
       get explode() { return target; }, get amount() { return amount; },
       get hidePins() { return amount !== 1 || target !== 1; },
       setExplode(value, { immediate = false } = {}) {
@@ -505,20 +511,20 @@ function build(name, nativeBuilder, options) {
   }
   let coversDirty = false; const solidCast = !!options.quality.shadows;
   built.inspection.setCovers = () => {
-    const visible = true;
+    const visible = !hideTop;
     for (const cover of covers) { coversDirty ||= cover.visible !== visible; cover.visible = visible; }
   };
   built.inspection.setView = () => built.inspection.setCovers();
   const update = built.update;
   built.update = (t, dt) => {
-    const stepped = presentationStep(dt), changed = update(t, dt) || stepped, visible = true;   // the step first and always: Power and Heat change every frame, and the plugs never moved there
+    const stepped = presentationStep(dt), changed = update(t, dt) || stepped, visible = !hideTop;   // the step first and always: Power and Heat change every frame, and the plugs never moved there
     seeThrough?.sync(); powerThrough?.sync();
     warmth(options.state.mode === 'heat' ? THREE.MathUtils.smoothstep(shutNow(), .5, 1) : 0);
     for (const [target, source] of diagramTargets) target.emissiveIntensity = source.emissiveIntensity;
     let moved = coversDirty; coversDirty = false;
     for (const cover of covers) {
       moved ||= cover.visible !== visible; cover.visible = visible;
-      cover.castShadow = solidCast && shutNow() === 1;
+      cover.castShadow = solidCast && !hideTop && shutNow() === 1;
       const rest = coverPositions.get(cover);
       moved ||= !cover.position.equals(rest);
       cover.position.copy(rest);
@@ -531,7 +537,7 @@ function build(name, nativeBuilder, options) {
     // Fully closed, the housing is plain solid metal that hides what is inside it (the see-through pass then shows the
     // routes dimmed); open or moving, it is the x-ray sheet.
     const solid = shutNow() === 1;
-    for (const face of frontFaces) face.visible = !solid;
+    for (const face of frontFaces) face.visible = !hideTop && !solid;
     for (const material of coverMaterials) {
       if (material.transparent === solid) { material.transparent = !solid; material.needsUpdate = true; moved = true; }
       material.opacity = solid ? 1 : coverOpacity(material);

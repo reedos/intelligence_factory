@@ -66,7 +66,7 @@ def picture_uv(name, group, mat):
     return np.concatenate([(P.reshape(-1, 3)[:, [0, 2]] + d - (-2.2, -3.85)) / (4.4, 7.7) for P, d in zip(S, shift)])
 
 
-SPARE = {'switch-gb200': (.35, 1.30), 'switch-gb300': (-1.6, .6)}
+SPARE = {'switch-gb200': (.35, 1.30), 'switch-gb300': (-1.6, .6), 'switch-rubin': (-.3, .6)}
 
 
 def material(name):

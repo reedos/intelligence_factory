@@ -183,6 +183,17 @@ describe('Vera Rubin and the DGX H100 are seated too', () => {
     lift.pick('clip'); settle(); expect(lift.covers).toBe(1);
     lift.clear(); settle(); expect(lift.covers).toBe(0); expect(cooling.covers.layer.position.y).toBeCloseTo(0, 6);
     lift.set(true); lift.clear(); settle(); expect(lift.lifted).toBe(true); expect(cooling.layer.position.y).toBeCloseTo(.8, 6);
+    // Hiding removes both the cooling layer and the covers completely, drops any lift, stays hidden for parts under them,
+    // and unhides & seats when the cooling's own part is picked or when lifted explicitly.
+    lift.setHidden(true);
+    expect(lift.hidden).toBe(true); expect(lift.lifted).toBe(false); expect(lift.height).toBe(0);
+    expect(cooling.layer.visible).toBe(false); expect(cooling.covers.layer.visible).toBe(false);
+    lift.pick('gpu'); expect(lift.hidden).toBe(true); expect(cooling.layer.visible).toBe(false);
+    lift.pick('clip'); expect(lift.hidden).toBe(true); expect(cooling.covers.layer.visible).toBe(false);
+    lift.pick('qd'); expect(lift.hidden).toBe(false); expect(lift.lifted).toBe(false);
+    expect(cooling.layer.visible).toBe(true); expect(cooling.covers.layer.visible).toBe(true);
+    lift.setHidden(true); lift.set(true, { immediate: true });
+    expect(lift.hidden).toBe(false); expect(lift.lifted).toBe(true); expect(cooling.layer.visible).toBe(true);
   });
   it('Vera Rubin: the closed tray draws its power plainly, and its coolant ends at a coupler', () => {
     const b = tray.build(opts('rubin')), ends = (f: any) => [f.path.getPoint(0), f.path.getPoint(1)];

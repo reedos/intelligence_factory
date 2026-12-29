@@ -26,7 +26,7 @@ const physical = o => o.isMesh && !o.isReflector && !o.userData.computeDynamic &
 const variant = (_kind, model) => model.accel.id;
 const assetKey = (kind, model) => `compute-${kind}-${variant(kind, model)}`;
 
-const VERSION = { 'compute-chip-gb200': 'd3', 'compute-chip-gb300': 'd3', 'compute-chip-rubin': 'd3', 'compute-chip-h100': 'd3', 'compute-tray-rubin': 'd2', 'compute-tray-gb200': 'e1', 'compute-tray-gb300': 'e1', 'compute-tray-h100': 'd5', 'compute-rack-h100': 'd5', 'compute-rack-rubin': 'e1', 'compute-rack-gb200': 'e1', 'compute-rack-gb300': 'e1' };   // a file that changed since the rest
+const VERSION = { 'compute-chip-gb200': 'd3', 'compute-chip-gb300': 'd3', 'compute-chip-rubin': 'd3', 'compute-chip-h100': 'd3', 'compute-tray-rubin': 'd2', 'compute-tray-gb200': 'e1', 'compute-tray-gb300': 'e1', 'compute-tray-h100': 'd5', 'compute-rack-h100': 'd5', 'compute-rack-rubin': 'e2', 'compute-rack-gb200': 'e1', 'compute-rack-gb300': 'e1' };   // a file that changed since the rest
 async function load(key) {
   if (cache.has(key)) return;
   if (!pending.has(key)) pending.set(key, gltfLoader().loadAsync(`${import.meta.env?.BASE_URL || '/'}models/${key}.glb?v=${VERSION[key] || 'cu1225'}`)
@@ -291,8 +291,8 @@ function build(kind, native, options) {
     seated.scale.setScalar(10); seated.position.set(0, 0, 0); seated.updateMatrixWorld(true);
     applyPcb(seated, accel, { lod: 'rack', named: PCB_MATERIAL });
     seated.scale.setScalar(1); seated.position.set(frame.x, frame.floor, frame.z);
-    // the opened switch tray's boards (GB200, GB300), painted round their own parts (tools/switch-board-art.py); Vera Rubin's has only two small cards
-    if (/^gb/.test(accel)) paintBoards(hardware, `switch-${accel}`, n => n === 'Tray board green', { ownUv: true, bump: .6, tone: .3 });
+    // the opened switch tray's boards (GB200, GB300, Vera Rubin), painted round their own parts (tools/switch-board-art.py)
+    if (/^(gb|rubin)/.test(accel)) paintBoards(hardware, `switch-${accel}`, n => n === 'Tray board green', { ownUv: true, bump: .6, tone: .3 });
     hardware.add(seated);   // the rack hardware is at scale 1 (metres), the file's own unit
     built.dressReflections = envFor => beforeView(built.scene, polishPackages(seated, envFor('mirror'), { radius: .26 }));
     const tones = built.scene.userData.pulledTones, toned = new Set();   // Vera Rubin's white parts and side walls under the rack's lamps (rack.js)
@@ -322,7 +322,7 @@ function build(kind, native, options) {
     }).filter(Boolean));
   }
   built.scene.traverse(o => { if (o.userData.computeCoverOutline === 'ihs') covers.push(o); });
-  const showCovers = () => { for (const o of covers) o.visible = options.state.mode === 'heat'; };
+  const showCovers = () => { const on = options.state.mode === 'heat' && !built.presentation?.topHidden; for (const o of covers) o.visible = on; };
   showCovers();
   // In the data layer the dies are the dark ground the traffic is drawn on: seen from the opening angle their polished
   // backs mirrored a studio panel and went pale grey under it (close-up review 12/25/2026, L5.8).
@@ -363,7 +363,7 @@ function underCovers(built, options) {
       const alone = cooling.covers > .02 && options.state.mode === 'power', edge = alone ? TRAY_SIGHT.gap : TRAY_SIGHT.open;
       seeThrough.doors.get('flows')?.value.setX(-edge).setY(edge); seeThrough.floor(alone ? TRAY_SIGHT.busbar : 0);
     }
-    const lifted = Math.min(1, cooling.height / cooling.travel), open = Math.min(1, 5 * Math.max(lifted, cooling.covers));
+    const lifted = cooling.hidden ? 1 : Math.min(1, cooling.height / cooling.travel), open = Math.min(1, 5 * Math.max(lifted, cooling.covers));
     if (open !== shown) { shown = open; for (const f of boards) { f.ribbonAlpha = open; f.mesh.material.visible = open > .5; } }   // no loose ends of them in the slits between the covers
     seeThrough?.(1 - lifted);
     return result;
@@ -479,10 +479,10 @@ function packageStack(built, hardware, covers, options) {
   scene.add(open);
 
   // ---------- the pose: `amount` 1 open, 0 closed; `lift` the closed lid raised for a part under it ----------
-  let amount = 1, target = 1, from = 1, time = 1, lift = 0, liftTo = 0, liftFrom = 0, liftTime = 1;
+  let amount = 1, target = 1, from = 1, time = 1, lift = 0, liftTo = 0, liftFrom = 0, liftTime = 1, hideTop = false;
   const least = C.stack / C.stackOpen, stackAt = q => least + (1 - least) * step(q, .08, .92);   // the stacks' height, as a share of the tall form
   const sunk = q => (1 - stackAt(q)) * C.stackOpen;              // how far their tops have come down
-  const lidShut = q => (1 - q) * (1 - lift);
+  const lidShut = q => hideTop ? 0 : (1 - q) * (1 - lift);
   const dropAt = (layer, q) => stack[layer].drop * (layer === lidLayer ? lidShut(q) : 1 - q);
   const metal = () => (lids.length ? 1 - step(1 - lidShut(amount), .3, .75) : 0);              // the solid lid fades once it is clear of the package
   const lidTop = () => C.lidTop - dropAt(lidLayer, amount), raise = lids.length ? C.lidTop - stack[lidLayer].drop - (C.dieTop - stack[dieLayer].drop) : 0;
@@ -553,15 +553,15 @@ function packageStack(built, hardware, covers, options) {
         object.position.y = foot + (m.y - foot) * up - drop; object.scale.y = m.tall * up; }
       else object.position.y = m.y - drop;
     }
-    for (const o of lids) { o.visible = solid > .004; o.material.opacity = solid; o.material.depthWrite = solid > .5; o.castShadow = !!options.quality.shadows && solid > .5; }
-    for (const [m, opacity, under, off] of veiled) { m.opacity = opacity * (under ? 1 - solid : 1) * (off ? 1 - lift * shut : 1); m.visible = m.opacity > .004; }   // (what is faded out must not leave its depth behind)
+    for (const o of lids) { o.visible = !hideTop && solid > .004; o.material.opacity = solid; o.material.depthWrite = solid > .5; o.castShadow = !!options.quality.shadows && !hideTop && solid > .5; }
+    for (const [m, opacity, under, off] of veiled) { m.opacity = hideTop ? 0 : opacity * (under ? 1 - solid : 1) * (off ? 1 - lift * shut : 1); m.visible = m.opacity > .004; }   // (what is faded out must not leave its depth behind)
     rides.forEach((g, k) => { g.position.y = -dropAt(k, amount); });
-    for (const [q, y] of glows) q.position.y = y + (surface() + .035 - (y - dropAt(lidLayer, amount))) * lift * shut;
+    for (const [q, y] of glows) q.position.y = y + (surface() + .035 - (y - dropAt(lidLayer, amount))) * (hideTop ? shut : lift * shut);
     tokens.position.y = raise * lidShut(amount);
     for (const { object, base, least: low_, y = 0 } of standing) { const h = low_ + (1 - low_) * (tall - least) / (1 - least); object.scale.y = h; object.position.y = base + (y - base) * h; }
     mirror.shut.value = 1 - step(amount, .04, .6);
     stack.forEach((s, i) => { knotD[i * 2] = i ? dropAt(i - 1, amount) + (i === lidLayer ? low : 0) : 0; knotD[i * 2 + 1] = dropAt(i, amount); });
-    const at = `${amount}|${lift}`;
+    const at = `${amount}|${lift}|${hideTop}`;
     if (at !== posed) { posed = at; for (const f of flowsOf) { f.warp = shut > 0 ? (columns.has(f) ? warpColumn : underPlate.has(f) ? warpData : warp) : null; f.rewarp(); } }
     spots.position.y = surface() + .006; spots.userData.shut = shut;
     layHalos();
@@ -619,6 +619,10 @@ function packageStack(built, hardware, covers, options) {
   built.presentation = {
     startClosed: true, toggle: true, label: 'package', hidePins: false, openOnPick: false, ridePins: true,
     get explode() { return target; }, get amount() { return amount; }, get lidLift() { return lift; },
+    get canHideTop() { return lids.length > 0 || options.state.mode === 'heat'; },
+    get topLabel() { return lids.length ? 'lid' : 'spreader'; },
+    get topHidden() { return hideTop; },
+    setHideTop(on) { hideTop = !!on; apply(); },
     setExplode(value, { immediate = false } = {}) {
       if (!Number.isFinite(value)) return;
       target = Math.max(0, Math.min(1, value)); from = amount; time = 0;

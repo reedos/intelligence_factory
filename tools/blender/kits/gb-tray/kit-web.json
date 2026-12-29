@@ -5071,37 +5071,39 @@
     {
      "file": "gb-tray-switch-rubin-web.glb",
      "group": "all",
-     "bytes": 1556036,
-     "triangles": 63358
+     "bytes": 1623340,
+     "triangles": 65770
     }
    ],
-   "triangles": 63358,
+   "triangles": 65770,
    "groups": {
     "base": {
-     "triangles": 56502,
+     "triangles": 58914,
      "meshes": {
-      "Tray board green": 232,
-      "Tray board mask black": 344,
+      "Tray board green": 476,
+      "Tray board mask black": 12,
       "Tray cable black": 1854,
-      "Tray chip black": 172,
-      "Tray connector polymer": 3800,
-      "Tray connector white": 108,
+      "Tray chip black": 416,
+      "Tray connector polymer": 3912,
+      "Tray connector white": 96,
       "Tray contact gold": 28,
       "Tray contact silver": 96,
       "Tray copper pipe": 8120,
-      "Tray coupler silver": 2296,
+      "Tray coupler silver": 2380,
       "Tray coupling blue": 200,
       "Tray coupling red": 200,
       "Tray cover black deep": 44,
       "Tray fitting black": 1528,
-      "Tray frame white": 3196,
+      "Tray frame white": 1680,
       "Tray gasket black": 1324,
       "Tray hose black": 1032,
-      "Tray pan gray": 528,
-      "Tray passive tan": 48,
-      "Tray screw steel": 11724,
-      "Tray sheet steel": 17668,
-      "Tray wall steel": 1960
+      "Tray inductor": 336,
+      "Tray passive tan": 132,
+      "Tray screw steel": 12684,
+      "Tray sheet steel": 13836,
+      "Tray switch pan": 1168,
+      "Tray switch spreader": 5488,
+      "Tray wall steel": 1872
      }
     },
     "front": {
@@ -5126,7 +5128,7 @@
      "group": "base",
      "triangles": 44,
      "materials": [
-      "Tray pan gray"
+      "Tray switch pan"
      ],
      "bounds_m": {
       "lo": [
@@ -5146,7 +5148,7 @@
      "group": "base",
      "triangles": 1156,
      "materials": [
-      "Tray pan gray",
+      "Tray switch pan",
       "Tray wall steel"
      ],
      "bounds_m": {
@@ -5167,7 +5169,7 @@
      "group": "base",
      "triangles": 1156,
      "materials": [
-      "Tray pan gray",
+      "Tray switch pan",
       "Tray wall steel"
      ],
      "bounds_m": {
@@ -5190,7 +5192,7 @@
      "materials": [
       "Tray frame white",
       "Tray screw steel",
-      "Tray sheet steel"
+      "Tray switch spreader"
      ],
      "bounds_m": {
       "lo": [
@@ -5235,7 +5237,7 @@
       "Tray coupler silver",
       "Tray frame white",
       "Tray screw steel",
-      "Tray sheet steel"
+      "Tray switch spreader"
      ],
      "bounds_m": {
       "lo": [
@@ -5279,7 +5281,7 @@
      "materials": [
       "Tray coupler silver",
       "Tray screw steel",
-      "Tray sheet steel"
+      "Tray switch spreader"
      ],
      "bounds_m": {
       "lo": [
@@ -5302,7 +5304,7 @@
       "Tray connector polymer",
       "Tray contact silver",
       "Tray screw steel",
-      "Tray sheet steel"
+      "Tray switch spreader"
      ],
      "bounds_m": {
       "lo": [
@@ -5322,7 +5324,7 @@
      "group": "base",
      "triangles": 188,
      "materials": [
-      "Tray board mask black"
+      "Tray board green"
      ],
      "bounds_m": {
       "lo": [
@@ -5338,14 +5340,35 @@
      }
     },
     {
+     "name": "switch board components",
+     "group": "base",
+     "triangles": 664,
+     "materials": [
+      "Tray chip black",
+      "Tray inductor",
+      "Tray passive tan"
+     ],
+     "bounds_m": {
+      "lo": [
+       -0.19175,
+       0.0075,
+       -0.3321
+      ],
+      "hi": [
+       0.18775,
+       0.0109,
+       -0.117
+      ]
+     }
+    },
+    {
      "name": "switch heat spreader",
      "group": "base",
-     "triangles": 2408,
+     "triangles": 2456,
      "materials": [
-      "Tray board mask black",
       "Tray gasket black",
       "Tray screw steel",
-      "Tray sheet steel"
+      "Tray switch spreader"
      ],
      "bounds_m": {
       "lo": [
@@ -5551,7 +5574,7 @@
      "triangles": 740,
      "materials": [
       "Tray screw steel",
-      "Tray sheet steel"
+      "Tray switch spreader"
      ],
      "bounds_m": {
       "lo": [
@@ -5594,18 +5617,16 @@
     {
      "name": "pan pressings",
      "group": "base",
-     "triangles": 1920,
+     "triangles": 3424,
      "materials": [
-      "Tray connector white",
-      "Tray frame white",
-      "Tray pan gray",
       "Tray screw steel",
-      "Tray sheet steel"
+      "Tray switch pan",
+      "Tray switch spreader"
      ],
      "bounds_m": {
       "lo": [
        -0.12212,
-       0.00285,
+       0.0028,
        -0.039
       ],
       "hi": [
@@ -5620,7 +5641,7 @@
      "group": "base",
      "triangles": 88,
      "materials": [
-      "Tray wall steel"
+      "Tray switch pan"
      ],
      "bounds_m": {
       "lo": [
@@ -5640,10 +5661,10 @@
      "group": "base",
      "triangles": 528,
      "materials": [
+      "Tray board green",
       "Tray board mask black",
       "Tray cover black deep",
-      "Tray frame white",
-      "Tray sheet steel"
+      "Tray switch spreader"
      ],
      "bounds_m": {
       "lo": [
@@ -5682,13 +5703,14 @@
     {
      "name": "management module drive",
      "group": "base",
-     "triangles": 1480,
+     "triangles": 1676,
      "materials": [
       "Tray board green",
       "Tray chip black",
       "Tray connector polymer",
       "Tray connector white",
       "Tray contact gold",
+      "Tray coupler silver",
       "Tray passive tan",
       "Tray screw steel",
       "Tray sheet steel"
@@ -5782,7 +5804,7 @@
      "triangles": 516,
      "materials": [
       "Tray screw steel",
-      "Tray sheet steel"
+      "Tray switch pan"
      ],
      "bounds_m": {
       "lo": [
@@ -5804,7 +5826,9 @@
      "materials": [
       "Tray gasket black",
       "Tray screw steel",
-      "Tray sheet steel"
+      "Tray sheet steel",
+      "Tray switch pan",
+      "Tray switch spreader"
      ],
      "bounds_m": {
       "lo": [
@@ -7439,6 +7463,28 @@
    "roughness": 0.46,
    "finish": "Blast",
    "what": "the switch trays' large gray pans and manifold beds"
+  },
+  "Tray switch pan": {
+   "base_color_linear": [
+    0.17,
+    0.175,
+    0.185
+   ],
+   "metallic": 0.78,
+   "roughness": 0.5,
+   "finish": "Blast",
+   "what": "Vera Rubin switch tray satin gunmetal chassis pan and front cover"
+  },
+  "Tray switch spreader": {
+   "base_color_linear": [
+    0.28,
+    0.285,
+    0.295
+   ],
+   "metallic": 0.85,
+   "roughness": 0.45,
+   "finish": "Brushed",
+   "what": "Vera Rubin switch tray satin brushed heat spreader and manifold"
   },
   "Tray hose gray": {
    "base_color_linear": [

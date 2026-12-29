@@ -18,6 +18,8 @@ LOOKS.update({
     'Tray bronze shade': ((.180, .146, .100), .92, .42, 'Brushed', 'the turned-under lower lips of the carriers'),
     'Tray sheet steel': ((.50, .505, .515), 1.0, .42, 'Brushed', 'covers, brackets and folded sheet, zinc-plated'),
     'Tray pan gray': ((.40, .405, .415), .85, .46, 'Blast', 'the switch trays\' large gray pans and manifold beds'),
+    'Tray switch pan': ((.17, .175, .185), .78, .50, 'Blast', 'Vera Rubin switch tray satin gunmetal chassis pan and front cover'),
+    'Tray switch spreader': ((.28, .285, .295), .85, .45, 'Brushed', 'Vera Rubin switch tray satin brushed heat spreader and manifold'),
     'Tray hose gray': ((.60, .605, .60), .0, .46, 'Grain', 'light gray coolant hoses'),
     'Tray flat cable gray': ((.33, .345, .37), .0, .52, 'none', 'the flat cables of the switch trays: a shade under the hoses'),
     'Tray power orange': ((.86, .155, .060), .0, .44, 'Grain', 'the orange-red power cables'),
@@ -37,8 +39,8 @@ LOOKS.update({
     'Tray side steel': ((.235, .240, .250), .55, .52, 'Brushed', 'the folded side of a closed tray, a shade under the walls of the pulled trays'),
     'Tray gasket cream': ((.62, .50, .36), .0, .62, 'none', 'the foam strips along the GB200 switch tray\'s front board'),
 })
-BR, BRC, BRS, STEEL, PAN, HOSE, ORANGE, CABLE, YEL, GREEN, PCBK, CUP, CUD, RED, BLUE, FIN, CREAM, RAILS, SIDE = (
-    'Tray bronze', 'Tray bronze carrier', 'Tray bronze shade', 'Tray sheet steel', 'Tray pan gray', 'Tray hose gray', 'Tray power orange', 'Tray cable black', 'Tray collar yellow',
+BR, BRC, BRS, STEEL, PAN, SWPAN, SWSP, HOSE, ORANGE, CABLE, YEL, GREEN, PCBK, CUP, CUD, RED, BLUE, FIN, CREAM, RAILS, SIDE = (
+    'Tray bronze', 'Tray bronze carrier', 'Tray bronze shade', 'Tray sheet steel', 'Tray pan gray', 'Tray switch pan', 'Tray switch spreader', 'Tray hose gray', 'Tray power orange', 'Tray cable black', 'Tray collar yellow',
     'Tray board green', 'Tray board mask black', 'Tray copper pipe', 'Tray copper dark', 'Tray coupling red', 'Tray coupling blue', 'Tray heat sink aluminum', 'Tray gasket cream', 'Tray rail steel', 'Tray side steel')
 CHAMP, BLK, DEEP, PLATE, BHOSE, WALL, WHITE, SILV, CAGES = ('Tray champagne', 'Tray cover black', 'Tray cover black deep', 'Tray plate black', 'Tray hose black', 'Tray wall steel', 'Tray frame white',
                                                             'Tray coupler silver', 'Tray cage steel')

@@ -128,5 +128,5 @@ def paint(chip, seed):
         print(path.name, image.size, path.stat().st_size)
 
 
-for chip, seed in (('gb200', 11), ('gb300', 12)):
+for chip, seed in (('gb200', 11), ('gb300', 12), ('rubin', 13)):
     paint(chip, seed)

@@ -109,32 +109,75 @@ function applyCpoVariant() {
   }
 }
 export function setCpoVariant(kind) { cpoVariant = kind; applyCpoVariant(); }
-// The compute tray's cooling layer (scenes/cooling-lift.js): seated on the chips to start; the Lift cooling button and the
-// L key lift it off them and seat it again, and picking a part that lies under a plate lifts it (select, below).
+// The compute tray's cooling layer (scenes/cooling-lift.js): seated on the chips to start; the Lift cooling button (L)
+// lifts it off them and seats it again, the Hide cooling button (K) hides the cooling and covers completely, and picking
+// a part that lies under a plate lifts it (select, below) unless the cooling is already hidden.
 function syncCoolingLift(i = ui.scene) {
   const c = built[i]?.cooling, box = $('cooling-lift');
   if (box) box.hidden = !c;
-  document.querySelectorAll('[data-cooling-lift]').forEach(b => { b.setAttribute('aria-pressed', String(!!c?.lifted)); const l = c?.lifted ? 'Seat cooling' : 'Lift cooling'; b.querySelectorAll('span').forEach(s => { s.textContent = l; }); });
+  const lifted = !!c?.lifted, hidden = !!c?.hidden;
+  document.querySelectorAll('[data-cooling-lift]').forEach(b => {
+    b.setAttribute('aria-pressed', String(lifted));
+    const long = b.querySelector('.vlong'), short = b.querySelector('.vshort');
+    if (long) long.textContent = lifted ? 'Seat cooling' : 'Lift cooling';
+    if (short) short.textContent = lifted ? 'Seat' : 'Lift';
+  });
+  document.querySelectorAll('[data-cooling-hide]').forEach(b => {
+    b.hidden = !c?.setHidden;
+    b.setAttribute('aria-pressed', String(hidden));
+    const long = b.querySelector('.vlong'), short = b.querySelector('.vshort');
+    if (long) long.textContent = hidden ? 'Show cooling' : 'Hide cooling';
+    if (short) short.textContent = hidden ? 'Show' : 'Hide';
+  });
 }
 export function setCoolingLift(on, opts) {
   const b = built[ui.scene], c = b?.cooling; if (!c) return;
-  const was = c.lifted; c.set(on, opts); syncCoolingLift(); emit('cooling-lift', { scene: ui.scene, lifted: c.lifted });
+  const was = c.lifted, wasHidden = c.hidden; c.set(on, opts);
+  if (wasHidden) renderer.shadowMap.needsUpdate = true;
+  syncCoolingLift(); emit('cooling-lift', { scene: ui.scene, lifted: c.lifted, hidden: !!c.hidden });
   // a tray whose covers would still hide it from the opening camera has an overview of its own while they are up (camera.lifted)
   if (b.camera.lifted && c.lifted !== was && !ui.selected) { const v = cameraPreset(openingCamera(b)); flyTo(v.pos, v.target, reduced ? 0.01 : 1.2); }
 }
+export function setCoolingHidden(on) {
+  const b = built[ui.scene], c = b?.cooling; if (!c?.setHidden) return;
+  const wasLifted = c.lifted;
+  c.setHidden(on);
+  renderer.shadowMap.needsUpdate = true;
+  syncCoolingLift(); emit('cooling-lift', { scene: ui.scene, lifted: c.lifted, hidden: c.hidden });
+  if (b.camera.lifted && wasLifted && !c.lifted && !ui.selected) { const v = cameraPreset(openingCamera(b)); flyTo(v.pos, v.target, reduced ? 0.01 : 1.2); }
+}
 export const coolingLifted = () => !!built[ui.scene]?.cooling?.lifted;
+export const coolingHidden = () => !!built[ui.scene]?.cooling?.hidden;
 document.querySelectorAll('[data-cooling-lift]').forEach(b => b.addEventListener('click', () => setCoolingLift(!coolingLifted())));
-// A level whose module opens and closes without a card of its own (the coherent pluggable: presentation.toggle): one
-// button, and the V key. The level opens closed (closeForOpening); picking a part opens it (select).
+document.querySelectorAll('[data-cooling-hide]').forEach(b => b.addEventListener('click', () => setCoolingHidden(!coolingHidden())));
+// A level whose module or package opens and closes (presentation.toggle): Open/Close (V), and Hide cover/lid (K) where
+// the level exposes a removable top cover. The level opens closed (closeForOpening); picking a part opens it unless openOnPick is false.
 function syncAssembly(i = ui.scene) {
   const p = built[i]?.presentation, box = $('assembly-toggle');
   if (box) box.hidden = !p?.toggle;
   const open = !!p && p.explode === 1;
+  const canHide = !!p?.setHideTop && p.canHideTop !== false;
+  const topOff = !!p?.topHidden, topWord = p?.topLabel || 'cover';
   // the level's own keys, after the standing ones in the hint line
-  const keys = $('hint-keys'); if (keys) keys.textContent = (built[i]?.cooling ? ' · L lift cooling' : '') + (p?.setExplode ? ' · V open or close' : '');
+  const keys = $('hint-keys');
+  if (keys) keys.textContent = (built[i]?.cooling ? ' · L lift · K hide cooling' : '') + (p?.setExplode ? (canHide ? ` · V open or close · K hide ${topWord}` : ' · V open or close') : '');
   document.querySelectorAll('[data-assembly]').forEach(b => { b.setAttribute('aria-pressed', String(open)); b.querySelector('.vlong').textContent = `${open ? 'Close' : 'Open'} ${p?.label || 'module'}`; b.querySelector('.vshort').textContent = open ? 'Close' : 'Open'; });
+  document.querySelectorAll('[data-hide-top]').forEach(b => {
+    b.hidden = !canHide;
+    b.setAttribute('aria-pressed', String(topOff));
+    b.querySelector('.vlong').textContent = `${topOff ? 'Show' : 'Hide'} ${topWord}`;
+    b.querySelector('.vshort').textContent = topOff ? 'Show' : 'Hide';
+  });
 }
+export function setTopHidden(on) {
+  const b = built[ui.scene], p = b?.presentation; if (!p?.setHideTop) return;
+  p.setHideTop(on);
+  renderer.shadowMap.needsUpdate = true;
+  syncAssembly(); emit('module-presentation');
+}
+export const topHidden = () => !!built[ui.scene]?.presentation?.topHidden;
 document.querySelectorAll('[data-assembly]').forEach(b => b.addEventListener('click', () => { const p = built[ui.scene]?.presentation; if (p?.toggle) setModuleExplode(p.explode === 1 ? 0 : 1); }));
+document.querySelectorAll('[data-hide-top]').forEach(b => b.addEventListener('click', () => setTopHidden(!topHidden())));
 on('module-presentation', () => syncAssembly());
 export const cpoVariantNow = () => cpoVariant;
 document.querySelectorAll('[data-cpo-variant]').forEach(b => b.addEventListener('click', () => setCpoVariant(b.dataset.cpoVariant)));
@@ -1510,8 +1553,13 @@ export function select(id, fly) {
     renderer.shadowMap.needsUpdate = true;
     emit('module-presentation');
   }
+  if (presentation && id === 'shell' && presentation.topHidden && presentation.setHideTop) {
+    presentation.setHideTop(false);
+    renderer.shadowMap.needsUpdate = true;
+    emit('module-presentation');
+  }
   ui.selected = id;
-  if (built[ui.scene]?.cooling) { built[ui.scene].cooling.pick(id); syncCoolingLift(); }   // a part under a cold plate lifts the cooling layer
+  if (built[ui.scene]?.cooling) { const wasHidden = built[ui.scene].cooling.hidden; built[ui.scene].cooling.pick(id); if (wasHidden !== built[ui.scene].cooling.hidden) renderer.shadowMap.needsUpdate = true; syncCoolingLift(); }   // a part under a cold plate lifts the cooling layer (unless already hidden)
   document.querySelectorAll('#parts button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
   pins.forEach(pn => pn.el.classList.toggle('on', pn.id === id));
   $('card').hidden = false;
@@ -2111,6 +2159,8 @@ addEventListener('keydown', e => {
   if (e.key >= '1' && e.key <= '6') go(+e.key - 1);
   else if ('pdhPDH'.includes(e.key) && e.key.length === 1) setMode({ p: 'power', d: 'data', h: 'heat' }[e.key.toLowerCase()]);
   else if ((e.key === 'l' || e.key === 'L') && built[ui.scene]?.cooling) setCoolingLift(!coolingLifted());
+  else if ((e.key === 'k' || e.key === 'K') && built[ui.scene]?.cooling?.setHidden) setCoolingHidden(!coolingHidden());
+  else if ((e.key === 'k' || e.key === 'K') && built[ui.scene]?.presentation?.setHideTop && built[ui.scene].presentation.canHideTop !== false) setTopHidden(!topHidden());
   else if ((e.key === 'v' || e.key === 'V') && built[ui.scene]?.presentation?.setExplode) setModuleExplode(built[ui.scene].presentation.explode === 1 ? 0 : 1);
   else if (e.key === 'ArrowRight') { cycle(1); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { cycle(-1); e.preventDefault(); }

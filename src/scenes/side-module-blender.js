@@ -484,11 +484,13 @@ float ifxGrain(vec3 w, vec3 n) {
   // Closed, every layer sits at its authored height: the board 1.5 cm down, the gap pad 2.8, the cover 4. The heat
   // streams cross those gaps in the level's own frame, so each point drops with the layer at its height.
   const rideHeat = rideFlows(heatFlows, dropCurve([[dspAnchor[1], EXPLODED['02_BOARD'][1]], [padY, EXPLODED['03_THERMAL'][1]], [coverY, EXPLODED['04_COVER'][1]]]));
-  let seeThrough = null;
+  let seeThrough = null, hideTop = false;
+  const syncTop = () => { cover.visible = !hideTop; thermal.visible = !lpo && !hideTop; };
 
   function setVariant(next) {
     kind = MODULE_VARIANTS.includes(next) ? next : 'dsp'; lpo = kind === 'lpo';
-    dspGroup.visible = thermal.visible = dspTraces.visible = !lpo;
+    dspGroup.visible = dspTraces.visible = !lpo;
+    syncTop();
     bypassMesh.visible = kind !== 'dsp'; ghost.visible = lpoTag.visible = lpo;
     dspCopper.source.visible = bypassCopper.source.visible = kind !== 'lro';
     dspCopper.tx.visible = bypassCopper.rx.visible = kind === 'lro';
@@ -524,7 +526,7 @@ float ifxGrain(vec3 w, vec3 n) {
     for (const [o, offset] of assemblyObjects) o.position.set(...offset.map(v => v / CM * amount));
     boardOverlay.position.set(...EXPLODED['02_BOARD'].map(v => v * amount));
     model.updateMatrixWorld(true);
-    rideHeat(1 - amount); seeThrough?.(1 - amount);
+    rideHeat(1 - amount); seeThrough?.(hideTop ? 0 : 1 - amount);
     syncFlows();
   }
   function setExplode(value, { immediate = false } = {}) {
@@ -592,7 +594,7 @@ float ifxGrain(vec3 w, vec3 n) {
   const built = {
     scene, flows, dataFlows, heatFlows, look,
     powerDraw, powerDrawRef: P.dsp, powerDrawParent: boardOverlay, powerDrawActive: glowActive, powerDrawClip: boardEdge,
-    powerDrawWhen: () => amount === 1 && targetAmount === 1,
+    powerDrawWhen: () => (amount === 1 && targetAmount === 1) || hideTop,
     housingBounds: hardwareBounds(model).union(captionBounds), captionHardware: model,
     camera: { pos: quality.mobile ? [1.6, 13.5, 20.5] : [1.6, 12, 17.5], target: [0.5, 2.1, 0], near: 0.05, far: 300, min: 1.2, max: 40,
       portrait: { pos: [4.2, 9.5, 12], target: [0.9, 2.1, 0.2] } },
@@ -627,6 +629,9 @@ float ifxGrain(vec3 w, vec3 n) {
       // "Yes, both"; carried here 12/03/2026). The stage closes it as the level opens (stage.js openingCamera); a build
       // on its own is still the exploded teaching view.
       startClosed: true, toggle: true,   // toggle: the Open module button (the Assembly card exists only under ?module=blender)
+      canHideTop: true, topLabel: 'cover',
+      get topHidden() { return hideTop; },
+      setHideTop(on) { hideTop = !!on; syncTop(); seeThrough?.(hideTop ? 0 : 1 - amount); },
       get explode() { return targetAmount; }, get amount() { return amount; },
       get hidePins() { return amount !== 1 || targetAmount !== 1; }, setExplode,
       assembledCamera: { pos: quality.mobile ? [3.5, 10, 18] : [7.5, 8, 13], target: [0.6, 0.5, 0] },

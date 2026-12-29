@@ -131,6 +131,8 @@ img { max-width: 100%; }
   .mode button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; font: 600 12px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .mode button i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
   .mode button[aria-pressed="true"] { background: var(--ink); color: #000; }
+  .mode button:not([hidden]) + button:not([hidden]) { border-left: 1px solid var(--line-2); }
+  .mode button[aria-pressed="true"] + button[aria-pressed="true"] { border-left-color: rgba(0,0,0,.22); }
   .mode button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .fig { margin: 0; display: grid; gap: 10px; }
   .fig .chart-box { color: var(--ink); }
