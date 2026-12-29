@@ -18,6 +18,106 @@
   1554.3082439121463
  ],
  "lift": 4.0,
- "sources": "NASA Blue Marble Next Generation and VIIRS night lights 2016 (GIBS); elevation from AWS Terrain Tiles (USGS 3DEP, SRTM, GMTED2010, ETOPO1); Natural Earth 1:10m; HIFLD Electric Power Transmission Lines",
- "built": "12/25/2026"
+ "sources": "NASA Blue Marble Next Generation and VIIRS night lights 2016 (GIBS); elevation from AWS Terrain Tiles (USGS 3DEP, SRTM, GMTED2010, ETOPO1); Natural Earth 1:10m; HIFLD Electric Power Transmission Lines; OpenStreetMap contributors (ODbL)",
+ "built": "12/28/2026",
+ "roads": {
+  "cols": 3,
+  "rows": 2,
+  "tiles": [
+   {
+    "id": "ohio",
+    "col": 0,
+    "row": 0,
+    "rect": [
+     420.0,
+     860.0,
+     -570.0,
+     -130.0
+    ],
+    "states": [
+     "ohio",
+     "indiana",
+     "kentucky",
+     "west-virginia"
+    ]
+   },
+   {
+    "id": "midwest",
+    "col": 1,
+    "row": 0,
+    "rect": [
+     160.0,
+     520.0,
+     -790.0,
+     -430.0
+    ],
+    "states": [
+     "wisconsin",
+     "illinois",
+     "indiana"
+    ]
+   },
+   {
+    "id": "atlanta",
+    "col": 2,
+    "row": 0,
+    "rect": [
+     539.0,
+     879.0,
+     171.0,
+     511.0
+    ],
+    "states": [
+     "georgia"
+    ]
+   },
+   {
+    "id": "memphis",
+    "col": 0,
+    "row": 1,
+    "rect": [
+     15.0,
+     355.0,
+     43.0,
+     383.0
+    ],
+    "states": [
+     "tennessee",
+     "mississippi",
+     "arkansas"
+    ]
+   },
+   {
+    "id": "louisiana",
+    "col": 1,
+    "row": 1,
+    "rect": [
+     -125.0,
+     215.0,
+     336.0,
+     676.0
+    ],
+    "states": [
+     "louisiana",
+     "mississippi",
+     "arkansas"
+    ]
+   },
+   {
+    "id": "texas",
+    "col": 2,
+    "row": 1,
+    "rect": [
+     -840.0,
+     -400.0,
+     260.0,
+     700.0
+    ],
+    "states": [
+     "texas"
+    ]
+   }
+  ],
+  "source": "OpenStreetMap contributors via Geofabrik (ODbL)"
+ }
 }

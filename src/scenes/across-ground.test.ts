@@ -30,10 +30,10 @@ describe('the Scale across ground', () => {
     expect([far[1] - far[0], far[3] - far[2]]).toEqual([18432, 14336]);
   });
   it('ships its pictures at a desktop and a phone size', () => {
-    for (const [name, min] of [['ground-col', 500e3], ['ground-col-s', 100e3], ['ground-emit', 300e3], ['ground-emit-s', 100e3], ['far-col', 50e3], ['far-col-s', 15e3]] as const) {
+    for (const [name, min] of [['ground-col', 500e3], ['ground-col-s', 100e3], ['ground-emit', 300e3], ['ground-emit-s', 100e3], ['far-col', 50e3], ['far-col-s', 15e3], ['roads', 150e3], ['roads-s', 40e3]] as const) {
       const size = statSync(new URL(`../../public/textures/across/${name}.webp`, import.meta.url)).size;
       expect(size, name).toBeGreaterThan(min);
-      expect(size, name).toBeLessThan(1.6e6);                        // the whole desktop set stays near 2 MB
+      expect(size, name).toBeLessThan(1.6e6);                        // the whole desktop set stays near 2.5 MB
     }
   });
   it('is three sheets, the nearer in front: the real ground, the far ground to the horizon, the sea past it', () => {
@@ -57,9 +57,10 @@ describe('the Scale across ground', () => {
     const shader: any = { uniforms: {}, vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader };
     inner.material.onBeforeCompile(shader);
     expect(shader.vertexShader).toContain('vGroundPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    for (const word of ['uEmit', 'uCarbon', 'uLights', 'uField', 'uStreet', 'uLand', 'uQuiet']) expect(shader.fragmentShader, word).toContain(word);
+    for (const word of ['uEmit', 'uCarbon', 'uRoads', 'uRoadRect', 'uLights', 'uField', 'uStreet', 'uLand', 'uQuiet']) expect(shader.fragmentShader, word).toContain(word);
     expect(shader.fragmentShader.indexOf('uniform sampler2D uEmit')).toBeLessThan(shader.fragmentShader.indexOf('texture2D(uEmit, vMapUv)'));
     expect(shader.uniforms.uEmit.value.colorSpace).toBe(THREE.NoColorSpace);       // data, not colour
+    expect(shader.uniforms.uRoads.value.colorSpace).toBe(THREE.NoColorSpace);
     expect(shader.uniforms.uCarbon.value.name).toBe('State grid carbon');
     // every shaded state is filled with its own carbon colour, drawn from the model's figures
     const shaded = Object.values(STATE_CARBON).map((c: any) => across.carbonColor(c.g));

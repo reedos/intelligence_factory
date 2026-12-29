@@ -1482,7 +1482,8 @@ function buildPanel(i) {
   // the map's state fills are keyed too, since unexplained color reads as data
   $('legend').innerHTML = legends(store.M)[ui.mode][i].map(([k, l, as]) => `<span class="legend-item" data-k="${k}"${as ? ` data-as="${as}"` : ''} style="--c:${VOLT[k].css}"><span class="sw"></span>${l}</span>`).join('')
     + (i === 0 && ui.mode === 'power' ? '<span class="legend-item" data-k="lines"><span class="sw"></span>thin lines = real lines, 220 kV+</span><span class="legend-item" data-k="fill"><span class="sw"></span>fill = grid carbon, low to high</span><span class="legend-item" data-k="tags"><span class="sw"></span>tags = campus power, as modeled</span>' : '')
-    + (ui.mode === 'heat' ? '<span class="legend-note">Heat on a log scale: each step ≈ 10× the power</span>' : '');
+    + (ui.mode === 'heat' ? '<span class="legend-note">Heat on a log scale: each step ≈ 10× the power</span>' : '')
+    + (i === 0 ? '<span class="legend-note map-credit">City roads: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></span>' : '');
   markCurrent(i);
   built[i]?.cooling?.clear();
   $('card').hidden = true; ui.selected = null; setExposure();

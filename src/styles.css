@@ -111,6 +111,9 @@ img { max-width: 100%; }
   .legend-item[data-k="tags"] .sw { width: 18px; height: 9px; border-radius: 3px; background: rgba(10,14,20,.82); border: 1px solid rgb(255,210,154); box-shadow: none; }   /* across.js: a campus's power tag */
   /* its own line under the swatches; contain keeps it from widening the legend (it wraps to the swatches' width) */
   .legend-note { flex-basis: 100%; contain: inline-size; text-align: right; font: 400 12px/1.25 var(--mono); color: var(--muted); text-shadow: 0 1px 4px #000; }
+  .map-credit { font-size: 11px; opacity: .82; }
+  .map-credit a { color: inherit; pointer-events: auto; text-decoration: underline; text-underline-offset: 2px; }
+  .map-credit a:hover { color: var(--ink); }
   .hud.br:has(.legend-note) { min-width: min(300px, calc(100% - 150px)); }
   .hud.vl { left: var(--gutter); top: 100px; pointer-events: auto; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; max-width: calc(100% - 2 * var(--gutter) - 176px); }   /* 176px: the Zoom out button stands at the right of this same row (the CPO level's four toggles ran under it at 1440) */   /* the module's side toggle sits beside its DSP / LPO one, and wraps under it when the view is narrow */   /* the module's DSP / LPO toggle, outside the title block phones hide */
   .mode.variant { pointer-events: auto; }

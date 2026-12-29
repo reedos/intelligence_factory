@@ -7,9 +7,10 @@
 // The transmission grid, the borders and the coast are vectors over it (across-lines.js).
 // The material is the Unreal ground's (if_unreal_59 Tools/geo/ue_across_ground.py BASE and EMIT) in three's terms: the
 // states' carbon colours tint the land from far off and fade close in, where farmland and streets appear.
-// Close in (12/27/2026, close-up review L0.5: the fields were square camouflage, the cities gold glitter) both come from
-// one tile (across-tile.js) laid along the meridians and parallels, as the country's mile grid is. A street takes the
-// light the satellite saw at that place, so a city keeps its real shape and brightness and gains its web of streets.
+// Close in (12/27/2026, close-up review L0.5: the fields were square camouflage, the cities gold glitter) farmland and
+// fallback streets come from one tile (across-tile.js) laid along the meridians and parallels, as the country's mile
+// grid is; around all eight campuses on the US map, real OpenStreetMap road networks (tools/across-roads.py, ODbL)
+// carry the satellite's light instead, so each city keeps its real highways, beltways and street grid.
 import * as THREE from 'three';
 import META from './across-ground.json';
 import { acrossLines, preloadAcrossLines } from './across-lines.js';
@@ -32,6 +33,7 @@ export const LOOK = {
   // unlike the city's quarters are, town the lone town's soft glow and the light of the road or two through it
   city: { from: 0.1, full: 0.3, sharp: 1.7, quarter: 6, town: [0.42, 1.5] },
   districts: { cell: 2.7, sharp: 9, gain: 2.6, amt: 0.8 },   // farther off: a city as a web of brighter and darker districts
+  roads: { gain: 1.32, sharp: 0.9 },                        // real OpenStreetMap roads weighted by VIIRS (tools/across-roads.py)
 };
 // the layer sets how far the real grid stands out: it is the Power layer's subject, context in the other two
 export const LINE_BY_MODE = { power: 1, data: 0.35, heat: 0.35 };
@@ -60,13 +62,13 @@ export function picture(file, srgb) {
 }
 function pictures(mobile) {
   const tag = mobile ? '-s' : '';
-  if (!cache.has(tag)) cache.set(tag, { col: picture(`ground-col${tag}`, true), emit: picture(`ground-emit${tag}`, false), far: picture(`far-col${tag}`, true) });
+  if (!cache.has(tag)) cache.set(tag, { col: picture(`ground-col${tag}`, true), emit: picture(`ground-emit${tag}`, false), far: picture(`far-col${tag}`, true), roads: picture(`roads${tag}`, false) });
   return cache.get(tag);
 }
 // before the level is built, so its first frame has the ground; a picture that fails to load leaves that part dark
 export function preloadAcrossGround(mobile = false) {
   const p = pictures(mobile);
-  return Promise.all([preloadAcrossLines(), preloadLandTile(mobile), ...[p.col, p.emit, p.far].map(t => t.userData.ready)]);
+  return Promise.all([preloadAcrossLines(), preloadLandTile(mobile), ...[p.col, p.emit, p.far, p.roads].map(t => t.userData.ready)]);
 }
 
 const VERTEX = /* glsl */`
@@ -93,6 +95,7 @@ const FRAGMENT = /* glsl */`
     float sK = 1.0 - smoothstep(uStreet.w, uStreetB.x, gPix);
     float gQuiet = 1.0 - smoothstep(0.42, 0.53, texture2D(uQuiet, vMapUv).r);           // no town's light under a plant's yard
     vec2 gX = dFdx(gT), gY = dFdy(gT);                                                   // taken here: inside a branch they are undefined
+    vec2 gPosDx = dFdx(vGroundPos.xz), gPosDy = dFdy(vGroundPos.xz);
     vec3 gTile = vec3(0.5, 0.0, 0.0);
     if (gNear > 0.001 || sK > 0.001) gTile = textureGrad(uLand, gT, gX, gY).rgb;
     if (gNear > 0.001) {
@@ -104,46 +107,98 @@ const FRAGMENT = /* glsl */`
     // what glows: towns, the carbon tint
     vec3 gE = texture2D(uEmit, vMapUv).rgb;
     float lit = gE.r * gE.r; lit *= uLights.a / (1.0 + uLightRoll * lit);      // bright centres keep their streets
-    // from the middle distance a city is no even mat: its bright and dark quarters are the satellite's own, brought out against
-    // the light round about; and a lone town is a glow with a road or two through it, too small for a web of streets
-    float cK = smoothstep(uCity.x, uCity.y, gPix) * (1.0 - smoothstep(uArterial.y, uArterial.z, gPix));
-    float gRound = textureLod(uEmit, vMapUv, 3.6).r, gTown = 1.0 - smoothstep(0.14, 0.34, gRound);
-    lit *= mix(1.0, clamp(pow(gE.r / max(gRound, 0.05), uCity.z), 0.2, 1.35), cK * (1.0 - gTown));
-    // from orbit the streets are under a pixel, and a dense city's picture is one flat bright patch: broken into districts
-    // between the two, a city is a web of its great roads: the same tile laid out five times larger
-    float mK = (1.0 - sK) * (1.0 - smoothstep(uArterial.y, uArterial.z, gPix)) * smoothstep(0.12, 0.5, gE.r);
-    vec3 gGreat = vec3(0.0);
-    if (mK + sK > 0.001 && lit > 0.0) {
-      gGreat = textureGrad(uLand, gT * uArterial.x + 0.17, gX * uArterial.x, gY * uArterial.x).rgb;
-      float gRoad = max(0.0, gGreat.g - 0.05);                                          // thinned: only the great roads' own middles
-      float gQuarter = clamp(1.0 + (textureGrad(uLand, gT * 0.29 + 0.53, gX * 0.29, gY * 0.29).r - 0.49) * uCity.w, 0.3, 1.7);
-      lit *= mix(1.0, mix(0.72 * gQuarter, 1.0, gTown), cK);
-      gGreat.g = mix(gGreat.g, gRoad, cK); gGreat.b *= 1.0 - cK;
-      lit *= mix(1.0, mix(mix(0.3, 0.19, cK) + gGreat.g * 5.6 + gGreat.b * 3.6, uCityTown.x + gGreat.g * uCityTown.y, gTown * cK), mK);
-    }
-    vec2 dP = vGroundPos.xz / uDistrict.x;
-    float dK = uDistrict.w * (1.0 - sK) * (1.0 - mK) * (1.0 - smoothstep(0.4, 1.0, max(fwidth(dP.x), fwidth(dP.y)))) * smoothstep(0.12, 0.6, gE.r);
-    if (dK > 0.001) {
-      vec2 ip = floor(dP), fp = dP - ip;
-      float acc = 0.0;
-      for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-        uvec2 q = uvec2(ivec2(ip) + ivec2(i, j) + 1000000);
-        uint h = (q.x * 73856093u) ^ (q.y * 19349663u);
-        h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
-        vec2 o = vec2(float(h & 0xffffu), float(h >> 16)) / 65535.0;
-        vec2 d = vec2(float(i), float(j)) + o - fp;
-        float b = fract(o.x * 7.31 + o.y * 3.17);
-        acc += b * b * exp(-dot(d, d) * uDistrict.y);
+    // real OpenStreetMap road networks around every campus (tools/across-roads.py, ODbL): blends in below 1.5 km/px
+    float farRoad = 1.0 - smoothstep(uArterial.y, uArterial.z, gPix);
+    vec2 rData = vec2(0.0);
+    vec2 rAu = vec2(0.0), rMin = vec2(0.0), rMax = vec2(1.0);
+    if (farRoad > 0.001) {
+      for (int k = 0; k < 6; k++) {
+        vec4 b = uRoadRect[k];
+        if (b.w < 0.5) continue;
+        vec2 ru = (vGroundPos.xz - b.xy) * b.z;
+        if (ru.x > 0.0 && ru.x < 1.0 && ru.y > 0.0 && ru.y < 1.0) {
+          float col = mod(float(k), uRoadGrid.x);
+          float row = floor(float(k) / uRoadGrid.x);
+          vec2 au = vec2((col + clamp(ru.x, 0.001, 0.999)) / uRoadGrid.x, 1.0 - (row + clamp(ru.y, 0.001, 0.999)) / uRoadGrid.y);
+          vec2 rdx = vec2(gPosDx.x * b.z / uRoadGrid.x, -gPosDx.y * b.z / uRoadGrid.y);
+          vec2 rdy = vec2(gPosDy.x * b.z / uRoadGrid.x, -gPosDy.y * b.z / uRoadGrid.y);
+          vec2 s = textureGrad(uRoads, au, rdx, rdy).rg;
+          if (s.g > rData.g) {
+            rData = s; rAu = au;
+            rMin = vec2(col / uRoadGrid.x, 1.0 - (row + 1.0) / uRoadGrid.y);
+            rMax = vec2((col + 1.0) / uRoadGrid.x, 1.0 - row / uRoadGrid.y);
+          }
+        }
       }
-      lit *= mix(1.0, 0.25 + acc * uDistrict.z, dK);
     }
+    float inR = rData.g * farRoad;
     vec3 gLamp = uLights.rgb;
-    if (sK > 0.001 && lit > 0.0) {                 // close range: the glow is its streets. Only main ones where a town is thin
-      float web = uStreet.z + gTile.g * uStreet.x * mix(0.55, 1.0, smoothstep(0.05, 0.3, gE.r)) + gTile.b * uStreet.y * smoothstep(0.16, 0.5, gE.r);
-      web *= mix(1.0, mix(0.42, 0.26, cK) + gGreat.g * mix(3.8, 5.0, cK) + gGreat.b * 1.2, smoothstep(0.2, 0.55, gE.r));      // and the great roads run through the streets of a large one
-      web = mix(web, uCityTown.x + gGreat.g * uCityTown.y + gTile.g * 0.8, gTown * cK);
-      lit *= mix(1.0, web, sK);
-      gLamp = mix(gLamp, vec3(1.0, 0.86, 0.70) * 0.85, sK * uStreetB.y * smoothstep(0.35, 0.75, gTile.b));      // lots and side streets lit white
+    if (inR < 0.999 && lit > 0.0) {
+      // from the middle distance a city is no even mat: its bright and dark quarters are the satellite's own, brought out against
+      // the light round about; and a lone town is a glow with a road or two through it, too small for a web of streets
+      float cK = smoothstep(uCity.x, uCity.y, gPix) * farRoad;
+      float gRound = textureLod(uEmit, vMapUv, 3.6).r, gTown = 1.0 - smoothstep(0.14, 0.34, gRound);
+      lit *= mix(1.0, clamp(pow(gE.r / max(gRound, 0.05), uCity.z), 0.2, 1.35), cK * (1.0 - gTown));
+      // from orbit the streets are under a pixel, and a dense city's picture is one flat bright patch: broken into districts
+      // between the two, a city is a web of its great roads: the same tile laid out five times larger
+      float mK = (1.0 - sK) * farRoad * smoothstep(0.12, 0.5, gE.r);
+      vec3 gGreat = vec3(0.0);
+      if (mK + sK > 0.001) {
+        gGreat = textureGrad(uLand, gT * uArterial.x + 0.17, gX * uArterial.x, gY * uArterial.x).rgb;
+        float gRoad = max(0.0, gGreat.g - 0.05);                                          // thinned: only the great roads' own middles
+        float gQuarter = clamp(1.0 + (textureGrad(uLand, gT * 0.29 + 0.53, gX * 0.29, gY * 0.29).r - 0.49) * uCity.w, 0.3, 1.7);
+        lit *= mix(1.0, mix(0.72 * gQuarter, 1.0, gTown), cK);
+        gGreat.g = mix(gGreat.g, gRoad, cK); gGreat.b *= 1.0 - cK;
+        lit *= mix(1.0, mix(mix(0.3, 0.19, cK) + gGreat.g * 5.6 + gGreat.b * 3.6, uCityTown.x + gGreat.g * uCityTown.y, gTown * cK), mK);
+      }
+      vec2 dP = vGroundPos.xz / uDistrict.x;
+      float dK = uDistrict.w * (1.0 - sK) * (1.0 - mK) * (1.0 - smoothstep(0.4, 1.0, max(fwidth(dP.x), fwidth(dP.y)))) * smoothstep(0.12, 0.6, gE.r);
+      if (dK > 0.001) {
+        vec2 ip = floor(dP), fp = dP - ip;
+        float acc = 0.0;
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+          uvec2 q = uvec2(ivec2(ip) + ivec2(i, j) + 1000000);
+          uint h = (q.x * 73856093u) ^ (q.y * 19349663u);
+          h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
+          vec2 o = vec2(float(h & 0xffffu), float(h >> 16)) / 65535.0;
+          vec2 d = vec2(float(i), float(j)) + o - fp;
+          float b = fract(o.x * 7.31 + o.y * 3.17);
+          acc += b * b * exp(-dot(d, d) * uDistrict.y);
+        }
+        lit *= mix(1.0, 0.25 + acc * uDistrict.z, dK);
+      }
+      if (sK > 0.001) {                 // close range: the glow is its streets. Only main ones where a town is thin
+        float web = uStreet.z + gTile.g * uStreet.x * mix(0.55, 1.0, smoothstep(0.05, 0.3, gE.r)) + gTile.b * uStreet.y * smoothstep(0.16, 0.5, gE.r);
+        web *= mix(1.0, mix(0.42, 0.26, cK) + gGreat.g * mix(3.8, 5.0, cK) + gGreat.b * 1.2, smoothstep(0.2, 0.55, gE.r));      // and the great roads run through the streets of a large one
+        web = mix(web, uCityTown.x + gGreat.g * uCityTown.y + gTile.g * 0.8, gTown * cK);
+        lit *= mix(1.0, web, sK);
+        gLamp = mix(gLamp, vec3(1.0, 0.86, 0.70) * 0.85, sK * uStreetB.y * smoothstep(0.35, 0.75, gTile.b));      // lots and side streets lit white
+      }
+    }
+    if (inR > 0.001) {
+      vec2 rStep = 1.0 / vec2(textureSize(uRoads, 0));
+      vec2 lo = rMin + rStep, hi = rMax - rStep, dA = rStep * 2.5;
+      float rAvg = 0.25 * (
+        textureLod(uRoads, clamp(rAu + vec2( dA.x,  dA.y), lo, hi), 1.0).r +
+        textureLod(uRoads, clamp(rAu + vec2(-dA.x,  dA.y), lo, hi), 1.0).r +
+        textureLod(uRoads, clamp(rAu + vec2( dA.x, -dA.y), lo, hi), 1.0).r +
+        textureLod(uRoads, clamp(rAu + vec2(-dA.x, -dA.y), lo, hi), 1.0).r
+      );
+      float rr = clamp(rData.r, 0.0, 1.0);
+      // Contrast against the local neighborhood so real OSM highways and beltways stand out from dense urban cores
+      float rRel = clamp(rr / max(rAvg, 0.16), 0.25, 1.45);
+      float rSharp = mix(1.0, pow(rRel, 2.0), uRoadLook.y);
+      float rBase = pow(rr, 2.7) * rSharp * uRoadLook.x;
+      // Close up (where atlas texels exceed a screen pixel), carve fine street detail inside the OSM urban footprint
+      float rClose = 1.0 - smoothstep(0.08, 0.24, gPix);
+      if (rClose > 0.001) {
+        float fine = 0.16 + gTile.g * 2.6 + gTile.b * 1.7;
+        float hwy = smoothstep(1.08, 1.38, rRel) * smoothstep(0.28, 0.68, rr);
+        rBase *= mix(1.0, mix(fine, max(fine, 1.15), hwy), rClose * 0.92);
+      }
+      float rLit = rBase / (1.0 + uLightRoll * rBase);
+      lit = mix(lit, rLit, inR);
+      gLamp = mix(gLamp, mix(uLights.rgb, vec3(1.0, 0.86, 0.70) * 0.85, rClose * uStreetB.y * smoothstep(0.35, 0.75, gTile.b)), inR);
     }
     lit *= gQuiet * (1.0 - gLake);                                                       // nor does a town's glow lie on one
     vec3 e = gLamp * lit;
@@ -194,6 +249,10 @@ export function acrossGround({ mobile = false, unit, carbon }) {
     uArterial: { value: new THREE.Vector3(L.arterials.scale, L.arterials.near, L.arterials.far) },
     uCity: { value: new THREE.Vector4(L.city.from, L.city.full, L.city.sharp, L.city.quarter) }, uCityTown: { value: new THREE.Vector2(...L.city.town) },
     uDistrict: { value: new THREE.Vector4(L.districts.cell, L.districts.sharp, L.districts.gain, L.districts.amt) },
+    uRoads: { value: p.roads },
+    uRoadGrid: { value: new THREE.Vector2(META.roads?.cols || 3, META.roads?.rows || 2) },
+    uRoadRect: { value: Array.from({ length: 6 }, (_, k) => { const t = META.roads?.tiles?.[k]; return t ? new THREE.Vector4(t.rect[0], t.rect[2], 1 / (t.rect[1] - t.rect[0]), 1) : new THREE.Vector4(0, 0, 1, 0); }) },
+    uRoadLook: { value: new THREE.Vector2(L.roads.gain, L.roads.sharp) },
   };
   const material = new THREE.MeshBasicMaterial({ map: p.col, color: night });
   material.name = 'Scale across night ground';
@@ -205,13 +264,14 @@ export function acrossGround({ mobile = false, unit, carbon }) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vGroundPos;
-        uniform sampler2D uEmit; uniform sampler2D uCarbon;
+        uniform sampler2D uEmit; uniform sampler2D uCarbon; uniform sampler2D uRoads;
         uniform vec4 uLights; uniform float uLightRoll;
         uniform vec3 uCarbonLook; uniform vec2 uCarbonK; uniform vec4 uField; uniform vec4 uStreet; uniform vec2 uStreetB; uniform vec4 uDistrict;
-        uniform sampler2D uLand; uniform sampler2D uQuiet; uniform float uTileKm; uniform vec3 uApex; uniform vec3 uMoon; uniform vec3 uArterial; uniform vec4 uCity; uniform vec2 uCityTown;`)
+        uniform sampler2D uLand; uniform sampler2D uQuiet; uniform float uTileKm; uniform vec3 uApex; uniform vec3 uMoon; uniform vec3 uArterial; uniform vec4 uCity; uniform vec2 uCityTown;
+        uniform vec2 uRoadGrid; uniform vec4 uRoadRect[6]; uniform vec2 uRoadLook;`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${FRAGMENT}`);
   };
-  material.customProgramCacheKey = () => 'across-night-ground-5';
+  material.customProgramCacheKey = () => 'across-night-ground-6';
 
   const sheet = (ext, mat, y, name) => {
     const m = new THREE.Mesh(unit(), mat);
